@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockRealtime } from '../../../mocks/realtime';
+import { mockHint, mockRealtime } from '../../../mocks/realtime';
 import { alertMe, notifyMe } from '../../notify/mocks/notifyState';
 import { addMessage, me, state } from './chatState';
 
 // Bob, the mock's other person, writes while the caller watches: what the
 // tests and the dev console (window.mockMessageFromBob) use to see a
-// message arrive live.
+// message arrive live; and the event of any new message (emitPosted).
 
 type MessagePriority = components['schemas']['MessagePriority'];
 
@@ -25,16 +25,27 @@ export function mockMessageFromBob(
     ...(threadRootId ? { threadRootId } : {}),
     ...(priority ? { priority } : {}),
   });
-  mockRealtime.emit(`channel:${channelId}`, {
-    type: 'message.posted',
-    channelId,
-    messageId: m.id,
-    userId: bob.id,
-    ...(threadRootId ? { threadRootId } : {}),
-  });
+  emitPosted(m);
   // The caller is an admin, who reads the statistics a message changes.
   mockRealtime.emit(`user:${me()}`, { type: 'statistics.changed' });
   tellMe(channelId, bob.id, m.id, threadRootId);
+}
+
+/** The event of a new message, as the server sends it for every one: by
+ * Bob, and by the caller through the API, whose composer writes its own
+ * into the cache anyway. */
+export function emitPosted(m: ReturnType<typeof addMessage>) {
+  mockRealtime.emit(
+    `channel:${m.channelId}`,
+    {
+      type: 'message.posted',
+      channelId: m.channelId,
+      messageId: m.id,
+      userId: m.authorId,
+      ...(m.threadRootId === undefined ? {} : { threadRootId: m.threadRootId }),
+    },
+    mockHint('message.posted', m),
+  );
 }
 
 /** What notify would do for the caller about Bob's message: store a

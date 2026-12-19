@@ -8,6 +8,7 @@ import { mockMessageFromBob } from '../../mocks/fromBob';
 import { addMessage, me, state } from '../../mocks/chatState';
 import { http } from '../../../../mocks/http';
 import { server } from '../../../../mocks/server';
+import { signal } from '../../../../test/requests';
 import { type Message, withNewest } from '../../queries';
 import { engineering, general, jumpToFirstUnread, releaseThread, renderChat } from '../../testing';
 
@@ -99,14 +100,11 @@ test('a new message refetches only the newest page, however many are loaded', as
 test('a new message while an older page loads stays', async () => {
   const ada = state.messages[0]?.authorId ?? '';
   for (let i = 0; i < 24; i++) addMessage(general, ada, `Message ${String(i)}`);
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  const held = signal();
   server.use(
     // Holds an older page back, then lets the mock answer it.
     http.get('/channels/{channelId}/messages', async ({ request }) => {
-      if (new URL(request.url).searchParams.has('cursor')) await held;
+      if (new URL(request.url).searchParams.has('cursor')) await held.when;
       return undefined;
     }),
   );
@@ -122,11 +120,48 @@ test('a new message while an older page loads stays', async () => {
   mockMessageFromBob(general, 'One more');
   expect(await within(feed).findByText('One more')).toBeInTheDocument();
   // The older page lands after the new message: it must not take it away.
-  release();
+  held.done();
   await waitFor(() => {
     expect(feed).toHaveAttribute('aria-busy', 'false');
   });
   expect(within(feed).getByText('One more')).toBeInTheDocument();
+});
+
+test('a reply that lands while the newest page is on its way keeps its count', async () => {
+  let hold = false;
+  const asked = signal();
+  const held = signal();
+  server.use(
+    // The newest page as it was before the reply, answered after it.
+    http.get('/channels/{channelId}/messages', async ({ request }) => {
+      if (!hold || new URL(request.url).searchParams.has('cursor')) return undefined;
+      hold = false;
+      const before: unknown = await (await fetch(request.url)).json();
+      asked.done();
+      await held.when;
+      return Response.json(before);
+    }),
+  );
+  renderChat(`/channels/${general}`);
+  const feed = await screen.findByRole('feed', { name: 'Messages' });
+  await within(feed).findAllByRole('article');
+  const seen = watchPages();
+  hold = true;
+  mockMessageFromBob(general, 'Where is the release?');
+  await asked.when;
+  const root = state.messages.at(-1)?.id ?? '';
+  mockMessageFromBob(general, 'Tagged.', { threadRootId: root });
+  expect(await within(feed).findByRole('button', { name: '1 reply' })).toBeInTheDocument();
+  const before = seen.length;
+  held.done();
+  // The older page does not go over the pages written since: they load again.
+  await waitFor(() => {
+    expect(seen.length).toBeGreaterThan(before);
+  });
+  await waitFor(() => {
+    expect(feed).toHaveAttribute('aria-busy', 'false');
+  });
+  expect(within(feed).getByRole('button', { name: '1 reply' })).toBeInTheDocument();
 });
 
 test('a link to a message elsewhere, or only in a thread, says so and starts at the newest', async () => {

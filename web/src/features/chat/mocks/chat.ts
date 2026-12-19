@@ -13,6 +13,7 @@ import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifySt
 import { resetExtraState } from './chatExtraState';
 import { addForm, addPoll, pollRefusal, resetForms } from './formState';
 import { addSealedPoll, resetSealedPolls } from './sealedPollState';
+import { emitPosted } from './fromBob';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
 import { seededLarge } from '../../../mocks/scale';
@@ -318,6 +319,7 @@ const messageHandlers = [
     if (body.interaction) addForm(m.id, body.interaction);
     if (body.poll) addPoll(m.id, m.markdown, body.poll);
     if (body.sealedPoll) addSealedPoll(m.id, body.sealedPoll);
+    emitPosted(m);
     const notAsked = answerMentions(m);
     return response(201).json({
       ...viewMessage(m),
