@@ -438,7 +438,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
 
-AGT-4 and WF-11 hold each as a check.
+AGT-4 and WF-17 hold each as a check.
 
 ## Consequences
 

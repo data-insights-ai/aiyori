@@ -487,7 +487,11 @@ workflow, by itself, with no step of the operator's:
   grant of an integration's account in the form v0.4.9 honours
   (`revoked_at`), and rotating, disabling or deleting a copied workflow
   writes the same to its integration's, rule's or task's row (token
-  hash, paused, deleted).
+  hash, paused, deleted). A copied workflow's `webhook` trigger and
+  `call` endpoint keep pointing at the integration's own row (the same
+  URL, token and salt-derived secret), so those writes land where
+  v0.4.9 reads; the kind check of that table is widened `NOT VALID`
+  for the workflows' new endpoints.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/assistant-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names
