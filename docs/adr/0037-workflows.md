@@ -85,7 +85,7 @@ read the same catalog.
 | `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the document update (clients send theirs with `sendDocumentUpdates`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
-| `call` | sends a signed request to the URL written in the step, with the workflow's signing secret and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a workflow an admin owns or a workspace workflow. Retries as deliveries do | status and JSON answer |
+| `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY` and the workflow's id, rotatable) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a workflow an admin owns or a workspace workflow. Retries as deliveries do | status and JSON answer |
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
 | `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
@@ -243,7 +243,7 @@ undoes them, from the item itself.
   conversation in chat, which `memory`, `documents`, `assistant` and
   `workflows` read (ADR 0038): its owners choose, admins set the
   workspace's default. A workflow's own is set by its managers;
-  `propose` on either wins. Under `propose` an `record` step writes a
+  `propose` on either wins. Under `propose` a `record` step writes a
   proposal and a `document` step a suggestion, which a person accepts;
   a message is posted either way, since it is how a proposal reaches
   people. Under `act` too, an entry or a document change from foreign
@@ -322,7 +322,7 @@ causes it, locks the run and executes the next step.
   starts one run per workflow and event (outbox entry, due time,
   delivery id, `Idempotency-Key`).
 - **Waiting holds no process.** A step that waits (an answer, an
-  approval, a poll, an `record` step's proposal, a delivery, a child, a
+  approval, a poll, a `record` step's proposal, a delivery, a child, a
   time) stores what it waits for and its deadline and ends the job. The
   event (`answer.updated`, `interaction.answered`, `poll.closed`, the
   proposal accepted or rejected, the delivery settled, a due
@@ -455,8 +455,8 @@ None needs a browser session; only the standing yes of a writing
 
 Compatibility (ADR 0033): a client ignores a kind it does not know; the
 catalog, not the contract's enums, lists them. Workflows ship in
-0.5.0 together with the one break of that minor: the operations of
-integrations, event rules and recurring tasks go (below).
+0.5.0 together with that minor's breaks (ADR 0040, Compatibility): the
+operations of integrations, event rules and recurring tasks go (below).
 
 ### Integrations, event rules and recurring tasks become workflows
 
@@ -479,10 +479,15 @@ workflow, by itself, with no step of the operator's:
   workflow owned by its creator, and pauses as that webhook paused; one
   an admin made is owned by that admin (admins keep access everywhere)
   and may call internal hosts.
-- **Rollback.** The migration expands only: new rows, and one nullable
-  column that marks an integration, rule or task as copied. From 0.5.0
-  on only workflows fire; the release before ignores the column and the
-  workflows and fires its own rows, so a rollback loses nothing.
+- **Rollback widens nothing.** The migration expands only: new rows, and
+  one nullable column that marks an integration, rule or task as copied.
+  From 0.5.0 on only workflows fire; the release before ignores the
+  column and fires its own rows. So that it fires nothing 0.5.0 stopped
+  and lets in no one 0.5.0 shut out, the upgrade revokes every key and
+  grant of an integration's account in the form v0.4.9 honours
+  (`revoked_at`), and rotating, disabling or deleting a copied workflow
+  writes the same to its integration's, rule's or task's row (token
+  hash, paused, deleted).
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/assistant-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

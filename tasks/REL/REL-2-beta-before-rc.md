@@ -1,5 +1,5 @@
 ---
-id: REL-1
+id: REL-2
 title: Betas while features land, candidates only once complete
 status: open
 depends: []
