@@ -47,9 +47,9 @@ const standup: Definition = {
         steps: [
           { kind: 'post', id: 'questions', text: '{{params.questions}}' },
           {
-            kind: 'assistant',
+            kind: 'agent',
             id: 'summary',
-            assistantId: { example: 'Standup' },
+            agentId: { example: 'Standup' },
             instruction: 'Sum up the answers in this thread.',
           },
         ],

@@ -78,8 +78,8 @@ var Triggers = []Kind{
 // Steps are the step kinds of this release whose owning module exists;
 // document follows with ADR 0038's documents.
 var Steps = []Kind{
-	{Name: "assistant", Fields: []Field{
-		{Name: "assistantId", Type: FieldAssistant, Required: true, Doc: "the assistant that answers"},
+	{Name: "agent", Fields: []Field{
+		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
 		placeField,
 		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
 		threadField,
@@ -125,7 +125,7 @@ var Steps = []Kind{
 		{Name: "then", Type: FieldSteps, Required: true},
 		{Name: "otherwise", Type: FieldSteps},
 	}},
-	{Name: "entry", Fields: []Field{
+	{Name: "record", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
 		{Name: "text", Type: FieldText, Required: true, Max: 2000},
@@ -212,7 +212,7 @@ func checkSchedule(n node, c *checker) {
 	}
 }
 
-// checkEntry allows a deadline only on an entry step that waits: one that
+// checkEntry allows a deadline only on a record step that waits: one that
 // does not would never reach it, and its writer would think it does.
 func checkEntry(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]

@@ -89,7 +89,7 @@ parts:
           until: "{{params.summaryAt}}"
           timeZone: "{{params.timeZone}}"
         - id: summary
-          kind: assistant
-          assistantId:
+          kind: agent
+          agentId:
             example: Standup
           instruction: Sum up the answers and blockers in this thread.

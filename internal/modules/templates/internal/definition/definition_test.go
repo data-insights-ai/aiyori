@@ -31,7 +31,7 @@ const standup = `{
    "trigger": {"kind": "schedule", "times": ["{{params.at}}"], "weekdays": "{{params.days}}", "timeZone": "{{params.zone}}"},
    "steps": [
     {"id": "ask", "kind": "post", "text": "{{params.questions}} ({{trigger.time}})"},
-    {"id": "sum", "kind": "assistant", "assistantId": {"example": "Standup"}, "instruction": "Sum up {{steps.ask.message}}."}]}}]}`
+    {"id": "sum", "kind": "agent", "agentId": {"example": "Standup"}, "instruction": "Sum up {{steps.ask.message}}."}]}}]}`
 
 func catalog() definition.Catalog {
 	return definition.NewCatalog(workflows.NewService(workflows.Ports{}).Kinds())
@@ -69,7 +69,7 @@ func TestTheCheckNamesEachProblemAtItsField(t *testing.T) {
 		"an id where a place goes":      {`"channelId": "{{params.channel}}"}`, `"channelId": "` + anID + `"}`, "/parts/1/channelId", definition.CodeParameterType},
 		"a place where text goes":       {`Ask: {{params.questions}}`, `Ask in {{params.channel}}`, "/parts/0/instructions", definition.CodeParameterType},
 		"a parameter where none goes":   {`"id": "ask"`, `"id": "{{params.questions}}"`, flow + "steps/0/id", definition.CodeNoParameter},
-		"the assistant as an id":        {`{"example": "Standup"}`, `"` + anID + `"`, flow + "steps/1/assistantId", definition.CodeTemplateAssistant},
+		"the assistant as an id":        {`{"example": "Standup"}`, `"` + anID + `"`, flow + "steps/1/agentId", definition.CodeTemplateAssistant},
 		"a second assistant":            {`{"kind": "membership",`, `{"kind": "assistant", "displayName": "Two"}, {"kind": "membership",`, "/parts", two},
 		"a broken example":              {`"example": "09:00"`, `"example": "9 o'clock"`, "/parameters/2/example", workflows.CodeTimeOfDay},
 		"a label missing":               {`"zone": "Time zone", `, ``, "/texts/en/parameters/zone", workflows.CodeNeeded},

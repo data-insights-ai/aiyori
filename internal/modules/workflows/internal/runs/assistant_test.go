@@ -79,7 +79,7 @@ func (c *fakeChat) join(channel, id uuid.UUID) {
 	c.members[channel][id] = chat.RoleMember
 }
 
-// assistantFlow is a workflow of an assistant step in place (the
+// assistantFlow is a workflow of an agent step in place (the
 // workflow's channel when empty) and a post of its answer.
 func (w *world) assistantFlow(place, extra string) workflows.Workflow {
 	w.t.Helper()
@@ -88,11 +88,11 @@ func (w *world) assistantFlow(place, extra string) workflows.Workflow {
 	}
 	// No command's name: a test starts several in the channel.
 	return w.create(`{"trigger":{"kind":"command"},"steps":[
-	  {"id":"a","kind":"assistant",` + place + `"assistantId":"` + w.bot.String() + `","instruction":"Summarize {{trigger.text}}"` + extra + `},
+	  {"id":"a","kind":"agent",` + place + `"agentId":"` + w.bot.String() + `","instruction":"Summarize {{trigger.text}}"` + extra + `},
 	  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"}]}`)
 }
 
-// startAssistant starts a workflow of an assistant step and a post of
+// startAssistant starts a workflow of an agent step and a post of
 // its answer with the trigger's text, works its jobs, and returns the
 // run and the wake once the run waits for the answer.
 func (w *world) startAssistant(text string) (uuid.UUID, wake.Request) {
@@ -112,7 +112,7 @@ func (w *world) startAssistant(text string) (uuid.UUID, wake.Request) {
 	return started.ID, woken[before]
 }
 
-// An assistant step asks its assistant once for the workflow's owner,
+// An agent step asks its assistant once for the workflow's owner,
 // billed to the workflow's channel, with the instruction as written and
 // what it names as material, and waits: an answer that grows wakes
 // nothing, one that closed wakes the run, and a later step reads its
@@ -154,8 +154,8 @@ func TestAnAssistantStepElsewhereIsBilledToItsWorkflow(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.second, w.bot)
 	w.create(`{"trigger":{"kind":"message","words":["plan"]},"steps":[
-	  {"id":"a","kind":"assistant","place":"` + w.second.String() + `",` +
-		`"assistantId":"` + w.bot.String() + `","instruction":"Sum up {{trigger.text}} by {{trigger.author}}"}]}`)
+	  {"id":"a","kind":"agent","place":"` + w.second.String() + `",` +
+		`"agentId":"` + w.bot.String() + `","instruction":"Sum up {{trigger.text}} by {{trigger.author}}"}]}`)
 	msg := w.chat.message(w.channel, w.member, "the secret plan", identity.KindPerson)
 	if err := w.runs.MessagePosted(context.Background(), w.channel, msg); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestAnAssistantStepElsewhereIsBilledToItsWorkflow(t *testing.T) {
 }
 
 // An answer that a cap, the hour's runs or billing refused pauses the
-// workflow as assistantLimit, whatever the step's onFailure says.
+// workflow as agentLimit, whatever the step's onFailure says.
 func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
@@ -191,7 +191,7 @@ func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	w.work()
 	d := w.run(started.ID)
 	got, err := w.defs.Get(w.as(w.owner), wf.ID)
-	if d.State != workflows.RunFailed || d.Error != workflows.ErrorAssistantLimit || err != nil || got.Enabled || len(w.chat.posted()) != 0 {
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorAgentLimit || err != nil || got.Enabled || len(w.chat.posted()) != 0 {
 		t.Errorf("run %s %s, workflow enabled %v (%v), posts %+v", d.State, d.Error, got.Enabled, err, w.chat.posted())
 	}
 }
@@ -226,7 +226,7 @@ func TestAnAssistantStepFailsWithoutAnAnswer(t *testing.T) {
 // The owner must be able to post in the place, and the assistant must
 // answer there: a direct conversation, of two or of more, fails the step
 // as placeLost; a channel whose assistants are off or that the assistant
-// is no member of as assistantLost. Either pauses the workflow, and no
+// is no member of as agentLost. Either pauses the workflow, and no
 // assistant runs.
 func TestAnAssistantStepAsksOnlyWhereItsAssistantAnswers(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -243,19 +243,19 @@ func TestAnAssistantStepAsksOnlyWhereItsAssistantAnswers(t *testing.T) {
 			w.accounts.mu.Lock()
 			w.accounts.disabled[w.bot] = true
 			w.accounts.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
-		"assistants off": {func(w *world) { w.chat.modes[w.second] = chat.AssistantOff }, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
+		"assistants off": {func(w *world) { w.chat.modes[w.second] = chat.AssistantOff }, workflows.ErrorAgentLost},
 		"no member of a public channel": {func(w *world) {
 			w.chat.kinds[w.second] = chat.KindPublic
 			w.chat.mu.Lock()
 			delete(w.chat.members[w.second], w.bot)
 			w.chat.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
 		"no member": {func(w *world) {
 			w.chat.mu.Lock()
 			delete(w.chat.members[w.second], w.bot)
 			w.chat.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
@@ -284,7 +284,7 @@ func TestAnAnswerThatClosesWhileTheStepActsIsNotLost(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
 	wf := w.create(`{"trigger":{"kind":"command","command":"sum"},"steps":[
-	  {"id":"a","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Sum up."}]}`)
+	  {"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Sum up."}]}`)
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
 	if err != nil {
 		t.Fatal(err)

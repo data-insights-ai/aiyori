@@ -96,7 +96,7 @@ const (
 	CodePlaceUnreadable      Code = "placeUnreadable"
 	CodePlaceEncrypted       Code = "placeEncrypted"
 	CodePerson               Code = "person"
-	CodeAssistant            Code = "assistant"
+	CodeAgent                Code = "agent"
 )
 
 var texts = map[Code]string{
@@ -166,7 +166,7 @@ var texts = map[Code]string{
 	CodePlaceUnreadable:      "a channel you read",
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",
-	CodeAssistant:            "an enabled assistant",
+	CodeAgent:                "an enabled agent that runs in Aiyori",
 }
 
 // Codes are every code, in a fixed order: the contract's enum holds them.
