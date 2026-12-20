@@ -57,10 +57,11 @@ func (h *Handlers) AcceptProposal(ctx context.Context, r api.AcceptProposalReque
 	kind, made, err := h.parts.Waiting.Accept(ctx, uuid.UUID(r.ProposalId), edits)
 	if refused, ok := errors.AsType[*waiting.Refused](err); ok {
 		problem := api.ProblemUnprocessable.Problem(ctx, refused.Detail)
-		return api.AcceptProposal422ApplicationProblemPlusJSONResponse{ProposalRefusedApplicationProblemPlusJSONResponse: api.ProposalRefusedApplicationProblemPlusJSONResponse{
+		body := api.ProposalRefusedApplicationProblemPlusJSONResponse{
 			Type: problem.Type, Title: problem.Title, Status: problem.Status, Detail: problem.Detail, Instance: problem.Instance,
 			Reason: optionalText(refused.Reason), Where: optionalText(refused.Where),
-		}}, nil
+		}
+		return api.AcceptProposal422ApplicationProblemPlusJSONResponse{ProposalRefusedApplicationProblemPlusJSONResponse: body}, nil
 	}
 	if err != nil {
 		return nil, err

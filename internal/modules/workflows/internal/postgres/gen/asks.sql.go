@@ -117,9 +117,11 @@ func (q *Queries) AskedOne(ctx context.Context, arg AskedOneParams) (AskedOneRow
 }
 
 const askedPeople = `-- name: AskedPeople :many
-SELECT person_id FROM workflows.asks WHERE message_id = $1 FOR UPDATE
+SELECT person_id FROM workflows.asks WHERE message_id = $1
 `
 
+// SetAsked locks the run first (RunForUpdate): asks grants no UPDATE,
+// which FOR UPDATE needs.
 func (q *Queries) AskedPeople(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, askedPeople, messageID)
 	if err != nil {

@@ -188,6 +188,15 @@
 		request_body @samlAnswer {
 			max_size 256KiB
 		}
+		# A proposal accepted with its edits, such as a skill's files
+		# (acceptProposal, x-body-limit 2861740).
+		@acceptProposal {
+			path /api/v1/proposals/*/acceptance
+			method POST
+		}
+		request_body @acceptProposal {
+			max_size 2861740
+		}
 		# begin module limits (make generate)
 		@exchangeOAuthToken {
 			path /api/v1/oauth/token
@@ -430,6 +439,10 @@
 		# end module limits
 		@other {
 			not path /api/v1/channels/*/messages /api/v1/messages/* /api/v1/channels/*/attachments /api/v1/me/avatar /api/v1/workspace/logo
+			not {
+				path /api/v1/proposals/*/acceptance
+				method POST
+			}
 			# begin module paths (make generate)
 			not {
 				path /api/v1/oauth/token

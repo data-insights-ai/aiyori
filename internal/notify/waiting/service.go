@@ -65,11 +65,11 @@ func (s *Service) List(ctx context.Context, f Filter, cursor string, limit int) 
 			if f.Kind != "" && f.Kind != kind {
 				continue
 			}
-			items, err := src.Waiting(ctx, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
+			items, err := fill(ctx, p, src, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
 			if err != nil {
 				return Page{}, fmt.Errorf("list proposals of kind %s: %w", kind, err)
 			}
-			all = append(all, reachable(p, items)...)
+			all = append(all, items...)
 		}
 	}
 	slices.SortFunc(all, func(a, b Proposal) int {
@@ -86,6 +86,25 @@ func (s *Service) List(ctx context.Context, f Filter, cursor string, limit int) 
 		return Page{Items: orEmpty(all)}, nil
 	}
 	return Page{Items: all[:limit], Next: encodeCursor(KeyOf(all[limit-1]))}, nil
+}
+
+// fill is up to l.Limit of src's proposals the caller reaches: a key
+// limited to channels drops some of a page, so it reads on behind the
+// page until it has enough or the source has no more (a short page).
+func fill(ctx context.Context, p identity.Principal, src Source, l Listing) ([]Proposal, error) {
+	var kept []Proposal
+	for {
+		page, err := src.Waiting(ctx, l)
+		if err != nil {
+			return nil, err
+		}
+		kept = append(kept, reachable(p, page)...)
+		if len(page) < l.Limit || len(kept) >= l.Limit {
+			return kept, nil
+		}
+		last := KeyOf(page[len(page)-1])
+		l.After = &last
+	}
 }
 
 // reachable are the items a key limited to channels reaches: a proposal

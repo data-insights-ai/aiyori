@@ -1,5 +1,7 @@
 -- name: AskedPeople :many
-SELECT person_id FROM workflows.asks WHERE message_id = $1 FOR UPDATE;
+-- SetAsked locks the run first (RunForUpdate): asks grants no UPDATE,
+-- which FOR UPDATE needs.
+SELECT person_id FROM workflows.asks WHERE message_id = $1;
 
 -- name: InsertAsked :exec
 INSERT INTO workflows.asks (message_id, person_id, run_id, channel_id, thread_root_id, account_id, created_at, expires_at)

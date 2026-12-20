@@ -133,18 +133,26 @@ func TestADecisionGoesToItsSource(t *testing.T) {
 // conversation (a skill) it reaches not at all.
 func TestALimitedKeyReachesItsChannelsAlone(t *testing.T) {
 	general := uuid.NewV7()
-	in := proposal(waiting.KindMessage, 1, general)
-	out := proposal(waiting.KindMessage, 2, uuid.NewV7())
+	out := proposal(waiting.KindMessage, 1, uuid.NewV7())
+	in := proposal(waiting.KindMessage, 2, general)
 	skill := proposal(waiting.KindSkill, 3, uuid.UUID{})
 	s := waiting.New()
 	s.SetSources(func() []waiting.Source {
-		return []waiting.Source{&source{kind: waiting.KindMessage, items: []waiting.Proposal{in, out}}, &source{kind: waiting.KindSkill, items: []waiting.Proposal{skill}}}
+		return []waiting.Source{
+			&source{kind: waiting.KindMessage, items: []waiting.Proposal{in, out}},
+			&source{kind: waiting.KindSkill, items: []waiting.Proposal{skill}},
+		}
 	})
 	ctx := caller(t, []uuid.UUID{general})
 
 	page, err := s.List(ctx, waiting.Filter{}, "", 10)
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != in.ID {
 		t.Errorf("limited list: %+v, %v", page.Items, err)
+	}
+	// The oldest is beyond the key: a page of one reads on behind it.
+	first, err := s.List(ctx, waiting.Filter{}, "", 1)
+	if err != nil || len(first.Items) != 1 || first.Items[0].ID != in.ID {
+		t.Errorf("a page of one: %+v, %v", first.Items, err)
 	}
 	for _, id := range []uuid.UUID{out.ID, skill.ID} {
 		if _, err := s.Get(ctx, id); !errors.Is(err, notify.ErrNotFound) {

@@ -47,8 +47,14 @@ gone:
   in effect.
 - The events `message-proposals.changed`, `skill_proposal.updated` and
   `assistant.confirmation.updated` are one, `proposals.changed`, with
-  `proposalId`, on your own topic, and on the channel's for a record
-  entry.
+  `proposalId`, on your own topic; for a record entry it goes to the
+  channel's topic, without an id.
+- Approving or refusing a call through A2A or AG-UI, and listing what
+  waits there, go through these operations: the key needs
+  `proposals:read` and `proposals:write` on top of
+  `assistant:read`, `assistant:write` and
+  `assistant-confirmation:write`. Make a new key with them and revoke
+  the old one.
 
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.

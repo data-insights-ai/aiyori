@@ -26,6 +26,10 @@ import (
 func (s *Store) SetAsked(ctx context.Context, a workflows.Asked, people []uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		// The run's lock orders the changes of one ask's people.
+		if _, err := q.RunForUpdate(ctx, a.RunID); err != nil {
+			return err
+		}
 		before, err := q.AskedPeople(ctx, a.MessageID)
 		if err != nil {
 			return err

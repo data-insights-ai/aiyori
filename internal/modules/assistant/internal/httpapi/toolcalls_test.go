@@ -25,13 +25,13 @@ import (
 type readable struct{}
 
 func (readable) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, error) {
-	return chat.ChannelView{Channel: chat.Channel{ID: id}}, nil
+	return chat.ChannelView{ID: id}, nil
 }
 
 func (readable) Channels(_ context.Context, ids []uuid.UUID) ([]chat.ChannelView, error) {
 	out := make([]chat.ChannelView, len(ids))
 	for i, id := range ids {
-		out[i] = chat.ChannelView{Channel: chat.Channel{ID: id}}
+		out[i] = chat.ChannelView{ID: id}
 	}
 	return out, nil
 }

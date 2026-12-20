@@ -5,7 +5,6 @@ package record
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 	"uuid"
 
@@ -34,21 +33,34 @@ func (s *Service) Waiting(ctx context.Context, channelID uuid.UUID, afterAt time
 	if err != nil || len(channels) == 0 {
 		return nil, err
 	}
-	entries, err := s.Store.ProposalsIn(ctx, channels, afterAt, afterID, limit)
-	if err != nil {
-		return nil, err
-	}
+	// Where the caller may not post is dropped before the page is cut: a
+	// short page says none follow (waiting.Source).
 	keeps := map[uuid.UUID]bool{}
-	for _, e := range entries {
-		if _, known := keeps[e.ChannelID]; !known {
-			err := s.Chat.CanPost(ctx, e.ChannelID, chat.NewMessage{})
-			if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) {
-				return nil, err
-			}
-			keeps[e.ChannelID] = err == nil
+	var out []memory.Entry
+	for len(out) < limit {
+		entries, err := s.Store.ProposalsIn(ctx, channels, afterAt, afterID, limit)
+		if err != nil {
+			return nil, err
 		}
+		for _, e := range entries {
+			if _, known := keeps[e.ChannelID]; !known {
+				err := s.Chat.CanPost(ctx, e.ChannelID, chat.NewMessage{})
+				if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) {
+					return nil, err
+				}
+				keeps[e.ChannelID] = err == nil
+			}
+			if keeps[e.ChannelID] && len(out) < limit {
+				out = append(out, e)
+			}
+		}
+		if len(entries) < limit {
+			break
+		}
+		last := entries[len(entries)-1]
+		afterAt, afterID = last.CreatedAt, last.ID
 	}
-	return slices.DeleteFunc(entries, func(e memory.Entry) bool { return !keeps[e.ChannelID] }), nil
+	return out, nil
 }
 
 // channelsOf are the conversations the caller is in: channelID alone when

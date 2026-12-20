@@ -89,7 +89,9 @@ type Listing struct {
 type Source interface {
 	// Kinds are the kinds it keeps.
 	Kinds() []Kind
-	// Waiting lists the caller's proposals as l asks, sorted by Key.
+	// Waiting lists the caller's proposals as l asks, sorted by Key; a
+	// page shorter than l.Limit says none follow, so a source filters
+	// before it cuts the page.
 	Waiting(ctx context.Context, l Listing) ([]Proposal, error)
 	// Proposal is one the caller decides, with everything to decide it;
 	// false when the source keeps none of that id the caller decides.
