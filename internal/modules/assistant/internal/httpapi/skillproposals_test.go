@@ -185,26 +185,32 @@ func TestAProposalIsComparedAcceptedOrRejectedThroughTheAPI(t *testing.T) {
 	}
 }
 
-// A key lists skills' proposals with skill:read and decides them only
-// with skill:write besides the proposals' scopes (ADR 0009), so MCP
-// decides as before.
-func TestAKeyDecidesAProposalOnlyWithSkillWrite(t *testing.T) {
+// A key with the skills' scopes reaches their proposals as before
+// /proposals: it lists with skill:read and decides only with skill:write;
+// the proposals' scopes stand in for both.
+func TestAKeyDecidesAProposalWithSkillWriteOrTheProposalsScope(t *testing.T) {
 	r := newProposalRig(t)
-	path := r.propose(t, r.ownSkill(t).ID, "Name who decided.\n")
-	r.scopes = []string{identity.ScopeProposalsRead, identity.ScopeProposalsWrite}
-	if list := decode[api.ProposalList](t, do(t, r.h, http.MethodGet, "/proposals", nil), http.StatusOK); len(list.Items) != 0 {
-		t.Errorf("listed without skill:read: %+v", list.Items)
-	}
-	r.scopes = append(r.scopes, identity.ScopeSkillRead)
+	skill := r.ownSkill(t).ID
+	first := r.propose(t, skill, "Name who decided.\n")
+	r.scopes = []string{identity.ScopeSkillRead}
 	if list := decode[api.ProposalList](t, do(t, r.h, http.MethodGet, "/proposals", nil), http.StatusOK); len(list.Items) != 1 {
 		t.Errorf("listed with skill:read: %+v", list.Items)
 	}
-	if rec := do(t, r.h, http.MethodPost, path+"/rejection", nil); rec.Code != http.StatusForbidden {
+	if rec := do(t, r.h, http.MethodPost, first+"/rejection", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("rejected without skill:write: %d", rec.Code)
 	}
-	r.scopes = append(r.scopes, identity.ScopeSkillWrite)
-	if rec := do(t, r.h, http.MethodPost, path+"/rejection", nil); rec.Code != http.StatusNoContent {
+	r.scopes = []string{identity.ScopeSkillWrite}
+	if rec := do(t, r.h, http.MethodPost, first+"/rejection", nil); rec.Code != http.StatusNoContent {
 		t.Errorf("rejected with skill:write: %d %s", rec.Code, rec.Body)
+	}
+	r.scopes = nil
+	second := r.propose(t, skill, "Name who asked.\n")
+	r.scopes = []string{identity.ScopeProposalsRead, identity.ScopeProposalsWrite}
+	if list := decode[api.ProposalList](t, do(t, r.h, http.MethodGet, "/proposals", nil), http.StatusOK); len(list.Items) != 1 {
+		t.Errorf("listed with the proposals' scope: %+v", list.Items)
+	}
+	if rec := do(t, r.h, http.MethodPost, second+"/rejection", nil); rec.Code != http.StatusNoContent {
+		t.Errorf("rejected with the proposals' scope: %d %s", rec.Code, rec.Body)
 	}
 }
 

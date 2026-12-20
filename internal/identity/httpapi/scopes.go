@@ -52,6 +52,10 @@ type rule struct {
 	// also are the scopes its service checks on top for part of what it
 	// does (x-also-scopes): a key holds them only for that operation.
 	also []string
+	// any are scopes that each let a key call it in place of scope
+	// (x-any-scopes): a collection over the modules' data, whose service
+	// lets each reach its own module's part.
+	any []string
 }
 
 // Scopes are what API keys may do, read from the contract: every tag has
@@ -111,7 +115,11 @@ func LoadScopes() (*Scopes, error) {
 			if len(op.Tags) != 1 {
 				return nil, fmt.Errorf("operation %s needs exactly one tag", op.OperationID)
 			}
-			also, err := alsoScopes(op.OperationID, op.Extensions["x-also-scopes"])
+			also, err := scopeNames(op.OperationID, "x-also-scopes", op.Extensions["x-also-scopes"])
+			if err != nil {
+				return nil, err
+			}
+			anyOf, err := scopeNames(op.OperationID, "x-any-scopes", op.Extensions["x-any-scopes"])
 			if err != nil {
 				return nil, err
 			}
@@ -119,7 +127,7 @@ func LoadScopes() (*Scopes, error) {
 				scope: api.Scope(method, op), operation: api.OperationScope(method, op),
 				apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
 				guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
-				also: also,
+				also: also, any: anyOf,
 			}
 		}
 	}
@@ -134,9 +142,9 @@ func LoadScopes() (*Scopes, error) {
 	}
 	s.list = append(s.list, admin...)
 	for id, r := range s.rules {
-		for _, also := range r.also {
+		for _, also := range append(slices.Clone(r.also), r.any...) {
 			if !slices.ContainsFunc(s.list, func(sc Scope) bool { return sc.Name == also }) {
-				return nil, fmt.Errorf("operation %s: x-also-scopes names %q, no tag's scope", id, also)
+				return nil, fmt.Errorf("operation %s: x-also-scopes or x-any-scopes names %q, no tag's scope", id, also)
 			}
 		}
 	}
@@ -295,7 +303,7 @@ func (s *Scopes) check(ctx context.Context, operationID string) (context.Context
 		return nil, fmt.Errorf("%w: %s needs a browser session", ErrKeyNotAllowed, operationID)
 	case p.Limited() && !r.channels:
 		return nil, fmt.Errorf("%w: %s is not open to a key limited to channels", ErrKeyNotAllowed, operationID)
-	case !p.Allows(r.scope):
+	case !p.Allows(r.scope) && !slices.ContainsFunc(r.any, p.Allows):
 		has := strings.Join(slices.Sorted(slices.Values(p.Scopes)), ", ")
 		return nil, fmt.Errorf("%w: %s needs the scope %s; the key has %s", ErrKeyNotAllowed, operationID, r.scope, has)
 	}
@@ -310,10 +318,10 @@ func (s *Scopes) check(ctx context.Context, operationID string) (context.Context
 	return identity.WithPrincipal(ctx, p.ForOperation(r.operation)), nil
 }
 
-// alsoScopes reads operation id's x-also-scopes: none, or a list of
-// scope names. Anything else is a contract error, so a scope the service
-// checks on top is never dropped unnoticed.
-func alsoScopes(id string, ext any) ([]string, error) {
+// scopeNames reads operation id's extension name (x-also-scopes,
+// x-any-scopes): none, or a list of scope names. Anything else is a
+// contract error, so a scope is never dropped unnoticed.
+func scopeNames(id, name string, ext any) ([]string, error) {
 	if ext == nil {
 		return nil, nil
 	}
@@ -328,7 +336,7 @@ func alsoScopes(id string, ext any) ([]string, error) {
 		out = append(out, name)
 	}
 	if !ok || len(out) == 0 {
-		return nil, fmt.Errorf("operation %s: x-also-scopes is %v; it lists scope names", id, ext)
+		return nil, fmt.Errorf("operation %s: %s is %v; it lists scope names", id, name, ext)
 	}
 	return out, nil
 }

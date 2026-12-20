@@ -49,12 +49,11 @@ gone:
   `assistant.confirmation.updated` are one, `proposals.changed`, with
   `proposalId`, on your own topic; for a record entry it goes to the
   channel's topic, without an id.
-- Approving or refusing a call through A2A or AG-UI, and listing what
-  waits there, go through these operations: the key needs
-  `proposals:read` and `proposals:write` on top of
-  `assistant:read`, `assistant:write` and
-  `assistant-confirmation:write`. Make a new key with them and revoke
-  the old one.
+- Keys keep working with no step: a key with a module's scope (such as
+  `assistant:read` and `assistant:write`, as an agent uses over A2A or
+  AG-UI) reaches that module's kinds on `/proposals`, and
+  `proposals:read` and `proposals:write` cover every kind. Approving a
+  call still needs `assistant-confirmation:write` as well.
 
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.

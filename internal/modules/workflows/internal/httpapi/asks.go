@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
@@ -24,6 +25,11 @@ func (h *Handlers) Proposals() Proposals { return Proposals{h} }
 
 // Kinds implements waiting.Source.
 func (Proposals) Kinds() []waiting.Kind { return []waiting.Kind{waiting.KindAsk} }
+
+// Scopes implements waiting.Source: an ask is only read here.
+func (Proposals) Scopes() waiting.Scopes {
+	return waiting.Scopes{Read: []string{identity.ScopeWorkflowRead}}
+}
 
 // Waiting implements waiting.Source.
 func (s Proposals) Waiting(ctx context.Context, l waiting.Listing) ([]waiting.Proposal, error) {

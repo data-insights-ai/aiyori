@@ -65,7 +65,7 @@ func (s *Service) List(ctx context.Context, f Filter, cursor string, limit int) 
 			if f.Kind != "" && f.Kind != kind {
 				continue
 			}
-			items, err := fill(ctx, p, src, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
+			items, err := fill(covered(ctx, src, false), p, src, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
 			if err != nil {
 				return Page{}, fmt.Errorf("list proposals of kind %s: %w", kind, err)
 			}
@@ -134,8 +134,9 @@ func (s *Service) find(ctx context.Context, id uuid.UUID) (Proposal, Source, err
 	if err != nil {
 		return Proposal{}, nil, err
 	}
+	decide, _ := ctx.Value(decidingKey{}).(bool)
 	for _, src := range s.sources() {
-		it, ok, err := src.Proposal(ctx, id)
+		it, ok, err := src.Proposal(covered(ctx, src, decide), id)
 		if err != nil {
 			return Proposal{}, nil, err
 		}
@@ -160,7 +161,7 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID, edits []byte) (Kind,
 	if err != nil {
 		return "", nil, err
 	}
-	made, err := src.Accept(ctx, it, edits)
+	made, err := src.Accept(covered(ctx, src, true), it, edits)
 	return it.Kind, made, err
 }
 
@@ -170,11 +171,11 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return src.Reject(ctx, it)
+	return src.Reject(covered(ctx, src, true), it)
 }
 
 func (s *Service) decidable(ctx context.Context, id uuid.UUID) (Proposal, Source, error) {
-	it, src, err := s.find(ctx, id)
+	it, src, err := s.find(context.WithValue(ctx, decidingKey{}, true), id)
 	if err == nil && !it.Decidable {
 		err = fmt.Errorf("%w: a %s is answered at its message", notify.ErrConflict, it.Kind)
 	}
@@ -204,4 +205,36 @@ func decodeCursor(cursor string) (*Key, error) {
 		return nil, paging.InvalidCursor(notify.ErrInvalidInput)
 	}
 	return &Key{At: time.Unix(0, nanos).UTC(), ID: id}, nil
+}
+
+// decidingKey marks a lookup for a decision, which proposals:write
+// covers.
+type decidingKey struct{}
+
+// covered is ctx with the API key's proposals scopes standing in for
+// src's own: proposals:read for what it reads, and to decide
+// proposals:write for what it reads and writes. A key holding a module's
+// own scope reaches that module's kinds, and one that may decide them
+// finds them; a session is unchanged.
+func covered(ctx context.Context, src Source, decide bool) context.Context {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || !p.ViaKey() {
+		return ctx
+	}
+	sc := src.Scopes()
+	var add []string
+	// Who may decide a kind finds what they decide, as the modules' own
+	// operations let a key with their write scope before.
+	decides := decide && (p.Allows(identity.ScopeProposalsWrite) || slices.ContainsFunc(sc.Write, p.Allows))
+	if p.Allows(identity.ScopeProposalsRead) || decides {
+		add = append(add, sc.Read...)
+	}
+	if decide && p.Allows(identity.ScopeProposalsWrite) {
+		add = append(add, sc.Write...)
+	}
+	if len(add) == 0 {
+		return ctx
+	}
+	p.Scopes = append(slices.Clone(p.Scopes), add...)
+	return identity.WithPrincipal(ctx, p)
 }

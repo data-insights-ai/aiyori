@@ -83,7 +83,9 @@ in `module.Provides.Proposals`; `internal/app` hands notify the sources
 of the modules that are on. notify merges their pages oldest first, cuts
 a limited key's reach to its channels, and hands a decision to the
 source that holds the proposal: the module keeps its data, scopes and
-rules (`acceptProposal`'s edits are validated against the kind's schema
+rules; `proposals:read` and `proposals:write` stand in for every
+module's own scopes (`Source.Scopes`), and a key with a module's scope
+reaches that module's kinds (`x-any-scopes`) (`acceptProposal`'s edits are validated against the kind's schema
 there). A kind is open: a client ignores one it does not know, so a new
 module adds one (a `workflow` later) without a break. A workflow's `ask`
 is listed but not decided here (409): its message's buttons answer it.

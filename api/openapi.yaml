@@ -4321,12 +4321,12 @@ paths:
       operationId: listProposals
       summary: List what waits for the caller's decision, oldest first.
       description: >-
-        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there, and a key lists only the kinds whose module's read scope it holds as well. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in
       x-channels: true
-      x-also-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
       parameters:
         - name: kind
           in: query
@@ -4364,7 +4364,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
       responses:
         "200":
           description: The proposal.
@@ -4387,12 +4387,13 @@ paths:
       x-body-limit: 2861740
       summary: Accept a proposal, as proposed or with the caller's edits.
       description: >-
-        The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key needs the module's write scope as well (chat:write for a message, skill:write, assistant:write and, to approve a call, assistant-confirmation:write, memory:write), 403 without it.
+        The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write decides every kind; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. To approve a call a key needs assistant-confirmation:write as well, 403 without it.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: ['chat:write', 'schedule:write', 'skill:write', 'assistant:write', 'assistant-confirmation:write', 'memory:write']
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      x-also-scopes: ['assistant-confirmation:write']
       requestBody:
         content:
           application/json:
@@ -4418,12 +4419,12 @@ paths:
       operationId: rejectProposal
       summary: Reject a proposal; nothing of it takes effect.
       description: >-
-        A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key needs the module's write scope as well, 403 without it.
+        A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
       responses:
         "204":
           description: Rejected.

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
@@ -25,6 +26,15 @@ func (h *Handlers) Proposals() Proposals { return Proposals{h} }
 
 // Kinds implements waiting.Source.
 func (Proposals) Kinds() []waiting.Kind { return []waiting.Kind{waiting.KindMessage} }
+
+// Scopes implements waiting.Source: a message is read and sent with
+// the scheduled messages' scopes and posted with chat:write.
+func (Proposals) Scopes() waiting.Scopes {
+	return waiting.Scopes{
+		Read:  []string{identity.ScopeScheduleRead},
+		Write: []string{identity.ScopeScheduleWrite, identity.ScopeChatWrite},
+	}
+}
 
 // Waiting implements waiting.Source.
 func (s Proposals) Waiting(ctx context.Context, l waiting.Listing) ([]waiting.Proposal, error) {

@@ -102,6 +102,15 @@ type Source interface {
 	Accept(ctx context.Context, p Proposal, edits []byte) (any, error)
 	// Reject decides p no.
 	Reject(ctx context.Context, p Proposal) error
+	// Scopes are the module's own scopes its checks look for: an API key
+	// with one of them reaches its kinds, and proposals:read and
+	// proposals:write stand in for them (Service).
+	Scopes() Scopes
+}
+
+// Scopes are what a source's kinds read with and decide with.
+type Scopes struct {
+	Read, Write []string
 }
 
 // Refused is an acceptance whose edits the keeping module refuses with a

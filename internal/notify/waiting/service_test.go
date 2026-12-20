@@ -22,11 +22,24 @@ type source struct {
 	accepted []uuid.UUID
 	rejected []uuid.UUID
 	edits    []byte
+	// scopes, when set, are what a key needs, as a module checks them.
+	scopes waiting.Scopes
+}
+
+func (s *source) Scopes() waiting.Scopes { return s.scopes }
+
+// allowed is whether the caller holds every scope of need.
+func allowed(ctx context.Context, need []string) bool {
+	p, err := identity.PrincipalFrom(ctx)
+	return err == nil && !slices.ContainsFunc(need, func(sc string) bool { return !p.Allows(sc) })
 }
 
 func (s *source) Kinds() []waiting.Kind { return []waiting.Kind{s.kind} }
 
-func (s *source) Waiting(_ context.Context, l waiting.Listing) ([]waiting.Proposal, error) {
+func (s *source) Waiting(ctx context.Context, l waiting.Listing) ([]waiting.Proposal, error) {
+	if !allowed(ctx, s.scopes.Read) {
+		return nil, nil
+	}
 	var out []waiting.Proposal
 	for _, p := range s.items {
 		if (l.ChannelID == uuid.UUID{} || p.ChannelID == l.ChannelID) && (l.After == nil || l.After.Before(waiting.KeyOf(p))) {
@@ -36,7 +49,10 @@ func (s *source) Waiting(_ context.Context, l waiting.Listing) ([]waiting.Propos
 	return out[:min(l.Limit, len(out))], nil
 }
 
-func (s *source) Proposal(_ context.Context, id uuid.UUID) (waiting.Proposal, bool, error) {
+func (s *source) Proposal(ctx context.Context, id uuid.UUID) (waiting.Proposal, bool, error) {
+	if !allowed(ctx, s.scopes.Read) {
+		return waiting.Proposal{}, false, nil
+	}
 	i := slices.IndexFunc(s.items, func(p waiting.Proposal) bool { return p.ID == id })
 	if i < 0 {
 		return waiting.Proposal{}, false, nil
@@ -44,7 +60,10 @@ func (s *source) Proposal(_ context.Context, id uuid.UUID) (waiting.Proposal, bo
 	return s.items[i], true, nil
 }
 
-func (s *source) Accept(_ context.Context, p waiting.Proposal, edits []byte) (any, error) {
+func (s *source) Accept(ctx context.Context, p waiting.Proposal, edits []byte) (any, error) {
+	if !allowed(ctx, s.scopes.Write) {
+		return nil, identity.ErrForbidden
+	}
 	s.accepted, s.edits = append(s.accepted, p.ID), edits
 	return map[string]string{"made": p.ID.String()}, nil
 }
@@ -158,5 +177,53 @@ func TestALimitedKeyReachesItsChannelsAlone(t *testing.T) {
 		if _, err := s.Get(ctx, id); !errors.Is(err, notify.ErrNotFound) {
 			t.Errorf("get %s beyond the key: %v", id, err)
 		}
+	}
+}
+
+// key is a caller by an API key with scopes.
+func key(t *testing.T, scopes ...string) context.Context {
+	return identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: scopes})
+}
+
+// The proposals' scopes stand in for every module's own, and a key that
+// holds a module's scope, as before /proposals, keeps reaching that
+// module's kinds alone.
+func TestTheProposalsScopesCoverEveryKindAndAModulesScopeItsOwn(t *testing.T) {
+	skill := proposal(waiting.KindSkill, 1, uuid.UUID{})
+	message := proposal(waiting.KindMessage, 2, uuid.NewV7())
+	skills := &source{kind: waiting.KindSkill, items: []waiting.Proposal{skill},
+		scopes: waiting.Scopes{Read: []string{"skill:read"}, Write: []string{"skill:write"}}}
+	messages := &source{kind: waiting.KindMessage, items: []waiting.Proposal{message},
+		scopes: waiting.Scopes{Read: []string{"schedule:read"}, Write: []string{"schedule:write"}}}
+	s := waiting.New()
+	s.SetSources(func() []waiting.Source { return []waiting.Source{skills, messages} })
+	for _, c := range []struct {
+		scopes []string
+		want   int
+	}{
+		{[]string{identity.ScopeProposalsRead}, 2},
+		{[]string{"skill:read"}, 1},
+		{[]string{"chat:read"}, 0},
+	} {
+		page, err := s.List(key(t, c.scopes...), waiting.Filter{}, "", 10)
+		if err != nil || len(page.Items) != c.want {
+			t.Errorf("a key with %v lists %+v, %v; want %d", c.scopes, page.Items, err, c.want)
+		}
+	}
+	_, _, err := s.Accept(key(t, identity.ScopeProposalsWrite), skill.ID, nil)
+	if err != nil {
+		t.Errorf("accept with proposals:write: %v", err)
+	}
+	_, _, err = s.Accept(key(t, "skill:write"), skill.ID, nil)
+	if err != nil {
+		t.Errorf("accept with the skill's write scope alone: %v", err)
+	}
+	_, _, err = s.Accept(key(t, "skill:read", "skill:write"), skill.ID, nil)
+	if err != nil {
+		t.Errorf("accept with the skill's scopes: %v", err)
+	}
+	_, _, err = s.Accept(key(t, identity.ScopeProposalsRead), skill.ID, nil)
+	if !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("accept with proposals:read alone: %v, want forbidden", err)
 	}
 }

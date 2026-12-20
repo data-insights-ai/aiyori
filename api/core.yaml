@@ -4416,8 +4416,9 @@ paths:
         a workflow's question to the caller (ask), which is answered at
         its message, not here. Each module keeps its proposals and its
         rules; a module that is switched off lists none. A key limited to
-        channels lists only the proposals there, and a key lists only the
-        kinds whose module's read scope it holds as well. A client ignores
+        channels lists only the proposals there. A key with proposals:read
+        lists every kind; one with a module's read scope instead (such
+        as assistant:read for toolCall) lists that module's kinds. A client ignores
         a kind it does not know. Each change is proposals.changed, on the
         caller's user:<id> or, for an entry of a channel's record, on
         channel:<id>.
@@ -4425,7 +4426,7 @@ paths:
       x-guests: true
       x-permission: signed-in
       x-channels: true
-      x-also-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
       parameters:
         - name: kind
           in: query
@@ -4464,7 +4465,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
       responses:
         "200":
           description: The proposal.
@@ -4500,14 +4501,17 @@ paths:
         channel's record counts, with the caller's edits; an action item
         needs an owner who reads the channel and a due date within a year.
         A workflow's question (ask) is 409: it is answered at its message.
-        A key needs the module's write scope as well (chat:write for a
-        message, skill:write, assistant:write and, to approve a call,
-        assistant-confirmation:write, memory:write), 403 without it.
+        A key with proposals:write decides every kind; one with a
+        module's write scope instead (schedule:write, skill:write,
+        assistant:write, memory:write) decides that module's kinds. To
+        approve a call a key needs assistant-confirmation:write as well,
+        403 without it.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: [chat:write, schedule:write, skill:write, assistant:write, assistant-confirmation:write, memory:write]
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      x-also-scopes: [assistant-confirmation:write]
       requestBody:
         content:
           application/json:
@@ -4535,13 +4539,14 @@ paths:
         a tool call refused or a question declined (the answer goes on
         without it), an entry of a channel's record removed. A workflow
         that waits on the entry goes on with the rejection. A workflow's
-        question (ask) is 409: it is answered at its message. A key needs
-        the module's write scope as well, 403 without it.
+        question (ask) is 409: it is answered at its message. A key with
+        proposals:write rejects every kind; one with a module's write
+        scope instead rejects that module's kinds, 403 otherwise.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-also-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
       responses:
         "204":
           description: Rejected.

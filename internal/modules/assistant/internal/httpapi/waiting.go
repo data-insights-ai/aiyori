@@ -33,6 +33,16 @@ func (Proposals) Kinds() []waiting.Kind {
 	return []waiting.Kind{waiting.KindSkill, waiting.KindToolCall}
 }
 
+// Scopes implements waiting.Source. Approving a call needs
+// assistant-confirmation:write on top, which nothing stands in for (ADR
+// 0031).
+func (Proposals) Scopes() waiting.Scopes {
+	return waiting.Scopes{
+		Read:  []string{identity.ScopeSkillRead, identity.ScopeAssistantRead},
+		Write: []string{identity.ScopeSkillWrite, identity.ScopeAssistantWrite},
+	}
+}
+
 // Waiting implements waiting.Source. Both lists are short (a hundred
 // calls, the skills' proposals bounded), so they are read whole and cut
 // here.
