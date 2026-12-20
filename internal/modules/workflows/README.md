@@ -46,15 +46,20 @@ versions, checks them against the catalog of kinds, and runs them.
   change it, admins neither, and a key limited to channels reaches none;
   only an account of kind person creates one. Its row has no owner and
   `channel_id` is the person (so the release before ignores it, and the
-  per-channel unique name and limit hold per person); in Go `OwnerID`
-  is the person and `ChannelID` zero. It acts as its person, as they
+  per-channel unique name and count hold per person, against the
+  policy's `WorkflowsPerPerson`); in Go `OwnerID` is the person and
+  `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
+  writing, enabling and starting one (`ErrPersonWorkflowsOff`), and no
+  trigger or schedule starts one. It acts as its person, as they
   may act then (`runs/person.go`), with no account of its own: every
   message it posts carries `chat.Automation`, which readers see and which
   starts no message trigger. Every trigger and step names its place
   (`personPlace`), it has no slash command (`personCommand`), and a
   direct conversation is a place. Its runs have the zero channel and
-  `person_id`; their events go to `user:<id>`, the workspace default
-  retention applies, and its agent steps are paid by the personal side
+  `person_id` (the API leaves their `channelId` out); their events go
+  to `user:<id>`, the workspace default retention applies, a hold on
+  the person or on a channel the run acted in (a place its version
+  names, a channel its data holds) keeps their data, and its agent steps are paid by the personal side
   (`wakes.Wake.Personal`) within the person's hour. The erasure deletes
   it with its runs; the export holds its steps and runs.
 - A workspace workflow (scope `workspace`, `internal/workspace/`) is the

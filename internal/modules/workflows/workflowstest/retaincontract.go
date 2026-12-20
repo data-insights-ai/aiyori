@@ -128,3 +128,39 @@ func endedRunOf(
 	}
 	return done
 }
+
+// heldPersonRuns: a run of a person's own workflow has no channel, so a
+// hold on a channel keeps its data when the run acted there: a place its
+// version names, or one its data holds (a trigger's place).
+func heldPersonRuns(t *testing.T, s workflows.Store) {
+	held, free, ann := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	own := func(place uuid.UUID) workflows.Workflow {
+		t.Helper()
+		w := workflows.Workflow{
+			ID: uuid.NewV7(), Scope: workflows.ScopePerson, OwnerID: ann, Name: "Digest " + place.String(), Enabled: true, Version: 1,
+			Definition: []byte(`{"trigger":{"kind":"member","place":"` + free.String() + `"},"steps":[{"id":"a","kind":"post","place":"` +
+				place.String() + `","text":"x"}]}`),
+			CreatedAt: runAt.Add(-time.Hour), UpdatedAt: runAt.Add(-time.Hour),
+		}
+		if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	mine := func(r *workflows.Run) { r.PersonID = ann }
+	at := runAt.Add(time.Minute)
+	named := endedRunOf(t, s, own(held), "member:1", at, map[string]string{"trigger.text": "named"}, mine)
+	elsewhere := own(free)
+	inData := endedRunOf(t, s, elsewhere, "member:2", at, map[string]string{"trigger.place": held.String()}, mine)
+	gone := endedRunOf(t, s, elsewhere, "member:3", at, map[string]string{"trigger.place": free.String()}, mine)
+	holds := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{held}}, nil
+	}
+	n, err := s.ExpireRunData(t.Context(), records.Expiry{Before: runAt.Add(time.Hour)}, holds, 10)
+	if err != nil || n != 1 || len(dataOf(t, s, gone)) != 0 {
+		t.Errorf("expired %d %v; want the run that acted only where no hold is emptied", n, err)
+	}
+	if len(dataOf(t, s, named)) == 0 || len(dataOf(t, s, inData)) == 0 {
+		t.Error("a run that acted in a held channel lost its data")
+	}
+}

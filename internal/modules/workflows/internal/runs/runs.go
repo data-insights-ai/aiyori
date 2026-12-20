@@ -99,6 +99,9 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 	if err := s.pausedHere(ctx, w); err != nil {
 		return Detail{}, err
 	}
+	if err := s.personOff(ctx, w); err != nil {
+		return Detail{}, err
+	}
 	data := map[string]string{"trigger.person": p.UserID.String()}
 	// A person's own workflow has no channel: its person starts it
 	// (AccessIn let no one else read it), and each step checks its place.
@@ -122,7 +125,7 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 // start inserts a new run of w's current version and audits it.
 func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
-	if err != nil || st.Depth > pol.Limits.RunDepth {
+	if err != nil || st.Depth > pol.Limits.RunDepth || w.Personal() && !pol.PersonWorkflows {
 		return workflows.Run{}, err
 	}
 	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), pol.Limits.Runs())
@@ -216,6 +219,9 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	w, err := s.retryable(ctx, r)
 	if err != nil {
+		return Detail{}, err
+	}
+	if err := s.personOff(ctx, w); err != nil {
 		return Detail{}, err
 	}
 	next := r

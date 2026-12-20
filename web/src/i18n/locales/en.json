@@ -5504,7 +5504,12 @@
       "between": "From {{lo}} to {{hi}}.",
       "retentionHint": "0 keeps run data as long as each channel's retention.",
       "invalid": "A value lies outside the operator's limits.",
-      "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
+      "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again.",
+      "personWorkflows": "People's own workflows",
+      "personWorkflowsHint": "Every person keeps workflows of their own under Settings → Workflows, which act as them. Off, none is created, changed, turned on or run; people still read and delete theirs.",
+      "personOn": "On",
+      "personOff": "Off",
+      "workflowsPerPerson": "Workflows per person"
     },
     "kindLine": {
       "agent": "An agent answers in a channel, with an instruction of this step.",
@@ -5532,7 +5537,9 @@
       "title": "Workflows",
       "intro": "Your own workflows. Only you see them, admins neither. They act as you wherever you may post, and every message they post shows \"by workflow\" next to your name. Your personal AI budget pays for their agent steps.",
       "none": "No workflows of your own yet",
-      "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it."
+      "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it.",
+      "off": "Your admins turned people's own workflows off. You can read and delete yours, but not create, change, turn on or start one.",
+      "full": "You keep as many workflows of your own as allowed."
     },
     "ownWorkflow": "you (your own workflow)"
   }

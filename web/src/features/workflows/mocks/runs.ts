@@ -4,6 +4,7 @@ import { channelHasLabel } from '../../chat/mocks/labels';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
+import { mockPersonPolicy } from './policy';
 import { current, runChanged, state, viewedRun } from './workflowState';
 
 type Workflow = components['schemas']['Workflow'];
@@ -12,14 +13,14 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 // A workflow's runs. A run started in the mock ends at once: the mock
 // runs no step.
 
-function startedRun(w: Workflow, channelId: string, text?: string): WorkflowRun {
+function startedRun(w: Workflow, channelId: string | undefined, text?: string): WorkflowRun {
   const now = new Date().toISOString();
   const caller = mockAccounts()[0]?.id;
   return {
     id: crypto.randomUUID(),
     workflowId: w.id,
     version: w.version,
-    channelId,
+    ...(channelId ? { channelId } : {}),
     state: 'succeeded',
     trigger: 'command',
     ...(caller ? { startedBy: caller } : {}),
@@ -58,8 +59,13 @@ export const workflowRunsHandlers = [
     if (!w.enabled || w.definition.trigger.kind !== 'command')
       return response('default').json(problem(409), { status: 409 });
     const body = await request.json();
+    // A person's own runs in no channel, and not while the policy turns
+    // people's own workflows off.
+    if (w.scope === 'person' && !mockPersonPolicy().on)
+      return response('default').json(problem(403), { status: 403 });
     const channelId = w.scope === 'workspace' ? body.channelId : w.channelId;
-    if (!channelId) return response('default').json(problem(409), { status: 409 });
+    if (!channelId && w.scope !== 'person')
+      return response('default').json(problem(409), { status: 409 });
     const r = startedRun(w, channelId, body.text);
     runs.push(r);
     runChanged(r);

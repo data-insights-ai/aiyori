@@ -96,8 +96,10 @@ func TestAPersonsWorkflowNamesItsPlacesAndIsPaidByThem(t *testing.T) {
 
 func TestAPersonHoldsThePolicysWorkflowsAndLosesThemWithTheAccount(t *testing.T) {
 	w := newWorld(t)
-	for i := range workflows.DefaultLimits.WorkflowsPerChannel {
-		if _, err := w.s.Create(w.as(w.owner), w.own("Digest "+string(rune('A'+i/26))+string(rune('a'+i%26)))); err != nil {
+	// Its own limit, not a channel's.
+	w.setPolicy(t, func(p *workflows.Policy) { p.WorkflowsPerPerson = 3 })
+	for i := range 3 {
+		if _, err := w.s.Create(w.as(w.owner), w.own("Digest "+string(rune('a'+i)))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -108,7 +110,7 @@ func TestAPersonHoldsThePolicysWorkflowsAndLosesThemWithTheAccount(t *testing.T)
 		t.Errorf("another person's first: %v", err)
 	}
 	data, err := w.s.PersonalData(t.Context(), w.owner)
-	if err != nil || len(data.Workflows) != workflows.DefaultLimits.WorkflowsPerChannel || len(data.Workflows[0].Definition) == 0 {
+	if err != nil || len(data.Workflows) != 3 || len(data.Workflows[0].Definition) == 0 {
 		t.Errorf("the export holds %d of them (%v)", len(data.Workflows), err)
 	}
 	if err := w.s.ErasePerson(t.Context(), w.owner); err != nil {
@@ -118,7 +120,7 @@ func TestAPersonHoldsThePolicysWorkflowsAndLosesThemWithTheAccount(t *testing.T)
 	if err != nil || len(left) != 0 {
 		t.Errorf("after the erasure: %d left (%v)", len(left), err)
 	}
-	if n := countOf(w.audit.actions(), audit.WorkflowDeleted); n != workflows.DefaultLimits.WorkflowsPerChannel {
+	if n := countOf(w.audit.actions(), audit.WorkflowDeleted); n != 3 {
 		t.Errorf("audited %d deletes", n)
 	}
 	if others, err := w.s.ListOwn(w.as(w.member)); err != nil || len(others) != 1 {
@@ -134,4 +136,34 @@ func countOf(actions []audit.Action, a audit.Action) int {
 		}
 	}
 	return n
+}
+
+// An admin turns people's own workflows off: none is created, written,
+// enabled or started then; the ones there stay for their persons to read
+// and delete.
+func TestAnAdminTurnsPeoplesOwnWorkflowsOff(t *testing.T) {
+	w := newWorld(t)
+	mine, err := w.s.Create(w.as(w.owner), w.own("Digest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.setPolicy(t, func(p *workflows.Policy) { p.PersonWorkflows = false })
+	_, err = w.s.Create(w.as(w.owner), w.own("Another"))
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("created while off: %v", err)
+	}
+	off, err := w.s.Update(w.as(w.owner), mine.ID, workflows.Change{Version: 1, Enabled: new(false)})
+	if err != nil {
+		t.Fatalf("turning its own off while off: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.owner), mine.ID, workflows.Change{Version: off.Version, Enabled: new(true)})
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("enabled while off: %v", err)
+	}
+	if _, err := w.s.Get(w.as(w.owner), mine.ID); err != nil {
+		t.Errorf("read while off: %v", err)
+	}
+	if err := w.s.Delete(w.as(w.owner), mine.ID); err != nil {
+		t.Errorf("deleted while off: %v", err)
+	}
 }

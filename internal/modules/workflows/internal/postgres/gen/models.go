@@ -63,6 +63,8 @@ type WorkflowsPolicy struct {
 	BranchesPerParallel int32
 	MinIntervalMinutes  int32
 	DataPerRun          int32
+	PersonWorkflows     bool
+	WorkflowsPerPerson  int32
 }
 
 type WorkflowsRun struct {

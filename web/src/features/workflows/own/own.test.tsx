@@ -3,6 +3,8 @@ import { screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { renderPage } from '../../chat/testing';
+import { api } from '../../../api/client';
+import { allowPersonWorkflowsMock } from '../mocks/policy';
 import { OwnWorkflows } from './OwnWorkflows';
 
 // Settings → Workflows on the mocks, signed in as Ada: her own digest,
@@ -24,4 +26,21 @@ test("a new workflow of one's own asks for the place of each step", async () => 
   await userEvent.click(await screen.findByRole('button', { name: 'New workflow' }));
   const editor = await screen.findByRole('dialog', { name: 'New workflow of your own' });
   expect(within(editor).queryByRole('combobox', { name: /Label/ })).not.toBeInTheDocument();
+});
+
+test("while the policy turns people's own workflows off, none is created or started", async () => {
+  const body = (name: string) => ({
+    scope: 'person' as const,
+    name,
+    definition: { trigger: { kind: 'command' }, steps: [{ id: 'say', kind: 'post', text: 'Hi' }] },
+  });
+  const started = (await api.POST('/workflows', { body: body('Hello') })).data;
+  allowPersonWorkflowsMock(false);
+  const made = await api.POST('/workflows', { body: body('Late') });
+  expect(made.response.status).toBe(403);
+  const run = await api.POST('/workflows/{workflowId}/runs', {
+    params: { path: { workflowId: started?.id ?? '' } },
+    body: {},
+  });
+  expect(run.response.status).toBe(403);
 });

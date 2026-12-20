@@ -138,11 +138,18 @@ export function changed(w: Workflow) {
   if (admin) mockRealtime.emit(`user:${admin}`, { type: 'workflow_overview.changed' });
 }
 
+/** A run moved: on its channel, or for a person's own workflow on its
+ * person's topic, without a channel. */
 export function runChanged(r: WorkflowRun) {
-  mockRealtime.emit(`channel:${r.channelId}`, {
-    type: 'workflow_run.changed',
-    channelId: r.channelId,
-    workflowId: r.workflowId,
-    runId: r.id,
-  });
+  const ids = { workflowId: r.workflowId, runId: r.id };
+  if (r.channelId) {
+    mockRealtime.emit(`channel:${r.channelId}`, {
+      type: 'workflow_run.changed',
+      channelId: r.channelId,
+      ...ids,
+    });
+    return;
+  }
+  const owner = state.workflows.find((w) => w.id === r.workflowId)?.ownerId;
+  if (owner) mockRealtime.emit(`user:${owner}`, { type: 'workflow_run.changed', ...ids });
 }

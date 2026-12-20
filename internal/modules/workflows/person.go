@@ -10,6 +10,7 @@ package workflows
 
 import (
 	"context"
+	"fmt"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -93,4 +94,18 @@ func personalPayers(c definition.Checked) []Payer {
 		out = append(out, Payer{StepID: id, Side: SidePersonal})
 	}
 	return out
+}
+
+// ErrPersonWorkflowsOff is the workspace's policy turning people's own
+// workflows off: none is created, written, enabled or started.
+var ErrPersonWorkflowsOff = fmt.Errorf("%w: the workspace's policy turned people's own workflows off", ErrForbidden)
+
+// personPolicy is the policy that holds for a person's own workflow once
+// it lets people keep theirs.
+func (s *Service) personPolicy(ctx context.Context) (Policy, error) {
+	pol, err := s.ForChannel(ctx, uuid.UUID{})
+	if err == nil && !pol.PersonWorkflows {
+		err = ErrPersonWorkflowsOff
+	}
+	return pol, err
 }

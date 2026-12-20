@@ -56,7 +56,7 @@ func exportedVersion(v workflows.WrittenVersion) api.ExportedWorkflowVersion {
 // with its trigger and steps, which are theirs.
 func exportedWorkflow(w workflows.Workflow) (api.ExportedWorkflow, error) {
 	scope := api.WorkflowScope(w.Scope)
-	out := api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: types.UUID(w.ChannelID), Scope: &scope, Name: w.Name, CreatedAt: w.CreatedAt}
+	out := api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: optionalID(w.ChannelID), Scope: &scope, Name: w.Name, CreatedAt: w.CreatedAt}
 	if !w.Personal() {
 		return out, nil
 	}

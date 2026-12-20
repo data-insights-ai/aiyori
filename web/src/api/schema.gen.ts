@@ -7477,13 +7477,13 @@ export interface paths {
         };
         /**
          * List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
-         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too; it never holds a person's own workflow. With scope person and without channelId, every person lists their own workflows (one page, at most the policy's workflowsPerChannel), which nobody else sees; a key limited to channels gets none. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
+         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too; it never holds a person's own workflow. With scope person and without channelId, every person lists their own workflows (one page, at most the policy's workflowsPerPerson), which nobody else sees; a key limited to channels gets none. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
          */
         get: operations["listWorkflows"];
         put?: never;
         /**
          * Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
-         * @description Scope channel: the caller becomes its owner: it may do what the owner may, in the places the owner reaches. Scope workspace (admins alone, 403 for anyone else): its place is the label `labelId`, it runs in every channel with that label, each run in one of them, and has no owner: it acts as its own account, which joins a labelled channel, and names no place (problem workspacePlace). Scope person: every person's own, which only they see and change; it has no channel, so it names the place of its trigger and of every step that acts in one (problem personPlace), its direct conversations too, and starts from startWorkflowRun, not a slash command (personCommand); it counts toward the policy's workflowsPerChannel per person (409 past it). Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
+         * @description Scope channel: the caller becomes its owner: it may do what the owner may, in the places the owner reaches. Scope workspace (admins alone, 403 for anyone else): its place is the label `labelId`, it runs in every channel with that label, each run in one of them, and has no owner: it acts as its own account, which joins a labelled channel, and names no place (problem workspacePlace). Scope person: every person's own, which only they see and change; it has no channel, so it names the place of its trigger and of every step that acts in one (problem personPlace), its direct conversations too, and starts from startWorkflowRun, not a slash command (personCommand); it counts toward the policy's workflowsPerPerson (409 past it), and 403 while the policy's personWorkflows is off. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -15288,6 +15288,10 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone. */
             retentionDays: number;
+            /** @description Whether people keep workflows of their own (scope person); true when absent. Off, none is created, written as a new version, enabled, started or run by its trigger or schedule (403); the ones there stay for their persons to read and delete. */
+            personWorkflows?: boolean;
+            /** @description Workflows of their own a person keeps; 50 when absent. */
+            workflowsPerPerson?: number;
         };
         WorkflowPolicy: {
             /** @description Sent back with a change; 0 while no admin set one. */
@@ -15298,6 +15302,10 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept at most; 0 follows the channel's retention alone. */
             retentionDays: number;
+            /** @description Whether people keep workflows of their own (scope person); true by default. */
+            personWorkflows: boolean;
+            /** @description Workflows of their own a person keeps (50 by default, at most 1000). */
+            workflowsPerPerson: number;
             ceilings: components["schemas"]["WorkflowLimits"];
             /**
              * Format: uuid
@@ -15591,9 +15599,9 @@ export interface components {
             version: number;
             /**
              * Format: uuid
-             * @description The run's channel, whose side pays; the zero id (00000000-0000-0000-0000-000000000000) for a run of a person's own workflow, which belongs to the person.
+             * @description The run's channel, whose side pays; absent for a run of a person's own workflow (scope person), which belongs to the person and has no channel.
              */
-            channelId: string;
+            channelId?: string;
             state: components["schemas"]["WorkflowRunState"];
             /** @description The kind of trigger that started it. */
             trigger: string;
@@ -15651,9 +15659,9 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description The workflow's channel; the zero id for the person's own workflow, which has none.
+             * @description The workflow's channel; absent for the person's own workflow, which has none.
              */
-            channelId: string;
+            channelId?: string;
             scope?: components["schemas"]["WorkflowScope"];
             /** @description The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's. */
             definition?: components["schemas"]["WorkflowDefinition"];

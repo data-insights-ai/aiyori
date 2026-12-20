@@ -298,7 +298,7 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 	}
 	// The channel's runs are counted with its own limits.
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
-	if err != nil {
+	if err != nil || w.Personal() && !pol.PersonWorkflows {
 		return next, nil, err
 	}
 	return next, []workflows.Start{{Run: s.newRun(w, st), Limits: pol.Limits.Runs()}}, nil

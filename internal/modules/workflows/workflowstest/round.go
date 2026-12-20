@@ -207,7 +207,7 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	defer s.mu.Unlock()
 	order := make([]int, 0, len(s.runs))
 	for i, r := range s.runs {
-		if expires(r, e, h) {
+		if expires(r, e, h) && !s.actedInHeld(r, h.Channels) {
 			order = append(order, i)
 		}
 	}

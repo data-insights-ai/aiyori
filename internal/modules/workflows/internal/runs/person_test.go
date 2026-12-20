@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"uuid"
 
@@ -99,5 +100,31 @@ func TestAPersonsWorkflowIsPaidByThemAndRemindsThem(t *testing.T) {
 	}
 	if d := w.run(started.ID); d.State != workflows.RunSucceeded {
 		t.Errorf("run %+v", d)
+	}
+}
+
+// While the policy turns people's own workflows off, none starts: not by
+// its person, not on a message.
+func TestAPersonsWorkflowRunsNotWhileThePolicyTurnsThemOff(t *testing.T) {
+	w := newWorld(t)
+	command := w.own(`{"trigger":{"kind":"command"},"steps":[{"id":"say","kind":"post","place":"` + w.channel.String() + `","text":"Hi"}]}`)
+	heard, err := w.defs.Create(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Heard", Definition: []byte(
+		`{"trigger":{"kind":"message","place":"` + w.channel.String() + `"},"steps":[{"id":"say","kind":"post","place":"` +
+			w.channel.String() + `","text":"Heard"}]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.policy(func(p *workflows.Policy) { p.PersonWorkflows = false })
+	_, err = w.runs.Start(w.as(w.owner), command.ID, "")
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("started while off: %v", err)
+	}
+	msg := w.chat.message(w.channel, w.member, "hello", identity.KindPerson)
+	if err := w.runs.MessagePosted(context.Background(), w.channel, msg); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if runs, _, _ := w.runs.List(w.as(w.owner), heard.ID, uuid.UUID{}, 10); len(runs) != 0 {
+		t.Errorf("a message started %d runs while off", len(runs))
 	}
 }

@@ -258,8 +258,10 @@ the same as a channel's.
   command belongs to a channel, so they have none.
 - **You pay.** Their **Ask an agent** steps are paid by your personal AI
   budget and count toward your own runs per hour.
-- **Limits and retention.** You keep at most as many as a channel may
-  (50 unless your admins set less). Their runs count with the
+- **Limits and retention.** You keep at most 50 unless your admins set
+  another number, and admins may turn people's own workflows off: then
+  none is created, changed, turned on or run, and you can still read and
+  delete yours. Their runs count with the
   workspace's limits, and their data follows the workspace's default
   retention.
 - If you can no longer reach a channel a step posts in, or your account

@@ -204,6 +204,7 @@ export function WorkflowEditor({
           />
           <SaveError
             base={draft.base}
+            personal={personal}
             error={nameTaken ? null : save.error}
             restart={(w) => {
               draft.restart(w);
@@ -329,13 +330,16 @@ function LabelField({
 
 /** Why the last save failed (a taken name the name field says): a
  * version written meanwhile offers to reload it; a new workflow's other
- * 409 is a full channel. */
+ * 409 is a full channel, or a person holding as many of their own as
+ * allowed; a 403 for one's own is the policy turning them off. */
 function SaveError({
   base,
+  personal,
   error,
   restart,
 }: {
   base: Workflow | undefined;
+  personal: boolean;
   error: Error | null;
   restart: (w: Workflow) => void;
 }) {
@@ -346,8 +350,8 @@ function SaveError({
       <ErrorText
         error={error}
         invalid={t('workflows.editor.invalid')}
-        conflict={t('workflows.editor.channelFull')}
-        forbidden={t('workflows.editor.forbidden')}
+        conflict={t(personal ? 'workflows.own.full' : 'workflows.editor.channelFull')}
+        forbidden={t(personal ? 'workflows.own.off' : 'workflows.editor.forbidden')}
       />
     );
   }

@@ -401,6 +401,11 @@ WHERE ended_at < $1::timestamptz AND data <> '{}'::jsonb
             AND NOT (r.channel_id = ANY($3::uuid[]))
             AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY($4::uuid[]))
             AND NOT (coalesce(r.person_id, '00000000-0000-0000-0000-000000000000') = ANY($4::uuid[]))
+            AND NOT (r.person_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM unnest($3::uuid[]) h
+                WHERE h::text IN (SELECT d.value FROM jsonb_each_text(r.data) d)
+                    OR h::text IN (SELECT p #>> '{}' FROM workflows.versions v, jsonb_path_query(v.definition, 'strict $.**.place') p
+                        WHERE v.workflow_id = r.workflow_id AND v.version = r.version)))
             AND NOT EXISTS (
                 SELECT 1 FROM jsonb_each_text(r.data) d
                 WHERE d.value = ANY($5::text[]))
@@ -421,7 +426,8 @@ type ExpireRunDataParams struct {
 // one channel (or of every channel, channel zero) that ended before,
 // oldest first, but those a legal hold keeps (on the channel, or a
 // custodian who started the run, whose own workflow ran it or whom its
-// data names). The outer
+// data names; a person's own workflow's run also on a channel it acted
+// in: one its version names as a place, or one its data holds). The outer
 // conditions are checked again on a run a retry moved meanwhile.
 func (q *Queries) ExpireRunData(ctx context.Context, arg ExpireRunDataParams) (int64, error) {
 	result, err := q.db.Exec(ctx, expireRunData,

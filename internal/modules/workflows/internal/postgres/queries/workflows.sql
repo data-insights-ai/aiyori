@@ -169,8 +169,8 @@ SELECT * FROM workflows.policy;
 -- at once the second finds the row and stores nothing.
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
-    retention_days, updated_by, updated_at)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+    retention_days, updated_by, updated_at, person_workflows, workflows_per_person)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdatePolicy :execrows
@@ -183,7 +183,8 @@ UPDATE workflows.policy SET version = sqlc.arg(version), creators = sqlc.arg(cre
     run_depth = sqlc.arg(run_depth), steps_per_definition = sqlc.arg(steps_per_definition),
     branches_per_parallel = sqlc.arg(branches_per_parallel), min_interval_minutes = sqlc.arg(min_interval_minutes),
     data_per_run = sqlc.arg(data_per_run), retention_days = sqlc.arg(retention_days), updated_by = sqlc.narg(updated_by),
-    updated_at = sqlc.arg(updated_at)
+    updated_at = sqlc.arg(updated_at), person_workflows = sqlc.arg(person_workflows),
+    workflows_per_person = sqlc.arg(workflows_per_person)
 WHERE version = sqlc.arg(from_version);
 
 -- name: UnnamePolicy :exec

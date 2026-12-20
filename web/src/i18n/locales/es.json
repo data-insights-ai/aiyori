@@ -5504,7 +5504,12 @@
       "between": "De {{lo}} a {{hi}}.",
       "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
       "invalid": "Un valor está fuera de los límites del operador.",
-      "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
+      "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo.",
+      "personWorkflows": "Flujos de trabajo propios de las personas",
+      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Ajustes → Flujos de trabajo, que actúan como ella. Desactivado, no se crea, cambia, activa ni ejecuta ninguno; las personas siguen leyendo y eliminando los suyos.",
+      "personOn": "Activado",
+      "personOff": "Desactivado",
+      "workflowsPerPerson": "Flujos de trabajo por persona"
     },
     "kindLine": {
       "agent": "Un agente responde en un canal, con una instrucción de este paso.",
@@ -5532,7 +5537,9 @@
       "title": "Flujos de trabajo",
       "intro": "Sus propios flujos de trabajo. Solo usted los ve, tampoco los administradores. Actúan como usted dondequiera que pueda publicar, y cada mensaje que publican muestra «por flujo de trabajo» junto a su nombre. Su presupuesto personal de IA paga sus pasos de agente.",
       "none": "Aún no tiene flujos de trabajo propios",
-      "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia."
+      "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia.",
+      "off": "Sus administradores desactivaron los flujos de trabajo propios. Puede leer y eliminar los suyos, pero no crear, cambiar, activar ni iniciar ninguno.",
+      "full": "Ya tiene tantos flujos de trabajo propios como se permiten."
     },
     "ownWorkflow": "usted (su propio flujo de trabajo)"
   }

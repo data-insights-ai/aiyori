@@ -50,3 +50,17 @@ func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.
 // person's workflow names every place (validateWorkflow's personPlace),
 // so only a definition stored past that check has one, and the step fails.
 var errNoPlace = errors.New("workflows: the step names no place, and the run has no channel")
+
+// personOff refuses a run of a person's own workflow while the
+// workspace's policy turns them off; a trigger or a schedule starts
+// none then either (start, the schedule's round).
+func (s *Service) personOff(ctx context.Context, w workflows.Workflow) error {
+	if !w.Personal() {
+		return nil
+	}
+	pol, err := s.p.Definitions.ForChannel(ctx, uuid.UUID{})
+	if err == nil && !pol.PersonWorkflows {
+		err = workflows.ErrPersonWorkflowsOff
+	}
+	return err
+}

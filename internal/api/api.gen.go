@@ -9832,9 +9832,9 @@ type ExportedStatus struct {
 
 // ExportedWorkflow defines model for ExportedWorkflow.
 type ExportedWorkflow struct {
-	// ChannelId The workflow's channel; the zero id for the person's own workflow, which has none.
-	ChannelId openapi_types.UUID `json:"channelId"`
-	CreatedAt time.Time          `json:"createdAt"`
+	// ChannelId The workflow's channel; absent for the person's own workflow, which has none.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
 
 	// Definition The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's.
 	Definition *WorkflowDefinition `json:"definition,omitempty"`
@@ -14344,6 +14344,9 @@ type WorkflowPolicy struct {
 	Creators WorkflowCreators `json:"creators"`
 	Limits   WorkflowLimits   `json:"limits"`
 
+	// PersonWorkflows Whether people keep workflows of their own (scope person); true by default.
+	PersonWorkflows bool `json:"personWorkflows"`
+
 	// RetentionDays Days after its end a run's data is kept at most; 0 follows the channel's retention alone.
 	RetentionDays int `json:"retentionDays"`
 
@@ -14356,6 +14359,9 @@ type WorkflowPolicy struct {
 
 	// Version Sent back with a change; 0 while no admin set one.
 	Version int `json:"version"`
+
+	// WorkflowsPerPerson Workflows of their own a person keeps (50 by default, at most 1000).
+	WorkflowsPerPerson int `json:"workflowsPerPerson"`
 }
 
 // WorkflowPolicyChange defines model for WorkflowPolicyChange.
@@ -14363,6 +14369,9 @@ type WorkflowPolicyChange struct {
 	// Creators Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
 	Creators WorkflowCreators `json:"creators"`
 	Limits   WorkflowLimits   `json:"limits"`
+
+	// PersonWorkflows Whether people keep workflows of their own (scope person); true when absent. Off, none is created, written as a new version, enabled, started or run by its trigger or schedule (403); the ones there stay for their persons to read and delete.
+	PersonWorkflows *bool `json:"personWorkflows,omitempty"`
 
 	// RetentionDays Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone.
 	RetentionDays int `json:"retentionDays"`
@@ -14372,6 +14381,9 @@ type WorkflowPolicyChange struct {
 
 	// Version The version as read; 0 while no admin set one.
 	Version int `json:"version"`
+
+	// WorkflowsPerPerson Workflows of their own a person keeps; 50 when absent.
+	WorkflowsPerPerson *int `json:"workflowsPerPerson,omitempty"`
 }
 
 // WorkflowProblem defines model for WorkflowProblem.
@@ -14417,8 +14429,8 @@ type WorkflowResume struct {
 
 // WorkflowRun defines model for WorkflowRun.
 type WorkflowRun struct {
-	// ChannelId The run's channel, whose side pays; the zero id (00000000-0000-0000-0000-000000000000) for a run of a person's own workflow, which belongs to the person.
-	ChannelId openapi_types.UUID `json:"channelId"`
+	// ChannelId The run's channel, whose side pays; absent for a run of a person's own workflow (scope person), which belongs to the person and has no channel.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
 
 	// CostUsd What its agent steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
 	CostUsd   *float64  `json:"costUsd,omitempty"`

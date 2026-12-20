@@ -52,7 +52,7 @@ paths:
         for anyone else, a key limited to channels too; it never holds a
         person's own workflow. With scope person and without channelId,
         every person lists their own workflows (one page, at most the
-        policy's workflowsPerChannel), which nobody else sees; a key
+        policy's workflowsPerPerson), which nobody else sees; a key
         limited to channels gets none. A page may hold fewer items than limit, or none,
         while nextCursor is set; the cursor is opaque and opens only for
         the admin it was given to.
@@ -109,7 +109,8 @@ paths:
         step that acts in one (problem personPlace), its direct
         conversations too, and starts from startWorkflowRun, not a slash
         command (personCommand); it counts toward the policy's
-        workflowsPerChannel per person (409 past it). Refused (422 with every problem, as
+        workflowsPerPerson (409 past it), and 403 while the policy's
+        personWorkflows is off. Refused (422 with every problem, as
         validateWorkflow lists them) for a definition that does not hold,
         a place the caller does not read or that is end-to-end encrypted,
         and a direct conversation as the workflow's channel. A step of a
@@ -649,10 +650,22 @@ components:
           description: >-
             Days after its end a run's data is kept, when shorter than its
             channel's retention; 0 follows the channel's alone.
+        personWorkflows:
+          type: boolean
+          description: >-
+            Whether people keep workflows of their own (scope person); true
+            when absent. Off, none is created, written as a new version,
+            enabled, started or run by its trigger or schedule (403); the ones
+            there stay for their persons to read and delete.
+        workflowsPerPerson:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Workflows of their own a person keeps; 50 when absent.
     WorkflowPolicy:
       type: object
       additionalProperties: false
-      required: [version, creators, limits, retentionDays, ceilings]
+      required: [version, creators, limits, retentionDays, ceilings, personWorkflows, workflowsPerPerson]
       properties:
         version:
           type: integer
@@ -671,6 +684,13 @@ components:
           type: integer
           minimum: 0
           description: Days after its end a run's data is kept at most; 0 follows the channel's retention alone.
+        personWorkflows:
+          type: boolean
+          description: Whether people keep workflows of their own (scope person); true by default.
+        workflowsPerPerson:
+          type: integer
+          minimum: 1
+          description: Workflows of their own a person keeps (50 by default, at most 1000).
         ceilings:
           $ref: "#/components/schemas/WorkflowLimits"
         updatedBy:
@@ -1295,7 +1315,7 @@ components:
     WorkflowRun:
       type: object
       additionalProperties: false
-      required: [id, workflowId, version, channelId, state, trigger, steps, createdAt, updatedAt]
+      required: [id, workflowId, version, state, trigger, steps, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1311,9 +1331,9 @@ components:
           type: string
           format: uuid
           description: >-
-            The run's channel, whose side pays; the zero id
-            (00000000-0000-0000-0000-000000000000) for a run of a person's
-            own workflow, which belongs to the person.
+            The run's channel, whose side pays; absent for a run of a
+            person's own workflow (scope person), which belongs to the person
+            and has no channel.
         state:
           $ref: "#/components/schemas/WorkflowRunState"
         trigger:
@@ -1415,7 +1435,7 @@ components:
     ExportedWorkflow:
       type: object
       additionalProperties: false
-      required: [id, channelId, name, createdAt]
+      required: [id, name, createdAt]
       properties:
         id:
           type: string
@@ -1423,7 +1443,7 @@ components:
         channelId:
           type: string
           format: uuid
-          description: The workflow's channel; the zero id for the person's own workflow, which has none.
+          description: The workflow's channel; absent for the person's own workflow, which has none.
         scope:
           $ref: "#/components/schemas/WorkflowScope"
         definition:

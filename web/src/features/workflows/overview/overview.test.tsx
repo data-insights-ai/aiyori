@@ -221,3 +221,15 @@ test('a workspace workflow says where a channel’s own workflow has its command
     within(dialog).getByText("/help starts the channel's own workflow in 1 channel"),
   ).toBeInTheDocument();
 });
+
+test("an admin turns people's own workflows off and sets how many each keeps", async () => {
+  const { section, perHour } = await editPolicy();
+  await userEvent.type(perHour, '120');
+  await userEvent.click(within(section).getByRole('checkbox', { name: "People's own workflows" }));
+  const perPerson = within(section).getByRole('spinbutton', { name: 'Workflows per person' });
+  await userEvent.clear(perPerson);
+  await userEvent.type(perPerson, '17');
+  await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
+  expect(await within(section).findByText('Off')).toBeInTheDocument();
+  expect(within(section).getByText('17')).toBeInTheDocument();
+});

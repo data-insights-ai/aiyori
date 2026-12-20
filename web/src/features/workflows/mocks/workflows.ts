@@ -4,7 +4,7 @@ import { me, state as chat } from '../../chat/mocks/chatState';
 import { channelHasLabel } from '../../chat/mocks/labels';
 import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
-import { mockAllowance } from './policy';
+import { mockAllowance, mockPersonPolicy } from './policy';
 import { mockKinds, mockProblems } from './validation';
 import { changed, current, ownedByCaller, state, viewed, viewedHere } from './workflowState';
 
@@ -179,11 +179,15 @@ export const workflowsHandlers = [
     const { workflows } = current();
     const own = body.scope === 'person';
     if (!own && !state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (own && !mockPersonPolicy().on)
+      return response('default').json(forbidden(), { status: 403 });
     if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
     const same = (w: Workflow) =>
       own ? isOwn(w) : w.scope === body.scope && w.channelId === body.channelId;
     if (workflows.some((w) => same(w) && w.name === body.name))
       return response('default').json(nameTaken(), { status: 409 });
+    if (own && workflows.filter(isOwn).length >= mockPersonPolicy().perPerson)
+      return response('default').json(problem(409), { status: 409 });
     const w = created(body);
     workflows.push(w);
     changed(w);

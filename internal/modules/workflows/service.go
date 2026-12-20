@@ -147,7 +147,11 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err := s.clash(ctx, w); err != nil {
 		return Workflow{}, err
 	}
-	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
+	limit := pol.Limits.WorkflowsPerChannel
+	if w.Personal() {
+		limit = pol.WorkflowsPerPerson
+	}
+	w, err = s.insert(ctx, w, limit)
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -161,8 +165,8 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 // person's workflow its person, under the workspace's limits.
 func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
 	if r.Scope == ScopePerson {
-		// Every person keeps their own, whatever the policy says of who
-		// creates a channel's; its limits are the workspace's.
+		// Every person keeps their own while the policy lets them, whatever
+		// it says of who creates a channel's; its limits are the workspace's.
 		p, err := s.person(ctx)
 		if err != nil {
 			return p, Policy{}, err
@@ -170,7 +174,7 @@ func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, P
 		if p.Limited() {
 			return p, Policy{}, fmt.Errorf("%w: a key limited to channels reaches no workflow without a channel", ErrForbidden)
 		}
-		pol, err := s.ForChannel(ctx, uuid.UUID{})
+		pol, err := s.personPolicy(ctx)
 		return p, pol, err
 	}
 	if r.Scope == ScopeWorkspace {
@@ -248,6 +252,11 @@ func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, 
 	owns := takes && !w.Workspace() && !w.Personal()
 	if owns {
 		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
+			return Workflow{}, err
+		}
+	}
+	if w.Personal() && (ch.Definition != nil || ch.Enabled != nil && *ch.Enabled) {
+		if _, err := s.personPolicy(ctx); err != nil {
 			return Workflow{}, err
 		}
 	}
