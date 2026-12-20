@@ -17,13 +17,14 @@ Done when:
   emits `webhook.received`, keeping the body for the run; the body's
   JSON fields are values of the run, as text, never targets.
 - Step `call`: a signed request to the URL written in the step, with the
-  workflow's signing secret (derived from `INTEGRATION_KEY` and the
-  workflow's id, rotatable) and, if the receiver wants one, a bearer
-  token sealed to that URL; a body of fields, or the trigger's event in
-  today's outgoing webhook and slash command payload. A host admins
-  listed as internal only from a workflow an admin owns or a workspace
-  workflow. Retries as deliveries do; the step waits for the delivery
-  without a process. Its standing yes is given in a browser session.
+  workflow's signing secret (derived from `INTEGRATION_KEY`, the
+  workflow's id and a stored generation that rotating counts up) and,
+  if the receiver wants one, a bearer token sealed to that URL; a body
+  of fields, or the trigger's event in today's outgoing webhook and
+  slash command payload. A host admins listed as internal only from a
+  workflow an admin owns or a workspace workflow. Retries as deliveries
+  do; the step waits for the delivery without a process. Its standing
+  yes is given in a browser session.
 - `post` for the person who started the run alone (a private command's
   answer), and with the message a `webhook` trigger's body describes in
   today's incoming webhook payload; the answers to its buttons and form

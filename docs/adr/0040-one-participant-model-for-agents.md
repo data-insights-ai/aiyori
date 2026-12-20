@@ -80,8 +80,9 @@ a kind of its own.
   `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
   operations take the agent's name (`createAgentApiKey`,
   `listAgentVersions`, …) and so do their MCP tools.
-- **A user's `kind`** is `person`, `agent`, `workflow` or `system` (the account a
-  workflow posts as, shown with the workflow's name); an agent's
+- **A user's `kind`** is `person`, `agent`, `workflow` (the account a
+  workflow posts as, shown with the workflow's name) or `system` (a
+  connection's, above); an agent's
   `runtime` says how it runs, in the API, the webhook payloads and the
   A2A card alike.
 - **The badge names the exception.** A hosted agent's badge says
@@ -414,7 +415,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   2. one settings page and one set of operations for every agent;
   3. the agent as one thing in the web app and the API (above), and
      integrations, event rules and recurring tasks as workflows (ADR
-     0037), with the other breaks of 0.5.0 (AGT-5, AGT-6).
+     0037), with the other breaks of 0.5.0 (Compatibility, above).
 
 ### Where it shows
 
@@ -437,8 +438,6 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   workflows; meeting feeds stay.
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
-
-AGT-4 and WF-17 hold each as a check.
 
 ## Consequences
 
