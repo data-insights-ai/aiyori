@@ -32,7 +32,7 @@ func skillProposal(p SkillProposal) api.ExportedSkillProposal {
 		files[i] = api.SkillFileInfo{Path: f.Path, Size: f.Size}
 	}
 	out := api.ExportedSkillProposal{
-		Scope: api.SkillScope(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
+		Scope: api.AgentScopeOf(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
 	}
 	if p.SkillID != (uuid.UUID{}) {
 		out.SkillId = new(types.UUID(p.SkillID))

@@ -9715,6 +9715,11 @@ export interface components {
             /** @description Fetch previews of the links this person posts from now on, as far as the workspace and the channel allow; on by default. Off, their new links get none; previews there are stay. It hides no preview: that is linkPreviews. */
             previewMyLinks?: boolean;
         };
+        /**
+         * @description Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+         * @enum {string}
+         */
+        AgentScope: "organization" | "channel" | "person" | "agent";
         /** @enum {string} */
         Kind: "person" | "service" | "assistant";
         User: {
@@ -10876,7 +10881,7 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             name: string;
             reason: string;
             digest: string;
@@ -10894,11 +10899,6 @@ export interface components {
             createdAt: string;
         };
         /**
-         * @description organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-         * @enum {string}
-         */
-        AssistantHookScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
          * @enum {string}
          */
@@ -10914,10 +10914,10 @@ export interface components {
          */
         AssistantGuard: "credentials" | "publicShare" | "permanentDelete" | "payment" | "fetchingFormulas";
         AssistantHookRequest: {
-            scope: components["schemas"]["AssistantHookScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; left out for the organization and the caller.
+             * @description The channel or agent; left out for the organization and the caller.
              */
             ownerId?: string;
             name: string;
@@ -10960,10 +10960,10 @@ export interface components {
         AssistantHook: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AssistantHookScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization.
+             * @description The channel, person or agent; absent for the organization.
              */
             ownerId?: string;
             name: string;
@@ -11010,7 +11010,7 @@ export interface components {
         AssistantHookOwner: {
             /**
              * Format: uuid
-             * @description The channel or assistant.
+             * @description The channel or agent.
              */
             ownerId: string;
             /** @description How many rule hooks it holds. */
@@ -11383,7 +11383,7 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** @description Its current form is approved. */
             approved: boolean;
             active: boolean;
@@ -11410,8 +11410,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
-            /** @enum {string} */
-            scope: "organization" | "channel" | "person" | "assistant";
+            scope: components["schemas"]["AgentScope"];
             /** @enum {string} */
             action: "allow" | "deny" | "confirm" | "trust" | "redact" | "cap";
             level?: components["schemas"]["AssistantTrustLevel"];
@@ -11730,11 +11729,6 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-         * @enum {string}
-         */
-        SkillScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
          * @enum {string}
          */
@@ -11754,10 +11748,10 @@ export interface components {
         Skill: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             name: string;
@@ -11844,7 +11838,7 @@ export interface components {
             archive?: string;
         };
         /**
-         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
          * @example {
          *       "scope": "person",
          *       "files": [
@@ -11856,7 +11850,7 @@ export interface components {
          *     }
          */
         SkillUpload: {
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** Format: uuid */
             ownerId?: string;
             files?: components["schemas"]["SkillFile"][];
@@ -11875,10 +11869,10 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** @description The skill's name as the proposal's SKILL.md gives it. */
@@ -12132,11 +12126,6 @@ export interface components {
             createdAt: string;
         };
         /**
-         * @description What a connector is bound to; runs in that scope may use it.
-         * @enum {string}
-         */
-        ConnectorScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description oauth signs in as MCP's authorization asks (protected resource metadata, PKCE, resource indicators; MCP only); token takes a credential each side enters once (connectConnectorWithToken), sent as a bearer token to the URL's host alone; none sends no credentials.
          * @enum {string}
          */
@@ -12181,10 +12170,10 @@ export interface components {
             id: string;
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** Format: uuid */
@@ -12207,10 +12196,10 @@ export interface components {
         ConnectorRequest: {
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; none for the organization's or the caller's own.
+             * @description The channel or agent; none for the organization's or the caller's own.
              */
             ownerId?: string;
         };
@@ -21399,8 +21388,8 @@ export interface operations {
     listAssistantHooks: {
         parameters: {
             query: {
-                scope: components["schemas"]["AssistantHookScope"];
-                /** @description The channel or assistant; left out for the organization and the caller. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel or agent; left out for the organization and the caller. */
                 ownerId?: string;
             };
             header?: never;
@@ -21452,7 +21441,7 @@ export interface operations {
         parameters: {
             query: {
                 /** @description channel or assistant. */
-                scope: components["schemas"]["AssistantHookScope"];
+                scope: components["schemas"]["AgentScope"];
             };
             header?: never;
             path?: never;
@@ -21976,8 +21965,8 @@ export interface operations {
     listSkills: {
         parameters: {
             query: {
-                scope: components["schemas"]["SkillScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -22765,8 +22754,8 @@ export interface operations {
     listConnectors: {
         parameters: {
             query: {
-                scope: components["schemas"]["ConnectorScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -29040,6 +29029,7 @@ export const densityValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const languageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Language"]> = ["auto", "en", "de", "es"];
 export const timeFormatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TimeFormat"]> = ["auto", "h12", "h24"];
 export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SendKey"]> = ["enter", "modEnter"];
+export const agentScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentScope"]> = ["organization", "channel", "person", "agent"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "service", "assistant"];
 export const userRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["User"]["runtime"]> = ["hosted", "external", "none"];
 export const directoryEntryRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectoryEntry"]["runtime"]> = ["hosted", "external", "none"];
@@ -29067,7 +29057,6 @@ export const assistantTaskRepeatValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const assistantTaskRequestRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTaskRequest"]["repeat"]> = ["daily", "weekdays", "weekly"];
 export const exportedRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedRun"]["trigger"]> = ["mention", "direct", "command", "observe", "observeReply", "followUp", "task", "evaluation", "eventRule", "meeting", "workflow"];
 export const exportedAiRuleModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAiRule"]["mode"]> = ["active", "audit"];
-export const assistantHookScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookScope"]> = ["organization", "channel", "person", "assistant"];
 export const assistantHookActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookAction"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
 export const assistantTrustLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTrustLevel"]> = ["conversation", "target", "tool", "all"];
 export const assistantGuardValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantGuard"]> = ["credentials", "publicShare", "permanentDelete", "payment", "fetchingFormulas"];
@@ -29088,7 +29077,6 @@ export const assistantCapabilitiesWithheldValues: ReadonlyArray<FlattenedDeepReq
 export const aiyoriRuleIdValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiyoriRule"]["id"]> = ["material", "confirmWrites", "holdPersonalReads", "membersOnly", "organizationFirst"];
 export const capabilitySwitchNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilitySwitch"]["name"]> = ["workspace", "web", "browser"];
 export const capabilityConnectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityConnector"]["kind"]> = ["mcp", "a2a", "builtin"];
-export const capabilityRuleScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["scope"]> = ["organization", "channel", "person", "assistant"];
 export const capabilityRuleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["action"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
 export const answerRatingReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AnswerRatingReason"]> = ["wrong", "incomplete", "unclear", "offTopic", "other"];
 export const evaluationAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["state"]> = ["done", "failed"];
@@ -29096,14 +29084,12 @@ export const evaluationAnswerProblemValues: ReadonlyArray<FlattenedDeepRequired<
 export const evaluationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Evaluation"]["state"]> = ["running", "done", "failed"];
 export const aiBillingPolicyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiBillingPolicy"]> = ["organization", "channel_and_user", "mixed"];
 export const aiProviderScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiProviderScope"]> = ["organization", "channel", "person"];
-export const skillScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillScope"]> = ["organization", "channel", "person", "assistant"];
 export const skillNetworkValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillNetwork"]> = ["offline", "internet"];
 export const skillApiValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillApi"]> = ["read"];
 export const skillProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillProblemReason"]> = ["archive", "empty", "tooLarge", "path", "noSkillFile", "frontmatter", "unknownField", "name", "nameMismatch", "description", "compatibility", "license", "metadata", "allowedTools", "network", "resources", "api"];
 export const draftRevisionRequestPresetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["preset"]> = ["improve", "fixSpelling", "shorter", "formal", "friendly", "markdown", "translate"];
 export const draftRevisionRequestContextValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["context"]> = ["conversation", "calendar"];
 export const commandAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandAnswer"]["state"]> = ["writing", "done", "failed"];
-export const connectorScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorScope"]> = ["organization", "channel", "person", "assistant"];
 export const connectorAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorAuth"]> = ["oauth", "token", "none"];
 export const connectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorKind"]> = ["mcp", "a2a", "builtin"];
 export const connectorImportStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Connector"]["importState"]> = ["queued", "done", "failed"];

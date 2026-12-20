@@ -64,7 +64,9 @@ test('an admin changes the policy and reads usage by person', async () => {
 
 test('a person reads the policy and keeps keys of their own', async () => {
   renderPage(MyAiBillingPage);
-  expect(await screen.findByText(/The organization's AI providers pay every answer/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/The organization's AI providers pay every answer/),
+  ).toBeInTheDocument();
   const form = await openNew('Add AI provider');
   await userEvent.selectOptions(form.getByLabelText('Provider'), 'openai');
   await userEvent.type(form.getByLabelText('API key'), 'sk-openai-unit-5555');

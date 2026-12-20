@@ -20,6 +20,12 @@ first release they are the whole section.
   person's export holds `aiProviders` in place of `aiKeys`. The web app
   says "AI providers and usage" under `/settings/ai/providers` and
   `/admin/ai/providers`.
+- Rules, skills, skill proposals and connectors name their scope with
+  one schema, `AgentScope` (`organization`, `channel`, `person`,
+  `agent`), in place of `AssistantHookScope`, `SkillScope`,
+  `ConnectorScope` and the scope of a capability's rule. A client sends
+  and reads `agent` where it used `assistant`, for example
+  `listSkills?scope=agent&ownerId=…`.
 
 ### Changed
 

@@ -97,7 +97,7 @@ function AssistantConnectors({ assistants }: { assistants: OwnerChoice[] }) {
             assistant: assistants.find((a) => a.id === id)?.name ?? '',
           })}
           note={t('connectors.assistantIntro')}
-          scope="assistant"
+          scope="agent"
           ownerId={id}
           picker={picker}
         />

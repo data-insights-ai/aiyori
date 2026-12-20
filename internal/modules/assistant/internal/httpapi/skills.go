@@ -17,7 +17,7 @@ import (
 
 // ListSkills implements api.StrictServerInterface.
 func (h *Handlers) ListSkills(ctx context.Context, r api.ListSkillsRequestObject) (api.ListSkillsResponseObject, error) {
-	all, err := h.skills.List(ctx, skills.Filter{Scope: skills.Scope(r.Params.Scope), OwnerID: (*uuid.UUID)(r.Params.OwnerId)})
+	all, err := h.skills.List(ctx, skills.Filter{Scope: skills.Scope(r.Params.Scope.Stored()), OwnerID: (*uuid.UUID)(r.Params.OwnerId)})
 	if err != nil {
 		return nil, err
 	}
@@ -34,7 +34,7 @@ func (h *Handlers) CreateSkill(ctx context.Context, r api.CreateSkillRequestObje
 	files, err := filesOf(b.Files, b.Archive)
 	if err == nil {
 		var v skills.View
-		in := skills.NewSkill{Scope: skills.Scope(b.Scope), Files: files}
+		in := skills.NewSkill{Scope: skills.Scope(b.Scope.Stored()), Files: files}
 		if b.OwnerId != nil {
 			in.OwnerID = uuid.UUID(*b.OwnerId)
 		}
@@ -141,7 +141,7 @@ func toDetails(v skills.View) api.SkillDetails {
 
 func toSkill(s skills.Skill, r skills.Rights) api.Skill {
 	out := api.Skill{
-		Id: types.UUID(s.ID), Scope: api.SkillScope(s.Scope), Name: s.Name, Description: s.Description,
+		Id: types.UUID(s.ID), Scope: api.AgentScopeOf(s.Scope), Name: s.Name, Description: s.Description,
 		License: optional(s.License), Compatibility: optional(s.Compatibility), AllowedTools: optional(s.AllowedTools),
 		Network: api.SkillNetwork(s.Network), Scripts: s.Scripts, Digest: s.Digest, Size: s.Size,
 		Resources: api.SkillResources{

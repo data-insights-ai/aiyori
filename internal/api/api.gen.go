@@ -82,6 +82,30 @@ func (e AgentRuntime) Valid() bool {
 	}
 }
 
+// Defines values for AgentScope.
+const (
+	AgentScopeAgent        AgentScope = "agent"
+	AgentScopeChannel      AgentScope = "channel"
+	AgentScopeOrganization AgentScope = "organization"
+	AgentScopePerson       AgentScope = "person"
+)
+
+// Valid indicates whether the value is a known member of the AgentScope enum.
+func (e AgentScope) Valid() bool {
+	switch e {
+	case AgentScopeAgent:
+		return true
+	case AgentScopeChannel:
+		return true
+	case AgentScopeOrganization:
+		return true
+	case AgentScopePerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiBillingPolicy.
 const (
 	AiBillingPolicyChannelAndUser AiBillingPolicy = "channel_and_user"
@@ -730,30 +754,6 @@ func (e AssistantHookRequestMode) Valid() bool {
 	case AssistantHookRequestModeActive:
 		return true
 	case AssistantHookRequestModeAudit:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookScope.
-const (
-	AssistantHookScopeAssistant    AssistantHookScope = "assistant"
-	AssistantHookScopeChannel      AssistantHookScope = "channel"
-	AssistantHookScopeOrganization AssistantHookScope = "organization"
-	AssistantHookScopePerson       AssistantHookScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookScope enum.
-func (e AssistantHookScope) Valid() bool {
-	switch e {
-	case AssistantHookScopeAssistant:
-		return true
-	case AssistantHookScopeChannel:
-		return true
-	case AssistantHookScopeOrganization:
-		return true
-	case AssistantHookScopePerson:
 		return true
 	default:
 		return false
@@ -1957,30 +1957,6 @@ func (e CapabilityRuleAction) Valid() bool {
 	}
 }
 
-// Defines values for CapabilityRuleScope.
-const (
-	CapabilityRuleScopeAssistant    CapabilityRuleScope = "assistant"
-	CapabilityRuleScopeChannel      CapabilityRuleScope = "channel"
-	CapabilityRuleScopeOrganization CapabilityRuleScope = "organization"
-	CapabilityRuleScopePerson       CapabilityRuleScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the CapabilityRuleScope enum.
-func (e CapabilityRuleScope) Valid() bool {
-	switch e {
-	case CapabilityRuleScopeAssistant:
-		return true
-	case CapabilityRuleScopeChannel:
-		return true
-	case CapabilityRuleScopeOrganization:
-		return true
-	case CapabilityRuleScopePerson:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CapabilitySwitchName.
 const (
 	CapabilitySwitchNameBrowser   CapabilitySwitchName = "browser"
@@ -2575,30 +2551,6 @@ func (e ConnectorProblemReason) Valid() bool {
 	case ConnectorProblemReasonUnavailable:
 		return true
 	case ConnectorProblemReasonVerification:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ConnectorScope.
-const (
-	ConnectorScopeAssistant    ConnectorScope = "assistant"
-	ConnectorScopeChannel      ConnectorScope = "channel"
-	ConnectorScopeOrganization ConnectorScope = "organization"
-	ConnectorScopePerson       ConnectorScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the ConnectorScope enum.
-func (e ConnectorScope) Valid() bool {
-	switch e {
-	case ConnectorScopeAssistant:
-		return true
-	case ConnectorScopeChannel:
-		return true
-	case ConnectorScopeOrganization:
-		return true
-	case ConnectorScopePerson:
 		return true
 	default:
 		return false
@@ -4591,30 +4543,6 @@ func (e SkillProblemReason) Valid() bool {
 	}
 }
 
-// Defines values for SkillScope.
-const (
-	SkillScopeAssistant    SkillScope = "assistant"
-	SkillScopeChannel      SkillScope = "channel"
-	SkillScopeOrganization SkillScope = "organization"
-	SkillScopePerson       SkillScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the SkillScope enum.
-func (e SkillScope) Valid() bool {
-	switch e {
-	case SkillScopeAssistant:
-		return true
-	case SkillScopeChannel:
-		return true
-	case SkillScopeOrganization:
-		return true
-	case SkillScopePerson:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SlashCommandPayloadType.
 const (
 	SlashCommandPayloadTypeCommand SlashCommandPayloadType = "command"
@@ -5669,6 +5597,9 @@ type AgentPolicyInput struct {
 	Grant InvocationGrant `json:"grant"`
 }
 
+// AgentScope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+type AgentScope string
+
 // AgentSettings defines model for AgentSettings.
 type AgentSettings struct {
 	// MentionWithoutMembership Agents may be mentioned where they are no member; off by default.
@@ -6437,16 +6368,16 @@ type AssistantHook struct {
 	Mode     AssistantHookMode    `json:"mode"`
 	Name     string               `json:"name"`
 
-	// OwnerId The channel, person or assistant; absent for the organization.
+	// OwnerId The channel, person or agent; absent for the organization.
 	OwnerId  *openapi_types.UUID `json:"ownerId,omitempty"`
 	Pattern  *string             `json:"pattern,omitempty"`
 	Phase    AssistantHookPhase  `json:"phase"`
 	Priority int                 `json:"priority"`
 
-	// Scope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-	Scope   AssistantHookScope `json:"scope"`
-	Targets []string           `json:"targets"`
-	Tools   []string           `json:"tools"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope   AgentScope `json:"scope"`
+	Targets []string   `json:"targets"`
+	Tools   []string   `json:"tools"`
 
 	// Type As the MCP interceptors proposal (SEP-2624) names it.
 	Type       AssistantHookType `json:"type"`
@@ -6481,7 +6412,7 @@ type AssistantHookOwner struct {
 	// Hooks How many rule hooks it holds.
 	Hooks int `json:"hooks"`
 
-	// OwnerId The channel or assistant.
+	// OwnerId The channel or agent.
 	OwnerId openapi_types.UUID `json:"ownerId"`
 }
 
@@ -6523,7 +6454,7 @@ type AssistantHookRequest struct {
 	Mode *AssistantHookRequestMode `json:"mode,omitempty"`
 	Name string                    `json:"name"`
 
-	// OwnerId The channel or assistant; left out for the organization and the caller.
+	// OwnerId The channel or agent; left out for the organization and the caller.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Pattern For redact only, a regular expression (RE2).
@@ -6532,8 +6463,8 @@ type AssistantHookRequest struct {
 	// Priority Lower runs first, then by name; 0 when left out.
 	Priority *int `json:"priority,omitempty"`
 
-	// Scope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-	Scope AssistantHookScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// Targets What the calls act on (messages/<id>); a trailing * matches a prefix; left out, every target.
 	Targets *[]string `json:"targets,omitempty"`
@@ -6547,9 +6478,6 @@ type AssistantHookRequest struct {
 
 // AssistantHookRequestMode active when left out; an audit hook only records what it would do.
 type AssistantHookRequestMode string
-
-// AssistantHookScope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-type AssistantHookScope string
 
 // AssistantInitials One or two letters or digits for its avatar, shown in capitals.
 type AssistantInitials = string
@@ -7338,8 +7266,10 @@ type CapabilityRule struct {
 	Name  *string              `json:"name,omitempty"`
 
 	// Reason Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
-	Reason CapabilityReason    `json:"reason"`
-	Scope  CapabilityRuleScope `json:"scope"`
+	Reason CapabilityReason `json:"reason"`
+
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// Tools The tools it applies to; empty for every tool.
 	Tools []string `json:"tools"`
@@ -7347,9 +7277,6 @@ type CapabilityRule struct {
 
 // CapabilityRuleAction defines model for CapabilityRule.Action.
 type CapabilityRuleAction string
-
-// CapabilityRuleScope defines model for CapabilityRule.Scope.
-type CapabilityRuleScope string
 
 // CapabilitySkill defines model for CapabilitySkill.
 type CapabilitySkill struct {
@@ -7364,8 +7291,8 @@ type CapabilitySkill struct {
 	// Reason Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
 	Reason CapabilityReason `json:"reason"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 }
 
 // CapabilitySwitch defines model for CapabilitySwitch.
@@ -8156,11 +8083,11 @@ type Connector struct {
 	ImportState   *ConnectorImportState   `json:"importState,omitempty"`
 	ImportedAt    *time.Time              `json:"importedAt,omitempty"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope What a connector is bound to; runs in that scope may use it.
-	Scope    ConnectorScope     `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope    AgentScope         `json:"scope"`
 	ServerId openapi_types.UUID `json:"serverId"`
 }
 
@@ -8296,16 +8223,13 @@ type ConnectorProblemReason string
 
 // ConnectorRequest defines model for ConnectorRequest.
 type ConnectorRequest struct {
-	// OwnerId The channel or assistant; none for the organization's or the caller's own.
+	// OwnerId The channel or agent; none for the organization's or the caller's own.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope What a connector is bound to; runs in that scope may use it.
-	Scope    ConnectorScope     `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope    AgentScope         `json:"scope"`
 	ServerId openapi_types.UUID `json:"serverId"`
 }
-
-// ConnectorScope What a connector is bound to; runs in that scope may use it.
-type ConnectorScope string
 
 // ConnectorServer A remote MCP server or an outside A2A agent of the catalog, or a connector built into Aiyori; runs offer a server's tools as <name>__<tool>, an agent as <name>__send_message.
 type ConnectorServer struct {
@@ -9800,8 +9724,8 @@ type ExportedSkillProposal struct {
 	Name      string          `json:"name"`
 	Reason    string          `json:"reason"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// SkillId The skill it changes; absent for a new skill.
 	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
@@ -13430,14 +13354,14 @@ type Skill struct {
 	// Network What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
 	Network SkillNetwork `json:"network"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Resources What one run of the skill's scripts needs, as its SKILL.md declares it (metadata.cpu, metadata.memory, metadata.timeout) or the defaults: a sandbox gets this much CPU and memory, a run is stopped after timeoutSeconds, and runs are admitted within the server's capacity.
 	Resources SkillResources `json:"resources"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// Scripts The skill holds code (scripts/, a "#!" line or a script's extension).
 	Scripts bool  `json:"scripts"`
@@ -13530,7 +13454,7 @@ type SkillProposal struct {
 	// Name The skill's name as the proposal's SKILL.md gives it.
 	Name string `json:"name"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Reason Why the assistant proposes it, in its words.
@@ -13539,8 +13463,8 @@ type SkillProposal struct {
 	// RequestedBy The person whose request the run answered; absent for none.
 	RequestedBy *openapi_types.UUID `json:"requestedBy,omitempty"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 	Size  int64      `json:"size"`
 
 	// SkillId The skill it changes; absent for a new skill.
@@ -13594,17 +13518,14 @@ type SkillResources struct {
 	TimeoutSeconds int `json:"timeoutSeconds"`
 }
 
-// SkillScope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-type SkillScope string
-
-// SkillUpload The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+// SkillUpload The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
 type SkillUpload struct {
 	Archive *[]byte             `json:"archive,omitempty"`
 	Files   *[]SkillFile        `json:"files,omitempty"`
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 }
 
 // SkippedCommit defines model for SkippedCommit.
@@ -14996,16 +14917,16 @@ type ListAssistantEventRulesParams struct {
 
 // ListAssistantHooksParams defines parameters for ListAssistantHooks.
 type ListAssistantHooksParams struct {
-	Scope AssistantHookScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel or assistant; left out for the organization and the caller.
+	// OwnerId The channel or agent; left out for the organization and the caller.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 
 // ListAssistantHookOwnersParams defines parameters for ListAssistantHookOwners.
 type ListAssistantHookOwnersParams struct {
 	// Scope channel or assistant.
-	Scope AssistantHookScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 }
 
 // ListAssistantModelsParams defines parameters for ListAssistantModels.
@@ -15296,9 +15217,9 @@ type ListConnectorConnectionsParams struct {
 
 // ListConnectorsParams defines parameters for ListConnectors.
 type ListConnectorsParams struct {
-	Scope ConnectorScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel, person or assistant.
+	// OwnerId The channel, person or agent.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 
@@ -15805,9 +15726,9 @@ type RejectSkillProposalParams struct {
 
 // ListSkillsParams defines parameters for ListSkills.
 type ListSkillsParams struct {
-	Scope SkillScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel, person or assistant.
+	// OwnerId The channel, person or agent.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 

@@ -21,7 +21,7 @@ import {
   type AssistantHook,
   type AssistantHookAction,
   type AssistantHookRequest,
-  type AssistantHookScope,
+  type AgentScope,
   useAssistantHooks,
   useCreateAssistantHook,
   useDeleteAssistantHook,
@@ -41,7 +41,7 @@ const guards = [
 /** The actions a scope's rule may take here: trust, which lets the tools
  * it names run without asking, is the organization's; a person allows
  * always from a confirmation, where the call shows what it covers. */
-const actionsOf = (scope: AssistantHookScope) =>
+const actionsOf = (scope: AgentScope) =>
   scope === 'organization' ? actions : actions.filter((a) => a !== 'trust');
 
 /** The rule hooks of one scope, in the order they run; "New rule" adds
@@ -55,7 +55,7 @@ export function HookPanel({
 }: {
   label: string;
   note: string;
-  scope: AssistantHookScope;
+  scope: AgentScope;
   ownerId?: string;
   /** The channel or assistant picker, in the toolbar. */
   picker?: ReactNode;
@@ -185,7 +185,7 @@ const emptyDraft: Draft = {
  * action takes. */
 function requestOf(
   draft: Draft,
-  scope: AssistantHookScope,
+  scope: AgentScope,
   ownerId: string | undefined,
 ): AssistantHookRequest {
   const tools = draft.tools
@@ -218,7 +218,7 @@ function NewHook({
   ownerId,
   onClose,
 }: {
-  scope: AssistantHookScope;
+  scope: AgentScope;
   ownerId?: string | undefined;
   onClose: () => void;
 }) {

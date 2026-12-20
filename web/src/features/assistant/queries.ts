@@ -12,7 +12,7 @@ export type AssistantChange = components['schemas']['AssistantChange'];
 export type StreamedAnswer = components['schemas']['CommandAnswer'];
 export type UsageGrouping = 'person' | 'channel' | 'model';
 type AiProviderScope = components['schemas']['AiProviderScope'];
-type SkillScope = components['schemas']['SkillScope'];
+type AgentScope = components['schemas']['AgentScope'];
 
 export const assistantKeys = {
   all: ['assistant'] as const,
@@ -54,7 +54,7 @@ export const modelsKey = assistantKeys.models;
 export const skillKeys = {
   all: ['skills'] as const,
   lists: ['skills', 'list'] as const,
-  list: (scope: SkillScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
+  list: (scope: AgentScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
   one: (id: string) => ['skills', 'one', id] as const,
 };
 

@@ -7,7 +7,7 @@ import { FormDialog } from '../../../ui/page/dialogs';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { ErrorText } from '../../../ui/ErrorText';
 import type { OwnerChoice } from '..';
-import { type SkillScope, useCreateSkill, useSkills } from './skillQueries';
+import { type AgentScope, useCreateSkill, useSkills } from './skillQueries';
 import { SkillDialog, SkillState } from './SkillDialog';
 import { SkillFileFields, SkillRefusal, useSkillFiles } from './SkillUpload';
 
@@ -28,7 +28,7 @@ export function SkillPanel({
 }: {
   label: string;
   note: string;
-  scope: SkillScope;
+  scope: AgentScope;
   ownerId?: string;
   /** The channel or assistant picker, in the toolbar. */
   picker?: ReactNode;
@@ -94,7 +94,7 @@ function NewSkill({
   ownerLabel,
   onClose,
 }: {
-  scope: SkillScope;
+  scope: AgentScope;
   ownerId: string | undefined;
   owners: OwnerChoice[];
   ownerLabel: string;

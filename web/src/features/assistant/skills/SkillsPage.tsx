@@ -36,7 +36,7 @@ export function MySkillsPage() {
                     assistant: assistants.find((c) => c.id === id)?.name ?? '',
                   })}
                   note={t('skills.assistantIntro')}
-                  scope="assistant"
+                  scope="agent"
                   ownerId={id}
                   picker={picker}
                 />
@@ -75,7 +75,7 @@ export function OrganizationSkillsPage() {
               <SkillPanel
                 label={t('skills.assistants')}
                 note={t('skills.assistantsIntro')}
-                scope="assistant"
+                scope="agent"
                 owners={assistants}
                 ownerLabel={t('skills.assistant')}
                 ownerName={(id) => assistantName.get(id) ?? ''}

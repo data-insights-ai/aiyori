@@ -610,10 +610,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
           schema:
             type: string
             format: uuid
@@ -670,7 +670,7 @@ paths:
           required: true
           description: channel or assistant.
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
       responses:
         "200":
           description: The owners.
@@ -1140,10 +1140,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/SkillScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel, person or assistant.
+          description: The channel, person or agent.
           schema:
             type: string
             format: uuid
@@ -2094,7 +2094,7 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         name:
           type: string
         reason:
@@ -2125,15 +2125,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    AssistantHookScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        organization, for admins; channel, one channel's (ownerId), for its
-        owners and admins, not in direct or end-to-end encrypted
-        conversations; person, the caller's own, which hold in their direct
-        conversations with assistants; assistant, one assistant's (ownerId),
-        for whoever manages it.
     AssistantHookAction:
       type: string
       enum: [allow, deny, confirm, trust, redact, cap]
@@ -2177,11 +2168,11 @@ components:
       required: [scope, name, action]
       properties:
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
         name:
           type: string
           minLength: 1
@@ -2260,11 +2251,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization.
+          description: The channel, person or agent; absent for the organization.
         name:
           type: string
         action:
@@ -2354,7 +2345,7 @@ components:
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant.
+          description: The channel or agent.
         hooks:
           type: integer
           minimum: 1
@@ -3111,7 +3102,7 @@ components:
         description:
           type: string
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         approved:
           type: boolean
           description: Its current form is approved.
@@ -3170,8 +3161,7 @@ components:
         name:
           type: string
         scope:
-          type: string
-          enum: [organization, channel, person, assistant]
+          $ref: "#/components/schemas/AgentScope"
         action:
           type: string
           enum: [allow, deny, confirm, trust, redact, cap]
@@ -3787,16 +3777,6 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
-    SkillScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        The scope of a skill or a connector. organization, for admins;
-        channel, one channel's (ownerId) for its owners and admins, not in
-        direct or end-to-end encrypted conversations, or every channel's for
-        admins; person, the caller's own, or a person's (ownerId) or
-        everyone's for admins; assistant, one assistant's (ownerId) for
-        whoever manages it, or every assistant's for admins.
     SkillNetwork:
       type: string
       enum: [offline, internet]
@@ -3845,11 +3825,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
         description:
@@ -4000,11 +3980,11 @@ components:
         files:
           - path: summarize/SKILL.md
             content: LS0tCm5hbWU6IHN1bW1hcml6ZQpkZXNjcmlwdGlvbjogU3VtbWFyaXplIGEgdGhyZWFkIGluIHRocmVlIHBvaW50cy4KLS0tClN1bW1hcml6ZSB0aGUgdGhyZWFkIGluIHRocmVlIHBvaW50cy4K
-      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
       required: [scope]
       properties:
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
@@ -4042,11 +4022,11 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
           description: The skill's name as the proposal's SKILL.md gives it.

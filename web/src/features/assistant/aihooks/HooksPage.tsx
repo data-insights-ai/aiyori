@@ -72,7 +72,7 @@ function AssistantRules({ choices }: { choices: OwnerChoice[] }) {
             name: choices.find((c) => c.id === id)?.name ?? '',
           })}
           note={t('hooks.intro.assistant')}
-          scope="assistant"
+          scope="agent"
           ownerId={id}
           picker={picker}
         />
