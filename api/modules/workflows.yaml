@@ -417,7 +417,7 @@ paths:
       description: >-
         Who may create channel workflows, which step kinds they may use,
         the limits on workflows and their runs, and how long run data is
-        kept (ADR 0037, "Limits"); admins alone read it, with who set it
+        kept (docs/explanation/workflows.md, "Limits"); admins alone read it, with who set it
         and the ceilings. Until an admin sets one, the defaults, which
         narrow nothing. A limit counts as at most its ceiling
         (`WORKFLOWS_MAX_*`), the shortest interval as at least its floor
@@ -474,7 +474,7 @@ paths:
       summary: Get a channel's own workflow limits and run-data retention, with the workspace's.
       description: >-
         A channel's owners narrow each limit of the workspace's policy and
-        the retention of run data for their channel (ADR 0037, "Limits",
+        the retention of run data for their channel (docs/explanation/workflows.md, "Limits",
         "Retention"); a value they did not set follows the workspace's.
         `effective` is what the channel's workflows and runs are held to:
         each of the channel's values within the workspace's, so a
@@ -1054,7 +1054,7 @@ components:
         side:
           type: string
           enum: [channel]
-          description: channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+          description: channel the channel side of the run's channel, whichever place the step acts in (docs/explanation/assistants.md#who-pays, ADR 0037).
         channelId:
           type: string
           format: uuid

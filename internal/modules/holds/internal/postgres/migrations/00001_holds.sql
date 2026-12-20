@@ -1,4 +1,4 @@
--- The holds module (V2-4, docs/adr/0023-legal-hold-and-ediscovery.md):
+-- The holds module (V2-4, docs/explanation/legal-holds.md):
 -- legal holds, the custodians and channels each covers, the
 -- organization's setting for encrypted channels under a hold, and the
 -- exports of holds. Chat keeps what a hold covers (chat.held); this schema
@@ -76,7 +76,7 @@ CREATE INDEX exports_hold ON holds.exports (hold_id, id DESC);
 CREATE INDEX exports_stale ON holds.exports (id) WHERE state IN ('queued', 'running', 'ready') OR parts > 0;
 
 -- The membership changes of the conversations the holds in force cover,
--- copied from the audit log before its retention prunes them (ADR 0023);
+-- copied from the audit log before its retention prunes them (docs/explanation/legal-holds.md);
 -- audit_id is the audit entry's, so a copy runs again without doubling.
 CREATE TABLE holds.member_changes (
     audit_id   text PRIMARY KEY,

@@ -66,7 +66,7 @@ const carla = person('3', 'Carla Reyes', 'carla@example.org');
 // unconfirmed (emailConfirmed).
 const devika: User = { ...person('4', 'Devika Rao', 'devika@example.org'), emailConfirmed: false };
 // Gus joins with the token "mock-guest-invite": a guest in #design until
-// the end of 2027 (ADR 0019).
+// the end of 2027 (docs/explanation/guests.md).
 const gus: User = {
   ...person('9', 'Gus Guest', 'gus@partner.example'),
   role: 'guest',

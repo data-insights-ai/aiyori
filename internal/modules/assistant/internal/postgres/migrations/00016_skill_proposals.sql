@@ -1,4 +1,4 @@
--- Skill proposals (ADR 0010): an assistant proposes a change to a skill
+-- Skill proposals (docs/explanation/agent-tools.md): an assistant proposes a change to a skill
 -- its run reads (skill_id, made on the files of base_digest) or a new
 -- skill of a scope (skill_id NULL), with a short reason. Nothing of it is
 -- used: a person who may write the skill accepts it, which writes the

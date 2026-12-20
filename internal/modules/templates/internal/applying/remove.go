@@ -2,7 +2,7 @@
 
 package applying
 
-// Removing an applied template (ADR 0039, "Applied templates"): each
+// Removing an applied template (docs/explanation/templates.md, "Applied templates"): each
 // part's own operation as the caller, the last created first, taking
 // back only what applying created.
 

@@ -1,4 +1,4 @@
--- The link previews module (docs/adr/0017-shared-channels-and-link-previews.md,
+-- The link previews module (docs/explanation/shared-channels.md,
 -- docs/adr/0018-feature-modules.md): up to three links per message, by
 -- position, with the title, description and site name their page gives,
 -- fetched by the api through the egress client. Pending rows are the

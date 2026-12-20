@@ -17,7 +17,7 @@ import {
 type User = components['schemas']['User'];
 
 /**
- * A service account's part in its dialog (ADR 0040, "The runtime"): its
+ * A service account's part in its dialog (docs/explanation/agents.md, "The runtime"): its
  * owner's opt-in to the invocation envelope, which with a webhook makes it
  * an outside agent people may mention where it is no member, and out
  * again, which closes its open calls there; and its invocations. The

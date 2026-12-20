@@ -25,7 +25,7 @@ const (
 	ChoiceMultiple = "multiple"
 )
 
-// ToolInput is the poll create_poll takes (ADR 0038). The assistants'
+// ToolInput is the poll create_poll takes (docs/explanation/documents-and-polls.md). The assistants'
 // tool and the MCP task tool of that name take it alike; where it is
 // posted is each one's own.
 type ToolInput struct {

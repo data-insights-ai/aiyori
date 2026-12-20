@@ -5,7 +5,7 @@ status: open
 depends: []
 ---
 
-ADR 0040, "One thing: the agent". Assistants and service accounts
+docs/explanation/agents.md, "One thing: the agent". Assistants and service accounts
 become agents with a runtime, `hosted` (in Aiyori) or `external`
 (outside), chosen when the agent is made. The one API break of 0.5.0,
 marked `BREAKING CHANGE` with what a client calls instead.

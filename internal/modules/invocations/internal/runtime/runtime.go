@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package runtime derives where an agent's work runs (ADR 0040, "The
+// Package runtime derives where an agent's work runs (docs/explanation/agents.md, "The
 // runtime"): never set by hand, only from what the account is.
 package runtime
 

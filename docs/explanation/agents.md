@@ -5,7 +5,7 @@ The decision is [ADR 0040](../adr/0040-agents.md); this page holds how it works 
 Aiyori has four kinds of non-human account, each with its own rules for
 being asked, reading and paying:
 
-- an **assistant** (ADR 0005, kind `assistant`) runs in Aiyori. In a
+- an **assistant** ([How assistants are built](../explanation/assistants.md#who-pays), kind `assistant`) runs in Aiyori. In a
   channel only a member answers a mention, and reads the thread or the
   channel. In a direct conversation of people it is no member and reads
   the whole conversation up to the message while its answer is open
@@ -131,29 +131,29 @@ a kind of its own.
     behaviour: a member answers as today, and a mention in a direct
     conversation of people reads that conversation, now as a grant,
     whether or not the assistant's owner is in it (its run uses the
-    asker's connections, ADR 0010). In a channel, a hosted agent that is
+    asker's connections, [Agent tools and sandbox](../explanation/agent-tools.md)). In a channel, a hosted agent that is
     no member answers only behind the same workspace switch and
     conversation policy as an external one, with the thread as its
-    default grant; the channel side pays (ADR 0005), and its tools in
-    that channel are only those ADR 0010 allows the channel (the asker's
+    default grant; the channel side pays ([How assistants are built](../explanation/assistants.md#who-pays)), and its tools in
+    that channel are only those [Agent tools and sandbox](../explanation/agent-tools.md) allows the channel (the asker's
     connections, the channel's shared ones, organization connections an
     admin allowed for it). A channel with assistants off admits none.
   - never for a **guest** asker: the mention picker offers a guest no
-    agent that is no member, and the check refuses it (ADR 0019).
+    agent that is no member, and the check refuses it ([Guests](../explanation/guests.md)).
 - **Hops and loops.** Every message an agent account posts has a depth:
   the highest hops of its open invocations in that conversation, and at
   least 1 when it has none. An invocation started by a message counts
-  that message's depth plus one; past `chat.MaxAgentDepth` (3, ADR 0010)
+  that message's depth plus one; past `chat.MaxAgentDepth` (3, [Agent tools and sandbox](../explanation/agent-tools.md))
   it is refused, for every runtime. A person's message has depth 0.
 
 ## The context grant
 
 Per invocation, one of: **ids only**, **the message**, **the thread**,
-**the conversation**, or one of these **plus documents** (ADR 0038). The
+**the conversation**, or one of these **plus documents** ([Record, documents and polls](../explanation/documents-and-polls.md)). The
 default is the thread for a hosted agent and the message for an
 external one. A grant never reaches beyond what the asker reads, for a
 person's external agent beyond what its owner reads, and in a
-conversation with a guest beyond what the guest reads (ADR 0019). An
+conversation with a guest beyond what the guest reads ([Guests](../explanation/guests.md)). An
 end-to-end encrypted conversation (ADR 0006) is refused for every
 runtime, at every grant.
 
@@ -166,7 +166,7 @@ access stays as it is.
 
 | Runtime | When | Answers |
 |---|---|---|
-| `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules (ADR 0005, 0010, 0031) | the run streams into the invocation's reply, as today |
+| `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules ([How assistants are built](../explanation/assistants.md#who-pays), [Agent tools and sandbox](../explanation/agent-tools.md), [Trust rules](../explanation/trust-rules.md)) | the run streams into the invocation's reply, as today |
 | `external` | an agent made to run outside: keys or OAuth grants, and a webhook if it wants to be told | as a member, today's `accountReached` payloads at its webhook; where it is no member, once its owner opted in to the envelope, Aiyori sends an invocation envelope; the agent reads within the grant with the read handle and answers into the invocation's reply |
 
 - **The runtime is chosen when the agent is made and never changes.**
@@ -193,7 +193,7 @@ access stays as it is.
   at the handle's end.
 - **The read handle** is a token bound to one invocation: its agent,
   conversation, grant and open reply. It is modelled on
-  `Aiyori-Owner-Access` (ADR 0035) and the skill run key (ADR 0010).
+  `Aiyori-Owner-Access` ([OAuth for MCP clients](../explanation/mcp-oauth.md)) and the skill run key ([Agent tools and sandbox](../explanation/agent-tools.md)).
   - It is valid only together with a live credential of the same agent
     account: an API key or an OAuth grant, both. It is never combined
     with `Aiyori-Owner-Access` or with a key's channel limit into a
@@ -230,9 +230,9 @@ access stays as it is.
 ## Inside and outside differ, and Aiyori says so
 
 - **Custody.** What an external agent received is beyond Aiyori's
-  retention, erasure and legal hold (ADR 0016, 0023). They cover only
+  retention, erasure and legal hold (ADR 0016, [Legal holds and eDiscovery](../explanation/legal-holds.md)). They cover only
   what was sent (recorded by id, never text) and the answer.
-- **Enforcement.** Taint, confirmations and held answers (ADR 0031)
+- **Enforcement.** Taint, confirmations and held answers ([Trust rules](../explanation/trust-rules.md))
   exist only for hosted agents. For an external one the levers are the
   context grant, what it may post (reply, react, propose), and
   proposals (security.md) where its owner wants to read first.
@@ -263,7 +263,7 @@ The web app never shows a hosted-only control for an external agent.
   turns it on, each conversation has a switch that can only turn it off
   there.
 - **In a channel** its owners set the grant per agent. The change posts a
-  system message (ADR 0024) naming the agent and the grant, and a banner
+  system message ([System messages](../explanation/system-messages.md)) naming the agent and the grant, and a banner
   above the messages says which outside agents read more than the
   asker's message.
 - **In a direct or group conversation** every member says yes once per
@@ -314,7 +314,7 @@ hops, outcome and cost where known, never text.
   | `switches.off_by` | the switches they turned off | the nil id; the switch stays off |
 
   Erasure takes the advisory lock `chat.holds` shared and asks
-  `chat.Holds` in its transaction (ADR 0023). In a held conversation it
+  `chat.Holds` in its transaction ([Legal holds and eDiscovery](../explanation/legal-holds.md)). In a held conversation it
   keeps the invocations and the consents, policies and switches as they
   were, for the hold; it deletes notices and nils the other columns only
   outside held conversations. A consent kept for a hold is marked erased
@@ -474,7 +474,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   the outside agent stays a member that could read the whole
   conversation, and the run log, limits and consent stay apart.
 - **Outside agents only as A2A connectors behind an internal
-  assistant** (ADR 0010): every call costs a hosted model run and a
+  assistant** ([Agent tools and sandbox](../explanation/agent-tools.md)): every call costs a hosted model run and a
   provider key, the outside agent cannot be mentioned or answer under
   its own name, and its owner cannot see its invocations.
 - **One runtime for all, with hosted controls on external agents**:

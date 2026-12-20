@@ -31,7 +31,7 @@ type Tool struct {
 	Writes bool
 	// Confirm asks the person first whatever the rules say: a question
 	// (ask_person), setting a recurring task, a follow-up where others
-	// read along. No trust rule lifts it (ADR 0031).
+	// read along. No trust rule lifts it (docs/explanation/trust-rules.md).
 	Confirm bool
 	// ConfirmAfterResult asks the person first for a call made after any
 	// tool result in this answer, unless a trust rule lifts it past the
@@ -39,7 +39,7 @@ type Tool struct {
 	// skill, a page) may steer it to send that out (use_browser).
 	ConfirmAfterResult bool
 	// ConfirmByDefault asks the person first unless a trust rule lifts it
-	// (ADR 0031): a writing tool in the person's own account, a
+	// (docs/explanation/trust-rules.md): a writing tool in the person's own account, a
 	// connector's writing tool.
 	ConfirmByDefault bool
 	// CountedByAPI says the api counts a call a trust rule lets run as it
@@ -128,10 +128,10 @@ type ToolArgs struct {
 	// it (a page the person did not name, a command with internet);
 	// Confirmed says the person said yes to it. Confirm asks for this call
 	// whatever the rules say (a skill proposal that tells people outside
-	// the conversation, ADR 0031).
+	// the conversation, docs/explanation/trust-rules.md).
 	Asks, Confirmed, Confirm bool
 	// Destinations are where the call sends, Guards the guarded actions it
-	// is (module.Guard), which no personal rule lifts (ADR 0031).
+	// is (module.Guard), which no personal rule lifts (docs/explanation/trust-rules.md).
 	Destinations []runs.Destination
 	Guards       []string
 	// Outbound says this call's input leaves Aiyori where its tool's

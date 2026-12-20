@@ -23,7 +23,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
-// The personal slash commands (ADR 0005). Their descriptions are English;
+// The personal slash commands (docs/explanation/assistants.md#who-pays). Their descriptions are English;
 // the web app shows them in the person's language by name.
 var commandList = []module.SlashCommand{
 	{Name: "catchup", Description: "Catch up on what you have not read here, privately.", Source: module.SlashAssistant},
@@ -291,7 +291,7 @@ func (c *commandBase) prepare(ctx context.Context, who identity.User, sc scope, 
 	sc.remember = sc.remember.Within(limit)
 	limit -= sc.remember.Tokens()
 	// Without the members the command stops: whether a guest is among them
-	// (ADR 0019) bounds whom it names.
+	// (docs/explanation/guests.md) bounds whom it names.
 	members, err := c.chat.Members(ctx, sc.channel)
 	if err != nil {
 		return prepared{}, string(chat.ProblemFailed)

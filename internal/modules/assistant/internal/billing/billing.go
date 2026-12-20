@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package billing decides who pays an assistant's call, and keeps the
-// provider keys, the limits and the usage that go with it (ADR 0005,
+// provider keys, the limits and the usage that go with it (docs/explanation/assistants.md#who-pays,
 // docs/explanation/assistants.md). The answerer asks it through the port
 // assistant.Billing; people manage keys and limits through Service.
 package billing
@@ -102,7 +102,7 @@ type owner struct {
 }
 
 // ResolvePayer is the only place that decides which key pays a call
-// (ADR 0005). Of the owners the policy names for the trigger's side, in
+// (docs/explanation/assistants.md#who-pays). Of the owners the policy names for the trigger's side, in
 // order, the first holding a key of the call's provider pays. When none
 // does, the problem says why: those owners hold keys of other providers
 // only (wrongProvider), or no key at all, named by the first owner.

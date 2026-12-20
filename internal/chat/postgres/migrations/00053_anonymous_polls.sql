@@ -1,4 +1,4 @@
--- widens: polls_ballot_check admits anonymous, a poll whose readers, sender, admins and exports never learn who chose what (ADR 0038); every row an earlier release wrote passes it, and the release before shows such a poll as a form that stores each vote with its voter, so a rollback closes the open ones first (aiyori close-anonymous-polls, deploy/OPERATIONS.md)
+-- widens: polls_ballot_check admits anonymous, a poll whose readers, sender, admins and exports never learn who chose what (docs/explanation/documents-and-polls.md); every row an earlier release wrote passes it, and the release before shows such a poll as a form that stores each vote with its voter, so a rollback closes the open ones first (aiyori close-anonymous-polls, deploy/OPERATIONS.md)
 --
 -- An anonymous poll keeps no answer in chat.interaction_answers and no
 -- time of a vote, since times would link voter and choice. While it is

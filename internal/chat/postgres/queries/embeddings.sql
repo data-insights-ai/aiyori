@@ -5,7 +5,7 @@
 -- one every account of the audience is a member of. An audience that is
 -- everyone (public_only: an answer in a public channel, which anyone but
 -- a guest may read) reads public channels alone, never a private one. An
--- audience with a guest (ADR 0019) reads no public channel it is not
+-- audience with a guest (docs/explanation/guests.md) reads no public channel it is not
 -- entirely in (public_reads false). An empty audience finds nothing.
 -- Keep their WHERE clauses alike.
 

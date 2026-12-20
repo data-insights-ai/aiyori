@@ -34,7 +34,7 @@ Done when:
 - The worker closes the alerts with that tag and thread and shows
   nothing; what the browsers do with a push that shows nothing, and
   their budgets, are checked on a real Chrome, Firefox and Safari (macOS
-  and iOS) and written into ADR 0012.
+  and iOS) and written into docs/explanation/notifications.md.
 - Withdrawals count toward the push rate limits and are dropped, never
   queued, when a subscription is gone.
 - Unit tests for who gets a withdrawal and when not; the handbook's

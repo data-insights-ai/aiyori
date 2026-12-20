@@ -10,7 +10,7 @@ import { problem } from '../../../mocks/problem';
 
 type Connection = components['schemas']['ScimConnection'];
 
-// The connections as the server keeps them (ADR 0020): one per sign-on
+// The connections as the server keeps them (docs/explanation/provisioning.md): one per sign-on
 // provider, made from an admin's session, its token shown once. The mock
 // starts with none; the provider never calls it.
 let connections: Connection[] = [];

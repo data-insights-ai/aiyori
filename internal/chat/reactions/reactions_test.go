@@ -194,7 +194,7 @@ func TestEveryFormOfAnEmojiIsOneReaction(t *testing.T) {
 	}
 }
 
-// A legal hold keeps a message with its reactions (ADR 0023): one taken
+// A legal hold keeps a message with its reactions (docs/explanation/legal-holds.md): one taken
 // back leaves the chat as any other, so no reader learns of the hold, and
 // stays for the hold until it is released.
 func TestAHeldReactionTakenBackStaysForTheHold(t *testing.T) {

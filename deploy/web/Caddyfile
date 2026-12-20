@@ -615,7 +615,7 @@
 		}
 	}
 
-	# The OAuth discovery documents of the MCP endpoint (ADR 0035, RFC 8414,
+	# The OAuth discovery documents of the MCP endpoint (docs/explanation/mcp-oauth.md, RFC 8414,
 	# RFC 9728) live at the site's root, where MCP clients look for them;
 	# the api answers them (internal/app/routes.go), 404 while the
 	# workspace lets no MCP client sign in. GET only: no body to bound.

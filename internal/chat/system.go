@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// SystemKind is what a system message records (docs/adr/0024-system-messages.md).
+// SystemKind is what a system message records (docs/explanation/system-messages.md).
 type SystemKind string
 
 // The kinds of system messages: changes of a channel's members and of
@@ -32,7 +32,7 @@ const (
 	// kinds admits, so no migration and no release before need to know it.
 	SystemOwner SystemKind = "owner"
 	// SystemAgentGrant: the channel's owners set what an agent that is no
-	// member reads there (ADR 0040, "In a channel"); UserID is the agent,
+	// member reads there (docs/explanation/agents.md, "In a channel"); UserID is the agent,
 	// To the grant, empty for the default again.
 	SystemAgentGrant SystemKind = "agentGrant"
 )
@@ -84,7 +84,7 @@ func Membership(ctx context.Context, userID uuid.UUID, in bool) (uuid.UUID, Syst
 // PostAgentGrant records in a channel that the caller set what the agent
 // that is no member there reads (grant, "thread" or "conversation+documents"
 // as the invocations module names it; empty for the default again), with
-// channel.updated so its readers refetch (ADR 0040, "In a channel"). The
+// channel.updated so its readers refetch (docs/explanation/agents.md, "In a channel"). The
 // invocations module checked the caller; a direct or group conversation
 // gets none, as it decides by its people's yeses.
 func (s *Service) PostAgentGrant(ctx context.Context, channelID, agentID uuid.UUID, grant string) error {

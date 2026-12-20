@@ -65,7 +65,7 @@ before (`STOP` in `deploy/upgrade.env`).
 
 ## Sandboxes
 
-OpenSandbox (ADR 0010) runs with Compose's servers, sandboxes in
+OpenSandbox ([Agent tools and sandbox](../explanation/agent-tools.md)) runs with Compose's servers, sandboxes in
 `aiyori-sandbox` and `aiyori-sandbox-internet`, `sandbox-proxy` the only
 way out. Admission policies replace `docker-proxy` and are at least
 as strict:

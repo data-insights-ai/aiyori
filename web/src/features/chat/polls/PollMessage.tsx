@@ -81,7 +81,7 @@ export function PollMessage({
 }
 
 /**
- * A poll (ADR 0038, "Polls"): its options to vote on, a changeable vote
+ * A poll (docs/explanation/documents-and-polls.md, "Polls"): its options to vote on, a changeable vote
  * to change, the results as far as its ballot shows them, and closing for
  * its sender and the channel's owners. Results refetch on the poll's
  * events (interaction.answered, poll.closed); the status line says

@@ -64,7 +64,7 @@ export function explained(channelId: string, e: unknown) {
 }
 
 /** A poll's options and whether a vote chooses several, sealed with its
- * question; in clear its modes and closesAt only (ADR 0038, "Polls,
+ * question; in clear its modes and closesAt only (docs/explanation/documents-and-polls.md, "Polls,
  * sealed"). No anonymous ballot until its outside review, no reminder
  * and no recorded decision: the server reads neither. */
 function sealedPoll(poll: components['schemas']['NewPoll'] | undefined) {

@@ -150,7 +150,7 @@ func (a Answer) Open() bool {
 // wrote that message. Chat enqueues it in the transaction of the message
 // (Store.EnqueueAnswer), or of the observer's choice to answer it
 // (ObserveAnswer). Asked says how the message asked, which decides who
-// pays (ADR 0005).
+// pays (docs/explanation/assistants.md#who-pays).
 type AnswerJob struct {
 	ReplyID      uuid.UUID
 	MessageID    uuid.UUID
@@ -206,7 +206,7 @@ type AnswerStep struct {
 	Text string    `json:"text,omitempty"`
 	Tool string    `json:"tool,omitempty"`
 	// Rule is the always-allow rule that let the tool run without asking
-	// (ADR 0031), To where the call sent; a receipt the person can revoke
+	// (docs/explanation/trust-rules.md), To where the call sent; a receipt the person can revoke
 	// the rule from.
 	Rule uuid.UUID `json:"rule,omitzero"`
 	To   string    `json:"to,omitempty"`
@@ -219,7 +219,7 @@ const (
 	MaxStepText    = 200
 )
 
-// AssistantMode is what assistants do in a channel (ADR 0005).
+// AssistantMode is what assistants do in a channel (docs/explanation/assistants.md#who-pays).
 type AssistantMode string
 
 // The modes. A new channel, and every direct or encrypted conversation,
@@ -297,7 +297,7 @@ const (
 	// AskedByMention: its text names the assistant.
 	AskedByMention Asking = "mention"
 	// AskedByDirect: it is written in a direct conversation of one person
-	// with the assistant (ADR 0005: the person's own use).
+	// with the assistant (docs/explanation/assistants.md#who-pays: the person's own use).
 	AskedByDirect Asking = "direct"
 	// AskedByObserver: the channel's observer read it and chose to answer.
 	AskedByObserver Asking = "observe"

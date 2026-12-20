@@ -27,7 +27,7 @@ var OwnRanges = []netip.Prefix{
 }
 
 // Dialers returns the proxy's two dialers for Aiyori's public address
-// publicURL (ADR 0010). public dials what base dials (nil: public
+// publicURL (docs/explanation/agent-tools.md). public dials what base dials (nil: public
 // addresses only, rho-kit's guard) but never an address the public name
 // resolves to, on any port, so a sandbox without a run's credential
 // reaches nothing of Aiyori, by name, literal or another name. own

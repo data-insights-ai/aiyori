@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// A connected tool signed in with OAuth (ADR 0035) that calls an
+// A connected tool signed in with OAuth (docs/explanation/mcp-oauth.md) that calls an
 // operation beyond its grant is answered 403 insufficient_scope with the
 // scopes it would need, so its client can ask the person for more
 // (MCP authorization, step-up); an API key gets the refusal as the tool

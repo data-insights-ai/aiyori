@@ -79,7 +79,7 @@ export function useMe() {
   return useQuery(meQuery);
 }
 
-/** Whether the signed-in person is a guest (ADR 0019): it reads only its
+/** Whether the signed-in person is a guest (docs/explanation/guests.md): it reads only its
  * channels and sees only the people in them, so its app leaves out what
  * the server would refuse it (browsing channels, the directory, groups).
  * It reads the person the signed-in frame loaded and fetches nothing. */

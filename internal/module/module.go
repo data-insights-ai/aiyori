@@ -153,7 +153,7 @@ type Core struct {
 	RunRetention time.Duration
 	// AIKeys seals the AI providers' keys and the remote connectors' tokens:
 	// in the api with the AI keys' public key, which opens nothing; in the
-	// work role with the private key, which opens them (ADR 0005).
+	// work role with the private key, which opens them (docs/explanation/assistants.md#who-pays).
 	AIKeys envelope.KEK
 	// Secrets seals the secrets admins configure (SECRETS_KEK): a GIF
 	// provider's key, a meeting tool's app, a shared channel's secret; nil
@@ -214,7 +214,7 @@ type Core struct {
 	// agent's runtime; bound late as RunCosts, every account has none
 	// while that module is not built. They are read while it is switched
 	// off too: an external agent stays external then, so a mention of it
-	// is refused as agentUnreachable rather than skipped (ADR 0040,
+	// is refused as agentUnreachable rather than skipped (docs/explanation/agents.md,
 	// "Ownership").
 	Webhooks Webhooks
 	// Skills are the assistant module's skills (Provides.Skills in the

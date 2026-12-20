@@ -1,7 +1,6 @@
 -- An agent that is no member is admitted on its members' yeses and, for
 -- an external one, its owner's envelope opt-in, also for a wake in the
--- work role; a hosted run's cost is added to its invocation there (ADR
--- 0040, "The invocation log"). Only grants: the release before runs on
+-- work role; a hosted run's cost is added to its invocation there (docs/explanation/agents.md, "The invocation log"). Only grants: the release before runs on
 -- them unchanged.
 
 -- +goose Up

@@ -105,7 +105,7 @@ func (c Conversations) UnreadThreads(ctx context.Context, max int) ([]notify.Thr
 
 // Reachable keeps the enabled people among ids that are members of the
 // conversation, in one lookup of the accounts; an assistant or a service
-// account reads no notification, so it gets none (ADR 0012). A
+// account reads no notification, so it gets none (docs/explanation/notifications.md). A
 // conversation that is gone has no members and so keeps nobody.
 func (c Conversations) Reachable(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
 	members := ids
@@ -139,7 +139,7 @@ func (c Conversations) ReadStates(ctx context.Context, channelID, threadRootID, 
 // Reactions are the reactions to the messages as the chat shows them, each
 // marked when an assistant gave it. A guest learns only of the members of
 // the message's conversation, whom it shares that conversation with and so
-// may see (ADR 0019); whoever left it is left out.
+// may see (docs/explanation/guests.md); whoever left it is left out.
 func (c Conversations) Reactions(ctx context.Context, viewerID uuid.UUID, messages []notify.MessageIn) (map[uuid.UUID][]notify.Reaction, error) {
 	ids := make([]uuid.UUID, len(messages))
 	for i, m := range messages {

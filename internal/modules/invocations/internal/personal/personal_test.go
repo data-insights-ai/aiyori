@@ -257,7 +257,7 @@ func TestWithoutHoldsNothingIsErased(t *testing.T) {
 
 // A hold that names the person as custodian keeps their invocations,
 // policies and switches wherever they are, and their yeses marked erased;
-// the sweep passes over their invocations too (ADR 0023).
+// the sweep passes over their invocations too (docs/explanation/legal-holds.md).
 func TestAHoldKeepsACustodiansRows(t *testing.T) {
 	w := newWorld(t)
 	w.holds.Scope = records.HeldScope{Custodians: []uuid.UUID{w.person}}

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
 /* A workflow run's steps in the order they started: a list without
  * bullets, a step inside a condition indented under the step it belongs
- * to, as the editor shows it (ADR 0037, "Authoring"). */
+ * to, as the editor shows it (docs/explanation/workflows.md, "Authoring"). */
 .workflow-steps {
   display: flex;
   flex-direction: column;

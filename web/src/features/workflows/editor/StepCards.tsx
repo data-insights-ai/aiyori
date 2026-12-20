@@ -20,7 +20,7 @@ import { FieldControl, KeptValue } from './FieldControl';
 // The trigger and the steps as cards in one column, each a form built
 // from its kind's schema; a step's own lists of steps (a condition's
 // branches, the steps that recover from its failure) stand indented
-// under a heading, each a list of cards again (ADR 0037, "Authoring").
+// under a heading, each a list of cards again (docs/explanation/workflows.md, "Authoring").
 
 /** A heading of the editor, at most h6 however deep the steps nest. */
 function Heading({ level, id, children }: { level: number; id?: string; children: ReactNode }) {

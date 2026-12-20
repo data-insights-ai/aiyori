@@ -18,7 +18,7 @@ export interface AssistantDraft {
 
 // The example of a value a person sets once (a text, a time, a choice) is
 // a sensible start; that of a channel or person is a neutral label, never
-// one of this workspace, so those start empty (ADR 0039, "Definition").
+// one of this workspace, so those start empty (docs/explanation/templates.md, "Definition").
 const startsWithExample = new Set(['text', 'words', 'timeOfDay', 'weekdays', 'choice']);
 const lists = new Set(['channels', 'people', 'addresses', 'words', 'weekdays']);
 

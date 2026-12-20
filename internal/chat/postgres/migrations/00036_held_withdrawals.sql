@@ -1,5 +1,5 @@
 -- What a legal hold keeps of a message besides its text
--- (docs/adr/0023-legal-hold-and-ediscovery.md): the reactions and
+-- (docs/explanation/legal-holds.md): the reactions and
 -- acknowledgements taken back from it (withdrawn_at), and the reactions,
 -- acknowledgements and answers to its buttons and form when it is deleted
 -- (withdrawn_at null). Gone from the chat, they stay here for the hold's

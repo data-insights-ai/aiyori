@@ -41,7 +41,7 @@ type Member struct {
 // Message is one held message in messages-NNNNN.jsonl: every version, its
 // deletion, priority, acknowledgements, reactions and files, the name and
 // emoji a webhook posted it under and its cards; a system message its
-// record (docs/adr/0024-system-messages.md) and no version. An encrypted
+// record (docs/explanation/system-messages.md) and no version. An encrypted
 // conversation's versions are its ciphertext
 // (docs/adr/0006-end-to-end-encryption.md).
 type Message struct {
@@ -68,7 +68,7 @@ type Message struct {
 	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
-// AnonymousPoll is what a hold keeps of an anonymous poll (ADR 0038): the
+// AnonymousPoll is what a hold keeps of an anonymous poll (docs/explanation/documents-and-polls.md): the
 // counts its readers see, by option value (absent until three voted),
 // and who voted, without times; never who chose what.
 type AnonymousPoll struct {
@@ -127,8 +127,7 @@ type Answer struct {
 	Kept bool `json:"kept,omitzero"`
 }
 
-// Ballot is a ballot on a sealed poll of an encrypted conversation (ADR
-// 0038, "Polls, sealed") as its voter's device sealed it: who voted and
+// Ballot is a ballot on a sealed poll of an encrypted conversation (docs/explanation/documents-and-polls.md, "Polls, sealed") as its voter's device sealed it: who voted and
 // when, the choice only in the ciphertext.
 type Ballot struct {
 	UserID     uuid.UUID `json:"userId"`

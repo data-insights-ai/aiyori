@@ -17,7 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// Without the invocations module chat fails closed (ADR 0040,
+// Without the invocations module chat fails closed (docs/explanation/agents.md,
 // "Ownership"): an assistant that is no member is not asked, not even in
 // a direct conversation of people, and reads nothing there; a member
 // answers as before.
@@ -134,7 +134,7 @@ func TestAnAgentThatIsNoMemberWritesOnlyItsReply(t *testing.T) {
 // An external agent asked without membership gets no answer chat opens:
 // no row the previous release reads as an open answer (AnswersIn: an
 // open answer by the agent in the channel), so a rollback widens no
-// access (ADR 0040, "Rollback"). It reads only its grant.
+// access (docs/explanation/agents.md, "Rollback"). It reads only its grant.
 func TestAnExternalInvocationOpensNoAnswer(t *testing.T) {
 	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
@@ -197,7 +197,7 @@ func TestARefusedInvocationStillPosts(t *testing.T) {
 	}
 }
 
-// A guest asks no agent that is no member (ADR 0019): the check refuses
+// A guest asks no agent that is no member (docs/explanation/guests.md): the check refuses
 // it, and the guest hears no more than that it is no member.
 func TestAGuestAsksNoAgentThatIsNoMember(t *testing.T) {
 	a := assistants.NewAnswers(t)
@@ -215,7 +215,7 @@ func TestAGuestAsksNoAgentThatIsNoMember(t *testing.T) {
 	}
 }
 
-// A message an agent posts has a depth of at least 1 (ADR 0040, "Hops
+// A message an agent posts has a depth of at least 1 (docs/explanation/agents.md, "Hops
 // and loops"), whatever its client declared, so its answers run one hop
 // further down the chain; a person's keeps what it declared.
 func TestAnAgentsMessageIsAtLeastOneDeep(t *testing.T) {
@@ -333,7 +333,7 @@ func TestAnIDsGrantReadsNoChannel(t *testing.T) {
 
 // A wake for a guest (a follow-up they set) tells the port the asker is
 // a guest, so an assistant that is no member never answers it, as a
-// guest's mention never asks one (ADR 0019).
+// guest's mention never asks one (docs/explanation/guests.md).
 func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
 	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})

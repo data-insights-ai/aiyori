@@ -77,7 +77,7 @@ type Ports struct {
 	Tools     map[Tool]Client
 	Providers map[Tool]Provider
 	// Connections are the people's own connections to the call
-	// providers, which the connectors module keeps (ADR 0029), and
+	// providers, which the connectors module keeps (docs/explanation/connectors.md), and
 	// CallApps whether it keeps a provider's installation app.
 	Connections Connections
 	CallApps    CallApps

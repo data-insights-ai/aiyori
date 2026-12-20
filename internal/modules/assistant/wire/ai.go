@@ -50,7 +50,7 @@ const stopWorkers = 2
 type aiConfig struct {
 	provider *llm.Provider
 	// fallback pays as the organization's key of AI_PROVIDER while the
-	// store holds none (ADR 0005); nil without AI_ORGANIZATION_KEY.
+	// store holds none (docs/explanation/assistants.md#who-pays); nil without AI_ORGANIZATION_KEY.
 	fallback *billing.Fallback
 	limits   runs.Limits
 	// maxRuns is how many answers run at once in all: the River queue's

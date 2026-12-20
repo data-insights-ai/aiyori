@@ -168,7 +168,7 @@ layer.
 ## Tools
 
 The built-in tools and who is offered them are in `tools.Kit`; the
-workspace and web tools in ADR 0030. Observers and event rules get
+workspace and web tools in [Agent tools and sandbox](../explanation/agent-tools.md#the-workspace). Observers and event rules get
 no writing tool. A workflow's step proposes entries and is offered a
 writing tool only where a trust rule marked "also unattended" names it
 (`tools.Unattended`, `Chain.Unattended`): the owner's, held to the
@@ -183,7 +183,7 @@ own accounts' tools act as the owner. What each command gets is
 ### Tools on demand
 
 Connectors' tools, remote (`<server>__<tool>`) and built-in (calendar,
-Drive, documents, mail), are loaded on demand (ADR 0029); Aiyori's own
+Drive, documents, mail), are loaded on demand ([Connectors](../explanation/connectors.md)); Aiyori's own
 tools are offered from the first round. The system prompt carries an
 index of connectors and of what the run misses and where to fix it
 (`tools.Index`, `module.ToolOffer.Missing`). `find_tools` loads through
@@ -207,7 +207,7 @@ the provider's own tool search where rho-llm reports
 ### The person's own accounts
 
 The modules' tools (Google calendar, Drive, documents, mail) follow the
-asker's connected accounts (`BuiltinTools`, ADR 0029), not the
+asker's connected accounts (`BuiltinTools`, [Connectors](../explanation/connectors.md)), not the
 assistant's settings. The api lists and calls them only while the
 asking key has the tool's scope, as the asker (`moduletools.granted`);
 a command's grant has the place `command`. The answer names every
@@ -256,7 +256,7 @@ Rules match the parsed input, so `messages/<id>` matches however the
 model spelled it. Before the call a rule allows, denies or confirms;
 after it, rules redact or cut the result. Which calls ask by default,
 which always ask and how a trust rule lifts them:
-[ADR 0031](../adr/0031-always-allow.md) and the admin page's
+[Trust rules](../explanation/trust-rules.md) and the admin page's
 [What an assistant does on its own](assistants-for-admins.md#what-an-assistant-does-on-its-own).
 Countermeasures (taint, known destinations, judge, hourly caps in
 `assistant.trust_uses`) are `assistant/internal/trust`; destinations are
@@ -270,7 +270,7 @@ once. An answer gets no link preview, as a link could carry out what the
 assistant read.
 An API key approves a call only with the scope
 `assistant-confirmation:write`, which the person grants knowingly: the
-agent holding it then approves its own assistant's calls (ADR 0031).
+agent holding it then approves its own assistant's calls ([Trust rules](../explanation/trust-rules.md)).
 Refusing a call or answering a question needs only `assistant:write`.
 
 ## Observe mode
@@ -314,18 +314,17 @@ the work role.
 
 `propose_entries` writes decisions, open questions and action items, in
 effect or as proposals by the channel's autonomy and the foreign-input
-rule (ADR 0038); a person confirms, rejects or undoes each
+rule ([Record, documents and polls](../explanation/documents-and-polls.md)); a person confirms, rejects or undoes each
 (`internal/modules/memory`). Notes are a
 person's, per own assistant, read by nobody else.
 
 ## Polls
 
 `create_poll` makes the assistant's open answer the poll, as
-`show_form` puts a form on it, never a message its input names (ADR
-0038): the work role writes only assistants' answers. The question
+`show_form` puts a form on it, never a message its input names ([Record, documents and polls](../explanation/documents-and-polls.md)): the work role writes only assistants' answers. The question
 names the poll's choice; the assistant writes it in its answer too. One
 poll per answer, and none beside a form. It is a
-writing tool under ADR 0031, as posting is, and needs `chat:write` on
+writing tool under [Trust rules](../explanation/trust-rules.md), as posting is, and needs `chat:write` on
 the asking key. A visitor's answer, an observer and an event rule do
 not get it; a workflow's step only under a rule marked "also
 unattended". Its votes wake no run: the assistant reads the poll as any message,
@@ -438,7 +437,7 @@ Evaluations run on their own River queue, one at a time, without tools.
 ## Skills
 
 Agent Skills folders, pinned by a SHA-256 digest and bound to the
-organization, a channel, a person or an assistant (ADR 0010). No run
+organization, a channel, a person or an assistant ([Agent tools and sandbox](../explanation/agent-tools.md)). No run
 uses a skill before someone approves its digest; one with scripts only
 an admin approves. `read_skill` checks the digest on every read.
 `metadata.network`, `cpu`, `memory`, `timeout` and `api: read` size and
@@ -456,10 +455,10 @@ Proposals are personal data of both people (export `skillProposals`).
 Scripts (`run_skill_script`), the browser (`use_browser`) and workspace
 commands (`run`) run in OpenSandbox, admitted in PostgreSQL within the
 `SANDBOX_*` limits; the answer waits with `waitingFor: sandbox`.
-Isolation, networks and the browser proxy: ADR 0010. Workspace files go
+Isolation, networks and the browser proxy: [Agent tools and sandbox](../explanation/agent-tools.md). Workspace files go
 through the api's internal routes (`workfiles/httpapi`), naming the
 answer or command, from which the api reads the conversation
-(ADR 0030). Web tools use the egress client and run nowhere while the
+([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)). Web tools use the egress client and run nowhere while the
 answer is held.
 
 ## MCP and outside agents
@@ -482,7 +481,7 @@ every mention without membership.
 
 | Runtime | Account | Where it is no member |
 |---|---|---|
-| `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors ADR 0010 allows that channel |
+| `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors [Agent tools and sandbox](../explanation/agent-tools.md) allows that channel |
 | `external` | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
 | `none` | every other account, whatever keys it holds | never asked; reached as a member as before |
 
@@ -491,7 +490,7 @@ every mention without membership.
   `accountReached` as before, never an envelope.
 - **The grant** defaults to the thread (hosted) or the message
   (external). A channel's owners set it per agent (`agentGrant` system
-  line, ADR 0024; a banner names agents that read more than the
+  line, [System messages](../explanation/system-messages.md); a banner names agents that read more than the
   message); in a direct or group conversation it grows past the message
   only with every person's yes. It is capped by what the asker reads,
   for a person's external agent by what its owner reads, and where a

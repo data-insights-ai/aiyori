@@ -39,7 +39,7 @@ type Settings struct {
 	// does not name is open to every role.
 	ScopeRoles map[string][]Role
 	// ProvisioningScopes are the scopes only a provisioning connection's
-	// own key carries (SCIM, ADR 0020): no person or service account chooses
+	// own key carries (SCIM, docs/explanation/provisioning.md): no person or service account chooses
 	// them.
 	ProvisioningScopes []string
 	// APIKeyLifetime is how long a key lasts when its creator names no end

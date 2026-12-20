@@ -45,7 +45,7 @@ export { ConnectStartPage } from './StartPage';
 type OAuthRequest = components['schemas']['OAuthRequest'];
 
 /** /connect/:requestId: an MCP client asks to act as one of the person's
- * own service accounts (ADR 0035). The page names the client with the
+ * own service accounts (docs/explanation/mcp-oauth.md). The page names the client with the
  * host the server proved (anyone can register any name), lets the person
  * pick or create the account, untick scopes, limit channels and set an
  * end, and sends the browser back to the client either way. */

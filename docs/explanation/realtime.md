@@ -47,7 +47,7 @@ counts and broad mentions.
   database): nothing older is still running, so nothing is missed. A
   cursor of another epoch or older than the log gets `reset`.
 - The change logs keep 30 days, pruned in batches that lock no head.
-  They hold no text and no author, so legal holds (ADR 0023) and erasure
+  They hold no text and no author, so legal holds ([Legal holds and eDiscovery](../explanation/legal-holds.md)) and erasure
   (ADR 0016) skip them; an encrypted channel's positions are metadata
   the server sees anyway (ADR 0006).
 - Browsers, API keys and MCP use `syncChanges`; a key limited to
@@ -102,7 +102,7 @@ counts and broad mentions.
 - A change writes one outbox message. The relay publishes it on
   `channel:<id>` and, if the list entry changed, on `head:<channel>`
   and, for a small conversation, on each member's `user:<id>`, reading
-  members at send time (as ADR 0012). Pushes carry their position, so
+  members at send time (as [Notifications](../explanation/notifications.md)). Pushes carry their position, so
   order does not matter. A writer never waits for the relay.
 - Every topic keeps its last 64 messages for five minutes in Redis
   (Centrifuge recovery), typing and presence aside; later, the client

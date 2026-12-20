@@ -3,7 +3,7 @@
 package applying
 
 // Applying: the preview's checks again, then each part's operation in
-// order, undoing the created ones in reverse when one fails (ADR 0039:
+// order, undoing the created ones in reverse when one fails (docs/explanation/templates.md:
 // the parts live in several modules, so there is no one transaction).
 
 import (
@@ -80,7 +80,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 }
 
 // storedValues are the values the applied row keeps: never an addresses
-// parameter's addresses (ADR 0039, "Applied templates"), of which it
+// parameter's addresses (docs/explanation/templates.md, "Applied templates"), of which it
 // keeps the invitations' ids once the channel part sends them.
 func storedValues(def definition.Definition, values map[string]any) map[string]any {
 	out := maps.Clone(values)
@@ -126,7 +126,7 @@ func (s *Service) createAssistant(ctx context.Context, pl plan, part AppliedPart
 		return part, nil, err
 	}
 	*assistantID, part.ID, part.Created = created.ID, created.ID, true
-	// An assistant is never deleted, only disabled (ADR 0039,
+	// An assistant is never deleted, only disabled (docs/explanation/templates.md,
 	// "Removing"): undoing it does the same.
 	return part, scoped(identity.ScopeAssistantWrite, func(ctx context.Context) error {
 		_, err := s.p.Assistants.SetDisabled(ctx, created.ID, true)

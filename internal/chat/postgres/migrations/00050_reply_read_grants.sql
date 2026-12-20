@@ -1,5 +1,5 @@
 -- The grant of the call that wrote a reply where its agent is no member
--- (ADR 0040, "The context grant"): what it could read, which every reader
+-- (docs/explanation/agents.md, "The context grant"): what it could read, which every reader
 -- sees beside the reply ("read: …"). Set when the reply is stored, an
 -- assistant's as its answer opens, an outside agent's as it answers, and
 -- never changed; NULL on every other message. The release before writes

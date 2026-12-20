@@ -9,7 +9,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 )
 
-// The release ships the templates of ADR 0039's release plan that need
+// The release ships the templates of docs/explanation/templates.md's release plan that need
 // no document.
 func TestTheReleaseShipsTheDailyStandup(t *testing.T) {
 	names, err := fs.Glob(definitions.FS, "*.yaml")

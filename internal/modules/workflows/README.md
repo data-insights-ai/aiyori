@@ -7,7 +7,7 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, docs/explanation/templates.md); `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
@@ -31,7 +31,7 @@ versions, checks them against the catalog of kinds, and runs them.
   `member`, `command`; the steps `assistant`, `post`, `ask`, `poll`,
   `wait`, `condition`, `entry`, `remind`, and the engine runs each; a
   step of a kind this release does not know (a newer version's) fails
-  its run as `stepUnavailable`. `document` follows with ADR 0038's
+  its run as `stepUnavailable`. `document` follows with docs/explanation/documents-and-polls.md's
   documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
@@ -121,7 +121,7 @@ versions, checks them against the catalog of kinds, and runs them.
 - A workflow's autonomy (`act`, the default, or `propose`) is its
   managers' to set with `updateWorkflow`, audited as a change; with
   `propose`, what it writes is a proposal in every channel, as in a
-  channel that proposes (ADR 0037, "Autonomy").
+  channel that proposes (docs/explanation/workflows.md, "Autonomy").
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
 - A workflow the engine paused keeps why (`PausedReason`: `failures` or
@@ -222,7 +222,7 @@ versions, checks them against the catalog of kinds, and runs them.
   are reminded of the message, once (`run.reminded.<step>`). An answer
   that comes while the step acts makes its move to wait fail, and the
   wake's own job acts again.
-- `poll` asks the channel (ADR 0038, "In a workflow"): it posts its
+- `poll` asks the channel (docs/explanation/documents-and-polls.md, "In a workflow"): it posts its
   question with a poll of its options (chat's polls: 2 to 20, single or
   `multiple` choice, `votes` changeable or final, the ballot open) as a
   `post` does, closing at its deadline (`deadlineMinutes`, 7 days unless
@@ -300,7 +300,7 @@ versions, checks them against the catalog of kinds, and runs them.
   it, every message the run holds, the messages before each assistant
   step's answer, which its assistant read, and the run's other values;
   an entry with a URL or mention only those carry where no person who
-  may post there wrote it is a proposal in every channel (ADR 0038). An
+  may post there wrote it is a proposal in every channel (docs/explanation/documents-and-polls.md). An
   action item or a question may name its owner, as `remind` names a
   person; the definition chose it, not automation. The entry's id
   derives from the step's effect id, so a job that runs again proposes

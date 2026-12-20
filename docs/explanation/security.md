@@ -12,11 +12,11 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
 
 - **No passwords**: a passkey bound to the host name, or OpenID Connect
   or SAML 2.0 sign-on ([ADR 0008](../adr/0008-passkeys-and-server-side-sessions.md),
-  [ADR 0015](../adr/0015-single-sign-on.md)). With SSO only, passkeys
+  [Single sign-on](../explanation/sign-on.md)). With SSO only, passkeys
   remain for one or two emergency admins and for guests.
 - **Accounts** come from a one-time invitation, a sign-on provider for
   its verified domains (off by default), or SCIM with the connection's
-  own token ([ADR 0020](../adr/0020-provisioning.md)). A provider account
+  own token ([Provisioning over SCIM](../explanation/provisioning.md)). A provider account
   is never linked to an existing account by address, except that the
   first sign-on of an address claims a member account an import marked
   as claimable and nobody signed in to yet (`users.claimable`). An
@@ -38,8 +38,8 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
 - **Disabling** an account ends its sessions and API keys, stops its
   passkeys at once and its realtime connections at the next token
   refresh. Enabling restores none of them.
-- **Roles**: `admin`, `member`, `guest` ([ADR 0019](../adr/0019-guests.md)),
-  `compliance` ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
+- **Roles**: `admin`, `member`, `guest` ([Guests](../explanation/guests.md)),
+  `compliance` ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
   Nobody changes their own role; the last admin cannot be removed,
   demoted or disabled. Members invite only as members and only if
   allowed, and a refused invitation reveals no account.
@@ -90,8 +90,8 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
 ## API keys and agents
 
 Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md),
-[ADR 0010](../adr/0010-agent-capabilities.md),
-[ADR 0035](../adr/0035-oauth-for-mcp-clients.md).
+[Agent tools and sandbox](../explanation/agent-tools.md),
+[OAuth for MCP clients](../explanation/mcp-oauth.md).
 
 - A key is hashed, valid at most a year, revocable, scoped per API tag
   (`internal/identity/scopes.go`) and never exceeds its account. Admin
@@ -101,7 +101,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   and only the operations marked for it.
 - MCP, A2A and AG-UI take only API keys, MCP also a connection's access
   token; each step is the API operation itself.
-- **Connected MCP tools** (OAuth 2.1, ADR 0035, MCP 2026-07-28). Aiyori
+- **Connected MCP tools** (OAuth 2.1, [OAuth for MCP clients](../explanation/mcp-oauth.md), MCP 2026-07-28). Aiyori
   is its own authorization server for `/api/v1/mcp` and accepts no
   other server's token; the protocol is rho-kit's
   `auth/oauth2/server`, consent, grants, scopes and audit are Aiyori's.
@@ -202,8 +202,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   `agentUnreachable` and ends their handles; every runtime change is
   told to everyone signed in, so badges and mention lists follow.
   - **The grant** is what one invocation reads: ids only, the message,
-    the thread or the conversation, each also with its documents (ADR
-    0038). The default is
+    the thread or the conversation, each also with its documents ([Record, documents and polls](../explanation/documents-and-polls.md)). The default is
     the thread for an assistant and the message for an outside agent.
     It never reaches beyond what the asker reads, for a person's
     outside agent beyond what its owner reads (it is asked only where
@@ -251,7 +250,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   - **Inside and outside.** What an outside agent received is beyond
     Aiyori's retention, erasure and legal hold; Aiyori keeps what it
     sent by id and the answer. Taint, confirmations and held answers
-    (ADR 0031) exist only for assistants. The first use of an outside
+    ([Trust rules](../explanation/trust-rules.md)) exist only for assistants. The first use of an outside
     agent shows the asker a notice naming the host its webhook sends
     to, and again when that host changes; its badge names the runtime
     and says that every call is logged.
@@ -280,7 +279,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   `schedule:write` (AI first, ADR 0009). So the person's look at the text
   is not enforced: a script or another tool that holds such a key of the
   owner's sends the proposals of every account they own, unread. A tool
-  connected through OAuth (ADR 0035) cannot: its token is its own
+  connected through OAuth ([OAuth for MCP clients](../explanation/mcp-oauth.md)) cannot: its token is its own
   service account's, never the owner's, and only the owner sends. It is
   in the owner's export and goes with the erasure of the owner or the
   account.
@@ -289,7 +288,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
 - A key approves an assistant's call only with
   `assistant-confirmation:write`, which no starting point of the key
   dialog includes and which the dialog warns about: with it, the agent
-  holding the key approves its own assistant's calls (ADR 0031). A
+  holding the key approves its own assistant's calls ([Trust rules](../explanation/trust-rules.md)). A
   refusal or an answer needs only `assistant:write`. A confirmed write
   of a module tool runs only on a decision the api recorded for that
   call, once, and the api counts every call a trust rule lets run
@@ -372,7 +371,7 @@ never in the environment, never printed.
 |---|---|
 | Attachments, avatars, custom emoji | AES-256-GCM per file in the api with `STORAGE_ENCRYPTION_KEY`, held only by the api |
 | Sign-on, GIPHY, meeting tool, shared channel, dictation and Google app secrets; OAuth tokens of built-in connectors and meeting feeds | envelope-encrypted under `SECRETS_KEK`, held only by the api; the dictation key and Google client secrets are bound to their use and write-only |
-| AI provider keys, OAuth tokens of remote connectors | envelope-encrypted with HPKE (X25519): the api seals with the AI keys' public key and opens none; only the work role holds the private key, for the call they pay ([ADR 0005](../adr/0005-assistants-and-billing.md)) |
+| AI provider keys, OAuth tokens of remote connectors | envelope-encrypted with HPKE (X25519): the api seals with the AI keys' public key and opens none; only the work role holds the private key, for the call they pay ([How assistants are built](../explanation/assistants.md#who-pays)) |
 | Sessions, API keys, OAuth tokens, codes and client secrets of connected MCP tools, webhook tokens, invitation and share codes | hashes |
 
 No secret is returned by the API, logged, audited or exported; an AI key
@@ -401,11 +400,11 @@ redirect; private, link-local and cloud metadata addresses are refused.
 | AI provider | its fixed `https` host |
 | Webhooks, slash commands | public https; an admin may allow named internal hosts for admins' integrations. An optional bearer token goes with each request as for a service account's webhook (below), set by who may set the URL (of a webhook an admin set up only by an admin). Outgoing webhooks send each message's text, author and channel. |
 | A service account's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `serviceAccountCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
-| Link previews | one cookieless GET to public https, bounded in redirects, time and size; keeps title, description, site name. Links that look like tokens and links in assistants' answers are not fetched. Admins, channel owners and each person can turn previews off ([ADR 0017](../adr/0017-shared-channels-and-link-previews.md)). |
+| Link previews | one cookieless GET to public https, bounded in redirects, time and size; keeps title, description, site name. Links that look like tokens and links in assistants' answers are not fetched. Admins, channel owners and each person can turn previews off ([Shared channels and link previews](../explanation/shared-channels.md)). |
 | Another Aiyori (shared channel) | one-time code, then signed events; only that channel's messages leave |
 | Sign-on providers, Zoom | https to the provider's hosts. Identity comes from the ID token alone. |
 | Google profile pictures | at a Google sign-in or link, from Google's picture hosts, re-encoded; only a hash of the address is kept (`internal/identity/pictures`) |
-| A person's Google account | only through their own connection, never an organization key ([ADR 0029](../adr/0029-person-first-connectors.md)); changes audited by ids and counts |
+| A person's Google account | only through their own connection, never an organization key ([Connectors](../explanation/connectors.md)); changes audited by ids and counts |
 | Push services | the service the browser named, encrypted and signed (VAPID) |
 | Mail | the operator's SMTP server, TLS required, confirmed addresses only |
 | GIPHY | once an admin enabled it; gets the search text, never who searches; the server relays the GIFs |
@@ -416,10 +415,10 @@ Integrations post as their own service account with its rights.
 ## AI assistants
 
 Annex A 5.14, 5.19–5.23. Details: [AI assistants for admins](assistants-for-admins.md),
-[ADR 0005](../adr/0005-assistants-and-billing.md),
-[ADR 0010](../adr/0010-agent-capabilities.md),
-[ADR 0030](../adr/0030-assistant-workspace.md),
-[ADR 0031](../adr/0031-always-allow.md).
+[How assistants are built](../explanation/assistants.md#who-pays),
+[Agent tools and sandbox](../explanation/agent-tools.md),
+[Agent tools and sandbox](../explanation/agent-tools.md#the-workspace),
+[Trust rules](../explanation/trust-rules.md).
 
 - The provider gets only what the assistant may read, within the model's
   budget: never an end-to-end encrypted channel, nor a private channel
@@ -553,7 +552,7 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   anonymous poll takes no key at all, so nothing records who asked,
   not even while it is answered, and neither answer nor the body's
   fingerprint is kept: it would hold the choice beside the voter.
-- An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
+- An anonymous poll ([Record, documents and polls](../explanation/documents-and-polls.md))
   names no voter while it is open: each vote is a row under
   HMAC-SHA256(poll secret, person), the secret random and sealed under
   `SECRETS_KEK` (`rekey` re-wraps it); a changeable vote's row holds the
@@ -596,7 +595,7 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   polls stops the api and the work role, then closes every open one
   (`aiyori close-anonymous-polls`).
 - A sealed poll of an end-to-end encrypted channel
-  ([ADR 0038](../adr/0038-channel-document-and-polls.md), "Polls,
+  ([Record, documents and polls](../explanation/documents-and-polls.md), "Polls,
   sealed") keeps its ballots as personal data: who voted and when in
   clear, and each voter's current ballot as the ciphertext their device
   sealed (`chat.sealed_ballots`), whose choice only members' devices
@@ -608,7 +607,7 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   hold, marked `kept`, as deleting a held poll does with its ballots.
   The work role reads none of these tables.
 - A legal hold keeps what it covers despite retention and deletion;
-  exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
+  exports are signed (Ed25519) ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
   A file the malware scanner blocked is evidence too: the export keeps
   it under `quarantine/` with a `.quarantined` suffix, marked in the
   signed manifest, and names every file's scan state and threat.
@@ -733,7 +732,7 @@ visitor's address is recorded. Details:
   run the entry names, only for an entry of that run while it could act,
   and never for a run a follow-up or task woke that the person did not
   set through the API (`woken`), whose task the work role wrote.
-- An answer held for the person who asked (ADR 0005) protects what its
+- An answer held for the person who asked ([How assistants are built](../explanation/assistants.md#who-pays)) protects what its
   run read of their calendar, Drive or mail against a fooled model, not
   against a compromised work process: the work login can write text into
   any open, unheld answer of an assistant (never a person's message;

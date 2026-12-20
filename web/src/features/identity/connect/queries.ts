@@ -10,7 +10,7 @@ export type OAuthApproval = components['schemas']['OAuthApproval'];
 export type OwnerDecision = components['schemas']['OwnerAccessDecision']['decision'];
 
 /** Starts the request an MCP client sent the browser with: the
- * authorization endpoint's query exactly as it came (ADR 0035). */
+ * authorization endpoint's query exactly as it came (docs/explanation/mcp-oauth.md). */
 export function useStartOAuthRequest() {
   return useMutation({
     mutationFn: async (query: string) => {

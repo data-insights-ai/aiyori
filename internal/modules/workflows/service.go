@@ -262,7 +262,7 @@ func (s *Service) save(ctx context.Context, next, read Workflow, newVersion bool
 // takesOver reports whether ch makes its caller the workflow's owner:
 // a new definition or enabling it again. The workflow then acts with the
 // caller's rights, against which the definition is checked, never with
-// those of an owner who did not write or enable it (ADR 0037,
+// those of an owner who did not write or enable it (docs/explanation/workflows.md,
 // "Identity"). Renaming and disabling leave the owner. A workspace
 // workflow has none: a new definition is checked as the admin who
 // writes it.
@@ -363,7 +363,7 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 // r as Create would: a channel's owner or an admin where the policy lets
 // them write, an admin for a workspace workflow. The definition is
 // Validate's to check; an assistant template previews and applies its
-// workflow parts with both (ADR 0039).
+// workflow parts with both (docs/explanation/templates.md).
 func (s *Service) MayCreate(ctx context.Context, r Request) error {
 	_, _, err := s.creator(ctx, r)
 	return err

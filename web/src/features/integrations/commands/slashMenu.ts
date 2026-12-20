@@ -58,7 +58,7 @@ export function useSlashMenu(channelId: string, withheld: (name: string) => bool
   };
 
   // The list is read at each keystroke, so a `/` typed before it loads would
-  // find none. A guest asks for none (ADR 0019): its query never runs, and
+  // find none. A guest asks for none (docs/explanation/guests.md): its query never runs, and
   // the composer is ready with no commands.
   return { suggest, match, ready: !query.isLoading };
 }

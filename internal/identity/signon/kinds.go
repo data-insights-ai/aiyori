@@ -15,7 +15,7 @@ import (
 )
 
 // ProviderKind is how a provider is set up and what its ID tokens must
-// show before they create an account (ADR 0015).
+// show before they create an account (docs/explanation/sign-on.md).
 type ProviderKind string
 
 // The kinds: any OpenID Connect provider, Google Workspace, one Microsoft

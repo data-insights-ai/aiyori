@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package invocations is the invocations module
-// (docs/adr/0040-one-participant-model-for-agents.md): the one log of every
+// (docs/adr/0040-agents.md): the one log of every
 // call of an agent, hosted, external or none, with the grant it may read,
 // the read handle of an external agent, what a conversation allows outside
 // agents, the notices askers were shown and the owners' envelope opt-ins,
@@ -46,10 +46,10 @@ const (
 )
 
 // Grant is what one invocation may read: its reach, and the documents
-// (ADR 0038) of what it reaches when Documents is set.
+// (docs/explanation/documents-and-polls.md) of what it reaches when Documents is set.
 type Grant = grants.Grant
 
-// Runtime is how an agent answers (ADR 0040, "The runtime"), derived by
+// Runtime is how an agent answers (docs/explanation/agents.md, "The runtime"), derived by
 // RuntimeOf.
 type Runtime = runtime.Runtime
 

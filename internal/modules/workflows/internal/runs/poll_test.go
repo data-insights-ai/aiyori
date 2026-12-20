@@ -254,7 +254,7 @@ func TestAPollStepGoesOnWhenTheRulesChangeMidPoll(t *testing.T) {
 }
 
 // Where only admins create polls, the workflow's account, no admin, posts
-// the poll of an owner who is one: the owner's rights decide (ADR 0037,
+// the poll of an owner who is one: the owner's rights decide (docs/explanation/workflows.md,
 // "Identity"); for an owner who is no admin the step fails, posting
 // nothing.
 func TestAPollStepPostsWhereItsOwnerMayCreatePolls(t *testing.T) {

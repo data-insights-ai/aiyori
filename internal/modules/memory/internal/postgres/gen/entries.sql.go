@@ -629,7 +629,7 @@ type ForgetOwnerParams struct {
 
 // The Forget queries make the entries name deleted accounts no more,
 // but those of a message a legal hold keeps (keep) or chat was not asked
-// about (checked), as ExpireEntries: they keep the name (ADR 0023).
+// about (checked), as ExpireEntries: they keep the name (docs/explanation/legal-holds.md).
 // A deleted owner's action items keep their text without an owner; their
 // reminders went with the person's, so a held item loses its reminder too.
 // Only a row that changes is written: the hourly sweep meets the held

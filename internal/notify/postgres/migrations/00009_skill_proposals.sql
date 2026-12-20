@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the source check is replaced by a wider one; nothing is removed, and after a rollback the release before lists such notifications by a source it does not know, as an unknown kind
--- Skill proposals (ADR 0010): whoever may write a skill hears that an
+-- Skill proposals (docs/explanation/agent-tools.md): whoever may write a skill hears that an
 -- assistant proposed a change to it or a new skill (skillProposal), of
 -- no conversation. The source's check takes the new value; the release
 -- before writes none and reads past it.

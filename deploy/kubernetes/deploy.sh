@@ -136,8 +136,7 @@ run_job() {
 	fi
 }
 
-# A release before anonymous_polls_since knows no anonymous poll (ADR
-# 0038): it shows one as a form and would store each vote with its voter.
+# A release before anonymous_polls_since knows no anonymous poll (docs/explanation/documents-and-polls.md): it shows one as a form and would store each vote with its voter.
 anonymous_polls_since=v0.5.0
 
 # knows_anonymous_polls <manifests>: they hold the Job

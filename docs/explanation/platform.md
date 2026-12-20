@@ -5,7 +5,7 @@ The decision is [ADR 0034](../adr/0034-many-instances-on-one-platform.md); this 
 datAInsights hosts Aiyori for many organizations on shared
 infrastructure. Aiyori serves one workspace per installation, with one
 internal CA (ADR 0004), key set, audit chain (ADR 0011) and sign-on
-(ADR 0015). The platform's business side (booking, billing, GitOps
+([Single sign-on](../explanation/sign-on.md)). The platform's business side (booking, billing, GitOps
 repository, release rings, DNS) is not in this repository.
 
 ## An instance per organization

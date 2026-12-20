@@ -101,7 +101,7 @@ func (c *Chain) Offers(tool string) bool {
 // the person unless they confirmed. Past them, a guarded action asks
 // unless an organization rule names it, and a call that asks by default
 // or sends out after a tool result asks unless a trust rule holds for it
-// (ADR 0031); the caller applies the trusted rule's countermeasures.
+// (docs/explanation/trust-rules.md); the caller applies the trusted rule's countermeasures.
 func (c *Chain) Request(call runs.HookCall) runs.Verdict {
 	v := c.validated(call)
 	if v.Outcome != runs.OutcomePass || call.Confirmed {

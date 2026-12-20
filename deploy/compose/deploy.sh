@@ -507,7 +507,7 @@ rollback() {
 }
 
 # close_anonymous_polls <backup dir>: a release before that knows no
-# anonymous poll (ADR 0038) shows one as a form and would store each vote
+# anonymous poll (docs/explanation/documents-and-polls.md) shows one as a form and would store each vote
 # with its voter, so this release closes every open one first, with its
 # own image, sealed and audited as at its time. The api and the work role
 # stop first, so no poll is made or voted on after the closing read them;

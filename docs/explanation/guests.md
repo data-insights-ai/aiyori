@@ -45,5 +45,5 @@ operation is closed to guests until it declares `x-guests`.
 - **A list of closed operations**: new operations would start open.
 - **Channel-limited API keys** (ADR 0009): a person needs the web app,
   a passkey and notifications.
-- **A shared channel per partner** (ADR 0017): needs an Aiyori on the
+- **A shared channel per partner** ([Shared channels and link previews](../explanation/shared-channels.md)): needs an Aiyori on the
   other side.

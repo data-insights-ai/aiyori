@@ -10,7 +10,7 @@ import (
 // Reason is why handles ended before they expired.
 type Reason string
 
-// The events that end handles at once (ADR 0040, "The read handle").
+// The events that end handles at once (docs/explanation/agents.md, "The read handle").
 const (
 	ReplyClosed      Reason = "replyClosed"
 	ReplyStopped     Reason = "replyStopped"

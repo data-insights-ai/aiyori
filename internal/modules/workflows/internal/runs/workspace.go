@@ -2,7 +2,7 @@
 
 package runs
 
-// Workspace workflows (ADR 0037, "A label as a place"): one definition
+// Workspace workflows (docs/explanation/workflows.md, "A label as a place"): one definition
 // runs in every channel its label is on, each run in one of them as if
 // the workflow were that channel's (workflows.Workflow.InChannel): its
 // limits, payer, autonomy, retention and topic. It has no owner; it acts
@@ -210,7 +210,7 @@ func (s *Service) recordPlace(ctx context.Context, w workflows.Workflow, channel
 // PlaceChanged lets the accounts of the workspace workflows that joined
 // channelID leave it once it is no longer their place: their label came
 // off (chat's channel_labels.changed), or the channel was archived
-// (channel.updated), which no label brings a workflow to (ADR 0037,
+// (channel.updated), which no label brings a workflow to (docs/explanation/workflows.md,
 // "Identity"). An account with a run still open there stays until that
 // run ends (ended).
 func (s *Service) PlaceChanged(ctx context.Context, channelID uuid.UUID) error {

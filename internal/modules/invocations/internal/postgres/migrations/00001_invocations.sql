@@ -1,4 +1,4 @@
--- The invocations module (docs/adr/0040-one-participant-model-for-agents.md):
+-- The invocations module (docs/adr/0040-agents.md):
 -- every call of an agent of any runtime, the read handle an external
 -- agent reads its grant with, what a conversation allows outside agents
 -- (its policy, its members' yeses, its switch), the workspace's switch
@@ -7,7 +7,7 @@
 -- and identity's; they are not foreign keys across schemas. Nothing here
 -- holds a message's text. A person column is the nil id once its person
 -- was erased or the retention passed (ADR 0016), except where a legal
--- hold keeps it (ADR 0023).
+-- hold keeps it (docs/explanation/legal-holds.md).
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';

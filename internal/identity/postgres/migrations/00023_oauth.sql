@@ -1,6 +1,6 @@
 -- widens: account_notices_kind_check admits oauth_consented, oauth_scopes_added, owner_access_requested, owner_access_standing, oauth_client_registered and oauth_client_changed, the mails a person gets when an MCP tool was connected to their service account or given more scopes, when it asks to read with their memberships or may do so until its grant ends, and an admin when a client was registered in advance or changed; every row an earlier release wrote passes it, and after a rollback the release before, which has no text for such a notice, mails one still pending without subject or text
 --
--- OAuth sign-in of MCP clients (ADR 0035). Aiyori is the authorization
+-- OAuth sign-in of MCP clients (docs/explanation/mcp-oauth.md). Aiyori is the authorization
 -- server of /api/v1/mcp; a grant is a row of identity.api_keys, so every
 -- rule of a key holds for it.
 --

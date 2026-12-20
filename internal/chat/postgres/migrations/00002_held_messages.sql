@@ -1,4 +1,4 @@
--- Legal hold (V2-4, docs/adr/0023-legal-hold-and-ediscovery.md): a message
+-- Legal hold (V2-4, docs/explanation/legal-holds.md): a message
 -- a hold covers that someone deletes disappears from the chat for everyone
 -- (its row keeps deleted_at, its versions go as before), but its text and
 -- files stay here for the hold. Only the holds module's export reads them,

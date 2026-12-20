@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the source check is replaced by a wider one; nothing is removed, and after a rollback the release before lists such notifications by a source it does not know, as an unknown kind
--- Google as a built-in connector (ADR 0029): a person whose Google
+-- Google as a built-in connector (docs/explanation/connectors.md): a person whose Google
 -- connection from before could not be moved to Settings → Connectors
 -- hears that they connect the account again there (googleReconnect), of
 -- no conversation. The source's check takes the new value; the release

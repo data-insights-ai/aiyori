@@ -3,7 +3,7 @@
 The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 An AI tool reaches Aiyori over `/api/v1/mcp` with an API key (ADR 0009,
-ADR 0010). A person creates a service account of their own, issues it a
+[Agent tools and sandbox](../explanation/agent-tools.md)). A person creates a service account of their own, issues it a
 key in the browser and pastes the key into the tool. That is four steps,
 a secret in the clipboard and in the tool's settings file, and a key
 that lives up to a year whether the tool is still used or not.
@@ -24,7 +24,7 @@ longer the only bearer credential a tool can hold.
 ## Aiyori is its own authorization server, for MCP only
 
 - Aiyori already signs people in (passkeys, ADR 0008; single sign-on,
-  ADR 0015), so it issues the tokens itself. No outside authorization
+  [Single sign-on](../explanation/sign-on.md)), so it issues the tokens itself. No outside authorization
   server and no token passthrough.
 - `/api/v1/mcp` is the only resource. A call without a valid token gets
   401 with `WWW-Authenticate: Bearer resource_metadata=...`; the
@@ -105,7 +105,7 @@ defaults to on.
   added. Without a `scope` parameter the page starts from the key
   dialog's "act in your conversations" preset.
 - **Never through OAuth**: admin scopes (`<tag>:admin-read`,
-  `<tag>:admin-write`) and `assistant-confirmation:write` (ADR 0031).
+  `<tag>:admin-write`) and `assistant-confirmation:write` ([Trust rules](../explanation/trust-rules.md)).
   An admin's tool gets admin rights only from a key issued in the
   browser.
 - The person may limit the grant of one of their existing accounts to

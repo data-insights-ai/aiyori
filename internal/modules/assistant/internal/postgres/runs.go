@@ -181,7 +181,7 @@ func observing(r runs.Run) bool {
 }
 
 // hourOf are the triggers whose runs share r's channel's hour: a
-// workflow's assistant steps count against the event rules' (ADR 0037,
+// workflow's assistant steps count against the event rules' (docs/explanation/workflows.md,
 // "Billing"), and the event rules against theirs.
 func hourOf(t runs.Trigger) []runs.Trigger {
 	if t == runs.TriggerEventRule || t == runs.TriggerWorkflow {
@@ -236,7 +236,7 @@ func runsInHour(ctx context.Context, q *gen.Queries, r runs.Run) (int64, error) 
 	since := r.StartedAt.Add(-time.Hour)
 	if r.Trigger == runs.TriggerEventRule || r.Trigger == runs.TriggerWorkflow {
 		// The channel's rules and the steps of the workflows it pays for
-		// share its hour (ADR 0037, "Billing").
+		// share its hour (docs/explanation/workflows.md, "Billing").
 		channel := hourChannel(r)
 		row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &channel, Trigger: string(runs.TriggerEventRule), Since: since})
 		if err != nil {

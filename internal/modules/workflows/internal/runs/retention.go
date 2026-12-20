@@ -23,7 +23,7 @@ const expireBatch = 500
 var errNoHolds = errors.New("workflows: the legal holds are not wired; run data stays")
 
 // Retain empties the data of runs that ended before their channel's
-// retention, for the compliance sweep (ADR 0037, "Retention"): a run's
+// retention, for the compliance sweep (docs/explanation/workflows.md, "Retention"): a run's
 // data follows the shortest of the retention of the channel it belongs
 // to, the policy's period for workflows and the channel owners' period
 // for them; its state, times and steps stay, and a legal hold keeps its

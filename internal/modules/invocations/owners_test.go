@@ -260,7 +260,7 @@ func TestTheLogIsAdminsAndTheOwnersAsTheyMaySee(t *testing.T) {
 	if !errors.Is(err, invocations.ErrNotFound) {
 		t.Errorf("an agent the caller does not own: %v", err)
 	}
-	// Only where the owner reads (ADR 0040, "Who sees it"): the call
+	// Only where the owner reads (docs/explanation/agents.md, "Who sees it"): the call
 	// elsewhere is left out, not shown with its ids blanked.
 	mine, err := o.s.OwnerLog(as(t, o.person, false), o.mine, uuid.UUID{}, 0)
 	if err != nil || len(mine.Items) != 1 {

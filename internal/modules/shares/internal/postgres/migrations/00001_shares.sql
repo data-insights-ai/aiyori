@@ -1,5 +1,5 @@
 -- The shares module (docs/adr/0018-feature-modules.md): shared channels
--- (docs/adr/0017-shared-channels-and-link-previews.md), a channel of this
+-- (docs/explanation/shared-channels.md), a channel of this
 -- workspace linked with one of another Aiyori workspace. The side that
 -- invites keeps the code's hash until the other side connects, and a salt
 -- its signing secret is derived from (INTEGRATION_KEY); the side that

@@ -159,7 +159,7 @@ type coreServices struct {
 	audits *audit.Service
 }
 
-// corePorts is every core port, one line each (ADR 0018, "The
+// corePorts is every core port, one line each (docs/explanation/modules.md, "The
 // slots"); TestCorePortsCoverEveryPort holds it to
 // module.Ports.
 var corePorts = []corePort{

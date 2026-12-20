@@ -359,7 +359,7 @@ func TestOwnersLooksTheChannelsUpInBatches(t *testing.T) {
 }
 
 // Approving a call lets the assistant do it, so a key approves only with
-// the scope the person grants knowingly (ADR 0031); with assistant:write
+// the scope the person grants knowingly (docs/explanation/trust-rules.md); with assistant:write
 // it refuses a call and answers a question, which add nothing.
 func TestAKeyApprovesOnlyWithItsOwnScope(t *testing.T) {
 	w := newWorld()

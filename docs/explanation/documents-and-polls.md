@@ -1,6 +1,6 @@
 # Record, documents and polls
 
-The decision is [ADR 0038](../adr/0038-documents.md) for documents and [ADR 0037](../adr/0037-workflows.md) for autonomy; this page holds how it works and why.
+The decision is [Record, documents and polls](../explanation/documents-and-polls.md) for documents and [ADR 0037](../adr/0037-workflows.md) for autonomy; this page holds how it works and why.
 
 A channel's state is spread over its messages. The record (decisions,
 open questions, action items; `internal/modules/memory`) holds single
@@ -12,7 +12,7 @@ asking everyone, which is a message and a count of reactions: no single
 choice, no deadline, no result. Polls were postponed as a plugin;
 there is no plugin runtime (ADR 0018).
 
-Four principles hold for the record, documents and polls, for workflows (ADR 0037) and for templates (ADR 0039):
+Four principles hold for the record, documents and polls, for workflows (ADR 0037) and for templates ([Templates](../explanation/templates.md)):
 
 - **Automation acts.** An assistant or a workflow changes things
   directly where the effect is reversible, visible and attributed. A
@@ -44,7 +44,7 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-1).
 | proposal | a change by automation in a channel set to `propose`, or from foreign input (see Autonomy): shown, not yet in effect, until a person accepts or rejects it |
 | confirmation | a person's mark on an entry that it is right (`state: confirmed`). Only a person gives it. An entry by automation in a channel set to `act` is in effect without it, unless it is from foreign input (see Autonomy); a proposal is confirmed by accepting it |
 | approval | a named person's yes or no that lets a run or a workflow go on, for an effect that cannot be undone or leaves Aiyori (ADR 0037) |
-| tool confirmation | the asker's yes to one tool call (ADR 0031) |
+| tool confirmation | the asker's yes to one tool call ([Trust rules](../explanation/trust-rules.md)) |
 
 ## Autonomy
 
@@ -74,8 +74,7 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-1).
   proposals by the channel's setting and the foreign-input rule.
 - **Writing tools inside the conversation.** `propose_entries`,
   `create_document` and `edit_document` change only the conversation's
-  record and documents, marked, shown and undone as above. Under ADR
-  0031 they are reversible writes inside the conversation: they ask
+  record and documents, marked, shown and undone as above. Under [Trust rules](../explanation/trust-rules.md) they are reversible writes inside the conversation: they ask
   nobody, follow the channel's autonomy instead of trust rules, and run
   in unattended runs (a task, upkeep, a workflow's `agent` step).
 - **Foreign input does not act unseen.** In an `act` channel, an entry
@@ -186,11 +185,11 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-1).
   below (ADR 0016).
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
-  and thread, under the holds lock (ADR 0023). The channel document
+  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)). The channel document
   cannot be deleted, only replaced with `setChannelDocument`. Only the
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
-- **Legal holds and eDiscovery** follow ADR 0023: a held document is
+- **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and update, each removal takes the holds lock
   shared and asks in its transaction, and the new slot `module.Held`
   lets the holds module ask `documents` and `memory` for what they keep
@@ -198,7 +197,7 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-1).
 - **Personal data.** A person's export lists the documents they
   created and the updates they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.
-- **Not an assistant's workspace file** (ADR 0030): that stays a file
+- **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
   its result creates a document.
 
@@ -276,7 +275,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
-  replied to (ADR 0024). The message is posted with the document, in
+  replied to ([System messages](../explanation/system-messages.md)). The message is posted with the document, in
   the name of the person who first opens it, whose action created it.
   Owners change the layout like any document and may set another
   document of the channel in its place (`setChannelDocument`).
@@ -365,7 +364,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   second answer is 409, as for every form. It replaces the earlier
   vote. On an open poll a legal hold covers, each replaced vote leaves
   the chat for the hold with its time, as a reaction taken back does
-  (ADR 0023): the hold has the whole sequence, the chat the current
+  ([Legal holds and eDiscovery](../explanation/legal-holds.md)): the hold has the whole sequence, the chat the current
   vote.
 - **An open poll's vote** is an answer like any form's:
   `interaction.answered` to the conversation, the answer to the sender
@@ -465,7 +464,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   it: the work role, where assistants answer, writes only their
   answers. The question names the poll's choice; the answer's text is
   what the assistant writes. One poll per answer, and none beside a
-  form. It follows ADR 0031 as posting a message does.
+  form. It follows [Trust rules](../explanation/trust-rules.md) as posting a message does.
 - **Accessibility and phone.** Options are a radio or checkbox group in
   a `fieldset` named by the question; each result is text ("3 of 7
   votes, 43 %") beside its bar; a count that changes is announced
@@ -678,7 +677,7 @@ closing that fails warns and never stops the rollback.
   undoes it, unless it is from foreign input (see Autonomy), so the `by` mark, the history and the undo carry the trust
   the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
-  parts of the core, which ADR 0037 and ADR 0039 use too.
+  parts of the core, which ADR 0037 and [Templates](../explanation/templates.md) use too.
 - The api gets a Yjs implementation as a dependency that parses what
   clients send. The ports that exist are young and rest on one person
   each; the port in `documents`, our own cross-test and fuzzing, and

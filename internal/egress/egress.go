@@ -63,12 +63,12 @@ const (
 	// MaxGifImage bounds one GIF image passed on to a reader; GIPHY's
 	// renditions 200 pixels high stay far below it.
 	MaxGifImage = 8 << 20
-	// webTimeout bounds the fetch of a page an assistant reads (ADR 0030),
+	// webTimeout bounds the fetch of a page an assistant reads (docs/explanation/agent-tools.md#the-workspace),
 	// maxWebAnswer the page.
 	webTimeout   = 20 * time.Second
 	maxWebAnswer = 5 << 20
 	// searchTimeout and maxSearchAnswer bound one search of the backend
-	// the operator configured (AI_WEB_SEARCH_URL, ADR 0030).
+	// the operator configured (AI_WEB_SEARCH_URL, docs/explanation/agent-tools.md#the-workspace).
 	searchTimeout   = 10 * time.Second
 	maxSearchAnswer = 1 << 20
 	// maxTranscriptAnswer bounds a speech-to-text service's answer: the
@@ -189,14 +189,14 @@ func New(allowed AllowedHost, opts ...Option) *Client {
 // Privileged is an http.Client for outside calls an admin configured that
 // are no integration's own, such as an OpenID Connect provider's
 // discovery, keys and tokens and a SAML identity provider's metadata
-// (docs/adr/0015-single-sign-on.md). It
+// (docs/explanation/sign-on.md). It
 // follows the rules of an admin's integration: public https addresses,
 // and a listed host and port on a private network, over http too; an
 // answer over maxPrivilegedAnswer fails, and a call has RequestTimeout.
 func (c *Client) Privileged() *http.Client { return c.privileged }
 
 // Connectors is an http.Client for the assistants' connectors: their MCP
-// servers and authorization servers (ADR 0010). It reaches public https
+// servers and authorization servers (docs/explanation/agent-tools.md). It reaches public https
 // addresses only, never a listed internal host: the authorization server
 // a connector names is the server's choice, not an admin's.
 func (c *Client) Connectors() *http.Client { return c.connectors }
@@ -219,8 +219,7 @@ func (c *Client) GifSearch() *http.Client { return c.gifSearch }
 // GifMedia is the client of the GIF images, see GifSearch.
 func (c *Client) GifMedia() *http.Client { return c.gifMedia }
 
-// Web is an http.Client for the pages assistants read (web_fetch, ADR
-// 0030): public https addresses only, never a listed host, at most three
+// Web is an http.Client for the pages assistants read (web_fetch, docs/explanation/agent-tools.md#the-workspace): public https addresses only, never a listed host, at most three
 // redirects; a page over maxWebAnswer fails, a fetch has webTimeout.
 func (c *Client) Web() *http.Client { return c.web }
 
@@ -246,7 +245,7 @@ func Blocked(err error) error {
 }
 
 // Search is an http.Client for the web search backend the operator
-// configured (AI_WEB_SEARCH_URL, ADR 0030): it reaches public addresses
+// configured (AI_WEB_SEARCH_URL, docs/explanation/agent-tools.md#the-workspace): it reaches public addresses
 // and, as a listed host, that one host and port on a private network,
 // over http too; it follows no redirect, which could lead elsewhere, and
 // a search has searchTimeout and reads at most maxSearchAnswer.

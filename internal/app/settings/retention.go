@@ -84,7 +84,7 @@ func (c Notify) Announce(logger *slog.Logger, availabilities *availability.Servi
 }
 
 // SweepGuests disables, every retention interval until ctx ends, the
-// guests whose access ended (ADR 0019), every one of them in rounds;
+// guests whose access ended (docs/explanation/guests.md), every one of them in rounds;
 // authentication refuses a guest past its end before that.
 func (c Retention) SweepGuests(logger *slog.Logger, sweeper *guests.Service) func(context.Context) error {
 	return c.sweep(logger, "guest sweep", "disabled", sweeper.DisableExpired)
@@ -92,7 +92,7 @@ func (c Retention) SweepGuests(logger *slog.Logger, sweeper *guests.Service) fun
 
 // SweepOAuth deletes, every retention interval until ctx ends, the OAuth
 // clients nobody granted, the requests and tokens over, and records the
-// grants that ended by their end date (ADR 0035).
+// grants that ended by their end date (docs/explanation/mcp-oauth.md).
 func (c Retention) SweepOAuth(logger *slog.Logger, server *oauth.Service) func(context.Context) error {
 	return c.sweep(logger, "oauth sweep", "clients", server.Sweep)
 }

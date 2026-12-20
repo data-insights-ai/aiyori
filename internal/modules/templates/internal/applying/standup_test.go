@@ -130,7 +130,7 @@ func (w *standupWorld) run(a applying.Applied, bot uuid.UUID) {
 	}
 }
 
-// The Daily standup (ADR 0039, "Release plan"), applied with a new
+// The Daily standup (docs/explanation/templates.md, "Release plan"), applied with a new
 // assistant: on a weekday the workflow posts the questions at nine and
 // at eleven the assistant sums up the answers in their thread.
 func TestTheDailyStandupAsksAndSumsUpWithANewAssistant(t *testing.T) {

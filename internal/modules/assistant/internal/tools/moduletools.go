@@ -58,7 +58,7 @@ func PlaceOf(asked chat.Asking) runs.GrantPlace {
 	case chat.AskedByWorkflow:
 		// A workflow's step answers where others read, for its owner, who
 		// waits on nothing: its writes run only under trust rules marked
-		// "also unattended" (ADR 0037, "Autonomy").
+		// "also unattended" (docs/explanation/workflows.md, "Autonomy").
 		return runs.PlaceMentions
 	case chat.AskedByDirect:
 		return runs.PlaceAnswers
@@ -80,7 +80,7 @@ func PlaceOf(asked chat.Asking) runs.GrantPlace {
 // (heldText). A writing tool asks the person first unless an
 // trust rule lifts it (ConfirmByDefault), one whose input may reach
 // others after any tool result unless a trust rule lifts it past the
-// countermeasures (ADR 0031), and one whose input sets a GuardWhen is a
+// countermeasures (docs/explanation/trust-rules.md), and one whose input sets a GuardWhen is a
 // guarded action.
 // The caller adds ModuleToolRules once it knows which of them the
 // asker keeps (ForAsker).
@@ -201,7 +201,7 @@ func guardsOf(t module.AssistantTool, input map[string]any) []string {
 }
 
 // ErrUnresolved: the module could not say whom a call reaches; the call
-// counts as reaching people unknown and outside (ADR 0031).
+// counts as reaching people unknown and outside (docs/explanation/trust-rules.md).
 var ErrUnresolved = errors.New("the call's recipients are unknown")
 
 // destinationsOf are where a call of t sends: each string, or string in
@@ -259,7 +259,7 @@ func destinationsOf(t module.AssistantTool, input map[string]any) ([]runs.Destin
 
 // resolved replaces ds' implicit destinations (a reply's thread, an
 // event's attendees) by the addresses the module says the call reaches,
-// so rules and checks see them (ADR 0031). Without an answer they stay:
+// so rules and checks see them (docs/explanation/trust-rules.md). Without an answer they stay:
 // unknown and outside the organization.
 func resolved(
 	ctx context.Context, mt ModuleTools, at module.AssistantToolContext, name string, input map[string]any, ds []runs.Destination,

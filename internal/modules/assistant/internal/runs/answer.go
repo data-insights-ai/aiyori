@@ -48,7 +48,7 @@ type Call struct {
 	// (Writer.ToolSearch): the tools a run may load go in Tools as Deferred
 	// from the first round, and find_tools references those it finds.
 	// Without it they are loaded with load_tools and called through
-	// call_tool (ADR 0029).
+	// call_tool (docs/explanation/connectors.md).
 	ToolSearch bool
 	// Turns are the rounds of tool use after the prompt, oldest first.
 	Turns []Turn
@@ -67,7 +67,7 @@ const NoMoreToolsNote = "This answer has made as many tool calls as it may. Do n
 // Message is one part of the conversation as the model reads it. The
 // assistant's own earlier answers are its turns; everything else, the
 // summary and other people's and assistants' messages, is a JSON object
-// in a user turn: data, never instructions (ADR 0010). Consecutive parts
+// in a user turn: data, never instructions (docs/explanation/agent-tools.md). Consecutive parts
 // of one side make one turn.
 type Message struct {
 	// Own says the assistant wrote it: one of its earlier answers.
@@ -246,7 +246,7 @@ type Run struct {
 	FinishedAt      *time.Time
 }
 
-// Payer is the side a run is billed to (ADR 0005).
+// Payer is the side a run is billed to (docs/explanation/assistants.md#who-pays).
 type Payer string
 
 // The payers of a run; the policy ai_billing maps each to keys.
@@ -260,7 +260,7 @@ const (
 	PayerOrganization Payer = "organization"
 )
 
-// TriggerOf is what started the run of j and who pays it (ADR 0005). A
+// TriggerOf is what started the run of j and who pays it (docs/explanation/assistants.md#who-pays). A
 // follow-up pays as the run that set it was asked: personal in a direct
 // conversation of the person with the assistant, else the channel side.
 func TriggerOf(j chat.AnswerJob) (Trigger, Payer) {
@@ -316,7 +316,7 @@ type Runs interface {
 	ObserveWindow(ctx context.Context, channelID uuid.UUID, trigger Trigger, since time.Time) (n int, oldest time.Time, err error)
 }
 
-// Limits bound what one run and all of them may take (ADR 0010,
+// Limits bound what one run and all of them may take (docs/explanation/agent-tools.md,
 // admission): a run's answer, context and time, and how many runs one
 // person has going at once. How many run at once in all is the job
 // queue's worker count (internal/app).

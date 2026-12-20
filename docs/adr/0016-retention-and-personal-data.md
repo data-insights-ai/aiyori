@@ -19,7 +19,7 @@ module, so one owner asks the others.
   have periods of their own in the workspace's policy or the
   configuration ([Security](../explanation/security.md#retention-export-and-deletion));
   a draft goes once it was not saved for 90 days (`DRAFT_MAX_AGE`).
-  What a legal hold covers is kept inside every removal (ADR 0023).
+  What a legal hold covers is kept inside every removal ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 - **The audit log** is never pruned by the api (ADR 0011). The operator
   signs a cut with `aiyori audit-cut`, and `audit-prune` removes entries
   before it under its own login, which may only read and delete. The

@@ -51,7 +51,7 @@ const AccountEnabled EventType = "account.enabled"
 // (module.Provides.Hears): the demo erases an ended visit.
 const SessionEnded EventType = "session.ended"
 
-// GuestAdmitted: a guest accepted its invitation (ADR 0019), on its own
+// GuestAdmitted: a guest accepted its invitation (docs/explanation/guests.md), on its own
 // topic. The api adds it to the invitation's channels
 // (internal/realtime/realtime.go), again harmlessly should the relay
 // send it twice.
@@ -83,7 +83,7 @@ const SignOnChanged EventType = "sign_on.changed"
 const HostsChanged EventType = "hosts.changed"
 
 // OwnerAccessChanged: a connected tool asked its owner to read with their
-// memberships, or such a request was decided or ended (ADR 0035). It goes
+// memberships, or such a request was decided or ended (docs/explanation/mcp-oauth.md). It goes
 // to the owner's topic; their open lists of waiting requests and grants
 // refetch.
 const OwnerAccessChanged EventType = "owner_access.changed"

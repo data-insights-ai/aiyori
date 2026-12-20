@@ -102,7 +102,7 @@ type posted struct {
 // postStep posts the text of a step's field in its place as the
 // workflow's service account, once the owner may post there: the owner's
 // rights at this moment decide, the account only carries the message
-// (ADR 0037, "Identity"). The account joins a place the first time it
+// (docs/explanation/workflows.md, "Identity"). The account joins a place the first time it
 // posts there, added by the owner, as an incoming webhook's account does.
 // with adds to the message what the step carries besides its text (an
 // ask's buttons). The message's id is the step's effect id, so a job that
@@ -142,7 +142,7 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 // once, for the owner: chat checks a poll's rules before it looks for the
 // message's id, so a step woken, or a job run again, first reads the
 // message it posted, and a rule changed since does not fail it. A new poll
-// is the owner's to create (ADR 0037, "Identity"): the workspace's rule
+// is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
 // on who creates polls is checked for the owner (chat.PollsFor), whose
 // rights the step acts with; posting there stays the account's.
 func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
@@ -236,7 +236,7 @@ func (s *Service) place(a act) (uuid.UUID, error) {
 
 // targetOf is the id a step's field names: one written in the definition,
 // or one the engine produced and the run holds ({{trigger.author}}). Data
-// never names a target (ADR 0037, "Data between steps"): the definition's
+// never names a target (docs/explanation/workflows.md, "Data between steps"): the definition's
 // check lets only such a whole reference stand in a target's field.
 func targetOf(a act, field string) (uuid.UUID, error) {
 	v, _ := a.step.Fields[field].(string)
@@ -316,7 +316,7 @@ func (s *Service) shown(a act) engine.Resolve {
 }
 
 // resolver reads a reference of the run: a value it holds, or a
-// message's text, read now as the owner through chat (ADR 0037,
+// message's text, read now as the owner through chat (docs/explanation/workflows.md,
 // "Messages are read, not copied"): an edited text is the new one, a
 // deleted one is gone.
 func (s *Service) resolver(a act) engine.Resolve {

@@ -1,5 +1,5 @@
 -- The steps of a hold and of the holds' settings with the reason the
--- compliance account gave for each (ADR 0023). The reason is free text
+-- compliance account gave for each (docs/explanation/legal-holds.md). The reason is free text
 -- about a matter, so it stays in this schema, which only compliance
 -- accounts read through the API; the audit log names the step by its id.
 

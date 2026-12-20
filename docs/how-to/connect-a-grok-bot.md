@@ -68,7 +68,7 @@ In Grok Bot, add a custom connector:
 - **Authorization**, one of:
   - **OAuth 2.1**: Grok Bot registers itself (Dynamic Client
     Registration) and you sign in to Aiyori once and choose the service
-    account it connects as ([ADR 0035](../adr/0035-oauth-for-mcp-clients.md)).
+    account it connects as ([OAuth for MCP clients](../explanation/mcp-oauth.md)).
     This works while the workspace's MCP sign-in (`mcpOAuth`, under
     **Administration → Workspace**) lets every tool connect; when it is
     limited to registered tools, an admin registers Grok Bot first.

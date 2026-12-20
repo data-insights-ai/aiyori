@@ -34,7 +34,7 @@ func Part(s *invocations.Service, retention time.Duration) module.Personal {
 		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
 			n, err := s.ForgetAskersBefore(ctx, r.Now.Add(-retention))
 			// What a hold kept of a person erased meanwhile goes once no
-			// hold keeps it (ADR 0023).
+			// hold keeps it (docs/explanation/legal-holds.md).
 			return module.Removed{"invocationAskers": n}, errors.Join(err, s.ForgetErased(ctx))
 		},
 	}

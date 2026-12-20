@@ -2,7 +2,7 @@
 
 Part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
-Assistants (ADR 0005) need outside data, team instructions and code
+Assistants ([How assistants are built](../explanation/assistants.md#who-pays)) need outside data, team instructions and code
 that runs, on one small server as well as on Kubernetes. Aiyori uses the
 Agentic AI Foundation's standards as they are: MCP, Agent Skills, A2A,
 OpenSandbox.
@@ -11,12 +11,12 @@ OpenSandbox.
 
 - **Connector**: a remote MCP server (2026-07-28, Streamable HTTP,
   stateless, OAuth 2.1) from an admin's catalog, or a built-in provider
-  (ADR 0029). An outside agent is a connector over A2A 1.0, with a
+  ([Connectors](../explanation/connectors.md)). An outside agent is a connector over A2A 1.0, with a
   credential entered once or none.
 - **Skill**: an Agent Skills folder, loaded by progressive disclosure,
   pinned by the digest of its files; a change needs approval again.
   Skills from an MCP server follow the same rules.
-- **Worker**: a script, the browser, a workspace command (ADR 0030) or a
+- **Worker**: a script, the browser, a workspace command (this page) or a
   local MCP server, always in an OpenSandbox sandbox, never in an Aiyori
   process.
 
@@ -27,7 +27,7 @@ instructions.
 
 A capability is bound to the organization, a channel, a person or an
 assistant. A run uses the asker's connections and the channel's shared
-ones (ADR 0029). An organization connection serves a channel only where
+ones ([Connectors](../explanation/connectors.md)). An organization connection serves a channel only where
 an admin allowed it per server (off by default, audited), so a private
 channel cannot read the organization's account. A person's skills never
 run in a channel. An assistant's binding brings no credentials; outside
@@ -35,7 +35,7 @@ a run a person's assistant uses its owner's connection, never the
 organization's.
 
 Connector credentials are envelope-encrypted with the AI keys'
-public key (ADR 0005), write-only through the API, and decrypted only by
+public key ([How assistants are built](../explanation/assistants.md#who-pays)), write-only through the API, and decrypted only by
 the work role, to call and to revoke. A worker gets secrets only as environment values of
 its command, never in the model, logs, audit or export.
 
@@ -52,9 +52,9 @@ Every tool call passes hooks before and after it (validators and
 mutators, after MCP Interceptors), bound to the same scopes;
 organization hooks run first and cannot be removed below. Rule hooks
 allow, deny, confirm, redact or cap; a writing tool, and an outbound
-call that is tainted (ADR 0031: after a tool result, or in a run that
+call that is tainted ([Trust rules](../explanation/trust-rules.md): after a tool result, or in a run that
 read text the asker did not write), asks by default. Trust
-rules lift that (ADR 0031). Script hooks run only as workers. Every
+rules lift that ([Trust rules](../explanation/trust-rules.md)). Script hooks run only as workers. Every
 call and decision is audited by identifiers, never input or result.
 
 ## Sandbox and network
@@ -135,7 +135,7 @@ is refused; one over its time is stopped.
 ## The workspace
 
 Assistants should keep files between answers, run commands over them,
-read web pages and search the web, on the sandbox (ADR 0010), the blob
+read web pages and search the web, on the sandbox (this page), the blob
 store and the egress guard (ADR 0013) that exist.
 
 ### Workspace
@@ -157,7 +157,7 @@ store and the egress guard (ADR 0013) that exist.
 - **Expiry.** A round in the api deletes a workspace untouched for
   `AI_WORKSPACE_TTL` (7 days), and unnamed bytes older than an hour.
   Message retention deletes files older than a channel's period.
-- **Legal hold** (ADR 0023). Expiry, retention and erasure skip a held
+- **Legal hold** ([Legal holds and eDiscovery](../explanation/legal-holds.md)). Expiry, retention and erasure skip a held
   channel's workspace, a custodian's direct conversation and files
   written for a custodian. Replacing or removing a held file keeps the
   old version in `assistant.held_workspace_files` (in the writer's
@@ -203,7 +203,7 @@ script; the answer resumes when it ends.
   internet server, goes through `sandbox-proxy`, and asks first, showing
   the command and how many files it gets, since they may hold injected
   instructions. A trust rule lifts that only with the judge on every
-  call (ADR 0031); a rule on `run/internet` denies it.
+  call ([Trust rules](../explanation/trust-rules.md)); a rule on `run/internet` denies it.
 - The model reads the exit code and the last 60000 characters.
 
 ### Web
@@ -212,7 +212,7 @@ script; the answer resumes when it ends.
   only, checked after DNS on every connection and redirect, three
   redirects, 20 seconds, 5 MiB, 60000 characters of text. It asks first
   when the URL is not in the asking message (its root only when the
-  message names the host) or when tainted (ADR 0031).
+  message names the host) or when tainted ([Trust rules](../explanation/trust-rules.md)).
 - **`web_search`** uses the provider's own search where rho-llm supports
   it, as a separate call paid by the run's payer; otherwise
   `AI_WEB_SEARCH_URL` (SearXNG, egress client `Search`, no redirect);
@@ -239,7 +239,7 @@ read the web.
 
 ### Alternatives weighed
 
-- **A volume per workspace**: `docker-proxy` refuses volumes (ADR 0010).
+- **A volume per workspace**: `docker-proxy` refuses volumes (this page).
 - **Files in PostgreSQL**: bytes belong in the encrypted blob store.
 - **The work role writes the blob store**: it would need
   `STORAGE_ENCRYPTION_KEY`, which ADR 0013 keeps from it.

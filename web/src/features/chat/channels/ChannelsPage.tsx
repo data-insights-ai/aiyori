@@ -50,7 +50,7 @@ export function ChannelsPage() {
   const [filter, setFilter] = useState<ChannelFilter>(noFilter);
   const [creating, setCreating] = useState(false);
   usePageTitle(t('chat.channels.title'));
-  // A guest neither creates nor joins channels (ADR 0019); it writes to
+  // A guest neither creates nor joins channels (docs/explanation/guests.md); it writes to
   // the people of its channels.
   if (user?.role === 'guest')
     return (

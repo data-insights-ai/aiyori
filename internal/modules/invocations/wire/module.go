@@ -59,9 +59,9 @@ func On(store Store) module.Module {
 		// It holds the log, the grants and the consent every agent call
 		// needs: without it no call of an agent could be checked, capped
 		// or logged, and stopping it would decide that for three modules
-		// at once (ADR 0040, "Ownership").
+		// at once (docs/explanation/agents.md, "Ownership").
 		AlwaysOn: true,
-		// The caps of every runtime (ADR 0040, "Cost"), sized before the
+		// The caps of every runtime (docs/explanation/agents.md, "Cost"), sized before the
 		// settings are read with the module's: Configure reports a bad one.
 		Limits: limits.Declared(&module.Env{}),
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},

@@ -124,7 +124,7 @@ const draftKey = (channelId: string | undefined, w: Workflow | undefined) =>
   `workflows.draft.${w?.id ?? `new.${channelId ?? 'workspace'}`}`;
 
 /**
- * The list editor (ADR 0037, "Authoring"): a workflow's name, then
+ * The list editor (docs/explanation/workflows.md, "Authoring"): a workflow's name, then
  * "When" (its trigger) and "Then" (its steps) as cards in one column,
  * each a form built from the catalog. validateWorkflow runs as the draft
  * changes and marks each problem on its field; what the policy allows

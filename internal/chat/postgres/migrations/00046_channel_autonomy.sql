@@ -1,4 +1,4 @@
--- A channel's own autonomy (docs/adr/0038-channel-document-and-polls.md,
+-- A channel's own autonomy (docs/explanation/documents-and-polls.md,
 -- "Autonomy"): act or propose, NULL while it follows the workspace's
 -- default. The release before reads none of it.
 

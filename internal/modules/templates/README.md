@@ -1,6 +1,6 @@
 # templates
 
-Assistant templates (docs/adr/0039-assistant-templates.md): a template
+Assistant templates (docs/explanation/templates.md): a template
 names, for one use, an assistant and the parts around it, and owns no
 engine. What applying creates is an ordinary assistant, membership,
 workflow or skill. This release serves the shipped templates, checks a

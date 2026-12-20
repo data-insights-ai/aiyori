@@ -1,4 +1,4 @@
-# The daily standup (ADR 0039, "Release plan"): on the chosen weekdays
+# The daily standup (docs/explanation/templates.md, "Release plan"): on the chosen weekdays
 # the workflow posts the questions in the channel, waits until the time of
 # the summary, and the assistant sums up the answers and blockers of the
 # questions' thread.

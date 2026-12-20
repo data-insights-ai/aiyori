@@ -55,7 +55,7 @@ webhook (ADR 0013).
 
 ## Alternatives weighed
 
-- **Guest accounts** (ADR 0019) for a whole organization: their
+- **Guest accounts** ([Guests](../explanation/guests.md)) for a whole organization: their
   organization could not remove their access or data.
 - **Matrix federation or Slack Connect's model**: far more than one
   channel between two organizations needs.

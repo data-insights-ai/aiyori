@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package saml implements signon.SAMLFlow on rho-kit's auth/saml (ADR
-// 0015): a signed AuthnRequest (HTTP-Redirect), a browser binding cookie,
+// Package saml implements signon.SAMLFlow on rho-kit's auth/saml (docs/explanation/sign-on.md): a signed AuthnRequest (HTTP-Redirect), a browser binding cookie,
 // a request used once, and exactly one signed assertion checked for this
 // provider's ACS, audience, request, time and replay. It reads the
 // attributes identity needs and keeps no session.

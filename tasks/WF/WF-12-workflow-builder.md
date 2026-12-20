@@ -5,7 +5,7 @@ status: open
 depends: [WF-11]
 ---
 
-ADR 0037, "Authoring". Workflows are built on a page of their own,
+docs/explanation/workflows.md, "Authoring". Workflows are built on a page of their own,
 never in the channel's side panel.
 
 Done when:

@@ -2,7 +2,7 @@
 
 package runs
 
-// The service account a workflow posts as (ADR 0037, "Identity"): made
+// The service account a workflow posts as (docs/explanation/workflows.md, "Identity"): made
 // at the first post, a member of the places it posted in, retired with
 // its workflow.
 

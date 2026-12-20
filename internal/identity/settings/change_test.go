@@ -118,7 +118,7 @@ func TestAdminsDecideWhoAddsCustomEmoji(t *testing.T) {
 }
 
 // A poll offers up to 20 options and everyone creates polls in a new
-// workspace; admins narrow both, never past 20 options (ADR 0038).
+// workspace; admins narrow both, never past 20 options (docs/explanation/documents-and-polls.md).
 func TestAdminsSetThePollsOptionsAndWhoCreatesThem(t *testing.T) {
 	log := &audittest.Recorder{}
 	h := identitytest.NewStack(t, identity.WithAudit(log))

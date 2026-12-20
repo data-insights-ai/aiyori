@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the check on sandbox_runs.kind is replaced by a wider one that also allows 'command'; every kind the release before writes stays allowed, and a work role of that release that starts a queued command run during the deploy finds no skill for it and ends it failed, which its answer reports
--- The assistant workspace (ADR 0030): files per conversation, a command
+-- The assistant workspace (docs/explanation/agent-tools.md#the-workspace): files per conversation, a command
 -- kind of sandbox run over them, and two switches of an assistant.
 -- workspace offers the file tools and run; web offers web_fetch,
 -- web_search and run's internet. Both start off; a version keeps them as

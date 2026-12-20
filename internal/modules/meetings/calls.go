@@ -74,7 +74,7 @@ type Call struct {
 
 // Connection is a person's own connection to an account at a meeting
 // tool (Google), with which calls are created in their name. The
-// connectors module keeps it with its tokens (ADR 0029: Google is a
+// connectors module keeps it with its tokens (docs/explanation/connectors.md: Google is a
 // built-in connector there); this module keeps none. Account is the
 // address the tool confirmed, Scopes what the grant holds.
 type Connection struct {

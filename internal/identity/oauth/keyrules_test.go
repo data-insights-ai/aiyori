@@ -16,7 +16,7 @@ import (
 )
 
 // credential is an API key or a grant, issued with a channel limit and an
-// end, as ADR 0009 and ADR 0035 have them.
+// end, as ADR 0009 and docs/explanation/mcp-oauth.md have them.
 type credential struct {
 	name string
 	// issue answers the token, the key's id and the account it acts as.
@@ -81,8 +81,7 @@ var credentials = []credential{
 	},
 }
 
-// ADR 0009's rules of a key hold for a connected tool's grant alike (ADR
-// 0035): it is narrowed to its scopes and channels, a revocation holds on
+// ADR 0009's rules of a key hold for a connected tool's grant alike (docs/explanation/mcp-oauth.md): it is narrowed to its scopes and channels, a revocation holds on
 // the next call, and it ends at its end and with its account.
 func TestTheKeyRulesHoldForKeysAndGrants(t *testing.T) {
 	for _, c := range credentials {

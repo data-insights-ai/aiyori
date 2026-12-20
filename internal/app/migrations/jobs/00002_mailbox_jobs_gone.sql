@@ -1,4 +1,4 @@
--- contract: v0.1.32 the team mailboxes module is gone (ADR 0029), so nothing works its queue of core events any more; its jobs would wait in River for ever
+-- contract: v0.1.32 the team mailboxes module is gone (docs/explanation/connectors.md), so nothing works its queue of core events any more; its jobs would wait in River for ever
 -- The mailboxes module heard chat's message.deleted through River on
 -- the queue heard_mailboxes (app.heardQueue). No worker serves that queue
 -- now, so its jobs never run, never finish and are never cleaned up.

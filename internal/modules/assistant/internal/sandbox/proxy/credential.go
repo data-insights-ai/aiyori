@@ -18,7 +18,7 @@ import (
 const credentialUser = "run"
 
 // Signer makes the proxy credentials of runs whose script may reach
-// Aiyori's own address (ADR 0010): the work role holds the secret the
+// Aiyori's own address (docs/explanation/agent-tools.md): the work role holds the secret the
 // proxy shares, so a credential needs no database and ends by itself.
 type Signer struct{ secret []byte }
 

@@ -1,5 +1,5 @@
 -- The installation's OAuth app at a built-in connector's provider, which
--- an admin registers there and sets up here (ADR 0029): Google's client
+-- an admin registers there and sets up here (docs/explanation/connectors.md): Google's client
 -- of the organization, set up under Administration → Google Workspace.
 -- A person signs in with it unless they use an app of their own
 -- (connectors.apps). Its client secret is sealed under SECRETS_KEK,

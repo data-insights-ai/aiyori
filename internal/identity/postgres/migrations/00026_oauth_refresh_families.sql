@@ -1,4 +1,4 @@
--- Refresh-token families (ADR 0035): one row per grant's code exchange
+-- Refresh-token families (docs/explanation/mcp-oauth.md): one row per grant's code exchange
 -- keeps a grant's refresh state for its whole life, however often it
 -- refreshes, so a copy of any of its refresh tokens ends the grant at any
 -- age (RFC 9700 section 4.14.2) without a row per rotation.

@@ -5656,7 +5656,7 @@ type AgentPolicy struct {
 	AgentId   openapi_types.UUID `json:"agentId"`
 	Documents bool               `json:"documents"`
 
-	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 	Grant InvocationGrant `json:"grant"`
 	SetAt time.Time       `json:"setAt"`
 }
@@ -5665,7 +5665,7 @@ type AgentPolicy struct {
 type AgentPolicyInput struct {
 	Documents *bool `json:"documents,omitempty"`
 
-	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 	Grant InvocationGrant `json:"grant"`
 }
 
@@ -5675,7 +5675,7 @@ type AgentSettings struct {
 	MentionWithoutMembership bool `json:"mentionWithoutMembership"`
 }
 
-// AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
+// AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (docs/explanation/agents.md, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
 type AgentWorkspaceSettings struct {
 	// InvocationsPerAskerPerHour AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
 	InvocationsPerAskerPerHour int `json:"invocationsPerAskerPerHour"`
@@ -5911,7 +5911,7 @@ type ApiKey struct {
 	// Channels The only channels the key reaches; left out for a key that reaches every channel its account reaches.
 	Channels *[]openapi_types.UUID `json:"channels,omitempty"`
 
-	// Client The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+	// Client The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
 	Client    *OAuthClientSummary `json:"client,omitempty"`
 	CreatedAt time.Time           `json:"createdAt"`
 	ExpiresAt time.Time           `json:"expiresAt"`
@@ -6097,7 +6097,7 @@ type Assistant struct {
 	// Browser It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
 	Browser bool `json:"browser"`
 
-	// ConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
+	// ConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (docs/explanation/connectors.md). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
 	ConnectorLimit AssistantConnectorLimit `json:"connectorLimit"`
 	CreatedAt      time.Time               `json:"createdAt"`
 
@@ -6123,7 +6123,7 @@ type Assistant struct {
 	// Web It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
 	Web bool `json:"web"`
 
-	// Workspace It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
+	// Workspace It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (docs/explanation/agent-tools.md#the-workspace).
 	Workspace bool `json:"workspace"`
 }
 
@@ -6222,7 +6222,7 @@ type AssistantConfirmation struct {
 	// Answer The person's answer to a question (tool ask_person), once they gave it; absent otherwise.
 	Answer *string `json:"answer,omitempty"`
 
-	// Ask Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
+	// Ask Why the call asks and what the person may allow from now on (docs/explanation/trust-rules.md): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
 	Ask         *AssistantConfirmationAsk `json:"ask,omitempty"`
 	AssistantId openapi_types.UUID        `json:"assistantId"`
 
@@ -6245,7 +6245,7 @@ type AssistantConfirmation struct {
 // AssistantConfirmationState defines model for AssistantConfirmation.State.
 type AssistantConfirmationState string
 
-// AssistantConfirmationAsk Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
+// AssistantConfirmationAsk Why the call asks and what the person may allow from now on (docs/explanation/trust-rules.md): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
 type AssistantConfirmationAsk struct {
 	Destinations []AssistantDestination `json:"destinations"`
 
@@ -6266,7 +6266,7 @@ type AssistantConfirmationAskReason string
 
 // AssistantConfirmationDecision defines model for AssistantConfirmationDecision.
 type AssistantConfirmationDecision struct {
-	// Always With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
+	// Always With confirm true: allow such calls from now on, as a trust rule of the caller (docs/explanation/trust-rules.md), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
 	Always *struct {
 		// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
 		Level      AssistantTrustLevel `json:"level"`
@@ -6295,7 +6295,7 @@ type AssistantConfirmationList struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// AssistantConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
+// AssistantConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (docs/explanation/connectors.md). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
 type AssistantConnectorLimit struct {
 	// Connectors The catalog ids of the connectors it may use while limited; empty when not limited.
 	Connectors []openapi_types.UUID `json:"connectors"`
@@ -6419,7 +6419,7 @@ type AssistantHandoverFile struct {
 
 // AssistantHook defines model for AssistantHook.
 type AssistantHook struct {
-	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
 	Action          AssistantHookAction   `json:"action"`
 	CallsPerHour    *int                  `json:"callsPerHour,omitempty"`
 	ChannelId       *openapi_types.UUID   `json:"channelId,omitempty"`
@@ -6465,7 +6465,7 @@ type AssistantHookPhase string
 // AssistantHookType As the MCP interceptors proposal (SEP-2624) names it.
 type AssistantHookType string
 
-// AssistantHookAction On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+// AssistantHookAction On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
 type AssistantHookAction string
 
 // AssistantHookList defines model for AssistantHookList.
@@ -6495,7 +6495,7 @@ type AssistantHookOwnerList struct {
 
 // AssistantHookRequest defines model for AssistantHookRequest.
 type AssistantHookRequest struct {
-	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
 	Action AssistantHookAction `json:"action"`
 
 	// CallsPerHour For trust, the calls it lets run an hour; 0 or left out, the organization's default.
@@ -6619,7 +6619,7 @@ type AssistantOwner string
 
 // AssistantRequest defines model for AssistantRequest.
 type AssistantRequest struct {
-	// Browser Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
+	// Browser Let it use a browser in a sandbox that reaches public addresses (docs/explanation/agent-tools.md); false when absent.
 	Browser *bool `json:"browser,omitempty"`
 
 	// ConnectorLimit The connectors it may use; absent for every one its asker connected.
@@ -6638,13 +6638,13 @@ type AssistantRequest struct {
 	// Owner Who an assistant belongs to; "me" is the caller.
 	Owner AssistantOwner `json:"owner"`
 
-	// Provider The provider of the model; its key pays (ADR 0005).
+	// Provider The provider of the model; its key pays (docs/explanation/assistants.md#who-pays).
 	Provider string `json:"provider"`
 
-	// Web Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
+	// Web Let it fetch web pages and search the web, and let its commands reach public addresses (docs/explanation/agent-tools.md#the-workspace); false when absent.
 	Web *bool `json:"web,omitempty"`
 
-	// Workspace Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
+	// Workspace Let it keep files in the conversation's workspace and run commands over them in a sandbox (docs/explanation/agent-tools.md#the-workspace); false when absent.
 	Workspace *bool `json:"workspace,omitempty"`
 }
 
@@ -6723,7 +6723,7 @@ type AssistantTaskRequestRepeat string
 
 // AssistantTemplate defines model for AssistantTemplate.
 type AssistantTemplate struct {
-	// Definition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+	// Definition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
 	Definition AssistantTemplateDefinition `json:"definition"`
 	Id         string                      `json:"id"`
 
@@ -6759,7 +6759,7 @@ type AssistantTemplateAssistantChoice struct {
 // AssistantTemplateAssistantChoiceOwner defines model for AssistantTemplateAssistantChoice.Owner.
 type AssistantTemplateAssistantChoiceOwner string
 
-// AssistantTemplateDefinition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+// AssistantTemplateDefinition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
 type AssistantTemplateDefinition struct {
 	Id         string                        `json:"id"`
 	Parameters *[]AssistantTemplateParameter `json:"parameters,omitempty"`
@@ -7145,7 +7145,7 @@ type AuditEventList struct {
 	RetentionDays int `json:"retentionDays"`
 }
 
-// Autonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+// Autonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (docs/explanation/documents-and-polls.md).
 type Autonomy string
 
 // Availability defines model for Availability.
@@ -7199,7 +7199,7 @@ type BackupRotation struct {
 	Renewal openapi_types.UUID `json:"renewal"`
 }
 
-// BallotCiphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
+// BallotCiphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (docs/explanation/documents-and-polls.md, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
 type BallotCiphertext = string
 
 // BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
@@ -7491,7 +7491,7 @@ type ChannelAgentSwitch struct {
 	Off bool `json:"off"`
 }
 
-// ChannelAssistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
+// ChannelAssistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (docs/explanation/assistants.md#who-pays). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
 type ChannelAssistant struct {
 	// Mode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
 	Mode AssistantMode `json:"mode"`
@@ -7504,7 +7504,7 @@ type ChannelAssistant struct {
 type ChannelChange struct {
 	Archived *bool `json:"archived,omitempty"`
 
-	// Assistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
+	// Assistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (docs/explanation/assistants.md#who-pays). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
 	Assistant *ChannelAssistant `json:"assistant,omitempty"`
 
 	// Autonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
@@ -7576,7 +7576,7 @@ type ChannelEntry struct {
 	// DueAt When an action item is due; its owner is reminded then.
 	DueAt *time.Time `json:"dueAt,omitempty"`
 
-	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
+	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (docs/explanation/documents-and-polls.md). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
 	ForeignInput *[]ChannelEntryForeignInput `json:"foreignInput,omitempty"`
 	Id           openapi_types.UUID          `json:"id"`
 
@@ -8659,7 +8659,7 @@ type DirectoryEntry struct {
 	Disabled    *bool  `json:"disabled,omitempty"`
 	DisplayName string `json:"displayName"`
 
-	// Guest True for a guest from outside the organization (ADR 0019); absent otherwise.
+	// Guest True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
 	Guest *bool              `json:"guest,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 
@@ -9194,7 +9194,7 @@ type ExportedAccount struct {
 	Phone        string             `json:"phone"`
 	Pronouns     string             `json:"pronouns"`
 
-	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 	Role     Role   `json:"role"`
 	TimeZone string `json:"timeZone"`
 	Title    string `json:"title"`
@@ -9237,7 +9237,7 @@ type ExportedAiKey struct {
 
 // ExportedAiRule defines model for ExportedAiRule.
 type ExportedAiRule struct {
-	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
 	Action          AssistantHookAction `json:"action"`
 	CallsPerHour    *int                `json:"callsPerHour,omitempty"`
 	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
@@ -9496,7 +9496,7 @@ type ExportedInvocation struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Documents bool      `json:"documents"`
 
-	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 	Grant InvocationGrant `json:"grant"`
 
 	// Hops How many agents' messages led to it.
@@ -9550,7 +9550,7 @@ type ExportedInvocationPolicy struct {
 	ChannelId openapi_types.UUID `json:"channelId"`
 	Documents bool               `json:"documents"`
 
-	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 	Grant InvocationGrant `json:"grant"`
 	SetAt time.Time       `json:"setAt"`
 }
@@ -9598,7 +9598,7 @@ type ExportedMeetingImport struct {
 type ExportedMembership struct {
 	ChannelId openapi_types.UUID `json:"channelId"`
 
-	// GroupIds The linked groups the membership came through; none for one by hand (ADR 0014).
+	// GroupIds The linked groups the membership came through; none for one by hand (docs/explanation/user-groups.md).
 	GroupIds *[]openapi_types.UUID `json:"groupIds,omitempty"`
 	JoinedAt time.Time             `json:"joinedAt"`
 	Role     ChannelRole           `json:"role"`
@@ -9619,7 +9619,7 @@ type ExportedMessage struct {
 	Encrypted bool               `json:"encrypted"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+	// System What a system message records (docs/explanation/system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 	System *SystemEvent `json:"system,omitempty"`
 
 	// Text The current text in Markdown; empty for a deleted or encrypted message.
@@ -9652,7 +9652,7 @@ type ExportedNotification struct {
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 	ReadAt    *time.Time          `json:"readAt,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 }
 
@@ -10651,7 +10651,7 @@ type Invite struct {
 	// Mailed The invitation recovers an existing account, and its link went by mail to the account's address instead of to the caller.
 	Mailed bool `json:"mailed"`
 
-	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 	Role Role `json:"role"`
 }
 
@@ -10717,7 +10717,7 @@ type InviteRequest struct {
 	// Mail Mail a new person's link to the address instead of returning it, when the server sends mail (SMTP_HOST); without one the link is returned (mailed false). Redeeming a mailed link confirms the address, which lets an admin recover the account later. A guest's link is always returned.
 	Mail *bool `json:"mail,omitempty"`
 
-	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 	Role Role `json:"role"`
 }
 
@@ -10754,7 +10754,7 @@ type InvocationEnvelope struct {
 	CreatedAt  time.Time          `json:"createdAt"`
 	DeliveryId openapi_types.UUID `json:"deliveryId"`
 
-	// Documents The grant reads the documents (ADR 0038) of what it reaches too.
+	// Documents The grant reads the documents (docs/explanation/documents-and-polls.md) of what it reaches too.
 	Documents bool `json:"documents"`
 
 	// Grant What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
@@ -10791,7 +10791,7 @@ type InvocationEnvelopeGrant string
 // InvocationEnvelopeType defines model for InvocationEnvelope.Type.
 type InvocationEnvelopeType string
 
-// InvocationGrant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+// InvocationGrant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 type InvocationGrant string
 
 // IssuedAccountWebhook defines model for IssuedAccountWebhook.
@@ -10928,7 +10928,7 @@ type MachineTranslation struct {
 	Thread    bool               `json:"thread"`
 }
 
-// McpOAuth Whether MCP clients may sign in with OAuth (ADR 0035): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
+// McpOAuth Whether MCP clients may sign in with OAuth (docs/explanation/mcp-oauth.md): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
 type McpOAuth string
 
 // MeetingApp A meeting tool the workspace set up; never its secrets.
@@ -11238,7 +11238,7 @@ type Message struct {
 	// SealedPoll Present when the message is a poll of an end-to-end encrypted channel; absent when deleted.
 	SealedPoll *SealedPoll `json:"sealedPoll,omitempty"`
 
-	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+	// System What a system message records (docs/explanation/system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 	System *SystemEvent `json:"system,omitempty"`
 
 	// ThreadRootId The message whose thread this one replies in; absent for a message in the channel.
@@ -11687,7 +11687,7 @@ type NewMessage struct {
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
 }
 
-// NewPoll A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
+// NewPoll A poll (docs/explanation/documents-and-polls.md). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
 type NewPoll struct {
 	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot *PollBallot `json:"ballot,omitempty"`
@@ -11711,9 +11711,9 @@ type NewPoll struct {
 	Votes *PollVotes `json:"votes,omitempty"`
 }
 
-// NewSealedPoll A poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
+// NewSealedPoll A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
 type NewSealedPoll struct {
-	// Ballot open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents").
+	// Ballot open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
 	Ballot *PollBallot `json:"ballot,omitempty"`
 
 	// ClosesAt When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
@@ -11760,7 +11760,7 @@ type Notification struct {
 	// SilencedBy Why it did not alert; absent when it did.
 	SilencedBy *NotificationSilencedBy `json:"silencedBy,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 
 	// Subject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -11875,7 +11875,7 @@ type NotificationSettingsUpdate struct {
 	TimeZone string `json:"timeZone"`
 }
 
-// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 type NotificationSource = string
 
 // NotificationSubject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -11953,7 +11953,7 @@ type OAuthClientNew struct {
 	RedirectUris []string `json:"redirectUris"`
 }
 
-// OAuthClientSummary The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+// OAuthClientSummary The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
 type OAuthClientSummary struct {
 	// Confirmed False when Aiyori cannot confirm which app this is: a dynamically registered client, or one whose redirect is a loopback address or a private-use scheme, which any program on the device can claim.
 	Confirmed bool `json:"confirmed"`
@@ -11996,7 +11996,7 @@ type OAuthRedirect struct {
 
 // OAuthRequest defines model for OAuthRequest.
 type OAuthRequest struct {
-	// Client The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+	// Client The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
 	Client    OAuthClientSummary `json:"client"`
 	ExpiresAt time.Time          `json:"expiresAt"`
 
@@ -12051,7 +12051,7 @@ type OwnerAccessRequest struct {
 	ChannelId *openapi_types.UUID   `json:"channelId,omitempty"`
 	Channels  *[]openapi_types.UUID `json:"channels,omitempty"`
 
-	// Client The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+	// Client The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
 	Client    OAuthClientSummary `json:"client"`
 	CreatedAt time.Time          `json:"createdAt"`
 
@@ -12174,13 +12174,13 @@ type PersonalDataExport struct {
 	// AiKeys The person's own AI keys, never their secret.
 	AiKeys []ExportedAiKey `json:"aiKeys"`
 
-	// AiRules The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
+	// AiRules The rules the person set for assistants, those that allow calls without asking among them (docs/explanation/trust-rules.md).
 	AiRules []ExportedAiRule `json:"aiRules"`
 
 	// AiSummaries The summaries assistants keep of the person's direct conversations with them.
 	AiSummaries []ConversationSummary `json:"aiSummaries"`
 
-	// AiWorkspaceFiles The files of assistants' workspaces that a run the person asked for wrote last (ADR 0030), with their text when they are text.
+	// AiWorkspaceFiles The files of assistants' workspaces that a run the person asked for wrote last (docs/explanation/agent-tools.md#the-workspace), with their text when they are text.
 	AiWorkspaceFiles []ExportedWorkspaceFile `json:"aiWorkspaceFiles"`
 
 	// AnonymousVotes The anonymous polls the person voted on; neither what they chose nor when, which Aiyori keeps beside nobody.
@@ -12211,7 +12211,7 @@ type PersonalDataExport struct {
 	// ChannelPosting The channels whose poster list names the person, and since when (setChannelPosters).
 	ChannelPosting *[]ExportedChannelPosting `json:"channelPosting,omitempty"`
 
-	// ChannelRemovals The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (ADR 0014).
+	// ChannelRemovals The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (docs/explanation/user-groups.md).
 	ChannelRemovals []ExportedChannelRemoval `json:"channelRemovals"`
 
 	// ConnectorApps The person's own OAuth apps at built-in connectors, by their client ID; never a secret.
@@ -12249,7 +12249,7 @@ type PersonalDataExport struct {
 	// FollowedCalls The calls the person started in a channel whose transcripts still come into it.
 	FollowedCalls []ExportedFollowedCall `json:"followedCalls"`
 
-	// Groups The groups the account is a member of (ADR 0014).
+	// Groups The groups the account is a member of (docs/explanation/user-groups.md).
 	Groups []ExportedGroup `json:"groups"`
 
 	// ImportedAccounts The accounts in other chat systems this account was imported from (V2-18).
@@ -12507,7 +12507,7 @@ type Profile struct {
 	// EmailVisible Whether the address is shown to others; only on the caller's own profile.
 	EmailVisible *bool `json:"emailVisible,omitempty"`
 
-	// Guest True for a guest from outside the organization (ADR 0019); absent otherwise.
+	// Guest True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
 	Guest *bool              `json:"guest,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 
@@ -12732,11 +12732,11 @@ type ReminderRequest struct {
 	Text     *string   `json:"text,omitempty"`
 }
 
-// ReplyGrant What the call of an agent that is no member of the conversation could read there to write this reply (ADR 0040, "The context grant"): the grant it was admitted with, never more than the person who asked reads.
+// ReplyGrant What the call of an agent that is no member of the conversation could read there to write this reply (docs/explanation/agents.md, "The context grant"): the grant it was admitted with, never more than the person who asked reads.
 type ReplyGrant struct {
 	Documents bool `json:"documents"`
 
-	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
 	Grant InvocationGrant `json:"grant"`
 }
 
@@ -12768,12 +12768,12 @@ type RetentionPolicyChange struct {
 	NotificationReadDays int `json:"notificationReadDays"`
 }
 
-// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 type Role string
 
 // RoleRequest defines model for RoleRequest.
 type RoleRequest struct {
-	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 	Role Role `json:"role"`
 }
 
@@ -13015,7 +13015,7 @@ type ScimConnectionList struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// ScimConnectionRef The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
+// ScimConnectionRef The provisioning (SCIM) connection a service account calls for (docs/explanation/provisioning.md); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
 type ScimConnectionRef struct {
 	ProviderId   openapi_types.UUID `json:"providerId"`
 	ProviderName string             `json:"providerName"`
@@ -13053,7 +13053,7 @@ type SealedBallotList struct {
 
 // SealedBallotRequest defines model for SealedBallotRequest.
 type SealedBallotRequest struct {
-	// Ciphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
+	// Ciphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (docs/explanation/documents-and-polls.md, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
 	Ciphertext BallotCiphertext `json:"ciphertext"`
 
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
@@ -13782,7 +13782,7 @@ type Sync struct {
 	Threads []ThreadHead `json:"threads"`
 }
 
-// SystemEvent What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+// SystemEvent What a system message records (docs/explanation/system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 type SystemEvent struct {
 	// From The name, topic or description before a change of it.
 	From *string `json:"from,omitempty"`
@@ -13877,13 +13877,13 @@ type User struct {
 	// OwnerId The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
 	Role Role `json:"role"`
 
 	// Runtime Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
 	Runtime *UserRuntime `json:"runtime,omitempty"`
 
-	// ScimConnection The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
+	// ScimConnection The provisioning (SCIM) connection a service account calls for (docs/explanation/provisioning.md); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
 	ScimConnection *ScimConnectionRef `json:"scimConnection,omitempty"`
 
 	// TitleManaged The identity provider maps the title too, which then changes there only; with managedBy.
@@ -14297,12 +14297,12 @@ type WorkflowPayer struct {
 	// LabelId A workspace workflow's label; each channel with it pays its own runs.
 	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
 
-	// Side channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+	// Side channel the channel side of the run's channel, whichever place the step acts in (docs/explanation/assistants.md#who-pays, ADR 0037).
 	Side   WorkflowPayerSide `json:"side"`
 	StepId string            `json:"stepId"`
 }
 
-// WorkflowPayerSide channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+// WorkflowPayerSide channel the channel side of the run's channel, whichever place the step acts in (docs/explanation/assistants.md#who-pays, ADR 0037).
 type WorkflowPayerSide string
 
 // WorkflowPolicy defines model for WorkflowPolicy.
@@ -14579,7 +14579,7 @@ type WorkspaceSettings struct {
 	// Limits The server's bounds; a setting never exceeds them.
 	Limits WorkspaceLimits `json:"limits"`
 
-	// LinkPreviews Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (ADR 0017); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
+	// LinkPreviews Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (docs/explanation/shared-channels.md); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
 	LinkPreviews             bool       `json:"linkPreviews"`
 	LogoUpdatedAt            *time.Time `json:"logoUpdatedAt,omitempty"`
 	MaxAttachmentsPerMessage int        `json:"maxAttachmentsPerMessage"`
@@ -14587,13 +14587,13 @@ type WorkspaceSettings struct {
 	// MaxUploadSize The largest file, in bytes.
 	MaxUploadSize int64 `json:"maxUploadSize"`
 
-	// McpOAuth Whether MCP clients may sign in with OAuth (ADR 0035): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
+	// McpOAuth Whether MCP clients may sign in with OAuth (docs/explanation/mcp-oauth.md): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
 	McpOAuth McpOAuth `json:"mcpOAuth"`
 
 	// McpOAuthHosts The hosts of client ID metadata documents whose clients may connect while mcpOAuth is hosts; the client ID is the document's https URL.
 	McpOAuthHosts []string `json:"mcpOAuthHosts"`
 
-	// McpOwnerReading Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation.
+	// McpOwnerReading Whether a connected MCP tool may read with its owner's memberships when its owner asks (docs/explanation/mcp-oauth.md); on by default. Turning it off ends every open delegation.
 	McpOwnerReading bool   `json:"mcpOwnerReading"`
 	Name            string `json:"name"`
 
@@ -14618,7 +14618,7 @@ type WorkspaceSettingsChange struct {
 	// ChannelCreation Who may do it; "everyone" means every member, admins included.
 	ChannelCreation *Who `json:"channelCreation,omitempty"`
 
-	// DefaultAutonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+	// DefaultAutonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (docs/explanation/documents-and-polls.md).
 	DefaultAutonomy *Autonomy `json:"defaultAutonomy,omitempty"`
 
 	// DefaultLanguage The workspace's default language, for a browser that asks for none of Aiyori's languages.
@@ -14641,7 +14641,7 @@ type WorkspaceSettingsChange struct {
 	// MaxUploadSize In bytes, at least 1 MiB.
 	MaxUploadSize *int64 `json:"maxUploadSize,omitempty"`
 
-	// McpOAuth Whether MCP clients may sign in with OAuth (ADR 0035): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
+	// McpOAuth Whether MCP clients may sign in with OAuth (docs/explanation/mcp-oauth.md): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
 	McpOAuth *McpOAuth `json:"mcpOAuth,omitempty"`
 
 	// McpOAuthHosts Host names, lower case, without scheme or port.

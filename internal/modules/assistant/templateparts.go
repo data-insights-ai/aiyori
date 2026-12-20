@@ -11,7 +11,7 @@ import (
 )
 
 // What the templates module applies a template's assistant and skill
-// parts with (ADR 0039): each check answers as the operation itself
+// parts with (docs/explanation/templates.md): each check answers as the operation itself
 // would, as the caller in ctx, without writing anything.
 
 // CheckNew refuses what Create would refuse of in, without creating it:

@@ -75,7 +75,7 @@ func (s *Service) OfAnswer(ctx context.Context, a chat.Access, markdown string) 
 
 // readers keeps the first MaxMentions of ids who may read the channel:
 // its members, or for a public channel every enabled account but a guest
-// that is not a member (ADR 0019), looked up at once. It asks for the
+// that is not a member (docs/explanation/guests.md), looked up at once. It asks for the
 // memberships of ids only, so a channel of thousands costs the people a
 // message names.
 func (s *Service) readers(ctx context.Context, a chat.Access, ids []uuid.UUID) ([]uuid.UUID, error) {

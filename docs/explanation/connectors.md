@@ -3,7 +3,7 @@
 The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 Assistants reach outside data through connectors: MCP servers, A2A
-agents (ADR 0010) and Google. People expect to connect their own tools,
+agents ([Agent tools and sandbox](../explanation/agent-tools.md)) and Google. People expect to connect their own tools,
 often several accounts at one provider, once and use them in any chat.
 Aiyori is self-hosted: each installation registers its own Google OAuth
 app, Internal in its Workspace.
@@ -20,7 +20,7 @@ mail and calendar range a tool read.
 
 ## One connector model
 
-A catalog entry has a kind: `mcp` (ADR 0010), `a2a`, or `builtin`, a
+A catalog entry has a kind: `mcp` ([Agent tools and sandbox](../explanation/agent-tools.md)), `a2a`, or `builtin`, a
 provider compiled into Aiyori (Google) with the interface of an MCP
 server. A module offers a provider through `Provides.AssistantTools`
 (ADR 0018); built-in calls run in the api on its internal port, remote
@@ -56,7 +56,7 @@ gets only tools whose access its connection holds; writes only through
 the person's own connection. A workflow's `connector` step writes
 through the connections its owner may use, a channel's shared ones
 included, as a standing yes its owner confirmed (ADR 0037). A writing tool asks to confirm (hook
-action `confirm`) unless a trust rule lifts it (ADR 0031); a built-in
+action `confirm`) unless a trust rule lifts it ([Trust rules](../explanation/trust-rules.md)); a built-in
 read goes only to the person's own account and needs none.
 
 ## No domain-wide delegation
@@ -107,7 +107,7 @@ module; meetings keeps only Meet's Pub/Sub settings.
 
 - A remote server's tokens are sealed with the AI keys' public key and
   opened only by the work role, a built-in connector's under
-  `SECRETS_KEK` (ADR 0005), bound to connection, owner, connector and
+  `SECRETS_KEK` ([How assistants are built](../explanation/assistants.md#who-pays)), bound to connection, owner, connector and
   account; own apps' secrets under `SECRETS_KEK`, bound to
   person and app. Both are write-only and never in logs, audit or
   export.

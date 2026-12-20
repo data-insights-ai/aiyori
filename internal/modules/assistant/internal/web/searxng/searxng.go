@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package searxng is web_search's configured backend (ADR 0030): a
+// Package searxng is web_search's configured backend (docs/explanation/agent-tools.md#the-workspace): a
 // SearXNG instance the installation runs (AI_WEB_SEARCH_URL).
 package searxng
 

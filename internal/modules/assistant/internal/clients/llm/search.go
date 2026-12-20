@@ -14,7 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/web"
 )
 
-// The bounds of a provider's own search (web_search, ADR 0030): searches
+// The bounds of a provider's own search (web_search, docs/explanation/agent-tools.md#the-workspace): searches
 // it may make for one query, what it may write, and how long it may take.
 const (
 	searchUses      = 3

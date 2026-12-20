@@ -13,7 +13,7 @@ import (
 )
 
 // The keys of SKILL.md's metadata that register what one run of the
-// skill's scripts needs (ADR 0010).
+// skill's scripts needs (docs/explanation/agent-tools.md).
 const (
 	cpuKey     = "cpu"
 	memoryKey  = "memory"

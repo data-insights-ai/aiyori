@@ -13,7 +13,7 @@ import (
 )
 
 // GroupClaims sets a person's membership in the groups a provider's
-// group claim manages, at each sign-in through it (ADR 0014): in those
+// group claim manages, at each sign-in through it (docs/explanation/user-groups.md): in those
 // the claim lists, out of the others. overage is an answer whose claim
 // points elsewhere for its groups (Entra's groups overage), which changes
 // nothing. The groups module answers it.
@@ -43,7 +43,7 @@ func GroupClaimValues(values []string) []string {
 }
 
 // applyClaims sets the groups of a person who signed in, never a guest's
-// (no guest is in a group, ADR 0019). It runs after the sign-in's
+// (no guest is in a group, docs/explanation/guests.md). It runs after the sign-in's
 // commit, in the groups' own transaction, so it holds no lock of
 // identity's; a failure is audited and fails no sign-in.
 func (s *Service) applyClaims(ctx context.Context, p SignOnProvider, a SignOnAnswer, u identity.User) {

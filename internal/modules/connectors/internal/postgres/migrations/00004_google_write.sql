@@ -1,4 +1,4 @@
--- Google's writing accesses (ADR 0029, step 4): a person may also let
+-- Google's writing accesses (docs/explanation/connectors.md, step 4): a person may also let
 -- Aiyori change their calendar's events and their Drive, edit their
 -- documents, spreadsheets and presentations, and send and label their
 -- own mail. The release before offers only the accesses it knows: one it

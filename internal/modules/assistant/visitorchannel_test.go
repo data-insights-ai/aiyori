@@ -44,8 +44,8 @@ func TestAnAssistantWithAThreadGrantIsOfferedNoWorkspaceSearch(t *testing.T) {
 // A hosted assistant that is no member of a channel answers a mention
 // there only once the workspace allows mention without membership (ADR
 // 0040). Its run is paid by the channel side, as a member's mention is
-// (ADR 0005), and is offered only the connectors of the channel's scope
-// (ADR 0010), never its asker's personal ones; the invocation is logged
+// (docs/explanation/assistants.md#who-pays), and is offered only the connectors of the channel's scope
+// (docs/explanation/agent-tools.md), never its asker's personal ones; the invocation is logged
 // and closes with the answer.
 func TestAnAssistantThatIsNoMemberAnswersInAChannelBehindTheSwitch(t *testing.T) {
 	a := newAnswers(t)

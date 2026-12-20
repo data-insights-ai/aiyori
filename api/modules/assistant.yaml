@@ -112,7 +112,7 @@ paths:
       summary: What an assistant can do when the caller asks it.
       description: >-
         The effective setup of a run of the assistant asked by the caller
-        (ADR 0029): a summary of Aiyori's own rules, whether the
+        (docs/explanation/connectors.md): a summary of Aiyori's own rules, whether the
         organization set instructions for every assistant, the
         assistant's instructions, its switches, the skills, connectors
         and rules (hooks) that would apply, each with whether it is
@@ -515,7 +515,7 @@ paths:
         The highest always-allow level per tool group, whether a rule may
         cover every outbound tool, mail only to the organization's domains,
         how long a personal rule holds, the default rate caps and whether a
-        rule holds in runs nobody waits on (ADR 0031). Everyone signed in
+        rule holds in runs nobody waits on (docs/explanation/trust-rules.md). Everyone signed in
         reads it; without one set, the defaults. A change is
         assistant_trust_policy.changed to everyone.
       tags: [assistant]
@@ -635,7 +635,7 @@ paths:
         in the scope is 409, but a trust rule replaces the one of its name.
         A trust rule (always allow) needs a browser session: it decides that
         the person's confirmation is not needed, so no API key, and no agent
-        holding one, creates it (ADR 0031); keys list and remove them.
+        holding one, creates it (docs/explanation/trust-rules.md); keys list and remove them.
       tags: [assistant]
       x-permission: signed-in
       requestBody:
@@ -689,7 +689,7 @@ paths:
       description: >-
         An API key removes trust rules (always allow) only: removing any
         other rule lets assistants do more, so it needs a browser session
-        (403 with a key), as creating a trust rule does (ADR 0031).
+        (403 with a key), as creating a trust rule does (docs/explanation/trust-rules.md).
       tags: [assistant]
       x-permission: signed-in
       responses:
@@ -728,7 +728,7 @@ paths:
         AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and
         answers a question with assistant:write; to approve a call it also
         needs assistant-confirmation:write, which the person grants it
-        knowingly (ADR 0031): with it, the agent holding the key approves
+        knowingly (docs/explanation/trust-rules.md): with it, the agent holding the key approves
         its own assistant's calls. 403 for a key without it.
       tags: [assistant]
       x-also-scopes: [assistant-confirmation:write]
@@ -2144,7 +2144,7 @@ components:
         call wait for the person who asked. A writing tool, and a call that
         sends out after a tool result in the same answer or, beyond the
         person's own words, in a run that read text they did not write,
-        wait for the person by default; trust (always allow, ADR 0031), the person's or
+        wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or
         the organization's, lets the calls of its level run without asking,
         never past a deny or a confirm, a guarded action (unless the
         organization's rule names it in guards) or a call that always asks
@@ -2578,8 +2578,7 @@ components:
       additionalProperties: false
       required: [reason, levels, destinations]
       description: >-
-        Why the call asks and what the person may allow from now on (ADR
-        0031): the levels the organization lets them choose for it, and
+        Why the call asks and what the person may allow from now on (docs/explanation/trust-rules.md): the levels the organization lets them choose for it, and
         where it sends, each known (in their own words) or new.
       properties:
         reason:
@@ -2722,7 +2721,7 @@ components:
           required: [level]
           description: >-
             With confirm true: allow such calls from now on, as a trust rule
-            of the caller (ADR 0031), at a level the confirmation's
+            of the caller (docs/explanation/trust-rules.md), at a level the confirmation's
             ask.levels offers; for target, targets that each match one of
             its destinations. Needs a browser session (403 for an API key).
           properties:
@@ -2868,7 +2867,7 @@ components:
         provider:
           type: string
           maxLength: 60
-          description: The provider of the model; its key pays (ADR 0005).
+          description: The provider of the model; its key pays (docs/explanation/assistants.md#who-pays).
         model:
           type: string
           maxLength: 200
@@ -2879,13 +2878,13 @@ components:
           description: The system prompt; absent for none.
         browser:
           type: boolean
-          description: Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
+          description: Let it use a browser in a sandbox that reaches public addresses (docs/explanation/agent-tools.md); false when absent.
         workspace:
           type: boolean
-          description: Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
+          description: Let it keep files in the conversation's workspace and run commands over them in a sandbox (docs/explanation/agent-tools.md#the-workspace); false when absent.
         web:
           type: boolean
-          description: Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
+          description: Let it fetch web pages and search the web, and let its commands reach public addresses (docs/explanation/agent-tools.md#the-workspace); false when absent.
         connectorLimit:
           $ref: "#/components/schemas/AssistantConnectorLimit"
           description: The connectors it may use; absent for every one its asker connected.
@@ -2895,7 +2894,7 @@ components:
       required: [limited, connectors]
       description: >-
         Which connectors of the catalog (listConnectorServers) an assistant
-        may use (ADR 0029). Not limited, every one the person who asks
+        may use (docs/explanation/connectors.md). Not limited, every one the person who asks
         connected; limited, only those of `connectors` among them, none
         when it is empty. It only narrows what the asker connected and the
         rules allow, never widens it: a limited connector's tools are
@@ -2997,7 +2996,7 @@ components:
           description: It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
         workspace:
           type: boolean
-          description: It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
+          description: It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (docs/explanation/agent-tools.md#the-workspace).
         web:
           type: boolean
           description: It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
@@ -4347,7 +4346,7 @@ x-personal-data:
       $ref: "#/components/schemas/ExportedAiKey"
   aiRules:
     type: array
-    description: The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
+    description: The rules the person set for assistants, those that allow calls without asking among them (docs/explanation/trust-rules.md).
     items:
       $ref: "#/components/schemas/ExportedAiRule"
   aiEventRules:
@@ -4377,7 +4376,7 @@ x-personal-data:
       $ref: "#/components/schemas/ExportedSkillProposal"
   aiWorkspaceFiles:
     type: array
-    description: The files of assistants' workspaces that a run the person asked for wrote last (ADR 0030), with their text when they are text.
+    description: The files of assistants' workspaces that a run the person asked for wrote last (docs/explanation/agent-tools.md#the-workspace), with their text when they are text.
     items:
       $ref: "#/components/schemas/ExportedWorkspaceFile"
 x-audit-actions:
@@ -4420,7 +4419,7 @@ x-audit-actions:
   skill_proposal.accepted: a skill proposal accepted, as proposed or edited; the skill's own write is recorded too.
   skill_proposal.rejected: a skill proposal rejected and deleted.
   connector.called: a tool of a connector called in a run.
-# The routes of a sandbox run's files and key (ADR 0010,
+# The routes of a sandbox run's files and key (docs/explanation/agent-tools.md,
 # internal/modules/assistant/internal/sandbox/runfiles) and of the other
 # modules' assistant tools (internal/modules/assistant/internal/moduletools)
 # on the api's internal port, which only the work role's certificate

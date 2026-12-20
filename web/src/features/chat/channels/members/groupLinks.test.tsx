@@ -6,7 +6,7 @@ import { mockAccounts } from '../../../identity/mocks/identity';
 import { state } from '../../mocks/chatState';
 import { channelDetailsPage, chatPages, general, renderChat } from '../../testing';
 
-// A channel's linked groups (ADR 0014) on the mocks, signed in as Ada, an
+// A channel's linked groups (docs/explanation/user-groups.md) on the mocks, signed in as Ada, an
 // admin who owns #general: @backend's members join through the link and
 // leave with it; Bob, added by hand, stays.
 

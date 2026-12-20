@@ -28,7 +28,7 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 // ErasePerson pauses the workflows a person owns, which are their
 // channels' and stay, and takes the person's id off them and off the
 // versions they wrote. A workflow without owner acts for nobody until a
-// manager enables it again and becomes its owner (ADR 0037, "Identity").
+// manager enables it again and becomes its owner (docs/explanation/workflows.md, "Identity").
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 	paused, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now())
 	if err != nil {

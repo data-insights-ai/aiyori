@@ -1,4 +1,4 @@
--- The templates module (docs/adr/0039-assistant-templates.md): what a
+-- The templates module (docs/explanation/templates.md): what a
 -- person applied. parameter_values are the values it was applied with,
 -- parts per part its kind, the id of what it created or used and the hash
 -- of its content as written. owner_id is the person whose assistant it

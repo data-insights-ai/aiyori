@@ -1,4 +1,4 @@
--- Sealed polls (ADR 0038, "Polls, sealed"; ADR 0006, "Polls and
+-- Sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"; docs/explanation/encryption.md, "Polls and
 -- documents"): a poll of an end-to-end encrypted channel, whose question
 -- and options are sealed in its message's ciphertext. In clear the server
 -- keeps only what it bounds ballots by: the poll's modes and its closing.
@@ -12,7 +12,7 @@
 -- - chat.sealed_ballots: each voter's ballot as their device sealed it,
 --   one per voter (its primary key), with when it was cast. A replaced
 --   ballot is overwritten, so the chat keeps the current one.
--- - chat.held_sealed_ballots: what legal holds keep apart (ADR 0023): a
+-- - chat.held_sealed_ballots: what legal holds keep apart (docs/explanation/legal-holds.md): a
 --   ballot a later one replaced (replaced_at), or one that left the chat
 --   with its deleted poll or its erased voter (replaced_at NULL). It goes
 --   with ReleaseUnheld once no hold covers the poll.

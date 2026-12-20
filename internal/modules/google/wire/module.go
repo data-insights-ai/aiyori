@@ -56,7 +56,7 @@ func Module() module.Module {
 		},
 		// The connectors module keeps the installation's Google app and the
 		// people's Google connections, and Google is its built-in connector
-		// (ADR 0029).
+		// (docs/explanation/connectors.md).
 		Needs: []string{connectors.ModuleName},
 		// The MCP server offers the assistant's tools, each calling the
 		// operation behind it.

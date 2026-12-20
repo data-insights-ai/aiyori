@@ -30,7 +30,7 @@ const (
 	CreatorsAdmins Creators = "admins"
 )
 
-// Limits bound the workflows and their runs (ADR 0037, "Limits").
+// Limits bound the workflows and their runs (docs/explanation/workflows.md, "Limits").
 type Limits struct {
 	WorkflowsPerChannel int
 	RunsPerHour         int
@@ -129,7 +129,7 @@ type Allowance struct {
 	Limits    Limits
 }
 
-// Policy is the workspace's policy for workflows (ADR 0037, "Who
+// Policy is the workspace's policy for workflows (docs/explanation/workflows.md, "Who
 // creates, sees and runs"): the default narrows nothing.
 type Policy struct {
 	// Version counts the changes; 0 is the default, which no admin set.
@@ -273,7 +273,7 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal, channelID 
 
 // CheckDefinition checks a definition alone, against the catalog and the
 // workspace's policy: a template's workflow part, checked before anyone
-// applies it to a channel (ADR 0039), so its places, people and
+// applies it to a channel (docs/explanation/templates.md), so its places, people and
 // assistants are examples. The problems' paths start at /definition.
 func (s *Service) CheckDefinition(ctx context.Context, raw []byte) ([]Problem, error) {
 	pol, err := s.Effective(ctx)

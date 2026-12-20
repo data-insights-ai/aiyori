@@ -18,7 +18,7 @@ function useMembersChanged(channelId: string) {
 
 /** Adds people and groups' members to a channel, one call each, as the
  * API takes them: a group's members join once, and the channel keeps no
- * link to the group (ADR 0014). Gives how many joined. */
+ * link to the group (docs/explanation/user-groups.md). Gives how many joined. */
 export function useAddMembers(channelId: string) {
   const changed = useMembersChanged(channelId);
   return useMutation({

@@ -5,7 +5,7 @@
 -- People are identity's; user ids here are not foreign keys across
 -- schemas. The work role reads, as an assistant, the conversation it
 -- answers in, writes its answer (the reply's text and state), observes
--- channels (ADR 0005), closes answers left open and purges the files of
+-- channels (docs/explanation/assistants.md#who-pays), closes answers left open and purges the files of
 -- deleted attachments. Retention removes the messages a policy no longer
 -- keeps, thread by thread, with what hangs on them; a deleted account's
 -- channels get admins as owners (docs/adr/0016-retention-and-personal-data.md).
@@ -17,7 +17,7 @@ GRANT USAGE ON SCHEMA chat TO aiyori_app, aiyori_work;
 -- A channel's description, whether every new member of the workspace
 -- joins it (a default channel, public only), and its kind becoming
 -- private (public to private only; the service refuses the way back,
--- which would open the history). What assistants do in it (ADR 0005):
+-- which would open the history). What assistants do in it (docs/explanation/assistants.md#who-pays):
 -- answer no one ('off'), answer mentions ('mention'), or have one
 -- assistant, the observer, read every new message ('observe'). Direct and
 -- encrypted conversations stay at 'mention'. The observer is an account
@@ -92,7 +92,7 @@ GRANT SELECT ON chat.members TO aiyori_work;
 -- for a sandbox to run a skill's script, and while that run is queued its
 -- place, 1 for the next. answer_problem says why it failed or was cut
 -- off; the web app translates it. answer_for is the person whose mention
--- opened it (notify tells them when it closes, ADR 0012), answer_to the
+-- opened it (notify tells them when it closes, docs/explanation/notifications.md), answer_to the
 -- message it answers, so a message asks each assistant once, and
 -- answer_event_rule the event rule that opened it (V2-12). It shows the
 -- work of its run (V2-10): the steps it went through, newest last (at
@@ -114,7 +114,7 @@ GRANT SELECT ON chat.members TO aiyori_work;
 -- person's message.
 --
 -- A message relayed from the other side of a shared channel
--- (docs/adr/0017-shared-channels-and-link-previews.md) is posted by the
+-- (docs/explanation/shared-channels.md) is posted by the
 -- account the other organization posts as and keeps its id there, its
 -- author's id there, that author's name and when it last changed there.
 -- The id finds the copy again for an edit, a deletion or a reply; the time

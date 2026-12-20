@@ -20,7 +20,7 @@ const adminPages = [
 ] as const;
 
 /**
- * What only an agent that runs in Aiyori has (ADR 0040, "Inside and
+ * What only an agent that runs in Aiyori has (docs/explanation/agents.md, "Inside and
  * outside differ"): its skills, the proposals of skills, rules,
  * keys, connectors and, for admins, the organization's instructions.
  * They keep their own pages; the section links there, the settings' for

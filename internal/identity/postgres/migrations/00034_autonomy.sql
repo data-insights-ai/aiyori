@@ -1,4 +1,4 @@
--- The channels' autonomy (docs/adr/0038-channel-document-and-polls.md,
+-- The channels' autonomy (docs/explanation/documents-and-polls.md,
 -- "Autonomy"): default_autonomy is the autonomy of a channel whose owners
 -- chose none, autonomy_held makes every channel propose. The release
 -- before reads neither, and its automation only proposes.

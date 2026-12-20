@@ -270,7 +270,7 @@ func (s *Service) RevokeServiceAccountKey(ctx context.Context, accountID, keyID 
 
 // ErrProvisioningAccount refuses the keys of a provisioning connection's
 // service account here: its one key comes from createScimConnection and
-// rotateScimToken (ADR 0020), so a rotation leaves no other key working.
+// rotateScimToken (docs/explanation/provisioning.md), so a rotation leaves no other key working.
 var ErrProvisioningAccount = fmt.Errorf("%w: the service account is a provisioning (SCIM) connection's; "+
 	"its token comes from rotateScimToken", identity.ErrConflict)
 
@@ -318,7 +318,7 @@ func (s *Service) CreateIntegrationAccount(ctx context.Context, displayName stri
 }
 
 // CreateWorkflowAccount creates the service account a workflow posts as
-// (ADR 0037, "Identity"): an integration account that never holds a key
+// (docs/explanation/workflows.md, "Identity"): an integration account that never holds a key
 // or grant, so only the workflows module acts as it, without a key, and
 // nobody, an admin neither, can take it into a tool. Like
 // CreateIntegrationAccount it trusts the module to have checked the

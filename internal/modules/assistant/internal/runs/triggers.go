@@ -10,12 +10,12 @@ const (
 	// TriggerMention: the assistant was mentioned in a channel or thread.
 	TriggerMention Trigger = "mention"
 	// TriggerDirect: a person wrote in their direct conversation with the
-	// assistant (ADR 0005).
+	// assistant (docs/explanation/assistants.md#who-pays).
 	TriggerDirect Trigger = "direct"
-	// TriggerCommand: a person ran a slash command (ADR 0005).
+	// TriggerCommand: a person ran a slash command (docs/explanation/assistants.md#who-pays).
 	TriggerCommand Trigger = "command"
 	// TriggerObserve: the small model decided for the observer of a
-	// channel whether to act on a new message (ADR 0005).
+	// channel whether to act on a new message (docs/explanation/assistants.md#who-pays).
 	TriggerObserve Trigger = "observe"
 	// TriggerObserveReply: the observer answers a message it chose to
 	// answer, with the assistant's own model.
@@ -24,7 +24,7 @@ const (
 	// answers in its thread as if mentioned there.
 	TriggerFollowUp Trigger = "followUp"
 	// TriggerTask: a person's recurring task of their own assistant ran;
-	// it answers in their direct conversation (ADR 0005: personal).
+	// it answers in their direct conversation (docs/explanation/assistants.md#who-pays: personal).
 	TriggerTask Trigger = "task"
 	// TriggerEvaluation: the owner compares two versions of the assistant
 	// on saved questions (internal/modules/assistant/internal/feedback); the owner pays.

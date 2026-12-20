@@ -652,7 +652,7 @@ const lockHolds = `-- name: LockHolds :exec
 SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0))
 `
 
-// Legal hold (docs/adr/0023-legal-hold-and-ediscovery.md). The holds
+// Legal hold (docs/explanation/legal-holds.md). The holds
 // come flattened as kinds, ids, froms and tos (heldArgs), which
 // chat.held reads.
 // Shared with every removal; the holds module takes it exclusively

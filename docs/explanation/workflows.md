@@ -34,7 +34,7 @@ that runs outside WF-14.
 | place | a channel or thread a workflow reads or writes |
 | label | a name admins define and a channel's owners put on their channel ("customer", "project"); a setting of the conversation in chat |
 | owner | the person a workflow acts for; a workspace workflow has none |
-| approval | a named person's yes or no that lets a workflow run go on (ADR 0038's words; it confirms nothing by itself) |
+| approval | a named person's yes or no that lets a workflow run go on ([Record, documents and polls](../explanation/documents-and-polls.md)'s words; it confirms nothing by itself) |
 | autonomy | whether automation's changes count at once (`act`) or wait for a person (`propose`) |
 
 "Rule", "task" and "template" keep their meanings.
@@ -73,13 +73,13 @@ read the same catalog.
 |---|---|---|
 | `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
 | `message` | a person's message in a place: words, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
-| `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
+| `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; [Record, documents and polls](../explanation/documents-and-polls.md)'s upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
 | `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
 | `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets | `integrations` emits `webhook.received`; it keeps the body for the run |
-| `poll` | a poll in a place closed | `poll.closed` (ADR 0038) |
-| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
+| `poll` | a poll in a place closed | `poll.closed` ([Record, documents and polls](../explanation/documents-and-polls.md)) |
+| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` ([Record, documents and polls](../explanation/documents-and-polls.md)); the round |
 
 **Steps**
 
@@ -163,7 +163,7 @@ project channel.
 
 - **Labels are chat's.** Admins manage the set of labels; a channel's
   owners put them on their channel, as does a template's `channel` part
-  (ADR 0039). Putting a label on is the owners' act, and by it the
+  ([Templates](../explanation/templates.md)). Putting a label on is the owners' act, and by it the
   workspace's workflows that name the label reach the channel.
 - **Everything is per channel.** The trigger fires in each labelled
   channel by itself, and a workflow run belongs to one channel: "the
@@ -249,16 +249,16 @@ undoes them, from the item itself.
 - **A setting per channel and per workflow**: `act` (act and notify,
   the default) or `propose`. The channel's is a setting of the
   conversation in chat, which `memory`, `documents`, `assistant` and
-  `workflows` read (ADR 0038): its owners choose, admins set the
+  `workflows` read ([Record, documents and polls](../explanation/documents-and-polls.md)): its owners choose, admins set the
   workspace's default. A workflow's own is set by its managers;
   `propose` on either wins. Under `propose` a `record` step writes a
   proposal and a `document` step a suggestion, which a person accepts;
   a message is posted either way, since it is how a proposal reaches
   people. Under `act` too, an entry or a document change from foreign
-  input is a proposal, as ADR 0038 defines it ("Foreign input does not
+  input is a proposal, as [Record, documents and polls](../explanation/documents-and-polls.md) defines it ("Foreign input does not
   act unseen").
 - **An approval is needed only for what cannot be undone or leaves
-  Aiyori.** ADR 0031's guarded actions (a payment, a permanent
+  Aiyori.** [Trust rules](../explanation/trust-rules.md)'s guarded actions (a payment, a permanent
   deletion, sharing to the public or outside the organization,
   credentials) in a `connector` step run only directly after an `ask`
   step whose card showed the tool and its input, for that call, once
@@ -276,11 +276,11 @@ undoes them, from the item itself.
   the connections its owner may use: a channel's workflow the channel's
   shared ones and the organization's an admin allowed there, a person's
   workflow the person's own, also when it posts the result in a
-  channel, because the person wrote that step (ADR 0029's rule is for
+  channel, because the person wrote that step ([Connectors](../explanation/connectors.md)'s rule is for
   runs others start).
 - **A writing `connector` step is a standing yes** for one tool and
   the targets written in the step, the same as a level-3 trust rule
-  marked "also unattended" (ADR 0031), listed with the person's rules
+  marked "also unattended" ([Trust rules](../explanation/trust-rules.md)), listed with the person's rules
   and revoked with the workflow. It is held to the organization's caps:
   it is offered and runs only where `setAssistantTrustPolicy` allows
   level 3 and unattended use for the tool's group, and otherwise asks
@@ -291,13 +291,13 @@ undoes them, from the item itself.
   browser; for a workspace workflow, the admin who enabled the version. Decided for
   this reason: what spends money or acts permanently without asking
   needs one real sign-in, and a leaked key must not grant itself a
-  standing pass that outlives its revocation (ADR 0009, ADR 0031). Nothing else in a workflow needs
+  standing pass that outlives its revocation (ADR 0009, [Trust rules](../explanation/trust-rules.md)). Nothing else in a workflow needs
   a session.
-- **`agent` steps keep ADR 0031 as it is.** The assistant may be
+- **`agent` steps keep [Trust rules](../explanation/trust-rules.md) as it is.** The assistant may be
   asked by the owner in that place and the channel's assistants are not
   off. Nobody waits on the run: it replies, reads, searches and makes
   the writes inside the conversation every answer may make without
-  asking (entries, and documents by ADR 0038); another writing tool runs
+  asking (entries, and documents by [Record, documents and polls](../explanation/documents-and-polls.md)); another writing tool runs
   under a trust rule marked "also unattended" (the owner's, or the
   organization's) and is refused otherwise. What a workflow must write
   beyond that is a step, which a person wrote and can read.
@@ -340,7 +340,7 @@ causes it, locks the run and executes the next step.
   failed for good fails the run, unless it says otherwise;
   `retryWorkflowRun` goes on from it. Model calls run in the work role
   as every answer, remote connector calls there too, built-in connector
-  calls in the api as an answer's do (ADR 0029); the api needs no
+  calls in the api as an answer's do ([Connectors](../explanation/connectors.md)); the api needs no
   new key.
 - **Branches.** A run has one position per open branch. The job locks
   the run, so branches advance one step at a time while their waits
@@ -354,7 +354,7 @@ causes it, locks the run and executes the next step.
   an admin sets another period for workflows, a channel's owners one
   within it, and the shorter period empties the data. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
-  channel keeps its runs' answers (ADR 0023).
+  channel keeps its runs' answers ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 
 ## Versions
 
@@ -541,13 +541,13 @@ proposal in the builder.
 
 - A template's `workflow` part is this definition with placeholders,
   created through `createWorkflow` as the applier and checked by
-  `validateWorkflow`; afterwards it is an ordinary workflow (ADR 0039).
+  `validateWorkflow`; afterwards it is an ordinary workflow ([Templates](../explanation/templates.md)).
 - The channel document's upkeep is a built-in workflow (`quiet`, then
   one `agent` step of the run kind `upkeep`). A channel's owners
   switch it on in the channel's list of workflows by choosing its
   assistant, set the trigger's three values there, and see the same
   run history and cost as for their own workflows; its steps are not
-  editable (ADR 0038). A
+  editable ([Record, documents and polls](../explanation/documents-and-polls.md)). A
   built-in definition ships in the binary and does not count toward the
   workflows per channel. Its runs count toward the runs per hour, and
   its `agent` steps toward the channel's shared hourly cap and the
@@ -604,7 +604,7 @@ proposal in the builder.
 - **Steps strictly in order**: "ask legal and finance, go on when both
   said yes" would take two workflows and a third to join them.
 - **Let the assistant do the writing with its tools**: a model chooses
-  the target; ADR 0031 refuses that where nobody waits.
+  the target; [Trust rules](../explanation/trust-rules.md) refuses that where nobody waits.
 - **An expression language (CEL) or scripts in steps**: no form can
   edit them, and data could become a target.
 - **Cron strings**: no time zone, and no form on a phone.

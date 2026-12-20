@@ -24,7 +24,7 @@ export interface Tally {
 }
 
 /**
- * Tallies a sealed poll's listed ballots on this device (ADR 0038, "Polls,
+ * Tallies a sealed poll's listed ballots on this device (docs/explanation/documents-and-polls.md, "Polls,
  * sealed"), across them once each passed admit: one whose ciphertext a
  * counted ballot has already is dropped as a repeat; of two of one voter,
  * which the server lists only once, the one sealed later counts.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package definition is a template's definition (ADR 0039, "Definition"):
+// Package definition is a template's definition (docs/explanation/templates.md, "Definition"):
 // its texts per language, its parameters and its parts, the check of a
 // definition, and the rendering of its parts with the parameters' values.
 // A definition is JSON; a shipped one is written in YAML and read as JSON.
@@ -18,7 +18,7 @@ import (
 )
 
 // The bounds of a definition. The policy narrows the size and the parts
-// (ADR 0039, "Policy and limits"); these are the release's own.
+// (docs/explanation/templates.md, "Policy and limits"); these are the release's own.
 const (
 	MaxBytes      = 256 << 10
 	MaxParts      = 30

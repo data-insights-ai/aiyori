@@ -276,7 +276,7 @@ const channelHandlers = [
     const body = await request.json();
     membershipLine(params.channelId, body.userId, me(), true);
     state.members.get(params.channelId)?.add(body.userId);
-    // In by hand now, also one who came through a group (ADR 0014).
+    // In by hand now, also one who came through a group (docs/explanation/user-groups.md).
     state.memberGroups.get(params.channelId)?.delete(body.userId);
     membersChanged('member.added', params.channelId, body.userId);
     return response(200).json({

@@ -20,8 +20,8 @@ type Role string
 // The roles. Admins manage people and settings; members use the chat; a
 // guest, from outside the organization, reads and writes only in the
 // channels it was invited to and sees only the people it shares one with
-// (ADR 0019); compliance, a member besides, keeps and exports what legal
-// holds cover (docs/adr/0023-legal-hold-and-ediscovery.md), which no
+// (docs/explanation/guests.md); compliance, a member besides, keeps and exports what legal
+// holds cover (docs/explanation/legal-holds.md), which no
 // admin does by being one.
 const (
 	RoleAdmin      Role = "admin"
@@ -81,14 +81,14 @@ type User struct {
 	// accounts sets it (people.Users), nil elsewhere.
 	GuestUntil *time.Time
 	// ManagedBy names the identity provider that manages the account
-	// (provisioning, ADR 0020), whose name and address only it changes;
+	// (provisioning, docs/explanation/provisioning.md), whose name and address only it changes;
 	// the admins' list and a profile set it, "" elsewhere and for others.
 	ManagedBy string
 	// TitleManaged says the provider manages the title too (it maps
 	// SCIM's title), which then changes there only; set with ManagedBy.
 	TitleManaged bool
 	// Provisions is the sign-on provider whose provisioning connection
-	// this service account calls for (ADR 0020), its keys the
+	// this service account calls for (docs/explanation/provisioning.md), its keys the
 	// connection's; the admins' list and serviceaccounts' ServiceAccount
 	// set it, nil elsewhere and for others.
 	Provisions *ProviderRef
@@ -226,7 +226,7 @@ type Manager struct {
 	Title    bool
 }
 
-// Runtime is where an agent's work runs (ADR 0040, "The runtime"): never
+// Runtime is where an agent's work runs (docs/explanation/agents.md, "The runtime"): never
 // set by hand, derived from what the account is.
 type Runtime string
 

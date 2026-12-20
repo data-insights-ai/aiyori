@@ -7,7 +7,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Metrics are the engine's measures (ADR 0037, "Audit and
+// Metrics are the engine's measures (docs/explanation/workflows.md, "Audit and
 // observability"). deploy/compose/prometheus's rules alert on runs that
 // fail (WorkflowRunsFailing), runs that stay stuck (WorkflowRunsStuck)
 // and many pauses (WorkflowsPausing); the workflows River queue has the

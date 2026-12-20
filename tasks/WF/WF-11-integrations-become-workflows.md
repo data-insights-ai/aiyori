@@ -5,7 +5,7 @@ status: open
 depends: []
 ---
 
-ADR 0037, "Integrations, event rules and recurring tasks become
+docs/explanation/workflows.md, "Integrations, event rules and recurring tasks become
 workflows" and "Releases" (0.5.0). Two things act without being a
 person: agents and workflows. Part of the 0.5.0 break.
 

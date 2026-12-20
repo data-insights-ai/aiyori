@@ -22,7 +22,7 @@ import (
 var ErrKeyNotAllowed = errors.New("identity: the API key may not call this operation")
 
 // ErrGuestNotAllowed: a guest called an operation not open to guests
-// (x-guests, ADR 0019), by session or key.
+// (x-guests, docs/explanation/guests.md), by session or key.
 var ErrGuestNotAllowed = errors.New("identity: closed to guests")
 
 // Scope is one scope an API key can carry: its area (the tag), level
@@ -45,7 +45,7 @@ type rule struct {
 	apiKey           bool
 	// channels: a key limited to channels may call it (x-channels).
 	channels bool
-	// guests: a guest may call it (x-guests, ADR 0019).
+	// guests: a guest may call it (x-guests, docs/explanation/guests.md).
 	guests bool
 	// compliance: only a compliance account may call it (x-permission).
 	compliance bool
@@ -63,7 +63,7 @@ type rule struct {
 // keeps an operation
 // to browser sessions, and only operations with x-channels true are open
 // to a key limited to channels (ADR 0009). Only operations with x-guests
-// true are open to a guest, by session or key (ADR 0019). An operation's
+// true are open to a guest, by session or key (docs/explanation/guests.md). An operation's
 // x-also-scopes are scopes its service checks on top, for part of what it
 // does (approving an assistant's call). A scope that grants no operation
 // a key may call, alone or on top, is not one; the provisioning
@@ -78,7 +78,7 @@ type Scopes struct {
 }
 
 // WithOwnerReads is s recording with record each operation a connected
-// MCP tool calls reading for its owner (ADR 0035).
+// MCP tool calls reading for its owner (docs/explanation/mcp-oauth.md).
 func (s *Scopes) WithOwnerReads(record func(ctx context.Context, p identity.Principal, operationID string)) *Scopes {
 	c := *s
 	c.ownerRead = record

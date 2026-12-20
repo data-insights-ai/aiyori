@@ -14,7 +14,7 @@ import { type OwnerDecision, useDecideOwnerAccess, useOwnerAccessRequests } from
 type Request = components['schemas']['OwnerAccessRequest'];
 
 /** A connected tool's requests to read with the person's memberships
- * (ADR 0035), at the top of every page until decided: for this request
+ * (docs/explanation/mcp-oauth.md), at the top of every page until decided: for this request
  * (an hour, or until it answers the person's message it names), until
  * the connection ends, or not at all. The tool's reason is its own text
  * and is shown as such. */

@@ -188,7 +188,7 @@ func hosted(r Request) Decision {
 }
 
 // Default is what an agent of rt reads where it is no member without a
-// channel's policy or everyone's yes (ADR 0040, "The context grant"): the
+// channel's policy or everyone's yes (docs/explanation/agents.md, "The context grant"): the
 // thread for a hosted agent, the asking message for an external one;
 // false for none, which is never asked there.
 func Default(rt runtime.Runtime) (Grant, bool) {

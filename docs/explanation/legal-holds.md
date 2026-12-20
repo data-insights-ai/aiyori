@@ -15,7 +15,7 @@ does not ask, or asks outside its transaction, is no hold.
   range, never a search query. It keeps their messages with versions,
   reactions, acknowledgements, answers to buttons and forms, poll
   votes, and files, and the documents and record of their
-  conversations (ADR 0038).
+  conversations ([Record, documents and polls](../explanation/documents-and-polls.md)).
   A reaction or acknowledgement taken back from a message a hold covers
   leaves the chat as any other and stays for the hold, so the chat shows
   no one that a hold exists; deleting the message moves them and its
@@ -25,7 +25,7 @@ does not ask, or asks outside its transaction, is no hold.
   votes are changeable is replaced, and the replaced vote leaves the
   chat for the hold with its time, as a reaction taken back does. Of an
   anonymous poll a hold keeps the counts and who voted, never a choice
-  or a time: closing deletes the choices regardless (ADR 0038). Where a
+  or a time: closing deletes the choices regardless ([Record, documents and polls](../explanation/documents-and-polls.md)). Where a
   hold covers an open anonymous poll, erasing a person who left its
   conversation keeps the note that they left (`chat.poll_leavers`, no
   poll, no vote), so closing names them; it goes once no anonymous poll

@@ -1,12 +1,12 @@
 -- contract: v0.1.23 the people's Google connections move to the connectors module: a followed call's foreign key to meetings.connections goes, and the api may no longer write that table; the release before, while it still runs during the deploy or after a rollback, cannot connect or refresh a person's Google account (its writes are refused) and no longer deletes a person's followed calls with their connection, which this release's worker ends once it finds the account no longer connected
--- Google is a built-in connector of the connectors module (ADR 0029,
+-- Google is a built-in connector of the connectors module (docs/explanation/connectors.md,
 -- step 3): a person's Google connections, several accounts each, live
 -- there with their tokens, and this module asks it for a fresh token.
 -- This release's worker hands each row of meetings.connections over once
 -- (its tokens opened with this module's key, the account asked of
 -- Google, then adopted there sealed to that account) and deletes it, so
 -- no usable copy stays here; meetings.connections goes in the contract
--- step (ADR 0029, step 12). A followed call keeps the account it was
+-- step (docs/explanation/connectors.md, step 12). A followed call keeps the account it was
 -- created with, which follows it: empty for a call from before, which
 -- follows the person's first account.
 

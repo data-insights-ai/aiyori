@@ -338,7 +338,7 @@ func TestALabelTakenOffMidRunLetsTheRunFinish(t *testing.T) {
 }
 
 // The workflow's account leaves a channel that lost the label once its
-// last run there ended, and forgets it was there (ADR 0037, "Identity");
+// last run there ended, and forgets it was there (docs/explanation/workflows.md, "Identity");
 // with the label back it joins again on the next run.
 func TestTheAccountLeavesAChannelWithoutTheLabelAfterItsLastRun(t *testing.T) {
 	w := newWorld(t)

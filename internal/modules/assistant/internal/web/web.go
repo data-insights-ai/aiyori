@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package web is how assistants search the web (docs/adr/0030-assistant-workspace.md):
+// Package web is how assistants search the web (docs/explanation/agent-tools.md#the-workspace):
 // the provider's own search where the run's provider has one, else the
 // backend the installation configures. Pages are read by web/page, the
 // backend is web/searxng.

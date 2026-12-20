@@ -10,7 +10,7 @@ type Policy = components['schemas']['AssistantTrustPolicy'];
 type Always = NonNullable<components['schemas']['AssistantConfirmationDecision']['always']>;
 type Confirmation = components['schemas']['AssistantConfirmation'];
 
-// Always allow (ADR 0031) in memory: the organization's caps, the
+// Always allow (docs/explanation/trust-rules.md) in memory: the organization's caps, the
 // person's rules a confirmation creates, and a mail the mock assistant
 // sends to an address the asker did not name.
 

@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// A guest's invitation (ADR 0019) names 1 to MaxGuestChannels channels and
+// A guest's invitation (docs/explanation/guests.md) names 1 to MaxGuestChannels channels and
 // an end of 1 to MaxGuestDays days from now, DefaultGuestDays without one.
 const (
 	MaxGuestChannels = 20

@@ -242,7 +242,7 @@ func held(core module.Core) workflows.Holds {
 }
 
 // loadCeilings reads the operator's ceilings on the policy's limits
-// (ADR 0037, "Limits"): they protect the server, and no policy passes them.
+// (docs/explanation/workflows.md, "Limits"): they protect the server, and no policy passes them.
 // The shortest interval's is a floor no policy goes below.
 func loadCeilings(env *module.Env) workflows.Limits {
 	d := workflows.DefaultCeilings

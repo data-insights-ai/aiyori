@@ -1,4 +1,4 @@
--- Polls (docs/adr/0038-channel-document-and-polls.md): a poll is a
+-- Polls (docs/explanation/documents-and-polls.md): a poll is a
 -- message with a form, its votes the form's answers in
 -- chat.interaction_answers. chat.polls adds the poll's modes, its times
 -- and whether its closing was told (closed_at, poll.closed) and its
@@ -7,7 +7,7 @@
 -- closes the form, which the poll round tells once this release runs
 -- again.
 --
--- chat.held_replaced_answers keeps, for the legal holds (ADR 0023), each
+-- chat.held_replaced_answers keeps, for the legal holds (docs/explanation/legal-holds.md), each
 -- vote a later vote on the same poll replaced, with the time it was
 -- replaced, as chat.held_reactions keeps a reaction taken back. It goes
 -- with ReleaseUnheld once no hold covers the message.

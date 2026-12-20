@@ -22,7 +22,7 @@ and the **parts** around it:
 | `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
 | `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
 | `skill` | an Agent Skills folder bound to the assistant | `createSkill`, `approveSkill` |
-| `document` | a new document, or text for a section of the channel's document | ADR 0038's create and edit operations |
+| `document` | a new document, or text for a section of the channel's document | [Record, documents and polls](../explanation/documents-and-polls.md)'s create and edit operations |
 
 Triggers, schedules, waiting, retries and steps belong to workflows
 (ADR 0037). A template holds none: once applied, its workflow is an
@@ -32,7 +32,7 @@ other is. No run reads a template's tables, and removing the templates
 module changes nothing that was applied.
 
 Trust rules and observe mode are never parts: a trust rule needs a
-browser session (ADR 0031), and observe mode spends the channel side's
+browser session ([Trust rules](../explanation/trust-rules.md)), and observe mode spends the channel side's
 money on every message. Both stay a step a person takes by hand. AI
 keys, connector sign-ins and policies are no part kinds either: they
 create access (ADR 0009), and applying has to work with an API key. A
@@ -127,7 +127,7 @@ asks for.
   customer or project with a guest, its assistant and its workflows in
   one step. The applier needs the right to create a channel of that
   kind and to add each member. Guests are invited by address through
-  the existing guest invitation, limited to that channel (ADR 0019),
+  the existing guest invitation, limited to that channel ([Guests](../explanation/guests.md)),
   only when an admin applies in a browser session, and last, after
   every other part succeeded, since a sent invitation cannot be taken
   back. Applied by anyone else or with an API key, the channel is
@@ -169,7 +169,7 @@ the template changed since; it is refused while a part is refused. A part that f
 those in reverse, and the answer names it.
 
 Billing is unchanged: `billing.ResolvePayer` decides for each run
-(ADR 0005, ADR 0037).
+([How assistants are built](../explanation/assistants.md#who-pays), ADR 0037).
 
 ## Policy and limits
 

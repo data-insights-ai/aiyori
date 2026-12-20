@@ -19,7 +19,7 @@ import (
 )
 
 // Always is a level the person chose on a confirmation besides their yes
-// (ADR 0031): the targets of a rule for targets, each one of the call's
+// (docs/explanation/trust-rules.md): the targets of a rule for targets, each one of the call's
 // destinations, and whether it holds in runs nobody waits on.
 type Always struct {
 	Level      runs.Level
@@ -29,8 +29,7 @@ type Always struct {
 
 // trusts checks who may create the trust rule h and fills its end. A
 // trust rule decides that a person's confirmation is not needed, so it
-// creates access as a key does: only a browser session makes one (ADR
-// 0031), never an API key, so no agent allows itself. A person's rule for
+// creates access as a key does: only a browser session makes one (docs/explanation/trust-rules.md), never an API key, so no agent allows itself. A person's rule for
 // every outbound tool ends after BlanketDays; one the organization's
 // policy does not allow at all is refused.
 func (s *Service) trusts(ctx context.Context, p identity.Principal, h *Hook) error {
@@ -174,7 +173,7 @@ func (s *Service) Policy(ctx context.Context) (Policy, error) {
 
 // SetPolicy stores the organization's trust policy; admins alone. A
 // change that lets assistants do more on their own needs a browser
-// session, as a trust rule does (ADR 0031): an agent with an admin's key
+// session, as a trust rule does (docs/explanation/trust-rules.md): an agent with an admin's key
 // could otherwise lift the caps for itself. Narrowing works with a key.
 func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 	p, err := identity.PrincipalFrom(ctx)

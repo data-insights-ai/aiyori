@@ -5,7 +5,7 @@
 - **Keys.** Scripts and AI agents act through bearer keys (rho-kit
   `security/apikey`). Only a hash of the secret is stored, the token is
   shown once, and every key expires. An MCP client a person connects
-  holds an OAuth grant instead (ADR 0035), which follows every rule
+  holds an OAuth grant instead ([OAuth for MCP clients](../explanation/mcp-oauth.md)), which follows every rule
   here for a key.
 - **Owner.** A key belongs to a person or a **service account** (no
   address, passkeys or sessions) and never may more than its account. An
@@ -32,24 +32,22 @@
 - **A key limited to channels** calls only operations marked
   `x-channels: true`, held to its channels, and never acts
   workspace-wide. An unmarked operation is closed to it, so a new one
-  cannot skip the decision. Assistants get their keys this way (ADR
-  0010).
+  cannot skip the decision. Assistants get their keys this way ([Agent tools and sandbox](../explanation/agent-tools.md)).
 - **What creates or restores access needs a browser session**
   (`x-api-key: false`): keys, service accounts, invitations, sessions,
-  enabling an account, changing a role, a provisioning connection (ADR
-  0020). A leaked key cannot mint access that outlives its revocation.
+  enabling an account, changing a role, a provisioning connection ([Provisioning over SCIM](../explanation/provisioning.md)). A leaked key cannot mint access that outlives its revocation.
   Taking access away works with an admin key, except disabling an
   admin, so a leaked key cannot lock every admin out.
 - **Disabling an account** ends its sessions and keys at once; enabling
   never revives them.
 - **Approving an assistant's call** needs, on top of `assistant:write`,
-  a scope of its own (`assistant-confirmation:write`, ADR 0031) that no
+  a scope of its own (`assistant-confirmation:write`, [Trust rules](../explanation/trust-rules.md)) that no
   preset grants: an agent with it approves the calls of runs it started
   itself. Refusing a call or answering a question needs only
   `assistant:write`. The operation names the extra scope
   (`x-also-scopes`), and its service checks it.
 - **Run keys.** A skill's script that reads its channel gets a key of the
-  person who asked, for its one run (ADR 0010), with read scopes and the
+  person who asked, for its one run ([Agent tools and sandbox](../explanation/agent-tools.md)), with read scopes and the
   run's channel; the person's yes is the consent.
 
 ## Alternatives
@@ -58,7 +56,7 @@
   decision and the list drifts.
 - **OAuth client credentials** for scripts: right for third-party apps,
   more than one organization's scripts need. The interactive flow for
-  tools a person uses is ADR 0035.
+  tools a person uses is [OAuth for MCP clients](../explanation/mcp-oauth.md).
 - **Keys that manage keys**: one leaked key becomes permanent access.
 - **One admin scope**: a key that only moderates channels could also
   read the audit log and change workspace rules.

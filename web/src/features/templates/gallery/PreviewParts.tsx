@@ -227,7 +227,7 @@ function valueText(
   assistant: string,
   channelName: (id: string) => string,
 ): string | undefined {
-  // The template's assistant fills every assistant step (ADR 0039).
+  // The template's assistant fills every assistant step (docs/explanation/templates.md).
   if (name === 'assistantId') return assistant;
   if (typeof value === 'string')
     return name === 'place' || name === 'channelId' ? channelName(value) : value;

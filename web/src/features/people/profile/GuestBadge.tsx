@@ -2,7 +2,7 @@
 import { StatusPill } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-/** "Guest" beside a person from outside the organization (ADR 0019), in
+/** "Guest" beside a person from outside the organization (docs/explanation/guests.md), in
  * member lists, profiles and the mention list; nothing for anyone else. */
 export function GuestBadge({ guest }: { guest: boolean | undefined }) {
   const { t } = useTranslation();

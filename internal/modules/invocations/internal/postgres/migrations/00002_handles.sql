@@ -1,5 +1,5 @@
 -- The api issues, looks up and ends external agents' read handles and
--- closes invocations (ADR 0040, "The read handle"). Only grants: the
+-- closes invocations (docs/explanation/agents.md, "The read handle"). Only grants: the
 -- release before runs on them unchanged.
 
 -- +goose Up

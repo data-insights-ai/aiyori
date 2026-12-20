@@ -1,5 +1,4 @@
--- Who proposed an entry and whether it counts (docs/adr/0038-channel-
--- document-and-polls.md, "Autonomy"): by_kind and by_run name a person,
+-- Who proposed an entry and whether it counts (docs/explanation/documents-and-polls.md, "Autonomy"): by_kind and by_run name a person,
 -- or an assistant's or a workflow's run; acting marks automation's entry
 -- in a channel that acts, which counts while still proposed; foreign_input
 -- names the URLs and mentions that made automation's entry a proposal and

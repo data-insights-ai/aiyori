@@ -167,7 +167,7 @@ finding and changing every reader.
   channels can be encrypted.
 - New encrypted channels need the workspace setting `encryptedChannels`
   (403 otherwise); turning it off keeps existing ones. An organization
-  can forbid them during a legal hold (ADR 0023): chat asks the port
+  can forbid them during a legal hold ([Legal holds and eDiscovery](../explanation/legal-holds.md)): chat asks the port
   `EncryptionPolicy` and answers 409.
 - Encryption is MLS (RFC 9420), ciphersuite 0x0001
   (`MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`), done by ts-mls in a
@@ -209,7 +209,7 @@ stopping a channel.
 
 ### Polls and documents
 
-Members' devices do what the server does elsewhere (ADR 0038).
+Members' devices do what the server does elsewhere ([Record, documents and polls](../explanation/documents-and-polls.md)).
 
 - **Polls with open ballots** (0.5.0): question and options are sealed
   in the poll's message; in clear the server gets the poll's id, its
@@ -221,7 +221,7 @@ Members' devices do what the server does elsewhere (ADR 0038).
   application message, so no sender ratchet limits when it opens; a
   device keeps an epoch's ballot secret until 7 days after a later
   epoch, none once it left the channel, and opened ballots go to the key
-  backup (ADR 0038, "Polls, sealed").
+  backup ([Record, documents and polls](../explanation/documents-and-polls.md), "Polls, sealed").
 - **Documents** (0.6.0): every Yjs update is a sealed application
   message, stored with the document's id and a position in the current
   epoch; the server applies nothing. After an epoch change the first

@@ -3,7 +3,7 @@
 The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 By default an assistant asks before every writing tool and every
-outbound call after a tool result (ADR 0010), which tires people out. A
+outbound call after a tool result ([Agent tools and sandbox](../explanation/agent-tools.md)), which tires people out. A
 person may take the risk; Aiyori adds countermeasures and does not
 refuse what the person allowed, as comparable assistants do.
 
@@ -101,7 +101,7 @@ Each failure asks the person; none refuses.
 
 `propose_entries`, `create_document` and `edit_document` change only
 the conversation's own record and documents, marked with their `by`,
-shown in its history and undone in one action (ADR 0038). They are not
+shown in its history and undone in one action ([Record, documents and polls](../explanation/documents-and-polls.md)). They are not
 writing tools in the sense above: they ask nobody, follow the channel's
 autonomy instead of these levels, and run in unattended runs where the
 trigger offers them. An edit that adds a URL or mention appearing only

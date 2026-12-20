@@ -39,12 +39,12 @@ takes the safe default.
   `compliance`, ...); the service checks it.
 - `x-api-key: false`: only a browser session reaches it.
 - `x-channels: true`: a key limited to channels may call it.
-- `x-guests: true`: open to guests (ADR 0019).
+- `x-guests: true`: open to guests ([Guests](../explanation/guests.md)).
 - `x-scope-group`, `x-admin-rights` (tag): the key dialog's group and
   the levels at which an admin's key acts as admin (ADR 0009).
 - `x-also-scopes`: scopes a key needs on top for part of what an
   operation does, which its service checks (approving an assistant's
-  call, ADR 0031); a list of scope names, checked at startup.
+  call, [Trust rules](../explanation/trust-rules.md)); a list of scope names, checked at startup.
 - `x-body-limit`, `x-stream`: a larger body, a longer transfer.
 - `x-idempotent`: the answer field naming the posted message,
   `get <operationId>` for the read of what a create made, or `false`

@@ -9,7 +9,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
-// The notices a workflow's owner gets (ADR 0037, "Audit and
+// The notices a workflow's owner gets (docs/explanation/workflows.md, "Audit and
 // observability"): a paused workflow and a failed run, once per cause and
 // day. They go with the change that causes them, in its transaction.
 const (

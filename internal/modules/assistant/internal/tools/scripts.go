@@ -20,7 +20,7 @@ import (
 )
 
 // runScriptTool is the name of the tool that runs a skill's script in a
-// sandbox (ADR 0010).
+// sandbox (docs/explanation/agent-tools.md).
 const runScriptTool = "run_skill_script"
 
 // The bounds of a script's arguments: the model writes them, and they

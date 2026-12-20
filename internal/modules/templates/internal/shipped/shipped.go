@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package shipped reads the templates a release ships (ADR 0039, "Shipped
+// Package shipped reads the templates a release ships (docs/explanation/templates.md, "Shipped
 // and written templates"): one YAML file per definition, named after its
 // id, with its texts in every language.
 package shipped

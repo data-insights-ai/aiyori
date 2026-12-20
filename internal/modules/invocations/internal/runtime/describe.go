@@ -52,7 +52,7 @@ type Described struct {
 	Host    string
 }
 
-// Describe derives the runtime of the agent id of kind (ADR 0040, "The
+// Describe derives the runtime of the agent id of kind (docs/explanation/agents.md, "The
 // runtime"): an assistant is hosted; a service account is external only
 // with a webhook and its owner's opt-in to this EnvelopeVersion, and
 // never an integration's or a workflow's; without identity or

@@ -49,7 +49,7 @@ type frame struct {
 // workflowStep is a workflow's step: its instruction as written, with
 // its references ({{trigger.text}}) left in, and their values by name as
 // data, so nothing a trigger or an earlier step delivered instructs
-// (ADR 0037, "Data between steps").
+// (docs/explanation/workflows.md, "Data between steps").
 type workflowStep struct {
 	Instruction string            `json:"instruction"`
 	Material    map[string]string `json:"material,omitzero"`

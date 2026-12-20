@@ -1,6 +1,6 @@
 -- A remote server's tokens are now sealed bound to where the work role
 -- sends them: issuer, token and revocation endpoints, client and resource
--- (ADR 0005). The api, which writes connections but opens no token, could
+-- (docs/explanation/assistants.md#who-pays). The api, which writes connections but opens no token, could
 -- otherwise point a connection, or a revocation job, at its own endpoint
 -- and have the work role deliver the token there. The tokens sealed
 -- before lack that binding; this lists them, and the work role binds each

@@ -189,7 +189,7 @@ const (
 	WorkflowRunRetried  Action = "workflow_run.retried"
 	WorkflowStepActed   Action = "workflow_step.acted"
 	// A person applied an assistant template; each part's own operation
-	// records its entry beside it (docs/adr/0039-assistant-templates.md).
+	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
 	// An admin changed the workspace's policy for workflows.
@@ -213,7 +213,7 @@ const (
 	EncryptionCommitSkipped   Action = "encryption.commit_skipped"
 	EncryptionGroupReset      Action = "encryption.group_reset"
 	// A channel was shared with another workspace, connected, or sharing
-	// ended (docs/adr/0017-shared-channels-and-link-previews.md).
+	// ended (docs/explanation/shared-channels.md).
 	ChannelShareCreated   Action = "channel_share.created"
 	ChannelShareConnected Action = "channel_share.connected"
 	ChannelShareEnded     Action = "channel_share.ended"
@@ -282,8 +282,7 @@ const (
 	ChainKeyRotated Action = "auditlog.chain_key_rotated"
 )
 
-// Historic actions: no longer written, as their features are gone (ADR
-// 0029) or moved under another name (the internal hosts), but kept so the
+// Historic actions: no longer written, as their features are gone (docs/explanation/connectors.md) or moved under another name (the internal hosts), but kept so the
 // entries recorded before still list, filter, show their label and go
 // into a hold's export. The log is immutable.
 const (

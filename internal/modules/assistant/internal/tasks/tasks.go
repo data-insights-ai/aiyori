@@ -86,7 +86,7 @@ type AssistantTask struct {
 	// follow-up or a recurring task (assistant.MaxAgentDepth), which the
 	// run it wakes keeps: zero for a run a person asked.
 	AgentDepth int
-	// Guests says a long job was started beside a guest (ADR 0019): its
+	// Guests says a long job was started beside a guest (docs/explanation/guests.md): its
 	// follow-up signs in as that run did, with the channel's own
 	// connection only (runs.RunScope.Guests).
 	Guests bool
@@ -117,7 +117,7 @@ type AssistantTask struct {
 	// ConfirmedBy is the person who confirmed in a card the call of an
 	// assistant that set it, zero when none was asked or a rule let it
 	// through: only a confirmed or a person-set instruction counts as the
-	// person's own words to the run it wakes (ADR 0031).
+	// person's own words to the run it wakes (docs/explanation/trust-rules.md).
 	ConfirmedBy uuid.UUID
 	// Withheld says the listing left out what another person's item does
 	// and where (AssistantTasks).

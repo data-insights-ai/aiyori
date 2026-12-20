@@ -258,7 +258,7 @@ func readerOf(ctx context.Context) uuid.UUID {
 
 // toAnswer is an answer's state for the API as reader sees it; nil for an
 // ordinary message. A call an always-allow rule let run shows its rule and
-// where it went to the person it is for alone (ADR 0031): to the others in
+// where it went to the person it is for alone (docs/explanation/trust-rules.md): to the others in
 // the channel the step says only that a rule allowed it.
 func toAnswer(a chat.Answer, reader uuid.UUID) *api.Answer {
 	if a.State == "" {

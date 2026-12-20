@@ -5,7 +5,7 @@ status: open
 depends: []
 ---
 
-`docs/explanation/documents-and-polls.md` and ADR 0038. Planned for
+`docs/explanation/documents-and-polls.md` and docs/explanation/documents-and-polls.md. Planned for
 0.6.0.
 
 Done when:

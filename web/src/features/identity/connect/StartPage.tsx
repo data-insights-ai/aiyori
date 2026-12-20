@@ -22,7 +22,7 @@ import { useStartOAuthRequest } from './queries';
 
 type Refused = NonNullable<components['schemas']['OAuthStarted']['refused']>;
 
-/** /connect?…: the authorization endpoint (ADR 0035). The query goes to
+/** /connect?…: the authorization endpoint (docs/explanation/mcp-oauth.md). The query goes to
  * the server as it came, since the router's search parsing would change
  * values such as state. A request opens its consent page in place, so a
  * reload reads it again rather than starting another; an error the

@@ -386,7 +386,7 @@ type ForgetAskersParams struct {
 
 // Erased askers' invocations keep agent, conversation, trigger,
 // outcome and cost and name nobody; a held conversation, or a hold naming
-// the asker as custodian, keeps them (ADR 0023). The caller holds
+// the asker as custodian, keeps them (docs/explanation/legal-holds.md). The caller holds
 // chat.HoldsLock shared and read the holds in its transaction.
 func (q *Queries) ForgetAskers(ctx context.Context, arg ForgetAskersParams) error {
 	_, err := q.db.Exec(ctx, forgetAskers, arg.People, arg.Custodians, arg.HeldChannels)

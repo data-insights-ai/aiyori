@@ -71,7 +71,7 @@ needs an unlisted module; a needed module is built first.
   that only record the person after it. Export fields are declared in
   the fragment (`x-personal-data`) and tested against it.
 - **Assistant tools** come through `Provides.AssistantTools` and
-  `Module.MCPTools` (ADR 0029, `docs/explanation/assistants.md`).
+  `Module.MCPTools` ([Connectors](../explanation/connectors.md), `docs/explanation/assistants.md`).
 
 Other shared parts (round metrics, web realtime events, demo seed, alert
 rules) get a slot only when a first module needs one.

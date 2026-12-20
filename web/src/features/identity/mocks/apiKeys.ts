@@ -26,7 +26,7 @@ export function serviceAccounts(): User[] {
 }
 
 /** Whether id is a provisioning connection's service account, whose key
- * is the connection's (ADR 0020). */
+ * is the connection's (docs/explanation/provisioning.md). */
 const connections = (id: string) => state.accounts.some((a) => a.id === id && a.scimConnection);
 const connectionsKey = () =>
   problem(
@@ -211,7 +211,7 @@ export const serviceAccountHandlers = (signedIn: () => User) => [
   }),
 ];
 
-/** Lets an MCP client act as a service account of owner's own (ADR 0035):
+/** Lets an MCP client act as a service account of owner's own (docs/explanation/mcp-oauth.md):
  * the account named, or a new one, gets a grant listed with its keys. */
 export function connectTool(
   owner: string,

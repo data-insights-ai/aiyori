@@ -215,8 +215,7 @@ type readers struct {
 // nothing else. A connection of a key limited
 // to channels (reachOf) gets only the conversations among them and the
 // directory: every member reads that, and it names no channel, while the
-// user channel and the public list name other channels. A guest (ADR
-// 0019) gets its user channel and the conversations it is in: the public
+// user channel and the public list name other channels. A guest (docs/explanation/guests.md) gets its user channel and the conversations it is in: the public
 // list and the directory speak of the whole workspace, and chat reads it
 // no public conversation.
 func (r readers) subscribeRule(ctx context.Context, e kitcentrifuge.ChannelAuthEvent) error {

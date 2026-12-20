@@ -38,7 +38,7 @@ key has these consequences:
 |---|---|
 | `realtime_signing_key` | open realtime connections end; nothing else |
 | `storage_encryption_key` | every stored file is unreadable |
-| `integration_key` | every webhook's, slash command's and invited shared channel's signing secret changes: rotate each integration's secret, hand it to its receiver and connect those shared channels again. The legal hold export key changes too (ADR 0023): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
+| `integration_key` | every webhook's, slash command's and invited shared channel's signing secret changes: rotate each integration's secret, hand it to its receiver and connect those shared channels again. The legal hold export key changes too (docs/explanation/legal-holds.md): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
 | `secrets_kek`, the AI keys' pair (`ai_keys_private_key`, `ai_keys_public_key`) | rotate them as "Key-encryption keys" describes. A key replaced without it leaves what it sealed unreadable: sign-on client secrets, the GIF key, meeting apps' and connected shared channels' secrets, built-in connectors' and meeting feeds' tokens (`secrets_kek`); AI keys and remote connectors' tokens (the pair). Admins and owners enter them again |
 | the audit log's keys | see "Audit log" |
 
@@ -276,7 +276,7 @@ Only the latest release gets fixes, security fixes included; a fix ships
 as its next patch. Upgrade through every minor: from 0.2.x deploy the
 latest 0.3.x, then 0.4.x; patches within a minor may be skipped. A
 release is built and tested to upgrade from the minor before it, which
-is also as far as a rollback goes (ADR 0033, "Support").
+is also as far as a rollback goes (docs/explanation/api-compatibility.md, "Support").
 
 A release starts with its section of `CHANGELOG.md`.
 `make changelog VERSION=vX.Y.Z` writes it from the commits and the API
@@ -570,7 +570,7 @@ runs, which after a failed release are that release's. A failed
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
 
-A release before 0.5 knows no anonymous poll (ADR 0038): it shows one
+A release before 0.5 knows no anonymous poll (docs/explanation/documents-and-polls.md): it shows one
 as a form, which stores each vote as an answer with its voter. So when
 the `deploy/` going back names no `close-anonymous-polls`, the rollback
 first stops the api and the work role, so nobody makes or votes on a
@@ -1218,7 +1218,7 @@ host leaves it empty.
 
 ## Scripts of skills
 
-Skills' scripts run in OpenSandbox sandboxes with gVisor (ADR 0010):
+Skills' scripts run in OpenSandbox sandboxes with gVisor (docs/explanation/agent-tools.md):
 
 | Server | Runs | Its sandboxes reach |
 |---|---|---|
@@ -1228,7 +1228,7 @@ Skills' scripts run in OpenSandbox sandboxes with gVisor (ADR 0010):
 Each server runs one sandbox at a time on a network of its own. A skill
 whose kind has no server is not offered to the model.
 
-Assistants' commands (`run`, ADR 0030) use the same servers: offline
+Assistants' commands (`run`, docs/explanation/agent-tools.md#the-workspace) use the same servers: offline
 ones always, internet ones only for an assistant with the web switch on.
 Without an offline server, no assistant is offered `run`; the file tools
 work without one. A command copies its workspace into the sandbox and
@@ -1306,7 +1306,7 @@ database stores ([Security, Secrets](../docs/explanation/security.md#secrets)):
   with which it seals the AI provider keys and the remote connectors'
   tokens and opens none of them; the work role holds
   `ai_keys_private_key`, which opens them for the calls they pay
-  (ADR 0005). A compromised api reads no AI key.
+  (docs/explanation/assistants.md#who-pays). A compromised api reads no AI key.
 
 Each sealed value names the key that wrapped it by a hash of the key
 (of the public key for the pair). `secrets_keks_older` holds the keys
@@ -2012,11 +2012,11 @@ allows only listed hosts needs these:
 |---|---|---|
 | Model providers | work | `anthropic`: `https://api.anthropic.com:443`; another provider: the base URL of its rho-llm preset |
 | Integrations | api | the hosts owners typed in, https on 443 or the URL's port; an admin's listed internal hosts |
-| Single sign-on (ADR 0015) | api | each provider's issuer and the endpoints its discovery names (token, keys); for Google also its userinfo endpoint `openidconnect.googleapis.com`, https |
+| Single sign-on (docs/explanation/sign-on.md) | api | each provider's issuer and the endpoints its discovery names (token, keys); for Google also its userinfo endpoint `openidconnect.googleapis.com`, https |
 | Google profile pictures | api | `lh3.googleusercontent.com` and its siblings `lh<n>.googleusercontent.com`, https |
-| Connectors (ADR 0010) | api, work | the catalog's MCP servers and A2A agents and their authorization servers, https, public addresses |
-| Link previews, shared channels (ADR 0017) | api | linked pages; each partner instance, https, public addresses |
-| Assistants' web pages (ADR 0030) | work | the pages `web_fetch` reads, https, public addresses; `AI_WEB_SEARCH_URL`, which may be private, as its one listed host, without redirects |
+| Connectors (docs/explanation/agent-tools.md) | api, work | the catalog's MCP servers and A2A agents and their authorization servers, https, public addresses |
+| Link previews, shared channels (docs/explanation/shared-channels.md) | api | linked pages; each partner instance, https, public addresses |
+| Assistants' web pages (docs/explanation/agent-tools.md#the-workspace) | work | the pages `web_fetch` reads, https, public addresses; `AI_WEB_SEARCH_URL`, which may be private, as its one listed host, without redirects |
 | GIF search | api | `api.giphy.com` and `media.giphy.com` on 443, once an admin enabled it |
 | Web push | api | the browsers' push services on 443 |
 | Mail | api | `SMTP_HOST` on `SMTP_PORT` |
@@ -2411,7 +2411,7 @@ that version. A rollback does not verify again: those images were
 verified when they were installed. Going back to a release before 0.5,
 it first scales the api and the work role to zero, then runs the
 recorded Job `close-anonymous-polls` of the release it replaces, for at
-most 10 minutes, which closes every open anonymous poll (ADR 0038), as
+most 10 minutes, which closes every open anonymous poll (docs/explanation/documents-and-polls.md), as
 the way back of a failed deploy does when the release before knows
 none; the release going back scales them up again. A closing that
 fails is reported and never stops either. Its `migrate`

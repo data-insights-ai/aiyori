@@ -110,7 +110,7 @@ export function useRevokeAccountKey(userId: string) {
   });
 }
 
-/** Ends a connected tool's standing reading for its owner (ADR 0035);
+/** Ends a connected tool's standing reading for its owner (docs/explanation/mcp-oauth.md);
  * the grant stays. */
 export function useEndOwnerAccess() {
   const queryClient = useQueryClient();

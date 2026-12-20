@@ -278,7 +278,7 @@ func TestAScriptThatWaitsTooLongTimesOut(t *testing.T) {
 }
 
 // Each server runs one sandbox at a time, so no two sandboxes ever share
-// a network (ADR 0010): a run waits for a free server of its network
+// a network (docs/explanation/agent-tools.md): a run waits for a free server of its network
 // without holding up a run of another network.
 func TestAdmissionGivesEachRunAServerOfItsOwn(t *testing.T) {
 	load := func(network string, running bool) sandbox.SandboxLoad {

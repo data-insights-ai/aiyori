@@ -278,7 +278,7 @@ func testRealtime(t *testing.T) *Server {
 	return rt
 }
 
-// A grant's access token is only for /api/v1/mcp (ADR 0035, RFC 8707),
+// A grant's access token is only for /api/v1/mcp (docs/explanation/mcp-oauth.md, RFC 8707),
 // also when the tool calls getRealtimeToken through call_api.
 func TestAConnectedToolGetsNoRealtimeToken(t *testing.T) {
 	t.Parallel()
