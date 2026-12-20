@@ -23,7 +23,7 @@ const (
 	SubjectWorkflow = "workflow"
 	// PauseFailures is why a workflow paused after the policy's failed
 	// runs in a row; the others are the error codes ownerLost, placeLost,
-	// accountLost, assistantLost, assistantLimit and stepNotAllowed.
+	// accountLost, agentLost, agentLimit and stepNotAllowed.
 	PauseFailures = "failures"
 )
 
@@ -43,10 +43,10 @@ var pausedLines = map[string]notify.Line{
 	ErrorAccountLost: {"en": "A workflow paused in {place}: an admin disabled its account",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Admin hat sein Konto deaktiviert",
 		"es": "Un flujo de trabajo se pausó en {place}: un administrador desactivó su cuenta"},
-	ErrorAssistantLost: {"en": "A workflow paused in {place}: its assistant may not answer where a step asks it",
+	ErrorAgentLost: {"en": "A workflow paused in {place}: its assistant may not answer where a step asks it",
 		"de": "Ein Workflow wurde in {place} pausiert: Sein Assistent darf dort, wo ein Schritt ihn fragt, nicht antworten",
 		"es": "Un flujo de trabajo se pausó en {place}: su asistente no puede responder donde un paso lo consulta"},
-	ErrorAssistantLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its assistant",
+	ErrorAgentLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its assistant",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Limit oder die Abrechnung hat seinen Assistenten gestoppt",
 		"es": "Un flujo de trabajo se pausó en {place}: un límite o la facturación detuvo a su asistente"},
 	ErrorNotAllowed: {"en": "A workflow paused in {place}: the workspace's policy no longer allows one of its steps",

@@ -5138,8 +5138,8 @@
       "versionGone": "Its version no longer exists.",
       "ownerChanged": "Someone else took it over.",
       "accountLost": "Its account is gone.",
-      "assistantLost": "Its assistant is gone.",
-      "assistantLimit": "Its assistant reached a limit.",
+      "agentLost": "Its agent is gone.",
+      "agentLimit": "Its agent reached a limit.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed."
     },

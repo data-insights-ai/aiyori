@@ -89,7 +89,7 @@ func TestAnAnswerNothingWaitsForIsCanceled(t *testing.T) {
 		"the assistant may no longer answer there": {func(w *world, _ workflows.Workflow, _, reply uuid.UUID) {
 			w.chat.modes[w.second] = chat.AssistantOff
 			w.wakeStep(reply)
-		}, workflows.RunFailed, workflows.ErrorAssistantLost},
+		}, workflows.RunFailed, workflows.ErrorAgentLost},
 		"a person canceled the run": {func(w *world, _ workflows.Workflow, run, _ uuid.UUID) {
 			if _, err := w.runs.Cancel(w.as(w.owner), run); err != nil {
 				w.t.Fatal(err)

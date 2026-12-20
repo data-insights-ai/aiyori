@@ -174,8 +174,8 @@ example:
 | **Whom it acts for left or lost access.** | that person left the workspace or lost the channel |
 | **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
 | **Its account is gone.** | an admin disabled the workflow's account |
-| **Its assistant is gone.** | the assistant may no longer answer there |
-| **Its assistant reached a limit.** | a cap, the hour's runs or billing refused the answer |
+| **Its agent is gone.** | the agent may no longer answer there |
+| **Its agent reached a limit.** | a cap, the hour's runs or billing refused the answer |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
 
