@@ -46,7 +46,7 @@ func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 	}
 	for i, s := range v.Skills {
 		out.Skills[i] = api.CapabilitySkill{
-			Id: types.UUID(s.ID), Name: s.Name, Description: s.Description, Scope: api.SkillScope(s.Scope), Approved: s.Approved,
+			Id: types.UUID(s.ID), Name: s.Name, Description: s.Description, Scope: api.AgentScopeOf(s.Scope), Approved: s.Approved,
 			Active: s.Reason == capabilities.Active, Reason: api.CapabilityReason(s.Reason),
 		}
 	}
@@ -62,7 +62,7 @@ func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 	}
 	for i, h := range v.Hooks {
 		out.Rules[i] = api.CapabilityRule{
-			Scope: api.CapabilityRuleScope(h.Scope), Action: api.CapabilityRuleAction(h.Action),
+			Scope: api.AgentScopeOf(h.Scope), Action: api.CapabilityRuleAction(h.Action),
 			Tools: append([]string{}, h.Tools...), Active: h.Reason == capabilities.Active, Reason: api.CapabilityReason(h.Reason),
 		}
 		if h.Full {

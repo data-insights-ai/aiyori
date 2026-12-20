@@ -8822,6 +8822,31 @@ components:
             as the workspace and the channel allow; on by default. Off, their
             new links get none; previews there are stay. It hides no preview:
             that is linkPreviews.
+    AgentScope:
+      type: string
+      enum: [organization, channel, person, agent]
+      description: >-
+        Where the rules for agents hold (instructions, rules, skills,
+        connectors), each with `ownerId` but the organization's.
+        organization, for admins; channel, one channel's for its owners
+        and admins, not in direct or end-to-end encrypted conversations,
+        or every channel's for admins; person, the caller's own, which hold
+        in their direct conversations with agents, or a person's or
+        everyone's for admins where an operation says so; agent, one
+        agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
       enum: [person, service, assistant]

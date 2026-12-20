@@ -123,3 +123,23 @@ func (s *Store) Log(ctx context.Context, f invocations.LogFilter, after uuid.UUI
 	})
 	return all(rows, invocation), err
 }
+
+// Busiest implements invocations.Store.
+func (s *Store) Busiest(ctx context.Context, uncapped []string, since time.Time, n int) (askers, channels []invocations.CapUsed, err error) {
+	max := safecast.IntToInt32(n)
+	a, err := s.q(ctx).BusiestAskers(ctx, gen.BusiestAskersParams{Since: since, Uncapped: uncapped, Max: max})
+	if err != nil {
+		return nil, nil, err
+	}
+	c, err := s.q(ctx).BusiestChannels(ctx, gen.BusiestChannelsParams{Since: since, Uncapped: uncapped, Max: max})
+	if err != nil {
+		return nil, nil, err
+	}
+	askers = all(a, func(r gen.BusiestAskersRow) invocations.CapUsed {
+		return invocations.CapUsed{ID: r.ID, Used: int(r.Used)}
+	})
+	channels = all(c, func(r gen.BusiestChannelsRow) invocations.CapUsed {
+		return invocations.CapUsed{ID: r.ID, Used: int(r.Used)}
+	})
+	return askers, channels, nil
+}

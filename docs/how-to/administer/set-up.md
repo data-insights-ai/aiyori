@@ -20,8 +20,8 @@ Work through this list once, in this order, before you invite everyone.
    sign-on](sign-on.md)).
 4. **Retention.** Under **Administration → Retention**, decide how long
    messages are kept ([Data](data.md#retention)).
-5. **AI keys and costs.** Under **Administration → AI → Keys and usage**,
-   choose who pays, add the organization's AI key and set limits
+5. **AI providers and costs.** Under **Administration → AI → AI providers
+   and usage**, choose who pays, add the organization's AI provider and set limits
    ([AI](ai.md)).
 6. **Assistants.** Under **Administration → Agents**, create the
    assistants everyone may use ([AI](ai.md#create-assistants-for-everyone)).

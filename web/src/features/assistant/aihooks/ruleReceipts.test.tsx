@@ -5,7 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { askInThread, renderPage } from '../../chat/testing';
 import { mockMail, mockTrusted, setMockAnswerPace } from '../mocks/answers';
 import { mockReleaseHelper } from '../mocks/assistants';
-import { MyAiHooksPage } from './HooksPage';
+import { MyAgentRulesPage } from '../agentrules';
 import { RuleReceipts } from './RuleReceipts';
 
 const helper = () => mockReleaseHelper()?.id ?? '';
@@ -35,7 +35,7 @@ test("a yes for always keeps the rule in the person's rules", async () => {
   );
   await userEvent.click(within(asking).getByRole('button', { name: 'Confirm' }));
   await thread.findByText(/I will react/);
-  renderPage(MyAiHooksPage);
+  renderPage(MyAgentRulesPage);
   expect(await screen.findByText('For named recipients and sites')).toBeInTheDocument();
   expect(screen.getByText('mail:ann@example.com, mail:eve@partner.example')).toBeInTheDocument();
 });

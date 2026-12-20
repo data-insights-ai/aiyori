@@ -44,6 +44,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("held deleted workflows never stop the purge of those behind", func(t *testing.T) { purgedBehindHeld(t, open(t)) })
 	t.Run("a legal hold keeps the runs of an erased person's own workflow", func(t *testing.T) { erasedUnderHold(t, open(t)) })
 	t.Run("a person's own workflow's trigger is armed everywhere", func(t *testing.T) { personArmed(t, open(t)) })
+	t.Run("a person's own runs are not among the busiest", func(t *testing.T) { personNotBusiest(t, open(t)) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.

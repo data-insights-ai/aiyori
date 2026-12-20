@@ -296,7 +296,7 @@ func (s *Service) record(ctx context.Context, action audit.Action, k Key) {
 			details[name] = limit.Text()
 		}
 	}
-	s.note(ctx, action, "ai-keys/"+k.ID.String(), details)
+	s.note(ctx, action, "ai-providers/"+k.ID.String(), details)
 }
 
 func (s *Service) note(ctx context.Context, action audit.Action, target string, details map[string]string) {

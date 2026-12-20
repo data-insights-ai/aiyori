@@ -116,7 +116,6 @@ export function AssistantRecord({
       assistant={assistant}
       models={catalog.data?.items ?? []}
       manage={admin || (owner !== undefined && owner === me)}
-      admin={admin}
       onClose={onClose}
       {...(admin && owner ? { owner: name(owner) } : {})}
     />

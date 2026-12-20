@@ -166,29 +166,29 @@ func TestAnAssistantIsCreatedChangedAndDisabledThroughTheAPI(t *testing.T) {
 func TestAKeyNeverLeavesTheAPI(t *testing.T) {
 	h := newServer(t)
 	const secret = "placeholder-for-a-key-abcd"
-	rec := do(t, h, http.MethodPost, "/ai-keys", api.AiKeyRequest{
-		Scope: api.AiKeyScopeOrganization, Provider: "anthropic", Key: new(secret), MonthlyLimitUsd: new(25.5), PersonLimitUsd: new(5.0),
+	rec := do(t, h, http.MethodPost, "/ai-providers", api.AiProviderRequest{
+		Scope: api.AiProviderScopeOrganization, Provider: "anthropic", Key: new(secret), MonthlyLimitUsd: new(25.5), PersonLimitUsd: new(5.0),
 	})
-	created := decode[api.AiKey](t, rec, http.StatusCreated)
+	created := decode[api.AiProvider](t, rec, http.StatusCreated)
 	if created.Last4 != "abcd" || *created.MonthlyLimitUsd != 25.5 || *created.PersonLimitUsd != 5 || created.OwnerId != nil {
 		t.Errorf("created %+v", created)
 	}
-	path := "/ai-keys/" + created.Id.String()
-	replaced := decode[api.AiKey](t, do(t, h, http.MethodPut, path+"/secret", api.AiKeySecret{Key: new(secret + "wxyz")}), http.StatusOK)
-	limited := decode[api.AiKey](t, do(t, h, http.MethodPut, path+"/limits", api.AiKeyLimits{MonthlyLimitUsd: new(10.0)}), http.StatusOK)
+	path := "/ai-providers/" + created.Id.String()
+	replaced := decode[api.AiProvider](t, do(t, h, http.MethodPut, path+"/secret", api.AiProviderSecret{Key: new(secret + "wxyz")}), http.StatusOK)
+	limited := decode[api.AiProvider](t, do(t, h, http.MethodPut, path+"/limits", api.AiProviderLimits{MonthlyLimitUsd: new(10.0)}), http.StatusOK)
 	if replaced.Last4 != "wxyz" || limited.PersonLimitUsd != nil || *limited.MonthlyLimitUsd != 10 {
 		t.Errorf("replaced %+v, limited %+v", replaced, limited)
 	}
-	list := do(t, h, http.MethodGet, "/ai-keys?scope=organization", nil)
+	list := do(t, h, http.MethodGet, "/ai-providers?scope=organization", nil)
 	for _, body := range []string{rec.Body.String(), list.Body.String()} {
 		if strings.Contains(body, secret[:12]) {
 			t.Errorf("a response holds the key: %s", body)
 		}
 	}
-	if got := decode[api.AiKeyList](t, list, http.StatusOK); len(got.Items) != 1 {
+	if got := decode[api.AiProviderList](t, list, http.StatusOK); len(got.Items) != 1 {
 		t.Errorf("list %+v", got)
 	}
-	rec = do(t, h, http.MethodPost, "/ai-keys", api.AiKeyRequest{Scope: api.AiKeyScopeOrganization, Provider: "anthropic", Key: new(secret)})
+	rec = do(t, h, http.MethodPost, "/ai-providers", api.AiProviderRequest{Scope: api.AiProviderScopeOrganization, Provider: "anthropic", Key: new(secret)})
 	if rec.Code != http.StatusConflict {
 		t.Errorf("a second anthropic key: %d", rec.Code)
 	}

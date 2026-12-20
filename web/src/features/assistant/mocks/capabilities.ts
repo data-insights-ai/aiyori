@@ -36,7 +36,7 @@ function connector(
   const bound = connectors.some(
     (c) =>
       c.serverId === s.id &&
-      (c.scope === 'organization' || c.ownerId === (channelId ?? ada) || c.scope === 'assistant'),
+      (c.scope === 'organization' || c.ownerId === (channelId ?? ada) || c.scope === 'agent'),
   );
   const reason: Reason = (() => {
     if (s.kind === 'builtin' && !s.enabled) return 'disabled';

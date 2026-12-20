@@ -369,3 +369,17 @@ SELECT id FROM workflows.workflows WHERE deleted_at IS NOT NULL AND id > sqlc.ar
 DELETE FROM workflows.workflows w
 WHERE w.id = ANY(sqlc.arg(ids)::uuid[]) AND w.deleted_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = w.id);
+-- name: BusiestWorkflows :many
+-- The workflows with the most runs started since a time in one channel,
+-- as CountRunsSince counts them, with their open runs as CountOpenRuns
+-- counts them. A person's own workflow's runs, which have no
+-- channel and no admin sees, are not among them.
+SELECT r.workflow_id, w.name, r.channel_id,
+    count(*) FILTER (WHERE r.created_at > sqlc.arg(since) AND r.state <> 'skipped')::integer AS last_hour,
+    count(*) FILTER (WHERE r.state IN ('running', 'waiting'))::integer AS open
+FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
+WHERE r.person_id IS NULL
+    AND ((r.created_at > sqlc.arg(since) AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting')))
+GROUP BY r.workflow_id, w.name, r.channel_id
+ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
+LIMIT sqlc.arg(max);

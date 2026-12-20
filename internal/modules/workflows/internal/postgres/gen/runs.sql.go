@@ -107,6 +107,61 @@ func (q *Queries) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uui
 	return items, nil
 }
 
+const busiestWorkflows = `-- name: BusiestWorkflows :many
+SELECT r.workflow_id, w.name, r.channel_id,
+    count(*) FILTER (WHERE r.created_at > $1 AND r.state <> 'skipped')::integer AS last_hour,
+    count(*) FILTER (WHERE r.state IN ('running', 'waiting'))::integer AS open
+FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
+WHERE r.person_id IS NULL
+    AND ((r.created_at > $1 AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting')))
+GROUP BY r.workflow_id, w.name, r.channel_id
+ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
+LIMIT $2
+`
+
+type BusiestWorkflowsParams struct {
+	Since time.Time
+	Max   int32
+}
+
+type BusiestWorkflowsRow struct {
+	WorkflowID uuid.UUID
+	Name       string
+	ChannelID  uuid.UUID
+	LastHour   int32
+	Open       int32
+}
+
+// The workflows with the most runs started since a time in one channel,
+// as CountRunsSince counts them, with their open runs as CountOpenRuns
+// counts them. A person's own workflow's runs, which have no
+// channel and no admin sees, are not among them.
+func (q *Queries) BusiestWorkflows(ctx context.Context, arg BusiestWorkflowsParams) ([]BusiestWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, busiestWorkflows, arg.Since, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BusiestWorkflowsRow{}
+	for rows.Next() {
+		var i BusiestWorkflowsRow
+		if err := rows.Scan(
+			&i.WorkflowID,
+			&i.Name,
+			&i.ChannelID,
+			&i.LastHour,
+			&i.Open,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenRuns = `-- name: CountOpenRuns :one
 SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND channel_id = $2 AND state IN ('running', 'waiting')
 `

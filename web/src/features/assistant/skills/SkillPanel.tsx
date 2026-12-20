@@ -1,39 +1,30 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { RecordDetail, RecordStatus, Select, Stack } from '@data-insights-ai/ui';
-import { type ReactNode, useId, useState } from 'react';
+import { RecordDetail, RecordStatus, Stack } from '@data-insights-ai/ui';
+
 import { useTranslation } from 'react-i18next';
 
 import { FormDialog } from '../../../ui/page/dialogs';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { ErrorText } from '../../../ui/ErrorText';
-import type { OwnerChoice } from '..';
-import { type SkillScope, useCreateSkill, useSkills } from './skillQueries';
+import { type AgentScope, useCreateSkill, useSkills } from './skillQueries';
 import { SkillDialog, SkillState } from './SkillDialog';
 import { SkillFileFields, SkillRefusal, useSkillFiles } from './SkillUpload';
 
 /** The skills of one scope the caller manages: of ownerId, or of every
  * owner when it is absent (an admin's); "New skill" adds one for
- * ownerId, one of owners, or the caller (person) and the organization
- * without either. Each row opens the skill. */
+ * ownerId, or the caller (person) and the organization without it. Each row opens the skill. */
 export function SkillPanel({
   label,
   note,
   scope,
   ownerId,
-  picker,
-  owners = [],
-  ownerLabel = '',
   ownerName,
   upload = true,
 }: {
   label: string;
   note: string;
-  scope: SkillScope;
+  scope: AgentScope;
   ownerId?: string;
-  /** The channel or assistant picker, in the toolbar. */
-  picker?: ReactNode;
-  owners?: OwnerChoice[];
-  ownerLabel?: string;
   ownerName?: (id: string) => string;
   /** Whether it adds skills; an admin's list of people's does not. */
   upload?: boolean;
@@ -51,7 +42,6 @@ export function SkillPanel({
         note={note}
         newLabel={t('skills.add')}
         onNew={upload ? creating.start : undefined}
-        filters={<>{picker}</>}
         pending={list.isPending}
         empty={list.data?.length === 0 && { title: t('skills.none'), body: t('skills.noneBody') }}
       >
@@ -74,15 +64,7 @@ export function SkillPanel({
       </Collection>
       <ErrorText error={list.error} />
       {open && <SkillDialog skill={open} onClose={opened.close} owner={owner(open.ownerId)} />}
-      {creating.opened && (
-        <NewSkill
-          scope={scope}
-          ownerId={ownerId}
-          owners={owners}
-          ownerLabel={ownerLabel}
-          onClose={creating.close}
-        />
-      )}
+      {creating.opened && <NewSkill scope={scope} ownerId={ownerId} onClose={creating.close} />}
     </Stack>
   );
 }
@@ -90,23 +72,15 @@ export function SkillPanel({
 function NewSkill({
   scope,
   ownerId,
-  owners,
-  ownerLabel,
   onClose,
 }: {
-  scope: SkillScope;
+  scope: AgentScope;
   ownerId: string | undefined;
-  owners: OwnerChoice[];
-  ownerLabel: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   const create = useCreateSkill();
   const files = useSkillFiles();
-  // null until one is picked.
-  const [owner, setOwner] = useState<string | null>(null);
-  const target = ownerId ?? (owner || null) ?? owners[0]?.id;
   return (
     <FormDialog
       eyebrow={t('skills.eyebrow')}
@@ -119,57 +93,14 @@ function NewSkill({
       onSubmit={() => {
         void files.read()?.then((upload) => {
           create.mutate(
-            { ...upload, scope, ...(target && scope !== 'person' ? { ownerId: target } : {}) },
+            { ...upload, scope, ...(ownerId && scope !== 'person' ? { ownerId } : {}) },
             { onSuccess: onClose },
           );
         });
       }}
     >
-      {ownerId === undefined && (
-        <OwnerField
-          id={`${id}-owner`}
-          label={ownerLabel}
-          value={target ?? ''}
-          onChange={setOwner}
-          owners={owners}
-        />
-      )}
       <SkillFileFields files={files} />
       <SkillRefusal error={create.error} />
     </FormDialog>
-  );
-}
-
-/** The owner of a new skill, one of owners; nothing without any. */
-function OwnerField({
-  id,
-  label,
-  value,
-  onChange,
-  owners,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (id: string) => void;
-  owners: OwnerChoice[];
-}) {
-  if (owners.length === 0) return null;
-  return (
-    <Select
-      id={id}
-      label={label}
-      value={value}
-      onChange={(event) => {
-        onChange(event.target.value);
-      }}
-      required
-    >
-      {owners.map((o) => (
-        <option key={o.id} value={o.id}>
-          {o.name}
-        </option>
-      ))}
-    </Select>
   );
 }

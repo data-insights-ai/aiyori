@@ -289,3 +289,13 @@ func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end
 	})
 	return settled && err == nil, err
 }
+
+// BusiestWorkflows implements workflows.RunStore.
+func (s *Store) BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]workflows.RunUse, error) {
+	rows, err := s.q(ctx).BusiestWorkflows(ctx, gen.BusiestWorkflowsParams{Since: since, Max: safecast.IntToInt32(n)})
+	out := make([]workflows.RunUse, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.RunUse{WorkflowID: r.WorkflowID, Name: r.Name, ChannelID: r.ChannelID, LastHour: int(r.LastHour), Open: int(r.Open)}
+	}
+	return out, err
+}

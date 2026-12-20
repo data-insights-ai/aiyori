@@ -86,3 +86,10 @@ SELECT provider, model FROM assistant.search_settings;
 -- name: SetSearchModel :exec
 INSERT INTO assistant.search_settings (provider, model, updated_by, updated_at) VALUES ($1, $2, $3, $4)
 ON CONFLICT (id) DO UPDATE SET provider = excluded.provider, model = excluded.model, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+
+-- name: BusiestRequesters :many
+-- The people who started the most runs since a time, as RunsSince counts
+-- them for AI_RUNS_PER_PERSON_PER_HOUR.
+SELECT requested_by AS id, count(*)::integer AS used FROM assistant.runs
+WHERE started_at >= sqlc.arg(since) AND trigger NOT IN ('evaluation', 'embed', 'search')
+GROUP BY requested_by ORDER BY used DESC, requested_by LIMIT sqlc.arg(max);

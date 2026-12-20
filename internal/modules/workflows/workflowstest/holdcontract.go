@@ -165,3 +165,15 @@ func personArmed(t *testing.T, s workflows.Store) {
 		t.Errorf("armed: %+v %v", armed, err)
 	}
 }
+
+// personNotBusiest: a person's own workflow's runs, which have no
+// channel and no admin sees, are not among the busiest workflows.
+func personNotBusiest(t *testing.T, s workflows.Store) {
+	ann := uuid.NewV7()
+	own := ownWorkflow(t, s, ann, uuid.NewV7(), "Busy")
+	endedRunOf(t, s, own, "member:1", runAt, map[string]string{"trigger.text": "x"}, func(r *workflows.Run) { r.PersonID = ann })
+	busiest, err := s.BusiestWorkflows(t.Context(), runAt.Add(-time.Hour), 1000)
+	if err != nil || slices.ContainsFunc(busiest, func(u workflows.RunUse) bool { return u.WorkflowID == own.ID }) {
+		t.Errorf("busiest: %+v %v", busiest, err)
+	}
+}

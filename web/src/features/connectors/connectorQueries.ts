@@ -12,7 +12,7 @@ export type ConnectorServerRequest = components['schemas']['ConnectorServerReque
 export type Connector = components['schemas']['Connector'];
 export type ConnectorConnection = components['schemas']['ConnectorConnection'];
 export type ConnectionSide = components['schemas']['ConnectionSide'];
-export type ConnectorScope = components['schemas']['ConnectorScope'];
+export type AgentScope = components['schemas']['AgentScope'];
 export type ConnectorSignInRequest = components['schemas']['ConnectorSignInRequest'];
 type ServerChange = components['schemas']['ConnectorServerChange'];
 type ConnectorProblemReason = components['schemas']['ConnectorProblemReason'];
@@ -25,7 +25,7 @@ export const connectorKeys = {
   all: ['connectors'] as const,
   servers: ['connectors', 'servers'] as const,
   lists: ['connectors', 'list'] as const,
-  list: (scope: ConnectorScope, ownerId?: string) =>
+  list: (scope: AgentScope, ownerId?: string) =>
     ['connectors', 'list', scope, ownerId ?? ''] as const,
   connections: ['connectors', 'connections'] as const,
   apps: ['connectors', 'apps'] as const,
@@ -124,14 +124,14 @@ export function useDeleteConnectorServer(id: string) {
 
 /** The connectors of a scope the caller manages: of ownerId, or of every
  * owner for an admin without it. */
-export function useConnectors(scope: ConnectorScope, ownerId?: string) {
+export function useConnectors(scope: AgentScope, ownerId?: string) {
   return useQuery({
     queryKey: connectorKeys.list(scope, ownerId),
     queryFn: () => connectorsOf(scope, ownerId),
   });
 }
 
-async function connectorsOf(scope: ConnectorScope, ownerId: string | undefined) {
+async function connectorsOf(scope: AgentScope, ownerId: string | undefined) {
   const query = ownerId ? { scope, ownerId } : { scope };
   const { data, error, response } = await api.GET('/connectors', { params: { query } });
   if (error) fail(error, response);
@@ -141,7 +141,7 @@ async function connectorsOf(scope: ConnectorScope, ownerId: string | undefined) 
 export function useCreateConnector() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (body: { serverId: string; scope: ConnectorScope; ownerId?: string }) => {
+    mutationFn: async (body: { serverId: string; scope: AgentScope; ownerId?: string }) => {
       const { data, error, response } = await api.POST('/connectors', { body });
       if (error) fail(error, response);
       return data;

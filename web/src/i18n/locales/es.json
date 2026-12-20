@@ -256,7 +256,7 @@
           "integrations": "Webhooks y comandos",
           "compliance": "Conservación y exportación de datos",
           "assistant": "Asistentes",
-          "billing": "Claves de IA y uso",
+          "billing": "Proveedores de IA y uso",
           "skill": "Habilidades",
           "assistant-confirmation": "Confirmar llamadas de asistentes",
           "connector": "Conectores",
@@ -835,16 +835,16 @@
         "noAccess": "{{name}} ya no puede leer ni escribir aquí.",
         "rateLimited": "{{name}} no responde: la persona que preguntó alcanzó el límite por hora de respuestas de asistentes. Vuelva a intentarlo más tarde.",
         "failed": "Algo ha salido mal; {{name}} no ha podido responder.",
-        "noOrganizationKey": "{{name}} no puede responder: la organización no tiene ninguna clave de IA del proveedor de su modelo. Un administrador puede añadirla en Claves de IA y uso.",
-        "noChannelKey": "{{name}} no puede responder: este canal no tiene ninguna clave de IA del proveedor de su modelo. Una persona propietaria del canal o un administrador puede añadirla en Claves de IA y uso.",
-        "noPersonalKey": "{{name}} no puede responder: usted no tiene ninguna clave de IA propia del proveedor de su modelo. Añádala en Configuración, Claves de IA y uso.",
-        "wrongProvider": "{{name}} no puede responder: las claves que pagan aquí son de otro proveedor que el de su modelo. Su propietario puede elegir un modelo de un proveedor con clave, o se puede añadir una clave de su proveedor.",
-        "organizationLimit": "{{name}} no responde: la clave de IA de la organización ha agotado su límite mensual.",
-        "channelLimit": "{{name}} no responde: la clave de IA de este canal ha agotado su límite mensual.",
-        "personalLimit": "{{name}} no responde: su propia clave de IA ha agotado su límite mensual.",
-        "personLimit": "{{name}} no responde: la persona que preguntó agotó su límite mensual en la clave de IA de la organización.",
+        "noOrganizationKey": "{{name}} no puede responder: la organización no tiene el proveedor de IA de su modelo. Un administrador puede añadirlo en Proveedores de IA y uso.",
+        "noChannelKey": "{{name}} no puede responder: este canal no tiene el proveedor de IA de su modelo. Una persona propietaria del canal o un administrador puede añadirlo en Proveedores de IA y uso.",
+        "noPersonalKey": "{{name}} no puede responder: usted no tiene el proveedor de IA de su modelo. Añádalo en Configuración, Proveedores de IA y uso.",
+        "wrongProvider": "{{name}} no puede responder: los proveedores de IA que pagan aquí son otros que el de su modelo. Su propietario puede elegir un modelo de uno de ellos, o se puede añadir el proveedor de su modelo.",
+        "organizationLimit": "{{name}} no responde: el proveedor de IA de la organización ha agotado su límite mensual.",
+        "channelLimit": "{{name}} no responde: el proveedor de IA de este canal ha agotado su límite mensual.",
+        "personalLimit": "{{name}} no responde: su propio proveedor de IA ha agotado su límite mensual.",
+        "personLimit": "{{name}} no responde: la persona que preguntó agotó su límite mensual en el proveedor de IA de la organización.",
         "unpriced": "{{name}} no responde: se aplica un límite de gasto y no se conoce el precio de su modelo, por lo que su coste no se puede contar. Su propietario puede elegir un modelo con precio conocido.",
-        "noKey": "{{name}} no puede responder: no hay ninguna clave de IA configurada. Un administrador tiene que añadir una.",
+        "noKey": "{{name}} no puede responder: no hay ningún proveedor de IA. Un administrador tiene que añadir uno.",
         "off": "Los asistentes están desactivados en este canal, así que no se envía nada a un proveedor de IA.",
         "notConfirmed": "{{name}} se ha detenido: la llamada a una herramienta que pidió confirmar no se confirmó a tiempo.",
         "canceled": "{{name}} se detuvo: el trabajo se canceló.",
@@ -1523,10 +1523,6 @@
     }
   },
   "assistants": {
-    "hosted": {
-      "title": "Se ejecuta en Aiyori",
-      "intro": "Solo un agente que se ejecuta en Aiyori tiene esto, cada cosa en su propia página. También el marcado de contenido ajeno, las confirmaciones y las respuestas retenidas valen solo aquí."
-    },
     "draftHelp": {
       "button": "Revisar con el asistente…",
       "menu": "Revisar el borrador",
@@ -1564,8 +1560,8 @@
         "revise": "Preguntar"
       }
     },
-    "noKey": "No hay ninguna clave de IA",
-    "noKeyBody": "Puede crear y configurar asistentes, pero solo responden cuando hay una clave del proveedor de su modelo: de la organización, de un canal o la suya propia, en Claves de IA y uso.",
+    "noKey": "No hay ningún proveedor de IA",
+    "noKeyBody": "Puede crear y configurar asistentes, pero solo responden cuando está el proveedor de IA de su modelo: de la organización, de un canal o el suyo propio, en Proveedores de IA y uso.",
     "create": "Nuevo asistente",
     "intro": "Un asistente es un miembro del espacio de trabajo con un modelo e instrucciones. Añádalo a canales como a una persona; sus mensajes se marcan como de un asistente.",
     "createAction": "Crear asistente",
@@ -2119,10 +2115,10 @@
         "updated": "Regla de facturación de IA cambiada"
       },
       "ai_key": {
-        "created": "Clave de IA añadida",
-        "replaced": "Clave de IA sustituida",
-        "limits_set": "Límites de una clave de IA cambiados",
-        "deleted": "Clave de IA eliminada"
+        "created": "Proveedor de IA añadido",
+        "replaced": "Clave de un proveedor de IA sustituida",
+        "limits_set": "Límites de un proveedor de IA cambiados",
+        "deleted": "Proveedor de IA quitado"
       },
       "ai_person_limit": {
         "set": "Límite personal de IA establecido",
@@ -3039,39 +3035,39 @@
         "mixed": "Pagan los canales, si no la organización; las personas pagan lo suyo"
       },
       "explain": {
-        "organization": "La clave de la organización paga cada respuesta: las menciones en los canales y las conversaciones propias de cada persona con un asistente.",
-        "channel_and_user": "La clave de un canal paga las menciones en ese canal; la clave propia de cada persona paga sus conversaciones directas con un asistente. No se recurre a la clave de la organización.",
-        "mixed": "La clave de un canal paga las menciones en ese canal, y la de la organización donde un canal no tiene ninguna; la clave propia de cada persona paga sus conversaciones directas con un asistente."
+        "organization": "Los proveedores de IA de la organización pagan cada respuesta: las menciones en los canales y las conversaciones propias de cada persona con un asistente.",
+        "channel_and_user": "Los proveedores de IA de un canal pagan las menciones en ese canal; los proveedores de IA propios de cada persona pagan sus conversaciones directas con un asistente. No se recurre a los de la organización.",
+        "mixed": "Los proveedores de IA de un canal pagan las menciones en ese canal, y los de la organización donde un canal no tiene ninguno; los proveedores de IA propios de cada persona pagan sus conversaciones directas con un asistente."
       },
       "edit": "Editar"
     },
     "keys": {
-      "mine": "Sus propias claves",
-      "mineIntro": "Sus claves pagan sus conversaciones directas con asistentes cuando la regla dice que las personas pagan lo suyo. Una clave por proveedor.",
-      "organization": "Claves de la organización",
-      "organizationIntro": "Las claves de la organización, una por proveedor. Una clave puede tener un límite mensual y un límite predeterminado por persona; abajo los administradores pueden dar a una persona un límite propio.",
-      "ofChannel": "Claves de {{channel}}",
-      "channelIntro": "Las claves de este canal pagan las menciones de asistentes en él cuando la regla deja pagar a los canales. Una clave por proveedor.",
-      "none": "Aún no hay claves",
+      "mine": "Sus propios proveedores de IA",
+      "mineIntro": "Sus proveedores de IA pagan sus conversaciones directas con asistentes cuando la regla dice que las personas pagan lo suyo. Cada proveedor una vez.",
+      "organization": "Proveedores de IA de la organización",
+      "organizationIntro": "Las cuentas de la organización en proveedores de IA, cada proveedor una vez con su clave. Una puede tener un límite mensual y un límite predeterminado por persona; en Límites los administradores pueden dar a una persona un límite propio.",
+      "ofChannel": "Proveedores de IA de {{channel}}",
+      "channelIntro": "Los proveedores de IA de este canal pagan las menciones de asistentes en él cuando la regla deja pagar a los canales. Cada proveedor una vez.",
+      "none": "Aún no hay proveedores de IA",
       "provider": "Proveedor",
       "secret": "Clave de API",
       "secretHint": "No se vuelve a mostrar: Aiyori la guarda cifrada y solo muestra sus cuatro últimos caracteres.",
       "newSecret": "Nueva clave de API",
       "replace": "Sustituir la clave",
-      "add": "Añadir clave",
+      "add": "Añadir proveedor de IA",
       "monthlyLimit": "Límite mensual en dólares estadounidenses",
       "limitHint": "Vacío para ningún límite. Los meses son meses naturales en UTC.",
       "personLimit": "Límite por persona en dólares estadounidenses",
-      "personLimitHint": "Lo que cada persona puede gastar en esta clave en un mes, salvo que un administrador le haya dado un límite propio. Vacío para ningún límite.",
+      "personLimitHint": "Lo que cada persona puede gastar en este proveedor de IA en un mes, salvo que un administrador le haya dado un límite propio. Vacío para ningún límite.",
       "saveLimits": "Guardar los límites",
-      "keyTitle": "Clave de {{provider}} que termina en {{last4}}",
+      "keyTitle": "{{provider}}, clave que termina en {{last4}}",
       "spent": "{{amount}} este mes",
       "noLimit": "sin límite",
-      "delete": "Eliminar la {{key}}",
+      "delete": "Quitar {{key}}",
       "invalid": "Compruebe el proveedor, la clave (de 8 a 1000 caracteres sin espacios) y los límites (de 0 a 1.000.000 de dólares estadounidenses).",
-      "conflict": "Ya hay una clave de este proveedor. Sustituya esa clave en su lugar.",
-      "noneBody": "Añada la clave de un proveedor de IA para que los asistentes puedan responder.",
-      "eyebrow": "Clave de IA",
+      "conflict": "Este proveedor de IA ya está añadido. Sustituya su clave en su lugar.",
+      "noneBody": "Añada un proveedor de IA para que los asistentes puedan responder.",
+      "eyebrow": "Proveedor de IA",
       "spentLabel": "Gastado este mes",
       "changeLimits": "Cambiar los límites",
       "limits": "Límites",
@@ -3080,7 +3076,7 @@
     },
     "persons": {
       "title": "Límites personales",
-      "intro": "El límite mensual propio de una persona en cada clave de la organización, en lugar del límite predeterminado por persona.",
+      "intro": "El límite mensual propio de una persona en cada proveedor de IA de la organización, en lugar del límite predeterminado por persona.",
       "person": "Persona",
       "limit": "Límite mensual en dólares estadounidenses",
       "set": "Establecer el límite",
@@ -3090,7 +3086,7 @@
       "noneBody": "Para todos rige el límite de la organización.",
       "eyebrow": "Límite personal",
       "new": "Fijar un límite",
-      "removeBody": "A esta persona se le vuelve a aplicar el límite de las claves de la organización."
+      "removeBody": "A esta persona se le vuelve a aplicar el límite de los proveedores de IA de la organización."
     },
     "usage": {
       "mine": "Su uso",
@@ -3390,12 +3386,12 @@
     },
     "export": {
       "title": "Sus datos",
-      "hint": "Un archivo JSON con su cuenta, su configuración, sesiones, llaves de acceso, claves de API, grupos y vínculos de inicio de sesión único (nunca una clave o un token en sí), su estado, sus canales con su rol, mensajes guardados y fijados, archivos subidos, los mensajes que escribió, sus reacciones, notificaciones, ejecuciones de asistentes, sus propias claves de IA, borradores, mensajes programados, recordatorios y las entradas de auditoría que le nombran.",
+      "hint": "Un archivo JSON con su cuenta, su configuración, sesiones, llaves de acceso, claves de API, grupos y vínculos de inicio de sesión único (nunca una clave o un token en sí), su estado, sus canales con su rol, mensajes guardados y fijados, archivos subidos, los mensajes que escribió, sus reacciones, notificaciones, ejecuciones de asistentes, los proveedores de IA que añadió, borradores, mensajes programados, recordatorios y las entradas de auditoría que le nombran.",
       "download": "Descargar sus datos"
     },
     "delete": {
       "title": "Eliminar su cuenta",
-      "hint": "Se eliminan su acceso, claves, claves de IA propias, invitaciones, webhooks, borradores, mensajes programados, recordatorios, perfil y configuración. Sus mensajes permanecen en sus canales como «Cuenta eliminada». Los asistentes que le pertenecen pasan a los administradores.",
+      "hint": "Se eliminan su acceso, claves, proveedores de IA propios, invitaciones, webhooks, borradores, mensajes programados, recordatorios, perfil y configuración. Sus mensajes permanecen en sus canales como «Cuenta eliminada». Los asistentes que le pertenecen pasan a los administradores.",
       "lastAdmin": "El espacio de trabajo necesita antes otro administrador.",
       "button": "Eliminar mi cuenta",
       "confirmTitle": "¿Eliminar su cuenta definitivamente?",
@@ -3405,7 +3401,7 @@
     "deleteUser": {
       "button": "Eliminar a {{name}}",
       "title": "¿Eliminar definitivamente la cuenta de {{name}}?",
-      "body": "Se eliminan su acceso, claves, claves de IA propias, invitaciones, webhooks, borradores, mensajes programados, recordatorios, perfil y configuración; sus mensajes permanecen como «Cuenta eliminada». No se puede deshacer.",
+      "body": "Se eliminan su acceso, claves, proveedores de IA propios, invitaciones, webhooks, borradores, mensajes programados, recordatorios, perfil y configuración; sus mensajes permanecen como «Cuenta eliminada». No se puede deshacer.",
       "confirm": "Eliminar cuenta",
       "short": "Eliminar"
     },
@@ -3445,16 +3441,12 @@
     "mineIntro": "Sus habilidades se aplican a sus comandos de barra y a sus conversaciones directas con asistentes, nunca en un canal.",
     "ofChannel": "Habilidades de {{channel}}",
     "channelIntro": "Las habilidades de un canal se aplican cuando se menciona a un asistente en ese canal, y en ningún otro lugar.",
-    "ownAssistant": "Su asistente",
     "ofAssistant": "Habilidades de {{assistant}}",
     "assistantIntro": "Las habilidades de un asistente se aplican a cada una de sus respuestas.",
     "organization": "Habilidades de la organización",
     "organizationIntro": "Las habilidades de la organización se aplican a cada respuesta de cada asistente.",
     "people": "Habilidades propias de las personas",
     "peopleIntro": "Las habilidades que las personas usan para sí mismas. Una habilidad con scripts espera la aprobación de un administrador.",
-    "assistants": "Habilidades de los asistentes",
-    "assistantsIntro": "Las habilidades de todos los asistentes. Cada una se aplica a cada respuesta de su asistente.",
-    "assistant": "Asistente",
     "none": "Todavía no hay habilidades",
     "add": "Añadir una habilidad",
     "addIntro": "Una habilidad es una carpeta en el formato Agent Skills con un archivo SKILL.md. Elija la carpeta o un archivo .zip o .skill de ella. Ningún asistente la usa antes de que se apruebe.",
@@ -3757,9 +3749,6 @@
     "mineIntro": "Valen cuando un asistente le responde en su conversación directa con él; lo que usted permite siempre vale dondequiera que pregunte. Las reglas de la organización se aplican primero y no se pueden levantar aquí.",
     "organization": "Reglas de la organización",
     "organizationIntro": "Se aplican primero en cada respuesta de cada asistente, antes de las reglas de un canal, una persona o un asistente, y ninguna otra regla anula una prohibición suya.",
-    "pick": {
-      "assistant": "Asistente"
-    },
     "of": {
       "channel": "Reglas de {{name}}",
       "assistant": "Reglas de {{name}}"
@@ -3976,9 +3965,7 @@
   "sections": {
     "ai": "IA",
     "agents": "Agentes",
-    "aiBilling": "Claves y uso",
-    "aiHooks": "Reglas",
-    "skills": "Habilidades",
+    "aiBilling": "Proveedores de IA y uso",
     "skillProposals": "Propuestas de habilidades",
     "templates": "Plantillas",
     "connectors": "Conectores",
@@ -4011,15 +3998,11 @@
       "label": "De quién",
       "mine": "Suyos",
       "organization": "Organización",
-      "assistants": "Asistentes",
-      "people": "De personas",
-      "no": {
-        "assistant": "No hay asistentes",
-        "assistantBody": "Los asistentes aparecen aquí en cuanto los haya."
-      }
+      "people": "De personas"
     },
     "pages": "Páginas de {{section}}",
-    "instructions": "Instrucciones"
+    "agentRules": "Reglas para agentes",
+    "limits": "Límites"
   },
   "ui": {
     "cancel": "Cancelar",
@@ -4055,6 +4038,10 @@
       "unreachableRead": "Aiyori no puede conectar con el servidor. Lo intentará de nuevo cuando se restablezca la conexión.",
       "unknown": "Algo ha fallado. Inténtelo de nuevo.",
       "requestId": "ID de la solicitud"
+    },
+    "use": {
+      "used": "Usado",
+      "ofLimit": "{{used}} de {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -5598,5 +5585,58 @@
       "full": "Ya tiene tantos flujos de trabajo propios como se permiten."
     },
     "ownWorkflow": "usted (su propio flujo de trabajo)"
+  },
+  "agentRules": {
+    "above": {
+      "title": "Lo que rige primero",
+      "organization": "Primero rigen las reglas propias de Aiyori. Las del espacio de trabajo siguen en cada ejecución de cada agente, luego las de un canal o de la persona que pregunta y luego las propias del agente.",
+      "channel": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo; las de este canal siguen para los agentes a los que se pregunta aquí.",
+      "person": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo; las suyas siguen en sus conversaciones directas con agentes.",
+      "agent": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo, luego las del canal en el que se le pregunta o de la persona que pregunta; las propias de este agente siguen.",
+      "link": "Abrir las reglas del espacio de trabajo para agentes"
+    },
+    "of": "Reglas para {{name}}"
+  },
+  "limits": {
+    "intro": "Todos los límites de lo que usan los agentes, cada uno con lo que los más activos usaron de él. El operador fija los límites por hora en la configuración; el dinero por persona se fija aquí y en cada proveedor de IA.",
+    "perHour": "{{count}} por hora",
+    "person": "Persona",
+    "conversation": "Conversación",
+    "otherConversation": "Una conversación en la que usted no está",
+    "noneThisHour": "Nada lo usó en la última hora.",
+    "invocations": {
+      "askers": "Personas con más invocaciones en la última hora",
+      "channels": "Conversaciones con más invocaciones en la última hora",
+      "title": "Invocaciones de agentes",
+      "noAskers": "Nadie ha preguntado a agentes en la última hora.",
+      "noChannels": "En la última hora no se ha preguntado a agentes en ninguna conversación."
+    },
+    "runs": {
+      "title": "Ejecuciones por persona",
+      "intro": "Cuántas ejecuciones de agentes en Aiyori inicia una persona en una hora: sus menciones, conversaciones directas, comandos y tareas, no comparaciones ni búsquedas en el espacio de trabajo (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Por persona",
+      "people": "Personas con más ejecuciones en la última hora"
+    },
+    "money": {
+      "title": "Dinero por persona",
+      "intro": "Lo que cada persona puede gastar al mes en los proveedores de IA de la organización: el límite por persona de cada proveedor, salvo que un administrador le haya dado abajo un límite propio. Los meses son meses naturales en UTC.",
+      "perPerson": "{{provider}}, por persona",
+      "caption": "Lo que las personas gastaron en {{month}} en todos los proveedores de IA",
+      "spent": "Gastado",
+      "own": "Límite propio",
+      "providersOwn": "el de los proveedores",
+      "none": "Nadie ha gastado nada este mes."
+    },
+    "workflows": {
+      "title": "Ejecuciones de flujos de trabajo",
+      "intro": "Cuántas ejecuciones inicia un flujo de trabajo en una hora y mantiene abiertas a la vez en cada canal, según la política del espacio de trabajo dentro de los topes del operador; los propietarios de un canal pueden fijar otros más bajos.",
+      "policy": "Cambiarlos en la política de flujos de trabajo",
+      "perHour": "Ejecuciones por flujo de trabajo",
+      "atOnce": "Abiertas a la vez",
+      "busiest": "Flujos de trabajo con más ejecuciones en la última hora",
+      "workflow": "Flujo de trabajo",
+      "lastHour": "Última hora",
+      "open": "Abiertas ahora"
+    }
   }
 }

@@ -1,5 +1,5 @@
 -- contract: v0.5.0 the unique (channel_id, name) of every workflow becomes the partial unique index workflows_channel_name of the rows without a person that are not deleted, which are all the rows v0.5.0-rc.1 reads and writes; it refuses a taken name by the error code alone (no ON CONFLICT names it), so it runs on this schema. After a rollback it lists a workflow deleted under a legal hold as a disabled one, until the hold ends and a later release purges it
--- 00019 added the checks of a person's workflows NOT VALID, so its lock
+-- 00020 added the checks of a person's workflows NOT VALID, so its lock
 -- was short; validating them reads the rows without stopping a writer.
 -- The unique names, per channel (the workspace's in channel zero) and
 -- per person, of the workflows not deleted, are built without blocking
