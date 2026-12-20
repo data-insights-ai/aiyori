@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ConnectionPanel, ConnectorPanel } from '../../connectors';
 import { HookPanel } from '../aihooks';
-import { KeyPanel } from '../billing';
+import { ProviderPanel } from '../billing';
 import { SkillPanel } from '../skills';
 
 /** A channel's AI settings in its details, for its owners and admins: its
@@ -40,7 +40,7 @@ export function ChannelAiSettings({ channelId, name }: { channelId: string; name
           ownerId={channelId}
         />
       </Stack>
-      <KeyPanel
+      <ProviderPanel
         label={t('billing.keys.ofChannel', { channel: name })}
         note={t('billing.keys.channelIntro')}
         scope="channel"

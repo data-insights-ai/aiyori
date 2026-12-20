@@ -58,7 +58,7 @@ function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
       return [
         event.ownerId ? assistantKeys.eventRules(event.ownerId) : ['assistant', 'event-rules'],
       ];
-    // Left: the channel's event rules and its AI key are no longer heard of.
+    // Left: the channel's event rules and its AI providers are no longer heard of.
     case 'channel.stale':
       return event.channelId
         ? [assistantKeys.eventRules(event.channelId), billingKeys.allKeys, modelsKey]

@@ -11,6 +11,16 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Breaking
+
+- AI keys are AI providers: `/ai-keys` is `/ai-providers`, its
+  operations and MCP tools are `listAiProviders`, `createAiProvider`,
+  `deleteAiProvider`, `replaceAiProviderSecret` and
+  `setAiProviderLimits`, the path parameter is `aiProviderId`, and a
+  person's export holds `aiProviders` in place of `aiKeys`. The web app
+  says "AI providers and usage" under `/settings/ai/providers` and
+  `/admin/ai/providers`.
+
 ### Changed
 
 - A chain of agents stops at 3 hops, for members and every other agent

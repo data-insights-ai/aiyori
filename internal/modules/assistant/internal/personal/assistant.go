@@ -212,7 +212,7 @@ func (m mine) write(w module.ExportWriter) {
 	w.Items("evaluationSets", module.All(m.assistants.Sets, evaluationSet))
 	w.Items("evaluations", module.All(m.assistants.Evaluations, evaluation))
 	w.Items("evaluationStarts", module.All(m.assistants.EvaluationStarts, evaluationStart))
-	w.Items("aiKeys", module.All(m.keys, aiKey))
+	w.Items("aiProviders", module.All(m.keys, aiKey))
 	w.Items("aiRules", module.All(m.rules, aiRule))
 	w.Items("aiEventRules", module.All(m.eventRules, aiEventRule))
 	w.Items("aiConfirmations", module.All(m.asked, aiConfirmation))

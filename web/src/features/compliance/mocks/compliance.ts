@@ -135,7 +135,7 @@ function exported(): Export {
     importedAccounts: [],
     deliveryChoice: [{ push: false, digestConfirmed: false }],
     pushSubscriptions: [],
-    aiKeys: [],
+    aiProviders: [],
     aiRules: [],
     aiEventRules: [],
     aiConfirmations: [],

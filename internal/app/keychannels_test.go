@@ -403,7 +403,7 @@ func queryOf(operationID string, ids map[string]string) string {
 		"UploadAttachment":         "?name=x.txt",
 		"ListAvailability":         "?userIds=" + ids["{userId}"],
 		"ListPresence":             "?userIds=" + ids["{userId}"],
-		"ListAiKeys":               "?scope=channel&channelId=" + ids["{channelId}"],
+		"ListAiProviders":          "?scope=channel&channelId=" + ids["{channelId}"],
 		"ListAssistantHooks":       "?scope=channel&ownerId=" + ids["{channelId}"],
 		"ListAssistantHookOwners":  "?scope=channel",
 		"ListAssistantEventRules":  "?channelId=" + ids["{channelId}"],

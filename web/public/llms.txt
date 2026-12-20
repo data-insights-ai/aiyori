@@ -375,20 +375,20 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 
 ## API: billing
 
-Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+Who pays the assistants, the AI providers of the organization, channels and people, their limits and the usage.
 
-- `createAiKey` (POST /api/v1/ai-keys, billing:write): Store a provider key for the organization, a channel or the caller.
-- `deleteAiKey` (DELETE /api/v1/ai-keys/{aiKeyId}, billing:write): Delete a provider key.
-- `deleteAiPersonLimit` (DELETE /api/v1/ai-person-limits/{userId}, billing:admin-write): Remove a person's own limit, so the organization keys' default holds again.
-- `getAiBilling` (GET /api/v1/ai-billing, billing:read): Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+- `createAiProvider` (POST /api/v1/ai-providers, billing:write): Add an AI provider for the organization, a channel or the caller.
+- `deleteAiPersonLimit` (DELETE /api/v1/ai-person-limits/{userId}, billing:admin-write): Remove a person's own limit, so the default of the organization's AI providers holds again.
+- `deleteAiProvider` (DELETE /api/v1/ai-providers/{aiProviderId}, billing:write): Remove an AI provider.
+- `getAiBilling` (GET /api/v1/ai-billing, billing:read): Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
 - `getAiSearch` (GET /api/v1/ai-search, billing:read): Get the embedding model of the workspace search.
 - `getAiUsage` (GET /api/v1/ai-usage, billing:read): Get what assistants' answers used and cost in a month, by person, channel or model.
-- `listAiKeys` (GET /api/v1/ai-keys, billing:read): List the provider keys of one scope the caller manages.
-- `listAiPersonLimits` (GET /api/v1/ai-person-limits, billing:admin-read): List the people with a monthly limit of their own on the organization's keys.
-- `replaceAiKeySecret` (PUT /api/v1/ai-keys/{aiKeyId}/secret, billing:write): Replace a key's secret after rotating it at the provider.
+- `listAiPersonLimits` (GET /api/v1/ai-person-limits, billing:admin-read): List the people with a monthly limit of their own on the organization's AI providers.
+- `listAiProviders` (GET /api/v1/ai-providers, billing:read): List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+- `replaceAiProviderSecret` (PUT /api/v1/ai-providers/{aiProviderId}/secret, billing:write): Replace an AI provider's key after rotating it at the provider.
 - `setAiBilling` (PUT /api/v1/ai-billing, billing:admin-write): Change the billing policy.
-- `setAiKeyLimits` (PUT /api/v1/ai-keys/{aiKeyId}/limits, billing:write): Replace a key's limits.
-- `setAiPersonLimit` (PUT /api/v1/ai-person-limits/{userId}, billing:admin-write): Give a person their own monthly limit on each organization key, in place of the keys' default.
+- `setAiPersonLimit` (PUT /api/v1/ai-person-limits/{userId}, billing:admin-write): Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
+- `setAiProviderLimits` (PUT /api/v1/ai-providers/{aiProviderId}/limits, billing:write): Replace an AI provider's limits.
 - `setAiSearch` (PUT /api/v1/ai-search, billing:admin-write): Set the embedding model of the workspace search, or turn it off.
 
 ## API: skill

@@ -103,21 +103,21 @@ func (e AiBillingPolicy) Valid() bool {
 	}
 }
 
-// Defines values for AiKeyScope.
+// Defines values for AiProviderScope.
 const (
-	AiKeyScopeChannel      AiKeyScope = "channel"
-	AiKeyScopeOrganization AiKeyScope = "organization"
-	AiKeyScopePerson       AiKeyScope = "person"
+	AiProviderScopeChannel      AiProviderScope = "channel"
+	AiProviderScopeOrganization AiProviderScope = "organization"
+	AiProviderScopePerson       AiProviderScope = "person"
 )
 
-// Valid indicates whether the value is a known member of the AiKeyScope enum.
-func (e AiKeyScope) Valid() bool {
+// Valid indicates whether the value is a known member of the AiProviderScope enum.
+func (e AiProviderScope) Valid() bool {
 	switch e {
-	case AiKeyScopeChannel:
+	case AiProviderScopeChannel:
 		return true
-	case AiKeyScopeOrganization:
+	case AiProviderScopeOrganization:
 		return true
-	case AiKeyScopePerson:
+	case AiProviderScopePerson:
 		return true
 	default:
 		return false
@@ -5689,74 +5689,12 @@ type AgentWorkspaceSettings struct {
 
 // AiBilling defines model for AiBilling.
 type AiBilling struct {
-	// Policy Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+	// Policy Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
 	Policy AiBillingPolicy `json:"policy"`
 }
 
-// AiBillingPolicy Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+// AiBillingPolicy Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
 type AiBillingPolicy string
-
-// AiKey defines model for AiKey.
-type AiKey struct {
-	CreatedAt time.Time          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// Last4 The key's last four characters, all that is ever shown of it.
-	Last4           string   `json:"last4"`
-	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
-
-	// OwnerId The channel or person; absent for the organization's.
-	OwnerId        *openapi_types.UUID `json:"ownerId,omitempty"`
-	PersonLimitUsd *float64            `json:"personLimitUsd,omitempty"`
-	Provider       string              `json:"provider"`
-
-	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-	Scope AiKeyScope `json:"scope"`
-
-	// SpentThisMonthUsd What the key paid this calendar month (UTC).
-	SpentThisMonthUsd float64   `json:"spentThisMonthUsd"`
-	UpdatedAt         time.Time `json:"updatedAt"`
-}
-
-// AiKeyLimits defines model for AiKeyLimits.
-type AiKeyLimits struct {
-	// MonthlyLimitUsd What the key pays at most in a calendar month (UTC); absent for no limit.
-	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
-
-	// PersonLimitUsd Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
-	PersonLimitUsd *float64 `json:"personLimitUsd,omitempty"`
-}
-
-// AiKeyList defines model for AiKeyList.
-type AiKeyList struct {
-	Items []AiKey `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AiKeyRequest defines model for AiKeyRequest.
-type AiKeyRequest struct {
-	// ChannelId The channel of a channel's key.
-	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
-	Key             *string             `json:"key,omitempty"`
-	MonthlyLimitUsd *float64            `json:"monthlyLimitUsd,omitempty"`
-	PersonLimitUsd  *float64            `json:"personLimitUsd,omitempty"`
-
-	// Provider A provider of listAssistantModels.
-	Provider string `json:"provider"`
-
-	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-	Scope AiKeyScope `json:"scope"`
-}
-
-// AiKeyScope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-type AiKeyScope string
-
-// AiKeySecret defines model for AiKeySecret.
-type AiKeySecret struct {
-	Key *string `json:"key,omitempty"`
-}
 
 // AiPersonLimit defines model for AiPersonLimit.
 type AiPersonLimit struct {
@@ -5776,6 +5714,68 @@ type AiPersonLimitList struct {
 // AiPersonLimitRequest defines model for AiPersonLimitRequest.
 type AiPersonLimitRequest struct {
 	MonthlyLimitUsd float64 `json:"monthlyLimitUsd"`
+}
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Last4 The key's last four characters, all that is ever shown of it.
+	Last4           string   `json:"last4"`
+	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
+
+	// OwnerId The channel or person; absent for the organization's.
+	OwnerId        *openapi_types.UUID `json:"ownerId,omitempty"`
+	PersonLimitUsd *float64            `json:"personLimitUsd,omitempty"`
+	Provider       string              `json:"provider"`
+
+	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+	Scope AiProviderScope `json:"scope"`
+
+	// SpentThisMonthUsd What the AI provider paid this calendar month (UTC).
+	SpentThisMonthUsd float64   `json:"spentThisMonthUsd"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+}
+
+// AiProviderLimits defines model for AiProviderLimits.
+type AiProviderLimits struct {
+	// MonthlyLimitUsd What the AI provider pays at most in a calendar month (UTC); absent for no limit.
+	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
+
+	// PersonLimitUsd Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+	PersonLimitUsd *float64 `json:"personLimitUsd,omitempty"`
+}
+
+// AiProviderList defines model for AiProviderList.
+type AiProviderList struct {
+	Items []AiProvider `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AiProviderRequest defines model for AiProviderRequest.
+type AiProviderRequest struct {
+	// ChannelId The channel of a channel's AI provider.
+	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
+	Key             *string             `json:"key,omitempty"`
+	MonthlyLimitUsd *float64            `json:"monthlyLimitUsd,omitempty"`
+	PersonLimitUsd  *float64            `json:"personLimitUsd,omitempty"`
+
+	// Provider A provider of listAssistantModels.
+	Provider string `json:"provider"`
+
+	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+	Scope AiProviderScope `json:"scope"`
+}
+
+// AiProviderScope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+type AiProviderScope string
+
+// AiProviderSecret defines model for AiProviderSecret.
+type AiProviderSecret struct {
+	Key *string `json:"key,omitempty"`
 }
 
 // AiSearch defines model for AiSearch.
@@ -9227,8 +9227,8 @@ type ExportedAiEventRule struct {
 	Words   []string `json:"words"`
 }
 
-// ExportedAiKey defines model for ExportedAiKey.
-type ExportedAiKey struct {
+// ExportedAiProvider defines model for ExportedAiProvider.
+type ExportedAiProvider struct {
 	CreatedAt       time.Time `json:"createdAt"`
 	Last4           string    `json:"last4"`
 	MonthlyLimitUsd *float64  `json:"monthlyLimitUsd,omitempty"`
@@ -12171,8 +12171,8 @@ type PersonalDataExport struct {
 	// AiEventRules The event rules of channels the person created, or that name them as the sender they fire on.
 	AiEventRules []ExportedAiEventRule `json:"aiEventRules"`
 
-	// AiKeys The person's own AI keys, never their secret.
-	AiKeys []ExportedAiKey `json:"aiKeys"`
+	// AiProviders The AI providers the person added, never their key.
+	AiProviders []ExportedAiProvider `json:"aiProviders"`
 
 	// AiRules The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
 	AiRules []ExportedAiRule `json:"aiRules"`
@@ -14690,8 +14690,8 @@ type After = string
 // AgentId defines model for AgentId.
 type AgentId = openapi_types.UUID
 
-// AiKeyId defines model for AiKeyId.
-type AiKeyId = openapi_types.UUID
+// AiProviderId defines model for AiProviderId.
+type AiProviderId = openapi_types.UUID
 
 // AnswerId defines model for AnswerId.
 type AnswerId = openapi_types.UUID
@@ -14942,9 +14942,9 @@ type ListMyAgentInvocationsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListAiKeysParams defines parameters for ListAiKeys.
-type ListAiKeysParams struct {
-	Scope     AiKeyScope          `form:"scope" json:"scope"`
+// ListAiProvidersParams defines parameters for ListAiProviders.
+type ListAiProvidersParams struct {
+	Scope     AiProviderScope     `form:"scope" json:"scope"`
 	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
 }
 
@@ -16046,17 +16046,17 @@ type AcknowledgeAgentNoticeJSONRequestBody = AgentNoticeAcknowledgement
 // SetAiBillingJSONRequestBody defines body for SetAiBilling for application/json ContentType.
 type SetAiBillingJSONRequestBody = AiBilling
 
-// CreateAiKeyJSONRequestBody defines body for CreateAiKey for application/json ContentType.
-type CreateAiKeyJSONRequestBody = AiKeyRequest
-
-// SetAiKeyLimitsJSONRequestBody defines body for SetAiKeyLimits for application/json ContentType.
-type SetAiKeyLimitsJSONRequestBody = AiKeyLimits
-
-// ReplaceAiKeySecretJSONRequestBody defines body for ReplaceAiKeySecret for application/json ContentType.
-type ReplaceAiKeySecretJSONRequestBody = AiKeySecret
-
 // SetAiPersonLimitJSONRequestBody defines body for SetAiPersonLimit for application/json ContentType.
 type SetAiPersonLimitJSONRequestBody = AiPersonLimitRequest
+
+// CreateAiProviderJSONRequestBody defines body for CreateAiProvider for application/json ContentType.
+type CreateAiProviderJSONRequestBody = AiProviderRequest
+
+// SetAiProviderLimitsJSONRequestBody defines body for SetAiProviderLimits for application/json ContentType.
+type SetAiProviderLimitsJSONRequestBody = AiProviderLimits
+
+// ReplaceAiProviderSecretJSONRequestBody defines body for ReplaceAiProviderSecret for application/json ContentType.
+type ReplaceAiProviderSecretJSONRequestBody = AiProviderSecret
 
 // SetAiSearchJSONRequestBody defines body for SetAiSearch for application/json ContentType.
 type SetAiSearchJSONRequestBody = AiSearch
@@ -16954,36 +16954,36 @@ type ServerInterface interface {
 	// AcknowledgeAgentNotice Record that the caller was told the host an outside agent sends to.
 	// (PUT /agents/{agentId}/notice)
 	AcknowledgeAgentNotice(w http.ResponseWriter, r *http.Request, agentId AgentId)
-	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+	// GetAiBilling Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(w http.ResponseWriter, r *http.Request)
 	// SetAiBilling Change the billing policy.
 	// (PUT /ai-billing)
 	SetAiBilling(w http.ResponseWriter, r *http.Request)
-	// ListAiKeys List the provider keys of one scope the caller manages.
-	// (GET /ai-keys)
-	ListAiKeys(w http.ResponseWriter, r *http.Request, params ListAiKeysParams)
-	// CreateAiKey Store a provider key for the organization, a channel or the caller.
-	// (POST /ai-keys)
-	CreateAiKey(w http.ResponseWriter, r *http.Request)
-	// DeleteAiKey Delete a provider key.
-	// (DELETE /ai-keys/{aiKeyId})
-	DeleteAiKey(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// SetAiKeyLimits Replace a key's limits.
-	// (PUT /ai-keys/{aiKeyId}/limits)
-	SetAiKeyLimits(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// ReplaceAiKeySecret Replace a key's secret after rotating it at the provider.
-	// (PUT /ai-keys/{aiKeyId}/secret)
-	ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's keys.
+	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's AI providers.
 	// (GET /ai-person-limits)
 	ListAiPersonLimits(w http.ResponseWriter, r *http.Request)
-	// DeleteAiPersonLimit Remove a person's own limit, so the organization keys' default holds again.
+	// DeleteAiPersonLimit Remove a person's own limit, so the default of the organization's AI providers holds again.
 	// (DELETE /ai-person-limits/{userId})
 	DeleteAiPersonLimit(w http.ResponseWriter, r *http.Request, userId UserId)
-	// SetAiPersonLimit Give a person their own monthly limit on each organization key, in place of the keys' default.
+	// SetAiPersonLimit Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
 	// (PUT /ai-person-limits/{userId})
 	SetAiPersonLimit(w http.ResponseWriter, r *http.Request, userId UserId)
+	// ListAiProviders List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+	// (GET /ai-providers)
+	ListAiProviders(w http.ResponseWriter, r *http.Request, params ListAiProvidersParams)
+	// CreateAiProvider Add an AI provider for the organization, a channel or the caller.
+	// (POST /ai-providers)
+	CreateAiProvider(w http.ResponseWriter, r *http.Request)
+	// DeleteAiProvider Remove an AI provider.
+	// (DELETE /ai-providers/{aiProviderId})
+	DeleteAiProvider(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// SetAiProviderLimits Replace an AI provider's limits.
+	// (PUT /ai-providers/{aiProviderId}/limits)
+	SetAiProviderLimits(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
+	// (PUT /ai-providers/{aiProviderId}/secret)
+	ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(w http.ResponseWriter, r *http.Request)
@@ -18820,144 +18820,6 @@ func (siw *ServerInterfaceWrapper) SetAiBilling(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListAiKeys operation middleware
-func (siw *ServerInterfaceWrapper) ListAiKeys(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListAiKeysParams
-
-	// ------------- Required query parameter "scope" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "channelId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAiKeys(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAiKey operation middleware
-func (siw *ServerInterfaceWrapper) CreateAiKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAiKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteAiKey operation middleware
-func (siw *ServerInterfaceWrapper) DeleteAiKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAiKey(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetAiKeyLimits operation middleware
-func (siw *ServerInterfaceWrapper) SetAiKeyLimits(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetAiKeyLimits(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReplaceAiKeySecret operation middleware
-func (siw *ServerInterfaceWrapper) ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReplaceAiKeySecret(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListAiPersonLimits operation middleware
 func (siw *ServerInterfaceWrapper) ListAiPersonLimits(w http.ResponseWriter, r *http.Request) {
 
@@ -19015,6 +18877,144 @@ func (siw *ServerInterfaceWrapper) SetAiPersonLimit(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAiPersonLimit(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListAiProviders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAiProvidersParams
+
+	// ------------- Required query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "channelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiProviders(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) CreateAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAiProvider(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAiProvider(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAiProviderLimits operation middleware
+func (siw *ServerInterfaceWrapper) SetAiProviderLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAiProviderLimits(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceAiProviderSecret operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceAiProviderSecret(w, r, aiProviderId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33448,11 +33448,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-billing", wrapper.SetAiBilling)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-search", wrapper.GetAiSearch)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-search", wrapper.SetAiSearch)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-keys", wrapper.ListAiKeys)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ai-keys", wrapper.CreateAiKey)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-keys/{aiKeyId}", wrapper.DeleteAiKey)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-keys/{aiKeyId}/secret", wrapper.ReplaceAiKeySecret)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-keys/{aiKeyId}/limits", wrapper.SetAiKeyLimits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-providers", wrapper.ListAiProviders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ai-providers", wrapper.CreateAiProvider)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-providers/{aiProviderId}", wrapper.DeleteAiProvider)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-providers/{aiProviderId}/secret", wrapper.ReplaceAiProviderSecret)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-providers/{aiProviderId}/limits", wrapper.SetAiProviderLimits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skills", wrapper.ListSkills)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skills", wrapper.CreateSkill)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/skills/{skillId}", wrapper.DeleteSkill)
@@ -35056,322 +35056,6 @@ func (response SetAiBillingdefaultApplicationProblemPlusJSONResponse) VisitSetAi
 	return err
 }
 
-type ListAiKeysRequestObject struct {
-	Params ListAiKeysParams
-}
-
-type ListAiKeysResponseObject interface {
-	VisitListAiKeysResponse(w http.ResponseWriter) error
-}
-
-type ListAiKeys200JSONResponse AiKeyList
-
-func (response ListAiKeys200JSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAiKeys429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAiKeys429ApplicationProblemPlusJSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAiKeysdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAiKeysdefaultApplicationProblemPlusJSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKeyRequestObject struct {
-	Body *CreateAiKeyJSONRequestBody
-}
-
-type CreateAiKeyResponseObject interface {
-	VisitCreateAiKeyResponse(w http.ResponseWriter) error
-}
-
-type CreateAiKey201JSONResponse AiKey
-
-func (response CreateAiKey201JSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAiKey429ApplicationProblemPlusJSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAiKeydefaultApplicationProblemPlusJSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAiKeyRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-}
-
-type DeleteAiKeyResponseObject interface {
-	VisitDeleteAiKeyResponse(w http.ResponseWriter) error
-}
-
-type DeleteAiKey204Response struct {
-}
-
-func (response DeleteAiKey204Response) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteAiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteAiKey429ApplicationProblemPlusJSONResponse) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteAiKeydefaultApplicationProblemPlusJSONResponse) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimitsRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-	Body    *SetAiKeyLimitsJSONRequestBody
-}
-
-type SetAiKeyLimitsResponseObject interface {
-	VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error
-}
-
-type SetAiKeyLimits200JSONResponse AiKey
-
-func (response SetAiKeyLimits200JSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimits429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response SetAiKeyLimits429ApplicationProblemPlusJSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimitsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response SetAiKeyLimitsdefaultApplicationProblemPlusJSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecretRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-	Body    *ReplaceAiKeySecretJSONRequestBody
-}
-
-type ReplaceAiKeySecretResponseObject interface {
-	VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error
-}
-
-type ReplaceAiKeySecret200JSONResponse AiKey
-
-func (response ReplaceAiKeySecret200JSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecret429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ReplaceAiKeySecret429ApplicationProblemPlusJSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecretdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ReplaceAiKeySecretdefaultApplicationProblemPlusJSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListAiPersonLimitsRequestObject struct {
 }
 
@@ -35547,6 +35231,322 @@ type SetAiPersonLimitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetAiPersonLimitdefaultApplicationProblemPlusJSONResponse) VisitSetAiPersonLimitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProvidersRequestObject struct {
+	Params ListAiProvidersParams
+}
+
+type ListAiProvidersResponseObject interface {
+	VisitListAiProvidersResponse(w http.ResponseWriter) error
+}
+
+type ListAiProviders200JSONResponse AiProviderList
+
+func (response ListAiProviders200JSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProviders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAiProviders429ApplicationProblemPlusJSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProvidersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAiProvidersdefaultApplicationProblemPlusJSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProviderRequestObject struct {
+	Body *CreateAiProviderJSONRequestBody
+}
+
+type CreateAiProviderResponseObject interface {
+	VisitCreateAiProviderResponse(w http.ResponseWriter) error
+}
+
+type CreateAiProvider201JSONResponse AiProvider
+
+func (response CreateAiProvider201JSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAiProvider429ApplicationProblemPlusJSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProviderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAiProviderdefaultApplicationProblemPlusJSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAiProviderRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+}
+
+type DeleteAiProviderResponseObject interface {
+	VisitDeleteAiProviderResponse(w http.ResponseWriter) error
+}
+
+type DeleteAiProvider204Response struct {
+}
+
+func (response DeleteAiProvider204Response) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAiProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAiProvider429ApplicationProblemPlusJSONResponse) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAiProviderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAiProviderdefaultApplicationProblemPlusJSONResponse) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimitsRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+	Body         *SetAiProviderLimitsJSONRequestBody
+}
+
+type SetAiProviderLimitsResponseObject interface {
+	VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error
+}
+
+type SetAiProviderLimits200JSONResponse AiProvider
+
+func (response SetAiProviderLimits200JSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimits429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetAiProviderLimits429ApplicationProblemPlusJSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimitsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAiProviderLimitsdefaultApplicationProblemPlusJSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecretRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+	Body         *ReplaceAiProviderSecretJSONRequestBody
+}
+
+type ReplaceAiProviderSecretResponseObject interface {
+	VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error
+}
+
+type ReplaceAiProviderSecret200JSONResponse AiProvider
+
+func (response ReplaceAiProviderSecret200JSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecret429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceAiProviderSecret429ApplicationProblemPlusJSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -67998,36 +67998,36 @@ type StrictServerInterface interface {
 	// AcknowledgeAgentNotice Record that the caller was told the host an outside agent sends to.
 	// (PUT /agents/{agentId}/notice)
 	AcknowledgeAgentNotice(ctx context.Context, request AcknowledgeAgentNoticeRequestObject) (AcknowledgeAgentNoticeResponseObject, error)
-	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+	// GetAiBilling Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(ctx context.Context, request GetAiBillingRequestObject) (GetAiBillingResponseObject, error)
 	// SetAiBilling Change the billing policy.
 	// (PUT /ai-billing)
 	SetAiBilling(ctx context.Context, request SetAiBillingRequestObject) (SetAiBillingResponseObject, error)
-	// ListAiKeys List the provider keys of one scope the caller manages.
-	// (GET /ai-keys)
-	ListAiKeys(ctx context.Context, request ListAiKeysRequestObject) (ListAiKeysResponseObject, error)
-	// CreateAiKey Store a provider key for the organization, a channel or the caller.
-	// (POST /ai-keys)
-	CreateAiKey(ctx context.Context, request CreateAiKeyRequestObject) (CreateAiKeyResponseObject, error)
-	// DeleteAiKey Delete a provider key.
-	// (DELETE /ai-keys/{aiKeyId})
-	DeleteAiKey(ctx context.Context, request DeleteAiKeyRequestObject) (DeleteAiKeyResponseObject, error)
-	// SetAiKeyLimits Replace a key's limits.
-	// (PUT /ai-keys/{aiKeyId}/limits)
-	SetAiKeyLimits(ctx context.Context, request SetAiKeyLimitsRequestObject) (SetAiKeyLimitsResponseObject, error)
-	// ReplaceAiKeySecret Replace a key's secret after rotating it at the provider.
-	// (PUT /ai-keys/{aiKeyId}/secret)
-	ReplaceAiKeySecret(ctx context.Context, request ReplaceAiKeySecretRequestObject) (ReplaceAiKeySecretResponseObject, error)
-	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's keys.
+	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's AI providers.
 	// (GET /ai-person-limits)
 	ListAiPersonLimits(ctx context.Context, request ListAiPersonLimitsRequestObject) (ListAiPersonLimitsResponseObject, error)
-	// DeleteAiPersonLimit Remove a person's own limit, so the organization keys' default holds again.
+	// DeleteAiPersonLimit Remove a person's own limit, so the default of the organization's AI providers holds again.
 	// (DELETE /ai-person-limits/{userId})
 	DeleteAiPersonLimit(ctx context.Context, request DeleteAiPersonLimitRequestObject) (DeleteAiPersonLimitResponseObject, error)
-	// SetAiPersonLimit Give a person their own monthly limit on each organization key, in place of the keys' default.
+	// SetAiPersonLimit Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
 	// (PUT /ai-person-limits/{userId})
 	SetAiPersonLimit(ctx context.Context, request SetAiPersonLimitRequestObject) (SetAiPersonLimitResponseObject, error)
+	// ListAiProviders List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+	// (GET /ai-providers)
+	ListAiProviders(ctx context.Context, request ListAiProvidersRequestObject) (ListAiProvidersResponseObject, error)
+	// CreateAiProvider Add an AI provider for the organization, a channel or the caller.
+	// (POST /ai-providers)
+	CreateAiProvider(ctx context.Context, request CreateAiProviderRequestObject) (CreateAiProviderResponseObject, error)
+	// DeleteAiProvider Remove an AI provider.
+	// (DELETE /ai-providers/{aiProviderId})
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	// SetAiProviderLimits Replace an AI provider's limits.
+	// (PUT /ai-providers/{aiProviderId}/limits)
+	SetAiProviderLimits(ctx context.Context, request SetAiProviderLimitsRequestObject) (SetAiProviderLimitsResponseObject, error)
+	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
+	// (PUT /ai-providers/{aiProviderId}/secret)
+	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
@@ -69868,155 +69868,6 @@ func (sh *strictHandler) SetAiBilling(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ListAiKeys operation middleware
-func (sh *strictHandler) ListAiKeys(w http.ResponseWriter, r *http.Request, params ListAiKeysParams) {
-	var request ListAiKeysRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAiKeys(ctx, request.(ListAiKeysRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAiKeys")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAiKeysResponseObject); ok {
-		if err := validResponse.VisitListAiKeysResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAiKey operation middleware
-func (sh *strictHandler) CreateAiKey(w http.ResponseWriter, r *http.Request) {
-	var request CreateAiKeyRequestObject
-
-	var body CreateAiKeyJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAiKey(ctx, request.(CreateAiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAiKeyResponseObject); ok {
-		if err := validResponse.VisitCreateAiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteAiKey operation middleware
-func (sh *strictHandler) DeleteAiKey(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request DeleteAiKeyRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteAiKey(ctx, request.(DeleteAiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteAiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteAiKeyResponseObject); ok {
-		if err := validResponse.VisitDeleteAiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetAiKeyLimits operation middleware
-func (sh *strictHandler) SetAiKeyLimits(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request SetAiKeyLimitsRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	var body SetAiKeyLimitsJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SetAiKeyLimits(ctx, request.(SetAiKeyLimitsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetAiKeyLimits")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetAiKeyLimitsResponseObject); ok {
-		if err := validResponse.VisitSetAiKeyLimitsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReplaceAiKeySecret operation middleware
-func (sh *strictHandler) ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request ReplaceAiKeySecretRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	var body ReplaceAiKeySecretJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ReplaceAiKeySecret(ctx, request.(ReplaceAiKeySecretRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReplaceAiKeySecret")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReplaceAiKeySecretResponseObject); ok {
-		if err := validResponse.VisitReplaceAiKeySecretResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListAiPersonLimits operation middleware
 func (sh *strictHandler) ListAiPersonLimits(w http.ResponseWriter, r *http.Request) {
 	var request ListAiPersonLimitsRequestObject
@@ -70093,6 +69944,155 @@ func (sh *strictHandler) SetAiPersonLimit(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAiPersonLimitResponseObject); ok {
 		if err := validResponse.VisitSetAiPersonLimitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAiProviders operation middleware
+func (sh *strictHandler) ListAiProviders(w http.ResponseWriter, r *http.Request, params ListAiProvidersParams) {
+	var request ListAiProvidersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAiProviders(ctx, request.(ListAiProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAiProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAiProvidersResponseObject); ok {
+		if err := validResponse.VisitListAiProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAiProvider operation middleware
+func (sh *strictHandler) CreateAiProvider(w http.ResponseWriter, r *http.Request) {
+	var request CreateAiProviderRequestObject
+
+	var body CreateAiProviderJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAiProvider(ctx, request.(CreateAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAiProviderResponseObject); ok {
+		if err := validResponse.VisitCreateAiProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAiProvider operation middleware
+func (sh *strictHandler) DeleteAiProvider(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request DeleteAiProviderRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAiProvider(ctx, request.(DeleteAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAiProviderResponseObject); ok {
+		if err := validResponse.VisitDeleteAiProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAiProviderLimits operation middleware
+func (sh *strictHandler) SetAiProviderLimits(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request SetAiProviderLimitsRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	var body SetAiProviderLimitsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetAiProviderLimits(ctx, request.(SetAiProviderLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAiProviderLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAiProviderLimitsResponseObject); ok {
+		if err := validResponse.VisitSetAiProviderLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceAiProviderSecret operation middleware
+func (sh *strictHandler) ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request ReplaceAiProviderSecretRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	var body ReplaceAiProviderSecretJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceAiProviderSecret(ctx, request.(ReplaceAiProviderSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceAiProviderSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceAiProviderSecretResponseObject); ok {
+		if err := validResponse.VisitReplaceAiProviderSecretResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

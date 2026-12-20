@@ -119,7 +119,7 @@ test('Administration → AI is one section whose pages each have an address', as
     within(pages)
       .getAllByRole('link')
       .map((l) => l.textContent),
-  ).toEqual(['Instructions', 'Skills', 'Rules', 'Connectors', 'Keys and usage']);
+  ).toEqual(['Instructions', 'Skills', 'Rules', 'Connectors', 'AI providers and usage']);
   await userEvent.click(within(pages).getByRole('link', { name: 'Rules' }));
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/admin/ai/rules');

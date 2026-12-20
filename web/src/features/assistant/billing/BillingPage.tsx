@@ -8,7 +8,7 @@ import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type AiBillingPolicy, useAiBilling, useSetAiBilling } from './billingQueries';
 import { ChannelsNote, type UsageGrouping, useChannelChoices } from '..';
-import { KeyPanel } from './KeyPanel';
+import { ProviderPanel } from './ProviderPanel';
 import { PersonLimitsPanel } from './PersonLimitsPanel';
 import { SearchPanel } from './SearchPanel';
 import { UsagePanel } from './UsagePanel';
@@ -24,7 +24,7 @@ function useNamer(channels: { get: (id: string) => string | undefined }) {
     by === 'person' ? person(id) : channels.get(id) || t('billing.usage.otherConversation');
 }
 
-/** /settings/ai/keys: who pays, the caller's own keys and their usage;
+/** /settings/ai/providers: who pays, the caller's own keys and their usage;
  * a channel's keys are on its Agents tab. */
 export function MyAiBillingPage() {
   const { t } = useTranslation();
@@ -33,7 +33,11 @@ export function MyAiBillingPage() {
   return (
     <Stack gap={32}>
       <PolicyPanel />
-      <KeyPanel label={t('billing.keys.mine')} note={t('billing.keys.mineIntro')} scope="person" />
+      <ProviderPanel
+        label={t('billing.keys.mine')}
+        note={t('billing.keys.mineIntro')}
+        scope="person"
+      />
       <UsagePanel
         title={t('billing.usage.mine')}
         intro={t('billing.usage.mineIntro')}
@@ -45,7 +49,7 @@ export function MyAiBillingPage() {
   );
 }
 
-/** /admin/ai/keys: the organization with the policy, its keys, the
+/** /admin/ai/providers: the organization with the policy, its keys, the
  * workspace search's model and everyone's usage; then the people's own
  * limits. A channel's keys are on its Agents tab. */
 export function OrganizationAiBillingPage() {
@@ -59,7 +63,7 @@ export function OrganizationAiBillingPage() {
           scope === 'organization' ? (
             <Stack gap={32}>
               <PolicySection />
-              <KeyPanel
+              <ProviderPanel
                 label={t('billing.keys.organization')}
                 note={t('billing.keys.organizationIntro')}
                 scope="organization"

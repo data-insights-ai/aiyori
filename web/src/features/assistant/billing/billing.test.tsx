@@ -9,30 +9,30 @@ import { MyAiBillingPage, OrganizationAiBillingPage } from './BillingPage';
 
 test('an admin adds an organization key, which shows only its last four characters', async () => {
   renderPage(OrganizationAiBillingPage);
-  expect(await screen.findByText('No keys yet')).toBeInTheDocument();
-  let form = await openNew('Add key');
+  expect(await screen.findByText('No AI providers yet')).toBeInTheDocument();
+  let form = await openNew('Add AI provider');
   await userEvent.type(form.getByLabelText('API key'), 'sk-ant-unit-secret-4321');
   await userEvent.type(form.getByLabelText('Limit per person in US dollars'), '5');
-  await userEvent.click(form.getByRole('button', { name: 'Add key' }));
-  const key = await openRecord('anthropic key ending in 4321');
+  await userEvent.click(form.getByRole('button', { name: 'Add AI provider' }));
+  const key = await openRecord('anthropic, key ending in 4321');
   expect(key.getByText('$5.00')).toBeInTheDocument();
   expect(screen.queryByText(/sk-ant-unit-secret/)).not.toBeInTheDocument();
   await userEvent.click(key.getByRole('button', { name: 'Close' }));
 
   // A second key of the same provider is refused.
-  form = await openNew('Add key');
+  form = await openNew('Add AI provider');
   expect(form.getByLabelText('API key')).toHaveValue('');
   await userEvent.type(form.getByLabelText('API key'), 'sk-ant-other-0000');
-  await userEvent.click(form.getByRole('button', { name: 'Add key' }));
-  expect(await form.findByText(/There is a key of this provider already/)).toBeInTheDocument();
+  await userEvent.click(form.getByRole('button', { name: 'Add AI provider' }));
+  expect(await form.findByText(/This AI provider is added already/)).toBeInTheDocument();
 });
 
 test("an admin changes a key's limits in place", async () => {
   renderPage(OrganizationAiBillingPage);
-  const form = await openNew('Add key');
+  const form = await openNew('Add AI provider');
   await userEvent.type(form.getByLabelText('API key'), 'sk-ant-unit-secret-4321');
-  await userEvent.click(form.getByRole('button', { name: 'Add key' }));
-  const key = await openRecord('anthropic key ending in 4321');
+  await userEvent.click(form.getByRole('button', { name: 'Add AI provider' }));
+  const key = await openRecord('anthropic, key ending in 4321');
   await userEvent.click(key.getByRole('button', { name: 'Change the limits' }));
   await userEvent.type(key.getByLabelText('Monthly limit in US dollars'), '40');
   await userEvent.click(key.getByRole('button', { name: 'Save the limits' }));
@@ -64,14 +64,14 @@ test('an admin changes the policy and reads usage by person', async () => {
 
 test('a person reads the policy and keeps keys of their own', async () => {
   renderPage(MyAiBillingPage);
-  expect(await screen.findByText(/The organization's key pays every answer/)).toBeInTheDocument();
-  const form = await openNew('Add key');
+  expect(await screen.findByText(/The organization's AI providers pay every answer/)).toBeInTheDocument();
+  const form = await openNew('Add AI provider');
   await userEvent.selectOptions(form.getByLabelText('Provider'), 'openai');
   await userEvent.type(form.getByLabelText('API key'), 'sk-openai-unit-5555');
-  await userEvent.click(form.getByRole('button', { name: 'Add key' }));
-  const key = await openRecord('openai key ending in 5555');
-  await userEvent.click(key.getByRole('button', { name: 'Delete the openai key ending in 5555' }));
-  expect(await screen.findByText('No keys yet')).toBeInTheDocument();
+  await userEvent.click(form.getByRole('button', { name: 'Add AI provider' }));
+  const key = await openRecord('openai, key ending in 5555');
+  await userEvent.click(key.getByRole('button', { name: 'Remove openai, key ending in 5555' }));
+  expect(await screen.findByText('No AI providers yet')).toBeInTheDocument();
 });
 
 test('an admin gives one person a limit, found by name or address', async () => {

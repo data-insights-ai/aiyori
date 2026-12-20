@@ -11,7 +11,7 @@ export type AssistantRequest = components['schemas']['AssistantRequest'];
 export type AssistantChange = components['schemas']['AssistantChange'];
 export type StreamedAnswer = components['schemas']['CommandAnswer'];
 export type UsageGrouping = 'person' | 'channel' | 'model';
-type AiKeyScope = components['schemas']['AiKeyScope'];
+type AiProviderScope = components['schemas']['AiProviderScope'];
 type SkillScope = components['schemas']['SkillScope'];
 
 export const assistantKeys = {
@@ -72,7 +72,7 @@ export const billingKeys = {
   all: ['billing'] as const,
   policy: ['billing', 'policy'] as const,
   allKeys: ['billing', 'keys'] as const,
-  keys: (scope: AiKeyScope, channelId?: string) =>
+  keys: (scope: AiProviderScope, channelId?: string) =>
     ['billing', 'keys', scope, channelId ?? ''] as const,
   personLimits: ['billing', 'person-limits'] as const,
   search: ['billing', 'search'] as const,

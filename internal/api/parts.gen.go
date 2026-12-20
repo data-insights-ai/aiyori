@@ -253,11 +253,11 @@ type AssistantOperations interface {
 	SetAiBilling(ctx context.Context, request SetAiBillingRequestObject) (SetAiBillingResponseObject, error)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
 	SetAiSearch(ctx context.Context, request SetAiSearchRequestObject) (SetAiSearchResponseObject, error)
-	ListAiKeys(ctx context.Context, request ListAiKeysRequestObject) (ListAiKeysResponseObject, error)
-	CreateAiKey(ctx context.Context, request CreateAiKeyRequestObject) (CreateAiKeyResponseObject, error)
-	DeleteAiKey(ctx context.Context, request DeleteAiKeyRequestObject) (DeleteAiKeyResponseObject, error)
-	ReplaceAiKeySecret(ctx context.Context, request ReplaceAiKeySecretRequestObject) (ReplaceAiKeySecretResponseObject, error)
-	SetAiKeyLimits(ctx context.Context, request SetAiKeyLimitsRequestObject) (SetAiKeyLimitsResponseObject, error)
+	ListAiProviders(ctx context.Context, request ListAiProvidersRequestObject) (ListAiProvidersResponseObject, error)
+	CreateAiProvider(ctx context.Context, request CreateAiProviderRequestObject) (CreateAiProviderResponseObject, error)
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
+	SetAiProviderLimits(ctx context.Context, request SetAiProviderLimitsRequestObject) (SetAiProviderLimitsResponseObject, error)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
 	CreateSkill(ctx context.Context, request CreateSkillRequestObject) (CreateSkillResponseObject, error)
 	GetSkill(ctx context.Context, request GetSkillRequestObject) (GetSkillResponseObject, error)
@@ -747,7 +747,7 @@ func (WorkflowsPart) fragment() string { return "api/modules/workflows.yaml" }
 // x-personal-data: what its personal-data part writes into the export.
 var PersonalFields = map[string][]string{
 	"agents":            {},
-	"assistant":         {"assistantRuns", "answerRatings", "assistantVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiKeys", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
+	"assistant":         {"assistantRuns", "answerRatings", "assistantVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiProviders", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
 	"connectors":        {"connectors", "connectorConnections", "connectorApps"},
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},

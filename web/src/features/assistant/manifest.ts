@@ -62,7 +62,7 @@ const settings = [
     after: 'sections.aiHooks',
     route: createRoute({
       getParentRoute: () => settingsRoute,
-      path: 'ai/keys',
+      path: 'ai/providers',
       component: lazyRouteComponent(billingPage, 'MyAiBillingPage'),
     }),
   },
@@ -116,7 +116,7 @@ const admin = [
     after: 'sections.connectors',
     route: createRoute({
       getParentRoute: () => adminRoute,
-      path: 'ai/keys',
+      path: 'ai/providers',
       component: lazyRouteComponent(billingPage, 'OrganizationAiBillingPage'),
     }),
   },

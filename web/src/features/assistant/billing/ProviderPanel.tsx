@@ -6,15 +6,15 @@ import { useTranslation } from 'react-i18next';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
-import { type AiKeyScope, useAiKeys, useCreateAiKey } from './billingQueries';
+import { type AiProviderScope, useAiProviders, useCreateAiProvider } from './billingQueries';
 import { useUsd, useAssistantModels } from '..';
-import { KeyDialog } from './KeyDialog';
+import { ProviderDialog } from './ProviderDialog';
 import { LimitFields, limitsOf, type LimitText, SecretField } from './LimitFields';
 
 /** The keys of one scope the caller manages, for a channel's those of
  * channelId (its Agents tab). "Add key" stores another; each row opens its
  * key. */
-export function KeyPanel({
+export function ProviderPanel({
   label,
   note,
   scope,
@@ -22,12 +22,12 @@ export function KeyPanel({
 }: {
   label: string;
   note: string;
-  scope: AiKeyScope;
+  scope: AiProviderScope;
   channelId?: string;
 }) {
   const { t } = useTranslation();
   const usd = useUsd();
-  const keys = useAiKeys(scope, channelId);
+  const keys = useAiProviders(scope, channelId);
   const creating = useCreating();
   const opened = useOpened<string>();
   const open = keys.data?.find((k) => k.id === opened.opened);
@@ -61,7 +61,7 @@ export function KeyPanel({
           </RecordRow>
         ))}
       </Collection>
-      {open && <KeyDialog aiKey={open} onClose={opened.close} />}
+      {open && <ProviderDialog aiProvider={open} onClose={opened.close} />}
       {creating.opened && <AddKey scope={scope} channelId={channelId} onClose={creating.close} />}
     </Stack>
   );
@@ -73,13 +73,13 @@ function AddKey({
   channelId,
   onClose,
 }: {
-  scope: AiKeyScope;
+  scope: AiProviderScope;
   channelId: string | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const create = useCreateAiKey();
+  const create = useCreateAiProvider();
   const providers = [...new Set(useAssistantModels().data?.items.map((m) => m.provider))];
   const [provider, setProvider] = useState('');
   const [secret, setSecret] = useState('');

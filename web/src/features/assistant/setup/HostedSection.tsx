@@ -7,7 +7,7 @@ const settingsPages = [
   { label: 'sections.skills', to: '/settings/ai/skills' },
   { label: 'sections.skillProposals', to: '/settings/ai/skill-proposals' },
   { label: 'sections.aiHooks', to: '/settings/ai/rules' },
-  { label: 'sections.aiBilling', to: '/settings/ai/keys' },
+  { label: 'sections.aiBilling', to: '/settings/ai/providers' },
   { label: 'sections.connectors', to: '/settings/connectors' },
 ] as const;
 
@@ -15,7 +15,7 @@ const adminPages = [
   { label: 'sections.instructions', to: '/admin/ai/instructions' },
   { label: 'sections.skills', to: '/admin/ai/skills' },
   { label: 'sections.aiHooks', to: '/admin/ai/rules' },
-  { label: 'sections.aiBilling', to: '/admin/ai/keys' },
+  { label: 'sections.aiBilling', to: '/admin/ai/providers' },
   { label: 'sections.connectors', to: '/admin/ai/connectors' },
 ] as const;
 

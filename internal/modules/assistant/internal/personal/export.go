@@ -12,8 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 )
 
-func aiKey(k AIKey) api.ExportedAiKey {
-	return api.ExportedAiKey{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
+func aiKey(k AIKey) api.ExportedAiProvider {
+	return api.ExportedAiProvider{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
 }
 
 func skill(s Skill) api.ExportedSkill {

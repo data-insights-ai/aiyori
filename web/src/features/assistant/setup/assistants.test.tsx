@@ -16,7 +16,7 @@ import { AgentsSettingsPage } from '../../invocations/settings';
 /** Renders a section of assistants, signed in as Ada, an admin. */
 test('the settings show my own assistants, then the organization’s read-only', async () => {
   renderPage(AgentsSettingsPage);
-  expect(await screen.findByText('No AI key is in place')).toBeInTheDocument();
+  expect(await screen.findByText('No AI provider is in place')).toBeInTheDocument();
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Research Aid' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Release Helper' })).not.toBeInTheDocument();
@@ -36,7 +36,7 @@ test('an assistant’s hosted section links to the AI pages it runs with', async
     ['Skills', '/settings/ai/skills'],
     ['Skill proposals', '/settings/ai/skill-proposals'],
     ['Rules', '/settings/ai/rules'],
-    ['Keys and usage', '/settings/ai/keys'],
+    ['AI providers and usage', '/settings/ai/providers'],
     ['Connectors', '/settings/connectors'],
   ]);
 });
@@ -61,7 +61,7 @@ test('an organization assistant’s hosted section links to the administration�
     ['Instructions', '/admin/ai/instructions'],
     ['Skills', '/admin/ai/skills'],
     ['Rules', '/admin/ai/rules'],
-    ['Keys and usage', '/admin/ai/keys'],
+    ['AI providers and usage', '/admin/ai/providers'],
     ['Connectors', '/admin/ai/connectors'],
   ]);
 });

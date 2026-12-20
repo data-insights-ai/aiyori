@@ -3646,7 +3646,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the organization's billing policy for assistants, which keys pay the channel side and the personal side. */
+        /** Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side. */
         get: operations["getAiBilling"];
         /** Change the billing policy. */
         put: operations["setAiBilling"];
@@ -3681,7 +3681,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys": {
+    "/ai-providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -3689,28 +3689,28 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the provider keys of one scope the caller manages.
-         * @description A key is never shown, only its provider and last four characters.
+         * List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+         * @description A provider's key is never shown, only its last four characters.
          */
-        get: operations["listAiKeys"];
+        get: operations["listAiProviders"];
         put?: never;
         /**
-         * Store a provider key for the organization, a channel or the caller.
-         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner holds one key per provider (409 for a second).
+         * Add an AI provider for the organization, a channel or the caller.
+         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner adds each provider once (409 for a second).
          */
-        post: operations["createAiKey"];
+        post: operations["createAiProvider"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}": {
+    "/ai-providers/{aiProviderId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -3718,27 +3718,27 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a provider key.
+         * Remove an AI provider.
          * @description Its runs keep their usage.
          */
-        delete: operations["deleteAiKey"];
+        delete: operations["deleteAiProvider"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/secret": {
+    "/ai-providers/{aiProviderId}/secret": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's secret after rotating it at the provider. */
-        put: operations["replaceAiKeySecret"];
+        /** Replace an AI provider's key after rotating it at the provider. */
+        put: operations["replaceAiProviderSecret"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3746,18 +3746,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/limits": {
+    "/ai-providers/{aiProviderId}/limits": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's limits. */
-        put: operations["setAiKeyLimits"];
+        /** Replace an AI provider's limits. */
+        put: operations["setAiProviderLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3941,7 +3941,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the people with a monthly limit of their own on the organization's keys. */
+        /** List the people with a monthly limit of their own on the organization's AI providers. */
         get: operations["listAiPersonLimits"];
         put?: never;
         post?: never;
@@ -3961,10 +3961,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give a person their own monthly limit on each organization key, in place of the keys' default. */
+        /** Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person. */
         put: operations["setAiPersonLimit"];
         post?: never;
-        /** Remove a person's own limit, so the organization keys' default holds again. */
+        /** Remove a person's own limit, so the default of the organization's AI providers holds again. */
         delete: operations["deleteAiPersonLimit"];
         options?: never;
         head?: never;
@@ -8146,8 +8146,8 @@ export interface components {
             evaluations: components["schemas"]["Evaluation"][];
             /** @description When the person started the evaluations that still count for their hourly limit; a start is deleted once it counts no more. */
             evaluationStarts: string[];
-            /** @description The person's own AI keys, never their secret. */
-            aiKeys: components["schemas"]["ExportedAiKey"][];
+            /** @description The AI providers the person added, never their key. */
+            aiProviders: components["schemas"]["ExportedAiProvider"][];
             /** @description The rules the person set for assistants, those that allow calls without asking among them (ADR 0031). */
             aiRules: components["schemas"]["ExportedAiRule"][];
             /** @description The event rules of channels the person created, or that name them as the sender they fire on. */
@@ -10885,7 +10885,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ExportedAiKey: {
+        ExportedAiProvider: {
             provider: string;
             last4: string;
             /** Format: double */
@@ -11619,7 +11619,7 @@ export interface components {
             instructions: string;
         };
         /**
-         * @description Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+         * @description Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
          * @enum {string}
          */
         AiBillingPolicy: "organization" | "channel_and_user" | "mixed";
@@ -11630,24 +11630,24 @@ export interface components {
          * @description organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
          * @enum {string}
          */
-        AiKeyScope: "organization" | "channel" | "person";
-        AiKeyLimits: {
+        AiProviderScope: "organization" | "channel" | "person";
+        AiProviderLimits: {
             /**
              * Format: double
-             * @description What the key pays at most in a calendar month (UTC); absent for no limit.
+             * @description What the AI provider pays at most in a calendar month (UTC); absent for no limit.
              */
             monthlyLimitUsd?: number;
             /**
              * Format: double
-             * @description Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+             * @description Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
              */
             personLimitUsd?: number;
         };
-        AiKeyRequest: {
-            scope: components["schemas"]["AiKeyScope"];
+        AiProviderRequest: {
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
-             * @description The channel of a channel's key.
+             * @description The channel of a channel's AI provider.
              */
             channelId?: string;
             /** @description A provider of listAssistantModels. */
@@ -11658,13 +11658,13 @@ export interface components {
             /** Format: double */
             personLimitUsd?: number;
         };
-        AiKeySecret: {
+        AiProviderSecret: {
             key: string;
         };
-        AiKey: {
+        AiProvider: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AiKeyScope"];
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
              * @description The channel or person; absent for the organization's.
@@ -11679,7 +11679,7 @@ export interface components {
             personLimitUsd?: number;
             /**
              * Format: double
-             * @description What the key paid this calendar month (UTC).
+             * @description What the AI provider paid this calendar month (UTC).
              */
             spentThisMonthUsd: number;
             /** Format: date-time */
@@ -11687,8 +11687,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        AiKeyList: {
-            items: components["schemas"]["AiKey"][];
+        AiProviderList: {
+            items: components["schemas"]["AiProvider"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
@@ -15811,7 +15811,7 @@ export interface components {
         HookId: string;
         EventRuleId: string;
         ConfirmationId: string;
-        AiKeyId: string;
+        AiProviderId: string;
         SkillId: string;
         SkillProposalId: string;
         AnswerId: string;
@@ -21844,10 +21844,10 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAiKeys: {
+    listAiProviders: {
         parameters: {
             query: {
-                scope: components["schemas"]["AiKeyScope"];
+                scope: components["schemas"]["AiProviderScope"];
                 channelId?: string;
             };
             header?: never;
@@ -21856,20 +21856,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys, oldest first. */
+            /** @description The AI providers, oldest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKeyList"];
+                    "application/json": components["schemas"]["AiProviderList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    createAiKey: {
+    createAiProvider: {
         parameters: {
             query?: never;
             header?: never;
@@ -21878,29 +21878,29 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyRequest"];
+                "application/json": components["schemas"]["AiProviderRequest"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    deleteAiKey: {
+    deleteAiProvider: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -21917,56 +21917,56 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    replaceAiKeySecret: {
+    replaceAiProviderSecret: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeySecret"];
+                "application/json": components["schemas"]["AiProviderSecret"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    setAiKeyLimits: {
+    setAiProviderLimits: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyLimits"];
+                "application/json": components["schemas"]["AiProviderLimits"];
             };
         };
         responses: {
-            /** @description The key with its limits. */
+            /** @description The AI provider with its limits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -29095,7 +29095,7 @@ export const evaluationAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<co
 export const evaluationAnswerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["problem"]> = ["disabled", "noOrganizationKey", "noPersonalKey", "wrongProvider", "organizationLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "failed"];
 export const evaluationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Evaluation"]["state"]> = ["running", "done", "failed"];
 export const aiBillingPolicyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiBillingPolicy"]> = ["organization", "channel_and_user", "mixed"];
-export const aiKeyScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiKeyScope"]> = ["organization", "channel", "person"];
+export const aiProviderScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiProviderScope"]> = ["organization", "channel", "person"];
 export const skillScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillScope"]> = ["organization", "channel", "person", "assistant"];
 export const skillNetworkValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillNetwork"]> = ["offline", "internet"];
 export const skillApiValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillApi"]> = ["read"];

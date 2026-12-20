@@ -16,14 +16,14 @@ test('an owner keeps a channel’s keys on its Agents tab, beside its mode, skil
   ).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Skills of #general' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Rules of #general' })).toBeInTheDocument();
-  const keys = await screen.findByRole('heading', { name: 'Keys of #general' });
+  const keys = await screen.findByRole('heading', { name: 'AI providers of #general' });
   expect(keys).toBeInTheDocument();
-  const form = await openNew('Add key');
+  const form = await openNew('Add AI provider');
   // The channel is the tab's: no channel to pick.
   expect(form.queryByRole('combobox', { name: 'Channel' })).not.toBeInTheDocument();
   await userEvent.type(form.getByLabelText('API key'), 'sk-ant-channel-7777');
-  await userEvent.click(form.getByRole('button', { name: 'Add key' }));
-  expect(await openRecord('anthropic key ending in 7777')).toBeTruthy();
+  await userEvent.click(form.getByRole('button', { name: 'Add AI provider' }));
+  expect(await openRecord('anthropic, key ending in 7777')).toBeTruthy();
 });
 
 test('the settings’ AI pages name no channel scope and link to the Agents tab of each channel one owns', async () => {
