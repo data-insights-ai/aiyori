@@ -385,8 +385,8 @@ func (change ChannelChange) details() map[string]string {
 		d["autonomy"] = string(cmp.Or(*change.Autonomy, "workspace"))
 	}
 	if change.Assistant != nil {
-		fields = append(fields, "agentMode")
-		d["agentMode"] = string(change.Assistant.Mode)
+		fields = append(fields, "assistantMode")
+		d["assistantMode"] = string(change.Assistant.Mode)
 		if change.Assistant.ObserverID != (uuid.UUID{}) {
 			d["observer"] = change.Assistant.ObserverID.String()
 		}

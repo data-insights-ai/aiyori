@@ -210,7 +210,7 @@ func feedBinding(f meetings.Feed) []string {
 func (s *Service) recordFeed(ctx context.Context, action audit.Action, f meetings.Feed) {
 	details := map[string]string{"channelId": f.ChannelID.String(), "tool": string(f.Tool), "account": f.AccountID.String()}
 	if f.AssistantID != (uuid.UUID{}) {
-		details["agentId"] = f.AssistantID.String()
+		details["assistantId"] = f.AssistantID.String()
 	}
 	s.Record(ctx, action, "meeting-feeds/"+f.ID.String(), details)
 }

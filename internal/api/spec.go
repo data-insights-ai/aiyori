@@ -210,3 +210,17 @@ func signed(loader *openapi3.Loader) (*openapi3.T, error) {
 	}
 	return spec, nil
 }
+
+// AnyScopes are x-any-scopes: scopes that each let a key call the
+// operation in place of Scopes, for a collection over several modules'
+// data (/proposals), whose service lets each reach its own module's part.
+func AnyScopes(op *openapi3.Operation) []string {
+	list, _ := op.Extensions["x-any-scopes"].([]any)
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		if s, ok := v.(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}

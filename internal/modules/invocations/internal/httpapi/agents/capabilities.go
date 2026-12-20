@@ -38,7 +38,7 @@ func (s *Service) Capabilities(ctx context.Context, id, channel uuid.UUID) (api.
 	if a.Host != "" {
 		out.Host = &a.Host
 	}
-	if err := s.grant(ctx, a, channel, &out); err != nil {
+	if err := s.grant(ctx, p, a, channel, &out); err != nil {
 		return api.AgentCapabilities{}, err
 	}
 	if out.Posts, err = s.posts(ctx, p, a); err != nil {
@@ -48,15 +48,21 @@ func (s *Service) Capabilities(ctx context.Context, id, channel uuid.UUID) (api.
 }
 
 // grant is what a call of a where it is no member reads: its default,
-// or the grant of channel, which the caller reads; none where a is not
-// askable.
-func (s *Service) grant(ctx context.Context, a roster.Agent, channel uuid.UUID, out *api.ExternalAgentCapabilities) error {
+// or the grant of channel, which the caller reads with agent:read (the
+// channel's agent policy); none where a is not askable, and none for
+// channel to a key without agent:read.
+func (s *Service) grant(ctx context.Context, p identity.Principal, a roster.Agent, channel uuid.UUID, out *api.ExternalAgentCapabilities) error {
 	if a.Grant == nil {
 		return nil
 	}
 	out.Grant, out.Documents = new(api.InvocationGrant(a.Grant.Reach)), new(a.Grant.Documents)
 	if channel == (uuid.UUID{}) || s.p.Grants == nil {
 		return nil
+	}
+	ctx, err := as(ctx, p, identity.ScopeAgentRead)
+	if err != nil {
+		out.Grant, out.Documents = nil, nil
+		return nil //nolint:nilerr // a key that may not read the channel's policy is told no grant
 	}
 	reach, documents, set, err := s.p.Grants.ChannelGrant(ctx, channel, a.ID)
 	if err != nil || !set {

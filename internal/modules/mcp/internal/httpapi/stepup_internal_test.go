@@ -146,3 +146,17 @@ func TestATaskToolCallsOnlyWhatItDeclares(t *testing.T) {
 		t.Errorf("an operation the tool does not declare: %d %s, reached %d", rec.Code, rec.Body, w.reached)
 	}
 }
+
+// A grant with any one of an operation's scopes (x-any-scopes) lacks
+// none, as REST lets it call; one with none is asked for the first.
+func TestAGrantWithAnyOfTheScopesLacksNone(t *testing.T) {
+	scopes := []string{identity.ScopeProposalsRead, identity.ScopeSkillRead}
+	grant := identity.Principal{UserID: uuid.New(), KeyID: uuid.New(), Client: "tool", Scopes: []string{identity.ScopeSkillRead}}
+	if lacksScope(identity.WithPrincipal(t.Context(), grant), scopes...) {
+		t.Error("a grant with skill:read lacks a scope")
+	}
+	grant.Scopes = []string{identity.ScopeChatRead}
+	if !lacksScope(identity.WithPrincipal(t.Context(), grant), scopes...) {
+		t.Error("a grant with chat:read lacks none")
+	}
+}

@@ -97,7 +97,8 @@ func (w *world) EnableUser(ctx context.Context, id uuid.UUID) (identity.User, er
 	return identity.User{ID: id}, nil
 }
 
-func (w *world) ChannelGrant(context.Context, uuid.UUID, uuid.UUID) (string, bool, bool, error) {
+func (w *world) ChannelGrant(ctx context.Context, _, _ uuid.UUID) (string, bool, bool, error) {
+	w.record(ctx, "channelGrant")
 	return string(api.InvocationGrantThread), true, true, nil
 }
 
@@ -236,4 +237,18 @@ func TestAnExternalAgentsCapabilities(t *testing.T) {
 func (w *world) Managed(ctx context.Context, id uuid.UUID) (roster.Agent, error) {
 	w.called = append(w.called, "managed")
 	return w.Get(ctx, id)
+}
+
+// A channel's grant is its agent policy: a key without agent:read, such
+// as one with only identity:read, is told no grant for the channel.
+func TestAKeyWithoutAgentReadGetsNoChannelGrant(t *testing.T) {
+	w := &world{}
+	got, err := newService(w).Capabilities(as(t, ada, identity.RoleMember, identity.ScopeIdentityRead), adasTool, uuid.NewV7())
+	if err != nil || got.External == nil || got.External.Grant != nil || got.External.Documents != nil || slices.Contains(w.called, "channelGrant") {
+		t.Errorf("%+v, %v, called %v", got.External, err, w.called)
+	}
+	got, err = newService(w).Capabilities(as(t, ada, identity.RoleMember, identity.ScopeIdentityRead, identity.ScopeAgentRead), adasTool, uuid.NewV7())
+	if err != nil || got.External == nil || got.External.Grant == nil || *got.External.Grant != api.InvocationGrantThread {
+		t.Errorf("with agent:read: %+v, %v", got.External, err)
+	}
 }

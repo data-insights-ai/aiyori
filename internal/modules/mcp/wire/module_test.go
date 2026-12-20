@@ -71,3 +71,27 @@ func TestAnAgentToolIsOfferedForEitherRuntimesScope(t *testing.T) {
 		}
 	}
 }
+
+// A tool over several modules' data (x-any-scopes) is offered to a key
+// with any one module's scope, as REST lets it call the operation:
+// listProposals to a key with only skill:read, not to one with chat:read.
+func TestAToolOfAnyScopeIsOfferedForEachOfItsScopes(t *testing.T) {
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := httpapi.Catalog(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(tools, func(t httpapi.Tool) bool { return t.Name == "listProposals" })
+	if i < 0 {
+		t.Fatal("no listProposals")
+	}
+	for scope, want := range map[string]bool{identity.ScopeSkillRead: true, identity.ScopeProposalsRead: true, identity.ScopeChatRead: false} {
+		ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), KeyID: uuid.NewV7(), Scopes: []string{scope}})
+		if got := keyAllows(ctx, tools[i]); got != want {
+			t.Errorf("a key with %s: offered %v", scope, got)
+		}
+	}
+}
