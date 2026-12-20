@@ -3235,7 +3235,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/MessageId"
     post:
-      operationId: askAssistant
+      operationId: askAgent
       x-idempotent: id
       x-channels: true
       summary: Ask an assistant that a message names but did not ask.
@@ -3255,7 +3255,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AskAssistantRequest"
+              $ref: "#/components/schemas/AskAgentRequest"
       responses:
         "201":
           description: The assistant's reply, queued; its text streams in with "answer.updated" events.
@@ -4200,8 +4200,8 @@ paths:
         attachmentId: the malware scanner is done with an upload of yours
         that no message holds yet), applied-assistant-template.changed
         (appliedId: an applied template of yours or one you applied, and
-        for an admin one of the organization's: listAppliedAssistantTemplates,
-        getAppliedAssistantTemplate), and for an admin scanning.changed (the
+        for an admin one of the organization's: listAppliedAgentTemplates,
+        getAppliedAgentTemplate), and for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
@@ -7036,7 +7036,7 @@ components:
             for an admin), and a disabled one only for its owner and admins.
             Someone else's personal assistant and other disabled ones are left
             out like an unknown id. The web app shows it as a notice only the
-            author sees; askAssistant asks one once it is a member.
+            author sees; askAgent asks one once it is a member.
           items:
             $ref: "#/components/schemas/NotAskedAssistant"
     InteractiveUI:
@@ -7545,7 +7545,7 @@ components:
             For `notMember`: the author may add it with addChannelMember (not
             to a direct conversation or an archived channel, and another
             person's assistant only as an admin).
-    AskAssistantRequest:
+    AskAgentRequest:
       type: object
       additionalProperties: false
       required: [agentId]
@@ -7568,19 +7568,19 @@ components:
         (writing: it works) until it is done or failed. It waits (waiting)
         while a tool call needs the confirmation of the person it is for,
         or the assistant asked them a question (tool ask_person;
-        listAssistantConfirmations, decideAssistantConfirmation), and goes
+        listAgentConfirmations, decideAgentConfirmation), and goes
         on once they decide, or while a skill's script waits for a sandbox
         or runs in one (waitingFor sandbox, with its place in the queue
         until it runs), or while the person it is for reviews it
         (waitingFor review): its run read their own calendar, Drive or mail
         in a conversation others read, so its text reaches the
         conversation only once they post it, or stays theirs
-        (getAssistantAnswerPreview, decideAssistantAnswerPreview;
+        (getAgentAnswerPreview, decideAgentAnswerPreview;
         problem keptPrivate). `steps` show what the run went through, the last
         one the current; the message's `createdAt` and `closedAt` give the
         time it took. The person it is for (`forId`) and the owners and
         admins of the conversation cancel it or take it over
-        (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry
+        (cancelAgentAnswer, takeOverAgentAnswer). Failures carry
         their reason in `problem`, which the client shows in its own
         language: `canceled` and `takenOver` are the stops, with
         `stoppedBy`.
@@ -7608,7 +7608,7 @@ components:
           format: uuid
           description: >-
             The event rule of the channel that started the answer, without a
-            mention (listAssistantEventRules); absent for any other answer.
+            mention (listAgentEventRules); absent for any other answer.
         forId:
           type: string
           format: uuid
@@ -7675,7 +7675,7 @@ components:
         what it does (`text`, its tool report_progress) or the tool it used
         (`tool`). A tool an always-allow rule let run without asking
         names the rule (`rule`, which the person may revoke with
-        deleteAssistantHook) and where the call sent (`to`): a receipt, for
+        deleteAgentHook) and where the call sent (`to`): a receipt, for
         the person the answer is for alone; anyone else reads only that a
         rule allowed it (`ruled`).
       properties:

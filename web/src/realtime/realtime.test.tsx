@@ -161,7 +161,7 @@ test('each event makes exactly its queries stale', () => {
     ['schedule', 'reminders'],
     ['schedule', 'summary'],
   ]);
-  expect(keysFor({ type: 'assistant-tasks.changed', assistantTaskId: 't1' })).toEqual([
+  expect(keysFor({ type: 'assistant-tasks.changed', agentTaskId: 't1' })).toEqual([
     ['schedule', 'assistant-tasks'],
   ]);
   expect(keysFor({ type: 'mention.added', channelId: c, messageId: 'm1' })).toEqual([

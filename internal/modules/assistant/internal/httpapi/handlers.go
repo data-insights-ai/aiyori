@@ -146,9 +146,9 @@ func (h *Handlers) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled
 	return ToAssistant(a), nil
 }
 
-// ListAssistantModels implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantModels(ctx context.Context, r api.ListAssistantModelsRequestObject) (api.ListAssistantModelsResponseObject, error) {
-	models, err := h.service.Models(ctx, r.Params.Purpose != nil && *r.Params.Purpose == api.ListAssistantModelsParamsPurposeSearch)
+// ListAgentModels implements api.StrictServerInterface.
+func (h *Handlers) ListAgentModels(ctx context.Context, r api.ListAgentModelsRequestObject) (api.ListAgentModelsResponseObject, error) {
+	models, err := h.service.Models(ctx, r.Params.Purpose != nil && *r.Params.Purpose == api.ListAgentModelsParamsPurposeSearch)
 	if err != nil {
 		return nil, err
 	}
@@ -156,29 +156,29 @@ func (h *Handlers) ListAssistantModels(ctx context.Context, r api.ListAssistantM
 	for i, m := range models {
 		items[i] = api.AssistantModel{Provider: m.Provider, Id: m.ID, Label: m.Label, Priced: m.Priced, Keyed: m.Keyed}
 	}
-	return api.ListAssistantModels200JSONResponse{Items: items}, nil
+	return api.ListAgentModels200JSONResponse{Items: items}, nil
 }
 
-// GetAssistantInstructions implements api.StrictServerInterface.
-func (h *Handlers) GetAssistantInstructions(
-	ctx context.Context, _ api.GetAssistantInstructionsRequestObject,
-) (api.GetAssistantInstructionsResponseObject, error) {
+// GetAgentInstructions implements api.StrictServerInterface.
+func (h *Handlers) GetAgentInstructions(
+	ctx context.Context, _ api.GetAgentInstructionsRequestObject,
+) (api.GetAgentInstructionsResponseObject, error) {
 	text, err := h.service.OrganizationInstructions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAssistantInstructions200JSONResponse{Instructions: text}, nil
+	return api.GetAgentInstructions200JSONResponse{Instructions: text}, nil
 }
 
-// SetAssistantInstructions implements api.StrictServerInterface.
-func (h *Handlers) SetAssistantInstructions(
-	ctx context.Context, r api.SetAssistantInstructionsRequestObject,
-) (api.SetAssistantInstructionsResponseObject, error) {
+// SetAgentInstructions implements api.StrictServerInterface.
+func (h *Handlers) SetAgentInstructions(
+	ctx context.Context, r api.SetAgentInstructionsRequestObject,
+) (api.SetAgentInstructionsResponseObject, error) {
 	text, err := h.service.SetOrganizationInstructions(ctx, r.Body.Instructions)
 	if err != nil {
 		return nil, err
 	}
-	return api.SetAssistantInstructions200JSONResponse{Instructions: text}, nil
+	return api.SetAgentInstructions200JSONResponse{Instructions: text}, nil
 }
 
 // ToAssistant is a hosted agent's settings as the contract has them.

@@ -13,8 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/rules"
 )
 
-// ListAssistantEventRules implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantEventRules(ctx context.Context, r api.ListAssistantEventRulesRequestObject) (api.ListAssistantEventRulesResponseObject, error) {
+// ListAgentEventRules implements api.StrictServerInterface.
+func (h *Handlers) ListAgentEventRules(ctx context.Context, r api.ListAgentEventRulesRequestObject) (api.ListAgentEventRulesResponseObject, error) {
 	list, err := h.events.Rules(ctx, uuid.UUID(r.Params.ChannelId))
 	if err != nil {
 		return nil, err
@@ -23,13 +23,13 @@ func (h *Handlers) ListAssistantEventRules(ctx context.Context, r api.ListAssist
 	for i, rule := range list {
 		items[i] = toEventRule(rule)
 	}
-	return api.ListAssistantEventRules200JSONResponse{Items: items}, nil
+	return api.ListAgentEventRules200JSONResponse{Items: items}, nil
 }
 
-// CreateAssistantEventRule implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistantEventRule(
-	ctx context.Context, r api.CreateAssistantEventRuleRequestObject,
-) (api.CreateAssistantEventRuleResponseObject, error) {
+// CreateAgentEventRule implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentEventRule(
+	ctx context.Context, r api.CreateAgentEventRuleRequestObject,
+) (api.CreateAgentEventRuleResponseObject, error) {
 	b := r.Body
 	in := rules.Rule{
 		ChannelID: uuid.UUID(b.ChannelId), AssistantID: uuid.UUID(b.AgentId), Name: b.Name, Kind: rules.Kind(b.Kind),
@@ -43,13 +43,13 @@ func (h *Handlers) CreateAssistantEventRule(
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateAssistantEventRule201JSONResponse(toEventRule(created)), nil
+	return api.CreateAgentEventRule201JSONResponse(toEventRule(created)), nil
 }
 
-// UpdateAssistantEventRule implements api.StrictServerInterface.
-func (h *Handlers) UpdateAssistantEventRule(
-	ctx context.Context, r api.UpdateAssistantEventRuleRequestObject,
-) (api.UpdateAssistantEventRuleResponseObject, error) {
+// UpdateAgentEventRule implements api.StrictServerInterface.
+func (h *Handlers) UpdateAgentEventRule(
+	ctx context.Context, r api.UpdateAgentEventRuleRequestObject,
+) (api.UpdateAgentEventRuleResponseObject, error) {
 	b := r.Body
 	c := rules.Change{
 		Version: b.Version, Name: b.Name, Words: b.Words, Pattern: b.Pattern, Instruction: b.Instruction,
@@ -59,17 +59,17 @@ func (h *Handlers) UpdateAssistantEventRule(
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateAssistantEventRule200JSONResponse(toEventRule(updated)), nil
+	return api.UpdateAgentEventRule200JSONResponse(toEventRule(updated)), nil
 }
 
-// DeleteAssistantEventRule implements api.StrictServerInterface.
-func (h *Handlers) DeleteAssistantEventRule(
-	ctx context.Context, r api.DeleteAssistantEventRuleRequestObject,
-) (api.DeleteAssistantEventRuleResponseObject, error) {
+// DeleteAgentEventRule implements api.StrictServerInterface.
+func (h *Handlers) DeleteAgentEventRule(
+	ctx context.Context, r api.DeleteAgentEventRuleRequestObject,
+) (api.DeleteAgentEventRuleResponseObject, error) {
 	if err := h.events.Delete(ctx, uuid.UUID(r.EventRuleId)); err != nil {
 		return nil, err
 	}
-	return api.DeleteAssistantEventRule204Response{}, nil
+	return api.DeleteAgentEventRule204Response{}, nil
 }
 
 func toEventRule(r rules.Rule) api.AssistantEventRule {

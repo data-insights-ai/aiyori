@@ -7,7 +7,7 @@ depends: []
 
 Five lists with five APIs wait for a person today: message proposals
 (`/message-proposals`), skill proposals (`/skill-proposals`), tool calls
-to confirm (`/assistant-confirmations`), proposed entries of a channel's
+to confirm (`/agent-confirmations`), proposed entries of a channel's
 record (`/channel-entries/{id}/confirmation`) and workflows an agent
 proposed (from 0.7.0, `propose_workflow`, ADR 0037). A person should not need to know where an agent or a workflow
 left something for them. Part of the 0.5.0 break.

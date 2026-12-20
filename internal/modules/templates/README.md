@@ -43,7 +43,7 @@ applied template, written templates and the policy follow.
   step acts as the assistant. The answer is a `PartError` with the
   part's operation's status.
 - A retried apply with the same Idempotency-Key answers the applied
-  template (`x-idempotent: get getAppliedAssistantTemplate`).
+  template (`x-idempotent: get getAppliedAgentTemplate`).
 - Removing (`remove.go`) runs each part's operation as the caller, the
   last created first, with the same scopes: it deletes the skills and
   workflows applying created, takes back the membership where the
@@ -84,7 +84,7 @@ parts:
   with `channels` the workflow is created once per channel. Where the
   workflow names an assistant it holds `{"example": "<label>"}`, which
   the template's assistant fills. No part holds an id of a workspace.
-- `validateAssistantTemplate` reports unknown fields, a placeholder
+- `validateAgentTemplate` reports unknown fields, a placeholder
   without parameter, an unused parameter and a parameter of the wrong
   type, then renders the parts with the examples and checks each as its
   owner would: the workflow's definition (`workflows.CheckDefinition`,

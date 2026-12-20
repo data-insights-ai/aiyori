@@ -69,11 +69,11 @@ func withhold(t AssistantTask) AssistantTask {
 	return t
 }
 
-// CancelAssistantTask cancels one for the person it is for, or for whoever
+// CancelAgentTask cancels one for the person it is for, or for whoever
 // manages its assistant. A follow-up or a task is removed; a long job is
 // marked canceled, and the work role cancels the MCP task and closes its
 // answer.
-func (s *Service) CancelAssistantTask(ctx context.Context, id uuid.UUID) error {
+func (s *Service) CancelAgentTask(ctx context.Context, id uuid.UUID) error {
 	p, err := caller(ctx)
 	if err != nil {
 		return err

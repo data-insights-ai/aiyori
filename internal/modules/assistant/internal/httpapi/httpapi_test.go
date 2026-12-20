@@ -145,7 +145,7 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) T {
 func TestAHostedAgentIsCreatedChangedAndDisabled(t *testing.T) {
 	h, handlers := newHandlers(t)
 	ctx := identity.WithPrincipal(t.Context(), asAdmin)
-	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/assistant-models", nil), http.StatusOK)
+	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/agent-models", nil), http.StatusOK)
 	if len(models.Items) != 4 || !models.Items[0].Keyed || !models.Items[0].Priced || models.Items[3].Keyed {
 		t.Fatalf("models %+v: the configured anthropic key, no openai key", models)
 	}
@@ -213,19 +213,19 @@ func TestAKeyNeverLeavesTheAPI(t *testing.T) {
 // is refused.
 func TestTheOrganizationsInstructionsThroughTheAPI(t *testing.T) {
 	h := newServer(t)
-	if got := decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/assistant-instructions", nil), http.StatusOK); got.Instructions != "" {
+	if got := decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK); got.Instructions != "" {
 		t.Errorf("none at first: %+v", got)
 	}
-	set := do(t, h, http.MethodPut, "/assistant-instructions", api.AssistantInstructions{Instructions: " Never name a customer. "})
+	set := do(t, h, http.MethodPut, "/agent-instructions", api.AssistantInstructions{Instructions: " Never name a customer. "})
 	got := decode[api.AssistantInstructions](t, set, http.StatusOK)
 	if got.Instructions != "Never name a customer." {
 		t.Errorf("set %+v", got)
 	}
-	got = decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/assistant-instructions", nil), http.StatusOK)
+	got = decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK)
 	if got.Instructions != "Never name a customer." {
 		t.Errorf("read %+v", got)
 	}
-	if rec := do(t, h, http.MethodPut, "/assistant-instructions", api.AssistantInstructions{Instructions: strings.Repeat("a", 20001)}); rec.Code/100 != 4 {
+	if rec := do(t, h, http.MethodPut, "/agent-instructions", api.AssistantInstructions{Instructions: strings.Repeat("a", 20001)}); rec.Code/100 != 4 {
 		t.Errorf("too long: %d", rec.Code)
 	}
 }

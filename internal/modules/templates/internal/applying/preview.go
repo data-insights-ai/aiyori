@@ -162,7 +162,7 @@ func (s *Service) checkAssistant(ctx context.Context, pl *plan, st *step) (error
 }
 
 // keyed are the providers a key is in place for, for the caller
-// (listAssistantModels).
+// (listAgentModels).
 func (s *Service) keyed(ctx context.Context) (map[string]bool, error) {
 	models, err := s.p.Assistants.Models(ctx, false)
 	if err != nil {

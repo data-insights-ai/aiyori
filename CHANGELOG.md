@@ -40,6 +40,8 @@ first release they are the whole section.
   | the notification setting `assistantReactions` | `agentReactions` |
   | the retention policy's `assistantRunDays` | `agentRunDays` |
   | the export's `serviceAccountWebhooks` | `agentWebhooks` |
+  | `/assistant-models`, `/assistant-instructions`, `/assistant-trust-policy`, `/assistant-hooks`, `/assistant-confirmations`, `/assistant-event-rules`, `/assistant-answers`, `/assistant-tasks`, `/assistant-templates`, `/assistant-template-validations`, `/assistant-template-previews`, `/applied-assistant-templates` | the same paths starting `/agent-` and `/applied-agent-templates`; `{assistantTaskId}` is `{agentTaskId}` |
+  | every operation and MCP tool named `…Assistant…` (`askAssistant`, `listAssistantTasks`, `applyAssistantTemplate` and the others on those paths) | the same name with `Agent` (`askAgent`, `listAgentTasks`, `applyAgentTemplate`) |
   | the A2A card's name and texts "An assistant" | "An agent" |
   | a channel entry's `by.kind` `assistant` | `agent` |
 

@@ -77,11 +77,11 @@ export function resetAssistantTaskMock() {
 }
 
 const changed = (id: string) => {
-  mockRealtime.emit(`user:${me()}`, { type: 'assistant-tasks.changed', assistantTaskId: id });
+  mockRealtime.emit(`user:${me()}`, { type: 'assistant-tasks.changed', agentTaskId: id });
 };
 
 export const assistantTaskHandlers = [
-  http.post('/assistant-tasks', async ({ request, response }) => {
+  http.post('/agent-tasks', async ({ request, response }) => {
     const body = await request.json();
     const task: AssistantTask = {
       id: crypto.randomUUID(),
@@ -101,13 +101,13 @@ export const assistantTaskHandlers = [
     changed(task.id);
     return response(201).json(task);
   }),
-  http.get('/assistant-tasks', ({ query, response }) => {
+  http.get('/agent-tasks', ({ query, response }) => {
     const agentId = query.get('agentId');
     const items = state.tasks.filter((t) => (agentId ? t.agentId === agentId : t.userId === me()));
     return response(200).json({ items });
   }),
-  http.delete('/assistant-tasks/{assistantTaskId}', ({ params, response }) => {
-    const task = state.tasks.find((t) => t.id === params.assistantTaskId);
+  http.delete('/agent-tasks/{agentTaskId}', ({ params, response }) => {
+    const task = state.tasks.find((t) => t.id === params.agentTaskId);
     if (!task)
       return response('default').json(
         { type: 'about:blank', title: 'Not Found', status: 404 },

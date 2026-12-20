@@ -141,7 +141,7 @@ export function useAssistantModels() {
     queryKey: assistantKeys.models,
     enabled: !guest,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-models');
+      const { data, error, response } = await api.GET('/agent-models');
       if (error) fail(error, response);
       return data;
     },

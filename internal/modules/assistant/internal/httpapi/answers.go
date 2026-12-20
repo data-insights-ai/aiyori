@@ -13,16 +13,16 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 )
 
-// CancelAssistantAnswer implements api.StrictServerInterface.
-func (h *Handlers) CancelAssistantAnswer(ctx context.Context, r api.CancelAssistantAnswerRequestObject) (api.CancelAssistantAnswerResponseObject, error) {
+// CancelAgentAnswer implements api.StrictServerInterface.
+func (h *Handlers) CancelAgentAnswer(ctx context.Context, r api.CancelAgentAnswerRequestObject) (api.CancelAgentAnswerResponseObject, error) {
 	if err := h.service.CancelAnswer(ctx, uuid.UUID(r.AnswerId)); err != nil {
 		return nil, err
 	}
-	return api.CancelAssistantAnswer204Response{}, nil
+	return api.CancelAgentAnswer204Response{}, nil
 }
 
-// TakeOverAssistantAnswer implements api.StrictServerInterface.
-func (h *Handlers) TakeOverAssistantAnswer(ctx context.Context, r api.TakeOverAssistantAnswerRequestObject) (api.TakeOverAssistantAnswerResponseObject, error) {
+// TakeOverAgentAnswer implements api.StrictServerInterface.
+func (h *Handlers) TakeOverAgentAnswer(ctx context.Context, r api.TakeOverAgentAnswerRequestObject) (api.TakeOverAgentAnswerResponseObject, error) {
 	handover, err := h.service.TakeOverAnswer(ctx, uuid.UUID(r.AnswerId))
 	if err != nil {
 		return nil, err
@@ -31,7 +31,7 @@ func (h *Handlers) TakeOverAssistantAnswer(ctx context.Context, r api.TakeOverAs
 	if err != nil {
 		return nil, err
 	}
-	return api.TakeOverAssistantAnswer200JSONResponse(toHandover(handover, p.UserID)), nil
+	return api.TakeOverAgentAnswer200JSONResponse(toHandover(handover, p.UserID)), nil
 }
 
 // toHandover is the answer handed over to reader; a receipt's rule and

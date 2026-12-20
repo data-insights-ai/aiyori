@@ -148,13 +148,13 @@ function removed(p: Applied['parts'][number], keepAssistant: boolean): Outcome {
 }
 
 export const appliedHandlers = [
-  http.post('/assistant-template-previews', async ({ request, response }) => {
+  http.post('/agent-template-previews', async ({ request, response }) => {
     const body = await request.json();
     const d = shipped.find((t) => t.id === body.templateId);
     if (!d) return response('default').json(problem(404), { status: 404 });
     return response(200).json(preview(d, body));
   }),
-  http.post('/applied-assistant-templates', async ({ request, response }) => {
+  http.post('/applied-agent-templates', async ({ request, response }) => {
     const body = await request.json();
     const d = shipped.find((t) => t.id === body.templateId);
     if (!d) return response('default').json(problem(404), { status: 404 });
@@ -181,14 +181,14 @@ export const appliedHandlers = [
     });
     return response(201).json(applied);
   }),
-  http.get('/applied-assistant-templates', ({ response }) =>
+  http.get('/applied-agent-templates', ({ response }) =>
     response(200).json({ items: state.applied }),
   ),
-  http.get('/applied-assistant-templates/{appliedId}', ({ params, response }) => {
+  http.get('/applied-agent-templates/{appliedId}', ({ params, response }) => {
     const a = state.applied.find((x) => x.id === params.appliedId);
     return a ? response(200).json(a) : response('default').json(problem(404), { status: 404 });
   }),
-  http.delete('/applied-assistant-templates/{appliedId}', ({ params, request, response }) => {
+  http.delete('/applied-agent-templates/{appliedId}', ({ params, request, response }) => {
     const a = state.applied.find((x) => x.id === params.appliedId);
     if (!a) return response('default').json(problem(404), { status: 404 });
     const keep = new URL(request.url).searchParams.get('keepAssistant') === 'true';

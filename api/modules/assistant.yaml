@@ -18,7 +18,7 @@ tags:
   - name: assistant-confirmation
     description: >-
       Approving the assistants' tool calls that wait for the person who
-      asked (decideAssistantConfirmation with confirm true; refusing and
+      asked (decideAgentConfirmation with confirm true; refusing and
       answering need only assistant:write). A key with this scope lets the
       agent that holds it approve what an assistant does for it, also in a
       run that agent started, so a prompt-injected agent could approve
@@ -283,9 +283,9 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-models:
+  /agent-models:
     get:
-      operationId: listAssistantModels
+      operationId: listAgentModels
       summary: List the chat models an assistant can use, or the embedding models of the workspace search.
       description: >-
         Each model says whether a key of its provider is in place.
@@ -308,9 +308,9 @@ paths:
                 $ref: "#/components/schemas/AssistantModelList"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-instructions:
+  /agent-instructions:
     get:
-      operationId: getAssistantInstructions
+      operationId: getAgentInstructions
       summary: Get the organization's instructions, which every assistant follows in every run.
       description: >-
         Admins set them once for the organization. They stand after
@@ -329,7 +329,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     put:
-      operationId: setAssistantInstructions
+      operationId: setAgentInstructions
       summary: Replace the organization's instructions for every assistant; empty removes them.
       tags: [assistant]
       x-permission: admin
@@ -348,9 +348,9 @@ paths:
                 $ref: "#/components/schemas/AssistantInstructions"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-trust-policy:
+  /agent-trust-policy:
     get:
-      operationId: getAssistantTrustPolicy
+      operationId: getAgentTrustPolicy
       summary: Get the organization's caps on what people let assistants do without asking.
       description: >-
         The highest always-allow level per tool group, whether a rule may
@@ -371,7 +371,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     put:
-      operationId: setAssistantTrustPolicy
+      operationId: setAgentTrustPolicy
       summary: Replace the organization's caps on always-allow rules.
       description: >-
         A person's rule beyond the caps lifts nothing while they hold, and
@@ -436,9 +436,9 @@ paths:
                 $ref: "#/components/schemas/HandbookSearchResults"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-hooks:
+  /agent-hooks:
     get:
-      operationId: listAssistantHooks
+      operationId: listAgentHooks
       summary: List the rule hooks of one scope the caller manages, in the order they run.
       description: >-
         Every tool call of an assistant passes the hooks before and after it:
@@ -468,7 +468,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAssistantHook
+      operationId: createAgentHook
       summary: Add a rule hook to a scope the caller manages.
       description: >-
         Any active hook that fails a call denies it, so no scope lifts the
@@ -494,9 +494,9 @@ paths:
                 $ref: "#/components/schemas/AssistantHook"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-hooks/owners:
+  /agent-hooks/owners:
     get:
-      operationId: listAssistantHookOwners
+      operationId: listAgentHookOwners
       summary: List the channels or assistants the caller manages that have rule hooks, with how many each.
       description: >-
         For finding where rules are without asking each channel: the owners
@@ -521,11 +521,11 @@ paths:
                 $ref: "#/components/schemas/AssistantHookOwnerList"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-hooks/{hookId}:
+  /agent-hooks/{hookId}:
     parameters:
       - $ref: "#/components/parameters/HookId"
     delete:
-      operationId: deleteAssistantHook
+      operationId: deleteAgentHook
       summary: Remove a rule hook of a scope the caller manages.
       description: >-
         An API key removes trust rules (always allow) only: removing any
@@ -538,9 +538,9 @@ paths:
           description: Removed.
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-confirmations:
+  /agent-confirmations:
     get:
-      operationId: listAssistantConfirmations
+      operationId: listAgentConfirmations
       summary: List the assistants' tool calls that wait for the caller to confirm them, oldest first.
       description: >-
         A confirm hook, or a question of the tool ask_person, makes an answer
@@ -557,11 +557,11 @@ paths:
                 $ref: "#/components/schemas/AssistantConfirmationList"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-confirmations/{confirmationId}/decision:
+  /agent-confirmations/{confirmationId}/decision:
     parameters:
       - $ref: "#/components/parameters/ConfirmationId"
     put:
-      operationId: decideAssistantConfirmation
+      operationId: decideAgentConfirmation
       summary: Confirm or refuse a tool call that waits for the caller.
       description: >-
         Only the person who asked decides. The answer goes on either way.
@@ -589,9 +589,9 @@ paths:
                 $ref: "#/components/schemas/AssistantConfirmation"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-event-rules:
+  /agent-event-rules:
     get:
-      operationId: listAssistantEventRules
+      operationId: listAgentEventRules
       summary: List the event rules of a channel the caller reads, oldest first.
       description: >-
         An event rule starts its assistant without a mention when something
@@ -618,7 +618,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAssistantEventRule
+      operationId: createAgentEventRule
       summary: Add an event rule to a channel the caller manages.
       description: >-
         Refused in direct and end-to-end encrypted conversations. The
@@ -643,11 +643,11 @@ paths:
                 $ref: "#/components/schemas/AssistantEventRule"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-event-rules/{eventRuleId}:
+  /agent-event-rules/{eventRuleId}:
     parameters:
       - $ref: "#/components/parameters/EventRuleId"
     patch:
-      operationId: updateAssistantEventRule
+      operationId: updateAgentEventRule
       summary: Change, pause or resume an event rule of a channel the caller manages.
       description: >-
         Only the fields sent change; the kind, the assistant and the sender
@@ -670,7 +670,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     delete:
-      operationId: deleteAssistantEventRule
+      operationId: deleteAgentEventRule
       summary: Remove an event rule of a channel the caller manages.
       description: An answer the rule started stays, and names the rule no longer.
       tags: [assistant]
@@ -680,11 +680,11 @@ paths:
           description: Removed.
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-answers/{answerId}/cancel:
+  /agent-answers/{answerId}/cancel:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
     post:
-      operationId: cancelAssistantAnswer
+      operationId: cancelAgentAnswer
       summary: Cancel an assistant's answer that is still going.
       description: >-
         Its run stops at once and the answer closes as failed with the
@@ -700,14 +700,14 @@ paths:
           description: The answer is canceled.
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-answers/{answerId}/take-over:
+  /agent-answers/{answerId}/take-over:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
     post:
-      operationId: takeOverAssistantAnswer
+      operationId: takeOverAgentAnswer
       summary: Take over an assistant's answer that is still going.
       description: >-
-        Stops it as cancelAssistantAnswer does, with the problem `takenOver`
+        Stops it as cancelAgentAnswer does, with the problem `takenOver`
         and the caller as `stoppedBy`, and returns its text, steps and files
         so the caller goes on where it stopped.
       tags: [assistant]
@@ -722,17 +722,17 @@ paths:
                 $ref: "#/components/schemas/AssistantHandover"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-answers/{answerId}/preview:
+  /agent-answers/{answerId}/preview:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
     get:
-      operationId: getAssistantAnswerPreview
+      operationId: getAgentAnswerPreview
       summary: Read an answer held for the caller, which they post or keep.
       description: >-
         An answer whose run read the caller's own calendar, Drive or mail in
         a conversation others read waits for their review (waitingFor
         review): its text, naming what it read, is theirs alone until they
-        post it (decideAssistantAnswerPreview). It stays readable to them,
+        post it (decideAgentAnswerPreview). It stays readable to them,
         and to them alone, after they decide. 404 for anyone else and for
         an answer that was never held.
       tags: [assistant]
@@ -747,11 +747,11 @@ paths:
                 $ref: "#/components/schemas/AssistantAnswerPreview"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-answers/{answerId}/preview/decision:
+  /agent-answers/{answerId}/preview/decision:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
     put:
-      operationId: decideAssistantAnswerPreview
+      operationId: decideAgentAnswerPreview
       summary: Post an answer held for the caller to its conversation, or keep it.
       description: >-
         post true puts exactly the text the caller was shown (textHash) into
@@ -835,7 +835,7 @@ paths:
       operationId: setAiSearch
       summary: Set the embedding model of the workspace search, or turn it off.
       description: >-
-        `model` is one of listAssistantModels with `purpose=search`; without
+        `model` is one of listAgentModels with `purpose=search`; without
         it, search finds by words alone. A change drops every vector and
         embeds every message again with the new model, newest first, paid as
         a mention in its channel by its author's side; end-to-end encrypted
@@ -1464,9 +1464,9 @@ paths:
           description: The answer is gone.
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-tasks:
+  /agent-tasks:
     get:
-      operationId: listAssistantTasks
+      operationId: listAgentTasks
       summary: List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
       description: >-
         Changes reach the caller as assistant-tasks.changed. Reminders an
@@ -1495,7 +1495,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAssistantTask
+      operationId: createAgentTask
       summary: Create a recurring task for one of the caller's own assistants.
       description: >-
         It runs with the caller's permissions, answers in their direct
@@ -1519,11 +1519,11 @@ paths:
                 $ref: "#/components/schemas/AssistantTask"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-tasks/{assistantTaskId}:
+  /agent-tasks/{agentTaskId}:
     parameters:
       - $ref: "#/components/parameters/AssistantTaskId"
     delete:
-      operationId: cancelAssistantTask
+      operationId: cancelAgentTask
       summary: Cancel a follow-up, a recurring task or a long job.
       description: >-
         For the person it is for, the assistant's owner or an admin. A
@@ -1539,7 +1539,7 @@ paths:
 components:
   parameters:
     AssistantTaskId:
-      name: assistantTaskId
+      name: agentTaskId
       in: path
       required: true
       schema:
@@ -2391,7 +2391,7 @@ components:
           additionalProperties: true
         callHash:
           type: string
-          description: Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it.
+          description: Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it.
         target:
           type: string
         readsChannel:
@@ -2705,7 +2705,7 @@ components:
         model:
           type: string
           maxLength: 200
-          description: An id from listAssistantModels.
+          description: An id from listAgentModels.
         instructions:
           type: string
           maxLength: 20000
@@ -2765,7 +2765,7 @@ components:
         provider:
           type: string
           maxLength: 60
-          description: Changes with the model; a model of listAssistantModels for the provider given or kept.
+          description: Changes with the model; a model of listAgentModels for the provider given or kept.
         model:
           type: string
           maxLength: 200
@@ -2874,7 +2874,7 @@ components:
           type: object
           additionalProperties: false
           required: [present]
-          description: Whether the organization set instructions every assistant follows before its own (getAssistantInstructions reads them).
+          description: Whether the organization set instructions every assistant follows before its own (getAgentInstructions reads them).
           properties:
             present:
               type: boolean
@@ -3208,7 +3208,7 @@ components:
           type: string
         model:
           type: string
-          description: One of listAssistantModels for its provider.
+          description: One of listAgentModels for its provider.
         instructions:
           type: string
           maxLength: 20000
@@ -3462,7 +3462,7 @@ components:
         provider:
           type: string
           maxLength: 60
-          description: A provider of listAssistantModels.
+          description: A provider of listAgentModels.
         key:
           type: string
           minLength: 8

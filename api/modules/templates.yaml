@@ -11,14 +11,14 @@ tags:
     x-scope-group: integrations
 
 paths:
-  /assistant-templates:
+  /agent-templates:
     get:
-      operationId: listAssistantTemplates
+      operationId: listAgentTemplates
       summary: List the templates, by id, with their texts in each language.
       description: >-
         The templates the release ships, each with its version and its
         title, summary and parameter labels in English, German and Spanish.
-        getAssistantTemplate gives a template's definition.
+        getAgentTemplate gives a template's definition.
       tags: [template]
       x-permission: signed-in
       responses:
@@ -30,11 +30,11 @@ paths:
                 $ref: "#/components/schemas/AssistantTemplateList"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-templates/{templateId}:
+  /agent-templates/{templateId}:
     parameters:
       - $ref: "#/components/parameters/TemplateId"
     get:
-      operationId: getAssistantTemplate
+      operationId: getAgentTemplate
       summary: Get a template with its definition.
       description: >-
         The definition as its author wrote it, with its parameters and
@@ -50,9 +50,9 @@ paths:
                 $ref: "#/components/schemas/AssistantTemplate"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-template-validations:
+  /agent-template-validations:
     post:
-      operationId: validateAssistantTemplate
+      operationId: validateAgentTemplate
       x-body-limit: 294912
       summary: Check a template's definition without storing it.
       description: >-
@@ -81,13 +81,13 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
-  /assistant-template-previews:
+  /agent-template-previews:
     post:
-      operationId: previewAssistantTemplate
+      operationId: previewAgentTemplate
       x-body-limit: 294912
       summary: Show what applying a template would create, without creating it.
       description: >-
-        Takes the same body as applyAssistantTemplate and writes nothing.
+        Takes the same body as applyAgentTemplate and writes nothing.
         Returns the values' problems and each part as applying would create
         it: the assistant with its rendered name and instructions, its model
         and whether a key of its provider is in place for the caller; each
@@ -121,9 +121,9 @@ paths:
                 $ref: "#/components/schemas/AssistantTemplatePreview"
         default:
           $ref: "#/components/responses/Problem"
-  /applied-assistant-templates:
+  /applied-agent-templates:
     get:
-      operationId: listAppliedAssistantTemplates
+      operationId: listAppliedAgentTemplates
       summary: List the applied templates the caller owns or applied, and for admins those without owner, newest first.
       description: >-
         An applied template belongs to the owner of its assistant: the
@@ -144,9 +144,9 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: applyAssistantTemplate
+      operationId: applyAgentTemplate
       x-body-limit: 294912
-      x-idempotent: get getAppliedAssistantTemplate
+      x-idempotent: get getAppliedAgentTemplate
       summary: Apply a template, creating its parts as the caller.
       description: >-
         Creates the parts in the order assistant, membership, workflow and
@@ -156,7 +156,7 @@ paths:
         templateVersion and each skill's digest the preview showed; a
         template or a skill that changed since is 409, a missing
         templateVersion or a value with a problem 422. While a part is
-        refused (previewAssistantTemplate shows the refusal) nothing is
+        refused (previewAgentTemplate shows the refusal) nothing is
         created and the answer is that part's refusal, its detail naming
         the part. A part that fails after others were created undoes those
         in reverse, and the answer is the failing part's error, its detail
@@ -184,11 +184,11 @@ paths:
                 $ref: "#/components/schemas/AppliedAssistantTemplate"
         default:
           $ref: "#/components/responses/Problem"
-  /applied-assistant-templates/{appliedId}:
+  /applied-agent-templates/{appliedId}:
     parameters:
       - $ref: "#/components/parameters/AppliedId"
     get:
-      operationId: getAppliedAssistantTemplate
+      operationId: getAppliedAgentTemplate
       summary: Get an applied template with what each part created.
       description: >-
         404 for one the caller neither owns nor applied, and for an admin
@@ -205,7 +205,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     delete:
-      operationId: removeAppliedAssistantTemplate
+      operationId: removeAppliedAgentTemplate
       summary: Remove an applied template, taking back what it created.
       description: >-
         Runs each part's operation as the caller, with the caller's rights
@@ -221,7 +221,7 @@ paths:
         template stays, and the answer is that operation's error, its
         detail naming the part; removing again goes on from there. 404 for
         an applied template the caller does not see
-        (getAppliedAssistantTemplate).
+        (getAppliedAgentTemplate).
       tags: [template]
       x-permission: signed-in; each part as its own operation
       x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
@@ -528,7 +528,7 @@ components:
       description: >-
         The template's assistant: an existing one (agentId), which
         keeps its name and instructions, or a new one with owner, provider
-        and model (listAssistantModels), named and instructed by the
+        and model (listAgentModels), named and instructed by the
         template. An admin creates the organization's, everyone their own
         (createAssistant).
       properties:
@@ -632,7 +632,7 @@ components:
           type: string
         keyed:
           type: boolean
-          description: Whether a key of the provider is in place for the caller (listAssistantModels).
+          description: Whether a key of the provider is in place for the caller (listAgentModels).
     AssistantTemplatePreviewWorkflow:
       type: object
       additionalProperties: false

@@ -87,31 +87,28 @@ function decide(m: Message, text: string, post: boolean) {
   m.answer = answer;
 }
 
-/** getAssistantAnswerPreview and decideAssistantAnswerPreview. */
+/** getAgentAnswerPreview and decideAgentAnswerPreview. */
 export const answerPreviewHandlers = [
-  http.get('/assistant-answers/{answerId}/preview', ({ params, response }) => {
+  http.get('/agent-answers/{answerId}/preview', ({ params, response }) => {
     const found = heldFor(params.answerId);
     if (!found) return response('default').json(problem(404), { status: 404 });
     return response(200).json(found.held.preview);
   }),
-  http.put(
-    '/assistant-answers/{answerId}/preview/decision',
-    async ({ params, request, response }) => {
-      const found = heldFor(params.answerId);
-      if (!found) return response('default').json(problem(404), { status: 404 });
-      const body = await request.json();
-      const { m, held } = found;
-      if (held.preview.decision || body.textHash !== held.preview.textHash)
-        return response('default').json(problem(409), { status: 409 });
-      decide(m, held.preview.text, body.post);
-      held.preview = {
-        ...held.preview,
-        decision: body.post ? 'posted' : 'private',
-        decidedAt: stamp(),
-      };
-      gone(held.notificationId);
-      updated(m);
-      return response(200).json(held.preview);
-    },
-  ),
+  http.put('/agent-answers/{answerId}/preview/decision', async ({ params, request, response }) => {
+    const found = heldFor(params.answerId);
+    if (!found) return response('default').json(problem(404), { status: 404 });
+    const body = await request.json();
+    const { m, held } = found;
+    if (held.preview.decision || body.textHash !== held.preview.textHash)
+      return response('default').json(problem(409), { status: 409 });
+    decide(m, held.preview.text, body.post);
+    held.preview = {
+      ...held.preview,
+      decision: body.post ? 'posted' : 'private',
+      decidedAt: stamp(),
+    };
+    gone(held.notificationId);
+    updated(m);
+    return response(200).json(held.preview);
+  }),
 ];

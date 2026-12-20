@@ -77,7 +77,7 @@ func (s *Service) owner(ctx context.Context, p identity.Principal, o Owner) (*uu
 // instructions.
 func (s *Service) checked(in Settings) (Settings, error) {
 	if _, ok := s.models.Catalog().Model(in.Provider, in.Model); !ok {
-		return Settings{}, fmt.Errorf("%w: model: not one of listAssistantModels for its provider", ErrInvalidInput)
+		return Settings{}, fmt.Errorf("%w: model: not one of listAgentModels for its provider", ErrInvalidInput)
 	}
 	text, err := normalizeInstructions(in.Instructions)
 	if err != nil {

@@ -44,7 +44,7 @@ func (s *Service) SetSearchModel(ctx context.Context, m embeddings.SearchModel) 
 	}
 	if m.On() {
 		if _, ok := s.models.Catalog().Embedder(m.Provider, m.Model); !ok {
-			return embeddings.SearchModel{}, invalid("model", "an embedding model of listAssistantModels with purpose search")
+			return embeddings.SearchModel{}, invalid("model", "an embedding model of listAgentModels with purpose search")
 		}
 	} else {
 		m = embeddings.SearchModel{}

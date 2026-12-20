@@ -23,7 +23,7 @@ Done when:
   time keeps its value as example, a channel, person or address gets a
   neutral placeholder marked as an example, so no id, name or address
   of the workspace stays.
-- Export is `getAssistantTemplate`, import `createAssistantTemplate`
+- Export is `getAgentTemplate`, import `createAssistantTemplate`
   with the file's content, checked like any definition.
 - A written template is its author's personal data
   (`assistantTemplates`): erasure deletes `person` templates and takes

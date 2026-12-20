@@ -36,7 +36,7 @@ export function useTemplates() {
   return useQuery({
     queryKey: templateKeys.gallery,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-templates');
+      const { data, error, response } = await api.GET('/agent-templates');
       if (error) fail(error, response);
       return data.items;
     },
@@ -48,7 +48,7 @@ export function useTemplate(id: string) {
   return useQuery({
     queryKey: templateKeys.template(id),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-templates/{templateId}', {
+      const { data, error, response } = await api.GET('/agent-templates/{templateId}', {
         params: { path: { templateId: id } },
       });
       if (error) fail(error, response);
@@ -65,7 +65,7 @@ export function usePreview(body: Application | undefined) {
     enabled: body !== undefined,
     queryFn: async () => {
       if (!body) throw new Error('no values');
-      const { data, error, response } = await api.POST('/assistant-template-previews', { body });
+      const { data, error, response } = await api.POST('/agent-template-previews', { body });
       if (error) fail(error, response);
       return data;
     },
@@ -85,7 +85,7 @@ export function useApply() {
     mutationFn: async (body: Application) => {
       const text = JSON.stringify(body);
       if (last.current?.body !== text) last.current = { body: text, key: crypto.randomUUID() };
-      const { data, error, response } = await api.POST('/applied-assistant-templates', {
+      const { data, error, response } = await api.POST('/applied-agent-templates', {
         body,
         params: { header: { 'Idempotency-Key': last.current.key } },
       });
@@ -103,12 +103,9 @@ export function useRemoveApplied(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (keepAssistant: boolean) => {
-      const { data, error, response } = await api.DELETE(
-        '/applied-assistant-templates/{appliedId}',
-        {
-          params: { path: { appliedId: id }, query: { keepAssistant } },
-        },
-      );
+      const { data, error, response } = await api.DELETE('/applied-agent-templates/{appliedId}', {
+        params: { path: { appliedId: id }, query: { keepAssistant } },
+      });
       if (error) fail(error, response);
       return data;
     },
@@ -125,7 +122,7 @@ export function useAppliedTemplates() {
     queryKey: templateKeys.applied,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
-      const { data, error, response } = await api.GET('/applied-assistant-templates', {
+      const { data, error, response } = await api.GET('/applied-agent-templates', {
         params: { query: pageParam ? { cursor: pageParam } : {} },
       });
       if (error) fail(error, response);

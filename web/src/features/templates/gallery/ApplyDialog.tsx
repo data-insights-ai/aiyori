@@ -59,7 +59,7 @@ export function ApplyDialog({ templateId, onClose }: { templateId: string; onClo
 
 /**
  * The parameter form, with the assistant to use, beside the preview of
- * what applying creates (previewAssistantTemplate), made again once the
+ * what applying creates (previewAgentTemplate), made again once the
  * values settle. Apply is open while the preview shows the values as
  * they are and no part is refused; it names the version and the skills'
  * digests that preview showed, so a template changed since is refused.

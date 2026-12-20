@@ -29,7 +29,7 @@ func (e Event) Topic() string { return chat.UserTopic(e.UserID) }
 
 // Payload is the event's type and the task's id.
 func (e Event) Payload() ([]byte, error) {
-	return json.Marshal(map[string]string{"type": TasksChanged, "assistantTaskId": e.TaskID.String()}, json.Deterministic(true))
+	return json.Marshal(map[string]string{"type": TasksChanged, "agentTaskId": e.TaskID.String()}, json.Deterministic(true))
 }
 
 // emitter collects a transaction's events and writes them in it.

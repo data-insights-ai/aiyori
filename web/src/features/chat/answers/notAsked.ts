@@ -62,7 +62,7 @@ export function useNotAsked(messageId: string): NotAsked[] {
 }
 
 /** Asks an assistant the message did not ask, once it is a member
- * (askAssistant); its reply arrives in the message's thread. */
+ * (askAgent); its reply arrives in the message's thread. */
 export function useAskAssistant(message: Message) {
   const queryClient = useQueryClient();
   return useMutation({

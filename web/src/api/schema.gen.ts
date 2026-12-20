@@ -1901,7 +1901,7 @@ export interface paths {
          * Ask an assistant that a message names but did not ask.
          * @description For an assistant the message's post listed in `notAsked` and that is now a member; it answers in the message's thread as the mention would have. Only the message's author asks, while they may post there. 400 if the message's current text does not name it, 409 if it is not an enabled member or already answered this message, so a retry starts no second run. Runs are limited per person and hour, as for a mention.
          */
-        post: operations["askAssistant"];
+        post: operations["askAgent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2469,7 +2469,7 @@ export interface paths {
         };
         /**
          * Get a token for the realtime WebSocket.
-         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAssistantTemplates, getAppliedAssistantTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
          */
         get: operations["getRealtimeToken"];
         put?: never;
@@ -3151,7 +3151,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-models": {
+    "/agent-models": {
         parameters: {
             query?: never;
             header?: never;
@@ -3162,7 +3162,7 @@ export interface paths {
          * List the chat models an assistant can use, or the embedding models of the workspace search.
          * @description Each model says whether a key of its provider is in place.
          */
-        get: operations["listAssistantModels"];
+        get: operations["listAgentModels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3171,7 +3171,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-instructions": {
+    "/agent-instructions": {
         parameters: {
             query?: never;
             header?: never;
@@ -3182,9 +3182,9 @@ export interface paths {
          * Get the organization's instructions, which every assistant follows in every run.
          * @description Admins set them once for the organization. They stand after Aiyori's own rules and before each assistant's own instructions, which refine them but never override them. Everyone signed in reads them, so a member sees what governs the assistants.
          */
-        get: operations["getAssistantInstructions"];
+        get: operations["getAgentInstructions"];
         /** Replace the organization's instructions for every assistant; empty removes them. */
-        put: operations["setAssistantInstructions"];
+        put: operations["setAgentInstructions"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3192,7 +3192,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-trust-policy": {
+    "/agent-trust-policy": {
         parameters: {
             query?: never;
             header?: never;
@@ -3203,12 +3203,12 @@ export interface paths {
          * Get the organization's caps on what people let assistants do without asking.
          * @description The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is assistant_trust_policy.changed to everyone.
          */
-        get: operations["getAssistantTrustPolicy"];
+        get: operations["getAgentTrustPolicy"];
         /**
          * Replace the organization's caps on always-allow rules.
          * @description A person's rule beyond the caps lifts nothing while they hold, and the confirmation offers only what they allow. The judge of tainted calls has no switch. A change that allows more (a higher cap, blanket or unattended rules, longer rules, higher rate caps, more own domains, mail outside them) needs a browser session (403 with an API key); narrowing works with a key.
          */
-        put: operations["setAssistantTrustPolicy"];
+        put: operations["setAgentTrustPolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3236,7 +3236,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-hooks": {
+    "/agent-hooks": {
         parameters: {
             query?: never;
             header?: never;
@@ -3247,20 +3247,20 @@ export interface paths {
          * List the rule hooks of one scope the caller manages, in the order they run.
          * @description Every tool call of an assistant passes the hooks before and after it: the organization's first, then the channel's (a mention) or the person's (a direct conversation), then the assistant's.
          */
-        get: operations["listAssistantHooks"];
+        get: operations["listAgentHooks"];
         put?: never;
         /**
          * Add a rule hook to a scope the caller manages.
          * @description Any active hook that fails a call denies it, so no scope lifts the organization's denial. A scope holds at most 50 hooks; a name taken in the scope is 409, but a trust rule replaces the one of its name. A trust rule (always allow) needs a browser session: it decides that the person's confirmation is not needed, so no API key, and no agent holding one, creates it (ADR 0031); keys list and remove them.
          */
-        post: operations["createAssistantHook"];
+        post: operations["createAgentHook"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-hooks/owners": {
+    "/agent-hooks/owners": {
         parameters: {
             query?: never;
             header?: never;
@@ -3271,7 +3271,7 @@ export interface paths {
          * List the channels or assistants the caller manages that have rule hooks, with how many each.
          * @description For finding where rules are without asking each channel: the owners of the scope that hold at least one hook and that the caller manages (a channel's owner its channels, an admin every channel), those with the most hooks first.
          */
-        get: operations["listAssistantHookOwners"];
+        get: operations["listAgentHookOwners"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3280,7 +3280,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-hooks/{hookId}": {
+    "/agent-hooks/{hookId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3296,13 +3296,13 @@ export interface paths {
          * Remove a rule hook of a scope the caller manages.
          * @description An API key removes trust rules (always allow) only: removing any other rule lets assistants do more, so it needs a browser session (403 with a key), as creating a trust rule does (ADR 0031).
          */
-        delete: operations["deleteAssistantHook"];
+        delete: operations["deleteAgentHook"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-confirmations": {
+    "/agent-confirmations": {
         parameters: {
             query?: never;
             header?: never;
@@ -3313,7 +3313,7 @@ export interface paths {
          * List the assistants' tool calls that wait for the caller to confirm them, oldest first.
          * @description A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is assistant.confirmation.updated on the caller's user:<id>.
          */
-        get: operations["listAssistantConfirmations"];
+        get: operations["listAgentConfirmations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3322,7 +3322,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-confirmations/{confirmationId}/decision": {
+    "/agent-confirmations/{confirmationId}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -3336,7 +3336,7 @@ export interface paths {
          * Confirm or refuse a tool call that waits for the caller.
          * @description Only the person who asked decides. The answer goes on either way. 409 for a call that no longer waits (decided, expired after AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and answers a question with assistant:write; to approve a call it also needs assistant-confirmation:write, which the person grants it knowingly (ADR 0031): with it, the agent holding the key approves its own assistant's calls. 403 for a key without it.
          */
-        put: operations["decideAssistantConfirmation"];
+        put: operations["decideAgentConfirmation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3344,7 +3344,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-event-rules": {
+    "/agent-event-rules": {
         parameters: {
             query?: never;
             header?: never;
@@ -3355,20 +3355,20 @@ export interface paths {
          * List the event rules of a channel the caller reads, oldest first.
          * @description An event rule starts its assistant without a mention when something happens in the channel, or reminds the person concerned of an open item of the channel's record. Everyone who reads the channel sees them; `manageable` says whether the caller may change them. A change is event_rule.updated on channel:<id>.
          */
-        get: operations["listAssistantEventRules"];
+        get: operations["listAgentEventRules"];
         put?: never;
         /**
          * Add an event rule to a channel the caller manages.
          * @description Refused in direct and end-to-end encrypted conversations. The assistant must be an enabled member of the channel. A channel runs at most AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR rule runs an hour, paid by the channel side, and holds at most 20 rules; a name taken in the channel is 409.
          */
-        post: operations["createAssistantEventRule"];
+        post: operations["createAgentEventRule"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-event-rules/{eventRuleId}": {
+    "/agent-event-rules/{eventRuleId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3384,17 +3384,17 @@ export interface paths {
          * Remove an event rule of a channel the caller manages.
          * @description An answer the rule started stays, and names the rule no longer.
          */
-        delete: operations["deleteAssistantEventRule"];
+        delete: operations["deleteAgentEventRule"];
         options?: never;
         head?: never;
         /**
          * Change, pause or resume an event rule of a channel the caller manages.
          * @description Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`.
          */
-        patch: operations["updateAssistantEventRule"];
+        patch: operations["updateAgentEventRule"];
         trace?: never;
     };
-    "/assistant-answers/{answerId}/cancel": {
+    "/agent-answers/{answerId}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -3409,14 +3409,14 @@ export interface paths {
          * Cancel an assistant's answer that is still going.
          * @description Its run stops at once and the answer closes as failed with the problem `canceled`, keeping its text, steps and files. 403 for anyone but the person it is for and the conversation's owners and admins (not of a direct one); 409 for a closed answer. An answer.updated event names the answer.
          */
-        post: operations["cancelAssistantAnswer"];
+        post: operations["cancelAgentAnswer"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-answers/{answerId}/take-over": {
+    "/agent-answers/{answerId}/take-over": {
         parameters: {
             query?: never;
             header?: never;
@@ -3429,16 +3429,16 @@ export interface paths {
         put?: never;
         /**
          * Take over an assistant's answer that is still going.
-         * @description Stops it as cancelAssistantAnswer does, with the problem `takenOver` and the caller as `stoppedBy`, and returns its text, steps and files so the caller goes on where it stopped.
+         * @description Stops it as cancelAgentAnswer does, with the problem `takenOver` and the caller as `stoppedBy`, and returns its text, steps and files so the caller goes on where it stopped.
          */
-        post: operations["takeOverAssistantAnswer"];
+        post: operations["takeOverAgentAnswer"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-answers/{answerId}/preview": {
+    "/agent-answers/{answerId}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -3449,9 +3449,9 @@ export interface paths {
         };
         /**
          * Read an answer held for the caller, which they post or keep.
-         * @description An answer whose run read the caller's own calendar, Drive or mail in a conversation others read waits for their review (waitingFor review): its text, naming what it read, is theirs alone until they post it (decideAssistantAnswerPreview). It stays readable to them, and to them alone, after they decide. 404 for anyone else and for an answer that was never held.
+         * @description An answer whose run read the caller's own calendar, Drive or mail in a conversation others read waits for their review (waitingFor review): its text, naming what it read, is theirs alone until they post it (decideAgentAnswerPreview). It stays readable to them, and to them alone, after they decide. 404 for anyone else and for an answer that was never held.
          */
-        get: operations["getAssistantAnswerPreview"];
+        get: operations["getAgentAnswerPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3460,7 +3460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-answers/{answerId}/preview/decision": {
+    "/agent-answers/{answerId}/preview/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -3474,7 +3474,7 @@ export interface paths {
          * Post an answer held for the caller to its conversation, or keep it.
          * @description post true puts exactly the text the caller was shown (textHash) into the conversation as the assistant's answer, with its mentions and notifications; false keeps it theirs, and the answer closes done with the problem keptPrivate, without text. Once, by the person it is for (404 for anyone else); 409 when it is decided or its text is not the one shown. Audited as assistant.answer_reviewed, never the text.
          */
-        put: operations["decideAssistantAnswerPreview"];
+        put: operations["decideAgentAnswerPreview"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3514,7 +3514,7 @@ export interface paths {
         get: operations["getAiSearch"];
         /**
          * Set the embedding model of the workspace search, or turn it off.
-         * @description `model` is one of listAssistantModels with `purpose=search`; without it, search finds by words alone. A change drops every vector and embeds every message again with the new model, newest first, paid as a mention in its channel by its author's side; end-to-end encrypted channels are never embedded. Audited as ai_search.updated.
+         * @description `model` is one of listAgentModels with `purpose=search`; without it, search finds by words alone. A change drops every vector and embeds every message again with the new model, newest first, paid as a mention in its channel by its author's side; end-to-end encrypted channels are never embedded. Audited as ai_search.updated.
          */
         put: operations["setAiSearch"];
         post?: never;
@@ -3930,7 +3930,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-tasks": {
+    "/agent-tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -3941,25 +3941,25 @@ export interface paths {
          * List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
          * @description Changes reach the caller as assistant-tasks.changed. Reminders an assistant set are listed by listReminders.
          */
-        get: operations["listAssistantTasks"];
+        get: operations["listAgentTasks"];
         put?: never;
         /**
          * Create a recurring task for one of the caller's own assistants.
          * @description It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as assistant-tasks.changed.
          */
-        post: operations["createAssistantTask"];
+        post: operations["createAgentTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-tasks/{assistantTaskId}": {
+    "/agent-tasks/{agentTaskId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                assistantTaskId: components["parameters"]["AssistantTaskId"];
+                agentTaskId: components["parameters"]["AssistantTaskId"];
             };
             cookie?: never;
         };
@@ -3970,7 +3970,7 @@ export interface paths {
          * Cancel a follow-up, a recurring task or a long job.
          * @description For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed.
          */
-        delete: operations["cancelAssistantTask"];
+        delete: operations["cancelAgentTask"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7246,7 +7246,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-templates": {
+    "/agent-templates": {
         parameters: {
             query?: never;
             header?: never;
@@ -7255,9 +7255,9 @@ export interface paths {
         };
         /**
          * List the templates, by id, with their texts in each language.
-         * @description The templates the release ships, each with its version and its title, summary and parameter labels in English, German and Spanish. getAssistantTemplate gives a template's definition.
+         * @description The templates the release ships, each with its version and its title, summary and parameter labels in English, German and Spanish. getAgentTemplate gives a template's definition.
          */
-        get: operations["listAssistantTemplates"];
+        get: operations["listAgentTemplates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7266,7 +7266,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-templates/{templateId}": {
+    "/agent-templates/{templateId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7279,7 +7279,7 @@ export interface paths {
          * Get a template with its definition.
          * @description The definition as its author wrote it, with its parameters and their example values; 404 for an id no template has.
          */
-        get: operations["getAssistantTemplate"];
+        get: operations["getAgentTemplate"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7288,7 +7288,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-template-validations": {
+    "/agent-template-validations": {
         parameters: {
             query?: never;
             header?: never;
@@ -7301,14 +7301,14 @@ export interface paths {
          * Check a template's definition without storing it.
          * @description Returns every problem with the path of its field: an unknown field, a placeholder {{params.<name>}} without its parameter, a parameter no part uses, a parameter of the wrong type in a typed field and, with the definition rendered with its example values, each part as the module that creates it checks it (validateWorkflow's check of a definition, the skill format, an assistant's name and instructions). Writes nothing and is no permission to apply.
          */
-        post: operations["validateAssistantTemplate"];
+        post: operations["validateAgentTemplate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/assistant-template-previews": {
+    "/agent-template-previews": {
         parameters: {
             query?: never;
             header?: never;
@@ -7319,16 +7319,16 @@ export interface paths {
         put?: never;
         /**
          * Show what applying a template would create, without creating it.
-         * @description Takes the same body as applyAssistantTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAssistant, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
+         * @description Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAssistant, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
          */
-        post: operations["previewAssistantTemplate"];
+        post: operations["previewAgentTemplate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/applied-assistant-templates": {
+    "/applied-agent-templates": {
         parameters: {
             query?: never;
             header?: never;
@@ -7339,20 +7339,20 @@ export interface paths {
          * List the applied templates the caller owns or applied, and for admins those without owner, newest first.
          * @description An applied template belongs to the owner of its assistant: the person for a person's assistant, none for the organization's, which the admins see. The applier sees what they applied too.
          */
-        get: operations["listAppliedAssistantTemplates"];
+        get: operations["listAppliedAgentTemplates"];
         put?: never;
         /**
          * Apply a template, creating its parts as the caller.
-         * @description Creates the parts in the order assistant, membership, workflow and skill, each through its own operation as the caller, with the caller's rights and, with an API key, that operation's scope. A template adds no permission of its own. The request names the templateVersion and each skill's digest the preview showed; a template or a skill that changed since is 409, a missing templateVersion or a value with a problem 422. While a part is refused (previewAssistantTemplate shows the refusal) nothing is created and the answer is that part's refusal, its detail naming the part. A part that fails after others were created undoes those in reverse, and the answer is the failing part's error, its detail naming the part and that the parts before it were undone. An existing assistant keeps its instructions; a new assistant gets the template's. A workflow is created enabled. A skill is approved where approveSkill would let the caller approve it by hand, otherwise it waits for approval. Send an Idempotency-Key: a retry answers the applied template instead of applying it twice.
+         * @description Creates the parts in the order assistant, membership, workflow and skill, each through its own operation as the caller, with the caller's rights and, with an API key, that operation's scope. A template adds no permission of its own. The request names the templateVersion and each skill's digest the preview showed; a template or a skill that changed since is 409, a missing templateVersion or a value with a problem 422. While a part is refused (previewAgentTemplate shows the refusal) nothing is created and the answer is that part's refusal, its detail naming the part. A part that fails after others were created undoes those in reverse, and the answer is the failing part's error, its detail naming the part and that the parts before it were undone. An existing assistant keeps its instructions; a new assistant gets the template's. A workflow is created enabled. A skill is approved where approveSkill would let the caller approve it by hand, otherwise it waits for approval. Send an Idempotency-Key: a retry answers the applied template instead of applying it twice.
          */
-        post: operations["applyAssistantTemplate"];
+        post: operations["applyAgentTemplate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/applied-assistant-templates/{appliedId}": {
+    "/applied-agent-templates/{appliedId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7365,14 +7365,14 @@ export interface paths {
          * Get an applied template with what each part created.
          * @description 404 for one the caller neither owns nor applied, and for an admin for one a person owns.
          */
-        get: operations["getAppliedAssistantTemplate"];
+        get: operations["getAppliedAgentTemplate"];
         put?: never;
         post?: never;
         /**
          * Remove an applied template, taking back what it created.
-         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAssistant; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAssistantTemplate).
+         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAssistant; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
          */
-        delete: operations["removeAppliedAssistantTemplate"];
+        delete: operations["removeAppliedAgentTemplate"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8739,7 +8739,7 @@ export interface components {
             interaction?: components["schemas"]["Interaction"];
             /** @description Present when the message is a poll of an end-to-end encrypted channel; absent when deleted. */
             sealedPoll?: components["schemas"]["SealedPoll"];
-            /** @description Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAssistant asks one once it is a member. */
+            /** @description Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAgent asks one once it is a member. */
             notAsked?: components["schemas"]["NotAskedAssistant"][];
         };
         /**
@@ -8988,11 +8988,11 @@ export interface components {
             /** @description For `notMember`: the author may add it with addChannelMember (not to a direct conversation or an archived channel, and another person's assistant only as an admin). */
             addable: boolean;
         };
-        AskAssistantRequest: {
+        AskAgentRequest: {
             /** Format: uuid */
             agentId: string;
         };
-        /** @description An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAssistantConfirmations, decideAssistantConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`. */
+        /** @description An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAgentConfirmations, decideAgentConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`. */
         Answer: {
             /** @enum {string} */
             state: "queued" | "writing" | "waiting" | "done" | "failed";
@@ -9005,7 +9005,7 @@ export interface components {
             place?: number;
             /**
              * Format: uuid
-             * @description The event rule of the channel that started the answer, without a mention (listAssistantEventRules); absent for any other answer.
+             * @description The event rule of the channel that started the answer, without a mention (listAgentEventRules); absent for any other answer.
              */
             eventRuleId?: string;
             /**
@@ -9041,7 +9041,7 @@ export interface components {
             grant: components["schemas"]["InvocationGrant"];
             documents: boolean;
         };
-        /** @description One step of an answer's run: when, and the assistant's own words of what it does (`text`, its tool report_progress) or the tool it used (`tool`). A tool an always-allow rule let run without asking names the rule (`rule`, which the person may revoke with deleteAssistantHook) and where the call sent (`to`): a receipt, for the person the answer is for alone; anyone else reads only that a rule allowed it (`ruled`). */
+        /** @description One step of an answer's run: when, and the assistant's own words of what it does (`text`, its tool report_progress) or the tool it used (`tool`). A tool an always-allow rule let run without asking names the rule (`rule`, which the person may revoke with deleteAgentHook) and where the call sent (`to`): a receipt, for the person the answer is for alone; anyone else reads only that a rule allowed it (`ruled`). */
         AnswerStep: {
             /** Format: date-time */
             at: string;
@@ -11046,7 +11046,7 @@ export interface components {
             input: {
                 [key: string]: unknown;
             };
-            /** @description Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it. */
+            /** @description Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it. */
             callHash: string;
             target: string;
             readsChannel: boolean;
@@ -11192,7 +11192,7 @@ export interface components {
             initials?: components["schemas"]["AssistantInitials"];
             /** @description The provider of the model; its key pays (ADR 0005). */
             provider: string;
-            /** @description An id from listAssistantModels. */
+            /** @description An id from listAgentModels. */
             model: string;
             /** @description The system prompt; absent for none. */
             instructions?: string;
@@ -11217,7 +11217,7 @@ export interface components {
             displayName?: string;
             /** @description One or two letters or digits; empty for the initials of the display name. */
             initials?: string;
-            /** @description Changes with the model; a model of listAssistantModels for the provider given or kept. */
+            /** @description Changes with the model; a model of listAgentModels for the provider given or kept. */
             provider?: string;
             model?: string;
             instructions?: string;
@@ -11280,7 +11280,7 @@ export interface components {
             channelId?: string;
             /** @description Aiyori's own rules every run follows, in words; nothing changes them. */
             aiyoriRules: components["schemas"]["AiyoriRule"][];
-            /** @description Whether the organization set instructions every assistant follows before its own (getAssistantInstructions reads them). */
+            /** @description Whether the organization set instructions every assistant follows before its own (getAgentInstructions reads them). */
             organizationInstructions: {
                 present: boolean;
             };
@@ -11434,7 +11434,7 @@ export interface components {
         /** @description Settings not saved yet. */
         EvaluationCandidate: {
             provider: string;
-            /** @description One of listAssistantModels for its provider. */
+            /** @description One of listAgentModels for its provider. */
             model: string;
             instructions: string;
         };
@@ -11572,7 +11572,7 @@ export interface components {
              * @description The channel of a channel's key.
              */
             channelId?: string;
-            /** @description A provider of listAssistantModels. */
+            /** @description A provider of listAgentModels. */
             provider: string;
             key: string;
             /** Format: double */
@@ -15047,7 +15047,7 @@ export interface components {
             /** @description The digest the preview showed of each skill part; applying a template with a skill part needs it. */
             skillDigests?: components["schemas"]["AssistantTemplateSkillDigest"][];
         };
-        /** @description The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant). */
+        /** @description The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant). */
         AssistantTemplateAssistantChoice: {
             /** Format: uuid */
             agentId?: string;
@@ -15103,7 +15103,7 @@ export interface components {
             keepsInstructions: boolean;
             provider: string;
             model: string;
-            /** @description Whether a key of the provider is in place for the caller (listAssistantModels). */
+            /** @description Whether a key of the provider is in place for the caller (listAgentModels). */
             keyed: boolean;
         };
         AssistantTemplatePreviewWorkflow: {
@@ -18922,7 +18922,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    askAssistant: {
+    askAgent: {
         parameters: {
             query?: never;
             header?: {
@@ -18936,7 +18936,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AskAssistantRequest"];
+                "application/json": components["schemas"]["AskAgentRequest"];
             };
         };
         responses: {
@@ -20968,7 +20968,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantModels: {
+    listAgentModels: {
         parameters: {
             query?: {
                 /** @description `chat` (the default): the models an assistant answers with; `search`: the embedding models of the workspace search. */
@@ -20993,7 +20993,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getAssistantInstructions: {
+    getAgentInstructions: {
         parameters: {
             query?: never;
             header?: never;
@@ -21015,7 +21015,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    setAssistantInstructions: {
+    setAgentInstructions: {
         parameters: {
             query?: never;
             header?: never;
@@ -21041,7 +21041,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getAssistantTrustPolicy: {
+    getAgentTrustPolicy: {
         parameters: {
             query?: never;
             header?: never;
@@ -21063,7 +21063,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    setAssistantTrustPolicy: {
+    setAgentTrustPolicy: {
         parameters: {
             query?: never;
             header?: never;
@@ -21116,7 +21116,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantHooks: {
+    listAgentHooks: {
         parameters: {
             query: {
                 scope: components["schemas"]["AssistantHookScope"];
@@ -21142,7 +21142,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    createAssistantHook: {
+    createAgentHook: {
         parameters: {
             query?: never;
             header?: never;
@@ -21168,7 +21168,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantHookOwners: {
+    listAgentHookOwners: {
         parameters: {
             query: {
                 /** @description channel or assistant. */
@@ -21193,7 +21193,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    deleteAssistantHook: {
+    deleteAgentHook: {
         parameters: {
             query?: never;
             header?: never;
@@ -21215,7 +21215,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantConfirmations: {
+    listAgentConfirmations: {
         parameters: {
             query?: never;
             header?: never;
@@ -21237,7 +21237,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    decideAssistantConfirmation: {
+    decideAgentConfirmation: {
         parameters: {
             query?: never;
             header?: never;
@@ -21265,7 +21265,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantEventRules: {
+    listAgentEventRules: {
         parameters: {
             query: {
                 channelId: string;
@@ -21289,7 +21289,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    createAssistantEventRule: {
+    createAgentEventRule: {
         parameters: {
             query?: never;
             header?: never;
@@ -21315,7 +21315,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    deleteAssistantEventRule: {
+    deleteAgentEventRule: {
         parameters: {
             query?: never;
             header?: never;
@@ -21337,7 +21337,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    updateAssistantEventRule: {
+    updateAgentEventRule: {
         parameters: {
             query?: never;
             header?: never;
@@ -21365,7 +21365,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    cancelAssistantAnswer: {
+    cancelAgentAnswer: {
         parameters: {
             query?: never;
             header?: {
@@ -21392,7 +21392,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    takeOverAssistantAnswer: {
+    takeOverAgentAnswer: {
         parameters: {
             query?: never;
             header?: never;
@@ -21416,7 +21416,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getAssistantAnswerPreview: {
+    getAgentAnswerPreview: {
         parameters: {
             query?: never;
             header?: never;
@@ -21440,7 +21440,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    decideAssistantAnswerPreview: {
+    decideAgentAnswerPreview: {
         parameters: {
             query?: never;
             header?: never;
@@ -22234,7 +22234,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantTasks: {
+    listAgentTasks: {
         parameters: {
             query?: {
                 /** @description Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller. */
@@ -22262,7 +22262,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    createAssistantTask: {
+    createAgentTask: {
         parameters: {
             query?: never;
             header?: never;
@@ -22288,12 +22288,12 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    cancelAssistantTask: {
+    cancelAgentTask: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                assistantTaskId: components["parameters"]["AssistantTaskId"];
+                agentTaskId: components["parameters"]["AssistantTaskId"];
             };
             cookie?: never;
         };
@@ -28002,7 +28002,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantTemplates: {
+    listAgentTemplates: {
         parameters: {
             query?: never;
             header?: never;
@@ -28024,7 +28024,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getAssistantTemplate: {
+    getAgentTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -28048,7 +28048,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    validateAssistantTemplate: {
+    validateAgentTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -28074,7 +28074,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    previewAssistantTemplate: {
+    previewAgentTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -28100,7 +28100,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAppliedAssistantTemplates: {
+    listAppliedAgentTemplates: {
         parameters: {
             query?: {
                 /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
@@ -28126,7 +28126,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    applyAssistantTemplate: {
+    applyAgentTemplate: {
         parameters: {
             query?: never;
             header?: {
@@ -28159,7 +28159,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getAppliedAssistantTemplate: {
+    getAppliedAgentTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -28183,7 +28183,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    removeAppliedAssistantTemplate: {
+    removeAppliedAgentTemplate: {
         parameters: {
             query?: {
                 /** @description Keep an assistant the template created enabled. */
@@ -28863,7 +28863,7 @@ export const pathsChannelsChannelIdFilesGetParametersQuerySortValues: ReadonlyAr
 export const pathsSearchMessagesGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/search/messages"]["get"]["parameters"]["query"]["sort"]> = ["newest", "relevance"];
 export const pathsRealtimeTokenGetResponses200HeadersCacheControlValues: ReadonlyArray<FlattenedDeepRequired<paths>["/realtime/token"]["get"]["responses"]["200"]["headers"]["Cache-Control"]> = ["no-store"];
 export const pathsAuditEventsExportGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/audit-events/export"]["get"]["parameters"]["query"]["format"]> = ["csv", "json"];
-export const pathsAssistantModelsGetParametersQueryPurposeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/assistant-models"]["get"]["parameters"]["query"]["purpose"]> = ["chat", "search"];
+export const pathsAgentModelsGetParametersQueryPurposeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/agent-models"]["get"]["parameters"]["query"]["purpose"]> = ["chat", "search"];
 export const pathsAiUsageGetParametersQueryByValues: ReadonlyArray<FlattenedDeepRequired<paths>["/ai-usage"]["get"]["parameters"]["query"]["by"]> = ["person", "channel", "model"];
 export const pathsEmojiNameImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/emoji/{name}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsEncryptionKeysRecoveredPostRequestBodyContentApplicationJsonMethodValues: ReadonlyArray<FlattenedDeepRequired<paths>["/encryption/keys/recovered"]["post"]["requestBody"]["content"]["application/json"]["method"]> = ["passkey", "recoveryCode"];

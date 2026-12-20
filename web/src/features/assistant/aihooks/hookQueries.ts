@@ -21,7 +21,7 @@ export function useAssistantHooks(scope: AssistantHookScope, ownerId?: string, e
     enabled,
     queryKey: assistantKeys.hooks(scope, ownerId ?? ''),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-hooks', {
+      const { data, error, response } = await api.GET('/agent-hooks', {
         params: { query: { scope, ...(ownerId ? { ownerId } : {}) } },
       });
       if (error) fail(error, response);
@@ -39,7 +39,7 @@ export function useCreateAssistantHook() {
   const refresh = useRefreshHooks();
   return useMutation({
     mutationFn: async (body: AssistantHookRequest) => {
-      const { data, error, response } = await api.POST('/assistant-hooks', { body });
+      const { data, error, response } = await api.POST('/agent-hooks', { body });
       if (error) fail(error, response);
       return data;
     },
@@ -51,7 +51,7 @@ export function useDeleteAssistantHook() {
   const refresh = useRefreshHooks();
   return useMutation({
     mutationFn: async (hookId: string) => {
-      const { error, response } = await api.DELETE('/assistant-hooks/{hookId}', {
+      const { error, response } = await api.DELETE('/agent-hooks/{hookId}', {
         params: { path: { hookId } },
       });
       if (error) fail(error, response);
@@ -67,7 +67,7 @@ export function useAssistantConfirmations() {
     queryKey: assistantKeys.confirmations,
     enabled: !guest,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-confirmations');
+      const { data, error, response } = await api.GET('/agent-confirmations');
       if (error) fail(error, response);
       return data.items;
     },
@@ -86,7 +86,7 @@ export function useDecideConfirmation(confirmation: AssistantConfirmation) {
   return useMutation({
     mutationFn: async (decision: Decision) => {
       const { data, error, response } = await api.PUT(
-        '/assistant-confirmations/{confirmationId}/decision',
+        '/agent-confirmations/{confirmationId}/decision',
         {
           params: { path: { confirmationId: confirmation.id } },
           body: { ...decision, callHash: confirmation.callHash },
@@ -105,7 +105,7 @@ export function useHookOwners(scope: 'channel' | 'assistant') {
   return useQuery({
     queryKey: [...assistantKeys.allHooks, 'owners', scope],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-hooks/owners', {
+      const { data, error, response } = await api.GET('/agent-hooks/owners', {
         params: { query: { scope } },
       });
       if (error) fail(error, response);

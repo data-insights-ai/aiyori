@@ -14,17 +14,17 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// GetAssistantTrustPolicy implements api.StrictServerInterface.
-func (h *Handlers) GetAssistantTrustPolicy(ctx context.Context, _ api.GetAssistantTrustPolicyRequestObject) (api.GetAssistantTrustPolicyResponseObject, error) {
+// GetAgentTrustPolicy implements api.StrictServerInterface.
+func (h *Handlers) GetAgentTrustPolicy(ctx context.Context, _ api.GetAgentTrustPolicyRequestObject) (api.GetAgentTrustPolicyResponseObject, error) {
 	p, err := h.hooks.Policy(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAssistantTrustPolicy200JSONResponse(toPolicy(p)), nil
+	return api.GetAgentTrustPolicy200JSONResponse(toPolicy(p)), nil
 }
 
-// SetAssistantTrustPolicy implements api.StrictServerInterface.
-func (h *Handlers) SetAssistantTrustPolicy(ctx context.Context, r api.SetAssistantTrustPolicyRequestObject) (api.SetAssistantTrustPolicyResponseObject, error) {
+// SetAgentTrustPolicy implements api.StrictServerInterface.
+func (h *Handlers) SetAgentTrustPolicy(ctx context.Context, r api.SetAgentTrustPolicyRequestObject) (api.SetAgentTrustPolicyResponseObject, error) {
 	b := r.Body
 	in := hooks.Policy{
 		MaxLevels: map[string]runs.Level{}, Blanket: b.Blanket, InternalMailOnly: b.InternalMailOnly, InternalDomains: b.InternalDomains,
@@ -37,7 +37,7 @@ func (h *Handlers) SetAssistantTrustPolicy(ctx context.Context, r api.SetAssista
 	if err != nil {
 		return nil, err
 	}
-	return api.SetAssistantTrustPolicy200JSONResponse(toPolicy(p)), nil
+	return api.SetAgentTrustPolicy200JSONResponse(toPolicy(p)), nil
 }
 
 func toPolicy(p hooks.Policy) api.AssistantTrustPolicy {

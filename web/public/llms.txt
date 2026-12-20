@@ -152,7 +152,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `addCustomEmoji` (PUT /api/v1/emoji/{name}, chat:write): Add a custom emoji under a name.
 - `addReaction` (PUT /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): React to a message with an emoji.
 - `answerInteraction` (POST /api/v1/messages/{messageId}/interaction/answers, chat:write): Answer a message's buttons and form.
-- `askAssistant` (POST /api/v1/messages/{messageId}/answers, chat:write): Ask an assistant that a message names but did not ask.
+- `askAgent` (POST /api/v1/messages/{messageId}/answers, chat:write): Ask an assistant that a message names but did not ask.
 - `castSealedBallot` (POST /api/v1/messages/{messageId}/ballots, chat:write): Cast the caller's ballot on a sealed poll.
 - `clearMyStatus` (DELETE /api/v1/me/status, chat:write): Clear the caller's custom status.
 - `closeSealedPoll` (POST /api/v1/messages/{messageId}/sealed-poll/close, chat:write): Close a sealed poll before its time.
@@ -322,34 +322,34 @@ Retention policies, a person's data export and the deletion of accounts.
 
 AI assistants, users of kind assistant with a model and instructions, and their private answers to a person (personal slash commands, translations).
 
-- `cancelAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/cancel, assistant:write): Cancel an assistant's answer that is still going.
-- `cancelAssistantTask` (DELETE /api/v1/assistant-tasks/{assistantTaskId}, assistant:write): Cancel a follow-up, a recurring task or a long job.
+- `cancelAgentAnswer` (POST /api/v1/agent-answers/{answerId}/cancel, assistant:write): Cancel an assistant's answer that is still going.
+- `cancelAgentTask` (DELETE /api/v1/agent-tasks/{agentTaskId}, assistant:write): Cancel a follow-up, a recurring task or a long job.
 - `createAgentEvaluationSet` (POST /api/v1/agents/{agentId}/evaluation-sets, assistant:write): Save example questions to compare an assistant's versions on.
-- `createAssistantEventRule` (POST /api/v1/assistant-event-rules, assistant:write): Add an event rule to a channel the caller manages.
-- `createAssistantHook` (POST /api/v1/assistant-hooks, assistant:write): Add a rule hook to a scope the caller manages.
-- `createAssistantTask` (POST /api/v1/assistant-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
-- `decideAssistantAnswerPreview` (PUT /api/v1/assistant-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
-- `decideAssistantConfirmation` (PUT /api/v1/assistant-confirmations/{confirmationId}/decision, assistant:write): Confirm or refuse a tool call that waits for the caller.
+- `createAgentEventRule` (POST /api/v1/agent-event-rules, assistant:write): Add an event rule to a channel the caller manages.
+- `createAgentHook` (POST /api/v1/agent-hooks, assistant:write): Add a rule hook to a scope the caller manages.
+- `createAgentTask` (POST /api/v1/agent-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
+- `decideAgentAnswerPreview` (PUT /api/v1/agent-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
+- `decideAgentConfirmation` (PUT /api/v1/agent-confirmations/{confirmationId}/decision, assistant:write): Confirm or refuse a tool call that waits for the caller.
 - `deleteAgentEvaluation` (DELETE /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
 - `deleteAgentEvaluationSet` (DELETE /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Delete a set.
+- `deleteAgentEventRule` (DELETE /api/v1/agent-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
+- `deleteAgentHook` (DELETE /api/v1/agent-hooks/{hookId}, assistant:write): Remove a rule hook of a scope the caller manages.
 - `deleteAnswerRating` (DELETE /api/v1/answers/{answerId}/rating, assistant:write): Withdraw the caller's rating of an answer.
-- `deleteAssistantEventRule` (DELETE /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
-- `deleteAssistantHook` (DELETE /api/v1/assistant-hooks/{hookId}, assistant:write): Remove a rule hook of a scope the caller manages.
 - `dismissCommandAnswer` (DELETE /api/v1/command-answers/{answerId}, assistant:write): Delete one of the caller's command answers.
+- `getAgentAnswerPreview` (GET /api/v1/agent-answers/{answerId}/preview, assistant:read): Read an answer held for the caller, which they post or keep.
 - `getAgentEvaluation` (GET /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:read): Get one evaluation with the answers so far and what each side cost.
-- `getAssistantAnswerPreview` (GET /api/v1/assistant-answers/{answerId}/preview, assistant:read): Read an answer held for the caller, which they post or keep.
-- `getAssistantInstructions` (GET /api/v1/assistant-instructions, assistant:read): Get the organization's instructions, which every assistant follows in every run.
-- `getAssistantTrustPolicy` (GET /api/v1/assistant-trust-policy, assistant:read): Get the organization's caps on what people let assistants do without asking.
+- `getAgentInstructions` (GET /api/v1/agent-instructions, assistant:read): Get the organization's instructions, which every assistant follows in every run.
+- `getAgentTrustPolicy` (GET /api/v1/agent-trust-policy, assistant:read): Get the organization's caps on what people let assistants do without asking.
 - `getCommandAnswer` (GET /api/v1/command-answers/{answerId}, assistant:read): Get one of the caller's private assistant answers, to a slash command or a translation.
+- `listAgentConfirmations` (GET /api/v1/agent-confirmations, assistant:read): List the assistants' tool calls that wait for the caller to confirm them, oldest first.
 - `listAgentEvaluationSets` (GET /api/v1/agents/{agentId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
 - `listAgentEvaluations` (GET /api/v1/agents/{agentId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
+- `listAgentEventRules` (GET /api/v1/agent-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
+- `listAgentHookOwners` (GET /api/v1/agent-hooks/owners, assistant:read): List the channels or assistants the caller manages that have rule hooks, with how many each.
+- `listAgentHooks` (GET /api/v1/agent-hooks, assistant:read): List the rule hooks of one scope the caller manages, in the order they run.
+- `listAgentModels` (GET /api/v1/agent-models, assistant:read): List the chat models an assistant can use, or the embedding models of the workspace search.
+- `listAgentTasks` (GET /api/v1/agent-tasks, assistant:read): List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 - `listAgentVersions` (GET /api/v1/agents/{agentId}/versions, assistant:read): List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
-- `listAssistantConfirmations` (GET /api/v1/assistant-confirmations, assistant:read): List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-- `listAssistantEventRules` (GET /api/v1/assistant-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
-- `listAssistantHookOwners` (GET /api/v1/assistant-hooks/owners, assistant:read): List the channels or assistants the caller manages that have rule hooks, with how many each.
-- `listAssistantHooks` (GET /api/v1/assistant-hooks, assistant:read): List the rule hooks of one scope the caller manages, in the order they run.
-- `listAssistantModels` (GET /api/v1/assistant-models, assistant:read): List the chat models an assistant can use, or the embedding models of the workspace search.
-- `listAssistantTasks` (GET /api/v1/assistant-tasks, assistant:read): List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 - `listConversationSummaries` (GET /api/v1/channels/{channelId}/summaries, assistant:read): List the summaries assistants keep of the caller's direct conversation with them.
 - `listMyAnswerRatings` (GET /api/v1/answer-ratings, assistant:read): List the caller's own ratings of the answers named.
 - `rateAnswer` (PUT /api/v1/answers/{answerId}/rating, assistant:write): Rate an assistant's answer as helpful or not, with an optional reason.
@@ -357,13 +357,13 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `reviseDraft` (POST /api/v1/channels/{channelId}/draft-revisions, assistant:write): Have the caller's assistant revise a draft for them alone.
 - `searchHandbook` (GET /api/v1/handbook/search, assistant:read): Find the sections of Aiyori's handbook that answer a question.
 - `searchWorkspace` (GET /api/v1/search/workspace, assistant:read): Find the messages that answer a question, by meaning and by words.
-- `setAssistantInstructions` (PUT /api/v1/assistant-instructions, assistant:admin-write): Replace the organization's instructions for every assistant; empty removes them.
-- `setAssistantTrustPolicy` (PUT /api/v1/assistant-trust-policy, assistant:admin-write): Replace the organization's caps on always-allow rules.
+- `setAgentInstructions` (PUT /api/v1/agent-instructions, assistant:admin-write): Replace the organization's instructions for every assistant; empty removes them.
+- `setAgentTrustPolicy` (PUT /api/v1/agent-trust-policy, assistant:admin-write): Replace the organization's caps on always-allow rules.
 - `startAgentEvaluation` (POST /api/v1/agents/{agentId}/evaluations, assistant:write): Compare two versions of an assistant on a set's questions.
-- `takeOverAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/take-over, assistant:write): Take over an assistant's answer that is still going.
+- `takeOverAgentAnswer` (POST /api/v1/agent-answers/{answerId}/take-over, assistant:write): Take over an assistant's answer that is still going.
 - `translateMessage` (POST /api/v1/messages/{messageId}/translations, assistant:write): Translate a message, or its thread, for the caller alone.
 - `updateAgentEvaluationSet` (PUT /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Replace a set's name and questions.
-- `updateAssistantEventRule` (PATCH /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Change, pause or resume an event rule of a channel the caller manages.
+- `updateAgentEventRule` (PATCH /api/v1/agent-event-rules/{eventRuleId}, assistant:write): Change, pause or resume an event rule of a channel the caller manages.
 
 ## API: billing
 
@@ -600,14 +600,14 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
 
-- `applyAssistantTemplate` (POST /api/v1/applied-assistant-templates, template:write): Apply a template, creating its parts as the caller.
-- `getAppliedAssistantTemplate` (GET /api/v1/applied-assistant-templates/{appliedId}, template:read): Get an applied template with what each part created.
-- `getAssistantTemplate` (GET /api/v1/assistant-templates/{templateId}, template:read): Get a template with its definition.
-- `listAppliedAssistantTemplates` (GET /api/v1/applied-assistant-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
-- `listAssistantTemplates` (GET /api/v1/assistant-templates, template:read): List the templates, by id, with their texts in each language.
-- `previewAssistantTemplate` (POST /api/v1/assistant-template-previews, template:write): Show what applying a template would create, without creating it.
-- `removeAppliedAssistantTemplate` (DELETE /api/v1/applied-assistant-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
-- `validateAssistantTemplate` (POST /api/v1/assistant-template-validations, template:write): Check a template's definition without storing it.
+- `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
+- `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.
+- `getAppliedAgentTemplate` (GET /api/v1/applied-agent-templates/{appliedId}, template:read): Get an applied template with what each part created.
+- `listAgentTemplates` (GET /api/v1/agent-templates, template:read): List the templates, by id, with their texts in each language.
+- `listAppliedAgentTemplates` (GET /api/v1/applied-agent-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
+- `previewAgentTemplate` (POST /api/v1/agent-template-previews, template:write): Show what applying a template would create, without creating it.
+- `removeAppliedAgentTemplate` (DELETE /api/v1/applied-agent-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
+- `validateAgentTemplate` (POST /api/v1/agent-template-validations, template:write): Check a template's definition without storing it.
 
 ## API: workflow
 

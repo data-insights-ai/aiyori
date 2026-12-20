@@ -20,7 +20,7 @@ Done when:
   action item, which follows the channel's autonomy (WF-4).
 - The instruction reads no document and the definition has no
   `document` part.
-- It passes `validateAssistantTemplate` in the shipped-definitions test.
+- It passes `validateAgentTemplate` in the shipped-definitions test.
 - A module test applies it with example values, and a person's message
   starts a run that posts the assistant's answer and, when chosen, adds
   the action item.

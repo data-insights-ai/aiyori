@@ -3,7 +3,7 @@
 // Package definitions holds the templates the release ships, one YAML
 // file each, named after its id (ADR 0039, "Shipped and written
 // templates"). The module's README describes the format; the module's
-// test checks every file as validateAssistantTemplate does.
+// test checks every file as validateAgentTemplate does.
 package definitions
 
 import "embed"

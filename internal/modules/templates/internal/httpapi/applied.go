@@ -17,15 +17,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// PreviewAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) PreviewAssistantTemplate(
-	ctx context.Context, r api.PreviewAssistantTemplateRequestObject,
-) (api.PreviewAssistantTemplateResponseObject, error) {
+// PreviewAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) PreviewAgentTemplate(
+	ctx context.Context, r api.PreviewAgentTemplateRequestObject,
+) (api.PreviewAgentTemplateResponseObject, error) {
 	p, err := h.applying.Preview(ctx, request(*r.Body))
 	if err != nil {
 		return nil, err
 	}
-	out := api.PreviewAssistantTemplate200JSONResponse{
+	out := api.PreviewAgentTemplate200JSONResponse{
 		TemplateId: p.TemplateID, TemplateVersion: p.Version, Applicable: p.Applicable(), Parts: []api.AssistantTemplatePreviewPart{},
 	}
 	if out.Problems, err = toProblems(p.Problems); err != nil {
@@ -41,21 +41,21 @@ func (h *Handlers) PreviewAssistantTemplate(
 	return out, nil
 }
 
-// ApplyAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) ApplyAssistantTemplate(
-	ctx context.Context, r api.ApplyAssistantTemplateRequestObject,
-) (api.ApplyAssistantTemplateResponseObject, error) {
+// ApplyAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) ApplyAgentTemplate(
+	ctx context.Context, r api.ApplyAgentTemplateRequestObject,
+) (api.ApplyAgentTemplateResponseObject, error) {
 	a, err := h.applying.Apply(ctx, request(*r.Body))
 	if err != nil {
 		return nil, err
 	}
-	return api.ApplyAssistantTemplate201JSONResponse(toApplied(a)), nil
+	return api.ApplyAgentTemplate201JSONResponse(toApplied(a)), nil
 }
 
-// ListAppliedAssistantTemplates implements api.TemplatesOperations.
-func (h *Handlers) ListAppliedAssistantTemplates(
-	ctx context.Context, r api.ListAppliedAssistantTemplatesRequestObject,
-) (api.ListAppliedAssistantTemplatesResponseObject, error) {
+// ListAppliedAgentTemplates implements api.TemplatesOperations.
+func (h *Handlers) ListAppliedAgentTemplates(
+	ctx context.Context, r api.ListAppliedAgentTemplatesRequestObject,
+) (api.ListAppliedAgentTemplatesResponseObject, error) {
 	limit := 0
 	if r.Params.Limit != nil {
 		limit = *r.Params.Limit
@@ -64,7 +64,7 @@ func (h *Handlers) ListAppliedAssistantTemplates(
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListAppliedAssistantTemplates200JSONResponse{Items: make([]api.AppliedAssistantTemplate, len(list))}
+	out := api.ListAppliedAgentTemplates200JSONResponse{Items: make([]api.AppliedAssistantTemplate, len(list))}
 	for i, a := range list {
 		out.Items[i] = toApplied(a)
 	}
@@ -74,21 +74,21 @@ func (h *Handlers) ListAppliedAssistantTemplates(
 	return out, nil
 }
 
-// GetAppliedAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) GetAppliedAssistantTemplate(
-	ctx context.Context, r api.GetAppliedAssistantTemplateRequestObject,
-) (api.GetAppliedAssistantTemplateResponseObject, error) {
+// GetAppliedAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) GetAppliedAgentTemplate(
+	ctx context.Context, r api.GetAppliedAgentTemplateRequestObject,
+) (api.GetAppliedAgentTemplateResponseObject, error) {
 	a, err := h.applying.Get(ctx, uuid.UUID(r.AppliedId))
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAppliedAssistantTemplate200JSONResponse(toApplied(a)), nil
+	return api.GetAppliedAgentTemplate200JSONResponse(toApplied(a)), nil
 }
 
-// RemoveAppliedAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) RemoveAppliedAssistantTemplate(
-	ctx context.Context, r api.RemoveAppliedAssistantTemplateRequestObject,
-) (api.RemoveAppliedAssistantTemplateResponseObject, error) {
+// RemoveAppliedAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) RemoveAppliedAgentTemplate(
+	ctx context.Context, r api.RemoveAppliedAgentTemplateRequestObject,
+) (api.RemoveAppliedAgentTemplateResponseObject, error) {
 	keep := r.Params.KeepAssistant != nil && *r.Params.KeepAssistant
 	parts, err := h.applying.Remove(ctx, uuid.UUID(r.AppliedId), keep)
 	if err != nil {
@@ -101,7 +101,7 @@ func (h *Handlers) RemoveAppliedAssistantTemplate(
 			Outcome: api.AppliedAssistantTemplateRemovedPartOutcome(p.Outcome),
 		}
 	}
-	return api.RemoveAppliedAssistantTemplate200JSONResponse(out), nil
+	return api.RemoveAppliedAgentTemplate200JSONResponse(out), nil
 }
 
 // request is the service's request of the contract's.

@@ -31,12 +31,12 @@ const readable = (channelId: string) =>
   (chat.members.get(channelId)?.has(me()) ?? false);
 
 export const eventRuleHandlers = [
-  http.get('/assistant-event-rules', ({ query, response }) => {
+  http.get('/agent-event-rules', ({ query, response }) => {
     const channelId = query.get('channelId');
     if (!readable(channelId)) return response('default').json(problem(404), { status: 404 });
     return response(200).json({ items: state.rules.filter((r) => r.channelId === channelId) });
   }),
-  http.post('/assistant-event-rules', async ({ request, response }) => {
+  http.post('/agent-event-rules', async ({ request, response }) => {
     const b = await request.json();
     if (state.rules.some((r) => r.channelId === b.channelId && r.name === b.name))
       return response('default').json(problem(409), { status: 409 });
@@ -62,7 +62,7 @@ export const eventRuleHandlers = [
     told(rule);
     return response(201).json(rule);
   }),
-  http.patch('/assistant-event-rules/{eventRuleId}', async ({ params, request, response }) => {
+  http.patch('/agent-event-rules/{eventRuleId}', async ({ params, request, response }) => {
     const i = state.rules.findIndex((r) => r.id === params.eventRuleId);
     const old = state.rules[i];
     if (!old) return response('default').json(problem(404), { status: 404 });
@@ -73,7 +73,7 @@ export const eventRuleHandlers = [
     told(rule);
     return response(200).json(rule);
   }),
-  http.delete('/assistant-event-rules/{eventRuleId}', ({ params, response }) => {
+  http.delete('/agent-event-rules/{eventRuleId}', ({ params, response }) => {
     const rule = state.rules.find((r) => r.id === params.eventRuleId);
     if (!rule) return response('default').json(problem(404), { status: 404 });
     state.rules = state.rules.filter((r) => r !== rule);

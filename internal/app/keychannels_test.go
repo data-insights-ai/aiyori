@@ -404,9 +404,9 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListAvailability":         "?userIds=" + ids["{userId}"],
 		"ListPresence":             "?userIds=" + ids["{userId}"],
 		"ListAiKeys":               "?scope=channel&channelId=" + ids["{channelId}"],
-		"ListAssistantHooks":       "?scope=channel&ownerId=" + ids["{channelId}"],
-		"ListAssistantHookOwners":  "?scope=channel",
-		"ListAssistantEventRules":  "?channelId=" + ids["{channelId}"],
+		"ListAgentHooks":           "?scope=channel&ownerId=" + ids["{channelId}"],
+		"ListAgentHookOwners":      "?scope=channel",
+		"ListAgentEventRules":      "?channelId=" + ids["{channelId}"],
 		"ListWorkflows":            "?channelId=" + ids["{channelId}"],
 		"GetAiUsage":               "?by=channel",
 		"SearchMessages":           "?q=hello",
@@ -464,7 +464,7 @@ func (w keyWorld) bodies() map[string]string {
 		"PostMessage": `{"markdown":"x"}`, "EditMessage": `{"markdown":"x"}`, "UploadAttachment": "x",
 		"MarkChannelRead":   `{"messageId":"` + w.message.String() + `"}`,
 		"MarkThreadRead":    `{"messageId":"` + w.message.String() + `"}`,
-		"AskAssistant":      `{"agentId":"` + uuid.NewV7().String() + `"}`,
+		"AskAgent":          `{"agentId":"` + uuid.NewV7().String() + `"}`,
 		"OpenDirectChannel": `{"userIds":["` + w.bob.String() + `"]}`,
 		// A quote into the key's own channel of a message outside it.
 		"QuoteMessage":             `{"channelId":"` + w.allowed.String() + `"}`,
@@ -480,8 +480,8 @@ func (w keyWorld) bodies() map[string]string {
 		"SkipCommit":            `{"deviceId":"` + uuid.NewV7().String() + `"}`,
 		"ResetEncryptionGroup":  `{"deviceId":"` + uuid.NewV7().String() + `","groupInfo":"eA=="}`,
 		"SetMailThreadState":    `{"state":"done"}`, "SendMailReply": `{"markdown":"x","to":["ada@acme.example"]}`,
-		"PullIntoMailThread":           `{"userId":"` + w.owner.String() + `"}`,
-		"DecideAssistantAnswerPreview": `{"post":true,"textHash":"` + strings.Repeat("0", 64) + `"}`,
+		"PullIntoMailThread":       `{"userId":"` + w.owner.String() + `"}`,
+		"DecideAgentAnswerPreview": `{"post":true,"textHash":"` + strings.Repeat("0", 64) + `"}`,
 	}
 }
 

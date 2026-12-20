@@ -56,8 +56,8 @@ func Detail(err error) bool {
 	return errors.As(err, &part) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrInvalidInput)
 }
 
-// ListAssistantTemplates implements api.TemplatesOperations.
-func (h *Handlers) ListAssistantTemplates(ctx context.Context, _ api.ListAssistantTemplatesRequestObject) (api.ListAssistantTemplatesResponseObject, error) {
+// ListAgentTemplates implements api.TemplatesOperations.
+func (h *Handlers) ListAgentTemplates(ctx context.Context, _ api.ListAgentTemplatesRequestObject) (api.ListAgentTemplatesResponseObject, error) {
 	list, err := h.service.List(ctx)
 	if err != nil {
 		return nil, err
@@ -66,11 +66,11 @@ func (h *Handlers) ListAssistantTemplates(ctx context.Context, _ api.ListAssista
 	for i, t := range list {
 		items[i] = api.AssistantTemplateSummary{Id: t.ID, Version: t.Version, Source: api.AssistantTemplateSource(t.Source), Texts: toTexts(t.Texts)}
 	}
-	return api.ListAssistantTemplates200JSONResponse{Items: items}, nil
+	return api.ListAgentTemplates200JSONResponse{Items: items}, nil
 }
 
-// GetAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) GetAssistantTemplate(ctx context.Context, r api.GetAssistantTemplateRequestObject) (api.GetAssistantTemplateResponseObject, error) {
+// GetAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) GetAgentTemplate(ctx context.Context, r api.GetAgentTemplateRequestObject) (api.GetAgentTemplateResponseObject, error) {
 	t, err := h.service.Get(ctx, r.TemplateId)
 	if err != nil {
 		return nil, err
@@ -79,15 +79,15 @@ func (h *Handlers) GetAssistantTemplate(ctx context.Context, r api.GetAssistantT
 	if err := json.Unmarshal(t.Definition, &def); err != nil {
 		return nil, fmt.Errorf("templates/httpapi: the definition of %s: %w", t.ID, err)
 	}
-	return api.GetAssistantTemplate200JSONResponse{
+	return api.GetAgentTemplate200JSONResponse{
 		Id: t.ID, Version: t.Version, Source: api.AssistantTemplateSource(t.Source), Definition: def,
 	}, nil
 }
 
-// ValidateAssistantTemplate implements api.TemplatesOperations.
-func (h *Handlers) ValidateAssistantTemplate(
-	ctx context.Context, r api.ValidateAssistantTemplateRequestObject,
-) (api.ValidateAssistantTemplateResponseObject, error) {
+// ValidateAgentTemplate implements api.TemplatesOperations.
+func (h *Handlers) ValidateAgentTemplate(
+	ctx context.Context, r api.ValidateAgentTemplateRequestObject,
+) (api.ValidateAgentTemplateResponseObject, error) {
 	raw, err := json.Marshal(r.Body.Definition)
 	if err != nil {
 		return nil, fmt.Errorf("templates/httpapi: the definition: %w", err)
@@ -100,7 +100,7 @@ func (h *Handlers) ValidateAssistantTemplate(
 	if err != nil {
 		return nil, err
 	}
-	return api.ValidateAssistantTemplate200JSONResponse{Valid: len(out) == 0, Problems: out}, nil
+	return api.ValidateAgentTemplate200JSONResponse{Valid: len(out) == 0, Problems: out}, nil
 }
 
 // toTexts are a template's texts by language, as the contract has them.

@@ -74,7 +74,7 @@ test('a part the person may not create shows its refusal, and the template canno
 test('applying sends an Idempotency-Key, shows what it created and lists the applied template', async () => {
   const keys: (string | null)[] = [];
   const heard = ({ request }: { request: Request }) => {
-    if (request.method === 'POST' && request.url.endsWith('/applied-assistant-templates'))
+    if (request.method === 'POST' && request.url.endsWith('/applied-agent-templates'))
       keys.push(request.headers.get('Idempotency-Key'));
   };
   server.events.on('request:start', heard);

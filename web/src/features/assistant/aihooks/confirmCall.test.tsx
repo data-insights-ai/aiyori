@@ -28,21 +28,16 @@ const reading: AssistantConfirmation = {
 test('a script that asks to read the conversation is confirmed with or without reading', async () => {
   const decided: Decision[] = [];
   server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [reading] }),
-    ),
-    http.put(
-      '/assistant-confirmations/{confirmationId}/decision',
-      async ({ request, response }) => {
-        const body = await request.json();
-        decided.push(body);
-        return response(200).json({
-          ...reading,
-          state: 'confirmed',
-          readGranted: body.readChannel === true,
-        });
-      },
-    ),
+    http.get('/agent-confirmations', ({ response }) => response(200).json({ items: [reading] })),
+    http.put('/agent-confirmations/{confirmationId}/decision', async ({ request, response }) => {
+      const body = await request.json();
+      decided.push(body);
+      return response(200).json({
+        ...reading,
+        state: 'confirmed',
+        readGranted: body.readChannel === true,
+      });
+    }),
   );
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -78,7 +73,7 @@ test('a command with internet and a web page show what the person confirms, in f
     readsChannel: false,
   };
   server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
+    http.get('/agent-confirmations', ({ response }) =>
       response(200).json({ items: [command, page] }),
     ),
   );
@@ -100,9 +95,7 @@ test('a command with internet and a web page show what the person confirms, in f
 test('a command without internet that a rule asks to confirm says it has no network', async () => {
   const offline = { ...reading, tool: 'run', input: { command: 'make test' }, readsChannel: false };
   server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [offline] }),
-    ),
+    http.get('/agent-confirmations', ({ response }) => response(200).json({ items: [offline] })),
   );
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -125,9 +118,7 @@ test('a mail an assistant would send shows its recipients and text in full befor
     readsChannel: false,
   };
   server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [sending] }),
-    ),
+    http.get('/agent-confirmations', ({ response }) => response(200).json({ items: [sending] })),
   );
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -161,16 +152,13 @@ const mail: AssistantConfirmation = {
 
 function decides(confirmation: AssistantConfirmation, decided: Decision[]) {
   server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
+    http.get('/agent-confirmations', ({ response }) =>
       response(200).json({ items: [confirmation] }),
     ),
-    http.put(
-      '/assistant-confirmations/{confirmationId}/decision',
-      async ({ request, response }) => {
-        decided.push(await request.json());
-        return response(200).json({ ...confirmation, state: 'confirmed' });
-      },
-    ),
+    http.put('/agent-confirmations/{confirmationId}/decision', async ({ request, response }) => {
+      decided.push(await request.json());
+      return response(200).json({ ...confirmation, state: 'confirmed' });
+    }),
   );
   render(
     <QueryClientProvider client={createQueryClient()}>

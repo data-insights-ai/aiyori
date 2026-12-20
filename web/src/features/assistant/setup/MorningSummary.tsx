@@ -34,7 +34,7 @@ function useSetMorningSummary() {
       timeZone: string;
       channelId?: string;
     }) => {
-      const { data, error, response } = await api.POST('/assistant-tasks', {
+      const { data, error, response } = await api.POST('/agent-tasks', {
         body: { ...body, repeat: 'weekdays' },
       });
       if (error) fail(error, response);

@@ -69,7 +69,7 @@ func (f *fakeAPI) handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/v1/channels/{channelId}/messages", f.post)
 	mux.HandleFunc("GET /api/v1/messages/{messageId}", f.message)
-	mux.HandleFunc("GET /api/v1/assistant-confirmations", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /api/v1/agent-confirmations", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		list := api.AssistantConfirmationList{Items: []api.AssistantConfirmation{}}
@@ -78,7 +78,7 @@ func (f *fakeAPI) handler() http.Handler {
 		}
 		answer(w, list)
 	})
-	mux.HandleFunc("PUT /api/v1/assistant-confirmations/{id}/decision", f.decide)
+	mux.HandleFunc("PUT /api/v1/agent-confirmations/{id}/decision", f.decide)
 	return mux
 }
 

@@ -30,7 +30,7 @@ func (o oneAssistant) Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID
 }
 
 // A posted message lists the assistants it did not ask; after adding one,
-// askAssistant asks it.
+// askAgent asks it.
 func TestAPostSaysWhichAssistantItDidNotAskAndAskAssistantAsksIt(t *testing.T) {
 	ada, bot := uuid.NewV7(), uuid.NewV7()
 	c := newClient(t, oneAssistant{chattest.Accounts{ada: true, bot: true}, bot})

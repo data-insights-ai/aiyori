@@ -387,7 +387,7 @@ func TestTheSweepClosesAnAnswerWithoutAJob(t *testing.T) {
 	}
 }
 
-// A message asks each assistant once, on the real index: askAssistant for
+// A message asks each assistant once, on the real index: askAgent for
 // one the post asked already is a conflict.
 func TestAMessageAsksEachAssistantOnce(t *testing.T) {
 	s := newStackWorking(t, false)

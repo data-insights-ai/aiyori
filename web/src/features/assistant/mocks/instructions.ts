@@ -14,10 +14,10 @@ export function resetInstructionsMock() {
 }
 
 export const instructionsHandlers = [
-  http.get('/assistant-instructions', ({ response }) =>
+  http.get('/agent-instructions', ({ response }) =>
     response(200).json({ instructions: state.instructions }),
   ),
-  http.put('/assistant-instructions', async ({ request, response }) => {
+  http.put('/agent-instructions', async ({ request, response }) => {
     const text = (await request.json()).instructions.trim();
     if (text.length > maxInstructions)
       return response('default').json(problem(422), { status: 422 });

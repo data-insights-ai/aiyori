@@ -98,9 +98,9 @@ const fits = (p: Policy) =>
   (!p.internalMailOnly || p.internalDomains.length > 0);
 
 export const trustHandlers = [
-  http.get('/assistant-trust-policy', ({ response }) => response(200).json(policy)),
+  http.get('/agent-trust-policy', ({ response }) => response(200).json(policy)),
   // The mock's caller is an admin.
-  http.put('/assistant-trust-policy', async ({ request, response }) => {
+  http.put('/agent-trust-policy', async ({ request, response }) => {
     const body = await request.json();
     if (!fits(body)) return response('default').json(problem(422), { status: 422 });
     policy = body;

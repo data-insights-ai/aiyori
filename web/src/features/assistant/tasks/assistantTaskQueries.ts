@@ -22,7 +22,7 @@ export function useAssistantTasks(agentId?: string) {
     queryKey: [...assistantTaskKeys, agentId ?? 'mine'],
     enabled: !guest,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-tasks', {
+      const { data, error, response } = await api.GET('/agent-tasks', {
         params: { query: { limit: 200, ...(agentId ? { agentId } : {}) } },
       });
       if (error) fail(error, response);
@@ -35,8 +35,8 @@ export function useCancelAssistantTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error, response } = await api.DELETE('/assistant-tasks/{assistantTaskId}', {
-        params: { path: { assistantTaskId: id } },
+      const { error, response } = await api.DELETE('/agent-tasks/{agentTaskId}', {
+        params: { path: { agentTaskId: id } },
       });
       if (error) fail(error, response);
     },

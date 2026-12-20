@@ -6,7 +6,7 @@ import type { components } from '../../../api/schema.gen';
 
 type Model = components['schemas']['AssistantModel'];
 
-/** An assistant's provider and model, as ids of the catalog (listAssistantModels). */
+/** An assistant's provider and model, as ids of the catalog (listAgentModels). */
 export interface ModelChoice {
   provider: string;
   model: string;

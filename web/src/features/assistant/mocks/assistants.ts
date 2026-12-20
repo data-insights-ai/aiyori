@@ -234,7 +234,7 @@ function update(id: string, change: Partial<Assistant>): Assistant | undefined {
 }
 
 export const assistantHandlers = [
-  http.get('/assistant-models', ({ query, response }) =>
+  http.get('/agent-models', ({ query, response }) =>
     response(200).json({
       items: (query.get('purpose') === 'search' ? embedders : models).map((m) => ({
         ...m,

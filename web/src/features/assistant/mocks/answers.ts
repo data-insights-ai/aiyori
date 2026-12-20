@@ -134,7 +134,7 @@ function directAssistant(channelId: string): string | undefined {
     : undefined;
 }
 
-/** askAssistant: the reply of an assistant the message names, or of its
+/** askAgent: the reply of an assistant the message names, or of its
  * direct conversation, that is now an enabled member, or undefined (409). */
 export function askAgain(m: Message, agentId: string): Message | undefined {
   const a = assistantAccounts().find((x) => x.id === agentId);
@@ -163,7 +163,7 @@ function addableIn(channelId: string) {
 const askedOnce = new Set<string>();
 
 /** Opens the assistant's queued reply to m and streams it, for a mention,
- * a direct conversation and askAssistant. */
+ * a direct conversation and askAgent. */
 function openAnswer(m: Message, agentId: string): Message {
   askedOnce.add(`${m.id}:${agentId}`);
   // A direct conversation is answered where the person wrote, a mention in
@@ -295,17 +295,17 @@ function stream(reply: Message, rest: Phase[], asked: Message) {
   running.add(step);
 }
 
-/** cancelAssistantAnswer and takeOverAssistantAnswer: the caller is an
+/** cancelAgentAnswer and takeOverAgentAnswer: the caller is an
  * admin in the mock, who stops any open answer outside a direct
  * conversation, and the person it is for anywhere. */
 export const answerStopHandlers = [
-  http.post('/assistant-answers/{answerId}/cancel', ({ params, response }) => {
+  http.post('/agent-answers/{answerId}/cancel', ({ params, response }) => {
     const status = stop(params.answerId, 'canceled');
     return typeof status === 'number'
       ? response('default').json(problem(status), { status })
       : response(204).empty();
   }),
-  http.post('/assistant-answers/{answerId}/take-over', ({ params, response }) => {
+  http.post('/agent-answers/{answerId}/take-over', ({ params, response }) => {
     const m = stop(params.answerId, 'takenOver');
     if (typeof m === 'number') return response('default').json(problem(m), { status: m });
     return response(200).json({

@@ -5,7 +5,7 @@
 // is posted as the key's account, asking the assistant; the answer is
 // followed by id and read through getMessage, and a tool call that waits
 // for a confirmation is A2A's input-required or AG-UI's interrupt,
-// answered through decideAssistantConfirmation.
+// answered through decideAgentConfirmation.
 package httpapi
 
 import (

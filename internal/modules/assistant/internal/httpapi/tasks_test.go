@@ -35,22 +35,22 @@ func TestTheAssistantTaskOperations(t *testing.T) {
 		t.Fatalf("follow: %v", err)
 	}
 	h := as(ada)
-	list := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/assistant-tasks", nil), http.StatusOK)
+	list := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/agent-tasks", nil), http.StatusOK)
 	if len(list.Items) != 1 || list.Items[0].Kind != api.AssistantTaskKindConnector || list.Items[0].Tool == nil {
 		t.Fatalf("list = %+v", list.Items)
 	}
-	if mine := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/assistant-tasks?agentId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
+	if mine := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/agent-tasks?agentId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
 		t.Fatalf("the owner's list = %+v", mine.Items)
 	}
 	h = as(bob)
-	if rec := do(t, h, http.MethodGet, "/assistant-tasks?agentId="+bot.String(), nil); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodGet, "/agent-tasks?agentId="+bot.String(), nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("Bob lists Ada's assistant: %d", rec.Code)
 	}
-	if rec := do(t, h, http.MethodDelete, "/assistant-tasks/"+job.ID.String(), nil); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodDelete, "/agent-tasks/"+job.ID.String(), nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("Bob cancels: %d", rec.Code)
 	}
 	h = as(ada)
-	if rec := do(t, h, http.MethodDelete, "/assistant-tasks/"+job.ID.String(), nil); rec.Code != http.StatusNoContent {
+	if rec := do(t, h, http.MethodDelete, "/agent-tasks/"+job.ID.String(), nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("cancel: %d %s", rec.Code, rec.Body)
 	}
 }

@@ -222,7 +222,7 @@ itself (`moduletools.cleared`): it prepares the call as the work role
 does (`tools.ModuleCall`) and runs the same evaluator (`hooks.Chain`)
 on the rules and the policy it reads from its database. A denial
 refuses the write. One that asks runs only on a yes that
-`decideAssistantConfirmation` wrote (`confirmations.confirmed_by`,
+`decideAgentConfirmation` wrote (`confirmations.confirmed_by`,
 which the work role cannot write), for this run and exactly this tool
 and input (`callHash`), and only once (`spent_at`); one a trust rule
 lifts runs when the api finds that rule holds and the call stays within
@@ -269,7 +269,7 @@ compared in one form (`module.Disguised`,
 `module.ToolDestination.Format`, `module.IDFormat`).
 
 A call to confirm stores the rounds so far and the answer waits.
-`decideAssistantConfirmation` decides only while the stored call still
+`decideAgentConfirmation` decides only while the stored call still
 has the `callHash` the person was shown, else 409, and enqueues the job
 once. An answer gets no link preview, as a link could carry out what the
 assistant read.
@@ -290,7 +290,7 @@ accounts start no decision.
 
 ## Event rules
 
-Up to 20 per channel (`/assistant-event-rules`), heard from
+Up to 20 per channel (`/agent-event-rules`), heard from
 `message.posted` and `member.added` as River jobs.
 
 | Kind | Fires on | Does |

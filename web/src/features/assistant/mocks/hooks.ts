@@ -222,7 +222,7 @@ function valid(c: Confirmation, d: Decision) {
 }
 
 export const hookHandlers = [
-  http.get('/assistant-hooks', ({ query, response }) => {
+  http.get('/agent-hooks', ({ query, response }) => {
     const scope = query.get('scope');
     const owner = scope === 'person' ? me() : (query.get('ownerId') ?? undefined);
     const items = state.hooks
@@ -231,7 +231,7 @@ export const hookHandlers = [
     return response(200).json({ items });
   }),
   // The mock's caller manages every channel and assistant, as an admin.
-  http.get('/assistant-hooks/owners', ({ query, response }) => {
+  http.get('/agent-hooks/owners', ({ query, response }) => {
     const scope = query.get('scope');
     if (scope !== 'channel' && scope !== 'assistant')
       return response('default').json(problem(422), { status: 422 });
@@ -243,7 +243,7 @@ export const hookHandlers = [
       .sort((a, b) => b.hooks - a.hooks || a.ownerId.localeCompare(b.ownerId));
     return response(200).json({ items });
   }),
-  http.post('/assistant-hooks', async ({ request, response }) => {
+  http.post('/agent-hooks', async ({ request, response }) => {
     const body = await request.json();
     if (invalid(body)) return response('default').json(problem(422), { status: 422 });
     const hook = hookOf(body);
@@ -257,18 +257,18 @@ export const hookHandlers = [
     mockRealtime.emit(`user:${me()}`, { type: 'hook.changed' });
     return response(201).json(hook);
   }),
-  http.delete('/assistant-hooks/{hookId}', ({ params, response }) => {
+  http.delete('/agent-hooks/{hookId}', ({ params, response }) => {
     if (!state.hooks.some((h) => h.id === params.hookId))
       return response('default').json(problem(404), { status: 404 });
     state.hooks = state.hooks.filter((h) => h.id !== params.hookId);
     mockRealtime.emit(`user:${me()}`, { type: 'hook.changed', hookId: params.hookId });
     return response(204).empty();
   }),
-  http.get('/assistant-confirmations', ({ response }) =>
+  http.get('/agent-confirmations', ({ response }) =>
     response(200).json({ items: state.confirmations.filter((c) => c.state === 'pending') }),
   ),
   http.put(
-    '/assistant-confirmations/{confirmationId}/decision',
+    '/agent-confirmations/{confirmationId}/decision',
     async ({ params, request, response }) => {
       const c = state.confirmations.find((x) => x.id === params.confirmationId);
       if (!c) return response('default').json(problem(404), { status: 404 });

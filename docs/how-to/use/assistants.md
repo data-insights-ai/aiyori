@@ -284,10 +284,10 @@ before is left as it was. Messages stay. Afterwards each part says what
 became of it: **Removed**, **Turned off**, **Kept**, or **Already gone**
 when someone had removed it by hand.
 
-With an API key, `POST /assistant-template-previews` shows the preview,
-`POST /applied-assistant-templates` applies (send an `Idempotency-Key`
+With an API key, `POST /agent-template-previews` shows the preview,
+`POST /applied-agent-templates` applies (send an `Idempotency-Key`
 so that a retry does not apply it twice) and
-`DELETE /applied-assistant-templates/{appliedId}?keepAssistant=true`
+`DELETE /applied-agent-templates/{appliedId}?keepAssistant=true`
 removes.
 
 ## Get a morning summary

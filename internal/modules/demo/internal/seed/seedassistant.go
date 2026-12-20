@@ -39,7 +39,7 @@ func (s *seeder) assistantWithSkill(ctx context.Context) error {
 func (s *seeder) createAssistant(ctx context.Context) error {
 	admin := s.admin().key
 	var models api.AssistantModelList
-	if err := s.do(ctx, call{method: http.MethodGet, path: "/assistant-models", out: &models, as: admin}); err != nil {
+	if err := s.do(ctx, call{method: http.MethodGet, path: "/agent-models", out: &models, as: admin}); err != nil {
 		return err
 	}
 	i := slices.IndexFunc(models.Items, func(m api.AssistantModel) bool { return m.Keyed && m.Priced })
@@ -83,7 +83,7 @@ func (s *seeder) hook(ctx context.Context) error {
 	admin := s.admin().key
 	query := url.Values{"scope": {string(api.AssistantHookScopeAssistant)}, "ownerId": {s.assistant}}
 	var list api.AssistantHookList
-	if err := s.do(ctx, call{method: http.MethodGet, path: "/assistant-hooks?" + query.Encode(), out: &list, as: admin}); err != nil {
+	if err := s.do(ctx, call{method: http.MethodGet, path: "/agent-hooks?" + query.Encode(), out: &list, as: admin}); err != nil {
 		return err
 	}
 	if slices.ContainsFunc(list.Items, func(h api.AssistantHook) bool { return h.Name == s.text.Hook }) {
@@ -97,6 +97,6 @@ func (s *seeder) hook(ctx context.Context) error {
 		Scope: api.AssistantHookScopeAssistant, OwnerId: &owner, Name: s.text.Hook,
 		Action: api.AssistantHookActionConfirm, Tools: &[]string{"react"},
 	}
-	err = s.do(ctx, call{method: http.MethodPost, path: "/assistant-hooks", body: req, as: admin})
+	err = s.do(ctx, call{method: http.MethodPost, path: "/agent-hooks", body: req, as: admin})
 	return err
 }

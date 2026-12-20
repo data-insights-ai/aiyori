@@ -399,25 +399,25 @@
 		request_body @receiveChannelShareEvent {
 			max_size 262144
 		}
-		@validateAssistantTemplate {
-			path /api/v1/assistant-template-validations
+		@validateAgentTemplate {
+			path /api/v1/agent-template-validations
 			method POST
 		}
-		request_body @validateAssistantTemplate {
+		request_body @validateAgentTemplate {
 			max_size 294912
 		}
-		@previewAssistantTemplate {
-			path /api/v1/assistant-template-previews
+		@previewAgentTemplate {
+			path /api/v1/agent-template-previews
 			method POST
 		}
-		request_body @previewAssistantTemplate {
+		request_body @previewAgentTemplate {
 			max_size 294912
 		}
-		@applyAssistantTemplate {
-			path /api/v1/applied-assistant-templates
+		@applyAgentTemplate {
+			path /api/v1/applied-agent-templates
 			method POST
 		}
-		request_body @applyAssistantTemplate {
+		request_body @applyAgentTemplate {
 			max_size 294912
 		}
 		@createWorkflow {
@@ -566,15 +566,15 @@
 				method POST
 			}
 			not {
-				path /api/v1/assistant-template-validations
+				path /api/v1/agent-template-validations
 				method POST
 			}
 			not {
-				path /api/v1/assistant-template-previews
+				path /api/v1/agent-template-previews
 				method POST
 			}
 			not {
-				path /api/v1/applied-assistant-templates
+				path /api/v1/applied-agent-templates
 				method POST
 			}
 			not {

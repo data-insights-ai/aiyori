@@ -15,8 +15,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
-// ListAssistantTasks implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantTasks(ctx context.Context, r api.ListAssistantTasksRequestObject) (api.ListAssistantTasksResponseObject, error) {
+// ListAgentTasks implements api.StrictServerInterface.
+func (h *Handlers) ListAgentTasks(ctx context.Context, r api.ListAgentTasksRequestObject) (api.ListAgentTasksResponseObject, error) {
 	after, err := paging.Cursor(r.Params.Cursor, tasks.ErrInvalidInput)
 	if err != nil {
 		return nil, err
@@ -37,19 +37,19 @@ func (h *Handlers) ListAssistantTasks(ctx context.Context, r api.ListAssistantTa
 	if p.Next != (uuid.UUID{}) {
 		next = new(p.Next.String())
 	}
-	return api.ListAssistantTasks200JSONResponse{Items: items, NextCursor: next}, nil
+	return api.ListAgentTasks200JSONResponse{Items: items, NextCursor: next}, nil
 }
 
-// CancelAssistantTask implements api.StrictServerInterface.
-func (h *Handlers) CancelAssistantTask(ctx context.Context, r api.CancelAssistantTaskRequestObject) (api.CancelAssistantTaskResponseObject, error) {
-	if err := h.tasks.CancelAssistantTask(ctx, uuid.UUID(r.AssistantTaskId)); err != nil {
+// CancelAgentTask implements api.StrictServerInterface.
+func (h *Handlers) CancelAgentTask(ctx context.Context, r api.CancelAgentTaskRequestObject) (api.CancelAgentTaskResponseObject, error) {
+	if err := h.tasks.CancelAgentTask(ctx, uuid.UUID(r.AgentTaskId)); err != nil {
 		return nil, err
 	}
-	return api.CancelAssistantTask204Response{}, nil
+	return api.CancelAgentTask204Response{}, nil
 }
 
-// CreateAssistantTask implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistantTask(ctx context.Context, r api.CreateAssistantTaskRequestObject) (api.CreateAssistantTaskResponseObject, error) {
+// CreateAgentTask implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentTask(ctx context.Context, r api.CreateAgentTaskRequestObject) (api.CreateAgentTaskResponseObject, error) {
 	b := r.Body
 	in := tasks.NewRecurring{Instruction: b.Instruction, First: b.FirstRunAt, Repeat: tasks.Repeat(b.Repeat), TimeZone: b.TimeZone}
 	if b.ChannelId != nil {
@@ -59,7 +59,7 @@ func (h *Handlers) CreateAssistantTask(ctx context.Context, r api.CreateAssistan
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateAssistantTask201JSONResponse(toAssistantTask(t)), nil
+	return api.CreateAgentTask201JSONResponse(toAssistantTask(t)), nil
 }
 
 func toAssistantTask(t tasks.AssistantTask) api.AssistantTask {

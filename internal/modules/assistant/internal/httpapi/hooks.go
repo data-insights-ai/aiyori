@@ -16,8 +16,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// ListAssistantHooks implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantHooks(ctx context.Context, r api.ListAssistantHooksRequestObject) (api.ListAssistantHooksResponseObject, error) {
+// ListAgentHooks implements api.StrictServerInterface.
+func (h *Handlers) ListAgentHooks(ctx context.Context, r api.ListAgentHooksRequestObject) (api.ListAgentHooksResponseObject, error) {
 	f := hooks.Filter{Scope: hooks.Scope(r.Params.Scope)}
 	if r.Params.OwnerId != nil {
 		f.OwnerID = uuid.UUID(*r.Params.OwnerId)
@@ -30,11 +30,11 @@ func (h *Handlers) ListAssistantHooks(ctx context.Context, r api.ListAssistantHo
 	for i, k := range list {
 		items[i] = toHook(k)
 	}
-	return api.ListAssistantHooks200JSONResponse{Items: items}, nil
+	return api.ListAgentHooks200JSONResponse{Items: items}, nil
 }
 
-// ListAssistantHookOwners implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantHookOwners(ctx context.Context, r api.ListAssistantHookOwnersRequestObject) (api.ListAssistantHookOwnersResponseObject, error) {
+// ListAgentHookOwners implements api.StrictServerInterface.
+func (h *Handlers) ListAgentHookOwners(ctx context.Context, r api.ListAgentHookOwnersRequestObject) (api.ListAgentHookOwnersResponseObject, error) {
 	list, err := h.hooks.Owners(ctx, hooks.Scope(r.Params.Scope))
 	if err != nil {
 		return nil, err
@@ -43,11 +43,11 @@ func (h *Handlers) ListAssistantHookOwners(ctx context.Context, r api.ListAssist
 	for i, o := range list {
 		items[i] = api.AssistantHookOwner{OwnerId: types.UUID(o.ID), Hooks: o.Hooks}
 	}
-	return api.ListAssistantHookOwners200JSONResponse{Items: items}, nil
+	return api.ListAgentHookOwners200JSONResponse{Items: items}, nil
 }
 
-// CreateAssistantHook implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistantHook(ctx context.Context, r api.CreateAssistantHookRequestObject) (api.CreateAssistantHookResponseObject, error) {
+// CreateAgentHook implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentHook(ctx context.Context, r api.CreateAgentHookRequestObject) (api.CreateAgentHookResponseObject, error) {
 	b := r.Body
 	in := hooks.Hook{
 		Scope: hooks.Scope(b.Scope), Name: b.Name, Action: hooks.Action(b.Action), Tools: maybe.Value(b.Tools), Targets: maybe.Value(b.Targets),
@@ -61,21 +61,21 @@ func (h *Handlers) CreateAssistantHook(ctx context.Context, r api.CreateAssistan
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateAssistantHook201JSONResponse(toHook(created)), nil
+	return api.CreateAgentHook201JSONResponse(toHook(created)), nil
 }
 
-// DeleteAssistantHook implements api.StrictServerInterface.
-func (h *Handlers) DeleteAssistantHook(ctx context.Context, r api.DeleteAssistantHookRequestObject) (api.DeleteAssistantHookResponseObject, error) {
+// DeleteAgentHook implements api.StrictServerInterface.
+func (h *Handlers) DeleteAgentHook(ctx context.Context, r api.DeleteAgentHookRequestObject) (api.DeleteAgentHookResponseObject, error) {
 	if err := h.hooks.Delete(ctx, uuid.UUID(r.HookId)); err != nil {
 		return nil, err
 	}
-	return api.DeleteAssistantHook204Response{}, nil
+	return api.DeleteAgentHook204Response{}, nil
 }
 
-// ListAssistantConfirmations implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantConfirmations(
-	ctx context.Context, _ api.ListAssistantConfirmationsRequestObject,
-) (api.ListAssistantConfirmationsResponseObject, error) {
+// ListAgentConfirmations implements api.StrictServerInterface.
+func (h *Handlers) ListAgentConfirmations(
+	ctx context.Context, _ api.ListAgentConfirmationsRequestObject,
+) (api.ListAgentConfirmationsResponseObject, error) {
 	list, err := h.hooks.Confirmations(ctx)
 	if err != nil {
 		return nil, err
@@ -84,13 +84,13 @@ func (h *Handlers) ListAssistantConfirmations(
 	for i, c := range list {
 		items[i] = toConfirmation(c)
 	}
-	return api.ListAssistantConfirmations200JSONResponse{Items: items}, nil
+	return api.ListAgentConfirmations200JSONResponse{Items: items}, nil
 }
 
-// DecideAssistantConfirmation implements api.StrictServerInterface.
-func (h *Handlers) DecideAssistantConfirmation(
-	ctx context.Context, r api.DecideAssistantConfirmationRequestObject,
-) (api.DecideAssistantConfirmationResponseObject, error) {
+// DecideAgentConfirmation implements api.StrictServerInterface.
+func (h *Handlers) DecideAgentConfirmation(
+	ctx context.Context, r api.DecideAgentConfirmationRequestObject,
+) (api.DecideAgentConfirmationResponseObject, error) {
 	id := uuid.UUID(r.ConfirmationId)
 	var c runs.Confirmation
 	var err error
@@ -107,7 +107,7 @@ func (h *Handlers) DecideAssistantConfirmation(
 	if err != nil {
 		return nil, err
 	}
-	return api.DecideAssistantConfirmation200JSONResponse(toConfirmation(c)), nil
+	return api.DecideAgentConfirmation200JSONResponse(toConfirmation(c)), nil
 }
 
 func toHook(k hooks.Hook) api.AssistantHook {

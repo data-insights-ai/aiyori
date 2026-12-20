@@ -34,7 +34,7 @@ export interface RealtimeEvent {
   scheduledMessageId?: string;
   reminderId?: string;
   /** The assistant's follow-up, task or long job that changed (assistant-tasks.changed). */
-  assistantTaskId?: string;
+  agentTaskId?: string;
   /** The channel entry that changed (channel-entries.changed), and what happened
    * to it: written, confirmed, done, changed or removed. */
   entryId?: string;
@@ -121,7 +121,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   threadRootId: 'string',
   scheduledMessageId: 'string',
   reminderId: 'string',
-  assistantTaskId: 'string',
+  agentTaskId: 'string',
   appliedId: 'string',
   labelId: 'string',
   entryId: 'string',

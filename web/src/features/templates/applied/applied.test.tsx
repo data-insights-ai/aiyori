@@ -19,7 +19,7 @@ function MyTopic() {
 }
 
 async function applyStandup() {
-  const { error } = await api.POST('/applied-assistant-templates', {
+  const { error } = await api.POST('/applied-agent-templates', {
     body: {
       templateId: 'daily-standup',
       templateVersion: 1,

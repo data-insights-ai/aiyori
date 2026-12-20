@@ -120,12 +120,12 @@ func (o ops) direct(ctx context.Context, assistantID types.UUID) (api.Channel, e
 }
 
 func (o ops) confirmations(ctx context.Context) (api.AssistantConfirmationList, error) {
-	return call[api.AssistantConfirmationList](ctx, o, "listAssistantConfirmations", http.MethodGet, "/assistant-confirmations", nil)
+	return call[api.AssistantConfirmationList](ctx, o, "listAgentConfirmations", http.MethodGet, "/agent-confirmations", nil)
 }
 
 func (o ops) decide(ctx context.Context, id string, confirm bool) (api.AssistantConfirmation, error) {
-	return call[api.AssistantConfirmation](ctx, o, "decideAssistantConfirmation", http.MethodPut,
-		"/assistant-confirmations/"+url.PathEscape(id)+"/decision", api.AssistantConfirmationDecision{Confirm: confirm})
+	return call[api.AssistantConfirmation](ctx, o, "decideAgentConfirmation", http.MethodPut,
+		"/agent-confirmations/"+url.PathEscape(id)+"/decision", api.AssistantConfirmationDecision{Confirm: confirm})
 }
 
 // recorder keeps an operation's answer, up to maxAnswer.

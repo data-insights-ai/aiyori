@@ -195,7 +195,7 @@ func (s *Service) side(ctx context.Context, assistantID uuid.UUID, c SideChoice)
 		v := *c.Candidate
 		v.Instructions = strings.TrimSpace(v.Instructions)
 		if _, ok := s.models.Catalog().Model(v.Provider, v.Model); !ok {
-			return Side{}, fmt.Errorf("%w: candidate model: not one of listAssistantModels for its provider", assistant.ErrInvalidInput)
+			return Side{}, fmt.Errorf("%w: candidate model: not one of listAgentModels for its provider", assistant.ErrInvalidInput)
 		}
 		if utf8.RuneCountInString(v.Instructions) > maxInstructions {
 			return Side{}, fmt.Errorf("%w: candidate instructions: at most %d characters", assistant.ErrInvalidInput, maxInstructions)
