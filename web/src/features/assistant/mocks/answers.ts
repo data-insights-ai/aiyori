@@ -102,8 +102,8 @@ export function answerPace() {
  * sees every assistant, so a non-member is addable where members may be
  * added at all. */
 export function answerMentions(m: Message): NotAsked[] {
-  if (m.authorKind === 'assistant' || m.markdown === '') return [];
   const assistants = assistantAccounts();
+  if (assistants.some((a) => a.id === m.authorId) || m.markdown === '') return [];
   const direct = directAssistant(m.channelId);
   const ids = [...m.markdown.matchAll(token)].map((match) => match[1] ?? '');
   const named = [...new Set([...(direct ? [direct] : []), ...ids])]

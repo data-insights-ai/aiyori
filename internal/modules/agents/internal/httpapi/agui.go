@@ -51,7 +51,7 @@ func (s *server) agui(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body is no RunAgentInput with threadId and runId", http.StatusBadRequest)
 		return
 	}
-	assistant, err := s.ops.assistant(r.Context(), r.PathValue("assistantId"))
+	assistant, err := s.ops.assistant(r.Context(), r.PathValue("agentId"))
 	if err != nil {
 		status := http.StatusInternalServerError
 		if ref, ok := errors.AsType[*refusal](err); ok {

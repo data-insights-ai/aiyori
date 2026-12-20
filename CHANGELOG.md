@@ -11,7 +11,48 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Breaking
+
+- **An agent is one thing in the API** (ADR 0040). `/agents` is the one
+  collection of agents, hosted in Aiyori or running outside; the
+  assistant and service-account paths are gone. A client calls instead:
+
+  | Before | Now |
+  |---|---|
+  | `GET /assistants` | `GET /agents` (`listAgents`), a hosted agent's settings in `hosted` |
+  | `POST /assistants` | `POST /agents` with `runtime: hosted` and the settings in `hosted` (`createAgent`) |
+  | `POST /service-accounts` | `POST /agents` with `runtime: external`, `owner` `me` or `organization`, `role` |
+  | `GET`, `PATCH /assistants/{assistantId}` | `GET`, `PATCH /agents/{agentId}` (`getAgent`, `updateAgent`; settings in `hosted`) |
+  | `POST /assistants/{assistantId}/disable`, `/enable`, `POST /me/service-accounts/{userId}/disable` | `POST /agents/{agentId}/disable`, `/enable` |
+  | `GET /assistants/{assistantId}/capabilities` | `GET /agents/{agentId}/capabilities` (`getAgentCapabilities`, a hosted agent's in `hosted`) |
+  | `GET /me/service-accounts` | `GET /agents`, filtered by `ownerId` |
+  | `/assistants/{assistantId}/versions`, `/evaluation-sets`, `/evaluations`, `/notes` | the same under `/agents/{agentId}/` (`listAgentVersions`, `listAgentNotes`, `createAgentNote`) |
+  | `/service-accounts/{userId}/api-keys`, `endOwnerAccess` | `/agents/{agentId}/api-keys` (`listAgentApiKeys`, `createAgentApiKey`, `revokeAgentApiKey`, `endAgentOwnerAccess`) |
+  | `/service-accounts/{userId}/webhook`, its secret and deliveries | `/agents/{agentId}/webhook` (`getAgentWebhook`, `setAgentWebhook`, `deleteAgentWebhook`, `rotateAgentWebhookSecret`, `listAgentWebhookDeliveries`) |
+  | `/assistant-notes/{noteId}` (`updateAssistantNote`, `deleteAssistantNote`) | `/agent-notes/{noteId}` (`updateAgentNote`, `deleteAgentNote`) |
+  | `listEvaluationSets`, `createEvaluationSet`, `updateEvaluationSet`, `deleteEvaluationSet`, `listEvaluations`, `startEvaluation`, `getEvaluation`, `deleteEvaluation` | the same paths as `listAgentEvaluationSets`, `createAgentEvaluationSet`, `updateAgentEvaluationSet`, `deleteAgentEvaluationSet`, `listAgentEvaluations`, `startAgentEvaluation`, `getAgentEvaluation`, `deleteAgentEvaluation` (and their MCP tools) |
+  | A2A `/a2a/assistants/{assistantId}` and its `agent-card.json`, AG-UI `/ag-ui/assistants/{assistantId}` | `/a2a/agents/{agentId}`, `/a2a/agents/{agentId}/agent-card.json`, `/ag-ui/agents/{agentId}`; the card's `url` follows |
+  | the export's `serviceAccounts` | `agents` |
+  | a channel entry's `by.kind` `assistant` | `agent` |
+
+  What only one runtime has answers the problem `wrongRuntime` (409)
+  for an agent of the other runtime to whoever manages it. A user's,
+  a directory entry's and a message author's `kind` is `person`,
+  `agent`, `workflow` or `system` instead of `person`, `assistant` or
+  `service`, and `listUsers` filters by these; an agent's `runtime` is
+  `hosted` or `external`, no longer `none`, and an external agent says
+  with `askable` whether it is asked where it is no member. A workflow's
+  or integration's account is `workflow`, a provisioning connection's or
+  meeting feed's account `system`; neither is listed among agents. An
+  operation on an agent needs only the scope of its runtime:
+  `assistant:*` for a hosted agent, `identity:*` for an external one.
+  MCP tools follow the operations' new names.
+
 ### Changed
+
+- The web app shows every agent as an **Agent**: **New agent** first
+  asks whether it runs in Aiyori or outside, and an agent that runs
+  outside is marked **Agent · outside** with the host it sends to.
 
 - A chain of agents stops at 3 hops, for members and every other agent
   alike: a person's message is 0 hops deep, and an agent it asks runs

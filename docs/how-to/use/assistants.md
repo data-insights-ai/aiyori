@@ -244,7 +244,7 @@ why it is active or not: for example *Not connected*, *Limited by its
 owner* or *Waiting for approval*. Under **Asked** choose a channel you
 are in to see it as mentioned there, with that channel's skills,
 connectors and rules. Only your own connected accounts are shown. With
-an API key it is `GET /assistants/{assistantId}/capabilities`.
+an API key it is `getAgentCapabilities` (`GET /agents/{agentId}/capabilities`).
 
 ## Set up an assistant from a template
 

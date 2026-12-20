@@ -59,7 +59,7 @@ export function PeoplePicker({
       value: p.id,
       label: p.displayName,
       ...(p.title ? { detail: [p.title] } : {}),
-      ...(p.kind === 'assistant' ? { marks: [{ label: t('people.assistant') }] } : {}),
+      ...(p.kind === 'agent' ? { marks: [{ label: t('people.agent') }] } : {}),
     }));
   const typed = query.trim().toLowerCase();
   const extra = also.filter((o) => o.label.toLowerCase().includes(typed));

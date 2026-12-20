@@ -124,10 +124,12 @@ type Thread struct {
 // reactions, all empty when deleted, and its thread, zero when it has no replies.
 type MessageView struct {
 	Message
-	// AuthorKind is what the author is; the web app marks an assistant's
-	// messages.
+	// AuthorKind is what the author is, which the modules decide by.
 	AuthorKind identity.Kind
-	Markdown   string
+	// AuthorParty is what the API shows the author as (ADR 0040); empty
+	// where only AuthorKind was looked up (AuthorPartyOrKind).
+	AuthorParty identity.Party
+	Markdown    string
 	// Ciphertext is, in an end-to-end encrypted channel, the current
 	// version as its author's browser encrypted it (Sealed); Markdown is
 	// empty there.

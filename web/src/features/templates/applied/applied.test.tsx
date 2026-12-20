@@ -43,9 +43,9 @@ async function confirmRemoval(record: { getByRole: typeof screen.getByRole }) {
   await userEvent.click(within(question).getByRole('button', { name: 'Remove' }));
 }
 
-test('removing asks first, turns off the assistant it created and says what became of each part', async () => {
+test('removing asks first, turns off the agent it created and says what became of each part', async () => {
   const record = await openApplied();
-  expect(record.getByText(/turns off the assistant it created/)).toBeInTheDocument();
+  expect(record.getByText(/turns off the agent it created/)).toBeInTheDocument();
   await confirmRemoval(record);
   expect(
     await record.findByText('The template is removed. Here is what became of each part.'),
@@ -64,9 +64,9 @@ test('removing asks first, turns off the assistant it created and says what beca
 test('the assistant the template created can be kept on', async () => {
   const record = await openApplied();
   await userEvent.click(
-    record.getByRole('checkbox', { name: 'Keep the assistant it created turned on' }),
+    record.getByRole('checkbox', { name: 'Keep the agent it created turned on' }),
   );
-  expect(record.queryByText(/turns off the assistant it created/)).not.toBeInTheDocument();
+  expect(record.queryByText(/turns off the agent it created/)).not.toBeInTheDocument();
   await confirmRemoval(record);
   expect(await record.findByText('Kept')).toBeInTheDocument();
   expect(record.queryByText('Turned off')).not.toBeInTheDocument();

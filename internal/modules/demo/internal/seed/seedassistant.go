@@ -19,11 +19,13 @@ import (
 // the assistant reacts, so a confirmation can be tried.
 func (s *seeder) assistantWithSkill(ctx context.Context) error {
 	admin := s.admin().key
-	var list api.AssistantList
-	if err := s.do(ctx, call{method: http.MethodGet, path: "/assistants", out: &list, as: admin}); err != nil {
+	var list api.AgentList
+	if err := s.do(ctx, call{method: http.MethodGet, path: "/agents?limit=200", out: &list, as: admin}); err != nil {
 		return err
 	}
-	if i := slices.IndexFunc(list.Items, func(a api.Assistant) bool { return a.DisplayName == s.text.Assistant.Name }); i >= 0 {
+	if i := slices.IndexFunc(list.Items, func(a api.Agent) bool {
+		return a.Runtime == api.AgentRuntimeHosted && a.DisplayName == s.text.Assistant.Name
+	}); i >= 0 {
 		s.assistant = list.Items[i].Id.String()
 	} else if err := s.createAssistant(ctx); err != nil {
 		return err
@@ -44,12 +46,12 @@ func (s *seeder) createAssistant(ctx context.Context) error {
 	if i < 0 {
 		return redact.Safe("demo: no priced model has a key; set AI_PROVIDER=scripted or an AI key")
 	}
-	req := api.AssistantRequest{
-		DisplayName: s.text.Assistant.Name, Instructions: &s.text.Assistant.Instructions, Owner: api.AssistantOwnerOrganization,
-		Provider: models.Items[i].Provider, Model: models.Items[i].Id,
+	req := api.AgentRequest{
+		Runtime: api.AgentRuntimeHosted, DisplayName: s.text.Assistant.Name, Owner: api.AgentOwnerOrganization,
+		Hosted: &api.HostedAgentSettings{Instructions: &s.text.Assistant.Instructions, Provider: models.Items[i].Provider, Model: models.Items[i].Id},
 	}
-	var created api.Assistant
-	if err := s.do(ctx, call{method: http.MethodPost, path: "/assistants", body: req, out: &created, as: admin}); err != nil {
+	var created api.Agent
+	if err := s.do(ctx, call{method: http.MethodPost, path: "/agents", body: req, out: &created, as: admin}); err != nil {
 		return err
 	}
 	s.assistant = created.Id.String()

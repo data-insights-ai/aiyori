@@ -15,6 +15,7 @@ export {
   modelsKey,
   skillKeys,
   skillProposalKeys,
+  useAssistant,
   useAssistantModels,
   useAssistants,
   useCommandAnswer,

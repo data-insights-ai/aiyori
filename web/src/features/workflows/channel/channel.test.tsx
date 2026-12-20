@@ -244,7 +244,7 @@ test('an admin resumes a workspace workflow in this channel alone, where it paus
   ];
   const dialog = await openWorkflow(/Weekly report/);
   expect(within(dialog).getByText('Paused because').nextSibling).toHaveTextContent(
-    'Its assistant reached a limit.',
+    'Its agent reached a limit.',
   );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Resume in this channel' }));
   expect(await within(dialog).findByRole('button', { name: 'Turn off' })).toBeInTheDocument();

@@ -8,7 +8,6 @@ import { answerStopHandlers, resetAnswerMock } from './answers';
 import { assistantTaskHandlers, resetAssistantTaskMock } from './assistantTasks';
 import { assistantHandlers } from './assistants';
 import { billingHandlers } from './billing';
-import { capabilityHandlers } from './capabilities';
 import { commandAnswerHandlers, resetCommandAnswerMock } from './commandAnswers';
 import { draftRevisionHandlers } from './draftRevisions';
 import { eventRuleHandlers, resetEventRuleMock } from './eventRules';
@@ -23,7 +22,6 @@ import { translationHandlers } from './translations';
 
 export const handlers = [
   ...assistantHandlers,
-  ...capabilityHandlers,
   ...feedbackHandlers,
   ...translationHandlers,
   ...draftRevisionHandlers,

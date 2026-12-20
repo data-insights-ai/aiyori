@@ -23,10 +23,10 @@ import (
 var Patterns = []string{
 	http.MethodPost + " " + a2aPath,
 	http.MethodGet + " " + a2aPath + "/agent-card.json",
-	http.MethodPost + " " + basePath + "/ag-ui/assistants/{assistantId}",
+	http.MethodPost + " " + basePath + "/ag-ui/agents/{agentId}",
 }
 
-const a2aPath = basePath + "/a2a/assistants/{assistantId}"
+const a2aPath = basePath + "/a2a/agents/{agentId}"
 
 // Settings configure the endpoints.
 type Settings struct {

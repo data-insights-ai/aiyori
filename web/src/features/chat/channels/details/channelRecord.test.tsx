@@ -30,7 +30,7 @@ async function openEntry(text: string) {
 
 test('a person accepts a proposed question in its row, and later marks it answered', async () => {
   const { proposed, questions } = await openRecord();
-  expect(await within(proposed).findByText(/by assistant Release Helper/)).toBeInTheDocument();
+  expect(await within(proposed).findByText(/by agent Release Helper/)).toBeInTheDocument();
   expect(within(questions).getByText('No open questions')).toBeInTheDocument();
   // Accept is the row's one action; the rest wait in the record.
   expect(within(proposed).queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();

@@ -114,7 +114,7 @@ test('an answer waiting for a sandbox shows its place in the queue, then that th
 test('an admin can delete an answer that hangs', async () => {
   setMockAnswerPace(60_000);
   const thread = await ask(`<@${helper()}> hello`);
-  const reply = await thread.findByRole('article', { name: /^Release Helper, assistant/ });
+  const reply = await thread.findByRole('article', { name: /^Release Helper, agent/ });
   expect(await offersMessageAction(reply, 'Delete')).toBe(true);
   expect(await offersMessageAction(reply, 'Edit')).toBe(false);
 });
@@ -250,7 +250,7 @@ test('an answer finishing in the open conversation leaves nothing unread', async
 test('an answer finishing after the person left is unread', async () => {
   holdMockAnswers();
   const feed = await askResearchAid();
-  await feed.findByRole('article', { name: /^Research Aid, assistant/ });
+  await feed.findByRole('article', { name: /^Research Aid, agent/ });
   await waitFor(() => {
     expect(researchAidAnswer().unread).toBe(0);
   });

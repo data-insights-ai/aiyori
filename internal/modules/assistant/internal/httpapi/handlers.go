@@ -15,6 +15,7 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
@@ -46,6 +47,8 @@ type Handlers struct {
 	review    *review.Service
 	// capabilities answers what an assistant can do.
 	capabilities *capabilities.Service
+	// runtimes tell an external agent from no agent (Parts.Runtimes).
+	runtimes identity.RuntimeTeller
 }
 
 // Parts are the module's services besides the root one; a test leaves
@@ -61,14 +64,17 @@ type Parts struct {
 	Tasks     *tasks.Service
 	Handbook  *handbook.Service
 	Review    *review.Service
-	// Capabilities answers getAssistantCapabilities.
+	// Capabilities answers what a hosted agent can do (HostedCapabilities).
 	Capabilities *capabilities.Service
+	// Runtimes tell whether an id this module finds no assistant by is an
+	// external agent the caller manages (identity's); nil: never.
+	Runtimes identity.RuntimeTeller
 }
 
 // NewHandlers returns the handlers on the services.
 func NewHandlers(service *assistant.Service, p Parts) *Handlers {
 	return &Handlers{service: service, billing: p.Billing, skills: p.Skills, proposals: p.Proposals, hooks: p.Hooks,
-		feedback: p.Feedback, events: p.Events, summaries: p.Summaries, tasks: p.Tasks, handbook: p.Handbook, review: p.Review, capabilities: p.Capabilities}
+		feedback: p.Feedback, events: p.Events, summaries: p.Summaries, tasks: p.Tasks, handbook: p.Handbook, review: p.Review, capabilities: p.Capabilities, runtimes: p.Runtimes}
 }
 
 // Status maps an assistant error to its HTTP status; false for any other
@@ -95,81 +101,48 @@ func Detail(err error) bool {
 	return errors.Is(err, assistant.ErrInvalidInput) || errors.Is(err, assistant.ErrConflict) || errors.Is(err, assistant.ErrRateLimited)
 }
 
-// ListAssistants implements api.StrictServerInterface.
-func (h *Handlers) ListAssistants(ctx context.Context, _ api.ListAssistantsRequestObject) (api.ListAssistantsResponseObject, error) {
-	all, err := h.service.Assistants(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]api.Assistant, len(all))
-	for i, a := range all {
-		items[i] = toAssistant(a)
-	}
-	return api.ListAssistants200JSONResponse{Items: items}, nil
-}
-
-// CreateAssistant implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistant(ctx context.Context, r api.CreateAssistantRequestObject) (api.CreateAssistantResponseObject, error) {
-	b := r.Body
+// CreateHosted creates a hosted agent for the invocations module's
+// createAgent (module.Agents): an admin the organization's, everyone
+// their own, by this module's rules as createAssistant made them.
+func (h *Handlers) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, b api.HostedAgentSettings) (api.Assistant, error) {
 	a, err := h.service.Create(ctx, assistant.NewAssistant{
-		DisplayName: b.DisplayName, Initials: maybe.Value(b.Initials), Owner: assistant.Owner(b.Owner),
+		DisplayName: name, Initials: maybe.Value(b.Initials), Owner: assistant.Owner(owner),
 		Provider: b.Provider, Model: b.Model, Instructions: maybe.Value(b.Instructions),
 		Browser: maybe.Value(b.Browser), Workspace: maybe.Value(b.Workspace), Web: maybe.Value(b.Web),
 		Connectors: fromLimit(maybe.Value(b.ConnectorLimit)),
 	})
 	if err != nil {
-		return nil, err
+		return api.Assistant{}, err
 	}
-	return api.CreateAssistant201JSONResponse(toAssistant(a)), nil
+	return ToAssistant(a), nil
 }
 
-// GetAssistant implements api.StrictServerInterface.
-func (h *Handlers) GetAssistant(ctx context.Context, r api.GetAssistantRequestObject) (api.GetAssistantResponseObject, error) {
-	a, err := h.service.Assistant(ctx, uuid.UUID(r.AssistantId))
-	if err != nil {
-		return nil, err
-	}
-	return api.GetAssistant200JSONResponse(toAssistant(a)), nil
-}
-
-// UpdateAssistant implements api.StrictServerInterface.
-func (h *Handlers) UpdateAssistant(ctx context.Context, r api.UpdateAssistantRequestObject) (api.UpdateAssistantResponseObject, error) {
-	b := r.Body
-	var version int
-	if b.Version != nil {
-		version = *b.Version
-	}
+// ChangeHosted changes a hosted agent for updateAgent, by
+// updateAssistant's rule.
+func (h *Handlers) ChangeHosted(ctx context.Context, id uuid.UUID, b api.AssistantChange) (api.Assistant, error) {
 	c := assistant.Change{
-		Version:     version,
+		Version:     maybe.Value(b.Version),
 		DisplayName: b.DisplayName, Initials: b.Initials, Provider: b.Provider, Model: b.Model,
 		Instructions: b.Instructions, Default: b.Default, Browser: b.Browser, Workspace: b.Workspace, Web: b.Web,
 	}
 	if b.ConnectorLimit != nil {
 		c.Connectors = new(fromLimit(*b.ConnectorLimit))
 	}
-	a, err := h.service.Update(ctx, uuid.UUID(r.AssistantId), c)
+	a, err := h.service.Update(ctx, id, c)
 	if err != nil {
-		return nil, err
+		return api.Assistant{}, err
 	}
-	return api.UpdateAssistant200JSONResponse(toAssistant(a)), nil
+	return ToAssistant(a), nil
 }
 
-// DisableAssistant implements api.StrictServerInterface.
-func (h *Handlers) DisableAssistant(ctx context.Context, r api.DisableAssistantRequestObject) (api.DisableAssistantResponseObject, error) {
-	a, err := h.service.SetDisabled(ctx, uuid.UUID(r.AssistantId), true)
+// SetHostedDisabled disables or enables a hosted agent for disableAgent
+// and enableAgent, by the rule of disableAssistant and enableAssistant.
+func (h *Handlers) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.Assistant, error) {
+	a, err := h.service.SetDisabled(ctx, id, disabled)
 	if err != nil {
-		return nil, err
+		return api.Assistant{}, err
 	}
-	return api.DisableAssistant200JSONResponse(toAssistant(a)), nil
-}
-
-// EnableAssistant implements api.StrictServerInterface.
-func (h *Handlers) EnableAssistant(ctx context.Context, r api.EnableAssistantRequestObject) (api.EnableAssistantResponseObject, error) {
-	a, err := h.service.SetDisabled(ctx, uuid.UUID(r.AssistantId), false)
-	if err != nil {
-		return nil, err
-	}
-	return api.EnableAssistant200JSONResponse(toAssistant(a)), nil
+	return ToAssistant(a), nil
 }
 
 // ListAssistantModels implements api.StrictServerInterface.
@@ -207,7 +180,8 @@ func (h *Handlers) SetAssistantInstructions(
 	return api.SetAssistantInstructions200JSONResponse{Instructions: text}, nil
 }
 
-func toAssistant(a assistant.Assistant) api.Assistant {
+// ToAssistant is a hosted agent's settings as the contract has them.
+func ToAssistant(a assistant.Assistant) api.Assistant {
 	return api.Assistant{
 		Id: types.UUID(a.ID), DisplayName: a.DisplayName, Initials: a.Initials, OwnerId: (*types.UUID)(a.OwnerID),
 		Provider: a.Provider, Model: a.Model, Instructions: a.Instructions, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Disabled: a.Disabled, Version: a.Version,
@@ -242,4 +216,11 @@ func mapped[T, U any](in []T, to func(T) U) []U {
 		out[i] = to(v)
 	}
 	return out
+}
+
+// hosted is err of an operation only a hosted agent has (ADR 0040): an
+// external agent the caller manages is identity.ErrWrongRuntime instead
+// of not found; anyone else's and any other error stay as they are.
+func (h *Handlers) hosted(ctx context.Context, agentID types.UUID, err error) error {
+	return identity.OrWrongRuntime(ctx, h.runtimes, uuid.UUID(agentID), identity.RuntimeHosted, err, assistant.ErrNotFound)
 }

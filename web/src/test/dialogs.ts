@@ -24,3 +24,15 @@ export async function openNew(label: string, title = label) {
   await userEvent.click(await screen.findByRole('button', { name: label }));
   return within(await screen.findByRole('dialog', { name: title }));
 }
+
+/** Presses "New agent", chooses where it runs and returns the form that
+ * opens for that runtime. */
+export async function openNewAgent(where: 'In Aiyori' | 'Outside') {
+  const chooser = await openNew('New agent');
+  await userEvent.click(chooser.getByRole('radio', { name: new RegExp(`^${where}`) }));
+  await userEvent.click(chooser.getByRole('button', { name: 'Continue' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('group', { name: 'Where it runs' })).not.toBeInTheDocument();
+  });
+  return within(await screen.findByRole('dialog', { name: 'New agent' }));
+}

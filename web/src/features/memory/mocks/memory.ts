@@ -182,17 +182,17 @@ export const memoryHandlers = [
     changed(e);
     return response(204).empty();
   }),
-  http.get('/assistants/{assistantId}/notes', ({ params, response }) =>
-    response(200).json({ items: state.notes.filter((n) => n.assistantId === params.assistantId) }),
+  http.get('/agents/{agentId}/notes', ({ params, response }) =>
+    response(200).json({ items: state.notes.filter((n) => n.assistantId === params.agentId) }),
   ),
-  http.post('/assistants/{assistantId}/notes', async ({ params, request, response }) => {
+  http.post('/agents/{agentId}/notes', async ({ params, request, response }) => {
     const { text } = await request.json();
     if (text.trim() === '' || text.length > 1000)
       return response('default').json(problem(422), { status: 422 });
     const now = new Date().toISOString();
     const n: Note = {
       id: id(),
-      assistantId: params.assistantId,
+      assistantId: params.agentId,
       text,
       createdAt: now,
       updatedAt: now,
@@ -201,7 +201,7 @@ export const memoryHandlers = [
     notesChanged(n);
     return response(201).json(n);
   }),
-  http.patch('/assistant-notes/{noteId}', async ({ params, request, response }) => {
+  http.patch('/agent-notes/{noteId}', async ({ params, request, response }) => {
     const n = ownNote(params.noteId);
     const { text } = await request.json();
     if (!n) return response('default').json(problem(404), { status: 404 });
@@ -211,7 +211,7 @@ export const memoryHandlers = [
     notesChanged(n);
     return response(200).json(n);
   }),
-  http.delete('/assistant-notes/{noteId}', ({ params, response }) => {
+  http.delete('/agent-notes/{noteId}', ({ params, response }) => {
     const n = ownNote(params.noteId);
     if (!n) return response('default').json(problem(404), { status: 404 });
     state.notes = state.notes.filter((x) => x.id !== n.id);
@@ -239,7 +239,7 @@ export function resetMemoryMock() {
     channelId: general.id,
     state: 'confirmed',
     inEffect: true,
-    by: { kind: 'assistant' },
+    by: { kind: 'agent' },
     closed: false,
     proposedBy: mockReleaseHelper()?.id ?? me(),
     createdAt: now,
@@ -327,7 +327,7 @@ function automationEntries(now: string): Entry[] {
       text: 'Are the v0.4 release notes final?',
       messageId: flaky.id,
       inEffect: false,
-      by: { kind: 'assistant', runId: crypto.randomUUID() },
+      by: { kind: 'agent', runId: crypto.randomUUID() },
       proposedBy: mockReleaseHelper()?.id ?? me(),
       requestedBy: me(),
       foreignInput: [

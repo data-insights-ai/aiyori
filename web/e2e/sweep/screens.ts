@@ -138,6 +138,15 @@ export const screens: Screen[] = [
     },
   },
   {
+    // "New agent": where it runs, before that runtime's form.
+    name: 'dialog-new-agent',
+    path: () => '/settings/agents',
+    open: async (page) => {
+      await page.getByRole('button', { name: de('New agent') }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
     name: 'dialog-skill-proposal',
     path: () => '/settings/ai/skill-proposals',
     open: async (page) => {

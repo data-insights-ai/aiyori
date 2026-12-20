@@ -61,11 +61,28 @@ func (e AgentAddressing) Valid() bool {
 	}
 }
 
+// Defines values for AgentOwner.
+const (
+	AgentOwnerMe           AgentOwner = "me"
+	AgentOwnerOrganization AgentOwner = "organization"
+)
+
+// Valid indicates whether the value is a known member of the AgentOwner enum.
+func (e AgentOwner) Valid() bool {
+	switch e {
+	case AgentOwnerMe:
+		return true
+	case AgentOwnerOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentRuntime.
 const (
 	AgentRuntimeExternal AgentRuntime = "external"
 	AgentRuntimeHosted   AgentRuntime = "hosted"
-	AgentRuntimeNone     AgentRuntime = "none"
 )
 
 // Valid indicates whether the value is a known member of the AgentRuntime enum.
@@ -74,8 +91,6 @@ func (e AgentRuntime) Valid() bool {
 	case AgentRuntimeExternal:
 		return true
 	case AgentRuntimeHosted:
-		return true
-	case AgentRuntimeNone:
 		return true
 	default:
 		return false
@@ -775,24 +790,6 @@ func (e AssistantMode) Valid() bool {
 	case AssistantModeObserve:
 		return true
 	case AssistantModeOff:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantOwner.
-const (
-	AssistantOwnerMe           AssistantOwner = "me"
-	AssistantOwnerOrganization AssistantOwner = "organization"
-)
-
-// Valid indicates whether the value is a known member of the AssistantOwner enum.
-func (e AssistantOwner) Valid() bool {
-	switch e {
-	case AssistantOwnerMe:
-		return true
-	case AssistantOwnerOrganization:
 		return true
 	default:
 		return false
@@ -2046,16 +2043,16 @@ func (e ChannelChangeAutonomy) Valid() bool {
 
 // Defines values for ChannelEntryByKind.
 const (
-	ChannelEntryByKindAssistant ChannelEntryByKind = "assistant"
-	ChannelEntryByKindPerson    ChannelEntryByKind = "person"
-	ChannelEntryByKindPoll      ChannelEntryByKind = "poll"
-	ChannelEntryByKindWorkflow  ChannelEntryByKind = "workflow"
+	ChannelEntryByKindAgent    ChannelEntryByKind = "agent"
+	ChannelEntryByKindPerson   ChannelEntryByKind = "person"
+	ChannelEntryByKindPoll     ChannelEntryByKind = "poll"
+	ChannelEntryByKindWorkflow ChannelEntryByKind = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the ChannelEntryByKind enum.
 func (e ChannelEntryByKind) Valid() bool {
 	switch e {
-	case ChannelEntryByKindAssistant:
+	case ChannelEntryByKindAgent:
 		return true
 	case ChannelEntryByKindPerson:
 		return true
@@ -2692,27 +2689,6 @@ func (e DictationMode) Valid() bool {
 	}
 }
 
-// Defines values for DirectoryEntryRuntime.
-const (
-	DirectoryEntryRuntimeExternal DirectoryEntryRuntime = "external"
-	DirectoryEntryRuntimeHosted   DirectoryEntryRuntime = "hosted"
-	DirectoryEntryRuntimeNone     DirectoryEntryRuntime = "none"
-)
-
-// Valid indicates whether the value is a known member of the DirectoryEntryRuntime enum.
-func (e DirectoryEntryRuntime) Valid() bool {
-	switch e {
-	case DirectoryEntryRuntimeExternal:
-		return true
-	case DirectoryEntryRuntimeHosted:
-		return true
-	case DirectoryEntryRuntimeNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DoNotDisturbStatusReason.
 const (
 	DoNotDisturbStatusReasonManual   DoNotDisturbStatusReason = "manual"
@@ -3115,27 +3091,6 @@ func (e ExportedInvocationOutcome) Valid() bool {
 	}
 }
 
-// Defines values for ExportedInvocationRuntime.
-const (
-	ExportedInvocationRuntimeExternal ExportedInvocationRuntime = "external"
-	ExportedInvocationRuntimeHosted   ExportedInvocationRuntime = "hosted"
-	ExportedInvocationRuntimeNone     ExportedInvocationRuntime = "none"
-)
-
-// Valid indicates whether the value is a known member of the ExportedInvocationRuntime enum.
-func (e ExportedInvocationRuntime) Valid() bool {
-	switch e {
-	case ExportedInvocationRuntimeExternal:
-		return true
-	case ExportedInvocationRuntimeHosted:
-		return true
-	case ExportedInvocationRuntimeNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ExportedInvocationTrigger.
 const (
 	ExportedInvocationTriggerCommand         ExportedInvocationTrigger = "command"
@@ -3256,6 +3211,27 @@ func (e ExportedWorkflowRunTrigger) Valid() bool {
 	case ExportedWorkflowRunTriggerMessage:
 		return true
 	case ExportedWorkflowRunTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExternalAgentCapabilitiesPosts.
+const (
+	ExternalAgentCapabilitiesPostsMessage  ExternalAgentCapabilitiesPosts = "message"
+	ExternalAgentCapabilitiesPostsProposal ExternalAgentCapabilitiesPosts = "proposal"
+	ExternalAgentCapabilitiesPostsReaction ExternalAgentCapabilitiesPosts = "reaction"
+)
+
+// Valid indicates whether the value is a known member of the ExternalAgentCapabilitiesPosts enum.
+func (e ExternalAgentCapabilitiesPosts) Valid() bool {
+	switch e {
+	case ExternalAgentCapabilitiesPostsMessage:
+		return true
+	case ExternalAgentCapabilitiesPostsProposal:
+		return true
+	case ExternalAgentCapabilitiesPostsReaction:
 		return true
 	default:
 		return false
@@ -3753,19 +3729,22 @@ func (e InvocationGrant) Valid() bool {
 
 // Defines values for Kind.
 const (
-	KindAssistant Kind = "assistant"
-	KindPerson    Kind = "person"
-	KindService   Kind = "service"
+	KindAgent    Kind = "agent"
+	KindPerson   Kind = "person"
+	KindSystem   Kind = "system"
+	KindWorkflow Kind = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the Kind enum.
 func (e Kind) Valid() bool {
 	switch e {
-	case KindAssistant:
+	case KindAgent:
 		return true
 	case KindPerson:
 		return true
-	case KindService:
+	case KindSystem:
+		return true
+	case KindWorkflow:
 		return true
 	default:
 		return false
@@ -4717,27 +4696,6 @@ func (e TimeFormat) Valid() bool {
 	}
 }
 
-// Defines values for UserRuntime.
-const (
-	UserRuntimeExternal UserRuntime = "external"
-	UserRuntimeHosted   UserRuntime = "hosted"
-	UserRuntimeNone     UserRuntime = "none"
-)
-
-// Valid indicates whether the value is a known member of the UserRuntime enum.
-func (e UserRuntime) Valid() bool {
-	switch e {
-	case UserRuntimeExternal:
-		return true
-	case UserRuntimeHosted:
-		return true
-	case UserRuntimeNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for WebhookKind.
 const (
 	WebhookKindIncoming WebhookKind = "incoming"
@@ -5507,7 +5465,7 @@ type AccountErasure struct {
 
 // AccountReachedPayload defines model for AccountReachedPayload.
 type AccountReachedPayload struct {
-	// AccountId The service account the message reached.
+	// AccountId The agent the message reached.
 	AccountId  openapi_types.UUID `json:"accountId"`
 	AuthorId   openapi_types.UUID `json:"authorId"`
 	ChannelId  openapi_types.UUID `json:"channelId"`
@@ -5529,9 +5487,9 @@ type AccountReachedPayload struct {
 // AccountReachedReason How the message reached the account; a message that is more than one is the first that applies.
 type AccountReachedReason string
 
-// AccountWebhook A service account's webhook: where Aiyori sends the messages that reach the account (accountReached).
+// AccountWebhook An external agent's webhook: where Aiyori sends the messages that reach the account (accountReached).
 type AccountWebhook struct {
-	// AccountId The service account it sends for.
+	// AccountId The agent it sends for.
 	AccountId openapi_types.UUID `json:"accountId"`
 
 	// BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
@@ -5568,20 +5526,28 @@ type ActivityReport struct {
 	Focused bool `json:"focused"`
 }
 
-// Agent An agent (ADR 0040): an assistant (kind assistant, runtime hosted) or a service account (kind service, runtime external or none). Its settings are its kind's: getAssistant for an assistant, the service account's keys and webhook for a service account.
+// Agent An agent (ADR 0040), a user of kind agent: hosted in Aiyori or external, outside. What only one runtime has lives under /agents/{agentId} and answers 409 wrongRuntime for the other: a hosted agent's versions, evaluations and notes; an external one's API keys, webhook and envelope opt-in.
 type Agent struct {
-	// Addressing How it is asked while it is enabled: as a member wherever it is one (every agent), in a direct conversation with it (an assistant answers every message there), and by a mention where it is no member (hosted and external, as far as the workspace's and the conversation's switches let it).
-	Addressing  []AgentAddressing `json:"addressing"`
-	Disabled    bool              `json:"disabled"`
-	DisplayName string            `json:"displayName"`
+	// Addressing How it is asked while it is enabled: as a member wherever it is one (every agent), in a direct conversation with it (a hosted agent answers every message there), and by a mention where it is no member (a hosted agent, and an external one that is askable, as far as the workspace's and the conversation's switches let it).
+	Addressing []AgentAddressing `json:"addressing"`
 
-	// Grant What a call where it is no member reads by default, without a channel's grant or every person's yes: the thread for an assistant, the asking message for an outside agent; never more than the asker reads. Absent for runtime none, which is never asked where it is no member.
-	Grant *InvocationGrant   `json:"grant,omitempty"`
-	Id    openapi_types.UUID `json:"id"`
+	// Askable As User's askable; absent for a hosted agent.
+	Askable     *bool  `json:"askable,omitempty"`
+	Disabled    bool   `json:"disabled"`
+	DisplayName string `json:"displayName"`
 
-	// Initials An assistant's avatar initials; absent for a service account.
+	// Grant What a call where it is no member reads by default, without a channel's grant or every person's yes: the thread for a hosted agent, the asking message for an external one; never more than the asker reads. Absent for an external agent that is not askable, which is never asked where it is no member.
+	Grant *InvocationGrant `json:"grant,omitempty"`
+
+	// Host The host an external agent's webhook sends to; absent without a webhook.
+	Host *string `json:"host,omitempty"`
+
+	// Hosted A hosted agent's settings, in every read and answer; absent for an external agent.
+	Hosted *Assistant         `json:"hosted,omitempty"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Initials A hosted agent's avatar initials; absent for an external one.
 	Initials *string `json:"initials,omitempty"`
-	Kind     Kind    `json:"kind"`
 
 	// LogVisible The caller reads its invocations: an admin every agent's (listAgentInvocations), an owner their own's (listMyAgentInvocations). Every agent's invocations are logged, whoever reads them.
 	LogVisible bool `json:"logVisible"`
@@ -5589,15 +5555,32 @@ type Agent struct {
 	// OwnerId The person it belongs to; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Runtime As User's runtime, derived and never set.
+	// Runtime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
 	Runtime AgentRuntime `json:"runtime"`
 }
 
 // AgentAddressing defines model for Agent.Addressing.
 type AgentAddressing string
 
-// AgentRuntime As User's runtime, derived and never set.
-type AgentRuntime string
+// AgentCapabilities defines model for AgentCapabilities.
+type AgentCapabilities struct {
+	// External What an external agent reads and may post; absent for a hosted agent.
+	External *ExternalAgentCapabilities `json:"external,omitempty"`
+
+	// Hosted What a hosted agent's run can do; absent for an external agent.
+	Hosted *AssistantCapabilities `json:"hosted,omitempty"`
+
+	// Runtime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
+	Runtime AgentRuntime `json:"runtime"`
+}
+
+// AgentChange defines model for AgentChange.
+type AgentChange struct {
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Hosted A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422).
+	Hosted *AssistantChange `json:"hosted,omitempty"`
+}
 
 // AgentConsent defines model for AgentConsent.
 type AgentConsent struct {
@@ -5628,7 +5611,7 @@ type AgentInvocationList struct {
 type AgentList struct {
 	Items []Agent `json:"items"`
 
-	// NextCursor Absent; the list is one page.
+	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
@@ -5651,6 +5634,9 @@ type AgentNoticeAcknowledgement struct {
 	Host string `json:"host"`
 }
 
+// AgentOwner Who an agent belongs to; "me" is the caller.
+type AgentOwner string
+
 // AgentPolicy defines model for AgentPolicy.
 type AgentPolicy struct {
 	AgentId   openapi_types.UUID `json:"agentId"`
@@ -5668,6 +5654,26 @@ type AgentPolicyInput struct {
 	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
 	Grant InvocationGrant `json:"grant"`
 }
+
+// AgentRequest defines model for AgentRequest.
+type AgentRequest struct {
+	DisplayName string `json:"displayName"`
+
+	// Hosted A hosted agent's settings; required with runtime hosted, refused (422) with external.
+	Hosted *HostedAgentSettings `json:"hosted,omitempty"`
+
+	// Owner Who an agent belongs to; "me" is the caller.
+	Owner AgentOwner `json:"owner"`
+
+	// Role An external agent of the organization's acts as an admin or a member; member when left out. A person's is always a member (400 otherwise), and a hosted agent takes none (422).
+	Role *Role `json:"role,omitempty"`
+
+	// Runtime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
+	Runtime AgentRuntime `json:"runtime"`
+}
+
+// AgentRuntime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
+type AgentRuntime string
 
 // AgentSettings defines model for AgentSettings.
 type AgentSettings struct {
@@ -6560,14 +6566,6 @@ type AssistantInstructions struct {
 	Instructions string `json:"instructions"`
 }
 
-// AssistantList defines model for AssistantList.
-type AssistantList struct {
-	Items []Assistant `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
 // AssistantMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
 type AssistantMode string
 
@@ -6612,40 +6610,6 @@ type AssistantNoteList struct {
 // AssistantNoteRequest defines model for AssistantNoteRequest.
 type AssistantNoteRequest struct {
 	Text string `json:"text"`
-}
-
-// AssistantOwner Who an assistant belongs to; "me" is the caller.
-type AssistantOwner string
-
-// AssistantRequest defines model for AssistantRequest.
-type AssistantRequest struct {
-	// Browser Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
-	Browser *bool `json:"browser,omitempty"`
-
-	// ConnectorLimit The connectors it may use; absent for every one its asker connected.
-	ConnectorLimit *AssistantConnectorLimit `json:"connectorLimit,omitempty"`
-	DisplayName    string                   `json:"displayName"`
-
-	// Initials Absent for the initials of the display name.
-	Initials *AssistantInitials `json:"initials,omitempty"`
-
-	// Instructions The system prompt; absent for none.
-	Instructions *string `json:"instructions,omitempty"`
-
-	// Model An id from listAssistantModels.
-	Model string `json:"model"`
-
-	// Owner Who an assistant belongs to; "me" is the caller.
-	Owner AssistantOwner `json:"owner"`
-
-	// Provider The provider of the model; its key pays (ADR 0005).
-	Provider string `json:"provider"`
-
-	// Web Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
-	Web *bool `json:"web,omitempty"`
-
-	// Workspace Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
-	Workspace *bool `json:"workspace,omitempty"`
 }
 
 // AssistantTask defines model for AssistantTask.
@@ -8646,13 +8610,16 @@ type DirectChannelRequest struct {
 
 // DirectoryEntry defines model for DirectoryEntry.
 type DirectoryEntry struct {
-	// Addable Whether the caller may add it to a channel or open a direct conversation with it; false for another person's assistant or service account and for a disabled account.
+	// Addable Whether the caller may add it to a channel or open a direct conversation with it; false for another person's agent and for a disabled account.
 	Addable bool `json:"addable"`
+
+	// Askable As User's askable; absent for every account but an external agent.
+	Askable *bool `json:"askable,omitempty"`
 
 	// AvatarVersion Absent without an avatar; name it in getAvatar's v.
 	AvatarVersion *string `json:"avatarVersion,omitempty"`
 
-	// Directable Whether the caller may open a direct conversation with it; as addable, and true for any enabled service account.
+	// Directable Whether the caller may open a direct conversation with it; as addable, and true for every enabled account that is neither a person nor a hosted agent.
 	Directable bool `json:"directable"`
 
 	// Disabled True for a disabled account (getDirectoryEntries only); absent otherwise.
@@ -8660,25 +8627,27 @@ type DirectoryEntry struct {
 	DisplayName string `json:"displayName"`
 
 	// Guest True for a guest from outside the organization (ADR 0019); absent otherwise.
-	Guest *bool              `json:"guest,omitempty"`
-	Id    openapi_types.UUID `json:"id"`
+	Guest *bool `json:"guest,omitempty"`
 
-	// Initials An assistant's avatar initials; absent for others.
+	// Host As User's host; absent without a webhook and for every account but an external agent.
+	Host *string            `json:"host,omitempty"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Initials A hosted agent's avatar initials; absent for others.
 	Initials *string `json:"initials,omitempty"`
-	Kind     Kind    `json:"kind"`
 
-	// OwnerId The person an assistant or a personal service account belongs to ("owned by"); absent for others. Only its owner adds a personal service account to a channel.
+	// Kind What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
+	Kind Kind `json:"kind"`
+
+	// OwnerId The person an agent belongs to ("owned by"); absent for others. Only its owner adds a person's external agent to a channel.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Runtime Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
-	Runtime *DirectoryEntryRuntime `json:"runtime,omitempty"`
+	// Runtime An agent's runtime, as User's; absent for every other kind.
+	Runtime *AgentRuntime `json:"runtime,omitempty"`
 
 	// Title Absent when not given.
 	Title *string `json:"title,omitempty"`
 }
-
-// DirectoryEntryRuntime Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
-type DirectoryEntryRuntime string
 
 // DirectoryEntryList defines model for DirectoryEntryList.
 type DirectoryEntryList struct {
@@ -9207,6 +9176,16 @@ type ExportedAccountWebhook struct {
 	Url       string             `json:"url"`
 }
 
+// ExportedAgent defines model for ExportedAgent.
+type ExportedAgent struct {
+	// ApiKeys The account's keys in force, never their secret.
+	ApiKeys     []ExportedApiKey   `json:"apiKeys"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	Disabled    bool               `json:"disabled"`
+	DisplayName string             `json:"displayName"`
+	Id          openapi_types.UUID `json:"id"`
+}
+
 // ExportedAiEventRule A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
 type ExportedAiEventRule struct {
 	AfterMinutes *int               `json:"afterMinutes,omitempty"`
@@ -9513,16 +9492,15 @@ type ExportedInvocation struct {
 	Outcome *ExportedInvocationOutcome `json:"outcome,omitempty"`
 
 	// ReplyId The agent's reply; absent while it has none.
-	ReplyId *openapi_types.UUID       `json:"replyId,omitempty"`
-	Runtime ExportedInvocationRuntime `json:"runtime"`
+	ReplyId *openapi_types.UUID `json:"replyId,omitempty"`
+
+	// Runtime Absent for the firing of an integration (trigger command or outgoingWebhook), whose account is no agent.
+	Runtime *AgentRuntime             `json:"runtime,omitempty"`
 	Trigger ExportedInvocationTrigger `json:"trigger"`
 }
 
 // ExportedInvocationOutcome How it ended; absent while it is open.
 type ExportedInvocationOutcome string
-
-// ExportedInvocationRuntime defines model for ExportedInvocation.Runtime.
-type ExportedInvocationRuntime string
 
 // ExportedInvocationTrigger defines model for ExportedInvocation.Trigger.
 type ExportedInvocationTrigger string
@@ -9749,16 +9727,6 @@ type ExportedSealedBallot struct {
 	MessageId  openapi_types.UUID `json:"messageId"`
 }
 
-// ExportedServiceAccount defines model for ExportedServiceAccount.
-type ExportedServiceAccount struct {
-	// ApiKeys The account's keys in force, never their secret.
-	ApiKeys     []ExportedApiKey   `json:"apiKeys"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Disabled    bool               `json:"disabled"`
-	DisplayName string             `json:"displayName"`
-	Id          openapi_types.UUID `json:"id"`
-}
-
 // ExportedSession defines model for ExportedSession.
 type ExportedSession struct {
 	CreatedAt  time.Time `json:"createdAt"`
@@ -9862,6 +9830,27 @@ type ExportedWorkspaceFile struct {
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
 	UpdatedAt    time.Time           `json:"updatedAt"`
 }
+
+// ExternalAgentCapabilities defines model for ExternalAgentCapabilities.
+type ExternalAgentCapabilities struct {
+	// Askable It can be asked where it is no member (User's askable).
+	Askable bool `json:"askable"`
+
+	// Documents The grant takes in the conversation's documents; with grant.
+	Documents *bool `json:"documents,omitempty"`
+
+	// Grant What a call where it is no member reads: with channelId the channel's grant for it, else its default; absent when it is not askable. Never more than the asker reads.
+	Grant *InvocationGrant `json:"grant,omitempty"`
+
+	// Host The host its webhook sends to, where what it reads leaves Aiyori; absent without a webhook.
+	Host *string `json:"host,omitempty"`
+
+	// Posts What it may post with its live API keys: a reply or a message (chat:write), a reaction (chat:write), a proposal its owner sends or drops (schedule:write, a person's agent only). Empty without a live key; absent for a caller who does not manage its keys (an admin, or its owner, in a browser session).
+	Posts *[]ExternalAgentCapabilitiesPosts `json:"posts,omitempty"`
+}
+
+// ExternalAgentCapabilitiesPosts defines model for ExternalAgentCapabilities.Posts.
+type ExternalAgentCapabilitiesPosts string
 
 // FollowedThread defines model for FollowedThread.
 type FollowedThread struct {
@@ -10234,6 +10223,33 @@ type HoldUpdate struct {
 
 	// Version The version read; a hold changed since refuses the update.
 	Version int `json:"version"`
+}
+
+// HostedAgentSettings What a hosted agent runs with (createAgent's `hosted`).
+type HostedAgentSettings struct {
+	// Browser Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
+	Browser *bool `json:"browser,omitempty"`
+
+	// ConnectorLimit The connectors it may use; absent for every one its asker connected.
+	ConnectorLimit *AssistantConnectorLimit `json:"connectorLimit,omitempty"`
+
+	// Initials Absent for the initials of the display name.
+	Initials *AssistantInitials `json:"initials,omitempty"`
+
+	// Instructions The system prompt; absent for none.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// Model An id from listAssistantModels.
+	Model string `json:"model"`
+
+	// Provider The provider of the model; its key pays (ADR 0005).
+	Provider string `json:"provider"`
+
+	// Web Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
+	Web *bool `json:"web,omitempty"`
+
+	// Workspace Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
+	Workspace *bool `json:"workspace,omitempty"`
 }
 
 // Import defines model for Import.
@@ -10743,7 +10759,7 @@ type InvitesRequest struct {
 
 // InvocationEnvelope defines model for InvocationEnvelope.
 type InvocationEnvelope struct {
-	// AccountId The agent's service account.
+	// AccountId The agent.
 	AccountId openapi_types.UUID `json:"accountId"`
 
 	// AskerId The person whose message asked.
@@ -10796,7 +10812,7 @@ type InvocationGrant string
 
 // IssuedAccountWebhook defines model for IssuedAccountWebhook.
 type IssuedAccountWebhook struct {
-	// AccountId The service account it sends for.
+	// AccountId The agent it sends for.
 	AccountId openapi_types.UUID `json:"accountId"`
 
 	// BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
@@ -10857,7 +10873,7 @@ type IssuedWebhook struct {
 	Webhook Webhook `json:"webhook"`
 }
 
-// Kind defines model for Kind.
+// Kind What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
 type Kind string
 
 // Label defines model for Label.
@@ -11178,7 +11194,7 @@ type Message struct {
 	Attachments []Attachment       `json:"attachments"`
 	AuthorId    openapi_types.UUID `json:"authorId"`
 
-	// AuthorKind What the author is; the web app marks an assistant's messages.
+	// AuthorKind What the author is; the web app marks an agent's, a workflow's and a system account's messages.
 	AuthorKind Kind               `json:"authorKind"`
 	Cards      *[]MessageCard     `json:"cards,omitempty"`
 	ChannelId  openapi_types.UUID `json:"channelId"`
@@ -12165,6 +12181,9 @@ type PersonalDataExport struct {
 	// AgentSwitches The conversations where this account turned mention without membership off.
 	AgentSwitches []ExportedInvocationSwitch `json:"agentSwitches"`
 
+	// Agents The person's own agents that run outside (createAgent with runtime external and owner me), disabled ones too, with the keys in force they issued them, never a secret.
+	Agents *[]ExportedAgent `json:"agents,omitempty"`
+
 	// AiConfirmations The tool calls the person was asked to confirm, kept 30 days once decided.
 	AiConfirmations []AssistantConfirmation `json:"aiConfirmations"`
 
@@ -12290,11 +12309,8 @@ type PersonalDataExport struct {
 	// SealedBallots The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast.
 	SealedBallots *[]ExportedSealedBallot `json:"sealedBallots,omitempty"`
 
-	// ServiceAccountWebhooks The webhooks the person set for service accounts, by the account; never a secret.
+	// ServiceAccountWebhooks The webhooks the person set for external agents, by the agent; never a secret.
 	ServiceAccountWebhooks []ExportedAccountWebhook `json:"serviceAccountWebhooks"`
-
-	// ServiceAccounts The person's own service accounts (createServiceAccount with personal), disabled ones too, with the keys in force they issued them, never a secret.
-	ServiceAccounts *[]ExportedServiceAccount `json:"serviceAccounts,omitempty"`
 
 	// Sessions The sessions in force, never their token.
 	Sessions    []ExportedSession    `json:"sessions"`
@@ -12488,7 +12504,7 @@ type Problem struct {
 
 // Profile defines model for Profile.
 type Profile struct {
-	// Addable Whether the caller may add it to a channel or open a direct conversation with it; false for another person's assistant or service account.
+	// Addable Whether the caller may add it to a channel or open a direct conversation with it; false for another person's agent.
 	Addable bool `json:"addable"`
 
 	// AvatarSource Where the avatar shown came from, only on the caller's own profile: their upload, or the picture of their Google account, taken at sign-on and shown while they have no upload. Absent without an avatar.
@@ -12513,7 +12529,9 @@ type Profile struct {
 
 	// Initials An assistant's avatar initials; absent for others, whose avatar falls back to the initials of their name.
 	Initials *string `json:"initials,omitempty"`
-	Kind     Kind    `json:"kind"`
+
+	// Kind What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
+	Kind Kind `json:"kind"`
 
 	// ManagedBy The identity provider that manages the account over SCIM; the name changes there only (updateMyProfile and updateUserProfile answer 409).
 	ManagedBy *string `json:"managedBy,omitempty"`
@@ -13113,17 +13131,6 @@ type SearchResults struct {
 
 // SendKey What sends a message; modEnter is Ctrl+Enter, or Cmd+Enter on a Mac, and Enter then adds a line.
 type SendKey string
-
-// ServiceAccountRequest defines model for ServiceAccountRequest.
-type ServiceAccountRequest struct {
-	DisplayName string `json:"displayName"`
-
-	// Personal The caller's own account, owned by them; true by default for a caller who is no admin, false for an admin, whose account is then the workspace's.
-	Personal *bool `json:"personal,omitempty"`
-
-	// Role Admin or member; member when left out. A personal one is always a member (admin is 400).
-	Role *Role `json:"role,omitempty"`
-}
 
 // Session defines model for Session.
 type Session struct {
@@ -13853,35 +13860,42 @@ type TypingRequest struct {
 
 // User defines model for User.
 type User struct {
+	// Askable An external agent can be asked where it is no member: it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope). Keys and grants never change it. Absent for every account but an external agent.
+	Askable     *bool     `json:"askable,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 	Disabled    bool      `json:"disabled"`
 	DisplayName string    `json:"displayName"`
 
-	// Email Absent for a service account and an assistant.
+	// Email Absent for every account but a person.
 	Email *openapi_types.Email `json:"email,omitempty"`
 
 	// EmailConfirmed With email: whether the person confirmed the address by redeeming an invitation link mailed to it. False for an address nobody confirmed: an invitation link its issuer was handed, an import, a provider's change of the address, or an account from before 0.2.0. An admin weighs it when a sign-on for the address is refused.
 	EmailConfirmed *bool `json:"emailConfirmed,omitempty"`
 
 	// GuestUntil When a guest's access ends and the sweep disables it; only for a guest in listUsers.
-	GuestUntil *time.Time         `json:"guestUntil,omitempty"`
-	Id         openapi_types.UUID `json:"id"`
+	GuestUntil *time.Time `json:"guestUntil,omitempty"`
 
-	// Initials An assistant's avatar initials; absent for others, whose avatar shows the initials of their name.
+	// Host The host an external agent's webhook sends to, which its badge names; absent without a webhook and for every other account.
+	Host *string            `json:"host,omitempty"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Initials A hosted agent's avatar initials; absent for others, whose avatar shows the initials of their name.
 	Initials *string `json:"initials,omitempty"`
-	Kind     Kind    `json:"kind"`
+
+	// Kind What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
+	Kind Kind `json:"kind"`
 
 	// ManagedBy The identity provider that manages the account over SCIM, whose name and address only it changes; only in listUsers.
 	ManagedBy *string `json:"managedBy,omitempty"`
 
-	// OwnerId The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
+	// OwnerId The person an agent belongs to; absent for the organization's and for other kinds.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
 	Role Role `json:"role"`
 
-	// Runtime Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
-	Runtime *UserRuntime `json:"runtime,omitempty"`
+	// Runtime An agent's runtime; absent for every other kind.
+	Runtime *AgentRuntime `json:"runtime,omitempty"`
 
 	// ScimConnection The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
 	ScimConnection *ScimConnectionRef `json:"scimConnection,omitempty"`
@@ -13889,9 +13903,6 @@ type User struct {
 	// TitleManaged The identity provider maps the title too, which then changes there only; with managedBy.
 	TitleManaged *bool `json:"titleManaged,omitempty"`
 }
-
-// UserRuntime Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
-type UserRuntime string
 
 // UserList defines model for UserList.
 type UserList struct {
@@ -14606,7 +14617,7 @@ type WorkspaceSettings struct {
 	// PollOptions The most options a poll offers, 2 to 20; 20 by default.
 	PollOptions int `json:"pollOptions"`
 
-	// ServiceAccountCreation Who may create service accounts; with everyone, each person their own (createServiceAccount, personal). Admins always may. Switching to admins keeps the accounts there are.
+	// ServiceAccountCreation Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
 	ServiceAccountCreation Who    `json:"serviceAccountCreation"`
 	TimeZone               string `json:"timeZone"`
 }
@@ -14935,8 +14946,41 @@ type ListAgentsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// CreateAgentParams defines parameters for CreateAgent.
+type CreateAgentParams struct {
+	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetAgentCapabilitiesParams defines parameters for GetAgentCapabilities.
+type GetAgentCapabilitiesParams struct {
+	// ChannelId A channel the caller is a member of, to see the agent as mentioned there.
+	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
+}
+
+// ListAgentEvaluationsParams defines parameters for ListAgentEvaluations.
+type ListAgentEvaluationsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMyAgentInvocationsParams defines parameters for ListMyAgentInvocations.
 type ListMyAgentInvocationsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAgentVersionsParams defines parameters for ListAgentVersions.
+type ListAgentVersionsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAgentWebhookDeliveriesParams defines parameters for ListAgentWebhookDeliveries.
+type ListAgentWebhookDeliveriesParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15022,32 +15066,6 @@ type ListAssistantTasksParams struct {
 	// AssistantId Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller.
 	AssistantId *openapi_types.UUID `form:"assistantId,omitempty" json:"assistantId,omitempty"`
 
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// CreateAssistantParams defines parameters for CreateAssistant.
-type CreateAssistantParams struct {
-	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// GetAssistantCapabilitiesParams defines parameters for GetAssistantCapabilities.
-type GetAssistantCapabilitiesParams struct {
-	// ChannelId A channel the caller is a member of, to see the assistant as mentioned there.
-	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
-}
-
-// ListEvaluationsParams defines parameters for ListEvaluations.
-type ListEvaluationsParams struct {
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListAssistantVersionsParams defines parameters for ListAssistantVersions.
-type ListAssistantVersionsParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15780,13 +15798,6 @@ type SearchWorkspaceParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListServiceAccountWebhookDeliveriesParams defines parameters for ListServiceAccountWebhookDeliveries.
-type ListServiceAccountWebhookDeliveriesParams struct {
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // FinishSignOnParams defines parameters for FinishSignOn.
 type FinishSignOnParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
@@ -15860,7 +15871,7 @@ type ListUsersParams struct {
 	// Q Part of a name or an email address, ignoring case.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Kind Only accounts of this kind.
+	// Kind Only accounts of this kind; with agent, workflow or system a page may hold fewer than the limit, and nextCursor still leads on.
 	Kind *Kind `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// Role Only accounts of this role; guest lists the guests with when their access ends.
@@ -16034,14 +16045,41 @@ type ReceiveSlashCommandParams struct {
 	Authorization *AuthorizationHeader `json:"Authorization,omitempty"`
 }
 
+// UpdateAgentNoteJSONRequestBody defines body for UpdateAgentNote for application/json ContentType.
+type UpdateAgentNoteJSONRequestBody = AssistantNoteRequest
+
 // UpdateAgentSettingsJSONRequestBody defines body for UpdateAgentSettings for application/json ContentType.
 type UpdateAgentSettingsJSONRequestBody = AgentSettings
+
+// CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
+type CreateAgentJSONRequestBody = AgentRequest
+
+// UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
+type UpdateAgentJSONRequestBody = AgentChange
+
+// CreateAgentApiKeyJSONRequestBody defines body for CreateAgentApiKey for application/json ContentType.
+type CreateAgentApiKeyJSONRequestBody = ApiKeyRequest
 
 // OptInToAgentEnvelopeJSONRequestBody defines body for OptInToAgentEnvelope for application/json ContentType.
 type OptInToAgentEnvelopeJSONRequestBody = AgentEnvelopeInput
 
+// CreateAgentEvaluationSetJSONRequestBody defines body for CreateAgentEvaluationSet for application/json ContentType.
+type CreateAgentEvaluationSetJSONRequestBody = EvaluationSetRequest
+
+// UpdateAgentEvaluationSetJSONRequestBody defines body for UpdateAgentEvaluationSet for application/json ContentType.
+type UpdateAgentEvaluationSetJSONRequestBody = EvaluationSetRequest
+
+// StartAgentEvaluationJSONRequestBody defines body for StartAgentEvaluation for application/json ContentType.
+type StartAgentEvaluationJSONRequestBody = EvaluationRequest
+
+// CreateAgentNoteJSONRequestBody defines body for CreateAgentNote for application/json ContentType.
+type CreateAgentNoteJSONRequestBody = AssistantNoteRequest
+
 // AcknowledgeAgentNoticeJSONRequestBody defines body for AcknowledgeAgentNotice for application/json ContentType.
 type AcknowledgeAgentNoticeJSONRequestBody = AgentNoticeAcknowledgement
+
+// SetAgentWebhookJSONRequestBody defines body for SetAgentWebhook for application/json ContentType.
+type SetAgentWebhookJSONRequestBody = AccountWebhookRequest
 
 // SetAiBillingJSONRequestBody defines body for SetAiBilling for application/json ContentType.
 type SetAiBillingJSONRequestBody = AiBilling
@@ -16085,9 +16123,6 @@ type CreateAssistantHookJSONRequestBody = AssistantHookRequest
 // SetAssistantInstructionsJSONRequestBody defines body for SetAssistantInstructions for application/json ContentType.
 type SetAssistantInstructionsJSONRequestBody = AssistantInstructions
 
-// UpdateAssistantNoteJSONRequestBody defines body for UpdateAssistantNote for application/json ContentType.
-type UpdateAssistantNoteJSONRequestBody = AssistantNoteRequest
-
 // CreateAssistantTaskJSONRequestBody defines body for CreateAssistantTask for application/json ContentType.
 type CreateAssistantTaskJSONRequestBody = AssistantTaskRequest
 
@@ -16099,24 +16134,6 @@ type ValidateAssistantTemplateJSONRequestBody = AssistantTemplateValidationReque
 
 // SetAssistantTrustPolicyJSONRequestBody defines body for SetAssistantTrustPolicy for application/json ContentType.
 type SetAssistantTrustPolicyJSONRequestBody = AssistantTrustPolicy
-
-// CreateAssistantJSONRequestBody defines body for CreateAssistant for application/json ContentType.
-type CreateAssistantJSONRequestBody = AssistantRequest
-
-// UpdateAssistantJSONRequestBody defines body for UpdateAssistant for application/json ContentType.
-type UpdateAssistantJSONRequestBody = AssistantChange
-
-// CreateEvaluationSetJSONRequestBody defines body for CreateEvaluationSet for application/json ContentType.
-type CreateEvaluationSetJSONRequestBody = EvaluationSetRequest
-
-// UpdateEvaluationSetJSONRequestBody defines body for UpdateEvaluationSet for application/json ContentType.
-type UpdateEvaluationSetJSONRequestBody = EvaluationSetRequest
-
-// StartEvaluationJSONRequestBody defines body for StartEvaluation for application/json ContentType.
-type StartEvaluationJSONRequestBody = EvaluationRequest
-
-// CreateAssistantNoteJSONRequestBody defines body for CreateAssistantNote for application/json ContentType.
-type CreateAssistantNoteJSONRequestBody = AssistantNoteRequest
 
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CalendarEventRequest
@@ -16483,15 +16500,6 @@ type CreateScimConnectionJSONRequestBody = ScimConnectionRequest
 
 // AdoptScimAccountJSONRequestBody defines body for AdoptScimAccount for application/json ContentType.
 type AdoptScimAccountJSONRequestBody = ScimAdoption
-
-// CreateServiceAccountJSONRequestBody defines body for CreateServiceAccount for application/json ContentType.
-type CreateServiceAccountJSONRequestBody = ServiceAccountRequest
-
-// CreateServiceAccountApiKeyJSONRequestBody defines body for CreateServiceAccountApiKey for application/json ContentType.
-type CreateServiceAccountApiKeyJSONRequestBody = ApiKeyRequest
-
-// SetServiceAccountWebhookJSONRequestBody defines body for SetServiceAccountWebhook for application/json ContentType.
-type SetServiceAccountWebhookJSONRequestBody = AccountWebhookRequest
 
 // SetEmergencyAccountsJSONRequestBody defines body for SetEmergencyAccounts for application/json ContentType.
 type SetEmergencyAccountsJSONRequestBody = EmergencyAccounts
@@ -16924,6 +16932,12 @@ type ServerInterface interface {
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(w http.ResponseWriter, r *http.Request, params ListAgentInvocationsParams)
+	// DeleteAgentNote Remove one of the caller's notes.
+	// (DELETE /agent-notes/{noteId})
+	DeleteAgentNote(w http.ResponseWriter, r *http.Request, noteId NoteId)
+	// UpdateAgentNote Change the text of one of the caller's notes.
+	// (PATCH /agent-notes/{noteId})
+	UpdateAgentNote(w http.ResponseWriter, r *http.Request, noteId NoteId)
 	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 	// (GET /agent-settings)
 	GetAgentSettings(w http.ResponseWriter, r *http.Request)
@@ -16933,27 +16947,102 @@ type ServerInterface interface {
 	// ListAgents List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
 	// (GET /agents)
 	ListAgents(w http.ResponseWriter, r *http.Request, params ListAgentsParams)
-	// GetAgent Get one agent the caller sees, as listAgents shows it.
+	// CreateAgent Create an agent, hosted in Aiyori or external, outside.
+	// (POST /agents)
+	CreateAgent(w http.ResponseWriter, r *http.Request, params CreateAgentParams)
+	// GetAgent Get one agent the caller sees, as listAgents shows it, with a hosted agent's settings.
 	// (GET /agents/{agentId})
 	GetAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
-	// OptOutOfAgentEnvelope Withdraw a service account's opt-in to the invocation envelope.
+	// UpdateAgent Rename an agent, or change a hosted agent's settings.
+	// (PATCH /agents/{agentId})
+	UpdateAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// ListAgentApiKeys List the live API keys of an agent that runs outside.
+	// (GET /agents/{agentId}/api-keys)
+	ListAgentApiKeys(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// CreateAgentApiKey Create an API key for an agent that runs outside.
+	// (POST /agents/{agentId}/api-keys)
+	CreateAgentApiKey(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// RevokeAgentApiKey Revoke one of the API keys of an agent that runs outside.
+	// (DELETE /agents/{agentId}/api-keys/{keyId})
+	RevokeAgentApiKey(w http.ResponseWriter, r *http.Request, agentId AgentId, keyId KeyId)
+	// EndAgentOwnerAccess End every delegation of a grant, so the tool reads only with its own access again.
+	// (DELETE /agents/{agentId}/api-keys/{keyId}/owner-access)
+	EndAgentOwnerAccess(w http.ResponseWriter, r *http.Request, agentId AgentId, keyId KeyId)
+	// GetAgentCapabilities What an agent can do when the caller asks it.
+	// (GET /agents/{agentId}/capabilities)
+	GetAgentCapabilities(w http.ResponseWriter, r *http.Request, agentId AgentId, params GetAgentCapabilitiesParams)
+	// DisableAgent Disable an agent.
+	// (POST /agents/{agentId}/disable)
+	DisableAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// EnableAgent Enable a disabled agent again.
+	// (POST /agents/{agentId}/enable)
+	EnableAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// OptOutOfAgentEnvelope Withdraw an external agent's opt-in to the invocation envelope.
 	// (DELETE /agents/{agentId}/envelope)
 	OptOutOfAgentEnvelope(w http.ResponseWriter, r *http.Request, agentId AgentId)
-	// GetAgentEnvelope The owner's opt-in of a service account to the invocation envelope.
+	// GetAgentEnvelope The owner's opt-in of an external agent to the invocation envelope.
 	// (GET /agents/{agentId}/envelope)
 	GetAgentEnvelope(w http.ResponseWriter, r *http.Request, agentId AgentId)
-	// OptInToAgentEnvelope Opt a service account in to the invocation envelope (accountInvoked).
+	// OptInToAgentEnvelope Opt an external agent in to the invocation envelope (accountInvoked).
 	// (PUT /agents/{agentId}/envelope)
 	OptInToAgentEnvelope(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// ListAgentEvaluationSets List an assistant's saved example questions, by name.
+	// (GET /agents/{agentId}/evaluation-sets)
+	ListAgentEvaluationSets(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// CreateAgentEvaluationSet Save example questions to compare an assistant's versions on.
+	// (POST /agents/{agentId}/evaluation-sets)
+	CreateAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// DeleteAgentEvaluationSet Delete a set.
+	// (DELETE /agents/{agentId}/evaluation-sets/{setId})
+	DeleteAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId, setId EvaluationSetId)
+	// UpdateAgentEvaluationSet Replace a set's name and questions.
+	// (PUT /agents/{agentId}/evaluation-sets/{setId})
+	UpdateAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId, setId EvaluationSetId)
+	// ListAgentEvaluations List an assistant's evaluations, newest first, without their answers.
+	// (GET /agents/{agentId}/evaluations)
+	ListAgentEvaluations(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentEvaluationsParams)
+	// StartAgentEvaluation Compare two versions of an assistant on a set's questions.
+	// (POST /agents/{agentId}/evaluations)
+	StartAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// DeleteAgentEvaluation Delete a finished evaluation.
+	// (DELETE /agents/{agentId}/evaluations/{evaluationId})
+	DeleteAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId, evaluationId EvaluationId)
+	// GetAgentEvaluation Get one evaluation with the answers so far and what each side cost.
+	// (GET /agents/{agentId}/evaluations/{evaluationId})
+	GetAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId, evaluationId EvaluationId)
 	// ListMyAgentInvocations List the invocations of an agent the caller owns, newest first.
 	// (GET /agents/{agentId}/invocations)
 	ListMyAgentInvocations(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListMyAgentInvocationsParams)
+	// ListAgentNotes List the caller's notes for one of their own hosted agents, oldest first.
+	// (GET /agents/{agentId}/notes)
+	ListAgentNotes(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// CreateAgentNote Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
+	// (POST /agents/{agentId}/notes)
+	CreateAgentNote(w http.ResponseWriter, r *http.Request, agentId AgentId)
 	// GetAgentNotice Where an outside agent sends what it reads, and whether the caller must be told before asking it.
 	// (GET /agents/{agentId}/notice)
 	GetAgentNotice(w http.ResponseWriter, r *http.Request, agentId AgentId)
 	// AcknowledgeAgentNotice Record that the caller was told the host an outside agent sends to.
 	// (PUT /agents/{agentId}/notice)
 	AcknowledgeAgentNotice(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// ListAgentVersions List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
+	// (GET /agents/{agentId}/versions)
+	ListAgentVersions(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentVersionsParams)
+	// DeleteAgentWebhook Delete an external agent's webhook.
+	// (DELETE /agents/{agentId}/webhook)
+	DeleteAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// GetAgentWebhook Get an external agent's webhook.
+	// (GET /agents/{agentId}/webhook)
+	GetAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// SetAgentWebhook Create an external agent's webhook, or change its URL.
+	// (PUT /agents/{agentId}/webhook)
+	SetAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId)
+	// ListAgentWebhookDeliveries List an external agent's webhook's deliveries, newest first.
+	// (GET /agents/{agentId}/webhook/deliveries)
+	ListAgentWebhookDeliveries(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentWebhookDeliveriesParams)
+	// RotateAgentWebhookSecret Replace an external agent's webhook's signing secret.
+	// (POST /agents/{agentId}/webhook/secret)
+	RotateAgentWebhookSecret(w http.ResponseWriter, r *http.Request, agentId AgentId)
 	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(w http.ResponseWriter, r *http.Request)
@@ -17068,12 +17157,6 @@ type ServerInterface interface {
 	// ListAssistantModels List the chat models an assistant can use, or the embedding models of the workspace search.
 	// (GET /assistant-models)
 	ListAssistantModels(w http.ResponseWriter, r *http.Request, params ListAssistantModelsParams)
-	// DeleteAssistantNote Remove one of the caller's notes.
-	// (DELETE /assistant-notes/{noteId})
-	DeleteAssistantNote(w http.ResponseWriter, r *http.Request, noteId NoteId)
-	// UpdateAssistantNote Change the text of one of the caller's notes.
-	// (PATCH /assistant-notes/{noteId})
-	UpdateAssistantNote(w http.ResponseWriter, r *http.Request, noteId NoteId)
 	// ListAssistantTasks List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 	// (GET /assistant-tasks)
 	ListAssistantTasks(w http.ResponseWriter, r *http.Request, params ListAssistantTasksParams)
@@ -17101,60 +17184,6 @@ type ServerInterface interface {
 	// SetAssistantTrustPolicy Replace the organization's caps on always-allow rules.
 	// (PUT /assistant-trust-policy)
 	SetAssistantTrustPolicy(w http.ResponseWriter, r *http.Request)
-	// ListAssistants List the assistants the caller sees.
-	// (GET /assistants)
-	ListAssistants(w http.ResponseWriter, r *http.Request)
-	// CreateAssistant Create an assistant, an account of kind assistant.
-	// (POST /assistants)
-	CreateAssistant(w http.ResponseWriter, r *http.Request, params CreateAssistantParams)
-	// GetAssistant Get one assistant.
-	// (GET /assistants/{assistantId})
-	GetAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// UpdateAssistant Change an assistant's name, initials, model, instructions, switches or the connectors it may use.
-	// (PATCH /assistants/{assistantId})
-	UpdateAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// GetAssistantCapabilities What an assistant can do when the caller asks it.
-	// (GET /assistants/{assistantId}/capabilities)
-	GetAssistantCapabilities(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params GetAssistantCapabilitiesParams)
-	// DisableAssistant Disable an assistant.
-	// (POST /assistants/{assistantId}/disable)
-	DisableAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// EnableAssistant Enable a disabled assistant again.
-	// (POST /assistants/{assistantId}/enable)
-	EnableAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// ListEvaluationSets List an assistant's saved example questions, by name.
-	// (GET /assistants/{assistantId}/evaluation-sets)
-	ListEvaluationSets(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// CreateEvaluationSet Save example questions to compare an assistant's versions on.
-	// (POST /assistants/{assistantId}/evaluation-sets)
-	CreateEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// DeleteEvaluationSet Delete a set.
-	// (DELETE /assistants/{assistantId}/evaluation-sets/{setId})
-	DeleteEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId, setId EvaluationSetId)
-	// UpdateEvaluationSet Replace a set's name and questions.
-	// (PUT /assistants/{assistantId}/evaluation-sets/{setId})
-	UpdateEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId, setId EvaluationSetId)
-	// ListEvaluations List an assistant's evaluations, newest first, without their answers.
-	// (GET /assistants/{assistantId}/evaluations)
-	ListEvaluations(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params ListEvaluationsParams)
-	// StartEvaluation Compare two versions of an assistant on a set's questions.
-	// (POST /assistants/{assistantId}/evaluations)
-	StartEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// DeleteEvaluation Delete a finished evaluation.
-	// (DELETE /assistants/{assistantId}/evaluations/{evaluationId})
-	DeleteEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId, evaluationId EvaluationId)
-	// GetEvaluation Get one evaluation with the answers so far and what each side cost.
-	// (GET /assistants/{assistantId}/evaluations/{evaluationId})
-	GetEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId, evaluationId EvaluationId)
-	// ListAssistantNotes List the caller's notes for one of their own assistants, oldest first.
-	// (GET /assistants/{assistantId}/notes)
-	ListAssistantNotes(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// CreateAssistantNote Add a note for one of the caller's own assistants.
-	// (POST /assistants/{assistantId}/notes)
-	CreateAssistantNote(w http.ResponseWriter, r *http.Request, assistantId AssistantId)
-	// ListAssistantVersions List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
-	// (GET /assistants/{assistantId}/versions)
-	ListAssistantVersions(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params ListAssistantVersionsParams)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.
 	// (DELETE /attachments/{attachmentId})
 	DeleteAttachment(w http.ResponseWriter, r *http.Request, attachmentId AttachmentId)
@@ -17815,12 +17844,6 @@ type ServerInterface interface {
 	// SendTestPush Send one test push to each of the caller's subscribed browsers now and report how each went.
 	// (POST /me/push/test)
 	SendTestPush(w http.ResponseWriter, r *http.Request, params SendTestPushParams)
-	// ListMyServiceAccounts List the caller's own service accounts.
-	// (GET /me/service-accounts)
-	ListMyServiceAccounts(w http.ResponseWriter, r *http.Request)
-	// DisableMyServiceAccount Disable one of the caller's own service accounts.
-	// (POST /me/service-accounts/{userId}/disable)
-	DisableMyServiceAccount(w http.ResponseWriter, r *http.Request, userId UserId)
 	// RevokeAllMySessions Sign out everywhere, this device included.
 	// (DELETE /me/sessions)
 	RevokeAllMySessions(w http.ResponseWriter, r *http.Request)
@@ -18142,36 +18165,6 @@ type ServerInterface interface {
 	// SearchWorkspace Find the messages that answer a question, by meaning and by words.
 	// (GET /search/workspace)
 	SearchWorkspace(w http.ResponseWriter, r *http.Request, params SearchWorkspaceParams)
-	// CreateServiceAccount Create an account for a script, an integration or an AI tool that acts only through API keys.
-	// (POST /service-accounts)
-	CreateServiceAccount(w http.ResponseWriter, r *http.Request)
-	// ListServiceAccountApiKeys List a service account's live API keys.
-	// (GET /service-accounts/{userId}/api-keys)
-	ListServiceAccountApiKeys(w http.ResponseWriter, r *http.Request, userId UserId)
-	// CreateServiceAccountApiKey Create an API key for a service account.
-	// (POST /service-accounts/{userId}/api-keys)
-	CreateServiceAccountApiKey(w http.ResponseWriter, r *http.Request, userId UserId)
-	// RevokeServiceAccountApiKey Revoke one of a service account's API keys.
-	// (DELETE /service-accounts/{userId}/api-keys/{keyId})
-	RevokeServiceAccountApiKey(w http.ResponseWriter, r *http.Request, userId UserId, keyId KeyId)
-	// EndOwnerAccess End every delegation of a grant, so the tool reads only with its own access again.
-	// (DELETE /service-accounts/{userId}/api-keys/{keyId}/owner-access)
-	EndOwnerAccess(w http.ResponseWriter, r *http.Request, userId UserId, keyId KeyId)
-	// DeleteServiceAccountWebhook Delete a service account's webhook.
-	// (DELETE /service-accounts/{userId}/webhook)
-	DeleteServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId)
-	// GetServiceAccountWebhook Get a service account's webhook.
-	// (GET /service-accounts/{userId}/webhook)
-	GetServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId)
-	// SetServiceAccountWebhook Create a service account's webhook, or change its URL.
-	// (PUT /service-accounts/{userId}/webhook)
-	SetServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId)
-	// ListServiceAccountWebhookDeliveries List a service account's webhook's deliveries, newest first.
-	// (GET /service-accounts/{userId}/webhook/deliveries)
-	ListServiceAccountWebhookDeliveries(w http.ResponseWriter, r *http.Request, userId UserId, params ListServiceAccountWebhookDeliveriesParams)
-	// RotateServiceAccountWebhookSecret Replace a service account's webhook's signing secret.
-	// (POST /service-accounts/{userId}/webhook/secret)
-	RotateServiceAccountWebhookSecret(w http.ResponseWriter, r *http.Request, userId UserId)
 	// GetSignOnOptions Get the sign-on providers the sign-in page offers, and whether the instance is a demo.
 	// (GET /sign-on)
 	GetSignOnOptions(w http.ResponseWriter, r *http.Request)
@@ -18507,6 +18500,58 @@ func (siw *ServerInterfaceWrapper) ListAgentInvocations(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteAgentNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentNote(w, r, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgentNote operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgentNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgentNote(w, r, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAgentSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -18581,6 +18626,47 @@ func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CreateAgent operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateAgentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgent(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAgent operation middleware
 func (siw *ServerInterfaceWrapper) GetAgent(w http.ResponseWriter, r *http.Request) {
 
@@ -18598,6 +18684,248 @@ func (siw *ServerInterfaceWrapper) GetAgent(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgent operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentApiKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentApiKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentApiKeys(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentApiKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentApiKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentApiKey(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAgentApiKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAgentApiKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "keyId" -------------
+	var keyId KeyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAgentApiKey(w, r, agentId, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndAgentOwnerAccess operation middleware
+func (siw *ServerInterfaceWrapper) EndAgentOwnerAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "keyId" -------------
+	var keyId KeyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndAgentOwnerAccess(w, r, agentId, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentCapabilities operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentCapabilities(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAgentCapabilitiesParams
+
+	// ------------- Optional query parameter "channelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentCapabilities(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableAgent operation middleware
+func (siw *ServerInterfaceWrapper) DisableAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableAgent operation middleware
+func (siw *ServerInterfaceWrapper) EnableAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableAgent(w, r, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18685,6 +19013,279 @@ func (siw *ServerInterfaceWrapper) OptInToAgentEnvelope(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgentEvaluationSets operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentEvaluationSets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentEvaluationSets(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentEvaluationSet operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentEvaluationSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentEvaluationSet(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgentEvaluationSet operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentEvaluationSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "setId" -------------
+	var setId EvaluationSetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setId", r.PathValue("setId"), &setId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentEvaluationSet(w, r, agentId, setId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgentEvaluationSet operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgentEvaluationSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "setId" -------------
+	var setId EvaluationSetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setId", r.PathValue("setId"), &setId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgentEvaluationSet(w, r, agentId, setId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentEvaluations operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentEvaluations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentEvaluationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentEvaluations(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAgentEvaluation operation middleware
+func (siw *ServerInterfaceWrapper) StartAgentEvaluation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAgentEvaluation(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgentEvaluation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentEvaluation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "evaluationId" -------------
+	var evaluationId EvaluationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "evaluationId", r.PathValue("evaluationId"), &evaluationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evaluationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentEvaluation(w, r, agentId, evaluationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentEvaluation operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentEvaluation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "evaluationId" -------------
+	var evaluationId EvaluationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "evaluationId", r.PathValue("evaluationId"), &evaluationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evaluationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentEvaluation(w, r, agentId, evaluationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyAgentInvocations operation middleware
 func (siw *ServerInterfaceWrapper) ListMyAgentInvocations(w http.ResponseWriter, r *http.Request) {
 
@@ -18740,6 +19341,58 @@ func (siw *ServerInterfaceWrapper) ListMyAgentInvocations(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgentNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentNotes(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentNote operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentNote(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAgentNotice operation middleware
 func (siw *ServerInterfaceWrapper) GetAgentNotice(w http.ResponseWriter, r *http.Request) {
 
@@ -18783,6 +19436,220 @@ func (siw *ServerInterfaceWrapper) AcknowledgeAgentNotice(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcknowledgeAgentNotice(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentVersionsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentVersions(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgentWebhook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentWebhook(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentWebhook operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentWebhook(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAgentWebhook operation middleware
+func (siw *ServerInterfaceWrapper) SetAgentWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAgentWebhook(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentWebhookDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentWebhookDeliveriesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentWebhookDeliveries(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateAgentWebhookSecret operation middleware
+func (siw *ServerInterfaceWrapper) RotateAgentWebhookSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateAgentWebhookSecret(w, r, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19799,58 +20666,6 @@ func (siw *ServerInterfaceWrapper) ListAssistantModels(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteAssistantNote operation middleware
-func (siw *ServerInterfaceWrapper) DeleteAssistantNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "noteId" -------------
-	var noteId NoteId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAssistantNote(w, r, noteId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateAssistantNote operation middleware
-func (siw *ServerInterfaceWrapper) UpdateAssistantNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "noteId" -------------
-	var noteId NoteId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateAssistantNote(w, r, noteId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListAssistantTasks operation middleware
 func (siw *ServerInterfaceWrapper) ListAssistantTasks(w http.ResponseWriter, r *http.Request) {
 
@@ -20037,587 +20852,6 @@ func (siw *ServerInterfaceWrapper) SetAssistantTrustPolicy(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAssistantTrustPolicy(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListAssistants operation middleware
-func (siw *ServerInterfaceWrapper) ListAssistants(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAssistants(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAssistant operation middleware
-func (siw *ServerInterfaceWrapper) CreateAssistant(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateAssistantParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAssistant(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetAssistant operation middleware
-func (siw *ServerInterfaceWrapper) GetAssistant(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAssistant(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateAssistant operation middleware
-func (siw *ServerInterfaceWrapper) UpdateAssistant(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateAssistant(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetAssistantCapabilities operation middleware
-func (siw *ServerInterfaceWrapper) GetAssistantCapabilities(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetAssistantCapabilitiesParams
-
-	// ------------- Optional query parameter "channelId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAssistantCapabilities(w, r, assistantId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DisableAssistant operation middleware
-func (siw *ServerInterfaceWrapper) DisableAssistant(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DisableAssistant(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// EnableAssistant operation middleware
-func (siw *ServerInterfaceWrapper) EnableAssistant(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.EnableAssistant(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListEvaluationSets operation middleware
-func (siw *ServerInterfaceWrapper) ListEvaluationSets(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListEvaluationSets(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateEvaluationSet operation middleware
-func (siw *ServerInterfaceWrapper) CreateEvaluationSet(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateEvaluationSet(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteEvaluationSet operation middleware
-func (siw *ServerInterfaceWrapper) DeleteEvaluationSet(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "setId" -------------
-	var setId EvaluationSetId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "setId", r.PathValue("setId"), &setId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteEvaluationSet(w, r, assistantId, setId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateEvaluationSet operation middleware
-func (siw *ServerInterfaceWrapper) UpdateEvaluationSet(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "setId" -------------
-	var setId EvaluationSetId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "setId", r.PathValue("setId"), &setId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateEvaluationSet(w, r, assistantId, setId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListEvaluations operation middleware
-func (siw *ServerInterfaceWrapper) ListEvaluations(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListEvaluationsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListEvaluations(w, r, assistantId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// StartEvaluation operation middleware
-func (siw *ServerInterfaceWrapper) StartEvaluation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartEvaluation(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteEvaluation operation middleware
-func (siw *ServerInterfaceWrapper) DeleteEvaluation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "evaluationId" -------------
-	var evaluationId EvaluationId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "evaluationId", r.PathValue("evaluationId"), &evaluationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evaluationId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteEvaluation(w, r, assistantId, evaluationId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetEvaluation operation middleware
-func (siw *ServerInterfaceWrapper) GetEvaluation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "evaluationId" -------------
-	var evaluationId EvaluationId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "evaluationId", r.PathValue("evaluationId"), &evaluationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "evaluationId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetEvaluation(w, r, assistantId, evaluationId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListAssistantNotes operation middleware
-func (siw *ServerInterfaceWrapper) ListAssistantNotes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAssistantNotes(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAssistantNote operation middleware
-func (siw *ServerInterfaceWrapper) CreateAssistantNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAssistantNote(w, r, assistantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListAssistantVersions operation middleware
-func (siw *ServerInterfaceWrapper) ListAssistantVersions(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "assistantId" -------------
-	var assistantId AssistantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "assistantId", r.PathValue("assistantId"), &assistantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListAssistantVersionsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAssistantVersions(w, r, assistantId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27069,46 +27303,6 @@ func (siw *ServerInterfaceWrapper) SendTestPush(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListMyServiceAccounts operation middleware
-func (siw *ServerInterfaceWrapper) ListMyServiceAccounts(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMyServiceAccounts(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DisableMyServiceAccount operation middleware
-func (siw *ServerInterfaceWrapper) DisableMyServiceAccount(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DisableMyServiceAccount(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // RevokeAllMySessions operation middleware
 func (siw *ServerInterfaceWrapper) RevokeAllMySessions(w http.ResponseWriter, r *http.Request) {
 
@@ -30274,301 +30468,6 @@ func (siw *ServerInterfaceWrapper) SearchWorkspace(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// CreateServiceAccount operation middleware
-func (siw *ServerInterfaceWrapper) CreateServiceAccount(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateServiceAccount(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListServiceAccountApiKeys operation middleware
-func (siw *ServerInterfaceWrapper) ListServiceAccountApiKeys(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListServiceAccountApiKeys(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateServiceAccountApiKey operation middleware
-func (siw *ServerInterfaceWrapper) CreateServiceAccountApiKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateServiceAccountApiKey(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RevokeServiceAccountApiKey operation middleware
-func (siw *ServerInterfaceWrapper) RevokeServiceAccountApiKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "keyId" -------------
-	var keyId KeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RevokeServiceAccountApiKey(w, r, userId, keyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// EndOwnerAccess operation middleware
-func (siw *ServerInterfaceWrapper) EndOwnerAccess(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "keyId" -------------
-	var keyId KeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.EndOwnerAccess(w, r, userId, keyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteServiceAccountWebhook operation middleware
-func (siw *ServerInterfaceWrapper) DeleteServiceAccountWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteServiceAccountWebhook(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetServiceAccountWebhook operation middleware
-func (siw *ServerInterfaceWrapper) GetServiceAccountWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetServiceAccountWebhook(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetServiceAccountWebhook operation middleware
-func (siw *ServerInterfaceWrapper) SetServiceAccountWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetServiceAccountWebhook(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListServiceAccountWebhookDeliveries operation middleware
-func (siw *ServerInterfaceWrapper) ListServiceAccountWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListServiceAccountWebhookDeliveriesParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListServiceAccountWebhookDeliveries(w, r, userId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RotateServiceAccountWebhookSecret operation middleware
-func (siw *ServerInterfaceWrapper) RotateServiceAccountWebhookSecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RotateServiceAccountWebhookSecret(w, r, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetSignOnOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetSignOnOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -33288,12 +33187,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/api-keys", wrapper.ListMyApiKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/api-keys", wrapper.CreateMyApiKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/api-keys/{keyId}", wrapper.RevokeMyApiKey)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/service-accounts", wrapper.CreateServiceAccount)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/service-accounts/{userId}/api-keys", wrapper.ListServiceAccountApiKeys)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/service-accounts/{userId}/api-keys", wrapper.CreateServiceAccountApiKey)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/service-accounts/{userId}/api-keys/{keyId}", wrapper.RevokeServiceAccountApiKey)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/service-accounts", wrapper.ListMyServiceAccounts)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/service-accounts/{userId}/disable", wrapper.DisableMyServiceAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/api-keys", wrapper.ListAgentApiKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/api-keys", wrapper.CreateAgentApiKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/api-keys/{keyId}", wrapper.RevokeAgentApiKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sync", wrapper.SyncChanges)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels", wrapper.ListMyChannels)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels", wrapper.CreateChannel)
@@ -33404,26 +33300,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/owner-access-requests", wrapper.RequestOwnerAccess)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/owner-access-requests/{requestId}", wrapper.GetOwnerAccessRequest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/owner-access-requests/{requestId}/decision", wrapper.DecideOwnerAccess)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/service-accounts/{userId}/api-keys/{keyId}/owner-access", wrapper.EndOwnerAccess)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants", wrapper.ListAssistants)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants", wrapper.CreateAssistant)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}", wrapper.GetAssistant)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/assistants/{assistantId}", wrapper.UpdateAssistant)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/capabilities", wrapper.GetAssistantCapabilities)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants/{assistantId}/disable", wrapper.DisableAssistant)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants/{assistantId}/enable", wrapper.EnableAssistant)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/api-keys/{keyId}/owner-access", wrapper.EndAgentOwnerAccess)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/answers/{answerId}/rating", wrapper.DeleteAnswerRating)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/answers/{answerId}/rating", wrapper.RateAnswer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/answer-ratings", wrapper.ListMyAnswerRatings)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/versions", wrapper.ListAssistantVersions)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/evaluation-sets", wrapper.ListEvaluationSets)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants/{assistantId}/evaluation-sets", wrapper.CreateEvaluationSet)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assistants/{assistantId}/evaluation-sets/{setId}", wrapper.DeleteEvaluationSet)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/assistants/{assistantId}/evaluation-sets/{setId}", wrapper.UpdateEvaluationSet)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/evaluations", wrapper.ListEvaluations)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants/{assistantId}/evaluations", wrapper.StartEvaluation)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assistants/{assistantId}/evaluations/{evaluationId}", wrapper.DeleteEvaluation)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/evaluations/{evaluationId}", wrapper.GetEvaluation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/versions", wrapper.ListAgentVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/evaluation-sets", wrapper.ListAgentEvaluationSets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/evaluation-sets", wrapper.CreateAgentEvaluationSet)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/evaluation-sets/{setId}", wrapper.DeleteAgentEvaluationSet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agents/{agentId}/evaluation-sets/{setId}", wrapper.UpdateAgentEvaluationSet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/evaluations", wrapper.ListAgentEvaluations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/evaluations", wrapper.StartAgentEvaluation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/evaluations/{evaluationId}", wrapper.DeleteAgentEvaluation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/evaluations/{evaluationId}", wrapper.GetAgentEvaluation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant-models", wrapper.ListAssistantModels)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant-instructions", wrapper.GetAssistantInstructions)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/assistant-instructions", wrapper.SetAssistantInstructions)
@@ -33605,11 +33494,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/commands", wrapper.RunCommand)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/webhooks", wrapper.ListWebhooks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/webhooks", wrapper.CreateWebhook)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/service-accounts/{userId}/webhook", wrapper.DeleteServiceAccountWebhook)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/service-accounts/{userId}/webhook", wrapper.GetServiceAccountWebhook)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/service-accounts/{userId}/webhook", wrapper.SetServiceAccountWebhook)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/service-accounts/{userId}/webhook/secret", wrapper.RotateServiceAccountWebhookSecret)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/service-accounts/{userId}/webhook/deliveries", wrapper.ListServiceAccountWebhookDeliveries)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.DeleteAgentWebhook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.GetAgentWebhook)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.SetAgentWebhook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/webhook/secret", wrapper.RotateAgentWebhookSecret)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/webhook/deliveries", wrapper.ListAgentWebhookDeliveries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/slash-commands", wrapper.ListSlashCommands)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/slash-commands", wrapper.CreateSlashCommand)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/slash-commands/{commandId}", wrapper.DeleteSlashCommand)
@@ -33625,7 +33514,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-settings", wrapper.UpdateAgentSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocations", wrapper.ListAgentInvocations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents", wrapper.ListAgents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents", wrapper.CreateAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}", wrapper.GetAgent)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/agents/{agentId}", wrapper.UpdateAgent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/capabilities", wrapper.GetAgentCapabilities)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/disable", wrapper.DisableAgent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/enable", wrapper.EnableAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/invocations", wrapper.ListMyAgentInvocations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/notice", wrapper.GetAgentNotice)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agents/{agentId}/notice", wrapper.AcknowledgeAgentNotice)
@@ -33656,10 +33550,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/channel-entries/{entryId}", wrapper.DeleteChannelEntry)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/channel-entries/{entryId}", wrapper.UpdateChannelEntry)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-entries/{entryId}/confirmation", wrapper.ConfirmChannelEntry)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistants/{assistantId}/notes", wrapper.ListAssistantNotes)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistants/{assistantId}/notes", wrapper.CreateAssistantNote)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assistant-notes/{noteId}", wrapper.DeleteAssistantNote)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/assistant-notes/{noteId}", wrapper.UpdateAssistantNote)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/notes", wrapper.ListAgentNotes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/notes", wrapper.CreateAgentNote)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-notes/{noteId}", wrapper.DeleteAgentNote)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/agent-notes/{noteId}", wrapper.UpdateAgentNote)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/messages/{messageId}/previews/{position}", wrapper.RemoveLinkPreview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reminders", wrapper.ListReminders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reminders", wrapper.CreateReminder)
@@ -33728,7 +33622,7 @@ type WebhookReceiverInterface interface {
 	// Receive, at an external agent's webhook URL, each call of the agent where it is no member.
 	// HandleReceiveAccountInvokedWebhook handles the POST webhook for accountInvoked.
 	HandleReceiveAccountInvokedWebhook(w http.ResponseWriter, r *http.Request, params ReceiveAccountInvokedParams)
-	// Receive, at a service account's webhook URL, each message that reaches the account.
+	// Receive, at an external agent's webhook URL, each message that reaches the agent.
 	// HandleReceiveAccountReachedWebhook handles the POST webhook for accountReached.
 	HandleReceiveAccountReachedWebhook(w http.ResponseWriter, r *http.Request, params ReceiveAccountReachedParams)
 	// Receive, at an outgoing webhook's URL, each message it fires on.
@@ -34293,6 +34187,129 @@ func (response ListAgentInvocationsdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type DeleteAgentNoteRequestObject struct {
+	NoteId NoteId `json:"noteId"`
+}
+
+type DeleteAgentNoteResponseObject interface {
+	VisitDeleteAgentNoteResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentNote204Response struct {
+}
+
+func (response DeleteAgentNote204Response) VisitDeleteAgentNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentNote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAgentNote429ApplicationProblemPlusJSONResponse) VisitDeleteAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAgentNotedefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentNoteRequestObject struct {
+	NoteId NoteId `json:"noteId"`
+	Body   *UpdateAgentNoteJSONRequestBody
+}
+
+type UpdateAgentNoteResponseObject interface {
+	VisitUpdateAgentNoteResponse(w http.ResponseWriter) error
+}
+
+type UpdateAgentNote200JSONResponse AssistantNote
+
+func (response UpdateAgentNote200JSONResponse) VisitUpdateAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentNote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAgentNote429ApplicationProblemPlusJSONResponse) VisitUpdateAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAgentNotedefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAgentSettingsRequestObject struct {
 }
 
@@ -34484,6 +34501,135 @@ func (response ListAgentsdefaultApplicationProblemPlusJSONResponse) VisitListAge
 	return err
 }
 
+type CreateAgentRequestObject struct {
+	Params CreateAgentParams
+	Body   *CreateAgentJSONRequestBody
+}
+
+type CreateAgentResponseObject interface {
+	VisitCreateAgentResponse(w http.ResponseWriter) error
+}
+
+type CreateAgent201JSONResponse Agent
+
+func (response CreateAgent201JSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgent403ApplicationProblemPlusJSONResponse struct {
+	CreatedUnreadableApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgent403ApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgent409ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgent409ApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgent410ApplicationProblemPlusJSONResponse struct {
+	CreatedGoneApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgent410ApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgent422ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgent422ApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgent429ApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAgentdefaultApplicationProblemPlusJSONResponse) VisitCreateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAgentRequestObject struct {
 	AgentId AgentId `json:"agentId"`
 }
@@ -34537,6 +34683,511 @@ type GetAgentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAgentdefaultApplicationProblemPlusJSONResponse) VisitGetAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *UpdateAgentJSONRequestBody
+}
+
+type UpdateAgentResponseObject interface {
+	VisitUpdateAgentResponse(w http.ResponseWriter) error
+}
+
+type UpdateAgent200JSONResponse Agent
+
+func (response UpdateAgent200JSONResponse) VisitUpdateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAgent429ApplicationProblemPlusJSONResponse) VisitUpdateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAgentdefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentApiKeysRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type ListAgentApiKeysResponseObject interface {
+	VisitListAgentApiKeysResponse(w http.ResponseWriter) error
+}
+
+type ListAgentApiKeys200JSONResponse ApiKeyList
+
+func (response ListAgentApiKeys200JSONResponse) VisitListAgentApiKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentApiKeys429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentApiKeys429ApplicationProblemPlusJSONResponse) VisitListAgentApiKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentApiKeysdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentApiKeysdefaultApplicationProblemPlusJSONResponse) VisitListAgentApiKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentApiKeyRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *CreateAgentApiKeyJSONRequestBody
+}
+
+type CreateAgentApiKeyResponseObject interface {
+	VisitCreateAgentApiKeyResponse(w http.ResponseWriter) error
+}
+
+type CreateAgentApiKey201JSONResponse IssuedApiKey
+
+func (response CreateAgentApiKey201JSONResponse) VisitCreateAgentApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentApiKey429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgentApiKey429ApplicationProblemPlusJSONResponse) VisitCreateAgentApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentApiKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAgentApiKeydefaultApplicationProblemPlusJSONResponse) VisitCreateAgentApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAgentApiKeyRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	KeyId   KeyId   `json:"keyId"`
+}
+
+type RevokeAgentApiKeyResponseObject interface {
+	VisitRevokeAgentApiKeyResponse(w http.ResponseWriter) error
+}
+
+type RevokeAgentApiKey204Response struct {
+}
+
+func (response RevokeAgentApiKey204Response) VisitRevokeAgentApiKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeAgentApiKey429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeAgentApiKey429ApplicationProblemPlusJSONResponse) VisitRevokeAgentApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAgentApiKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeAgentApiKeydefaultApplicationProblemPlusJSONResponse) VisitRevokeAgentApiKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAgentOwnerAccessRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	KeyId   KeyId   `json:"keyId"`
+}
+
+type EndAgentOwnerAccessResponseObject interface {
+	VisitEndAgentOwnerAccessResponse(w http.ResponseWriter) error
+}
+
+type EndAgentOwnerAccess204Response struct {
+}
+
+func (response EndAgentOwnerAccess204Response) VisitEndAgentOwnerAccessResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndAgentOwnerAccess429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response EndAgentOwnerAccess429ApplicationProblemPlusJSONResponse) VisitEndAgentOwnerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAgentOwnerAccessdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response EndAgentOwnerAccessdefaultApplicationProblemPlusJSONResponse) VisitEndAgentOwnerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentCapabilitiesRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Params  GetAgentCapabilitiesParams
+}
+
+type GetAgentCapabilitiesResponseObject interface {
+	VisitGetAgentCapabilitiesResponse(w http.ResponseWriter) error
+}
+
+type GetAgentCapabilities200JSONResponse AgentCapabilities
+
+func (response GetAgentCapabilities200JSONResponse) VisitGetAgentCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentCapabilities429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentCapabilities429ApplicationProblemPlusJSONResponse) VisitGetAgentCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentCapabilitiesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentCapabilitiesdefaultApplicationProblemPlusJSONResponse) VisitGetAgentCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAgentRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type DisableAgentResponseObject interface {
+	VisitDisableAgentResponse(w http.ResponseWriter) error
+}
+
+type DisableAgent200JSONResponse Agent
+
+func (response DisableAgent200JSONResponse) VisitDisableAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAgent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DisableAgent429ApplicationProblemPlusJSONResponse) VisitDisableAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAgentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DisableAgentdefaultApplicationProblemPlusJSONResponse) VisitDisableAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAgentRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type EnableAgentResponseObject interface {
+	VisitEnableAgentResponse(w http.ResponseWriter) error
+}
+
+type EnableAgent200JSONResponse Agent
+
+func (response EnableAgent200JSONResponse) VisitEnableAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAgent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response EnableAgent429ApplicationProblemPlusJSONResponse) VisitEnableAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAgentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response EnableAgentdefaultApplicationProblemPlusJSONResponse) VisitEnableAgentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -34735,6 +35386,514 @@ func (response OptInToAgentEnvelopedefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type ListAgentEvaluationSetsRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type ListAgentEvaluationSetsResponseObject interface {
+	VisitListAgentEvaluationSetsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentEvaluationSets200JSONResponse EvaluationSetList
+
+func (response ListAgentEvaluationSets200JSONResponse) VisitListAgentEvaluationSetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentEvaluationSets429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentEvaluationSets429ApplicationProblemPlusJSONResponse) VisitListAgentEvaluationSetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentEvaluationSetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentEvaluationSetsdefaultApplicationProblemPlusJSONResponse) VisitListAgentEvaluationSetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentEvaluationSetRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *CreateAgentEvaluationSetJSONRequestBody
+}
+
+type CreateAgentEvaluationSetResponseObject interface {
+	VisitCreateAgentEvaluationSetResponse(w http.ResponseWriter) error
+}
+
+type CreateAgentEvaluationSet201JSONResponse EvaluationSet
+
+func (response CreateAgentEvaluationSet201JSONResponse) VisitCreateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentEvaluationSet429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgentEvaluationSet429ApplicationProblemPlusJSONResponse) VisitCreateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitCreateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentEvaluationSetRequestObject struct {
+	AgentId AgentId         `json:"agentId"`
+	SetId   EvaluationSetId `json:"setId"`
+}
+
+type DeleteAgentEvaluationSetResponseObject interface {
+	VisitDeleteAgentEvaluationSetResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentEvaluationSet204Response struct {
+}
+
+func (response DeleteAgentEvaluationSet204Response) VisitDeleteAgentEvaluationSetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentEvaluationSet429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAgentEvaluationSet429ApplicationProblemPlusJSONResponse) VisitDeleteAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentEvaluationSetRequestObject struct {
+	AgentId AgentId         `json:"agentId"`
+	SetId   EvaluationSetId `json:"setId"`
+	Body    *UpdateAgentEvaluationSetJSONRequestBody
+}
+
+type UpdateAgentEvaluationSetResponseObject interface {
+	VisitUpdateAgentEvaluationSetResponse(w http.ResponseWriter) error
+}
+
+type UpdateAgentEvaluationSet200JSONResponse EvaluationSet
+
+func (response UpdateAgentEvaluationSet200JSONResponse) VisitUpdateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentEvaluationSet429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAgentEvaluationSet429ApplicationProblemPlusJSONResponse) VisitUpdateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAgentEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentEvaluationSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentEvaluationsRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Params  ListAgentEvaluationsParams
+}
+
+type ListAgentEvaluationsResponseObject interface {
+	VisitListAgentEvaluationsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentEvaluations200JSONResponse EvaluationList
+
+func (response ListAgentEvaluations200JSONResponse) VisitListAgentEvaluationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentEvaluations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentEvaluations429ApplicationProblemPlusJSONResponse) VisitListAgentEvaluationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentEvaluationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentEvaluationsdefaultApplicationProblemPlusJSONResponse) VisitListAgentEvaluationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAgentEvaluationRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *StartAgentEvaluationJSONRequestBody
+}
+
+type StartAgentEvaluationResponseObject interface {
+	VisitStartAgentEvaluationResponse(w http.ResponseWriter) error
+}
+
+type StartAgentEvaluation202JSONResponse Evaluation
+
+func (response StartAgentEvaluation202JSONResponse) VisitStartAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAgentEvaluation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartAgentEvaluation429ApplicationProblemPlusJSONResponse) VisitStartAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartAgentEvaluationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StartAgentEvaluationdefaultApplicationProblemPlusJSONResponse) VisitStartAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentEvaluationRequestObject struct {
+	AgentId      AgentId      `json:"agentId"`
+	EvaluationId EvaluationId `json:"evaluationId"`
+}
+
+type DeleteAgentEvaluationResponseObject interface {
+	VisitDeleteAgentEvaluationResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentEvaluation204Response struct {
+}
+
+func (response DeleteAgentEvaluation204Response) VisitDeleteAgentEvaluationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentEvaluation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAgentEvaluation429ApplicationProblemPlusJSONResponse) VisitDeleteAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentEvaluationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAgentEvaluationdefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentEvaluationRequestObject struct {
+	AgentId      AgentId      `json:"agentId"`
+	EvaluationId EvaluationId `json:"evaluationId"`
+}
+
+type GetAgentEvaluationResponseObject interface {
+	VisitGetAgentEvaluationResponse(w http.ResponseWriter) error
+}
+
+type GetAgentEvaluation200JSONResponse Evaluation
+
+func (response GetAgentEvaluation200JSONResponse) VisitGetAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentEvaluation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentEvaluation429ApplicationProblemPlusJSONResponse) VisitGetAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentEvaluationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentEvaluationdefaultApplicationProblemPlusJSONResponse) VisitGetAgentEvaluationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyAgentInvocationsRequestObject struct {
 	AgentId AgentId `json:"agentId"`
 	Params  ListMyAgentInvocationsParams
@@ -34789,6 +35948,135 @@ type ListMyAgentInvocationsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListMyAgentInvocationsdefaultApplicationProblemPlusJSONResponse) VisitListMyAgentInvocationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentNotesRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type ListAgentNotesResponseObject interface {
+	VisitListAgentNotesResponse(w http.ResponseWriter) error
+}
+
+type ListAgentNotes200JSONResponse AssistantNoteList
+
+func (response ListAgentNotes200JSONResponse) VisitListAgentNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentNotes429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentNotes429ApplicationProblemPlusJSONResponse) VisitListAgentNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentNotesdefaultApplicationProblemPlusJSONResponse) VisitListAgentNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentNoteRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *CreateAgentNoteJSONRequestBody
+}
+
+type CreateAgentNoteResponseObject interface {
+	VisitCreateAgentNoteResponse(w http.ResponseWriter) error
+}
+
+type CreateAgentNote201JSONResponse AssistantNote
+
+func (response CreateAgentNote201JSONResponse) VisitCreateAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentNote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgentNote429ApplicationProblemPlusJSONResponse) VisitCreateAgentNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAgentNotedefaultApplicationProblemPlusJSONResponse) VisitCreateAgentNoteResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -34918,6 +36206,401 @@ type AcknowledgeAgentNoticedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AcknowledgeAgentNoticedefaultApplicationProblemPlusJSONResponse) VisitAcknowledgeAgentNoticeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentVersionsRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Params  ListAgentVersionsParams
+}
+
+type ListAgentVersionsResponseObject interface {
+	VisitListAgentVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentVersions200JSONResponse AssistantVersionList
+
+func (response ListAgentVersions200JSONResponse) VisitListAgentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentVersions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentVersions429ApplicationProblemPlusJSONResponse) VisitListAgentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentVersionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentVersionsdefaultApplicationProblemPlusJSONResponse) VisitListAgentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentWebhookRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type DeleteAgentWebhookResponseObject interface {
+	VisitDeleteAgentWebhookResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentWebhook204Response struct {
+}
+
+func (response DeleteAgentWebhook204Response) VisitDeleteAgentWebhookResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentWebhook429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAgentWebhook429ApplicationProblemPlusJSONResponse) VisitDeleteAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAgentWebhookdefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentWebhookRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type GetAgentWebhookResponseObject interface {
+	VisitGetAgentWebhookResponse(w http.ResponseWriter) error
+}
+
+type GetAgentWebhook200JSONResponse AccountWebhook
+
+func (response GetAgentWebhook200JSONResponse) VisitGetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentWebhook429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentWebhook429ApplicationProblemPlusJSONResponse) VisitGetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentWebhookdefaultApplicationProblemPlusJSONResponse) VisitGetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentWebhookRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Body    *SetAgentWebhookJSONRequestBody
+}
+
+type SetAgentWebhookResponseObject interface {
+	VisitSetAgentWebhookResponse(w http.ResponseWriter) error
+}
+
+type SetAgentWebhook200JSONResponse AccountWebhook
+
+func (response SetAgentWebhook200JSONResponse) VisitSetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentWebhook201JSONResponse IssuedAccountWebhook
+
+func (response SetAgentWebhook201JSONResponse) VisitSetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentWebhook429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetAgentWebhook429ApplicationProblemPlusJSONResponse) VisitSetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAgentWebhookdefaultApplicationProblemPlusJSONResponse) VisitSetAgentWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentWebhookDeliveriesRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+	Params  ListAgentWebhookDeliveriesParams
+}
+
+type ListAgentWebhookDeliveriesResponseObject interface {
+	VisitListAgentWebhookDeliveriesResponse(w http.ResponseWriter) error
+}
+
+type ListAgentWebhookDeliveries200JSONResponse DeliveryList
+
+func (response ListAgentWebhookDeliveries200JSONResponse) VisitListAgentWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentWebhookDeliveries429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgentWebhookDeliveries429ApplicationProblemPlusJSONResponse) VisitListAgentWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListAgentWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAgentWebhookSecretRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type RotateAgentWebhookSecretResponseObject interface {
+	VisitRotateAgentWebhookSecretResponse(w http.ResponseWriter) error
+}
+
+type RotateAgentWebhookSecret200JSONResponse IssuedAccountWebhook
+
+func (response RotateAgentWebhookSecret200JSONResponse) VisitRotateAgentWebhookSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAgentWebhookSecret429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAgentWebhookSecret429ApplicationProblemPlusJSONResponse) VisitRotateAgentWebhookSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAgentWebhookSecretdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RotateAgentWebhookSecretdefaultApplicationProblemPlusJSONResponse) VisitRotateAgentWebhookSecretResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -37425,129 +39108,6 @@ func (response ListAssistantModelsdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type DeleteAssistantNoteRequestObject struct {
-	NoteId NoteId `json:"noteId"`
-}
-
-type DeleteAssistantNoteResponseObject interface {
-	VisitDeleteAssistantNoteResponse(w http.ResponseWriter) error
-}
-
-type DeleteAssistantNote204Response struct {
-}
-
-func (response DeleteAssistantNote204Response) VisitDeleteAssistantNoteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteAssistantNote429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteAssistantNote429ApplicationProblemPlusJSONResponse) VisitDeleteAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAssistantNotedefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteAssistantNotedefaultApplicationProblemPlusJSONResponse) VisitDeleteAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistantNoteRequestObject struct {
-	NoteId NoteId `json:"noteId"`
-	Body   *UpdateAssistantNoteJSONRequestBody
-}
-
-type UpdateAssistantNoteResponseObject interface {
-	VisitUpdateAssistantNoteResponse(w http.ResponseWriter) error
-}
-
-type UpdateAssistantNote200JSONResponse AssistantNote
-
-func (response UpdateAssistantNote200JSONResponse) VisitUpdateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistantNote429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateAssistantNote429ApplicationProblemPlusJSONResponse) VisitUpdateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistantNotedefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateAssistantNotedefaultApplicationProblemPlusJSONResponse) VisitUpdateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListAssistantTasksRequestObject struct {
 	Params ListAssistantTasksParams
 }
@@ -38105,1222 +39665,6 @@ type SetAssistantTrustPolicydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetAssistantTrustPolicydefaultApplicationProblemPlusJSONResponse) VisitSetAssistantTrustPolicyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantsRequestObject struct {
-}
-
-type ListAssistantsResponseObject interface {
-	VisitListAssistantsResponse(w http.ResponseWriter) error
-}
-
-type ListAssistants200JSONResponse AssistantList
-
-func (response ListAssistants200JSONResponse) VisitListAssistantsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistants429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAssistants429ApplicationProblemPlusJSONResponse) VisitListAssistantsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAssistantsdefaultApplicationProblemPlusJSONResponse) VisitListAssistantsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistantRequestObject struct {
-	Params CreateAssistantParams
-	Body   *CreateAssistantJSONRequestBody
-}
-
-type CreateAssistantResponseObject interface {
-	VisitCreateAssistantResponse(w http.ResponseWriter) error
-}
-
-type CreateAssistant201JSONResponse Assistant
-
-func (response CreateAssistant201JSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistant403ApplicationProblemPlusJSONResponse struct {
-	CreatedUnreadableApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistant403ApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistant409ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistant409ApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistant410ApplicationProblemPlusJSONResponse struct {
-	CreatedGoneApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistant410ApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(410)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistant422ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistant422ApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistant429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistant429ApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistantdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAssistantdefaultApplicationProblemPlusJSONResponse) VisitCreateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistantRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-}
-
-type GetAssistantResponseObject interface {
-	VisitGetAssistantResponse(w http.ResponseWriter) error
-}
-
-type GetAssistant200JSONResponse Assistant
-
-func (response GetAssistant200JSONResponse) VisitGetAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistant429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response GetAssistant429ApplicationProblemPlusJSONResponse) VisitGetAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistantdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetAssistantdefaultApplicationProblemPlusJSONResponse) VisitGetAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistantRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Body        *UpdateAssistantJSONRequestBody
-}
-
-type UpdateAssistantResponseObject interface {
-	VisitUpdateAssistantResponse(w http.ResponseWriter) error
-}
-
-type UpdateAssistant200JSONResponse Assistant
-
-func (response UpdateAssistant200JSONResponse) VisitUpdateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistant429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateAssistant429ApplicationProblemPlusJSONResponse) VisitUpdateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAssistantdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateAssistantdefaultApplicationProblemPlusJSONResponse) VisitUpdateAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistantCapabilitiesRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Params      GetAssistantCapabilitiesParams
-}
-
-type GetAssistantCapabilitiesResponseObject interface {
-	VisitGetAssistantCapabilitiesResponse(w http.ResponseWriter) error
-}
-
-type GetAssistantCapabilities200JSONResponse AssistantCapabilities
-
-func (response GetAssistantCapabilities200JSONResponse) VisitGetAssistantCapabilitiesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistantCapabilities429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response GetAssistantCapabilities429ApplicationProblemPlusJSONResponse) VisitGetAssistantCapabilitiesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAssistantCapabilitiesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetAssistantCapabilitiesdefaultApplicationProblemPlusJSONResponse) VisitGetAssistantCapabilitiesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableAssistantRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-}
-
-type DisableAssistantResponseObject interface {
-	VisitDisableAssistantResponse(w http.ResponseWriter) error
-}
-
-type DisableAssistant200JSONResponse Assistant
-
-func (response DisableAssistant200JSONResponse) VisitDisableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableAssistant429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DisableAssistant429ApplicationProblemPlusJSONResponse) VisitDisableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableAssistantdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DisableAssistantdefaultApplicationProblemPlusJSONResponse) VisitDisableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type EnableAssistantRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-}
-
-type EnableAssistantResponseObject interface {
-	VisitEnableAssistantResponse(w http.ResponseWriter) error
-}
-
-type EnableAssistant200JSONResponse Assistant
-
-func (response EnableAssistant200JSONResponse) VisitEnableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type EnableAssistant429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response EnableAssistant429ApplicationProblemPlusJSONResponse) VisitEnableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type EnableAssistantdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response EnableAssistantdefaultApplicationProblemPlusJSONResponse) VisitEnableAssistantResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluationSetsRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-}
-
-type ListEvaluationSetsResponseObject interface {
-	VisitListEvaluationSetsResponse(w http.ResponseWriter) error
-}
-
-type ListEvaluationSets200JSONResponse EvaluationSetList
-
-func (response ListEvaluationSets200JSONResponse) VisitListEvaluationSetsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluationSets429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListEvaluationSets429ApplicationProblemPlusJSONResponse) VisitListEvaluationSetsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluationSetsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListEvaluationSetsdefaultApplicationProblemPlusJSONResponse) VisitListEvaluationSetsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateEvaluationSetRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Body        *CreateEvaluationSetJSONRequestBody
-}
-
-type CreateEvaluationSetResponseObject interface {
-	VisitCreateEvaluationSetResponse(w http.ResponseWriter) error
-}
-
-type CreateEvaluationSet201JSONResponse EvaluationSet
-
-func (response CreateEvaluationSet201JSONResponse) VisitCreateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateEvaluationSet429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateEvaluationSet429ApplicationProblemPlusJSONResponse) VisitCreateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitCreateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteEvaluationSetRequestObject struct {
-	AssistantId AssistantId     `json:"assistantId"`
-	SetId       EvaluationSetId `json:"setId"`
-}
-
-type DeleteEvaluationSetResponseObject interface {
-	VisitDeleteEvaluationSetResponse(w http.ResponseWriter) error
-}
-
-type DeleteEvaluationSet204Response struct {
-}
-
-func (response DeleteEvaluationSet204Response) VisitDeleteEvaluationSetResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteEvaluationSet429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteEvaluationSet429ApplicationProblemPlusJSONResponse) VisitDeleteEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitDeleteEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateEvaluationSetRequestObject struct {
-	AssistantId AssistantId     `json:"assistantId"`
-	SetId       EvaluationSetId `json:"setId"`
-	Body        *UpdateEvaluationSetJSONRequestBody
-}
-
-type UpdateEvaluationSetResponseObject interface {
-	VisitUpdateEvaluationSetResponse(w http.ResponseWriter) error
-}
-
-type UpdateEvaluationSet200JSONResponse EvaluationSet
-
-func (response UpdateEvaluationSet200JSONResponse) VisitUpdateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateEvaluationSet429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateEvaluationSet429ApplicationProblemPlusJSONResponse) VisitUpdateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateEvaluationSetdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateEvaluationSetdefaultApplicationProblemPlusJSONResponse) VisitUpdateEvaluationSetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluationsRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Params      ListEvaluationsParams
-}
-
-type ListEvaluationsResponseObject interface {
-	VisitListEvaluationsResponse(w http.ResponseWriter) error
-}
-
-type ListEvaluations200JSONResponse EvaluationList
-
-func (response ListEvaluations200JSONResponse) VisitListEvaluationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluations429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListEvaluations429ApplicationProblemPlusJSONResponse) VisitListEvaluationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListEvaluationsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListEvaluationsdefaultApplicationProblemPlusJSONResponse) VisitListEvaluationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type StartEvaluationRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Body        *StartEvaluationJSONRequestBody
-}
-
-type StartEvaluationResponseObject interface {
-	VisitStartEvaluationResponse(w http.ResponseWriter) error
-}
-
-type StartEvaluation202JSONResponse Evaluation
-
-func (response StartEvaluation202JSONResponse) VisitStartEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(202)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type StartEvaluation429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response StartEvaluation429ApplicationProblemPlusJSONResponse) VisitStartEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type StartEvaluationdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response StartEvaluationdefaultApplicationProblemPlusJSONResponse) VisitStartEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteEvaluationRequestObject struct {
-	AssistantId  AssistantId  `json:"assistantId"`
-	EvaluationId EvaluationId `json:"evaluationId"`
-}
-
-type DeleteEvaluationResponseObject interface {
-	VisitDeleteEvaluationResponse(w http.ResponseWriter) error
-}
-
-type DeleteEvaluation204Response struct {
-}
-
-func (response DeleteEvaluation204Response) VisitDeleteEvaluationResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteEvaluation429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteEvaluation429ApplicationProblemPlusJSONResponse) VisitDeleteEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteEvaluationdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteEvaluationdefaultApplicationProblemPlusJSONResponse) VisitDeleteEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetEvaluationRequestObject struct {
-	AssistantId  AssistantId  `json:"assistantId"`
-	EvaluationId EvaluationId `json:"evaluationId"`
-}
-
-type GetEvaluationResponseObject interface {
-	VisitGetEvaluationResponse(w http.ResponseWriter) error
-}
-
-type GetEvaluation200JSONResponse Evaluation
-
-func (response GetEvaluation200JSONResponse) VisitGetEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetEvaluation429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response GetEvaluation429ApplicationProblemPlusJSONResponse) VisitGetEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetEvaluationdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetEvaluationdefaultApplicationProblemPlusJSONResponse) VisitGetEvaluationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantNotesRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-}
-
-type ListAssistantNotesResponseObject interface {
-	VisitListAssistantNotesResponse(w http.ResponseWriter) error
-}
-
-type ListAssistantNotes200JSONResponse AssistantNoteList
-
-func (response ListAssistantNotes200JSONResponse) VisitListAssistantNotesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantNotes429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAssistantNotes429ApplicationProblemPlusJSONResponse) VisitListAssistantNotesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantNotesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAssistantNotesdefaultApplicationProblemPlusJSONResponse) VisitListAssistantNotesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistantNoteRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Body        *CreateAssistantNoteJSONRequestBody
-}
-
-type CreateAssistantNoteResponseObject interface {
-	VisitCreateAssistantNoteResponse(w http.ResponseWriter) error
-}
-
-type CreateAssistantNote201JSONResponse AssistantNote
-
-func (response CreateAssistantNote201JSONResponse) VisitCreateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistantNote429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAssistantNote429ApplicationProblemPlusJSONResponse) VisitCreateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAssistantNotedefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAssistantNotedefaultApplicationProblemPlusJSONResponse) VisitCreateAssistantNoteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantVersionsRequestObject struct {
-	AssistantId AssistantId `json:"assistantId"`
-	Params      ListAssistantVersionsParams
-}
-
-type ListAssistantVersionsResponseObject interface {
-	VisitListAssistantVersionsResponse(w http.ResponseWriter) error
-}
-
-type ListAssistantVersions200JSONResponse AssistantVersionList
-
-func (response ListAssistantVersions200JSONResponse) VisitListAssistantVersionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantVersions429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAssistantVersions429ApplicationProblemPlusJSONResponse) VisitListAssistantVersionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAssistantVersionsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAssistantVersionsdefaultApplicationProblemPlusJSONResponse) VisitListAssistantVersionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -54071,133 +54415,6 @@ func (response SendTestPushdefaultApplicationProblemPlusJSONResponse) VisitSendT
 	return err
 }
 
-type ListMyServiceAccountsRequestObject struct {
-}
-
-type ListMyServiceAccountsResponseObject interface {
-	VisitListMyServiceAccountsResponse(w http.ResponseWriter) error
-}
-
-type ListMyServiceAccounts200JSONResponse UserList
-
-func (response ListMyServiceAccounts200JSONResponse) VisitListMyServiceAccountsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListMyServiceAccounts429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListMyServiceAccounts429ApplicationProblemPlusJSONResponse) VisitListMyServiceAccountsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListMyServiceAccountsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListMyServiceAccountsdefaultApplicationProblemPlusJSONResponse) VisitListMyServiceAccountsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableMyServiceAccountRequestObject struct {
-	UserId UserId `json:"userId"`
-}
-
-type DisableMyServiceAccountResponseObject interface {
-	VisitDisableMyServiceAccountResponse(w http.ResponseWriter) error
-}
-
-type DisableMyServiceAccount200JSONResponse User
-
-func (response DisableMyServiceAccount200JSONResponse) VisitDisableMyServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableMyServiceAccount429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DisableMyServiceAccount429ApplicationProblemPlusJSONResponse) VisitDisableMyServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DisableMyServiceAccountdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DisableMyServiceAccountdefaultApplicationProblemPlusJSONResponse) VisitDisableMyServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type RevokeAllMySessionsRequestObject struct {
 }
 
@@ -61604,647 +61821,6 @@ func (response SearchWorkspacedefaultApplicationProblemPlusJSONResponse) VisitSe
 	return err
 }
 
-type CreateServiceAccountRequestObject struct {
-	Body *CreateServiceAccountJSONRequestBody
-}
-
-type CreateServiceAccountResponseObject interface {
-	VisitCreateServiceAccountResponse(w http.ResponseWriter) error
-}
-
-type CreateServiceAccount201JSONResponse User
-
-func (response CreateServiceAccount201JSONResponse) VisitCreateServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateServiceAccount429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateServiceAccount429ApplicationProblemPlusJSONResponse) VisitCreateServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateServiceAccountdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateServiceAccountdefaultApplicationProblemPlusJSONResponse) VisitCreateServiceAccountResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountApiKeysRequestObject struct {
-	UserId UserId `json:"userId"`
-}
-
-type ListServiceAccountApiKeysResponseObject interface {
-	VisitListServiceAccountApiKeysResponse(w http.ResponseWriter) error
-}
-
-type ListServiceAccountApiKeys200JSONResponse ApiKeyList
-
-func (response ListServiceAccountApiKeys200JSONResponse) VisitListServiceAccountApiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountApiKeys429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListServiceAccountApiKeys429ApplicationProblemPlusJSONResponse) VisitListServiceAccountApiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountApiKeysdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListServiceAccountApiKeysdefaultApplicationProblemPlusJSONResponse) VisitListServiceAccountApiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateServiceAccountApiKeyRequestObject struct {
-	UserId UserId `json:"userId"`
-	Body   *CreateServiceAccountApiKeyJSONRequestBody
-}
-
-type CreateServiceAccountApiKeyResponseObject interface {
-	VisitCreateServiceAccountApiKeyResponse(w http.ResponseWriter) error
-}
-
-type CreateServiceAccountApiKey201JSONResponse IssuedApiKey
-
-func (response CreateServiceAccountApiKey201JSONResponse) VisitCreateServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateServiceAccountApiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateServiceAccountApiKey429ApplicationProblemPlusJSONResponse) VisitCreateServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateServiceAccountApiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateServiceAccountApiKeydefaultApplicationProblemPlusJSONResponse) VisitCreateServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RevokeServiceAccountApiKeyRequestObject struct {
-	UserId UserId `json:"userId"`
-	KeyId  KeyId  `json:"keyId"`
-}
-
-type RevokeServiceAccountApiKeyResponseObject interface {
-	VisitRevokeServiceAccountApiKeyResponse(w http.ResponseWriter) error
-}
-
-type RevokeServiceAccountApiKey204Response struct {
-}
-
-func (response RevokeServiceAccountApiKey204Response) VisitRevokeServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RevokeServiceAccountApiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response RevokeServiceAccountApiKey429ApplicationProblemPlusJSONResponse) VisitRevokeServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RevokeServiceAccountApiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RevokeServiceAccountApiKeydefaultApplicationProblemPlusJSONResponse) VisitRevokeServiceAccountApiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type EndOwnerAccessRequestObject struct {
-	UserId UserId `json:"userId"`
-	KeyId  KeyId  `json:"keyId"`
-}
-
-type EndOwnerAccessResponseObject interface {
-	VisitEndOwnerAccessResponse(w http.ResponseWriter) error
-}
-
-type EndOwnerAccess204Response struct {
-}
-
-func (response EndOwnerAccess204Response) VisitEndOwnerAccessResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type EndOwnerAccess429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response EndOwnerAccess429ApplicationProblemPlusJSONResponse) VisitEndOwnerAccessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type EndOwnerAccessdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response EndOwnerAccessdefaultApplicationProblemPlusJSONResponse) VisitEndOwnerAccessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteServiceAccountWebhookRequestObject struct {
-	UserId UserId `json:"userId"`
-}
-
-type DeleteServiceAccountWebhookResponseObject interface {
-	VisitDeleteServiceAccountWebhookResponse(w http.ResponseWriter) error
-}
-
-type DeleteServiceAccountWebhook204Response struct {
-}
-
-func (response DeleteServiceAccountWebhook204Response) VisitDeleteServiceAccountWebhookResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteServiceAccountWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteServiceAccountWebhook429ApplicationProblemPlusJSONResponse) VisitDeleteServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse) VisitDeleteServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetServiceAccountWebhookRequestObject struct {
-	UserId UserId `json:"userId"`
-}
-
-type GetServiceAccountWebhookResponseObject interface {
-	VisitGetServiceAccountWebhookResponse(w http.ResponseWriter) error
-}
-
-type GetServiceAccountWebhook200JSONResponse AccountWebhook
-
-func (response GetServiceAccountWebhook200JSONResponse) VisitGetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetServiceAccountWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response GetServiceAccountWebhook429ApplicationProblemPlusJSONResponse) VisitGetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse) VisitGetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetServiceAccountWebhookRequestObject struct {
-	UserId UserId `json:"userId"`
-	Body   *SetServiceAccountWebhookJSONRequestBody
-}
-
-type SetServiceAccountWebhookResponseObject interface {
-	VisitSetServiceAccountWebhookResponse(w http.ResponseWriter) error
-}
-
-type SetServiceAccountWebhook200JSONResponse AccountWebhook
-
-func (response SetServiceAccountWebhook200JSONResponse) VisitSetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetServiceAccountWebhook201JSONResponse IssuedAccountWebhook
-
-func (response SetServiceAccountWebhook201JSONResponse) VisitSetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetServiceAccountWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response SetServiceAccountWebhook429ApplicationProblemPlusJSONResponse) VisitSetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response SetServiceAccountWebhookdefaultApplicationProblemPlusJSONResponse) VisitSetServiceAccountWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountWebhookDeliveriesRequestObject struct {
-	UserId UserId `json:"userId"`
-	Params ListServiceAccountWebhookDeliveriesParams
-}
-
-type ListServiceAccountWebhookDeliveriesResponseObject interface {
-	VisitListServiceAccountWebhookDeliveriesResponse(w http.ResponseWriter) error
-}
-
-type ListServiceAccountWebhookDeliveries200JSONResponse DeliveryList
-
-func (response ListServiceAccountWebhookDeliveries200JSONResponse) VisitListServiceAccountWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountWebhookDeliveries429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListServiceAccountWebhookDeliveries429ApplicationProblemPlusJSONResponse) VisitListServiceAccountWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListServiceAccountWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListServiceAccountWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListServiceAccountWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateServiceAccountWebhookSecretRequestObject struct {
-	UserId UserId `json:"userId"`
-}
-
-type RotateServiceAccountWebhookSecretResponseObject interface {
-	VisitRotateServiceAccountWebhookSecretResponse(w http.ResponseWriter) error
-}
-
-type RotateServiceAccountWebhookSecret200JSONResponse IssuedAccountWebhook
-
-func (response RotateServiceAccountWebhookSecret200JSONResponse) VisitRotateServiceAccountWebhookSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateServiceAccountWebhookSecret429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response RotateServiceAccountWebhookSecret429ApplicationProblemPlusJSONResponse) VisitRotateServiceAccountWebhookSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateServiceAccountWebhookSecretdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RotateServiceAccountWebhookSecretdefaultApplicationProblemPlusJSONResponse) VisitRotateServiceAccountWebhookSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetSignOnOptionsRequestObject struct {
 }
 
@@ -67968,6 +67544,12 @@ type StrictServerInterface interface {
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
+	// DeleteAgentNote Remove one of the caller's notes.
+	// (DELETE /agent-notes/{noteId})
+	DeleteAgentNote(ctx context.Context, request DeleteAgentNoteRequestObject) (DeleteAgentNoteResponseObject, error)
+	// UpdateAgentNote Change the text of one of the caller's notes.
+	// (PATCH /agent-notes/{noteId})
+	UpdateAgentNote(ctx context.Context, request UpdateAgentNoteRequestObject) (UpdateAgentNoteResponseObject, error)
 	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 	// (GET /agent-settings)
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
@@ -67977,27 +67559,102 @@ type StrictServerInterface interface {
 	// ListAgents List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
 	// (GET /agents)
 	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
-	// GetAgent Get one agent the caller sees, as listAgents shows it.
+	// CreateAgent Create an agent, hosted in Aiyori or external, outside.
+	// (POST /agents)
+	CreateAgent(ctx context.Context, request CreateAgentRequestObject) (CreateAgentResponseObject, error)
+	// GetAgent Get one agent the caller sees, as listAgents shows it, with a hosted agent's settings.
 	// (GET /agents/{agentId})
 	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
-	// OptOutOfAgentEnvelope Withdraw a service account's opt-in to the invocation envelope.
+	// UpdateAgent Rename an agent, or change a hosted agent's settings.
+	// (PATCH /agents/{agentId})
+	UpdateAgent(ctx context.Context, request UpdateAgentRequestObject) (UpdateAgentResponseObject, error)
+	// ListAgentApiKeys List the live API keys of an agent that runs outside.
+	// (GET /agents/{agentId}/api-keys)
+	ListAgentApiKeys(ctx context.Context, request ListAgentApiKeysRequestObject) (ListAgentApiKeysResponseObject, error)
+	// CreateAgentApiKey Create an API key for an agent that runs outside.
+	// (POST /agents/{agentId}/api-keys)
+	CreateAgentApiKey(ctx context.Context, request CreateAgentApiKeyRequestObject) (CreateAgentApiKeyResponseObject, error)
+	// RevokeAgentApiKey Revoke one of the API keys of an agent that runs outside.
+	// (DELETE /agents/{agentId}/api-keys/{keyId})
+	RevokeAgentApiKey(ctx context.Context, request RevokeAgentApiKeyRequestObject) (RevokeAgentApiKeyResponseObject, error)
+	// EndAgentOwnerAccess End every delegation of a grant, so the tool reads only with its own access again.
+	// (DELETE /agents/{agentId}/api-keys/{keyId}/owner-access)
+	EndAgentOwnerAccess(ctx context.Context, request EndAgentOwnerAccessRequestObject) (EndAgentOwnerAccessResponseObject, error)
+	// GetAgentCapabilities What an agent can do when the caller asks it.
+	// (GET /agents/{agentId}/capabilities)
+	GetAgentCapabilities(ctx context.Context, request GetAgentCapabilitiesRequestObject) (GetAgentCapabilitiesResponseObject, error)
+	// DisableAgent Disable an agent.
+	// (POST /agents/{agentId}/disable)
+	DisableAgent(ctx context.Context, request DisableAgentRequestObject) (DisableAgentResponseObject, error)
+	// EnableAgent Enable a disabled agent again.
+	// (POST /agents/{agentId}/enable)
+	EnableAgent(ctx context.Context, request EnableAgentRequestObject) (EnableAgentResponseObject, error)
+	// OptOutOfAgentEnvelope Withdraw an external agent's opt-in to the invocation envelope.
 	// (DELETE /agents/{agentId}/envelope)
 	OptOutOfAgentEnvelope(ctx context.Context, request OptOutOfAgentEnvelopeRequestObject) (OptOutOfAgentEnvelopeResponseObject, error)
-	// GetAgentEnvelope The owner's opt-in of a service account to the invocation envelope.
+	// GetAgentEnvelope The owner's opt-in of an external agent to the invocation envelope.
 	// (GET /agents/{agentId}/envelope)
 	GetAgentEnvelope(ctx context.Context, request GetAgentEnvelopeRequestObject) (GetAgentEnvelopeResponseObject, error)
-	// OptInToAgentEnvelope Opt a service account in to the invocation envelope (accountInvoked).
+	// OptInToAgentEnvelope Opt an external agent in to the invocation envelope (accountInvoked).
 	// (PUT /agents/{agentId}/envelope)
 	OptInToAgentEnvelope(ctx context.Context, request OptInToAgentEnvelopeRequestObject) (OptInToAgentEnvelopeResponseObject, error)
+	// ListAgentEvaluationSets List an assistant's saved example questions, by name.
+	// (GET /agents/{agentId}/evaluation-sets)
+	ListAgentEvaluationSets(ctx context.Context, request ListAgentEvaluationSetsRequestObject) (ListAgentEvaluationSetsResponseObject, error)
+	// CreateAgentEvaluationSet Save example questions to compare an assistant's versions on.
+	// (POST /agents/{agentId}/evaluation-sets)
+	CreateAgentEvaluationSet(ctx context.Context, request CreateAgentEvaluationSetRequestObject) (CreateAgentEvaluationSetResponseObject, error)
+	// DeleteAgentEvaluationSet Delete a set.
+	// (DELETE /agents/{agentId}/evaluation-sets/{setId})
+	DeleteAgentEvaluationSet(ctx context.Context, request DeleteAgentEvaluationSetRequestObject) (DeleteAgentEvaluationSetResponseObject, error)
+	// UpdateAgentEvaluationSet Replace a set's name and questions.
+	// (PUT /agents/{agentId}/evaluation-sets/{setId})
+	UpdateAgentEvaluationSet(ctx context.Context, request UpdateAgentEvaluationSetRequestObject) (UpdateAgentEvaluationSetResponseObject, error)
+	// ListAgentEvaluations List an assistant's evaluations, newest first, without their answers.
+	// (GET /agents/{agentId}/evaluations)
+	ListAgentEvaluations(ctx context.Context, request ListAgentEvaluationsRequestObject) (ListAgentEvaluationsResponseObject, error)
+	// StartAgentEvaluation Compare two versions of an assistant on a set's questions.
+	// (POST /agents/{agentId}/evaluations)
+	StartAgentEvaluation(ctx context.Context, request StartAgentEvaluationRequestObject) (StartAgentEvaluationResponseObject, error)
+	// DeleteAgentEvaluation Delete a finished evaluation.
+	// (DELETE /agents/{agentId}/evaluations/{evaluationId})
+	DeleteAgentEvaluation(ctx context.Context, request DeleteAgentEvaluationRequestObject) (DeleteAgentEvaluationResponseObject, error)
+	// GetAgentEvaluation Get one evaluation with the answers so far and what each side cost.
+	// (GET /agents/{agentId}/evaluations/{evaluationId})
+	GetAgentEvaluation(ctx context.Context, request GetAgentEvaluationRequestObject) (GetAgentEvaluationResponseObject, error)
 	// ListMyAgentInvocations List the invocations of an agent the caller owns, newest first.
 	// (GET /agents/{agentId}/invocations)
 	ListMyAgentInvocations(ctx context.Context, request ListMyAgentInvocationsRequestObject) (ListMyAgentInvocationsResponseObject, error)
+	// ListAgentNotes List the caller's notes for one of their own hosted agents, oldest first.
+	// (GET /agents/{agentId}/notes)
+	ListAgentNotes(ctx context.Context, request ListAgentNotesRequestObject) (ListAgentNotesResponseObject, error)
+	// CreateAgentNote Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
+	// (POST /agents/{agentId}/notes)
+	CreateAgentNote(ctx context.Context, request CreateAgentNoteRequestObject) (CreateAgentNoteResponseObject, error)
 	// GetAgentNotice Where an outside agent sends what it reads, and whether the caller must be told before asking it.
 	// (GET /agents/{agentId}/notice)
 	GetAgentNotice(ctx context.Context, request GetAgentNoticeRequestObject) (GetAgentNoticeResponseObject, error)
 	// AcknowledgeAgentNotice Record that the caller was told the host an outside agent sends to.
 	// (PUT /agents/{agentId}/notice)
 	AcknowledgeAgentNotice(ctx context.Context, request AcknowledgeAgentNoticeRequestObject) (AcknowledgeAgentNoticeResponseObject, error)
+	// ListAgentVersions List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
+	// (GET /agents/{agentId}/versions)
+	ListAgentVersions(ctx context.Context, request ListAgentVersionsRequestObject) (ListAgentVersionsResponseObject, error)
+	// DeleteAgentWebhook Delete an external agent's webhook.
+	// (DELETE /agents/{agentId}/webhook)
+	DeleteAgentWebhook(ctx context.Context, request DeleteAgentWebhookRequestObject) (DeleteAgentWebhookResponseObject, error)
+	// GetAgentWebhook Get an external agent's webhook.
+	// (GET /agents/{agentId}/webhook)
+	GetAgentWebhook(ctx context.Context, request GetAgentWebhookRequestObject) (GetAgentWebhookResponseObject, error)
+	// SetAgentWebhook Create an external agent's webhook, or change its URL.
+	// (PUT /agents/{agentId}/webhook)
+	SetAgentWebhook(ctx context.Context, request SetAgentWebhookRequestObject) (SetAgentWebhookResponseObject, error)
+	// ListAgentWebhookDeliveries List an external agent's webhook's deliveries, newest first.
+	// (GET /agents/{agentId}/webhook/deliveries)
+	ListAgentWebhookDeliveries(ctx context.Context, request ListAgentWebhookDeliveriesRequestObject) (ListAgentWebhookDeliveriesResponseObject, error)
+	// RotateAgentWebhookSecret Replace an external agent's webhook's signing secret.
+	// (POST /agents/{agentId}/webhook/secret)
+	RotateAgentWebhookSecret(ctx context.Context, request RotateAgentWebhookSecretRequestObject) (RotateAgentWebhookSecretResponseObject, error)
 	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(ctx context.Context, request GetAiBillingRequestObject) (GetAiBillingResponseObject, error)
@@ -68112,12 +67769,6 @@ type StrictServerInterface interface {
 	// ListAssistantModels List the chat models an assistant can use, or the embedding models of the workspace search.
 	// (GET /assistant-models)
 	ListAssistantModels(ctx context.Context, request ListAssistantModelsRequestObject) (ListAssistantModelsResponseObject, error)
-	// DeleteAssistantNote Remove one of the caller's notes.
-	// (DELETE /assistant-notes/{noteId})
-	DeleteAssistantNote(ctx context.Context, request DeleteAssistantNoteRequestObject) (DeleteAssistantNoteResponseObject, error)
-	// UpdateAssistantNote Change the text of one of the caller's notes.
-	// (PATCH /assistant-notes/{noteId})
-	UpdateAssistantNote(ctx context.Context, request UpdateAssistantNoteRequestObject) (UpdateAssistantNoteResponseObject, error)
 	// ListAssistantTasks List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 	// (GET /assistant-tasks)
 	ListAssistantTasks(ctx context.Context, request ListAssistantTasksRequestObject) (ListAssistantTasksResponseObject, error)
@@ -68145,60 +67796,6 @@ type StrictServerInterface interface {
 	// SetAssistantTrustPolicy Replace the organization's caps on always-allow rules.
 	// (PUT /assistant-trust-policy)
 	SetAssistantTrustPolicy(ctx context.Context, request SetAssistantTrustPolicyRequestObject) (SetAssistantTrustPolicyResponseObject, error)
-	// ListAssistants List the assistants the caller sees.
-	// (GET /assistants)
-	ListAssistants(ctx context.Context, request ListAssistantsRequestObject) (ListAssistantsResponseObject, error)
-	// CreateAssistant Create an assistant, an account of kind assistant.
-	// (POST /assistants)
-	CreateAssistant(ctx context.Context, request CreateAssistantRequestObject) (CreateAssistantResponseObject, error)
-	// GetAssistant Get one assistant.
-	// (GET /assistants/{assistantId})
-	GetAssistant(ctx context.Context, request GetAssistantRequestObject) (GetAssistantResponseObject, error)
-	// UpdateAssistant Change an assistant's name, initials, model, instructions, switches or the connectors it may use.
-	// (PATCH /assistants/{assistantId})
-	UpdateAssistant(ctx context.Context, request UpdateAssistantRequestObject) (UpdateAssistantResponseObject, error)
-	// GetAssistantCapabilities What an assistant can do when the caller asks it.
-	// (GET /assistants/{assistantId}/capabilities)
-	GetAssistantCapabilities(ctx context.Context, request GetAssistantCapabilitiesRequestObject) (GetAssistantCapabilitiesResponseObject, error)
-	// DisableAssistant Disable an assistant.
-	// (POST /assistants/{assistantId}/disable)
-	DisableAssistant(ctx context.Context, request DisableAssistantRequestObject) (DisableAssistantResponseObject, error)
-	// EnableAssistant Enable a disabled assistant again.
-	// (POST /assistants/{assistantId}/enable)
-	EnableAssistant(ctx context.Context, request EnableAssistantRequestObject) (EnableAssistantResponseObject, error)
-	// ListEvaluationSets List an assistant's saved example questions, by name.
-	// (GET /assistants/{assistantId}/evaluation-sets)
-	ListEvaluationSets(ctx context.Context, request ListEvaluationSetsRequestObject) (ListEvaluationSetsResponseObject, error)
-	// CreateEvaluationSet Save example questions to compare an assistant's versions on.
-	// (POST /assistants/{assistantId}/evaluation-sets)
-	CreateEvaluationSet(ctx context.Context, request CreateEvaluationSetRequestObject) (CreateEvaluationSetResponseObject, error)
-	// DeleteEvaluationSet Delete a set.
-	// (DELETE /assistants/{assistantId}/evaluation-sets/{setId})
-	DeleteEvaluationSet(ctx context.Context, request DeleteEvaluationSetRequestObject) (DeleteEvaluationSetResponseObject, error)
-	// UpdateEvaluationSet Replace a set's name and questions.
-	// (PUT /assistants/{assistantId}/evaluation-sets/{setId})
-	UpdateEvaluationSet(ctx context.Context, request UpdateEvaluationSetRequestObject) (UpdateEvaluationSetResponseObject, error)
-	// ListEvaluations List an assistant's evaluations, newest first, without their answers.
-	// (GET /assistants/{assistantId}/evaluations)
-	ListEvaluations(ctx context.Context, request ListEvaluationsRequestObject) (ListEvaluationsResponseObject, error)
-	// StartEvaluation Compare two versions of an assistant on a set's questions.
-	// (POST /assistants/{assistantId}/evaluations)
-	StartEvaluation(ctx context.Context, request StartEvaluationRequestObject) (StartEvaluationResponseObject, error)
-	// DeleteEvaluation Delete a finished evaluation.
-	// (DELETE /assistants/{assistantId}/evaluations/{evaluationId})
-	DeleteEvaluation(ctx context.Context, request DeleteEvaluationRequestObject) (DeleteEvaluationResponseObject, error)
-	// GetEvaluation Get one evaluation with the answers so far and what each side cost.
-	// (GET /assistants/{assistantId}/evaluations/{evaluationId})
-	GetEvaluation(ctx context.Context, request GetEvaluationRequestObject) (GetEvaluationResponseObject, error)
-	// ListAssistantNotes List the caller's notes for one of their own assistants, oldest first.
-	// (GET /assistants/{assistantId}/notes)
-	ListAssistantNotes(ctx context.Context, request ListAssistantNotesRequestObject) (ListAssistantNotesResponseObject, error)
-	// CreateAssistantNote Add a note for one of the caller's own assistants.
-	// (POST /assistants/{assistantId}/notes)
-	CreateAssistantNote(ctx context.Context, request CreateAssistantNoteRequestObject) (CreateAssistantNoteResponseObject, error)
-	// ListAssistantVersions List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
-	// (GET /assistants/{assistantId}/versions)
-	ListAssistantVersions(ctx context.Context, request ListAssistantVersionsRequestObject) (ListAssistantVersionsResponseObject, error)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.
 	// (DELETE /attachments/{attachmentId})
 	DeleteAttachment(ctx context.Context, request DeleteAttachmentRequestObject) (DeleteAttachmentResponseObject, error)
@@ -68859,12 +68456,6 @@ type StrictServerInterface interface {
 	// SendTestPush Send one test push to each of the caller's subscribed browsers now and report how each went.
 	// (POST /me/push/test)
 	SendTestPush(ctx context.Context, request SendTestPushRequestObject) (SendTestPushResponseObject, error)
-	// ListMyServiceAccounts List the caller's own service accounts.
-	// (GET /me/service-accounts)
-	ListMyServiceAccounts(ctx context.Context, request ListMyServiceAccountsRequestObject) (ListMyServiceAccountsResponseObject, error)
-	// DisableMyServiceAccount Disable one of the caller's own service accounts.
-	// (POST /me/service-accounts/{userId}/disable)
-	DisableMyServiceAccount(ctx context.Context, request DisableMyServiceAccountRequestObject) (DisableMyServiceAccountResponseObject, error)
 	// RevokeAllMySessions Sign out everywhere, this device included.
 	// (DELETE /me/sessions)
 	RevokeAllMySessions(ctx context.Context, request RevokeAllMySessionsRequestObject) (RevokeAllMySessionsResponseObject, error)
@@ -69186,36 +68777,6 @@ type StrictServerInterface interface {
 	// SearchWorkspace Find the messages that answer a question, by meaning and by words.
 	// (GET /search/workspace)
 	SearchWorkspace(ctx context.Context, request SearchWorkspaceRequestObject) (SearchWorkspaceResponseObject, error)
-	// CreateServiceAccount Create an account for a script, an integration or an AI tool that acts only through API keys.
-	// (POST /service-accounts)
-	CreateServiceAccount(ctx context.Context, request CreateServiceAccountRequestObject) (CreateServiceAccountResponseObject, error)
-	// ListServiceAccountApiKeys List a service account's live API keys.
-	// (GET /service-accounts/{userId}/api-keys)
-	ListServiceAccountApiKeys(ctx context.Context, request ListServiceAccountApiKeysRequestObject) (ListServiceAccountApiKeysResponseObject, error)
-	// CreateServiceAccountApiKey Create an API key for a service account.
-	// (POST /service-accounts/{userId}/api-keys)
-	CreateServiceAccountApiKey(ctx context.Context, request CreateServiceAccountApiKeyRequestObject) (CreateServiceAccountApiKeyResponseObject, error)
-	// RevokeServiceAccountApiKey Revoke one of a service account's API keys.
-	// (DELETE /service-accounts/{userId}/api-keys/{keyId})
-	RevokeServiceAccountApiKey(ctx context.Context, request RevokeServiceAccountApiKeyRequestObject) (RevokeServiceAccountApiKeyResponseObject, error)
-	// EndOwnerAccess End every delegation of a grant, so the tool reads only with its own access again.
-	// (DELETE /service-accounts/{userId}/api-keys/{keyId}/owner-access)
-	EndOwnerAccess(ctx context.Context, request EndOwnerAccessRequestObject) (EndOwnerAccessResponseObject, error)
-	// DeleteServiceAccountWebhook Delete a service account's webhook.
-	// (DELETE /service-accounts/{userId}/webhook)
-	DeleteServiceAccountWebhook(ctx context.Context, request DeleteServiceAccountWebhookRequestObject) (DeleteServiceAccountWebhookResponseObject, error)
-	// GetServiceAccountWebhook Get a service account's webhook.
-	// (GET /service-accounts/{userId}/webhook)
-	GetServiceAccountWebhook(ctx context.Context, request GetServiceAccountWebhookRequestObject) (GetServiceAccountWebhookResponseObject, error)
-	// SetServiceAccountWebhook Create a service account's webhook, or change its URL.
-	// (PUT /service-accounts/{userId}/webhook)
-	SetServiceAccountWebhook(ctx context.Context, request SetServiceAccountWebhookRequestObject) (SetServiceAccountWebhookResponseObject, error)
-	// ListServiceAccountWebhookDeliveries List a service account's webhook's deliveries, newest first.
-	// (GET /service-accounts/{userId}/webhook/deliveries)
-	ListServiceAccountWebhookDeliveries(ctx context.Context, request ListServiceAccountWebhookDeliveriesRequestObject) (ListServiceAccountWebhookDeliveriesResponseObject, error)
-	// RotateServiceAccountWebhookSecret Replace a service account's webhook's signing secret.
-	// (POST /service-accounts/{userId}/webhook/secret)
-	RotateServiceAccountWebhookSecret(ctx context.Context, request RotateServiceAccountWebhookSecretRequestObject) (RotateServiceAccountWebhookSecretResponseObject, error)
 	// GetSignOnOptions Get the sign-on providers the sign-in page offers, and whether the instance is a demo.
 	// (GET /sign-on)
 	GetSignOnOptions(ctx context.Context, request GetSignOnOptionsRequestObject) (GetSignOnOptionsResponseObject, error)
@@ -69535,6 +69096,65 @@ func (sh *strictHandler) ListAgentInvocations(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// DeleteAgentNote operation middleware
+func (sh *strictHandler) DeleteAgentNote(w http.ResponseWriter, r *http.Request, noteId NoteId) {
+	var request DeleteAgentNoteRequestObject
+
+	request.NoteId = noteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAgentNote(ctx, request.(DeleteAgentNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentNoteResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAgentNote operation middleware
+func (sh *strictHandler) UpdateAgentNote(w http.ResponseWriter, r *http.Request, noteId NoteId) {
+	var request UpdateAgentNoteRequestObject
+
+	request.NoteId = noteId
+
+	var body UpdateAgentNoteJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAgentNote(ctx, request.(UpdateAgentNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAgentNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAgentNoteResponseObject); ok {
+		if err := validResponse.VisitUpdateAgentNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAgentSettings operation middleware
 func (sh *strictHandler) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
 	var request GetAgentSettingsRequestObject
@@ -69616,6 +69236,39 @@ func (sh *strictHandler) ListAgents(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
+// CreateAgent operation middleware
+func (sh *strictHandler) CreateAgent(w http.ResponseWriter, r *http.Request, params CreateAgentParams) {
+	var request CreateAgentRequestObject
+
+	request.Params = params
+
+	var body CreateAgentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAgent(ctx, request.(CreateAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentResponseObject); ok {
+		if err := validResponse.VisitCreateAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAgent operation middleware
 func (sh *strictHandler) GetAgent(w http.ResponseWriter, r *http.Request, agentId AgentId) {
 	var request GetAgentRequestObject
@@ -69635,6 +69288,231 @@ func (sh *strictHandler) GetAgent(w http.ResponseWriter, r *http.Request, agentI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAgentResponseObject); ok {
 		if err := validResponse.VisitGetAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAgent operation middleware
+func (sh *strictHandler) UpdateAgent(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request UpdateAgentRequestObject
+
+	request.AgentId = agentId
+
+	var body UpdateAgentJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAgent(ctx, request.(UpdateAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAgentResponseObject); ok {
+		if err := validResponse.VisitUpdateAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentApiKeys operation middleware
+func (sh *strictHandler) ListAgentApiKeys(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request ListAgentApiKeysRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentApiKeys(ctx, request.(ListAgentApiKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentApiKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentApiKeysResponseObject); ok {
+		if err := validResponse.VisitListAgentApiKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAgentApiKey operation middleware
+func (sh *strictHandler) CreateAgentApiKey(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request CreateAgentApiKeyRequestObject
+
+	request.AgentId = agentId
+
+	var body CreateAgentApiKeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAgentApiKey(ctx, request.(CreateAgentApiKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgentApiKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentApiKeyResponseObject); ok {
+		if err := validResponse.VisitCreateAgentApiKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAgentApiKey operation middleware
+func (sh *strictHandler) RevokeAgentApiKey(w http.ResponseWriter, r *http.Request, agentId AgentId, keyId KeyId) {
+	var request RevokeAgentApiKeyRequestObject
+
+	request.AgentId = agentId
+	request.KeyId = keyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeAgentApiKey(ctx, request.(RevokeAgentApiKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAgentApiKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAgentApiKeyResponseObject); ok {
+		if err := validResponse.VisitRevokeAgentApiKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndAgentOwnerAccess operation middleware
+func (sh *strictHandler) EndAgentOwnerAccess(w http.ResponseWriter, r *http.Request, agentId AgentId, keyId KeyId) {
+	var request EndAgentOwnerAccessRequestObject
+
+	request.AgentId = agentId
+	request.KeyId = keyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EndAgentOwnerAccess(ctx, request.(EndAgentOwnerAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndAgentOwnerAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndAgentOwnerAccessResponseObject); ok {
+		if err := validResponse.VisitEndAgentOwnerAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgentCapabilities operation middleware
+func (sh *strictHandler) GetAgentCapabilities(w http.ResponseWriter, r *http.Request, agentId AgentId, params GetAgentCapabilitiesParams) {
+	var request GetAgentCapabilitiesRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentCapabilities(ctx, request.(GetAgentCapabilitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentCapabilities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentCapabilitiesResponseObject); ok {
+		if err := validResponse.VisitGetAgentCapabilitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableAgent operation middleware
+func (sh *strictHandler) DisableAgent(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request DisableAgentRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisableAgent(ctx, request.(DisableAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableAgentResponseObject); ok {
+		if err := validResponse.VisitDisableAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableAgent operation middleware
+func (sh *strictHandler) EnableAgent(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request EnableAgentRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EnableAgent(ctx, request.(EnableAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableAgentResponseObject); ok {
+		if err := validResponse.VisitEnableAgentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -69727,6 +69605,240 @@ func (sh *strictHandler) OptInToAgentEnvelope(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ListAgentEvaluationSets operation middleware
+func (sh *strictHandler) ListAgentEvaluationSets(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request ListAgentEvaluationSetsRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentEvaluationSets(ctx, request.(ListAgentEvaluationSetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentEvaluationSets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentEvaluationSetsResponseObject); ok {
+		if err := validResponse.VisitListAgentEvaluationSetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAgentEvaluationSet operation middleware
+func (sh *strictHandler) CreateAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request CreateAgentEvaluationSetRequestObject
+
+	request.AgentId = agentId
+
+	var body CreateAgentEvaluationSetJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAgentEvaluationSet(ctx, request.(CreateAgentEvaluationSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgentEvaluationSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentEvaluationSetResponseObject); ok {
+		if err := validResponse.VisitCreateAgentEvaluationSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAgentEvaluationSet operation middleware
+func (sh *strictHandler) DeleteAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId, setId EvaluationSetId) {
+	var request DeleteAgentEvaluationSetRequestObject
+
+	request.AgentId = agentId
+	request.SetId = setId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAgentEvaluationSet(ctx, request.(DeleteAgentEvaluationSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentEvaluationSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentEvaluationSetResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentEvaluationSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAgentEvaluationSet operation middleware
+func (sh *strictHandler) UpdateAgentEvaluationSet(w http.ResponseWriter, r *http.Request, agentId AgentId, setId EvaluationSetId) {
+	var request UpdateAgentEvaluationSetRequestObject
+
+	request.AgentId = agentId
+	request.SetId = setId
+
+	var body UpdateAgentEvaluationSetJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAgentEvaluationSet(ctx, request.(UpdateAgentEvaluationSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAgentEvaluationSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAgentEvaluationSetResponseObject); ok {
+		if err := validResponse.VisitUpdateAgentEvaluationSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentEvaluations operation middleware
+func (sh *strictHandler) ListAgentEvaluations(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentEvaluationsParams) {
+	var request ListAgentEvaluationsRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentEvaluations(ctx, request.(ListAgentEvaluationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentEvaluations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentEvaluationsResponseObject); ok {
+		if err := validResponse.VisitListAgentEvaluationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartAgentEvaluation operation middleware
+func (sh *strictHandler) StartAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request StartAgentEvaluationRequestObject
+
+	request.AgentId = agentId
+
+	var body StartAgentEvaluationJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartAgentEvaluation(ctx, request.(StartAgentEvaluationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartAgentEvaluation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartAgentEvaluationResponseObject); ok {
+		if err := validResponse.VisitStartAgentEvaluationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAgentEvaluation operation middleware
+func (sh *strictHandler) DeleteAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId, evaluationId EvaluationId) {
+	var request DeleteAgentEvaluationRequestObject
+
+	request.AgentId = agentId
+	request.EvaluationId = evaluationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAgentEvaluation(ctx, request.(DeleteAgentEvaluationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentEvaluation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentEvaluationResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentEvaluationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgentEvaluation operation middleware
+func (sh *strictHandler) GetAgentEvaluation(w http.ResponseWriter, r *http.Request, agentId AgentId, evaluationId EvaluationId) {
+	var request GetAgentEvaluationRequestObject
+
+	request.AgentId = agentId
+	request.EvaluationId = evaluationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentEvaluation(ctx, request.(GetAgentEvaluationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentEvaluation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentEvaluationResponseObject); ok {
+		if err := validResponse.VisitGetAgentEvaluationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMyAgentInvocations operation middleware
 func (sh *strictHandler) ListMyAgentInvocations(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListMyAgentInvocationsParams) {
 	var request ListMyAgentInvocationsRequestObject
@@ -69747,6 +69859,65 @@ func (sh *strictHandler) ListMyAgentInvocations(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMyAgentInvocationsResponseObject); ok {
 		if err := validResponse.VisitListMyAgentInvocationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentNotes operation middleware
+func (sh *strictHandler) ListAgentNotes(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request ListAgentNotesRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentNotes(ctx, request.(ListAgentNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentNotesResponseObject); ok {
+		if err := validResponse.VisitListAgentNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAgentNote operation middleware
+func (sh *strictHandler) CreateAgentNote(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request CreateAgentNoteRequestObject
+
+	request.AgentId = agentId
+
+	var body CreateAgentNoteJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAgentNote(ctx, request.(CreateAgentNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgentNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentNoteResponseObject); ok {
+		if err := validResponse.VisitCreateAgentNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -69806,6 +69977,171 @@ func (sh *strictHandler) AcknowledgeAgentNotice(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcknowledgeAgentNoticeResponseObject); ok {
 		if err := validResponse.VisitAcknowledgeAgentNoticeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentVersions operation middleware
+func (sh *strictHandler) ListAgentVersions(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentVersionsParams) {
+	var request ListAgentVersionsRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentVersions(ctx, request.(ListAgentVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentVersionsResponseObject); ok {
+		if err := validResponse.VisitListAgentVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAgentWebhook operation middleware
+func (sh *strictHandler) DeleteAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request DeleteAgentWebhookRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAgentWebhook(ctx, request.(DeleteAgentWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentWebhookResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgentWebhook operation middleware
+func (sh *strictHandler) GetAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request GetAgentWebhookRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentWebhook(ctx, request.(GetAgentWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentWebhookResponseObject); ok {
+		if err := validResponse.VisitGetAgentWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAgentWebhook operation middleware
+func (sh *strictHandler) SetAgentWebhook(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request SetAgentWebhookRequestObject
+
+	request.AgentId = agentId
+
+	var body SetAgentWebhookJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetAgentWebhook(ctx, request.(SetAgentWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAgentWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAgentWebhookResponseObject); ok {
+		if err := validResponse.VisitSetAgentWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentWebhookDeliveries operation middleware
+func (sh *strictHandler) ListAgentWebhookDeliveries(w http.ResponseWriter, r *http.Request, agentId AgentId, params ListAgentWebhookDeliveriesParams) {
+	var request ListAgentWebhookDeliveriesRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentWebhookDeliveries(ctx, request.(ListAgentWebhookDeliveriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentWebhookDeliveries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentWebhookDeliveriesResponseObject); ok {
+		if err := validResponse.VisitListAgentWebhookDeliveriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateAgentWebhookSecret operation middleware
+func (sh *strictHandler) RotateAgentWebhookSecret(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request RotateAgentWebhookSecretRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RotateAgentWebhookSecret(ctx, request.(RotateAgentWebhookSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateAgentWebhookSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateAgentWebhookSecretResponseObject); ok {
+		if err := validResponse.VisitRotateAgentWebhookSecretResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -70877,65 +71213,6 @@ func (sh *strictHandler) ListAssistantModels(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// DeleteAssistantNote operation middleware
-func (sh *strictHandler) DeleteAssistantNote(w http.ResponseWriter, r *http.Request, noteId NoteId) {
-	var request DeleteAssistantNoteRequestObject
-
-	request.NoteId = noteId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteAssistantNote(ctx, request.(DeleteAssistantNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteAssistantNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteAssistantNoteResponseObject); ok {
-		if err := validResponse.VisitDeleteAssistantNoteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateAssistantNote operation middleware
-func (sh *strictHandler) UpdateAssistantNote(w http.ResponseWriter, r *http.Request, noteId NoteId) {
-	var request UpdateAssistantNoteRequestObject
-
-	request.NoteId = noteId
-
-	var body UpdateAssistantNoteJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateAssistantNote(ctx, request.(UpdateAssistantNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateAssistantNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateAssistantNoteResponseObject); ok {
-		if err := validResponse.VisitUpdateAssistantNoteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListAssistantTasks operation middleware
 func (sh *strictHandler) ListAssistantTasks(w http.ResponseWriter, r *http.Request, params ListAssistantTasksParams) {
 	var request ListAssistantTasksRequestObject
@@ -71179,521 +71456,6 @@ func (sh *strictHandler) SetAssistantTrustPolicy(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAssistantTrustPolicyResponseObject); ok {
 		if err := validResponse.VisitSetAssistantTrustPolicyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListAssistants operation middleware
-func (sh *strictHandler) ListAssistants(w http.ResponseWriter, r *http.Request) {
-	var request ListAssistantsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAssistants(ctx, request.(ListAssistantsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAssistants")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAssistantsResponseObject); ok {
-		if err := validResponse.VisitListAssistantsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAssistant operation middleware
-func (sh *strictHandler) CreateAssistant(w http.ResponseWriter, r *http.Request, params CreateAssistantParams) {
-	var request CreateAssistantRequestObject
-
-	request.Params = params
-
-	var body CreateAssistantJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAssistant(ctx, request.(CreateAssistantRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAssistant")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAssistantResponseObject); ok {
-		if err := validResponse.VisitCreateAssistantResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetAssistant operation middleware
-func (sh *strictHandler) GetAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request GetAssistantRequestObject
-
-	request.AssistantId = assistantId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetAssistant(ctx, request.(GetAssistantRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetAssistant")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetAssistantResponseObject); ok {
-		if err := validResponse.VisitGetAssistantResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateAssistant operation middleware
-func (sh *strictHandler) UpdateAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request UpdateAssistantRequestObject
-
-	request.AssistantId = assistantId
-
-	var body UpdateAssistantJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateAssistant(ctx, request.(UpdateAssistantRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateAssistant")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateAssistantResponseObject); ok {
-		if err := validResponse.VisitUpdateAssistantResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetAssistantCapabilities operation middleware
-func (sh *strictHandler) GetAssistantCapabilities(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params GetAssistantCapabilitiesParams) {
-	var request GetAssistantCapabilitiesRequestObject
-
-	request.AssistantId = assistantId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetAssistantCapabilities(ctx, request.(GetAssistantCapabilitiesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetAssistantCapabilities")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetAssistantCapabilitiesResponseObject); ok {
-		if err := validResponse.VisitGetAssistantCapabilitiesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DisableAssistant operation middleware
-func (sh *strictHandler) DisableAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request DisableAssistantRequestObject
-
-	request.AssistantId = assistantId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DisableAssistant(ctx, request.(DisableAssistantRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DisableAssistant")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DisableAssistantResponseObject); ok {
-		if err := validResponse.VisitDisableAssistantResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// EnableAssistant operation middleware
-func (sh *strictHandler) EnableAssistant(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request EnableAssistantRequestObject
-
-	request.AssistantId = assistantId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.EnableAssistant(ctx, request.(EnableAssistantRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "EnableAssistant")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(EnableAssistantResponseObject); ok {
-		if err := validResponse.VisitEnableAssistantResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListEvaluationSets operation middleware
-func (sh *strictHandler) ListEvaluationSets(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request ListEvaluationSetsRequestObject
-
-	request.AssistantId = assistantId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListEvaluationSets(ctx, request.(ListEvaluationSetsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListEvaluationSets")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListEvaluationSetsResponseObject); ok {
-		if err := validResponse.VisitListEvaluationSetsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateEvaluationSet operation middleware
-func (sh *strictHandler) CreateEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request CreateEvaluationSetRequestObject
-
-	request.AssistantId = assistantId
-
-	var body CreateEvaluationSetJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateEvaluationSet(ctx, request.(CreateEvaluationSetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateEvaluationSet")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateEvaluationSetResponseObject); ok {
-		if err := validResponse.VisitCreateEvaluationSetResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteEvaluationSet operation middleware
-func (sh *strictHandler) DeleteEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId, setId EvaluationSetId) {
-	var request DeleteEvaluationSetRequestObject
-
-	request.AssistantId = assistantId
-	request.SetId = setId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteEvaluationSet(ctx, request.(DeleteEvaluationSetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteEvaluationSet")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteEvaluationSetResponseObject); ok {
-		if err := validResponse.VisitDeleteEvaluationSetResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateEvaluationSet operation middleware
-func (sh *strictHandler) UpdateEvaluationSet(w http.ResponseWriter, r *http.Request, assistantId AssistantId, setId EvaluationSetId) {
-	var request UpdateEvaluationSetRequestObject
-
-	request.AssistantId = assistantId
-	request.SetId = setId
-
-	var body UpdateEvaluationSetJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateEvaluationSet(ctx, request.(UpdateEvaluationSetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateEvaluationSet")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateEvaluationSetResponseObject); ok {
-		if err := validResponse.VisitUpdateEvaluationSetResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListEvaluations operation middleware
-func (sh *strictHandler) ListEvaluations(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params ListEvaluationsParams) {
-	var request ListEvaluationsRequestObject
-
-	request.AssistantId = assistantId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListEvaluations(ctx, request.(ListEvaluationsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListEvaluations")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListEvaluationsResponseObject); ok {
-		if err := validResponse.VisitListEvaluationsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// StartEvaluation operation middleware
-func (sh *strictHandler) StartEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request StartEvaluationRequestObject
-
-	request.AssistantId = assistantId
-
-	var body StartEvaluationJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.StartEvaluation(ctx, request.(StartEvaluationRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StartEvaluation")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StartEvaluationResponseObject); ok {
-		if err := validResponse.VisitStartEvaluationResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteEvaluation operation middleware
-func (sh *strictHandler) DeleteEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId, evaluationId EvaluationId) {
-	var request DeleteEvaluationRequestObject
-
-	request.AssistantId = assistantId
-	request.EvaluationId = evaluationId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteEvaluation(ctx, request.(DeleteEvaluationRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteEvaluation")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteEvaluationResponseObject); ok {
-		if err := validResponse.VisitDeleteEvaluationResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetEvaluation operation middleware
-func (sh *strictHandler) GetEvaluation(w http.ResponseWriter, r *http.Request, assistantId AssistantId, evaluationId EvaluationId) {
-	var request GetEvaluationRequestObject
-
-	request.AssistantId = assistantId
-	request.EvaluationId = evaluationId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetEvaluation(ctx, request.(GetEvaluationRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetEvaluation")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetEvaluationResponseObject); ok {
-		if err := validResponse.VisitGetEvaluationResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListAssistantNotes operation middleware
-func (sh *strictHandler) ListAssistantNotes(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request ListAssistantNotesRequestObject
-
-	request.AssistantId = assistantId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAssistantNotes(ctx, request.(ListAssistantNotesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAssistantNotes")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAssistantNotesResponseObject); ok {
-		if err := validResponse.VisitListAssistantNotesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAssistantNote operation middleware
-func (sh *strictHandler) CreateAssistantNote(w http.ResponseWriter, r *http.Request, assistantId AssistantId) {
-	var request CreateAssistantNoteRequestObject
-
-	request.AssistantId = assistantId
-
-	var body CreateAssistantNoteJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAssistantNote(ctx, request.(CreateAssistantNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAssistantNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAssistantNoteResponseObject); ok {
-		if err := validResponse.VisitCreateAssistantNoteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListAssistantVersions operation middleware
-func (sh *strictHandler) ListAssistantVersions(w http.ResponseWriter, r *http.Request, assistantId AssistantId, params ListAssistantVersionsParams) {
-	var request ListAssistantVersionsRequestObject
-
-	request.AssistantId = assistantId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAssistantVersions(ctx, request.(ListAssistantVersionsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAssistantVersions")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAssistantVersionsResponseObject); ok {
-		if err := validResponse.VisitListAssistantVersionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -77900,56 +77662,6 @@ func (sh *strictHandler) SendTestPush(w http.ResponseWriter, r *http.Request, pa
 	}
 }
 
-// ListMyServiceAccounts operation middleware
-func (sh *strictHandler) ListMyServiceAccounts(w http.ResponseWriter, r *http.Request) {
-	var request ListMyServiceAccountsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListMyServiceAccounts(ctx, request.(ListMyServiceAccountsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListMyServiceAccounts")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListMyServiceAccountsResponseObject); ok {
-		if err := validResponse.VisitListMyServiceAccountsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DisableMyServiceAccount operation middleware
-func (sh *strictHandler) DisableMyServiceAccount(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request DisableMyServiceAccountRequestObject
-
-	request.UserId = userId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DisableMyServiceAccount(ctx, request.(DisableMyServiceAccountRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DisableMyServiceAccount")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DisableMyServiceAccountResponseObject); ok {
-		if err := validResponse.VisitDisableMyServiceAccountResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // RevokeAllMySessions operation middleware
 func (sh *strictHandler) RevokeAllMySessions(w http.ResponseWriter, r *http.Request) {
 	var request RevokeAllMySessionsRequestObject
@@ -80972,288 +80684,6 @@ func (sh *strictHandler) SearchWorkspace(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchWorkspaceResponseObject); ok {
 		if err := validResponse.VisitSearchWorkspaceResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateServiceAccount operation middleware
-func (sh *strictHandler) CreateServiceAccount(w http.ResponseWriter, r *http.Request) {
-	var request CreateServiceAccountRequestObject
-
-	var body CreateServiceAccountJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateServiceAccount(ctx, request.(CreateServiceAccountRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateServiceAccount")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateServiceAccountResponseObject); ok {
-		if err := validResponse.VisitCreateServiceAccountResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListServiceAccountApiKeys operation middleware
-func (sh *strictHandler) ListServiceAccountApiKeys(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request ListServiceAccountApiKeysRequestObject
-
-	request.UserId = userId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListServiceAccountApiKeys(ctx, request.(ListServiceAccountApiKeysRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListServiceAccountApiKeys")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListServiceAccountApiKeysResponseObject); ok {
-		if err := validResponse.VisitListServiceAccountApiKeysResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateServiceAccountApiKey operation middleware
-func (sh *strictHandler) CreateServiceAccountApiKey(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request CreateServiceAccountApiKeyRequestObject
-
-	request.UserId = userId
-
-	var body CreateServiceAccountApiKeyJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateServiceAccountApiKey(ctx, request.(CreateServiceAccountApiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateServiceAccountApiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateServiceAccountApiKeyResponseObject); ok {
-		if err := validResponse.VisitCreateServiceAccountApiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RevokeServiceAccountApiKey operation middleware
-func (sh *strictHandler) RevokeServiceAccountApiKey(w http.ResponseWriter, r *http.Request, userId UserId, keyId KeyId) {
-	var request RevokeServiceAccountApiKeyRequestObject
-
-	request.UserId = userId
-	request.KeyId = keyId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RevokeServiceAccountApiKey(ctx, request.(RevokeServiceAccountApiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RevokeServiceAccountApiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RevokeServiceAccountApiKeyResponseObject); ok {
-		if err := validResponse.VisitRevokeServiceAccountApiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// EndOwnerAccess operation middleware
-func (sh *strictHandler) EndOwnerAccess(w http.ResponseWriter, r *http.Request, userId UserId, keyId KeyId) {
-	var request EndOwnerAccessRequestObject
-
-	request.UserId = userId
-	request.KeyId = keyId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.EndOwnerAccess(ctx, request.(EndOwnerAccessRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "EndOwnerAccess")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(EndOwnerAccessResponseObject); ok {
-		if err := validResponse.VisitEndOwnerAccessResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteServiceAccountWebhook operation middleware
-func (sh *strictHandler) DeleteServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request DeleteServiceAccountWebhookRequestObject
-
-	request.UserId = userId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteServiceAccountWebhook(ctx, request.(DeleteServiceAccountWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteServiceAccountWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteServiceAccountWebhookResponseObject); ok {
-		if err := validResponse.VisitDeleteServiceAccountWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetServiceAccountWebhook operation middleware
-func (sh *strictHandler) GetServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request GetServiceAccountWebhookRequestObject
-
-	request.UserId = userId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetServiceAccountWebhook(ctx, request.(GetServiceAccountWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetServiceAccountWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetServiceAccountWebhookResponseObject); ok {
-		if err := validResponse.VisitGetServiceAccountWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetServiceAccountWebhook operation middleware
-func (sh *strictHandler) SetServiceAccountWebhook(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request SetServiceAccountWebhookRequestObject
-
-	request.UserId = userId
-
-	var body SetServiceAccountWebhookJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SetServiceAccountWebhook(ctx, request.(SetServiceAccountWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetServiceAccountWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetServiceAccountWebhookResponseObject); ok {
-		if err := validResponse.VisitSetServiceAccountWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListServiceAccountWebhookDeliveries operation middleware
-func (sh *strictHandler) ListServiceAccountWebhookDeliveries(w http.ResponseWriter, r *http.Request, userId UserId, params ListServiceAccountWebhookDeliveriesParams) {
-	var request ListServiceAccountWebhookDeliveriesRequestObject
-
-	request.UserId = userId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListServiceAccountWebhookDeliveries(ctx, request.(ListServiceAccountWebhookDeliveriesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListServiceAccountWebhookDeliveries")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListServiceAccountWebhookDeliveriesResponseObject); ok {
-		if err := validResponse.VisitListServiceAccountWebhookDeliveriesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RotateServiceAccountWebhookSecret operation middleware
-func (sh *strictHandler) RotateServiceAccountWebhookSecret(w http.ResponseWriter, r *http.Request, userId UserId) {
-	var request RotateServiceAccountWebhookSecretRequestObject
-
-	request.UserId = userId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RotateServiceAccountWebhookSecret(ctx, request.(RotateServiceAccountWebhookSecretRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RotateServiceAccountWebhookSecret")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RotateServiceAccountWebhookSecretResponseObject); ok {
-		if err := validResponse.VisitRotateServiceAccountWebhookSecretResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

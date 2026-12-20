@@ -94,7 +94,7 @@ test('the skills say how many proposals of assistants wait, with the way to them
   resetSkillProposalMock();
   renderPage(OrganizationSkillsPage);
   expect(
-    await screen.findByText('2 skill proposals from assistants wait for you.'),
+    await screen.findByText('2 skill proposals from agents wait for you.'),
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Review the proposals' })).toHaveAttribute(
     'href',

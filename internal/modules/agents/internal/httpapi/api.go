@@ -100,7 +100,7 @@ func (o ops) assistant(ctx context.Context, id string) (api.DirectoryEntry, erro
 		return api.DirectoryEntry{}, err
 	}
 	for _, e := range list.Items {
-		if e.Id.String() == id && e.Kind == api.KindAssistant && (e.Disabled == nil || !*e.Disabled) {
+		if e.Id.String() == id && hosted(e) && (e.Disabled == nil || !*e.Disabled) {
 			return e, nil
 		}
 	}
@@ -154,3 +154,9 @@ func (r *recorder) Write(p []byte) (int, error) {
 }
 
 func (r *recorder) code() int { return cmp.Or(r.status, http.StatusOK) }
+
+// hosted reports whether e is an agent that runs in Aiyori, the only one
+// A2A and AG-UI ask.
+func hosted(e api.DirectoryEntry) bool {
+	return e.Kind == api.KindAgent && e.Runtime != nil && *e.Runtime == api.AgentRuntimeHosted
+}

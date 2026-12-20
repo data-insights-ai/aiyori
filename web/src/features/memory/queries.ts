@@ -115,8 +115,8 @@ export function useNotes(assistantId: string) {
   return useQuery({
     queryKey: memoryKeys.notes(assistantId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/notes', {
-        params: { path: { assistantId } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/notes', {
+        params: { path: { agentId: assistantId } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -131,13 +131,13 @@ export function useSaveNote(assistantId: string) {
     mutationFn: async ({ id, text }: { id?: string; text: string | null }) => {
       const { error, response } =
         id === undefined
-          ? await api.POST('/assistants/{assistantId}/notes', {
-              params: { path: { assistantId } },
+          ? await api.POST('/agents/{agentId}/notes', {
+              params: { path: { agentId: assistantId } },
               body: { text: text ?? '' },
             })
           : text === null
-            ? await api.DELETE('/assistant-notes/{noteId}', { params: { path: { noteId: id } } })
-            : await api.PATCH('/assistant-notes/{noteId}', {
+            ? await api.DELETE('/agent-notes/{noteId}', { params: { path: { noteId: id } } })
+            : await api.PATCH('/agent-notes/{noteId}', {
                 params: { path: { noteId: id } },
                 body: { text },
               });

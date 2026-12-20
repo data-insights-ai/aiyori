@@ -126,15 +126,17 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	core.Background("run-key-sweep", module.Cleanup(sweepRunKeys(core.Logger, core.Accounts())))
 	files := s.workspace.workspaces(core, st)
 	core.Background("assistant-workspaces", module.Cleanup(module.Round(core.Logger, "assistant workspaces expiry", workspaceSweepEvery, files.Sweep)))
+	handlers := httpapi.NewHandlers(p.assistants, httpapi.Parts{
+		Billing: p.billing, Skills: skillsService, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
+		Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
+		Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
+		Capabilities: capabilities.NewService(capabilities.Ports{
+			Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: skillsService, Hooks: p.rules, Connectors: connectorService,
+		}),
+		Runtimes: core.Runtimes(),
+	})
 	return module.Provides{
-		API: api.AssistantPart{AssistantOperations: httpapi.NewHandlers(p.assistants, httpapi.Parts{
-			Billing: p.billing, Skills: skillsService, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
-			Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
-			Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
-			Capabilities: capabilities.NewService(capabilities.Ports{
-				Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: skillsService, Hooks: p.rules, Connectors: connectorService,
-			}),
-		})},
+		API:           api.AssistantPart{AssistantOperations: handlers},
 		Status:        httpapi.Status,
 		Detail:        httpapi.Detail,
 		Personal:      personalPart(core, st, p, skillsService, files),
@@ -144,7 +146,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
 		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
 		// invocations lists the caller's assistants; connectors manage in skills' scopes.
-		RunCosts: st.Runs, Offers: p.assistants, Agents: visible{p.assistants}, Skills: skills.ForConnectors{Service: skillsService},
+		RunCosts: st.Runs, Offers: p.assistants, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 

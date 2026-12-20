@@ -1,54 +1,70 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button } from '@data-insights-ai/ui';
-import { Plus } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useCreating } from '../../../ui/lists/collection';
+import { ErrorText } from '../../../ui/ErrorText';
+import { FormDialog } from '../../../ui/page/dialogs';
 import type { AgentPlace } from '../../slots';
-import { MyServiceAccountRecord, NewMyServiceAccount, useMayCreate } from './MyServiceAccounts';
-import { NewServiceAccount, ServiceAccountRecord } from './ServiceAccounts';
+import { type Role, RoleSelect } from '../accounts';
+import { AccountNameField } from './AccountParts';
+import { MyServiceAccountRecord } from './MyServiceAccounts';
+import { useCreateExternalAgent } from './queries';
+import { ServiceAccountRecord } from './ServiceAccounts';
 
-// The service accounts on the Agents pages (slot agentKinds): the page
-// lists every agent; these are what a service account adds there.
+// The agents that run outside on the Agents pages (slot agentKinds): the
+// page lists every agent and asks where a new one runs; these are what
+// an outside agent adds there.
 
-/** Above the agents in the settings, where only admins create service
- * accounts: that the person cannot. */
-export function ServiceAccountsLead({ place }: { place: AgentPlace }) {
-  const { t } = useTranslation();
-  const mayCreate = useMayCreate();
-  if (place !== 'settings' || mayCreate !== false) return null;
-  return <p className="hint">{t('identity.service.mine.adminsOnly')}</p>;
-}
-
-/** "New service account": one's own in the settings, where the workspace
- * lets the person; the organization's, with its role, in the
- * administration. */
-export function NewServiceAccountAction({
+/** The form of a new outside agent: in the settings one's own for an AI
+ * tool, owned by the person, that others write to and mention; in the
+ * administration the organization's, with its role. */
+export function NewExternalAgent({
   place,
   onCreated,
+  onClose,
 }: {
   place: AgentPlace;
   onCreated: () => void;
+  onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const creating = useCreating();
-  const mayCreate = useMayCreate();
-  if (place === 'settings' && !mayCreate) return null;
-  const Dialog = place === 'settings' ? NewMyServiceAccount : NewServiceAccount;
+  const id = useId();
+  const create = useCreateExternalAgent();
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<Role>('member');
+  const mine = place === 'settings';
   return (
-    <>
-      <Button variant="primary" size="sm" onClick={creating.start}>
-        <Plus aria-hidden />
-        {t('identity.service.new')}
-      </Button>
-      {creating.opened && <Dialog onCreated={onCreated} onClose={creating.close} />}
-    </>
+    <FormDialog
+      eyebrow={t('identity.service.eyebrow')}
+      title={t('identity.service.new')}
+      lede={mine ? t('identity.service.mine.newLede') : undefined}
+      submitLabel={t('identity.service.create')}
+      pending={create.isPending}
+      onClose={onClose}
+      onSubmit={() => {
+        create.mutate(
+          mine
+            ? { displayName: name, owner: 'me' }
+            : { displayName: name, owner: 'organization', role },
+          {
+            onSuccess: () => {
+              onCreated();
+              onClose();
+            },
+          },
+        );
+      }}
+    >
+      <AccountNameField id={id} value={name} onChange={setName} />
+      {!mine && <RoleSelect value={role} onChange={setRole} withoutCompliance />}
+      <ErrorText error={create.error} />
+    </FormDialog>
   );
 }
 
-/** A service account opened from its row: one's own in the settings, as
+/** An outside agent opened from its row: one's own in the settings, as
  * an admin in the administration. */
-export function ServiceAccountDialog({
+export function ExternalAgentDialog({
   agentId,
   place,
   onClose,

@@ -44,8 +44,19 @@ type others struct{ api.StrictServerInterface }
 // newServer serves the assistant operations to an admin in a session.
 func newServer(t *testing.T) http.Handler {
 	t.Helper()
+	h, _ := newHandlers(t)
+	return h
+}
+
+// asAdmin is ctx of the admin newHandlers serves.
+var asAdmin = identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin, SessionID: uuid.NewV7()}
+
+// newHandlers is newServer with its handlers, whose hosted agents the
+// invocations module's /agents asks for.
+func newHandlers(t *testing.T) (http.Handler, *httpapi.Handlers) {
+	t.Helper()
 	accounts := identitytest.NewStore()
-	admin := identity.User{ID: uuid.NewV7(), Kind: identity.KindPerson, DisplayName: "Ada", Role: identity.RoleAdmin, Handle: make([]byte, 32)}
+	admin := identity.User{ID: asAdmin.UserID, Kind: identity.KindPerson, DisplayName: "Ada", Role: identity.RoleAdmin, Handle: make([]byte, 32)}
 	if err := accounts.InsertUser(t.Context(), admin); err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +97,13 @@ func newServer(t *testing.T) http.Handler {
 	scopes := skills.NewService(skills.Ports{Store: assistanttest.NewSkills(), Assistants: service})
 	rules := hooks.NewService(hooks.Ports{Store: assistanttest.NewHooks(), Assistants: service, Audit: &audittest.Recorder{}})
 	parts := httpapi.Parts{Billing: bills, Skills: scopes, Hooks: rules, Feedback: ratings, Handbook: guide}
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, parts)}, nil,
+	handlers := httpapi.NewHandlers(service, parts)
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: handlers}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
-	session := uuid.NewV7()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := identity.WithPrincipal(r.Context(), identity.Principal{UserID: admin.ID, Role: identity.RoleAdmin, SessionID: session})
-		routes.ServeHTTP(w, r.WithContext(ctx))
-	})
+		routes.ServeHTTP(w, r.WithContext(identity.WithPrincipal(r.Context(), asAdmin)))
+	}), handlers
 }
 
 func do(t *testing.T, h http.Handler, method, path string, body any) *httptest.ResponseRecorder {
@@ -124,42 +134,38 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) T {
 	return out
 }
 
-func TestAnAssistantIsCreatedChangedAndDisabledThroughTheAPI(t *testing.T) {
-	h := newServer(t)
+// A hosted agent is made, read, changed, disabled and enabled as the
+// invocations module's /agents asks the module for it.
+func TestAHostedAgentIsCreatedChangedAndDisabled(t *testing.T) {
+	h, handlers := newHandlers(t)
+	ctx := identity.WithPrincipal(t.Context(), asAdmin)
 	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/assistant-models", nil), http.StatusOK)
 	if len(models.Items) != 4 || !models.Items[0].Keyed || !models.Items[0].Priced || models.Items[3].Keyed {
 		t.Fatalf("models %+v: the configured anthropic key, no openai key", models)
 	}
-	created := decode[api.Assistant](t, do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
-		DisplayName: "Release Helper", Owner: api.AssistantOwnerOrganization, Provider: "anthropic", Model: models.Items[0].Id,
-		Instructions: new("Answer in English."),
-	}), http.StatusCreated)
-	if created.Initials != "RH" || created.OwnerId != nil || created.Instructions != "Answer in English." {
-		t.Fatalf("created %+v", created)
-	}
-	path := "/assistants/" + created.Id.String()
-	changed := decode[api.Assistant](t, do(t, h, http.MethodPatch, path, api.AssistantChange{Initials: new("rh"), Model: new(models.Items[1].Id)}), http.StatusOK)
-	if changed.Initials != "RH" || changed.Model != models.Items[1].Id {
-		t.Errorf("changed %+v", changed)
-	}
-	if got := decode[api.Assistant](t, do(t, h, http.MethodPost, path+"/disable", nil), http.StatusOK); !got.Disabled {
-		t.Errorf("disable %+v", got)
-	}
-	if got := decode[api.Assistant](t, do(t, h, http.MethodPost, path+"/enable", nil), http.StatusOK); got.Disabled {
-		t.Errorf("enable %+v", got)
-	}
-	list := decode[api.AssistantList](t, do(t, h, http.MethodGet, "/assistants", nil), http.StatusOK)
-	if len(list.Items) != 1 || list.Items[0].Id != created.Id {
-		t.Errorf("list %+v", list)
-	}
-	if rec := do(t, h, http.MethodGet, "/assistants/"+uuid.NewV7().String(), nil); rec.Code != http.StatusNotFound {
-		t.Errorf("unknown: %d", rec.Code)
-	}
-	rec := do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
-		DisplayName: "x", Owner: api.AssistantOwnerOrganization, Provider: "openai", Model: models.Items[0].Id,
+	created, err := handlers.CreateHosted(ctx, "Release Helper", api.AgentOwnerOrganization, api.HostedAgentSettings{
+		Provider: "anthropic", Model: models.Items[0].Id, Instructions: new("Answer in English."),
 	})
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("a model of another provider: %d %s", rec.Code, rec.Body)
+	if err != nil || created.Initials != "RH" || created.OwnerId != nil || created.Instructions != "Answer in English." {
+		t.Fatalf("created %+v, %v", created, err)
+	}
+	id := uuid.UUID(created.Id)
+	changed, err := handlers.ChangeHosted(ctx, id, api.AssistantChange{Initials: new("rh"), Model: new(models.Items[1].Id)})
+	if err != nil || changed.Initials != "RH" || changed.Model != models.Items[1].Id {
+		t.Errorf("changed %+v, %v", changed, err)
+	}
+	if got, err := handlers.SetHostedDisabled(ctx, id, true); err != nil || !got.Disabled {
+		t.Errorf("disable %+v, %v", got, err)
+	}
+	if got, err := handlers.SetHostedDisabled(ctx, id, false); err != nil || got.Disabled {
+		t.Errorf("enable %+v, %v", got, err)
+	}
+	if _, err := handlers.SetHostedDisabled(ctx, uuid.NewV7(), true); !errors.Is(err, assistant.ErrNotFound) {
+		t.Errorf("unknown: %v", err)
+	}
+	_, err = handlers.CreateHosted(ctx, "x", api.AgentOwnerOrganization, api.HostedAgentSettings{Provider: "openai", Model: models.Items[0].Id})
+	if !errors.Is(err, assistant.ErrInvalidInput) {
+		t.Errorf("a model of another provider: %v", err)
 	}
 }
 

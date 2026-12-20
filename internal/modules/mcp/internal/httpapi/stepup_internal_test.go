@@ -74,9 +74,9 @@ func newToolWorld(t *testing.T) *toolWorld {
 	t.Helper()
 	w := &toolWorld{call: "postMessage"}
 	catalog := []Tool{
-		{Name: "postMessage", Method: http.MethodPost, Path: "/channels/x/messages", Scope: identity.ScopeChatWrite},
-		{Name: "openDirectChannel", Method: http.MethodPost, Path: "/channels/direct", Scope: identity.ScopeChatWrite},
-		{Name: "listDirectory", Method: http.MethodGet, Path: "/directory", Scope: identity.ScopeIdentityRead},
+		{Name: "postMessage", Method: http.MethodPost, Path: "/channels/x/messages", Scope: identity.ScopeChatWrite, Scopes: []string{identity.ScopeChatWrite}},
+		{Name: "openDirectChannel", Method: http.MethodPost, Path: "/channels/direct", Scope: identity.ScopeChatWrite, Scopes: []string{identity.ScopeChatWrite}},
+		{Name: "listDirectory", Method: http.MethodGet, Path: "/directory", Scope: identity.ScopeIdentityRead, Scopes: []string{identity.ScopeIdentityRead}},
 	}
 	tasks := func(o *Ops, logger *slog.Logger) []TaskTool {
 		type in struct {

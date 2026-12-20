@@ -180,9 +180,9 @@ test('an old message has no edit once the edit window has passed', async () => {
 test('an assistant’s message is marked, shows its initials and no presence', async () => {
   renderChat(`/channels/${engineering}`);
   const message = await within(await messages()).findByRole('article', {
-    name: /^Release Helper, assistant, at/,
+    name: /^Release Helper, agent, at/,
   });
-  expect(within(message).getByText('Assistant')).toBeInTheDocument();
+  expect(within(message).getByText('Agent')).toBeInTheDocument();
   expect(await within(message).findByText('RH')).toBeInTheDocument();
   // Presence has loaded once a person's dot is said; an assistant has none.
   await within(await messages()).findAllByText(/^(Online|Away|Offline)$/);
@@ -199,7 +199,8 @@ test('another person’s assistant shows by name but is not offered to write to'
           { id: 'bob', kind: 'person', displayName: 'Bob', addable: true, directable: true },
           {
             id: 'bobs-notes',
-            kind: 'assistant',
+            kind: 'agent',
+            runtime: 'hosted',
             displayName: 'Bob’s Notes',
             initials: 'BN',
             addable: false,

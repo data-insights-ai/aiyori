@@ -58,11 +58,11 @@ func toRating(r feedback.Rating) api.AnswerRating {
 	return out
 }
 
-// ListAssistantVersions implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantVersions(ctx context.Context, r api.ListAssistantVersionsRequestObject) (api.ListAssistantVersionsResponseObject, error) {
-	page, err := h.feedback.Versions(ctx, uuid.UUID(r.AssistantId), maybe.Value(r.Params.Cursor), maybe.Value(r.Params.Limit))
+// ListAgentVersions implements api.StrictServerInterface.
+func (h *Handlers) ListAgentVersions(ctx context.Context, r api.ListAgentVersionsRequestObject) (api.ListAgentVersionsResponseObject, error) {
+	page, err := h.feedback.Versions(ctx, uuid.UUID(r.AgentId), maybe.Value(r.Params.Cursor), maybe.Value(r.Params.Limit))
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
 	out := api.AssistantVersionList{Items: make([]api.AssistantVersion, len(page.Items)), NextCursor: optional(page.Next)}
 	for i, v := range page.Items {
@@ -77,7 +77,7 @@ func (h *Handlers) ListAssistantVersions(ctx context.Context, r api.ListAssistan
 		out.Items[i].Reasons.OffTopic = v.Reasons[feedback.ReasonOffTopic]
 		out.Items[i].Reasons.Other = v.Reasons[feedback.ReasonOther]
 	}
-	return api.ListAssistantVersions200JSONResponse(out), nil
+	return api.ListAgentVersions200JSONResponse(out), nil
 }
 
 // positive is n as an optional field: absent unless above 0.

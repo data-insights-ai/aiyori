@@ -84,6 +84,15 @@ refused it.
 operation or endpoint (listSwitches). It answers again once its switch
 is on; `Retry-After` says when to ask again.
 
+### wrong-runtime
+
+409. The operation belongs to the other runtime than the agent's (ADR
+0040): a hosted agent's versions, evaluations or notes asked of an
+external agent, or an external agent's API keys, webhook or envelope
+asked of a hosted one. The runtime is chosen when an agent is made and
+never changes; use the operations of its runtime (getAgent says which).
+Only whoever manages the agent gets it; anyone else gets not-found.
+
 ### name-taken
 
 409. Another resource of the same place has the name (a workflow of the

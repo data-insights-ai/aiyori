@@ -49,8 +49,7 @@ export function useMessageNaming(message: Message) {
     ...zoned(timeZone),
     ...clock,
   });
-  const key =
-    message.authorKind === 'assistant' ? 'chat.message.assistantLabel' : 'chat.message.label';
+  const key = message.authorKind === 'agent' ? 'chat.message.agentLabel' : 'chat.message.label';
   return { person, author, time, label: t(key, { name: author, time }) };
 }
 

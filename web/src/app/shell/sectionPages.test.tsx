@@ -133,23 +133,20 @@ test('Administration → AI is one section whose pages each have an address', as
   expect(screen.getByRole('heading', { name: 'AI', level: 2 })).toBeInTheDocument();
 });
 
-test('Settings → Agents holds the assistants and the service accounts, and their old addresses lead there', async () => {
+test('Settings → Agents holds every agent with one New agent, and the old addresses lead there', async () => {
   const router = renderApp('/settings/ai/assistants');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/settings/agents');
   });
   const agents = await screen.findByRole('region', { name: 'Agents' });
-  expect(await within(agents).findByRole('button', { name: 'New assistant' })).toBeInTheDocument();
-  expect(
-    await within(agents).findByRole('button', { name: 'New service account' }),
-  ).toBeInTheDocument();
+  expect(await within(agents).findAllByRole('button', { name: 'New agent' })).toHaveLength(1);
   router.history.push('/settings/service-accounts');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/settings/agents');
   });
 });
 
-test('Administration → Agents holds every assistant and service account, and their old addresses lead there', async () => {
+test('Administration → Agents holds every agent with one New agent, and the old addresses lead there', async () => {
   const router = renderApp('/admin/ai/assistants');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/admin/agents');
@@ -159,8 +156,7 @@ test('Administration → Agents holds every assistant and service account, and t
     await within(agents).findByRole('switch', { name: /People may ask agents/ }),
   ).toBeInTheDocument();
   expect(await within(agents).findByRole('tab', { name: "People's" })).toBeInTheDocument();
-  expect(within(agents).getByRole('button', { name: 'New assistant' })).toBeInTheDocument();
-  expect(within(agents).getByRole('button', { name: 'New service account' })).toBeInTheDocument();
+  expect(within(agents).getAllByRole('button', { name: 'New agent' })).toHaveLength(1);
   expect(within(agents).getByRole('heading', { name: 'Invocations' })).toBeInTheDocument();
   router.history.push('/admin/service-accounts');
   await waitFor(() => {
@@ -169,13 +165,15 @@ test('Administration → Agents holds every assistant and service account, and t
 });
 
 test.each(['/settings/agents', '/admin/agents'])(
-  '%s lists the assistants before the service accounts',
+  '%s asks where a new agent runs, in Aiyori before outside',
   async (path) => {
     renderApp(path);
     const agents = await screen.findByRole('region', { name: 'Agents' });
-    const assistants = await within(agents).findByRole('button', { name: 'New assistant' });
-    const accounts = await within(agents).findByRole('button', { name: 'New service account' });
-    const order = assistants.compareDocumentPosition(accounts);
+    await userEvent.click(await within(agents).findByRole('button', { name: 'New agent' }));
+    const where = await screen.findByRole('group', { name: 'Where it runs' });
+    const hosted = within(where).getByRole('radio', { name: /^In Aiyori/ });
+    const outside = within(where).getByRole('radio', { name: /^Outside/ });
+    const order = hosted.compareDocumentPosition(outside);
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 );

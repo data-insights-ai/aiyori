@@ -41,7 +41,7 @@ choose **Set a webhook for …** (or **Edit** if it has one):
 Setting the webhook, its token and its URL needs a browser session
 signed in within the last 10 minutes, as issuing the account a key does:
 the owner sets a person's own account's webhook, an admin the
-workspace's. Over the API it is `setServiceAccountWebhook` with `url`
+workspace's. Over the API it is `setAgentWebhook` with `url`
 and `bearerToken` (from a browser session only).
 
 The token belongs to the URL. A new URL needs the token again, or its

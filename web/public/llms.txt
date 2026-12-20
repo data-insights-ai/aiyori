@@ -84,7 +84,6 @@ Accounts, passkeys, single sign-on, invitations and sessions.
 - `deleteGroup` (DELETE /api/v1/groups/{groupId}, identity:write): Delete a group.
 - `deleteOAuthClient` (DELETE /api/v1/oauth-clients/{clientId}, identity:admin-write): Delete a client registered in advance; every grant to it ends.
 - `deleteSignOnProvider` (DELETE /api/v1/sign-on/providers/{providerId}, identity:admin-write): Remove a provider and end the sessions it started.
-- `disableMyServiceAccount` (POST /api/v1/me/service-accounts/{userId}/disable, identity:write): Disable one of the caller's own service accounts.
 - `disableUser` (POST /api/v1/users/{userId}/disable, identity:admin-write): Take every access away from an account.
 - `getAvatar` (GET /api/v1/users/{userId}/avatar, identity:read): Get an account's avatar as a square PNG.
 - `getDirectoryEntries` (GET /api/v1/directory/entries, identity:read): Get the directory entries of the accounts named, disabled ones included.
@@ -102,7 +101,6 @@ Accounts, passkeys, single sign-on, invitations and sessions.
 - `listGroups` (GET /api/v1/groups, identity:read): List every group with its members, by handle.
 - `listInvites` (GET /api/v1/invites, identity:admin-read): List the invitations that can still be accepted.
 - `listMyPasskeys` (GET /api/v1/me/passkeys, identity:read): List the caller's passkeys, oldest first.
-- `listMyServiceAccounts` (GET /api/v1/me/service-accounts, identity:read): List the caller's own service accounts.
 - `listMySignOnLinks` (GET /api/v1/me/sign-on-links, identity:read): List the provider accounts the caller signs in with.
 - `listOAuthClients` (GET /api/v1/oauth-clients, identity:admin-read): List the MCP clients an admin registered in advance.
 - `listSignOnProviders` (GET /api/v1/sign-on/providers, identity:admin-read): List the OpenID Connect and SAML providers.
@@ -275,24 +273,24 @@ Incoming and outgoing webhooks, slash commands and the hosts integrations may re
 - `createChannelShare` (POST /api/v1/channels/{channelId}/share, integrations:write): Invite another Aiyori workspace into the channel.
 - `createSlashCommand` (POST /api/v1/slash-commands, integrations:admin-write): Register a slash command that calls an outside URL.
 - `createWebhook` (POST /api/v1/channels/{channelId}/webhooks, integrations:write): Create an incoming or outgoing webhook for a channel.
+- `deleteAgentWebhook` (DELETE /api/v1/agents/{agentId}/webhook, integrations:write): Delete an external agent's webhook.
 - `deleteChannelShare` (DELETE /api/v1/channels/{channelId}/share, integrations:write): Stop sharing the channel, or withdraw its invitation.
 - `deleteMeetingApp` (DELETE /api/v1/meeting-apps/{tool}, integrations:admin-write): Remove a meeting tool.
 - `deleteMeetingFeed` (DELETE /api/v1/meeting-feeds/{feedId}, integrations:write): Disconnect a channel from a meeting tool.
-- `deleteServiceAccountWebhook` (DELETE /api/v1/service-accounts/{userId}/webhook, integrations:write): Delete a service account's webhook.
 - `deleteSlashCommand` (DELETE /api/v1/slash-commands/{commandId}, integrations:admin-write): Remove a slash command.
 - `deleteWebhook` (DELETE /api/v1/webhooks/{webhookId}, integrations:write): Delete a webhook.
+- `getAgentWebhook` (GET /api/v1/agents/{agentId}/webhook, integrations:read): Get an external agent's webhook.
 - `getChannelShare` (GET /api/v1/channels/{channelId}/share, integrations:read): Get the channel's share with another Aiyori workspace.
 - `getGifImage` (GET /api/v1/gifs/{gifId}/image, integrations:read): Get a GIF from the provider through the server.
 - `getGifSettings` (GET /api/v1/gif-settings, integrations:read): Get whether GIF search is on and with which provider.
 - `getMeetingCallSettings` (GET /api/v1/meeting-call-settings/{tool}, integrations:admin-read): Get where the events of a call provider's calls come in, for their transcripts.
-- `getServiceAccountWebhook` (GET /api/v1/service-accounts/{userId}/webhook, integrations:read): Get a service account's webhook.
 - `importMeetingTranscript` (POST /api/v1/meeting-feeds/{feedId}/imports, integrations:write): Bring the transcript of a past meeting into the channel.
+- `listAgentWebhookDeliveries` (GET /api/v1/agents/{agentId}/webhook/deliveries, integrations:read): List an external agent's webhook's deliveries, newest first.
 - `listChannelShares` (GET /api/v1/channel-shares, integrations:admin-read): List every channel this workspace shares with another, invitations included.
 - `listCommands` (GET /api/v1/channels/{channelId}/commands, integrations:read): List the slash commands the caller may run in a channel.
 - `listMeetingApps` (GET /api/v1/meeting-apps, integrations:read): List the meeting tools whose transcripts come into channels that the workspace set up, with the URLs their apps need.
 - `listMeetingFeeds` (GET /api/v1/channels/{channelId}/meeting-feeds, integrations:read): List the meeting tools a channel is connected to.
 - `listMeetingImports` (GET /api/v1/meeting-feeds/{feedId}/imports, integrations:read): List the transcripts a feed brought or tries to bring, newest first.
-- `listServiceAccountWebhookDeliveries` (GET /api/v1/service-accounts/{userId}/webhook/deliveries, integrations:read): List a service account's webhook's deliveries, newest first.
 - `listSlashCommandDeliveries` (GET /api/v1/slash-commands/{commandId}/deliveries, integrations:admin-read): List a slash command's calls, newest first.
 - `listSlashCommands` (GET /api/v1/slash-commands, integrations:admin-read): List the slash commands integrations registered.
 - `listWebhookDeliveries` (GET /api/v1/webhooks/{webhookId}/deliveries, integrations:read): List a webhook's deliveries, newest first.
@@ -326,38 +324,33 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 
 - `cancelAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/cancel, assistant:write): Cancel an assistant's answer that is still going.
 - `cancelAssistantTask` (DELETE /api/v1/assistant-tasks/{assistantTaskId}, assistant:write): Cancel a follow-up, a recurring task or a long job.
-- `createAssistant` (POST /api/v1/assistants, assistant:write): Create an assistant, an account of kind assistant.
+- `createAgentEvaluationSet` (POST /api/v1/agents/{agentId}/evaluation-sets, assistant:write): Save example questions to compare an assistant's versions on.
 - `createAssistantEventRule` (POST /api/v1/assistant-event-rules, assistant:write): Add an event rule to a channel the caller manages.
 - `createAssistantHook` (POST /api/v1/assistant-hooks, assistant:write): Add a rule hook to a scope the caller manages.
 - `createAssistantTask` (POST /api/v1/assistant-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
-- `createEvaluationSet` (POST /api/v1/assistants/{assistantId}/evaluation-sets, assistant:write): Save example questions to compare an assistant's versions on.
 - `decideAssistantAnswerPreview` (PUT /api/v1/assistant-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
 - `decideAssistantConfirmation` (PUT /api/v1/assistant-confirmations/{confirmationId}/decision, assistant:write): Confirm or refuse a tool call that waits for the caller.
+- `deleteAgentEvaluation` (DELETE /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
+- `deleteAgentEvaluationSet` (DELETE /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Delete a set.
 - `deleteAnswerRating` (DELETE /api/v1/answers/{answerId}/rating, assistant:write): Withdraw the caller's rating of an answer.
 - `deleteAssistantEventRule` (DELETE /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
 - `deleteAssistantHook` (DELETE /api/v1/assistant-hooks/{hookId}, assistant:write): Remove a rule hook of a scope the caller manages.
-- `deleteEvaluation` (DELETE /api/v1/assistants/{assistantId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
-- `deleteEvaluationSet` (DELETE /api/v1/assistants/{assistantId}/evaluation-sets/{setId}, assistant:write): Delete a set.
-- `disableAssistant` (POST /api/v1/assistants/{assistantId}/disable, assistant:write): Disable an assistant.
 - `dismissCommandAnswer` (DELETE /api/v1/command-answers/{answerId}, assistant:write): Delete one of the caller's command answers.
-- `getAssistant` (GET /api/v1/assistants/{assistantId}, assistant:read): Get one assistant.
+- `getAgentEvaluation` (GET /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:read): Get one evaluation with the answers so far and what each side cost.
 - `getAssistantAnswerPreview` (GET /api/v1/assistant-answers/{answerId}/preview, assistant:read): Read an answer held for the caller, which they post or keep.
-- `getAssistantCapabilities` (GET /api/v1/assistants/{assistantId}/capabilities, assistant:read): What an assistant can do when the caller asks it.
 - `getAssistantInstructions` (GET /api/v1/assistant-instructions, assistant:read): Get the organization's instructions, which every assistant follows in every run.
 - `getAssistantTrustPolicy` (GET /api/v1/assistant-trust-policy, assistant:read): Get the organization's caps on what people let assistants do without asking.
 - `getCommandAnswer` (GET /api/v1/command-answers/{answerId}, assistant:read): Get one of the caller's private assistant answers, to a slash command or a translation.
-- `getEvaluation` (GET /api/v1/assistants/{assistantId}/evaluations/{evaluationId}, assistant:read): Get one evaluation with the answers so far and what each side cost.
+- `listAgentEvaluationSets` (GET /api/v1/agents/{agentId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
+- `listAgentEvaluations` (GET /api/v1/agents/{agentId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
+- `listAgentVersions` (GET /api/v1/agents/{agentId}/versions, assistant:read): List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
 - `listAssistantConfirmations` (GET /api/v1/assistant-confirmations, assistant:read): List the assistants' tool calls that wait for the caller to confirm them, oldest first.
 - `listAssistantEventRules` (GET /api/v1/assistant-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
 - `listAssistantHookOwners` (GET /api/v1/assistant-hooks/owners, assistant:read): List the channels or assistants the caller manages that have rule hooks, with how many each.
 - `listAssistantHooks` (GET /api/v1/assistant-hooks, assistant:read): List the rule hooks of one scope the caller manages, in the order they run.
 - `listAssistantModels` (GET /api/v1/assistant-models, assistant:read): List the chat models an assistant can use, or the embedding models of the workspace search.
 - `listAssistantTasks` (GET /api/v1/assistant-tasks, assistant:read): List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
-- `listAssistantVersions` (GET /api/v1/assistants/{assistantId}/versions, assistant:read): List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
-- `listAssistants` (GET /api/v1/assistants, assistant:read): List the assistants the caller sees.
 - `listConversationSummaries` (GET /api/v1/channels/{channelId}/summaries, assistant:read): List the summaries assistants keep of the caller's direct conversation with them.
-- `listEvaluationSets` (GET /api/v1/assistants/{assistantId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
-- `listEvaluations` (GET /api/v1/assistants/{assistantId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
 - `listMyAnswerRatings` (GET /api/v1/answer-ratings, assistant:read): List the caller's own ratings of the answers named.
 - `rateAnswer` (PUT /api/v1/answers/{answerId}/rating, assistant:write): Rate an assistant's answer as helpful or not, with an optional reason.
 - `resetConversationSummaries` (DELETE /api/v1/channels/{channelId}/summaries, assistant:write): Delete the summaries assistants keep of the caller's direct conversation.
@@ -366,12 +359,11 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `searchWorkspace` (GET /api/v1/search/workspace, assistant:read): Find the messages that answer a question, by meaning and by words.
 - `setAssistantInstructions` (PUT /api/v1/assistant-instructions, assistant:admin-write): Replace the organization's instructions for every assistant; empty removes them.
 - `setAssistantTrustPolicy` (PUT /api/v1/assistant-trust-policy, assistant:admin-write): Replace the organization's caps on always-allow rules.
-- `startEvaluation` (POST /api/v1/assistants/{assistantId}/evaluations, assistant:write): Compare two versions of an assistant on a set's questions.
+- `startAgentEvaluation` (POST /api/v1/agents/{agentId}/evaluations, assistant:write): Compare two versions of an assistant on a set's questions.
 - `takeOverAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/take-over, assistant:write): Take over an assistant's answer that is still going.
 - `translateMessage` (POST /api/v1/messages/{messageId}/translations, assistant:write): Translate a message, or its thread, for the caller alone.
-- `updateAssistant` (PATCH /api/v1/assistants/{assistantId}, assistant:write): Change an assistant's name, initials, model, instructions, switches or the connectors it may use.
+- `updateAgentEvaluationSet` (PUT /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Replace a set's name and questions.
 - `updateAssistantEventRule` (PATCH /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Change, pause or resume an event rule of a channel the caller manages.
-- `updateEvaluationSet` (PUT /api/v1/assistants/{assistantId}/evaluation-sets/{setId}, assistant:write): Replace a set's name and questions.
 
 ## API: billing
 
@@ -526,18 +518,22 @@ Legal holds, which keep what a matter covers from retention, erasure and deletio
 Agents asked where they are no member (ADR 0040): the workspace's switch, a conversation's switch, a channel's grants and the yeses of a direct or group conversation, the notice of where an outside agent sends to, its owner's envelope opt-in, and the invocation log.
 
 - `acknowledgeAgentNotice` (PUT /api/v1/agents/{agentId}/notice, agent:write): Record that the caller was told the host an outside agent sends to.
+- `createAgent` (POST /api/v1/agents, assistant:write or identity:write): Create an agent, hosted in Aiyori or external, outside.
 - `deleteChannelAgentPolicy` (DELETE /api/v1/channels/{channelId}/agent-policies/{agentId}, agent:write): Return an agent to the default grant in a channel.
-- `getAgent` (GET /api/v1/agents/{agentId}, agent:read): Get one agent the caller sees, as listAgents shows it.
-- `getAgentEnvelope` (GET /api/v1/agents/{agentId}/envelope, agent:read): The owner's opt-in of a service account to the invocation envelope.
+- `disableAgent` (POST /api/v1/agents/{agentId}/disable, assistant:write or identity:write): Disable an agent.
+- `getAgent` (GET /api/v1/agents/{agentId}, assistant:read or identity:read): Get one agent the caller sees, as listAgents shows it, with a hosted agent's settings.
+- `getAgentCapabilities` (GET /api/v1/agents/{agentId}/capabilities, assistant:read or identity:read): What an agent can do when the caller asks it.
+- `getAgentEnvelope` (GET /api/v1/agents/{agentId}/envelope, agent:read): The owner's opt-in of an external agent to the invocation envelope.
 - `getAgentNotice` (GET /api/v1/agents/{agentId}/notice, agent:read): Where an outside agent sends what it reads, and whether the caller must be told before asking it.
 - `getAgentSettings` (GET /api/v1/agent-settings, agent:read): Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 - `getChannelAgentAccess` (GET /api/v1/channels/{channelId}/agent-access, agent:read): What a conversation allows agents that are no member there.
 - `giveAgentConsent` (PUT /api/v1/channels/{channelId}/agent-consents/{agentId}, agent:write): Say yes to an outside agent reading a direct or group conversation.
 - `listAgentInvocations` (GET /api/v1/agent-invocations, agent:admin-read): List every agent's invocations, newest first, by ids.
-- `listAgents` (GET /api/v1/agents, agent:read): List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
+- `listAgents` (GET /api/v1/agents, assistant:read or identity:read): List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
 - `listMyAgentInvocations` (GET /api/v1/agents/{agentId}/invocations, agent:read): List the invocations of an agent the caller owns, newest first.
-- `optOutOfAgentEnvelope` (DELETE /api/v1/agents/{agentId}/envelope, agent:write): Withdraw a service account's opt-in to the invocation envelope.
+- `optOutOfAgentEnvelope` (DELETE /api/v1/agents/{agentId}/envelope, agent:write): Withdraw an external agent's opt-in to the invocation envelope.
 - `setChannelAgentPolicy` (PUT /api/v1/channels/{channelId}/agent-policies/{agentId}, agent:write): Set what an agent that is no member of a channel reads there.
+- `updateAgent` (PATCH /api/v1/agents/{agentId}, assistant:write or identity:write): Rename an agent, or change a hosted agent's settings.
 - `updateAgentSettings` (PUT /api/v1/agent-settings, agent:admin-write): Turn mention without membership on or off for the workspace.
 - `updateChannelAgentSwitch` (PUT /api/v1/channels/{channelId}/agent-switch, agent:write): Turn mention without membership off in a conversation, or back to the workspace's switch.
 - `withdrawAgentConsent` (DELETE /api/v1/channels/{channelId}/agent-consents/{agentId}, agent:write): Withdraw the caller's yes to an agent in a direct or group conversation.
@@ -553,13 +549,13 @@ Video calls a person starts from a conversation (/meet), with the Google account
 A channel's decisions, open questions and action items, which assistants propose and people confirm, and a person's notes for their own assistants.
 
 - `confirmChannelEntry` (POST /api/v1/channel-entries/{entryId}/confirmation, memory:write): Confirm a proposal, with edits.
-- `createAssistantNote` (POST /api/v1/assistants/{assistantId}/notes, memory:write): Add a note for one of the caller's own assistants.
-- `deleteAssistantNote` (DELETE /api/v1/assistant-notes/{noteId}, memory:write): Remove one of the caller's notes.
+- `createAgentNote` (POST /api/v1/agents/{agentId}/notes, memory:write): Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
+- `deleteAgentNote` (DELETE /api/v1/agent-notes/{noteId}, memory:write): Remove one of the caller's notes.
 - `deleteChannelEntry` (DELETE /api/v1/channel-entries/{entryId}, memory:write): Reject a proposal, or remove a confirmed entry.
-- `listAssistantNotes` (GET /api/v1/assistants/{assistantId}/notes, memory:read): List the caller's notes for one of their own assistants, oldest first.
+- `listAgentNotes` (GET /api/v1/agents/{agentId}/notes, memory:read): List the caller's notes for one of their own hosted agents, oldest first.
 - `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 - `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
-- `updateAssistantNote` (PATCH /api/v1/assistant-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
+- `updateAgentNote` (PATCH /api/v1/agent-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
 - `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 
 ## API: scanning

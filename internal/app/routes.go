@@ -313,6 +313,9 @@ func (p problems) problemType(err error, status int) api.ProblemType {
 	if errors.Is(err, switches.ErrOff) {
 		return api.ProblemSwitchedOff
 	}
+	if errors.Is(err, identity.ErrWrongRuntime) {
+		return api.ProblemWrongRuntime
+	}
 	if part, _, ok := p.owner(err); ok && part.typeOf != nil {
 		if t, ok := part.typeOf(err); ok && t.Status == status && slices.Contains(part.types, t) {
 			return t

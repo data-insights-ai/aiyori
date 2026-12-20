@@ -24,6 +24,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
+	oneagent "github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 )
 
@@ -111,7 +112,7 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 	}
 	// Integrations' webhooks, bound late by the api's core; the work role
 	// reads none, so there every service account is none.
-	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps, CapSizes: sizes, Webhooks: core.Webhooks}
+	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps, CapSizes: sizes, Webhooks: core.Webhooks, Systems: core.Systems}
 	conversations(core, &ports)
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope
@@ -131,8 +132,9 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		//always-on: it watches another module's switch, and this module has none.
 		core.Background("invocation-integrations-off", integrationsOff(core, svc))
 	}
+	list := roster.New(sources(core, svc), envelope.NewBox(core.Secrets, cursorPurpose))
 	return module.Provides{
-		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc, roster.New(sources(core, svc), envelope.NewBox(core.Secrets, cursorPurpose)))},
+		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc, list, oneAgent(core, svc, list), core.Runtimes())},
 		Status: httpapi.Status, Detail: httpapi.Detail,
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
@@ -153,14 +155,14 @@ func sources(core module.Core, svc *invocations.Service) roster.Sources {
 		Own:        func(context.Context) ([]identity.User, error) { return nil, nil },
 		Every:      func(context.Context, string, int) ([]identity.User, string, error) { return nil, "", nil },
 		Account:    func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrNotFound },
-		Runtimes:   svc.ServiceRuntimes,
+		Describe:   svc.DescribeServices,
 	}
 	if accounts := core.IdentityParts.ServiceAccounts; accounts != nil {
 		src.Own = accounts.MyServiceAccounts
 	}
 	if people := core.IdentityParts.People; people != nil {
 		src.Every = func(ctx context.Context, cursor string, limit int) ([]identity.User, string, error) {
-			page, err := people.Users(ctx, peoplepkg.UserQuery{Kind: identity.KindService, Cursor: cursor, Limit: limit})
+			page, err := people.Users(ctx, peoplepkg.UserQuery{Kinds: []identity.Kind{identity.KindService}, Cursor: cursor, Limit: limit})
 			return page.Items, page.Next, err
 		}
 		src.Account = people.User
@@ -254,4 +256,20 @@ func (a agents) AgentsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]in
 		out[u.ID] = agent
 	}
 	return out, nil
+}
+
+// oneAgent is the agent as one thing (ADR 0040): createAgent and the
+// operations on one agent, through the assistant module's hosted agents
+// (module.Core.Agents, refused while it is switched off) and identity's
+// service accounts and accounts. A core without identity's parts (a
+// test's) makes no external agent.
+func oneAgent(core module.Core, svc *invocations.Service, list *roster.Service) *oneagent.Service {
+	p := oneagent.Ports{Roster: list, Hosted: core.Agents, Grants: svc}
+	if accounts := core.IdentityParts.ServiceAccounts; accounts != nil {
+		p.Accounts = accounts
+	}
+	if users := core.IdentityParts.Accounts; users != nil {
+		p.Users = users
+	}
+	return oneagent.New(p)
 }

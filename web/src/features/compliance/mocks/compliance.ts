@@ -102,7 +102,7 @@ function exported(): Export {
     apiKeys: [],
     groups: [],
     signOnLinks: [],
-    serviceAccounts: [],
+    agents: [],
     channelMemberships: [],
     channelRemovals: [],
     savedMessages: [],

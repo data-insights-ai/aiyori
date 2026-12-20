@@ -79,7 +79,8 @@ function useMemberOptions(channelId: string, assistants: boolean) {
   const lookup = usePersonLookup();
   return (useMembers(channelId).data ?? []).flatMap((m) => {
     const e = lookup(m.userId);
-    if (!e || e.disabled || (e.kind === 'assistant') !== assistants) return [];
+    if (!e || e.disabled || (e.kind === 'agent' && e.runtime === 'hosted') !== assistants)
+      return [];
     return [{ id: e.id, name: e.displayName }];
   });
 }

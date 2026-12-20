@@ -136,7 +136,7 @@ test('a place is this channel, one the trigger gave or another; an assistant is 
   expect(within(place).getByRole('option', { name: 'This channel' })).toBeInTheDocument();
   await userEvent.selectOptions(place, 'Trigger: channel');
   await userEvent.selectOptions(
-    within(card).getByRole('combobox', { name: 'Assistant' }),
+    within(card).getByRole('combobox', { name: 'Agent' }),
     await within(card).findByRole('option', { name: 'Release Helper' }),
   );
   const def = await save(dialog);

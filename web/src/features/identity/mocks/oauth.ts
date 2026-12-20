@@ -144,7 +144,7 @@ export const oauthHandlers = (signedIn: () => { id: string }) => [
       return response(200).json(a);
     },
   ),
-  http.delete('/service-accounts/{userId}/api-keys/{keyId}/owner-access', ({ response }) =>
+  http.delete('/agents/{agentId}/api-keys/{keyId}/owner-access', ({ response }) =>
     response(204).empty(),
   ),
   http.get('/oauth-clients', ({ response }) => response(200).json({ items: state.clients })),

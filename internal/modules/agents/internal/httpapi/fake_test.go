@@ -60,7 +60,7 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/directory/entries", func(w http.ResponseWriter, r *http.Request) {
 		var items []api.DirectoryEntry
 		if r.URL.Query().Get("id") == f.assistant.String() {
-			items = append(items, api.DirectoryEntry{Id: types.UUID(f.assistant), Kind: api.KindAssistant, DisplayName: "Helper"})
+			items = append(items, api.DirectoryEntry{Id: types.UUID(f.assistant), Kind: api.KindAgent, Runtime: new(api.AgentRuntimeHosted), DisplayName: "Helper"})
 		}
 		answer(w, api.DirectoryEntryList{Items: items})
 	})

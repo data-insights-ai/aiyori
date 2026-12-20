@@ -26,11 +26,11 @@ test('an owner adds an event rule for a member assistant, pauses, resumes and re
   const form = await openNew('Add event rule');
   await userEvent.type(form.getByLabelText('Name'), 'Alerts');
   await userEvent.selectOptions(
-    form.getByLabelText('Assistant'),
+    form.getByLabelText('Agent'),
     await form.findByRole('option', { name: 'Release Helper' }),
   );
   await userEvent.type(form.getByLabelText('Words'), 'alert, sev1');
-  await userEvent.type(form.getByLabelText('What the assistant does'), 'Summarize the alert.');
+  await userEvent.type(form.getByLabelText('What the agent does'), 'Summarize the alert.');
   await userEvent.click(form.getByRole('button', { name: 'Add event rule' }));
   const row = (await screen.findByRole('heading', { name: 'Alerts' })).closest('.di-record');
   expect(row).toHaveTextContent(/A message matches.*by Release Helper.*words alert, sev1/);
@@ -61,7 +61,7 @@ test('a follow-up rule asks how long it waits instead of an instruction', async 
   renderRules(true);
   const form = await openNew('Add event rule');
   await userEvent.selectOptions(form.getByLabelText('When'), 'question');
-  expect(form.queryByLabelText('What the assistant does')).not.toBeInTheDocument();
+  expect(form.queryByLabelText('What the agent does')).not.toBeInTheDocument();
   expect(form.getByText(/Only that person is reminded, once/)).toBeInTheDocument();
   expect(form.getByLabelText('After hours')).toHaveValue(24);
 });

@@ -119,15 +119,15 @@ paths:
                 $ref: "#/components/schemas/IssuedWebhook"
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/webhook:
+  /agents/{agentId}/webhook:
     parameters:
-      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/AgentId"
     get:
-      operationId: getServiceAccountWebhook
-      summary: Get a service account's webhook.
+      operationId: getAgentWebhook
+      summary: Get an external agent's webhook.
       description: >-
-        404 when the account has none. An admin reads any account's; a
-        person their own accounts'.
+        404 when the agent has none, 409 wrongRuntime for a hosted agent. An admin reads any agent's; a
+        person their own agents'.
       tags: [integrations]
       x-permission: admin, or the account's owner
       responses:
@@ -140,14 +140,14 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     put:
-      operationId: setServiceAccountWebhook
-      summary: Create a service account's webhook, or change its URL.
+      operationId: setAgentWebhook
+      summary: Create an external agent's webhook, or change its URL.
       description: >-
         The account's tool then gets a signed POST (accountReached) for each
         direct message to the account, each message that mentions it and
         each reply in a thread it follows, in conversations it is a member
         of; where it is no member, an external agent whose owner opted
-        in gets its calls instead (accountInvoked); messages of service accounts and assistants send nothing, so
+        in gets its calls instead (accountInvoked); messages of every account but a person's send nothing, so
         two tools cannot answer each other forever. The payload names the
         message by id and carries its text only while one of the account's
         live API keys has chat:read for the conversation; the tool answers
@@ -157,8 +157,8 @@ paths:
         (403 for an admin, so it serves nobody else's tool), only an admin
         the workspace's; one an admin sets may call a host listed with
         allowInternalHost, every other URL is https to a public address.
-        409 while the account is disabled, and for an integration's
-        account, whose webhook is its own. Like issuing the account a key
+        409 while the agent is disabled and for an integration's account,
+        whose webhook is its own; 409 wrongRuntime for a hosted agent. Like issuing the agent a key
         it needs a browser session signed in within the last 10 minutes
         (403 otherwise; sign in again), so no tool redirects the account's
         messages with a key, and a person's own account's while the
@@ -191,11 +191,11 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     delete:
-      operationId: deleteServiceAccountWebhook
-      summary: Delete a service account's webhook.
+      operationId: deleteAgentWebhook
+      summary: Delete an external agent's webhook.
       description: >-
         Its secret stops working and its delivery log goes; the account
-        stays as it is.
+        stays as it is. 409 wrongRuntime for a hosted agent.
       tags: [integrations]
       x-permission: admin, or the account's owner
       responses:
@@ -203,15 +203,15 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/webhook/secret:
+  /agents/{agentId}/webhook/secret:
     parameters:
-      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/AgentId"
     post:
-      operationId: rotateServiceAccountWebhookSecret
-      summary: Replace a service account's webhook's signing secret.
+      operationId: rotateAgentWebhookSecret
+      summary: Replace an external agent's webhook's signing secret.
       description: >-
         The old one stops at once. Who may set the webhook may rotate it,
-        from a browser session as setServiceAccountWebhook.
+        from a browser session as setAgentWebhook.
       tags: [integrations]
       x-permission: admin for the workspace's; the owner for a person's own
       x-api-key: false
@@ -224,12 +224,12 @@ paths:
                 $ref: "#/components/schemas/IssuedAccountWebhook"
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/webhook/deliveries:
+  /agents/{agentId}/webhook/deliveries:
     parameters:
-      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/AgentId"
     get:
-      operationId: listServiceAccountWebhookDeliveries
-      summary: List a service account's webhook's deliveries, newest first.
+      operationId: listAgentWebhookDeliveries
+      summary: List an external agent's webhook's deliveries, newest first.
       tags: [integrations]
       x-permission: admin, or the account's owner
       parameters:
@@ -548,7 +548,7 @@ webhooks:
   accountReached:
     post:
       operationId: receiveAccountReached
-      summary: Receive, at a service account's webhook URL, each message that reaches the account.
+      summary: Receive, at an external agent's webhook URL, each message that reaches the agent.
       description: >-
         A direct message to the account, a message that mentions it, or a
         reply in a thread it follows. Aiyori retries until a 2xx answer, 6
@@ -683,7 +683,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        A service account's webhook: where Aiyori sends the messages that
+        An external agent's webhook: where Aiyori sends the messages that
         reach the account (accountReached).
       required: [id, accountId, url, privileged, bearerTokenSet, createdBy, createdAt]
       properties:
@@ -693,7 +693,7 @@ components:
         accountId:
           type: string
           format: uuid
-          description: The service account it sends for.
+          description: The agent it sends for.
         url:
           type: string
         privileged:
@@ -767,7 +767,7 @@ components:
         accountId:
           type: string
           format: uuid
-          description: The agent's service account.
+          description: The agent.
         invocationId:
           type: string
           format: uuid
@@ -829,7 +829,7 @@ components:
         accountId:
           type: string
           format: uuid
-          description: The service account the message reached.
+          description: The agent the message reached.
         channelId:
           type: string
           format: uuid
@@ -1486,7 +1486,7 @@ components:
 x-personal-data:
   serviceAccountWebhooks:
     type: array
-    description: The webhooks the person set for service accounts, by the account; never a secret.
+    description: The webhooks the person set for external agents, by the agent; never a secret.
     items:
       $ref: "#/components/schemas/ExportedAccountWebhook"
 x-audit-actions:

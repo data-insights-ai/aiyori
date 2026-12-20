@@ -65,8 +65,12 @@ func (c fixedCosts) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
-// oneAgent hosts one assistant every caller sees.
-type oneAgent struct{ module.HostedAgent }
+// oneAgent hosts one assistant every caller sees; what else the
+// module does is not asked.
+type oneAgent struct {
+	module.HostedAgent
+	module.Agents
+}
 
 func (a oneAgent) Visible(context.Context) ([]module.HostedAgent, error) {
 	return []module.HostedAgent{a.HostedAgent}, nil
@@ -80,7 +84,7 @@ func (a oneAgent) VisibleOne(_ context.Context, id uuid.UUID) (module.HostedAgen
 // them while it is on, and none while it is switched off.
 func TestHostedAgentsComeFromTheModuleThatIsOn(t *testing.T) {
 	t.Parallel()
-	helper := oneAgent{module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Helper"}}
+	helper := oneAgent{HostedAgent: module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Helper"}}
 	built := []module.Built{{Name: "invocations"}, {Name: "assistant", Agents: helper}}
 	on := hostedAgents{&built, func(string) bool { return true }}
 	got, err := on.Visible(t.Context())

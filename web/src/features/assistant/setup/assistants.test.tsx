@@ -6,7 +6,7 @@ import { renderPage } from '../../chat/testing';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
-import { openRecord } from '../../../test/dialogs';
+import { openNewAgent, openRecord } from '../../../test/dialogs';
 import { AgentsAdminPage } from '../../invocations/admin';
 import { AgentsSettingsPage } from '../../invocations/settings';
 
@@ -76,16 +76,15 @@ test('the administration shows the organization’s and other people’s assista
 
 test('an admin creates an organization assistant, changes and disables it', async () => {
   renderPage(AgentsAdminPage);
-  await userEvent.click(await screen.findByRole('button', { name: 'New assistant' }));
-  const create = within(await screen.findByRole('dialog', { name: 'New assistant' }));
+  const create = await openNewAgent('In Aiyori');
   await userEvent.type(create.getByLabelText('Name'), 'Support Desk');
   await userEvent.selectOptions(create.getByLabelText('Model'), 'claude-haiku-5');
   await userEvent.type(create.getByLabelText('Instructions'), 'Answer customers kindly.');
   await userEvent.click(create.getByLabelText('May use a browser'));
   await userEvent.click(create.getByLabelText('May keep files and run commands'));
-  await userEvent.click(create.getByRole('button', { name: 'Create assistant' }));
+  await userEvent.click(create.getByRole('button', { name: 'Create agent' }));
   await waitFor(() => {
-    expect(screen.queryByRole('dialog', { name: 'New assistant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'New agent' })).not.toBeInTheDocument();
   });
 
   const desk = await openRecord('Support Desk');
@@ -155,7 +154,7 @@ test('an assistant’s owner keeps notes for it, which only they see', async () 
 
 test('an assistant whose record did not load says so in place of its dialog', async () => {
   server.use(
-    http.get('/assistants', ({ response }) =>
+    http.get('/agents/{agentId}', ({ response }) =>
       response('default').json(
         { type: 'about:blank', title: 'Internal Server Error', status: 500 },
         { status: 500 },
@@ -211,25 +210,28 @@ test('an owner sees what their assistant can do, and why a connector is not used
 
 test('a rule of a scope I do not manage shows what it does, not its name, and Aiyori’s rules are translated', async () => {
   server.use(
-    http.get('/assistants/{assistantId}/capabilities', ({ params, response }) =>
+    http.get('/agents/{agentId}/capabilities', ({ params, response }) =>
       response(200).json({
-        assistantId: params.assistantId,
-        aiyoriRules: [{ id: 'material', text: 'The API’s own wording' }],
-        organizationInstructions: { present: true },
-        instructions: '',
-        switches: [],
-        skills: [],
-        connectors: [],
-        rules: [
-          {
-            scope: 'organization',
-            action: 'deny',
-            tools: ['send_mail'],
-            active: true,
-            reason: 'active',
-          },
-        ],
-        withheld: ['skills'],
+        runtime: 'hosted',
+        hosted: {
+          assistantId: params.agentId,
+          aiyoriRules: [{ id: 'material', text: 'The API’s own wording' }],
+          organizationInstructions: { present: true },
+          instructions: '',
+          switches: [],
+          skills: [],
+          connectors: [],
+          rules: [
+            {
+              scope: 'organization',
+              action: 'deny',
+              tools: ['send_mail'],
+              active: true,
+              reason: 'active',
+            },
+          ],
+          withheld: ['skills'],
+        },
       }),
     ),
   );

@@ -185,12 +185,12 @@ func (h *Handlers) DecideOwnerAccess(ctx context.Context, r api.DecideOwnerAcces
 	return api.DecideOwnerAccess200JSONResponse(toOwnerAccess(v)), nil
 }
 
-// EndOwnerAccess implements api.StrictServerInterface.
-func (h *Handlers) EndOwnerAccess(ctx context.Context, r api.EndOwnerAccessRequestObject) (api.EndOwnerAccessResponseObject, error) {
-	if err := h.parts.OAuth.EndOwnerAccess(ctx, uuid.UUID(r.UserId), uuid.UUID(r.KeyId)); err != nil {
-		return nil, err
+// EndAgentOwnerAccess implements api.StrictServerInterface.
+func (h *Handlers) EndAgentOwnerAccess(ctx context.Context, r api.EndAgentOwnerAccessRequestObject) (api.EndAgentOwnerAccessResponseObject, error) {
+	if err := h.parts.OAuth.EndOwnerAccess(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.KeyId)); err != nil {
+		return nil, h.external(ctx, r.AgentId, err)
 	}
-	return api.EndOwnerAccess204Response{}, nil
+	return api.EndAgentOwnerAccess204Response{}, nil
 }
 
 func toOwnerAccess(v oauth.OwnerAccessView) api.OwnerAccessRequest {

@@ -87,7 +87,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err != nil || d.Runtime != invocations.RuntimeExternal {
 		t.Errorf("opted in: %+v, %v", d, err)
 	}
-	o.shows(t, map[uuid.UUID]identity.Runtime{o.mine: identity.RuntimeExternal, o.ours: identity.RuntimeExternal})
+	o.shows(t, map[uuid.UUID]bool{o.mine: true, o.ours: true})
 	inv, token := o.externalOf(t, o.mine)
 	err = o.s.OptOut(key, o.mine)
 	if err != nil {
@@ -100,7 +100,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err := o.read(t, inv, token); !errors.Is(err, invocations.ErrHandleEnded) {
 		t.Errorf("its handle: %v", err)
 	}
-	o.shows(t, map[uuid.UUID]identity.Runtime{o.mine: identity.RuntimeNone})
+	o.shows(t, map[uuid.UUID]bool{o.mine: false})
 }
 
 // Out again, as a retry after a failure, still ends what is open, and
@@ -153,9 +153,19 @@ func TestAnOptInOrOutTellsEveryoneTheRuntimeChanged(t *testing.T) {
 
 // shows checks the runtimes identity shows of the agents in want, as the
 // module derives them for it.
-func (o owned) shows(t *testing.T, want map[uuid.UUID]identity.Runtime) {
+func (o owned) shows(t *testing.T, askable map[uuid.UUID]bool) {
 	t.Helper()
-	got, err := o.s.ServiceRuntimes(t.Context(), slices.Collect(maps.Keys(want)))
+	want := map[uuid.UUID]identity.Described{}
+	for id, yes := range askable {
+		want[id] = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: yes}
+	}
+	got, err := o.s.DescribeServices(t.Context(), slices.Collect(maps.Keys(want)))
+	for id := range got {
+		if d := got[id]; d.Host != "" {
+			d.Host = ""
+			got[id] = d
+		}
+	}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("identity shows %v, %v; want %v", got, err, want)
 	}

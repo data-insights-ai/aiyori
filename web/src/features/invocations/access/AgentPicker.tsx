@@ -8,7 +8,7 @@ import { usePeopleSearch } from '../../people/picker';
 
 /**
  * Picks one agent the directory finds as one types: those `keep` admits
- * (an outside agent, an assistant), left out who needs no picking
+ * (an outside agent, a hosted one), left out who needs no picking
  * (members). A second pick replaces the first.
  */
 export function AgentPicker({
@@ -29,14 +29,22 @@ export function AgentPicker({
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const search = usePeopleSearch(query);
-  const found = search.people.filter((p) => p.kind !== 'person' && !p.disabled && keep(p));
+  const found = search.people.filter((p) => p.kind === 'agent' && !p.disabled && keep(p));
   const [picked, setPicked] = useState<Person>();
   const options = [...(picked && picked.id === value ? [picked] : []), ...found]
     .filter((p, i, all) => all.findIndex((o) => o.id === p.id) === i)
     .map((p) => ({
       value: p.id,
       label: p.displayName,
-      marks: [{ label: t(`invocations.runtime.${p.runtime ?? 'none'}`) }],
+      marks: [
+        {
+          label: t(
+            p.runtime === 'external'
+              ? 'invocations.runtime.external'
+              : 'invocations.runtime.hosted',
+          ),
+        },
+      ],
     }));
   return (
     <MultiComboBox

@@ -153,7 +153,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   messages, scripts, imports) does only what the key may when it runs; a
   revoked key or disabled account stops what is queued.
 - A **person's own service account** (`@Grok` for their AI tool,
-  `createServiceAccount` with `personal`) is a member owned by them, shown
+  `createAgent` with runtime `external` and owner `me`) is a member owned by them, shown
   as "App of" its owner; the workspace's `serviceAccountCreation` allows
   it, at most 5 enabled and 25 in all each, never for guests. Only its
   owner issues its keys (chat only to start with), so it acts for nobody
@@ -186,21 +186,39 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   `invocations`). Every call of an agent is an invocation, written in
   the transaction that stores the message: agent, asker, conversation,
   trigger, hops, grant, runtime, the webhook's host, outcome and cost,
-  never text. An agent's runtime is derived, never set: `hosted` for an
-  assistant; `external` for a person's or the organization's service
-  account with a webhook and its owner's opt-in to the invocation
-  envelope (given from a browser session, ADR 0009); `none` for every
-  other account (an integration's, a workflow's, a provisioning
-  connection's, one without webhook or opt-in), whatever keys it holds.
-  A `none` account is never asked where it is no member. An outgoing
+  never text. What an account is is derived, never set: a person; an
+  agent, `hosted` (an assistant) or `external` (a person's or the
+  organization's service account); a workflow's account (a workflow's
+  or an integration's); or a system account (a provisioning
+  connection's or a meeting feed's, shown with its connection's name).
+  Only an agent is listed among agents (`listAgents`) or offered for a
+  mention. An external agent is **askable**, asked where it is no
+  member, only with a webhook and its owner's opt-in to the invocation
+  envelope (given from a browser session, ADR 0009); one that is not,
+  and every workflow's and system account, whatever keys it holds, is
+  never asked there and is reached as a member only. An outgoing
   webhook and a slash command are triggers on their integration's
-  `none` account: each firing is an invocation of it (trigger
+  account: each firing is an invocation of it (trigger
   `outgoingWebhook` or `command`, the message's author or the caller as
   asker) with today's payload, never an envelope, limited in hops and
   not capped. Removing the
   webhook or the opt-out closes the agent's open invocations as
-  `agentUnreachable` and ends their handles; every runtime change is
-  told to everyone signed in, so badges and mention lists follow.
+  `agentUnreachable` and ends their handles; every change of what an
+  agent is is told to everyone signed in, so badges and mention lists
+  follow.
+- **One agent, the same checks** (ADR 0040, "One thing: the agent").
+  `/agents` creates, reads, changes, disables and enables an agent of
+  either runtime, and each step is the operation it replaced, with that
+  operation's scope and rule: a hosted agent by the assistant module's
+  (`assistant:read`/`assistant:write`), an external one by identity's
+  service accounts (`identity:read`/`identity:write`; created only from
+  a browser session, disabled by its owner as their own or by an admin,
+  enabled only by an admin). A key needs only that runtime's scope
+  (`x-runtime-scopes`), no `agent:*` scope. What only one runtime has (a hosted agent's
+  versions, evaluations and notes; an external one's keys, webhook and
+  envelope) answers `wrongRuntime` (409) for the other runtime only to
+  whoever manages that agent, and 404 to anyone else, so an id tells no
+  one more than before.
   - **The grant** is what one invocation reads: ids only, the message,
     the thread or the conversation, each also with its documents (ADR
     0038). The default is

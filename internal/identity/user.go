@@ -226,20 +226,66 @@ type Manager struct {
 	Title    bool
 }
 
-// Runtime is where an agent's work runs (ADR 0040, "The runtime"): never
-// set by hand, derived from what the account is.
+// Party is what an account is to everyone outside identity (ADR 0040,
+// "One thing: the agent"): the API's kind. The database keeps Kind
+// (assistant and service) so the previous release runs on it; Party is
+// derived from the account and what the modules know of it.
+type Party string
+
+// The parties.
+const (
+	PartyPerson Party = "person"
+	// PartyAgent: an account someone made to be asked, hosted (an
+	// assistant) or external (a person's or the organization's service
+	// account).
+	PartyAgent Party = "agent"
+	// PartyWorkflow: the account a workflow posts as (keyless), and an
+	// integration's, which becomes its workflow's (ADR 0037).
+	PartyWorkflow Party = "workflow"
+	// PartySystem: an account Aiyori runs for a connection of the
+	// workspace, a provisioning connection's or a meeting feed's.
+	PartySystem Party = "system"
+)
+
+// PartyOf is the party of an account of kind as far as the kind alone
+// tells: a service account is taken for an agent until its module says
+// otherwise (Described).
+func PartyOf(kind Kind) Party {
+	switch kind {
+	case KindAssistant, KindService:
+		return PartyAgent
+	}
+	return PartyPerson
+}
+
+// Runtime is where an agent's work runs (ADR 0040, "The runtime"),
+// chosen when it is made: an assistant is hosted, an agent's service
+// account external.
 type Runtime string
 
 // The runtimes.
 const (
 	RuntimeHosted   Runtime = "hosted"
 	RuntimeExternal Runtime = "external"
-	RuntimeNone     Runtime = "none"
 )
 
-// Runtimes derive the runtimes of service accounts (the invocations
-// module): external with a webhook and its owner's envelope opt-in, none
-// otherwise.
+// Described is an account as the API shows what it is: its party and,
+// for an agent, its runtime; an external agent is Askable where it is no
+// member once it has a webhook (sending to Host) and its owner's opt-in
+// to the invocation envelope.
+type Described struct {
+	Party   Party
+	Runtime Runtime
+	Askable bool
+	Host    string
+}
+
+// Agent reports whether d is an agent.
+func (d Described) Agent() bool { return d.Party == PartyAgent }
+
+// Runtimes describe service accounts (the invocations module): which are
+// agents, workflows' or system accounts, and of an agent whether it can
+// be asked where it is no member.
 type Runtimes interface {
-	ServiceRuntimes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Runtime, error)
+	DescribeServices(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Described, error)
 }

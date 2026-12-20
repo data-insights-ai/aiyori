@@ -6,7 +6,8 @@ import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
 import { scrollToEnds } from '../../../test/intersection';
 import { renderPage } from '../../chat/testing';
-import { mockAgentPageSize } from '../mocks/invocations';
+import { mockAgentPageSize } from '../mocks/agentRecords';
+import { mockAgentHost } from '../mocks/agents';
 import { AgentsAdminPage } from '../admin';
 import { AgentsSettingsPage } from '../settings';
 
@@ -23,7 +24,7 @@ test('the settings list one’s own agents and the organization’s, each by how
   renderPage(AgentsSettingsPage);
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await row('Research Aid')).toHaveTextContent(
-    'Assistant · Reads where it is no member: The thread',
+    'In Aiyori · Reads where it is no member: The thread',
   );
   await userEvent.click(screen.getByRole('tab', { name: 'Organization' }));
   const organization = screen.getByRole('tabpanel', { name: 'Organization' });
@@ -31,45 +32,48 @@ test('the settings list one’s own agents and the organization’s, each by how
     await within(organization).findByRole('button', { name: /^Release Helper/ }),
   ).toBeVisible();
   expect(await row('Research agent')).toHaveTextContent(
-    'Outside agent · Reads where it is no member: The message that asks it',
+    `Outside · ${mockAgentHost} · Reads where it is no member: The message that asks it`,
   );
 });
 
-test('the administration lists the people’s agents with their owners, and an app only as a member', async () => {
+test('the administration lists the people’s agents with their owners, and no workflow’s account', async () => {
   renderPage(AgentsAdminPage);
-  const app = await row('Deploy bot');
-  expect(app).toHaveTextContent('App · Only where it is a member');
-  // Every row has its mark, so the names line up: a service account's
-  // from its name, an assistant's own initials.
-  expect(app.querySelector('.avatar')).toHaveTextContent('DB');
+  const outside = await row('Research agent');
+  // Every row has its mark, so the names line up: an outside agent's
+  // from its name, a hosted one's own initials.
+  expect(outside.querySelector('.avatar')).toHaveTextContent('RA');
   expect((await row('Release Helper')).querySelector('.avatar')).toHaveTextContent('RH');
+  // A workflow's or an integration's account is no agent (ADR 0040).
+  expect(screen.queryByRole('button', { name: /^Deploy bot/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: "People's" }));
   expect(await row('Research Aid')).toHaveTextContent('Ada Admin');
 });
 
-test('the list goes on page by page, from the assistants into the service accounts', async () => {
+test('the list goes on page by page, from the hosted agents into the outside ones', async () => {
   const pages: (string | null)[] = [];
   server.use(
     http.get('/agents', ({ query }) => {
-      pages.push(query.get('cursor'));
+      // The list's own pages, not the hosted agents' settings, which
+      // read every page at once.
+      if (query.get('limit') !== '200') pages.push(query.get('cursor'));
       return undefined; // the mock's own page
     }),
   );
-  // A page of one: the organization's assistant, then the people's, then
-  // the service accounts, each as the end comes into view.
+  // A page of one: the organization's hosted agent, then the people's,
+  // then the outside ones, each as the end comes into view.
   mockAgentPageSize(1);
   renderPage(AgentsAdminPage);
   await waitFor(() => {
     expect(pages).toHaveLength(1);
   });
-  for (let i = 1; i < 20 && !screen.queryByRole('button', { name: /^Deploy bot/ }); i++) {
+  for (let i = 1; i < 20 && !screen.queryByRole('button', { name: /^Research agent/ }); i++) {
     scrollToEnds();
     await waitFor(() => {
       expect(pages.length).toBeGreaterThan(i);
     });
   }
   expect(await row('Release Helper')).toBeInTheDocument();
-  expect(await row('Deploy bot')).toHaveTextContent('App');
+  expect(await row('Research agent')).toHaveTextContent('Outside');
   expect(pages[0]).toBeNull();
   expect(pages.length).toBeGreaterThan(2);
   expect(pages.slice(1).every((c) => c !== null)).toBe(true);

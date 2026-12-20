@@ -159,17 +159,17 @@ paths:
                 $ref: "#/components/schemas/ChannelEntry"
         default:
           $ref: "#/components/responses/Problem"
-  /assistants/{assistantId}/notes:
+  /agents/{agentId}/notes:
     parameters:
-      - $ref: "#/components/parameters/AssistantId"
+      - $ref: "#/components/parameters/AgentId"
     get:
-      operationId: listAssistantNotes
-      summary: List the caller's notes for one of their own assistants, oldest first.
+      operationId: listAgentNotes
+      summary: List the caller's notes for one of their own hosted agents, oldest first.
       description: >-
         Preferences and context the assistant reads in the caller's own
         runs (their direct conversation with it, its tasks, their slash
         commands). Only the caller sees them, admins included; another
-        person's assistant is 404. Changes reach the caller's user:<id> as
+        person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as
         assistant-notes.changed.
       tags: [memory]
       x-permission: owner
@@ -183,8 +183,8 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAssistantNote
-      summary: Add a note for one of the caller's own assistants.
+      operationId: createAgentNote
+      summary: Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
       tags: [memory]
       x-permission: owner
       requestBody:
@@ -202,11 +202,11 @@ paths:
                 $ref: "#/components/schemas/AssistantNote"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-notes/{noteId}:
+  /agent-notes/{noteId}:
     parameters:
       - $ref: "#/components/parameters/NoteId"
     patch:
-      operationId: updateAssistantNote
+      operationId: updateAgentNote
       summary: Change the text of one of the caller's notes.
       tags: [memory]
       x-permission: owner
@@ -226,7 +226,7 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     delete:
-      operationId: deleteAssistantNote
+      operationId: deleteAgentNote
       summary: Remove one of the caller's notes.
       tags: [memory]
       x-permission: owner
@@ -353,11 +353,11 @@ components:
       properties:
         kind:
           type: string
-          enum: [person, assistant, workflow, poll]
+          enum: [person, agent, workflow, poll]
         runId:
           type: string
           format: uuid
-          description: The assistant's answer or the workflow run that wrote it.
+          description: The agent's answer or the workflow run that wrote it.
     ChannelEntryForeignInput:
       type: object
       additionalProperties: false

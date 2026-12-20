@@ -78,9 +78,9 @@ func TestTheExportIsOneJSONDocumentOfTheContractsShape(t *testing.T) {
 		len(got.Files) != 1 || got.Files[0].MessageId != nil || got.Sessions == nil || got.SavedMessages == nil {
 		t.Errorf("access and chat: %+v %+v %+v", got.ChannelMemberships, got.Status, got.Files)
 	}
-	if owned := *got.ServiceAccounts; len(owned) != 1 || uuid.UUID(owned[0].Id) != grok.ID || !owned[0].Disabled ||
+	if owned := *got.Agents; len(owned) != 1 || uuid.UUID(owned[0].Id) != grok.ID || !owned[0].Disabled ||
 		len(owned[0].ApiKeys) != 1 || owned[0].ApiKeys[0].Name != "tool" {
-		t.Errorf("own service accounts: %+v", owned)
+		t.Errorf("own agents: %+v", owned)
 	}
 	if got.AnonymousVotes == nil || len(*got.AnonymousVotes) != 1 || uuid.UUID((*got.AnonymousVotes)[0].MessageId) != modules.Chat.Voted[0].MessageID {
 		t.Errorf("anonymous votes %+v", got.AnonymousVotes)

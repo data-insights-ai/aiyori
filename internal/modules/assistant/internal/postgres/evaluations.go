@@ -60,18 +60,18 @@ func (f *Feedback) InsertEvaluationSet(ctx context.Context, s feedback.Evaluatio
 	})
 }
 
-// UpdateEvaluationSet implements feedback.Store.
-func (f *Feedback) UpdateEvaluationSet(ctx context.Context, s feedback.EvaluationSet, ev assistant.Event) error {
+// UpdateAgentEvaluationSet implements feedback.Store.
+func (f *Feedback) UpdateAgentEvaluationSet(ctx context.Context, s feedback.EvaluationSet, ev assistant.Event) error {
 	return f.changes.inTx(ctx, ev, func(q *gen.Queries) error {
-		n, err := q.UpdateEvaluationSet(ctx, gen.UpdateEvaluationSetParams{ID: s.ID, Name: s.Name, Questions: s.Questions, UpdatedAt: s.UpdatedAt})
+		n, err := q.UpdateAgentEvaluationSet(ctx, gen.UpdateAgentEvaluationSetParams{ID: s.ID, Name: s.Name, Questions: s.Questions, UpdatedAt: s.UpdatedAt})
 		return found(n, err)
 	})
 }
 
-// DeleteEvaluationSet implements feedback.Store.
-func (f *Feedback) DeleteEvaluationSet(ctx context.Context, id uuid.UUID, ev assistant.Event) error {
+// DeleteAgentEvaluationSet implements feedback.Store.
+func (f *Feedback) DeleteAgentEvaluationSet(ctx context.Context, id uuid.UUID, ev assistant.Event) error {
 	return f.changes.inTx(ctx, ev, func(q *gen.Queries) error {
-		return found(q.DeleteEvaluationSet(ctx, id))
+		return found(q.DeleteAgentEvaluationSet(ctx, id))
 	})
 }
 
@@ -190,10 +190,10 @@ func toSide(s gen.AssistantEvaluationSide) feedback.Side {
 	}
 }
 
-// DeleteEvaluation implements feedback.Store.
-func (f *Feedback) DeleteEvaluation(ctx context.Context, id uuid.UUID, ev assistant.Event) error {
+// DeleteAgentEvaluation implements feedback.Store.
+func (f *Feedback) DeleteAgentEvaluation(ctx context.Context, id uuid.UUID, ev assistant.Event) error {
 	return f.changes.inTx(ctx, ev, func(q *gen.Queries) error {
-		return found(q.DeleteEvaluation(ctx, id))
+		return found(q.DeleteAgentEvaluation(ctx, id))
 	})
 }
 

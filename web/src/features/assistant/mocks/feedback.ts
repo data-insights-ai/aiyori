@@ -170,11 +170,11 @@ export const feedbackHandlers = [
       items: [...state.ratings.values()].filter((r) => ids.has(r.answerId)),
     });
   }),
-  http.get('/assistants/{assistantId}/versions', ({ params, query, response }) => {
-    if (!mockAssistant(params.assistantId))
+  http.get('/agents/{agentId}/versions', ({ params, query, response }) => {
+    if (!mockAssistant(params.agentId))
       return response('default').json(notFound.body, notFound.init);
     const cursor = query.get('cursor');
-    const all = results(params.assistantId).filter(
+    const all = results(params.agentId).filter(
       (v) => cursor === null || v.version < Number(cursor),
     );
     const items = all.slice(0, pageOf(query.get('limit')));
@@ -184,14 +184,14 @@ export const feedbackHandlers = [
       ...(all.length > items.length && last ? { nextCursor: String(last.version) } : {}),
     });
   }),
-  http.get('/assistants/{assistantId}/evaluation-sets', ({ params, response }) =>
+  http.get('/agents/{agentId}/evaluation-sets', ({ params, response }) =>
     response(200).json({
       items: state.sets
-        .filter((s) => s.assistantId === params.assistantId)
+        .filter((s) => s.assistantId === params.agentId)
         .sort((a, b) => a.name.localeCompare(b.name)),
     }),
   ),
-  http.post('/assistants/{assistantId}/evaluation-sets', async ({ params, request, response }) => {
+  http.post('/agents/{agentId}/evaluation-sets', async ({ params, request, response }) => {
     const fields = setRequest(await request.json());
     if (!fields) {
       const invalid = failure(422);
@@ -199,7 +199,7 @@ export const feedbackHandlers = [
     }
     const set = {
       id: newId(),
-      assistantId: params.assistantId,
+      assistantId: params.agentId,
       ...fields,
       createdAt: now(),
       updatedAt: now(),
@@ -208,39 +208,34 @@ export const feedbackHandlers = [
     told({
       type: 'evaluation_set.updated',
       setId: set.id,
-      ownerId: params.assistantId,
+      ownerId: params.agentId,
     });
     return response(201).json(set);
   }),
-  http.put(
-    '/assistants/{assistantId}/evaluation-sets/{setId}',
-    async ({ params, request, response }) => {
-      const fields = setRequest(await request.json());
-      const set = state.sets.find(
-        (s) => s.id === params.setId && s.assistantId === params.assistantId,
-      );
-      if (!set) return response('default').json(notFound.body, notFound.init);
-      if (!fields) {
-        const invalid = failure(422);
-        return response('default').json(invalid.body, invalid.init);
-      }
-      Object.assign(set, fields, { updatedAt: now() });
-      told({
-        type: 'evaluation_set.updated',
-        setId: set.id,
-        ownerId: params.assistantId,
-      });
-      return response(200).json(set);
-    },
-  ),
-  http.delete('/assistants/{assistantId}/evaluation-sets/{setId}', ({ params, response }) => {
+  http.put('/agents/{agentId}/evaluation-sets/{setId}', async ({ params, request, response }) => {
+    const fields = setRequest(await request.json());
+    const set = state.sets.find((s) => s.id === params.setId && s.assistantId === params.agentId);
+    if (!set) return response('default').json(notFound.body, notFound.init);
+    if (!fields) {
+      const invalid = failure(422);
+      return response('default').json(invalid.body, invalid.init);
+    }
+    Object.assign(set, fields, { updatedAt: now() });
+    told({
+      type: 'evaluation_set.updated',
+      setId: set.id,
+      ownerId: params.agentId,
+    });
+    return response(200).json(set);
+  }),
+  http.delete('/agents/{agentId}/evaluation-sets/{setId}', ({ params, response }) => {
     const before = state.sets.length;
     state.sets = state.sets.filter((s) => s.id !== params.setId);
     if (state.sets.length === before) return response('default').json(notFound.body, notFound.init);
     told({
       type: 'evaluation_set.updated',
       setId: params.setId,
-      ownerId: params.assistantId,
+      ownerId: params.agentId,
     });
     return response(204).empty();
   }),
@@ -249,19 +244,17 @@ export const feedbackHandlers = [
 
 function evaluationHandlers() {
   return [
-    http.get('/assistants/{assistantId}/evaluations', ({ params, response }) =>
+    http.get('/agents/{agentId}/evaluations', ({ params, response }) =>
       response(200).json({
         items: state.evaluations
-          .filter((e) => e.assistantId === params.assistantId)
+          .filter((e) => e.assistantId === params.agentId)
           .map((e) => ({ ...e, answers: [], sides: e.sides.map((s) => ({ ...s, costUsd: 0 })) })),
       }),
     ),
-    http.post('/assistants/{assistantId}/evaluations', async ({ params, request, response }) => {
+    http.post('/agents/{agentId}/evaluations', async ({ params, request, response }) => {
       const body = await request.json();
-      const set = state.sets.find(
-        (s) => s.id === body.setId && s.assistantId === params.assistantId,
-      );
-      const sides = body.sides.map((choice) => sideOf(params.assistantId, choice));
+      const set = state.sets.find((s) => s.id === body.setId && s.assistantId === params.agentId);
+      const sides = body.sides.map((choice) => sideOf(params.agentId, choice));
       // AI_EVALUATIONS_PER_PERSON_PER_HOUR, 3 unless configured.
       const hourAgo = Date.now() - 3_600_000;
       if (state.evaluations.filter((e) => Date.parse(e.createdAt) > hourAgo).length >= 3) {
@@ -274,7 +267,7 @@ function evaluationHandlers() {
       }
       const started: Evaluation = {
         id: newId(),
-        assistantId: params.assistantId,
+        assistantId: params.agentId,
         setId: set.id,
         setName: set.name,
         questions: [...set.questions],
@@ -287,19 +280,19 @@ function evaluationHandlers() {
       told({
         type: 'evaluation.updated',
         evaluationId: started.id,
-        ownerId: params.assistantId,
+        ownerId: params.agentId,
       });
       return response(202).json(started);
     }),
-    http.get('/assistants/{assistantId}/evaluations/{evaluationId}', ({ params, response }) => {
+    http.get('/agents/{agentId}/evaluations/{evaluationId}', ({ params, response }) => {
       const found = state.evaluations.find(
-        (e) => e.id === params.evaluationId && e.assistantId === params.assistantId,
+        (e) => e.id === params.evaluationId && e.assistantId === params.agentId,
       );
       return found
         ? response(200).json(found)
         : response('default').json(notFound.body, notFound.init);
     }),
-    http.delete('/assistants/{assistantId}/evaluations/{evaluationId}', ({ params, response }) => {
+    http.delete('/agents/{agentId}/evaluations/{evaluationId}', ({ params, response }) => {
       const found = state.evaluations.find((e) => e.id === params.evaluationId);
       if (!found) return response('default').json(notFound.body, notFound.init);
       if (found.state === 'running') {
@@ -310,7 +303,7 @@ function evaluationHandlers() {
       told({
         type: 'evaluation.updated',
         evaluationId: found.id,
-        ownerId: params.assistantId,
+        ownerId: params.agentId,
       });
       return response(204).empty();
     }),

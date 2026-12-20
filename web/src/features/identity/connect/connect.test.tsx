@@ -48,11 +48,11 @@ test('a person connects a tool as a new service account of their own, with less 
   await waitFor(() => {
     expect(leaveFor).toHaveBeenCalledWith(expect.stringContaining('code=mockcode'));
   });
-  const { data: accounts } = await api.GET('/me/service-accounts');
-  const account = accounts?.items.find((a) => a.displayName === 'Desk Assistant');
-  expect(account).toBeDefined();
-  const { data: keys } = await api.GET('/service-accounts/{userId}/api-keys', {
-    params: { path: { userId: account?.id ?? '' } },
+  const { data: agents } = await api.GET('/agents', { params: { query: {} } });
+  const account = agents?.items.find((a) => a.displayName === 'Desk Assistant');
+  expect(account?.runtime).toBe('external');
+  const { data: keys } = await api.GET('/agents/{agentId}/api-keys', {
+    params: { path: { agentId: account?.id ?? '' } },
   });
   expect(keys?.items[0]).toMatchObject({
     scopes: ['chat:read'],
@@ -107,10 +107,10 @@ test('what is granted already is marked only for the account the tool would act 
     params: { path: { requestId: mockOAuthRequestId } },
     body: { scopes: ['chat:read'], newServiceAccount: 'Desk' },
   });
-  await api.POST('/service-accounts', { body: { displayName: 'Notes', personal: true } });
+  await api.POST('/agents', { body: { runtime: 'external', displayName: 'Notes', owner: 'me' } });
   renderConnect(`/connect/${(await openRequest()).id}`);
   expect(await screen.findByText('Already granted: Read.')).toBeInTheDocument();
-  const account = screen.getByRole('combobox', { name: /^Service account/ });
+  const account = screen.getByRole('combobox', { name: /^Agent/ });
   await userEvent.selectOptions(account, 'Create a new one');
   expect(screen.queryByText(/^Already granted/)).not.toBeInTheDocument();
   await userEvent.selectOptions(account, 'Notes');
@@ -120,15 +120,13 @@ test('what is granted already is marked only for the account the tool would act 
 });
 
 test('the account the tool acts as shows where it runs and its owner’s envelope opt-in', async () => {
-  await api.POST('/service-accounts', { body: { displayName: 'Notes', personal: true } });
+  await api.POST('/agents', { body: { runtime: 'external', displayName: 'Notes', owner: 'me' } });
   renderConnect(`/connect/${mockOAuthRequestId}`);
-  const account = await screen.findByRole('combobox', { name: /^Service account/ });
-  expect(screen.queryByText(/^Runs as/)).not.toBeInTheDocument();
+  const account = await screen.findByRole('combobox', { name: /^Agent/ });
+  expect(screen.queryByText(/^Reached only/)).not.toBeInTheDocument();
   await within(account).findByRole('option', { name: 'Notes' });
   await userEvent.selectOptions(account, 'Notes');
-  expect(
-    await screen.findByText('Runs as: an app, reached only where it is a member'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Reached only where it is a member.')).toBeInTheDocument();
   const optIn = await screen.findByRole('switch', {
     name: /People may ask this agent where it is no member/,
   });

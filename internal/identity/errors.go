@@ -4,6 +4,7 @@ package identity
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -60,6 +61,13 @@ var (
 	// it.
 	ErrSignInAgain = errors.New("identity: this change needs a sign-in within the last 10 minutes; sign in again")
 )
+
+// ErrWrongRuntime: the operation is of the other runtime than the agent's
+// (ADR 0040): a hosted agent's versions, evaluations or notes asked of an
+// external agent, an external one's keys, webhook or envelope of a hosted
+// agent. A conflict, answered as the problem type wrong-runtime, and only
+// to whoever manages the agent; anyone else gets ErrNotFound as before.
+var ErrWrongRuntime = fmt.Errorf("%w: the agent runs elsewhere; this is the other runtime's", ErrConflict)
 
 // LogoutKeysBusyError: a logout token needs the provider's current keys,
 // which could not be fetched yet: the last fetch was too recent (one a

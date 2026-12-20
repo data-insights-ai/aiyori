@@ -69,8 +69,36 @@ func AdminScope(scope string) string {
 }
 
 // Scope is the API key scope an operation needs (ADR 0009): its
-// OperationScope, or for x-permission admin that area's AdminScope.
+// OperationScope, or for x-permission admin that area's AdminScope; for
+// an operation with x-runtime-scopes the alternatives of Scopes, joined
+// by " or ", as people read it.
 func Scope(method string, op *openapi3.Operation) string {
+	if alternatives := Scopes(method, op); len(alternatives) > 1 {
+		return strings.Join(alternatives, " or ")
+	}
+	return ownScope(method, op)
+}
+
+// Scopes are the scopes of which an API key needs one for an operation:
+// its own scope, or for x-runtime-scopes, an operation on an agent of
+// either runtime (ADR 0040), the scope of each area it names at the
+// operation's level, the agent's runtime's, which its service checks.
+func Scopes(method string, op *openapi3.Operation) []string {
+	areas, _ := op.Extensions["x-runtime-scopes"].([]any)
+	if len(areas) == 0 {
+		return []string{ownScope(method, op)}
+	}
+	_, level, _ := strings.Cut(OperationScope(method, op), ":")
+	out := make([]string, 0, len(areas))
+	for _, a := range areas {
+		area, _ := a.(string)
+		out = append(out, area+":"+level)
+	}
+	return out
+}
+
+// ownScope is the scope of the operation's tag.
+func ownScope(method string, op *openapi3.Operation) string {
 	scope := OperationScope(method, op)
 	if op.Extensions["x-permission"] == "admin" {
 		return AdminScope(scope)

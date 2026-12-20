@@ -4,10 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
-import { identityKeys, useIsGuest } from '../identity';
+import { everyAgent, identityKeys, useIsGuest } from '../identity';
 
 export type Assistant = components['schemas']['Assistant'];
-export type AssistantRequest = components['schemas']['AssistantRequest'];
+type Agent = components['schemas']['Agent'];
+/** A new hosted agent: its name and owner beside its settings, as
+ * createAgent takes them. */
+export type AssistantRequest = components['schemas']['HostedAgentSettings'] &
+  Pick<components['schemas']['AgentRequest'], 'displayName' | 'owner'>;
 export type AssistantChange = components['schemas']['AssistantChange'];
 export type StreamedAnswer = components['schemas']['CommandAnswer'];
 export type UsageGrouping = 'person' | 'channel' | 'model';
@@ -81,19 +85,37 @@ export const billingKeys = {
   usage: (month: string, by: UsageGrouping) => ['billing', 'usage', month, by] as const,
 };
 
-/** The assistants the caller sees: the organization's, their own, and for
- * admins everyone's. */
+/** The hosted agents the caller sees, with their settings: the
+ * organization's, their own, and for admins everyone's; every page of
+ * listAgents. */
 export function useAssistants() {
   const guest = useIsGuest();
   return useQuery({
     queryKey: assistantKeys.list,
     enabled: !guest,
+    queryFn: async () => (await everyAgent()).flatMap((a) => (a.hosted ? [a.hosted] : [])),
+  });
+}
+
+/** One hosted agent with its settings (getAgent), under the list's key
+ * so every change of an agent refreshes it. */
+export function useAssistant(agentId: string) {
+  return useQuery({
+    queryKey: [...assistantKeys.list, agentId],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants');
+      const { data, error, response } = await api.GET('/agents/{agentId}', {
+        params: { path: { agentId } },
+      });
       if (error) fail(error, response);
-      return data.items;
+      return hosted(data);
     },
   });
+}
+
+/** The settings of the agent an operation answered, which is hosted. */
+function hosted(a: Agent): Assistant {
+  if (!a.hosted) throw new Error(`agent ${a.id} is not hosted`);
+  return a.hosted;
 }
 
 /** What an assistant can do when the caller asks it: directly, or
@@ -102,11 +124,12 @@ export function useAssistantCapabilities(assistantId: string, channelId?: string
   return useQuery({
     queryKey: assistantKeys.capabilities(assistantId, channelId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/capabilities', {
-        params: { path: { assistantId }, query: channelId ? { channelId } : {} },
+      const { data, error, response } = await api.GET('/agents/{agentId}/capabilities', {
+        params: { path: { agentId: assistantId }, query: channelId ? { channelId } : {} },
       });
       if (error) fail(error, response);
-      return data;
+      if (!data.hosted) throw new Error(`agent ${assistantId} is not hosted`);
+      return data.hosted;
     },
   });
 }
@@ -139,10 +162,12 @@ function useRefresh() {
 export function useCreateAssistant() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (body: AssistantRequest) => {
-      const { data, error, response } = await api.POST('/assistants', { body });
+    mutationFn: async ({ displayName, owner, ...settings }: AssistantRequest) => {
+      const { data, error, response } = await api.POST('/agents', {
+        body: { runtime: 'hosted', displayName, owner, hosted: settings },
+      });
       if (error) fail(error, response);
-      return data;
+      return hosted(data);
     },
     onSuccess: refresh,
   });
@@ -152,12 +177,12 @@ export function useUpdateAssistant(assistantId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (body: AssistantChange) => {
-      const { data, error, response } = await api.PATCH('/assistants/{assistantId}', {
-        params: { path: { assistantId } },
-        body,
+      const { data, error, response } = await api.PATCH('/agents/{agentId}', {
+        params: { path: { agentId: assistantId } },
+        body: { hosted: body },
       });
       if (error) fail(error, response);
-      return data;
+      return hosted(data);
     },
     onSuccess: refresh,
   });
@@ -168,12 +193,12 @@ export function useSetAssistantDisabled(assistantId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (disabled: boolean) => {
-      const path = disabled
-        ? '/assistants/{assistantId}/disable'
-        : '/assistants/{assistantId}/enable';
-      const { data, error, response } = await api.POST(path, { params: { path: { assistantId } } });
+      const path = disabled ? '/agents/{agentId}/disable' : '/agents/{agentId}/enable';
+      const { data, error, response } = await api.POST(path, {
+        params: { path: { agentId: assistantId } },
+      });
       if (error) fail(error, response);
-      return data;
+      return hosted(data);
     },
     onSuccess: refresh,
   });

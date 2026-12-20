@@ -155,7 +155,9 @@ function AssistantField({
   const members = useMembers(channelId).data ?? [];
   const options = [
     { id: '', displayName: t('meetings.tool.noAssistant') },
-    ...members.map((m) => person(m.userId)).filter((p) => p.kind === 'assistant'),
+    ...members
+      .map((m) => person(m.userId))
+      .filter((p) => p.kind === 'agent' && p.runtime === 'hosted'),
   ];
   return (
     <Select

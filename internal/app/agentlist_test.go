@@ -51,7 +51,7 @@ func newAgentWorld(t *testing.T) agentWorld {
 type agentPage struct {
 	Items []struct {
 		ID         uuid.UUID `json:"id"`
-		Kind       string    `json:"kind"`
+		Runtime    string    `json:"runtime"`
 		LogVisible bool      `json:"logVisible"`
 	} `json:"items"`
 	NextCursor string `json:"nextCursor"`
@@ -73,7 +73,7 @@ func (w agentWorld) listed(t *testing.T, token, limit string) []uuid.UUID {
 			t.Fatal(err)
 		}
 		for _, a := range page.Items {
-			if a.Kind == string(identity.KindService) {
+			if a.Runtime == string(identity.RuntimeExternal) {
 				out = append(out, a.ID)
 			}
 		}

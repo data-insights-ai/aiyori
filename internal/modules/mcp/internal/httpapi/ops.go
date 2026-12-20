@@ -92,7 +92,7 @@ func (o *Ops) Do(ctx context.Context, name string, args map[string]any) (*record
 		ctx, cancel = context.WithTimeout(ctx, o.opTimeout)
 		defer cancel()
 	}
-	if lacksScope(ctx, t.Scope) {
+	if lacksScope(ctx, t.Scopes...) {
 		return nil, Problem(fmt.Sprintf("%s needs the scope %s, which this connection lacks", name, t.Scope))
 	}
 	req, err := request(ctx, t, args)

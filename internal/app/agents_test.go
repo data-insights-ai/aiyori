@@ -42,7 +42,7 @@ func sendA2A(t *testing.T, w keyWorld, token string, assistantID uuid.UUID, cont
 	t.Helper()
 	body := `{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m1","role":"ROLE_USER","contextId":"` + contextID +
 		`","parts":[{"text":"Summarize the week."}]},"configuration":{"returnImmediately":true}}}`
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, endpointPath(t, "callAssistantA2A", assistantID.String()), strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, endpointPath(t, "callAgentA2A", assistantID.String()), strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("A2A-Version", "1.0")
@@ -92,7 +92,7 @@ func TestAnOutsideAgentReachesTheAssistantOnlyInItsKeysChannels(t *testing.T) {
 func TestTheAgentEndpointsTakeOnlyAPIKeys(t *testing.T) {
 	t.Parallel()
 	w, helper := a2aWorld(t)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, endpointPath(t, "getAssistantAgentCard", helper.String()), nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, endpointPath(t, "getAgentCard", helper.String()), nil)
 	rec := httptest.NewRecorder()
 	w.app.handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -101,7 +101,7 @@ func TestTheAgentEndpointsTakeOnlyAPIKeys(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+w.token)
 	rec = httptest.NewRecorder()
 	w.app.handler.ServeHTTP(rec, req)
-	card, endpoint := rec.Body.String(), "https://chat.example"+endpointPath(t, "callAssistantA2A", helper.String())
+	card, endpoint := rec.Body.String(), "https://chat.example"+endpointPath(t, "callAgentA2A", helper.String())
 	if rec.Code != http.StatusOK || !strings.Contains(card, `"protocolBinding":"JSONRPC"`) || !strings.Contains(card, endpoint) {
 		t.Errorf("card %d: %s", rec.Code, rec.Body)
 	}

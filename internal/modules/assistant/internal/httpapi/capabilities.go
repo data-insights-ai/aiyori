@@ -12,19 +12,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/capabilities"
 )
 
-// GetAssistantCapabilities implements api.StrictServerInterface.
-func (h *Handlers) GetAssistantCapabilities(
-	ctx context.Context, r api.GetAssistantCapabilitiesRequestObject,
-) (api.GetAssistantCapabilitiesResponseObject, error) {
-	var channel uuid.UUID
-	if r.Params.ChannelId != nil {
-		channel = uuid.UUID(*r.Params.ChannelId)
-	}
-	v, err := h.capabilities.View(ctx, uuid.UUID(r.AssistantId), channel)
+// HostedCapabilities is what a hosted agent can do when the caller asks
+// it, for getAgentCapabilities: as in a direct conversation with it, or
+// as mentioned in channel unless it is the nil id.
+func (h *Handlers) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.AssistantCapabilities, error) {
+	v, err := h.capabilities.View(ctx, id, channel)
 	if err != nil {
-		return nil, err
+		return api.AssistantCapabilities{}, err
 	}
-	return api.GetAssistantCapabilities200JSONResponse(toCapabilities(v)), nil
+	return toCapabilities(v), nil
 }
 
 func toCapabilities(v capabilities.View) api.AssistantCapabilities {

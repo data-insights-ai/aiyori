@@ -74,7 +74,7 @@ func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *clien
 	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService, memory.WithClock(clock))
 	parts := memorytest.PartsOf(service)
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) { apitest.Error(w, err, statusOf(err)) }
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(parts.Record, parts.Notes)}, nil,
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(parts.Record, parts.Notes, nil)}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t, chats: chats, parts: chattest.WithParts(chats, chatStore)}
@@ -170,27 +170,27 @@ func TestTheNoteOperations(t *testing.T) {
 	accounts.Assistants[mine] = ada
 	c := newClient(t, now, accounts)
 	c.as = ada
-	created := c.do(http.MethodPost, "/assistants/"+mine.String()+"/notes", map[string]any{"text": "Answer in German"})
+	created := c.do(http.MethodPost, "/agents/"+mine.String()+"/notes", map[string]any{"text": "Answer in German"})
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.Code, created.Body)
 	}
 	note := decode[api.AssistantNote](t, created)
-	if rec := c.do(http.MethodPatch, "/assistant-notes/"+note.Id.String(), map[string]any{"text": "Answer in English"}); rec.Code != http.StatusOK {
+	if rec := c.do(http.MethodPatch, "/agent-notes/"+note.Id.String(), map[string]any{"text": "Answer in English"}); rec.Code != http.StatusOK {
 		t.Errorf("update: %d", rec.Code)
 	}
-	list := decode[api.AssistantNoteList](t, c.do(http.MethodGet, "/assistants/"+mine.String()+"/notes", nil))
+	list := decode[api.AssistantNoteList](t, c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil))
 	if len(list.Items) != 1 || list.Items[0].Text != "Answer in English" {
 		t.Errorf("list: %+v", list.Items)
 	}
 	c.as = bob
-	if rec := c.do(http.MethodGet, "/assistants/"+mine.String()+"/notes", nil); rec.Code != http.StatusNotFound {
+	if rec := c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("Bob lists: %d", rec.Code)
 	}
-	if rec := c.do(http.MethodDelete, "/assistant-notes/"+note.Id.String(), nil); rec.Code != http.StatusNotFound {
+	if rec := c.do(http.MethodDelete, "/agent-notes/"+note.Id.String(), nil); rec.Code != http.StatusNotFound {
 		t.Errorf("Bob deletes: %d", rec.Code)
 	}
 	c.as = ada
-	if rec := c.do(http.MethodDelete, "/assistant-notes/"+note.Id.String(), nil); rec.Code != http.StatusNoContent {
+	if rec := c.do(http.MethodDelete, "/agent-notes/"+note.Id.String(), nil); rec.Code != http.StatusNoContent {
 		t.Errorf("delete: %d", rec.Code)
 	}
 }

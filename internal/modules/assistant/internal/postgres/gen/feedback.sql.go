@@ -24,24 +24,24 @@ func (q *Queries) CountEvaluationSets(ctx context.Context, assistantID uuid.UUID
 	return count, err
 }
 
-const deleteEvaluation = `-- name: DeleteEvaluation :execrows
+const deleteAgentEvaluation = `-- name: DeleteAgentEvaluation :execrows
 DELETE FROM assistant.evaluations WHERE id = $1
 `
 
-func (q *Queries) DeleteEvaluation(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteEvaluation, id)
+func (q *Queries) DeleteAgentEvaluation(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAgentEvaluation, id)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const deleteEvaluationSet = `-- name: DeleteEvaluationSet :execrows
+const deleteAgentEvaluationSet = `-- name: DeleteAgentEvaluationSet :execrows
 DELETE FROM assistant.evaluation_sets WHERE id = $1
 `
 
-func (q *Queries) DeleteEvaluationSet(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteEvaluationSet, id)
+func (q *Queries) DeleteAgentEvaluationSet(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAgentEvaluationSet, id)
 	if err != nil {
 		return 0, err
 	}
@@ -795,19 +795,19 @@ func (q *Queries) RatingsOfAnswers(ctx context.Context, arg RatingsOfAnswersPara
 	return items, nil
 }
 
-const updateEvaluationSet = `-- name: UpdateEvaluationSet :execrows
+const updateAgentEvaluationSet = `-- name: UpdateAgentEvaluationSet :execrows
 UPDATE assistant.evaluation_sets SET name = $2, questions = $3, updated_at = $4 WHERE id = $1
 `
 
-type UpdateEvaluationSetParams struct {
+type UpdateAgentEvaluationSetParams struct {
 	ID        uuid.UUID
 	Name      string
 	Questions []string
 	UpdatedAt time.Time
 }
 
-func (q *Queries) UpdateEvaluationSet(ctx context.Context, arg UpdateEvaluationSetParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateEvaluationSet,
+func (q *Queries) UpdateAgentEvaluationSet(ctx context.Context, arg UpdateAgentEvaluationSetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAgentEvaluationSet,
 		arg.ID,
 		arg.Name,
 		arg.Questions,

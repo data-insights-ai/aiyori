@@ -96,9 +96,7 @@ test("the picker offers a member their own assistant, never someone else's", asy
     expect(await screen.findByText('Nobody found')).toBeInTheDocument();
     await userEvent.clear(field);
     await userEvent.type(field, 'research');
-    expect(await screen.findByRole('option', { name: /^Research Aid/ })).toHaveTextContent(
-      'Assistant',
-    );
+    expect(await screen.findByRole('option', { name: /^Research Aid/ })).toHaveTextContent('Agent');
   } finally {
     ada.role = 'admin';
   }

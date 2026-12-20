@@ -87,7 +87,7 @@ export const invocations = {
     },
   ],
   mentionAgents: [mentionAgents],
-  serviceAccountParts: [lazyRouteComponent(() => import('./envelope'), 'AgentEnvelopeSection')],
+  externalAgentParts: [lazyRouteComponent(() => import('./envelope'), 'AgentEnvelopeSection')],
   agentOptIn: [lazyRouteComponent(() => import('./envelope'), 'OptIn')],
   composerActions: [() => import('./notice').then((m) => m.agentNoticeAction)],
   realtime: { keys: invocationEventKeys },

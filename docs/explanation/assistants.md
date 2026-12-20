@@ -436,11 +436,19 @@ Chat calls its port `chat.Invocations` in the transaction that stores
 the message or the wake; without the module chat's default refuses
 every mention without membership.
 
-| Runtime | Account | Where it is no member |
+| Agent | Account | Where it is no member |
 |---|---|---|
 | `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors ADR 0010 allows that channel |
-| `external` | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
-| `none` | every other account, whatever keys it holds | never asked; reached as a member as before |
+| `external`, askable | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
+| `external`, not askable | such a service account without the webhook or the opt-in | never asked; reached as a member as before |
+
+A workflow's account (a workflow's or an integration's) and a system
+account (a provisioning connection's or a meeting feed's) are no agents:
+never listed among them, never asked where they are no member, whatever
+keys they hold. `/agents` is the one collection of agents of both
+runtimes (ADR 0040, "One thing: the agent"); a hosted agent's settings,
+versions, evaluations and notes are under it, and so are an external
+one's keys, webhook and envelope.
 
 - **A member** answers as before and is logged with trigger
   `membership`, uncapped; a service account that is a member gets

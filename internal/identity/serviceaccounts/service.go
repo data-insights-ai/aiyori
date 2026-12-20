@@ -22,6 +22,9 @@ type Store interface {
 	// SetAssistantProfile changes an assistant's name and initials;
 	// identity.ErrNotFound when id is no assistant.
 	SetAssistantProfile(ctx context.Context, id uuid.UUID, displayName, initials string) error
+	// SetDisplayName renames an account; identity.ErrNotFound when id is
+	// none.
+	SetDisplayName(ctx context.Context, userID uuid.UUID, name string) error
 	// DeleteRunKey deletes the key of a script's run and returns it;
 	// identity.ErrNotFound when the run has none.
 	DeleteRunKey(ctx context.Context, runID uuid.UUID) (identity.APIKey, error)

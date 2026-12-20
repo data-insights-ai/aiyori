@@ -45,6 +45,10 @@ takes the safe default.
 - `x-also-scopes`: scopes a key needs on top for part of what an
   operation does, which its service checks (approving an assistant's
   call, ADR 0031); a list of scope names, checked at startup.
+- `x-runtime-scopes`: areas of which a key needs the scope at the
+  operation's level instead of its tag's, for an operation on an agent
+  of either runtime (`assistant` hosted, `identity` external); its
+  service checks the one of the agent's runtime (ADR 0040).
 - `x-body-limit`, `x-stream`: a larger body, a longer transfer.
 - `x-idempotent`: the answer field naming the posted message,
   `get <operationId>` for the read of what a create made, or `false`

@@ -34,11 +34,11 @@ type Store interface {
 	EvaluationSet(ctx context.Context, id uuid.UUID) (EvaluationSet, error)
 	CountEvaluationSets(ctx context.Context, assistantID uuid.UUID) (int, error)
 	InsertEvaluationSet(ctx context.Context, s EvaluationSet, ev assistant.Event) error
-	UpdateEvaluationSet(ctx context.Context, s EvaluationSet, ev assistant.Event) error
-	DeleteEvaluationSet(ctx context.Context, id uuid.UUID, ev assistant.Event) error
+	UpdateAgentEvaluationSet(ctx context.Context, s EvaluationSet, ev assistant.Event) error
+	DeleteAgentEvaluationSet(ctx context.Context, id uuid.UUID, ev assistant.Event) error
 
 	// InsertEvaluation stores e with its sides, running, and a start of
-	// e.StartedBy that DeleteEvaluation does not remove; ErrConflict while
+	// e.StartedBy that DeleteAgentEvaluation does not remove; ErrConflict while
 	// another evaluation of the assistant runs, ErrRateLimited when
 	// e.StartedBy has perHour starts in the LimitWindow before e.CreatedAt.
 	InsertEvaluation(ctx context.Context, e Evaluation, perHour int, ev assistant.Event) error
@@ -46,7 +46,7 @@ type Store interface {
 	// id, newest first, with their sides and without answers.
 	Evaluations(ctx context.Context, assistantID, before uuid.UUID, limit int) ([]Evaluation, error)
 	EvaluationStore
-	DeleteEvaluation(ctx context.Context, id uuid.UUID, ev assistant.Event) error
+	DeleteAgentEvaluation(ctx context.Context, id uuid.UUID, ev assistant.Event) error
 }
 
 // EvaluationStore is what the work role needs to answer an evaluation.

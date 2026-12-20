@@ -54,7 +54,7 @@ Aiyori's own words and the package that owns each. Where the rest lives:
 | role (process) | `api` serves requests and realtime; `work` runs the jobs | `internal/app` |
 | round | one pass of a background loop at a fixed interval | `internal/module` (`Round`, `Every`) |
 | run | one answer of an assistant: model calls, tools, confirmations, payer | `assistant/internal/runs` |
-| runtime | where an agent's work runs, derived from its account: `hosted`, `external` or `none` (ADR 0040) | `internal/modules/invocations/internal/runtime` |
+| runtime | where an agent runs, derived from its account: `hosted` (an assistant) or `external` (a service account; askable with a webhook and its owner's opt-in) (ADR 0040) | `internal/modules/invocations/internal/runtime` |
 | service account | an account without a person, reached with API keys; the workspace's, or a person's own for their AI tool | `internal/identity/serviceaccounts` |
 | shared channel | a channel relayed to another Aiyori instance (ADR 0017) | `internal/modules/shares` |
 | side | whose bill a run is on: the channel's or the person's | `assistant/internal/billing` (`Policy`) |

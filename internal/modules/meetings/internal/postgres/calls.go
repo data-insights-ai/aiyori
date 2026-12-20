@@ -178,3 +178,8 @@ func (s *Store) DeleteCallsAt(ctx context.Context, tool meetings.Tool) error {
 func (s *Store) DeleteCallsOf(ctx context.Context, userID uuid.UUID) error {
 	return mapErr(s.q(ctx).DeleteCallsOf(ctx, userID))
 }
+
+// SystemAccountsAmong implements meetings.Store.
+func (s *Store) SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).SystemAccountsAmong(ctx, ids)
+}

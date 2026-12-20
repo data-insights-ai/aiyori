@@ -44,7 +44,7 @@
     {
       "protocolBinding": "JSONRPC",
       "protocolVersion": "1.0",
-      "url": "https://aiyori.example/api/v1/a2a/assistants/{assistantId}"
+      "url": "https://aiyori.example/api/v1/a2a/agents/{agentId}"
     }
   ],
   "version": "1"

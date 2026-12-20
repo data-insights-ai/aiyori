@@ -26,7 +26,7 @@ interface Candidate {
 
 /** Compares two versions on a set: a saved one (first side) with another
  * one or a candidate that starts from the current settings. */
-export function StartEvaluation({
+export function StartAgentEvaluation({
   assistant,
   models,
   set,

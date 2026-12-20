@@ -31,8 +31,10 @@ type Tool struct {
 	Method      string
 	// Path is the operation's path under BasePath, with {parameters}.
 	Path string
-	// Scope is the API key scope the operation needs (ADR 0009).
-	Scope string
+	// Scope is the API key scope the operation needs (ADR 0009), as
+	// people read it; Scopes are those of which it needs one (api.Scopes).
+	Scope  string
+	Scopes []string
 	// Channels: a key limited to channels may call it (x-channels).
 	Channels bool
 	// Guests: a guest's key may call it (x-guests, ADR 0019).
@@ -110,6 +112,7 @@ func toolFor(spec *openapi3.T, path, method string, op *openapi3.Operation, para
 		Method:   method,
 		Path:     path,
 		Scope:    api.Scope(method, op),
+		Scopes:   api.Scopes(method, op),
 		Channels: op.Extensions["x-channels"] == true,
 		Guests:   op.Extensions["x-guests"] == true,
 		keyed:    params.GetByInAndName(openapi3.ParameterInHeader, "Idempotency-Key") != nil,

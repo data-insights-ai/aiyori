@@ -26,7 +26,7 @@ type fakeAPI struct {
 	channels   []api.Channel
 	messages   map[string][]api.Message
 	groups     []api.Group
-	assistants []api.Assistant
+	assistants []api.Agent
 	skills     []api.Skill
 	hooks      []api.AssistantHook
 	workspace  string

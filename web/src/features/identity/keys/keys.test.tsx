@@ -230,7 +230,7 @@ test('approving assistant calls is granted only knowingly, never by a starting p
     form.getByLabelText('Start from, then adjust each area'),
     'Everything I can do',
   );
-  const group = form.getByRole('group', { name: 'Confirming assistant calls' });
+  const group = form.getByRole('group', { name: 'Confirming agent calls' });
   expect(within(group).getByRole('radio', { name: 'No access' })).toBeChecked();
-  expect(group).toHaveAccessibleDescription(/approve what the assistant does for it on its own/);
+  expect(group).toHaveAccessibleDescription(/approve what the agent does for it on its own/);
 });

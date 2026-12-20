@@ -17,7 +17,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
 var (
@@ -28,6 +27,7 @@ var (
 	adasNotes  = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's notes", OwnerID: &ada}
 	adasTool   = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's tool", OwnerID: &ada}
 	ciBot      = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "CI"}
+	nightly    = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Nightly"}
 	bob        = identity.User{ID: uuid.NewV7(), Kind: identity.KindPerson, DisplayName: "Bob"}
 )
 
@@ -38,13 +38,15 @@ var (
 // identity's order by name, each by the scope its operation needs. asked
 // records which sources ran.
 type sources struct {
-	off   bool
+	off bool
+	// flows: identity's list ends with a workflow's account, no agent.
+	flows bool
 	asked []string
 }
 
 func (s *sources) of() roster.Sources {
 	return roster.Sources{
-		Assistants: s, Own: s.own, Every: s.every, Account: s.account, Runtimes: runtimes,
+		Assistants: s, Own: s.own, Every: s.every, Account: s.account, Describe: describe,
 	}
 }
 
@@ -91,6 +93,9 @@ func (s *sources) every(ctx context.Context, cursor string, limit int) ([]identi
 	}
 	s.asked = append(s.asked, "every "+cursor)
 	every := []identity.User{adasNotes, adasTool, ciBot}
+	if s.flows {
+		every = append(every, nightly)
+	}
 	from, _ := strconv.Atoi(cursor)
 	to := min(from+limit, len(every))
 	if to == len(every) {
@@ -104,7 +109,7 @@ func (s *sources) account(ctx context.Context, id uuid.UUID) (identity.User, err
 		return identity.User{}, err
 	}
 	s.asked = append(s.asked, "account")
-	for _, u := range []identity.User{adasNotes, adasTool, ciBot, bob} {
+	for _, u := range []identity.User{adasNotes, adasTool, ciBot, bob, nightly} {
 		if u.ID == id {
 			return u, nil
 		}
@@ -112,12 +117,16 @@ func (s *sources) account(ctx context.Context, id uuid.UUID) (identity.User, err
 	return identity.User{}, identity.ErrNotFound
 }
 
-func runtimes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
-	out := map[uuid.UUID]identity.Runtime{}
+// describe says Ada's tool is askable, the other service accounts are
+// agents that are not, Nightly a workflow's account.
+func describe(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
+	out := map[uuid.UUID]identity.Described{}
 	for _, id := range ids {
-		out[id] = identity.RuntimeNone
+		out[id] = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: id == adasTool.ID}
 	}
-	out[adasTool.ID] = identity.RuntimeExternal
+	if _, ok := out[nightly.ID]; ok {
+		out[nightly.ID] = identity.Described{Party: identity.PartyWorkflow}
+	}
 	return out, nil
 }
 
@@ -314,18 +323,18 @@ func TestEachRuntimeIsAddressedAndGrantedAsItIsAsked(t *testing.T) {
 	for _, a := range got {
 		switch a.ID {
 		case orgs.ID:
-			if a.Runtime != runtime.Hosted || a.Kind != identity.KindAssistant || a.Grant == nil || *a.Grant != thread || a.Initials != "RE" ||
+			if a.Runtime != identity.RuntimeHosted || a.Grant == nil || *a.Grant != thread || a.Initials != "RE" ||
 				!slices.Equal(a.Addressing, []roster.Addressing{roster.Membership, roster.Direct, roster.Mention}) {
 				t.Errorf("an assistant: %+v", a)
 			}
 		case adasTool.ID:
-			if a.Runtime != runtime.External || a.Grant == nil || *a.Grant != message || a.Owner != ada ||
+			if a.Runtime != identity.RuntimeExternal || !a.Askable || a.Grant == nil || *a.Grant != message || a.Owner != ada ||
 				!slices.Equal(a.Addressing, []roster.Addressing{roster.Membership, roster.Mention}) {
 				t.Errorf("an outside agent: %+v", a)
 			}
 		case ciBot.ID:
-			if a.Runtime != runtime.None || a.Grant != nil || !slices.Equal(a.Addressing, []roster.Addressing{roster.Membership}) {
-				t.Errorf("an agent of runtime none: %+v", a)
+			if a.Runtime != identity.RuntimeExternal || a.Askable || a.Grant != nil || !slices.Equal(a.Addressing, []roster.Addressing{roster.Membership}) {
+				t.Errorf("an external agent that is not askable: %+v", a)
 			}
 		}
 	}
@@ -390,7 +399,19 @@ func TestOneAgentIsOneTheListShows(t *testing.T) {
 		}
 	}
 	got, err := newRoster(&sources{}).Get(as(ada, identity.RoleMember), adasTool.ID)
-	if err != nil || got.Runtime != runtime.External || !got.LogVisible {
+	if err != nil || got.Runtime != identity.RuntimeExternal || !got.LogVisible {
 		t.Errorf("as the list shows it: %+v, %v", got, err)
+	}
+}
+
+// A workflow's account is no agent: the list leaves it out, and it is
+// not found by id, an admin's either.
+func TestAWorkflowsAccountIsNoAgent(t *testing.T) {
+	got := every(t, newRoster(&sources{flows: true}), as(admin, identity.RoleAdmin))
+	if slices.Contains(got, nightly.ID) || !slices.Contains(got, ciBot.ID) {
+		t.Errorf("the list %v", got)
+	}
+	if _, err := newRoster(&sources{flows: true}).Get(as(admin, identity.RoleAdmin), nightly.ID); !errors.Is(err, invocations.ErrNotFound) {
+		t.Errorf("by id: %v", err)
 	}
 }

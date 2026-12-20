@@ -286,50 +286,54 @@ func TestCleanNameDropsWhatANameMayNotHave(t *testing.T) {
 	}
 }
 
-// stuck fails to derive any runtime.
+// stuck fails to describe any account.
 type stuck struct{}
 
-func (stuck) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+func (stuck) DescribeServices(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
 	return nil, errors.New("down")
 }
 
-// An assistant runs hosted, a service account as the invocations module
-// derives it and none without it or where it says nothing, a person has
-// no runtime; a derivation that fails fails the read.
-func TestTheRuntimeIsDerivedByKind(t *testing.T) {
+// An assistant is a hosted agent, a service account what the invocations
+// module describes and an external agent without it or where it says
+// nothing, a person a person; a description that fails fails the read.
+func TestWhatAnAccountIsIsDescribedByKind(t *testing.T) {
 	h := newHarness(t)
 	person, assistant, service, other := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	users := []identity.User{
 		{ID: person, Kind: identity.KindPerson}, {ID: assistant, Kind: identity.KindAssistant},
 		{ID: service, Kind: identity.KindService}, {ID: other, Kind: identity.KindService},
 	}
-	without, err := h.service.RuntimesOf(t.Context(), users)
+	without, err := h.service.Describe(t.Context(), users)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]identity.Runtime{assistant: identity.RuntimeHosted, service: identity.RuntimeNone, other: identity.RuntimeNone}
+	external := identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal}
+	want := map[uuid.UUID]identity.Described{
+		person: {Party: identity.PartyPerson}, assistant: {Party: identity.PartyAgent, Runtime: identity.RuntimeHosted},
+		service: external, other: external,
+	}
 	if !maps.Equal(without, want) {
 		t.Errorf("without the module %v", without)
 	}
-	h.service.SetRuntimes(runtimesOf{service: identity.RuntimeExternal})
-	with, err := h.service.RuntimesOf(t.Context(), users)
+	h.service.SetRuntimes(describedAs{service: {Party: identity.PartyWorkflow}})
+	with, err := h.service.Describe(t.Context(), users)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want[service] = identity.RuntimeExternal
+	want[service] = identity.Described{Party: identity.PartyWorkflow}
 	if !maps.Equal(with, want) {
 		t.Errorf("with the module %v", with)
 	}
 	h.service.SetRuntimes(stuck{})
-	_, err = h.service.RuntimesOf(t.Context(), users)
+	_, err = h.service.Describe(t.Context(), users)
 	if err == nil {
-		t.Error("a failed derivation shows none")
+		t.Error("a failed description shows a default")
 	}
 }
 
-// runtimesOf derives what it names.
-type runtimesOf map[uuid.UUID]identity.Runtime
+// describedAs describes what it names.
+type describedAs map[uuid.UUID]identity.Described
 
-func (r runtimesOf) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+func (r describedAs) DescribeServices(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
 	return r, nil
 }

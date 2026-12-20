@@ -45,3 +45,13 @@ func NewAccounts(core *identity.Service, parts IdentityParts) Accounts {
 
 // Accounts fills a port that asks identity and its parts.
 func (c Core) Accounts() Accounts { return NewAccounts(c.Identity, c.IdentityParts) }
+
+// Runtimes is identity's answer to whether an id is an agent of another
+// runtime the caller manages (ADR 0040, wrongRuntime); nil without
+// identity, so no id is.
+func (c Core) Runtimes() identity.RuntimeTeller {
+	if c.Identity == nil {
+		return nil
+	}
+	return c.Identity
+}

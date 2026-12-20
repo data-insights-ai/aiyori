@@ -3,9 +3,9 @@ import type { components } from '../../../api/schema.gen';
 
 type User = components['schemas']['User'];
 
-// The integration accounts of webhooks and slash commands: service
+// The integration accounts of webhooks and slash commands: workflow
 // accounts the directory lists, so their messages carry a name and the
-// "App" badge. Kept apart from identity.ts so the chat seed can use them.
+// "Workflow" badge. Kept apart from identity.ts so the chat seed can use them.
 const accounts: User[] = [];
 let next = 1;
 
@@ -13,8 +13,7 @@ let next = 1;
 export function addIntegrationAccount(displayName: string): User {
   const user: User = {
     id: `0193a5d0-0000-7000-a000-${String(next++).padStart(12, '0')}`,
-    kind: 'service',
-    runtime: 'none',
+    kind: 'workflow',
     displayName,
     role: 'member',
     createdAt: '2026-11-01T09:00:00Z',
@@ -30,7 +29,7 @@ export function integrationAccounts(): User[] {
 
 /** Forgets every account but the seeded ones: Deploy bot, CI, Deploy,
  * Weather, and the account the daily standup workflow writes as, a
- * keyless service account as the server makes it (ADR 0037). */
+ * keyless workflow account as the server makes it (ADR 0037). */
 export function resetIntegrationAccounts() {
   accounts.length = 0;
   next = 1;

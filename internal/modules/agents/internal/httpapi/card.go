@@ -16,7 +16,7 @@ import (
 // shows every member. The card takes the key too: a name is the
 // workspace's, not the public's.
 func (s *server) card(w http.ResponseWriter, r *http.Request) {
-	a, err := s.ops.assistant(r.Context(), r.PathValue("assistantId"))
+	a, err := s.ops.assistant(r.Context(), r.PathValue("agentId"))
 	if err != nil {
 		status := http.StatusInternalServerError
 		if ref, ok := errors.AsType[*refusal](err); ok {
@@ -26,7 +26,7 @@ func (s *server) card(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.MarshalWrite(w, Card(a.DisplayName, s.public+basePath+"/a2a/assistants/"+a.Id.String())) // the client went away
+	_ = json.MarshalWrite(w, Card(a.DisplayName, s.public+basePath+"/a2a/agents/"+a.Id.String())) // the client went away
 }
 
 // Card is the agent card of the assistant called name, whose JSON-RPC
@@ -59,7 +59,7 @@ func Card(name, endpoint string) map[string]any {
 // release reads it, to path: the snapshot `make api-breaking` compares
 // with the last release's (ADR 0033, internal/changelog Surface).
 func WriteCardSurface(path string) error {
-	raw, err := json.Marshal(Card("An assistant", "https://aiyori.example"+basePath+"/a2a/assistants/{assistantId}"),
+	raw, err := json.Marshal(Card("An assistant", "https://aiyori.example"+basePath+"/a2a/agents/{agentId}"),
 		jsontext.WithIndent("  "), json.Deterministic(true))
 	if err != nil {
 		return err

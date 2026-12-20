@@ -11,9 +11,7 @@ import { MyAiHooksPage } from '../aihooks/HooksPage';
 
 test('an owner keeps a channel’s keys on its Agents tab, beside its mode, skills and rules', async () => {
   renderChat(`/channels/${general}/details/agents`, [...chatPages, channelDetailsPage]);
-  expect(
-    await screen.findByRole('region', { name: 'What assistants do here' }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'What agents do here' })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Skills of #general' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Rules of #general' })).toBeInTheDocument();
   const keys = await screen.findByRole('heading', { name: 'Keys of #general' });

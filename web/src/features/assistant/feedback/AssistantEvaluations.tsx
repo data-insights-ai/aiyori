@@ -16,7 +16,7 @@ import { DangerPanel, FormDialog, SideDialog } from '../../../ui/page/dialogs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { EvaluationList } from './EvaluationList';
-import { StartEvaluation } from './EvaluationStart';
+import { StartAgentEvaluation } from './EvaluationStart';
 import { type EvaluationSet, useEvaluationSets, useSaveEvaluationSet } from './feedbackQueries';
 import type { Assistant } from '..';
 
@@ -197,7 +197,7 @@ function SetDialog({
         />
       </Stack>
       {comparing && (
-        <StartEvaluation
+        <StartAgentEvaluation
           assistant={assistant}
           models={models}
           set={set}

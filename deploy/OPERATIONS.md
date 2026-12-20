@@ -146,7 +146,7 @@ run at once per replica, the rest get 503 at once, so slow ones starve
 only each other. Their body comes under the same deadline.
 Uploads, downloads, streaming operations (`x-stream`) and the realtime
 WebSocket do not count: they last minutes and would take the slots of
-the short requests. Neither does the A2A call (`callAssistantA2A`),
+the short requests. Neither does the A2A call (`callAgentA2A`),
 which waits up to 20 s for the model: the agents module lets at most 64
 such calls wait at once, 8 per API key, and refuses more at once.
 On an 8-CPU Compose host 1,000 people online, each
@@ -1549,7 +1549,7 @@ operations by `route`:
 
 ```sh
 q '1 - sum(increase(http_requests_total{job="api",status=~"5.."}[30d])) / sum(increase(http_requests_total{job="api"}[30d]))'
-x='route!~"/api/v1/channels/{channelId}/attachments|/api/v1/me/avatar|/api/v1/workspace/logo|/api/v1/attachments/{attachmentId}/content|/api/v1/users/{userId}/avatar|/api/v1/audit-events/export|/api/v1/mcp|/api/v1/ag-ui/assistants/{assistantId}|/api/v1/a2a/assistants/{assistantId}|/api/v1/imports"'
+x='route!~"/api/v1/channels/{channelId}/attachments|/api/v1/me/avatar|/api/v1/workspace/logo|/api/v1/attachments/{attachmentId}/content|/api/v1/users/{userId}/avatar|/api/v1/audit-events/export|/api/v1/mcp|/api/v1/ag-ui/agents/{agentId}|/api/v1/a2a/agents/{agentId}|/api/v1/imports"'
 q "sum(increase(http_request_duration_seconds_bucket{job=\"api\",le=\"0.5\",$x}[30d])) / sum(increase(http_request_duration_seconds_count{job=\"api\",$x}[30d]))"
 q 'topk(5, histogram_quantile(0.95, sum by (route, le) (rate(http_request_duration_seconds_bucket{job="api"}[1d]))))'
 ```

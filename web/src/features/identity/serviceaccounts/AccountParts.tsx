@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '../../../api/schema.gen';
 import { Collection } from '../../../ui/lists/collection';
 import { PartBoundary } from '../../../ui/PartBoundary';
-import { slot } from '../../slots';
+import { type ExternalAgentRef, slot } from '../../slots';
 import {
   KeyList,
   NewKeyDialog,
@@ -15,9 +15,10 @@ import {
   useRevokeAccountKey,
 } from '../keys';
 
-type User = components['schemas']['User'];
+/** What the keys of an agent need of it: the role caps their scopes. */
+type KeyHolder = Pick<components['schemas']['User'], 'id' | 'displayName' | 'role'>;
 
-/** The name of a new service account. */
+/** The name of a new outside agent. */
 export function AccountNameField({
   id,
   value,
@@ -51,7 +52,7 @@ export function AccountKeys({
   note,
   initialScopes,
 }: {
-  account: User;
+  account: KeyHolder;
   issue: boolean;
   note?: string;
   initialScopes?: string[];
@@ -93,12 +94,13 @@ export function AccountKeys({
   );
 }
 
-/** What other features show of a service account, after its keys (slot
- * serviceAccountParts): its webhook (integrations). */
-export function AccountSlots({ account, set }: { account: User; set: boolean }) {
+/** What other features show of an outside agent, after its keys (slot
+ * externalAgentParts): its webhook (integrations) and its opt-in
+ * (invocations). */
+export function AccountSlots({ account, set }: { account: ExternalAgentRef; set: boolean }) {
   return (
     <>
-      {slot('serviceAccountParts').map((Part, i) => (
+      {slot('externalAgentParts').map((Part, i) => (
         <PartBoundary key={i}>
           <Part account={account} set={set} />
         </PartBoundary>

@@ -126,9 +126,9 @@ export const assistant = {
   settings,
   agentKinds: [
     {
-      kind: 'assistant',
+      runtime: 'hosted',
       Dialog: lazyRouteComponent(assistantAgent, 'AssistantRecord'),
-      New: lazyRouteComponent(assistantAgent, 'NewAssistantAction'),
+      New: lazyRouteComponent(assistantAgent, 'NewAssistant'),
       Detail: lazyRouteComponent(assistantAgent, 'AssistantDetail'),
       Lead: lazyRouteComponent(assistantAgent, 'AssistantsLead'),
     },

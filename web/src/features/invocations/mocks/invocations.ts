@@ -5,24 +5,18 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { state as chat } from '../../chat/mocks/chatState';
 import { addSystem } from '../../chat/mocks/systemMessages';
-import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
-import { keysetPage } from '../../../mocks/keyset';
-import { envelopes, mockRuntimeChanged, resetEnvelopes } from './agents';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { envelopes, mockAgentHost, mockRuntimeChanged, resetEnvelopes } from './agents';
 
 type Policy = components['schemas']['AgentPolicy'];
 type Consent = components['schemas']['AgentConsent'];
 type Invocation = components['schemas']['ExportedInvocation'];
-type Agent = components['schemas']['Agent'];
-type User = components['schemas']['User'];
 
 // What agents that are no member may do, as the server keeps it: the
 // workspace's switch (off by default), each conversation's switch, a
 // channel's grants and the yeses of a direct conversation, the hosts each
 // person was told, the owners' opt-ins and the log. The mock does not
 // check who owns a channel or an agent; an admin is the first account.
-
-/** The host every outside agent of the mock sends to. */
-export const mockAgentHost = 'agent.example';
 
 const state = {
   workspace: false,
@@ -32,8 +26,6 @@ const state = {
   notices: new Map<string, string>(),
   envelopes,
   log: [] as Invocation[],
-  // The most agents a page of the list of every agent holds.
-  agentPage: 50,
 };
 
 /** Starts the mock with the workspace's switch off, the seeded agent
@@ -46,12 +38,6 @@ export function resetInvocationsMock() {
   state.notices.clear();
   resetEnvelopes();
   state.log = [];
-  state.agentPage = 50;
-}
-
-/** Makes the list of every agent answer at most size agents a page. */
-export function mockAgentPageSize(size: number) {
-  state.agentPage = size;
 }
 
 /** Turns the workspace's switch, as an admin would. */
@@ -97,55 +83,6 @@ function grantLine(channelId: string, agentId: string, grant: string) {
   mockRealtime.emit(`channel:${channelId}`, { type: 'channel.updated', channelId });
 }
 
-/** Every agent the signed-in account sees, as listAgents composes the
- * old lists: an admin every assistant and service account; anyone else
- * the organization's assistants and their own agents. Assistants first,
- * each kind by name. */
-function visibleAgents(): Agent[] {
-  const mine = me()?.id;
-  const kinds: User['kind'][] = ['assistant', 'service'];
-  return mockAllAccounts()
-    .filter(
-      (u) =>
-        kinds.includes(u.kind) &&
-        (admin() || (u.ownerId === undefined ? u.kind === 'assistant' : u.ownerId === mine)),
-    )
-    .sort(
-      (a, b) =>
-        kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.displayName.localeCompare(b.displayName),
-    )
-    .map((u) => agentOf(u, mine));
-}
-
-/** An account as an agent: its runtime's addressing and default grant,
- * its log for an admin and its owner. */
-function agentOf(u: User, mine: string | undefined): Agent {
-  const runtime = u.runtime ?? 'none';
-  const ways: Record<Agent['runtime'], Agent['addressing']> = {
-    hosted: ['membership', 'direct', 'mention'],
-    external: ['membership', 'mention'],
-    none: ['membership'],
-  };
-  const grants: Record<Agent['runtime'], Agent['grant']> = {
-    hosted: 'thread',
-    external: 'message',
-    none: undefined,
-  };
-  const grant = grants[runtime];
-  return {
-    id: u.id,
-    kind: u.kind,
-    displayName: u.displayName,
-    ...(u.initials === undefined ? {} : { initials: u.initials }),
-    ...(u.ownerId === undefined ? {} : { ownerId: u.ownerId }),
-    disabled: u.disabled,
-    runtime,
-    addressing: ways[runtime],
-    ...(grant === undefined ? {} : { grant }),
-    logVisible: admin() || (u.ownerId !== undefined && u.ownerId === mine),
-  };
-}
-
 /** What the server refuses of a conversation: an encrypted one admits no
  * agent that is no member (409), a direct or group one decides by yeses
  * and a channel by its owners' grants (409 for the other operation). */
@@ -178,25 +115,6 @@ export const invocationsHandlers = [
         ),
       ),
     );
-  }),
-  // As the server: a page at a time, the assistants first, by name.
-  http.get('/agents', ({ query, response }) => {
-    const order = (a: Agent) => (a.kind === 'assistant' ? '0' : '1') + a.displayName.toLowerCase();
-    const asked = Number(query.get('limit') ?? state.agentPage) || state.agentPage;
-    const limited = {
-      get: (name: 'cursor' | 'limit') =>
-        name === 'limit' ? String(Math.min(asked, state.agentPage)) : query.get(name),
-    };
-    const page = keysetPage(visibleAgents(), order, limited, { list: 'agents' });
-    return page
-      ? response(200).json(page)
-      : response('default').json(problem(422), { status: 422 });
-  }),
-  http.get('/agents/{agentId}', ({ params, response }) => {
-    const agent = visibleAgents().find((a) => a.id === params.agentId);
-    return agent
-      ? response(200).json(agent)
-      : response('default').json(problem(404), { status: 404 });
   }),
   http.get('/agents/{agentId}/invocations', ({ params, response }) =>
     response(200).json(page(state.log.filter((i) => i.agentId === params.agentId))),

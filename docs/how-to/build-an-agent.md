@@ -194,7 +194,7 @@ A realtime message names what changed with identifiers only; fetch the
 details with the operation that reads them.
 
 An agent behind a service account can be called instead of holding the
-WebSocket open: give the account a webhook (**Settings → Agents**, open the account, **Webhook**; or `setServiceAccountWebhook`).
+WebSocket open: give the account a webhook (**Settings → Agents**, open the agent, **Webhook**; or `setAgentWebhook`).
 Aiyori then POSTs to its https URL for each direct message to the
 account, each message that mentions it and each reply in a thread it
 follows (`accountReached`, `type` `direct_message`, `mention` or

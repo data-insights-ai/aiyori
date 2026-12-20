@@ -146,7 +146,9 @@ function useObserverOptions(channel: Channel) {
   const lookup = usePersonLookup();
   const listed = (useMembers(channel.id).data ?? []).flatMap((m) => {
     const e = lookup(m.userId);
-    return e?.kind === 'assistant' && !e.disabled ? [{ id: e.id, name: e.displayName }] : [];
+    return e?.kind === 'agent' && e.runtime === 'hosted' && !e.disabled
+      ? [{ id: e.id, name: e.displayName }]
+      : [];
   });
   const observer = channel.observerId;
   if (observer === undefined || listed.some((a) => a.id === observer)) return listed;

@@ -112,8 +112,8 @@ export function useAssistantVersions(assistantId: string) {
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const query = pageParam === undefined ? {} : { cursor: pageParam };
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/versions', {
-        params: { path: { assistantId }, query },
+      const { data, error, response } = await api.GET('/agents/{agentId}/versions', {
+        params: { path: { agentId: assistantId }, query },
       });
       if (error) fail(error, response);
       return data;
@@ -127,8 +127,8 @@ export function useEvaluationSets(assistantId: string) {
   return useQuery({
     queryKey: assistantKeys.evaluationSets(assistantId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/evaluation-sets', {
-        params: { path: { assistantId } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/evaluation-sets', {
+        params: { path: { agentId: assistantId } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -143,18 +143,18 @@ export function useSaveEvaluationSet(assistantId: string, setId?: string) {
     mutationFn: async (body: EvaluationSetRequest | null) => {
       if (setId === undefined) {
         if (body === null) return;
-        const { error, response } = await api.POST('/assistants/{assistantId}/evaluation-sets', {
-          params: { path: { assistantId } },
+        const { error, response } = await api.POST('/agents/{agentId}/evaluation-sets', {
+          params: { path: { agentId: assistantId } },
           body,
         });
         if (error) fail(error, response);
         return;
       }
-      const params = { path: { assistantId, setId } };
+      const params = { path: { agentId: assistantId, setId } };
       const { error, response } =
         body === null
-          ? await api.DELETE('/assistants/{assistantId}/evaluation-sets/{setId}', { params })
-          : await api.PUT('/assistants/{assistantId}/evaluation-sets/{setId}', { params, body });
+          ? await api.DELETE('/agents/{agentId}/evaluation-sets/{setId}', { params })
+          : await api.PUT('/agents/{agentId}/evaluation-sets/{setId}', { params, body });
       if (error) fail(error, response);
     },
     onSuccess: () =>
@@ -166,8 +166,8 @@ export function useEvaluations(assistantId: string) {
   return useQuery({
     queryKey: assistantKeys.evaluations(assistantId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/evaluations', {
-        params: { path: { assistantId }, query: { limit: 50 } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/evaluations', {
+        params: { path: { agentId: assistantId }, query: { limit: 50 } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -181,8 +181,8 @@ export function useEvaluation(assistantId: string, evaluationId: string) {
     queryKey: [...assistantKeys.evaluations(assistantId), evaluationId],
     queryFn: async () => {
       const { data, error, response } = await api.GET(
-        '/assistants/{assistantId}/evaluations/{evaluationId}',
-        { params: { path: { assistantId, evaluationId } } },
+        '/agents/{agentId}/evaluations/{evaluationId}',
+        { params: { path: { agentId: assistantId, evaluationId } } },
       );
       if (error) fail(error, response);
       return data;
@@ -197,14 +197,14 @@ export function useEvaluationAction(assistantId: string) {
     mutationFn: async (action: EvaluationRequest | string) => {
       if (typeof action === 'string') {
         const { error, response } = await api.DELETE(
-          '/assistants/{assistantId}/evaluations/{evaluationId}',
-          { params: { path: { assistantId, evaluationId: action } } },
+          '/agents/{agentId}/evaluations/{evaluationId}',
+          { params: { path: { agentId: assistantId, evaluationId: action } } },
         );
         if (error) fail(error, response);
         return;
       }
-      const { error, response } = await api.POST('/assistants/{assistantId}/evaluations', {
-        params: { path: { assistantId } },
+      const { error, response } = await api.POST('/agents/{agentId}/evaluations', {
+        params: { path: { agentId: assistantId } },
         body: action,
       });
       if (error) fail(error, response);

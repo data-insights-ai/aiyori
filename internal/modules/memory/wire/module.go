@@ -63,7 +63,7 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	return module.Provides{
-		API:      api.MemoryPart{MemoryOperations: httpapi.NewHandlers(p.record, p.notes)},
+		API:      api.MemoryPart{MemoryOperations: httpapi.NewHandlers(p.record, p.notes, core.Runtimes())},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(p.Service, core.Logger, identityOf(core)),

@@ -62,7 +62,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, err := s.k.AuthorKind(ctx, a.Caller.UserID)
+	kind, party, err := s.k.Author(ctx, a.Caller.UserID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
 	return chat.MessageView{
-		Message: m, AuthorKind: kind, Markdown: text, Attachments: attached, NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
+		Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached, NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
 		// The author of a first message follows its thread from its first reply on.
 		Following:   !m.Reply(),
 		Interaction: polls.Posted(m, in, forms.Posted(m, in.Interaction)),
@@ -179,7 +179,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 	if guard, err = s.previewsGuard(ctx, a, m, guard); err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, err := s.k.AuthorKind(ctx, m.AuthorID)
+	kind, party, err := s.k.Author(ctx, m.AuthorID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -208,7 +208,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 		return chat.MessageView{}, err
 	}
 	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, Markdown: text, Attachments: attached}}
+	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached}}
 	if err := s.k.WithSaved(ctx, view); err != nil {
 		return chat.MessageView{}, err
 	}

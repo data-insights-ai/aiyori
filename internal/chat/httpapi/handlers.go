@@ -192,7 +192,7 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 		files[i] = toAttachment(a)
 	}
 	out := api.Message{
-		Id: types.UUID(m.ID), ChannelId: types.UUID(m.ChannelID), AuthorId: types.UUID(m.AuthorID), AuthorKind: api.Kind(m.AuthorKind),
+		Id: types.UUID(m.ID), ChannelId: types.UUID(m.ChannelID), AuthorId: types.UUID(m.AuthorID), AuthorKind: api.Kind(m.AuthorPartyOrKind()),
 		CreatedAt: m.CreatedAt, EditedAt: m.EditedAt, Deleted: m.Deleted(), Markdown: m.Markdown,
 		ReplyCount: m.Thread.Replies, Attachments: files, Reactions: toReactions(m.Reactions), Saved: m.Saved,
 	}

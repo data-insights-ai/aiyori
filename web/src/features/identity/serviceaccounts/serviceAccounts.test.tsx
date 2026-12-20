@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
-import { openRecord } from '../../../test/dialogs';
+import { openNew, openRecord } from '../../../test/dialogs';
 import { chatPages, renderChat, renderPage } from '../../chat/testing';
 import { AgentsAdminPage } from '../../invocations/admin';
 import { AgentsSettingsPage } from '../../invocations/settings';
@@ -11,15 +11,15 @@ import { resetWorkspaceMock } from '../../workspace/mocks/workspace';
 import { mockMeAs } from '../mocks/identity';
 import { createServiceAccount } from './testing';
 
-// The service accounts on the Agents pages, which list every agent
-// (listAgents) and open a service account's own dialog. renderPage signs
+// The agents that run outside on the Agents pages, which list every
+// agent (listAgents) and open its runtime's dialog. renderPage signs
 // in as Ada, an admin; mockMeAs makes her a member after that.
 
 beforeEach(() => {
   resetWorkspaceMock();
 });
 
-test('a member creates their own service account, a chat-only key for it, and disables it', async () => {
+test('a member creates their own agent that runs outside, a chat-only key for it, and disables it', async () => {
   renderPage(AgentsSettingsPage);
   mockMeAs('member');
   const account = await createServiceAccount('Grok');
@@ -49,18 +49,25 @@ test('a member creates their own service account, a chat-only key for it, and di
   expect(account.queryByRole('button', { name: 'New key for Grok' })).toBeNull();
 });
 
-test('when only admins may, a member is told so and offered nothing to create', async () => {
+test('when only admins may, a member is offered no agent that runs outside and told why', async () => {
   resetWorkspaceMock({ serviceAccountCreation: 'admins' });
   renderPage(AgentsSettingsPage);
   mockMeAs('member');
-  expect(await screen.findByText(/only admins create service accounts/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'New service account' })).toBeNull();
+  const chooser = await openNew('New agent');
+  const outside = chooser.getByRole('radio', { name: /^Outside/ });
+  await waitFor(() => {
+    expect(outside).toBeDisabled();
+  });
+  expect(chooser.getByText(/only admins create agents that run outside/)).toBeInTheDocument();
+  expect(chooser.getByRole('radio', { name: /^In Aiyori/ })).toBeEnabled();
   // The server refuses all the same.
-  const { response } = await api.POST('/service-accounts', { body: { displayName: 'Grok' } });
+  const { response } = await api.POST('/agents', {
+    body: { runtime: 'external', displayName: 'Grok', owner: 'me' },
+  });
   expect(response.status).toBe(403);
 });
 
-test('the admins see whose a service account is and take no key for it', async () => {
+test('the admins see whose an outside agent is and take no key for it', async () => {
   const router = renderChat('/settings/agents', [
     ...chatPages,
     { path: '/settings/agents', component: AgentsSettingsPage },

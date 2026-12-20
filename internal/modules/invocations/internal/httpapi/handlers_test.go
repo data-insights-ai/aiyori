@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
@@ -70,18 +71,19 @@ func newWorld(t *testing.T) world {
 	as := func(id uuid.UUID, role identity.Role) context.Context {
 		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
 	}
+	list := roster.New(roster.Sources{
+		Assistants: research{},
+		Own: func(context.Context) ([]identity.User, error) {
+			return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
+		},
+		Every: func(context.Context, string, int) ([]identity.User, string, error) {
+			return nil, "", identity.ErrForbidden
+		},
+		Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrForbidden },
+		Describe: s.DescribeServices,
+	}, plainSealer{})
 	return world{
-		h: httpapi.NewHandlers(s, roster.New(roster.Sources{
-			Assistants: research{},
-			Own: func(context.Context) ([]identity.User, error) {
-				return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
-			},
-			Every: func(context.Context, string, int) ([]identity.User, string, error) {
-				return nil, "", identity.ErrForbidden
-			},
-			Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrForbidden },
-			Runtimes: s.ServiceRuntimes,
-		}, plainSealer{})),
+		h:       httpapi.NewHandlers(s, list, agents.New(agents.Ports{Roster: list, Grants: s}), nil),
 		byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
 		channel: types.UUID(channel), direct: types.UUID(direct), agent: types.UUID(agent),
 	}
@@ -223,7 +225,7 @@ func TestTheAgentListAnswersAsTheContractSays(t *testing.T) {
 	one, err := w.h.GetAgent(w.byOwner, api.GetAgentRequestObject{AgentId: w.agent})
 	must(t, err)
 	apitest.Answer(t, one)
-	if got := api.Agent(one.(api.GetAgent200JSONResponse)); got.Id != w.agent || got.Kind != api.KindService {
+	if got := api.Agent(one.(api.GetAgent200JSONResponse)); got.Id != w.agent || got.Runtime != api.AgentRuntimeExternal || got.Askable == nil {
 		t.Errorf("read %+v", got)
 	}
 }

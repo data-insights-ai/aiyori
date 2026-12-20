@@ -40,7 +40,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, err := s.k.AuthorKind(ctx, a.Caller.UserID)
+	kind, party, err := s.k.Author(ctx, a.Caller.UserID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
 	return chat.MessageView{
-		Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply(),
+		Message: m, AuthorKind: kind, AuthorParty: party, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply(),
 		SealedPoll: polls.PostedSealed(m, in, m.CreatedAt),
 	}, nil
 }
@@ -161,7 +161,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 			return chat.MessageView{}, err
 		}
 	}
-	kind, err := s.k.AuthorKind(ctx, m.AuthorID)
+	kind, party, err := s.k.Author(ctx, m.AuthorID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -192,7 +192,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 		return chat.MessageView{}, err
 	}
 	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached}}
+	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Ciphertext: ciphertext, Attachments: attached}}
 	if err := s.k.WithSaved(ctx, view); err != nil {
 		return chat.MessageView{}, err
 	}
