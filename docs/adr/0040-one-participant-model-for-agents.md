@@ -36,8 +36,54 @@ differ. Each new kind of agent would add a fifth set.
 | read handle | the credential an external agent adds to its own to read within one invocation's grant |
 | asker | the person whose message or rule started the invocation |
 
-"Assistant" stays the word for a hosted agent, "service account" for an
-external one, in the web app and the API.
+### One thing: the agent
+
+An agent is one thing in the web app and the API. "Assistant" and
+"service account" leave both; how an agent runs is a property of it, not
+a kind of its own.
+
+- **The web app** says "agent" everywhere: one list, one **New agent**
+  whose form first asks where it runs (**in Aiyori**: provider, model,
+  instructions, tools; **outside**: keys and a webhook), one dialog
+  whose sections follow the runtime. Templates, the workflow step that
+  asks one, badges, the mention picker and the handbook say "agent".
+- **The API** has one collection, `/agents`. `createAgent` takes the
+  owner and where it runs (`runsIn: aiyori | outside`); a hosted agent's
+  settings come with it. What only one runtime has lives under the
+  agent and answers `409 wrongRuntime` for the other:
+
+  | Under `/agents/{agentId}` | For |
+  |---|---|
+  | the agent itself, `disable`, `enable`, `capabilities` | every agent; `capabilities` says what it may do when asked: a hosted one its instructions, skills and connectors, one outside its grant and what it may post |
+  | `versions`, `evaluation-sets`, `evaluations`, `notes` | hosted: they version, test and remember what Aiyori runs |
+  | `api-keys` (with `owner-access`), `webhook` (with `secret`, `deliveries`), `envelope` | outside: a hosted agent acts through its runs, never with a key of its own |
+
+  An agent of an integration or a workflow (runtime `none`) is in the
+  list but changed only where it is made: its integration or its
+  workflow; the agent's own operations answer `409 managedElsewhere`.
+  The workflow step `agent` (ADR 0037) asks a hosted agent; asking one
+  outside from a workflow waits for an answer that may never come and
+  is a decision of its own.
+
+  `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
+  operations take the agent's name (`createAgentApiKey`,
+  `listAgentVersions`, …) and so do their MCP tools.
+- **A user's `kind`** is `person` or `agent`; `runtime` (`hosted`,
+  `external`, `none`) says how an agent runs, in the API, the webhook
+  payloads and the A2A card alike.
+- **`invocations` owns `/agents`** and creates an agent through two ports
+  defined there: identity's account for one that runs outside,
+  assistant's for a hosted one, refused with `agentUnreachable` while
+  `assistant` is switched off. The fragments of `assistant`, `memory`,
+  `identity` and `integrations` keep the paths of their parts under
+  `/agents/{agentId}`.
+- **Inside, the names stay in 0.5.0.** v0.4.9 must run on 0.5.0's schema
+  for a rollback, so the database keeps `kind` `assistant` and `service`
+  and the API maps them. A later release may rename them with a
+  `-- contract:` migration once no release it rolls back to reads them;
+  the module `assistant` and its schema keep their names. In older ADRs
+  "assistant" means a hosted agent and "service account" one that runs
+  outside.
 
 ### Addressing is the same for every agent
 
@@ -332,22 +378,26 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 
 ### Compatibility and the path
 
-- **The public API stays compatible** (ADR 0033). A user's `kind` keeps
-  `person`, `assistant` and `service`; `runtime` is a new read-only field
-  beside it. Webhook payloads, slash commands, MCP tools and the A2A
-  card only gain fields, and the opt-in webhook `accountInvoked`. The
-  schema is expand-only: invocations are new tables, and runs and deliveries are
-  written there too until no release reads them alone.
+- **One break, in 0.5.0** (ADR 0033, a new minor). The agent as one
+  thing changes a user's `kind`, moves `/assistants` and
+  `/service-accounts` to `/agents` and renames their operations and MCP
+  tools, marked `BREAKING CHANGE` with what a client calls instead.
+  Everything else only adds: `runtime`, the opt-in webhook
+  `accountInvoked`. The schema is expand-only: invocations are new
+  tables, and runs and deliveries are written there too until no
+  release reads them alone.
 - **Rollback.** An external invocation opens no row the previous
   release reads as an open answer (`AnswersIn`), and the previous
   release knows no read handle. So a rollback widens no access: it ends
   every mention without membership of an external agent.
-- **The steps**, each releasable on its own (tickets AGT-1 to AGT-3):
+- **The steps**, each releasable on its own (tickets AGT-1 to AGT-4):
   1. the shared invocation table, the context grant, the read handle,
      the envelope and mention without membership;
   2. one settings page and one set of operations for every agent;
   3. integrations (outgoing webhooks, slash commands) as triggers on a
-     `none` agent, each firing an invocation without an envelope.
+     `none` agent, each firing an invocation without an envelope;
+  4. the agent as one thing in the web app and the API (above), the
+     one break of 0.5.0.
 
 ### Where it shows
 
@@ -370,7 +420,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
 
-Step 2's ticket holds each as a check.
+Steps 2 and 4 hold each as a check.
 
 ## Consequences
 
@@ -386,6 +436,10 @@ Step 2's ticket holds each as a check.
 
 ## Alternatives
 
+- **Two words for the two runtimes** ("assistant", "service account"):
+  people see two things where there is one, choose between two "New"
+  buttons and two dialogs, and an API client learns two collections
+  for the same account.
 - **Separate concepts with a "mentions only" filter on the webhook**:
   the outside agent stays a member that could read the whole
   conversation, and the run log, limits and consent stay apart.
