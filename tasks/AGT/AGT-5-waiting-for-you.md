@@ -9,7 +9,7 @@ Five lists with five APIs wait for a person today: message proposals
 (`/message-proposals`), skill proposals (`/skill-proposals`), tool calls
 to confirm (`/assistant-confirmations`), proposed entries of a channel's
 record (`/channel-entries/{id}/confirmation`) and workflows an agent
-proposed. A person should not need to know where an agent or a workflow
+proposed (from 0.7.0, `propose_workflow`, ADR 0037). A person should not need to know where an agent or a workflow
 left something for them. Part of the 0.5.0 break.
 
 Done when:
@@ -17,7 +17,8 @@ Done when:
 - One collection, `/proposals`: `listProposals` (the caller's, oldest
   first, filter by kind and channel), `getProposal`, `acceptProposal`
   (with the kind's edits) and `rejectProposal`. Each proposal has a
-  kind (`message`, `skill`, `toolCall`, `recordEntry`, `workflow`),
+  kind (`message`, `skill`, `toolCall`, `recordEntry`; `workflow` comes
+  with `propose_workflow`),
   who proposed it (agent or workflow), where, and since when. The five
   old operations are gone (`BREAKING CHANGE`, naming the new one).
 - Each owning module keeps its data and its rules (who may decide, what

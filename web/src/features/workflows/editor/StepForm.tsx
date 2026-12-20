@@ -20,7 +20,7 @@ import './editor.css';
 export function useKindLabel() {
   const { t } = useTranslation();
   return (role: 'trigger' | 'step', kind: string) =>
-    t(role === 'trigger' ? `workflows.runTrigger.${kind}` : `workflows.kind.${kind}`);
+    t(role === 'trigger' ? `workflows.triggerKind.${kind}` : `workflows.kind.${kind}`);
 }
 
 /** The node's fields, its own problems and what it holds that the
@@ -87,6 +87,7 @@ export function TriggerForm() {
         id={id}
         label={t('workflows.editor.trigger')}
         value={current}
+        hint={t(`workflows.triggerLine.${current}`, { defaultValue: '' })}
         onChange={(e) => {
           const kind = e.target.value;
           change((d) => ({ ...d, trigger: { kind } }));

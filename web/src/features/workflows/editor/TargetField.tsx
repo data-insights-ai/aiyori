@@ -9,7 +9,7 @@ import { PeoplePicker } from '../../people/picker';
 import { type FieldProps, useEditing } from './context';
 import { useReferenceLabel } from './TextValue';
 
-// A field that names a place, a person or an assistant takes an id, or a
+// A field that names a place, a person or an agent takes an id, or a
 // whole value of that type the engine produced ({{trigger.author}}), never
 // text (ADR 0037, "Data fills text, never targets"): each is chosen from
 // a list, so nothing else can be typed in.
@@ -113,9 +113,9 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
   );
 }
 
-/** An enabled assistant by name; an assistant is never a value a run
- * produced. */
-export function AssistantField({ id, field, value, set, text }: FieldProps) {
+/** An enabled agent that runs in Aiyori, by name; an agent is never a
+ * value a run produced. The assistants are the agents of runtime hosted. */
+export function AgentField({ id, field, value, set, text }: FieldProps) {
   const { t } = useTranslation();
   const assistants = useAssistants();
   const current = typeof value === 'string' ? value : '';
@@ -133,7 +133,7 @@ export function AssistantField({ id, field, value, set, text }: FieldProps) {
     >
       <option value="">{t('workflows.editor.choose')}</option>
       {current !== '' && !known && (
-        <option value={current}>{t('workflows.editor.unknownAssistant')}</option>
+        <option value={current}>{t('workflows.editor.unknownAgent')}</option>
       )}
       {enabled.map((a) => (
         <option key={a.id} value={a.id}>

@@ -59,6 +59,7 @@ export function AddStepDialog({
         id={id}
         label={t('workflows.editor.newStepKind')}
         value={chosen}
+        hint={t(`workflows.kindLine.${chosen}`, { defaultValue: '' })}
         onChange={(e) => {
           setKind(e.target.value);
         }}

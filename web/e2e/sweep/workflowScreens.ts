@@ -131,7 +131,7 @@ export const workflowScreens: Screen[] = [
     name: 'workflow-builder-nested',
     path: generalWorkflows,
     open: async (page) => {
-      await addLastStep(page, 'Condition');
+      await addLastStep(page, 'If … otherwise');
       if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
       await branch(page)
         .getByRole('button', { name: de('Add step at the end') })
@@ -151,7 +151,7 @@ export const workflowScreens: Screen[] = [
     name: 'workflow-builder-parallel',
     path: generalWorkflows,
     open: async (page) => {
-      await addLastStep(page, 'Parallel');
+      await addLastStep(page, 'Run branches side by side');
       await expect(page.getByRole('button', { name: de('Add branch') })).toBeAttached();
     },
   },
@@ -173,7 +173,7 @@ export const workflowScreens: Screen[] = [
     name: 'workflow-builder-poll',
     path: generalWorkflows,
     open: async (page) => {
-      await addLastStep(page, 'Poll');
+      await addLastStep(page, 'Start a poll');
       await expect(page.getByRole('combobox', { name: de('Votes') })).toBeVisible();
     },
     shown: async (page) => {

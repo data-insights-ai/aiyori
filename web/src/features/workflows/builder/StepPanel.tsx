@@ -16,7 +16,7 @@ import {
 } from '../editor';
 import { useSelection } from './selection';
 
-/** The title of what is selected: "When", or the step's "Step 2: Post". */
+/** The title of what is selected: "When", or the step's "Step 2: Post a message". */
 function useSelectedTitle(): string | undefined {
   const { t } = useTranslation();
   const label = useKindLabel();

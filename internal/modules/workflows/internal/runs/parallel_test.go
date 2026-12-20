@@ -163,7 +163,7 @@ func TestAStepThatFailsInABranch(t *testing.T) {
 func TestAJoinCancelsAnAnswerAndClosesAPoll(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
-	ask := `{"id":"a","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Sum up."}`
+	ask := `{"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Sum up."}`
 	poll := `{"id":"p","kind":"poll","question":"Where?","options":["Pizza","Sushi"]}`
 	run := w.startFork(forkOf(`,"join":"any"`, ask, poll, posting("quick")))
 	if d := w.run(run); d.State != workflows.RunSucceeded {

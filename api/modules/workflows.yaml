@@ -132,7 +132,7 @@ paths:
       description: >-
         The same body as createWorkflow. Returns every problem with the path
         of its field, the places the definition names and who pays each
-        assistant step. Stores nothing and is no permission to create. 404
+        agent step. Stores nothing and is no permission to create. 404
         for a channel the caller does not read.
       tags: [workflow]
       x-permission: signed-in
@@ -781,7 +781,7 @@ components:
         listWorkflowKinds gives for the kind. A text field may name a value
         of the trigger or of an earlier step between double braces
         ({{trigger.author}}, {{steps.<id>.text}}); a field that names a
-        place, a person or an assistant takes an id, or a reference to a
+        place, a person or an agent takes an id, or a reference to a
         value of that type the engine produced, or in validateWorkflow an
         example value {"example": "<label>"}.
       properties:
@@ -845,7 +845,7 @@ components:
           description: >-
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
-            assistantLost, assistantLimit or stepNotAllowed, as a run's
+            agentLost, agentLimit or stepNotAllowed, as a run's
             error names them. Absent while it is enabled or a person
             disabled it; enabling it again (updateWorkflow) resumes it.
         manageable:
@@ -963,7 +963,7 @@ components:
           description: >-
             The values the problem names, by name, as its message puts them
             in: max and min (numbers), values (a list as text), ref (a
-            reference without braces), type (place, person or assistant),
+            reference without braces), type (place, person or agent),
             id (a step's id), of (what has no such field), error (why a
             pattern does not compile), deadline (a step's deadline in
             minutes).
@@ -977,7 +977,7 @@ components:
         a later release may add codes, and a client shows the message of one
         it does not know.
       enum:
-        - assistant
+        - agent
         - autonomy
         - boolean
         - branch
@@ -1085,14 +1085,14 @@ components:
             format: uuid
         payers:
           type: array
-          description: Who pays each assistant step.
+          description: Who pays each agent step.
           items:
             $ref: "#/components/schemas/WorkflowPayer"
         examples:
           type: array
           description: >-
             The example values the definition holds where a place, a person
-            or an assistant goes, written {"example": "<label>"}: checked for
+            or an agent goes, written {"example": "<label>"}: checked for
             their type only, so a shipped template validates without a
             workspace. createWorkflow and updateWorkflow refuse them; whoever
             applies the template puts an id there.
@@ -1129,7 +1129,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, assistant]
+          enum: [place, person, agent]
         label:
           type: string
     WorkflowKind:
@@ -1207,7 +1207,7 @@ components:
           format: uuid
         reason:
           type: string
-          description: Why it paused there, as pausedReason names it (failures, placeLost, assistantLimit, ...).
+          description: Why it paused there, as pausedReason names it (failures, placeLost, agentLimit, ...).
         pausedAt:
           type: string
           format: date-time
@@ -1303,10 +1303,10 @@ components:
             Why it failed or was skipped: stepFailed, ownerLost (the owner
             was disabled or deleted), placeLost (the owner no longer reaches
             a place), accountLost (the workflow's own account was disabled),
-            assistantLost (an assistant step's assistant may not answer in
-            its place: assistants are off there, or it is no member),
-            assistantLimit (a cap, the hour's runs or billing refused an
-            assistant step),
+            agentLost (an agent step's agent may not answer in its
+            place: assistants are off there, or it is no member),
+            agentLimit (a cap, the hour's runs or billing refused an
+            agent step),
             ownerChanged (another person took the workflow over with a newer
             version), timedOut (still open 30 days after it started, in any
             state), versionGone, stepUnavailable (a kind this release does
@@ -1336,7 +1336,7 @@ components:
           format: double
           minimum: 0
           description: >-
-            What its assistant steps cost so far, rho-llm's estimate in US
+            What its agent steps cost so far, rho-llm's estimate in US
             dollars, paid by its channel's side; only for the channel's
             owners and admins, as `data`.
         createdAt:
@@ -1420,7 +1420,7 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone.
-  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run.

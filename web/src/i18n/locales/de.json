@@ -5118,15 +5118,15 @@
       "command": "Befehl"
     },
     "kind": {
-      "assistant": "Assistent",
-      "post": "Posten",
-      "ask": "Fragen",
-      "poll": "Umfrage",
+      "agent": "Einen Agenten fragen",
+      "post": "Eine Nachricht posten",
+      "ask": "Personen fragen und warten",
+      "poll": "Eine Umfrage starten",
       "wait": "Warten",
-      "condition": "Bedingung",
-      "entry": "Eintrag",
-      "remind": "Erinnerung",
-      "parallel": "Parallel"
+      "condition": "Wenn … sonst",
+      "record": "Ins Protokoll eintragen",
+      "remind": "Jemanden erinnern",
+      "parallel": "Zweige parallel ausführen"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5139,8 +5139,8 @@
       "versionGone": "Seine Version gibt es nicht mehr.",
       "ownerChanged": "Jemand anderes hat ihn übernommen.",
       "accountLost": "Sein Konto gibt es nicht mehr.",
-      "assistantLost": "Seinen Assistenten gibt es nicht mehr.",
-      "assistantLimit": "Sein Assistent hat eine Grenze erreicht.",
+      "agentLost": "Seinen Agenten gibt es nicht mehr.",
+      "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt."
     },
@@ -5238,7 +5238,6 @@
       "label": "Ort: Kanäle mit dem Label",
       "labelHint": "Der Workflow läuft in jedem Kanal mit diesem Label, jeder Lauf in einem davon. Das Label bleibt, sobald der Workflow erstellt ist.",
       "channelOf": "{{name}}: Kanal",
-      "unknownAssistant": "Ein Assistent, den Sie nicht sehen",
       "showZones": "Zeitzonen anzeigen",
       "noZone": "Keine Zeitzone passt.",
       "showValues": "{{name}} anzeigen",
@@ -5270,10 +5269,10 @@
       "nameTaken": "Ein anderer Workflow dieses Kanals hat diesen Namen.",
       "channelFull": "Dieser Kanal hat so viele Workflows wie erlaubt.",
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
-      "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows."
+      "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
+      "unknownAgent": "Ein Agent, den Sie nicht sehen"
     },
     "problem": {
-      "assistant": "Wählen Sie einen aktiven Assistenten.",
       "autonomy": "Handeln oder vorschlagen.",
       "boolean": "Ja oder nein.",
       "channel": "Ein Kanal, der weder eine Direktnachricht noch Ende-zu-Ende-verschlüsselt ist.",
@@ -5342,7 +5341,8 @@
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
       "branch": "Ein Zweig enthält eine Liste von Schritten.",
       "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
-      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben."
+      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5358,7 +5358,6 @@
       "withFile": "Nur Nachrichten mit Datei",
       "command": "Befehl",
       "label": "Beschriftung der Schaltfläche",
-      "assistantId": "Assistent",
       "instruction": "Anweisung",
       "thread": "Thread",
       "onFailure": "Wenn er fehlschlägt",
@@ -5386,7 +5385,8 @@
       "inMinutes": "In … Minuten",
       "branches": "Zweige",
       "join": "Weiter",
-      "n": "Abzuwartende Zweige"
+      "n": "Abzuwartende Zweige",
+      "agentId": "Agent"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5398,7 +5398,7 @@
       "words": "Ganze Wörter; jedes davon startet ihn.",
       "pattern": "Ein RE2-Muster, das die Nachricht erfüllen muss.",
       "command": "Ohne Schrägstrich, etwa standup.",
-      "instruction": "Der einzige Text, der den Assistenten anweist.",
+      "instruction": "Der einzige Text, der den Agenten anweist.",
       "until": "Statt Minuten, mit einer Zeitzone.",
       "wait": "Ein wirksamer Eintrag wartet nicht.",
       "deadlineMinutes": "Leer: 7 Tage.",
@@ -5534,6 +5534,29 @@
       "movedTo": "An das Ende von {{list}} verschoben.",
       "stepNamed": "{{kind}} {{id}}",
       "triggerTitle": "Was ihn startet"
+    },
+    "kindLine": {
+      "agent": "Ein Agent antwortet in einem Kanal, mit einer Anweisung dieses Schritts.",
+      "post": "Postet einen Text in einem Kanal, einem Thread oder nur für die Person, die gestartet hat.",
+      "ask": "Fragt benannte Personen mit Schaltflächen und wartet auf ihre Antwort.",
+      "poll": "Fragt den Kanal in einer Umfrage und wartet, bis sie endet.",
+      "wait": "Wartet einige Minuten oder bis zu einer Uhrzeit.",
+      "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
+      "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
+      "remind": "Legt eine Erinnerung für eine Person an.",
+      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind."
+    },
+    "triggerKind": {
+      "schedule": "Nach Zeitplan",
+      "message": "Wenn eine Nachricht gepostet wird",
+      "member": "Wenn jemand beitritt",
+      "command": "Wenn mit einem Befehl gestartet"
+    },
+    "triggerLine": {
+      "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
+      "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
+      "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
+      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
     }
   }
 }

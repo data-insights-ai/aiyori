@@ -10,11 +10,14 @@ import (
 	"testing"
 )
 
-// Releases order by semver, a release candidate before its release and
-// after the release before it (deploy/upgrade.sh older), which FROM,
+// Releases order by semver, a pre-release before its release and after
+// the release before it, betas before candidates (deploy/upgrade.sh older), which FROM,
 // STOP and the cluster's record compare by.
-func TestOlderOrdersReleaseCandidatesBeforeTheirRelease(t *testing.T) {
-	ordered := []string{"v0.4.7", "v0.4.10", "v0.5.0-rc.1", "v0.5.0-rc.2", "v0.5.0-rc.10", "v0.5.0", "v0.5.1-rc.1", "v0.5.1", "v1.0.0-rc.1"}
+func TestOlderOrdersPreReleasesBeforeTheirRelease(t *testing.T) {
+	ordered := []string{
+		"v0.4.7", "v0.4.10", "v0.5.0-beta.1", "v0.5.0-beta.2", "v0.5.0-beta.10",
+		"v0.5.0-rc.1", "v0.5.0-rc.2", "v0.5.0-rc.10", "v0.5.0", "v0.5.1-beta.3", "v0.5.1-rc.1", "v0.5.1", "v1.0.0-beta.1", "v1.0.0-rc.1",
+	}
 	for i, a := range ordered {
 		for j, b := range ordered {
 			got := older(t, a, b)
@@ -36,15 +39,18 @@ func older(t *testing.T, a, b string) bool {
 	return err == nil
 }
 
-// A release candidate vX.Y.Z-rc.N is verified, deployed, recorded and
-// rolled back as a release. A host on a candidate is older than its
-// release, so a STOP of that release stops it again (the safe side), and
-// FROM refuses a host on a candidate of the release it names.
-func TestDeployTakesAReleaseCandidate(t *testing.T) {
+// A pre-release, a beta vX.Y.Z-beta.N or a candidate vX.Y.Z-rc.N, is
+// verified, deployed, recorded and rolled back as a release. A host on a
+// pre-release is older than its release, so a STOP of that release stops
+// it again (the safe side), and FROM refuses a host on a pre-release of
+// the release it names.
+func TestDeployTakesAPreRelease(t *testing.T) {
 	for name, c := range map[string]struct {
 		u    upgrade
 		stop bool
 	}{
+		"a beta over the release before":          {upgrade{tag: "v1.0.0-beta.1", running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n"}, true},
+		"a candidate over a beta":                 {upgrade{tag: "v1.0.0-rc.1", running: "v1.0.0-beta.2", upgradeEnv: "FROM=v0.9.0\nSTOP=\n"}, false},
 		"a candidate over the release before":     {upgrade{tag: "v1.0.0-rc.1", running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n"}, true},
 		"the next candidate":                      {upgrade{tag: "v1.0.0-rc.2", running: "v1.0.0-rc.1", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n"}, true},
 		"the release over its candidate":          {upgrade{tag: "v1.0.0", running: "v1.0.0-rc.2", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n"}, true},
@@ -81,12 +87,13 @@ func TestDeployRollsBackOrRefusesAReleaseCandidate(t *testing.T) {
 	}
 }
 
-// Only vX.Y.Z and vX.Y.Z-rc.N with N from 1 are tags: no other
+// Only vX.Y.Z, vX.Y.Z-beta.N and vX.Y.Z-rc.N with N from 1 are tags: no other
 // pre-release, and nothing that could read as an option or a path.
 func TestDeployRefusesAnyOtherPreRelease(t *testing.T) {
 	_, host := newHost(t, "OLD")
 	for _, tag := range []string{
-		"v1.0.0-rc.0", "v1.0.0-rc.01", "v1.0.0-rc", "v1.0.0-beta.1", "v1.0.0-RC.1", "v1.0.0-rc.1.2", "v1.0.0+rc.1", "v1.0.0-rc.1\nv1.0.0",
+		"v1.0.0-rc.0", "v1.0.0-rc.01", "v1.0.0-rc", "v1.0.0-beta.0", "v1.0.0-beta", "v1.0.0-alpha.1", "v1.0.0-beta.1.rc.1",
+		"v1.0.0-RC.1", "v1.0.0-rc.1.2", "v1.0.0+rc.1", "v1.0.0-rc.1\nv1.0.0",
 	} {
 		cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "verify", tag, t.TempDir())
 		out, err := cmd.CombinedOutput()

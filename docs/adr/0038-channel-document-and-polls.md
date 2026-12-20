@@ -88,7 +88,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   result, an assistant's own earlier output). URLs are compared after
   normalising: scheme and host in lower case, without fragment and
   trailing slash. An action item's owner that automation chose counts
-  as a mention. This holds for entries from 0.5.0 (an `record` step,
+  as a mention. This holds for entries from 0.5.0 (a `record` step,
   `propose_entries`) and for documents from 0.6.0. The proposal names
   where the URL or mention came from only as far as every reader of the
   channel may see it: a message of the channel by its id, anything else

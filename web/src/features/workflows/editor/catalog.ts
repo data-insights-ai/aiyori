@@ -24,7 +24,7 @@ export type Control =
   | 'place'
   | 'person'
   | 'people'
-  | 'assistant'
+  | 'agent'
   | 'comparisons'
   | 'steps'
   | 'branches'
@@ -46,7 +46,7 @@ const controls = new Set<string>([
   'place',
   'person',
   'people',
-  'assistant',
+  'agent',
   'comparisons',
   'steps',
   'branches',

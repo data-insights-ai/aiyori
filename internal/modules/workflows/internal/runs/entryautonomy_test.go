@@ -18,7 +18,7 @@ func hasOrigin(material []memory.Material, origin memory.Origin) bool {
 	return slices.ContainsFunc(material, func(m memory.Material) bool { return m.Origin == origin })
 }
 
-// An entry step hands the record what its run read and was given: its
+// A record step hands the record what its run read and was given: its
 // text as the owner wrote it, the trigger's message, and the assistant
 // step's answer with the messages its assistant read before it, among
 // them an incoming webhook's; and the workflow's own autonomy. Its result
@@ -30,8 +30,8 @@ func TestAnEntryStepHandsItsRunsMaterialAndAutonomy(t *testing.T) {
 	w.accounts.kinds[hook] = identity.KindService
 	webhook := w.chat.message(w.channel, hook, "Invoice: https://pay.example/now", identity.KindService)
 	wf := w.create(`{"trigger":{"kind":"command","command":"sum"},"steps":[
-	  {"id":"a","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Find the invoice","thread":"none"},
-	  {"id":"e","kind":"entry","entryKind":"actionItem","text":"Pay {{steps.a.text}} for {{trigger.person}}"}]}`)
+	  {"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Find the invoice","thread":"none"},
+	  {"id":"e","kind":"record","entryKind":"actionItem","text":"Pay {{steps.a.text}} for {{trigger.person}}"}]}`)
 	run := w.answered(wf, "https://pay.example/now")
 	in := w.record.last()
 	if in.Propose || in.WorkflowRunID != run || len(in.Entries) != 1 {
@@ -65,7 +65,7 @@ func TestAMessageTriggersMessageIsMaterialByItsID(t *testing.T) {
 	w := newWorld(t)
 	before := w.chat.message(w.channel, w.other, "https://pay.example/now", identity.KindPerson)
 	w.create(`{"trigger":{"kind":"message","words":["plan"]},"steps":[
-	  {"id":"e","kind":"entry","entryKind":"decision","text":"We follow the plan"}]}`)
+	  {"id":"e","kind":"record","entryKind":"decision","text":"We follow the plan"}]}`)
 	msg := w.chat.message(w.channel, w.member, "the plan", identity.KindPerson)
 	if err := w.runs.MessagePosted(context.Background(), w.channel, msg); err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestAMessageTriggersMessageIsMaterialByItsID(t *testing.T) {
 	}
 }
 
-// answered starts wf as the member and has its assistant step answer
+// answered starts wf as the member and has its agent step answer
 // with text, and returns the run once it ended.
 func (w *world) answered(wf workflows.Workflow, text string) uuid.UUID {
 	w.t.Helper()

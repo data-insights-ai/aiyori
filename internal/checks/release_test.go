@@ -128,43 +128,46 @@ func TestReleaseBuildsSignsAndDescribesTheImages(t *testing.T) {
 	}
 }
 
-// The release workflow runs for a release vX.Y.Z and a release candidate
-// vX.Y.Z-rc.N and for no other tag, as GitHub matches its tag filters;
-// verify refuses an RC number the filters cannot (rc.0, rc.01) before
-// anything is built. A candidate's notes come from its tag, and its
+// The release workflow runs for a release vX.Y.Z and a pre-release
+// vX.Y.Z-beta.N or vX.Y.Z-rc.N and for no other tag, as GitHub matches its
+// tag filters; verify refuses a number the filters cannot (rc.0, beta.01)
+// before anything is built. A pre-release's notes come from its tag, and its
 // GitHub release is a pre-release that is never "latest".
-func TestReleaseRunsForAReleaseOrACandidate(t *testing.T) {
+func TestReleaseRunsForAReleaseOrAPreRelease(t *testing.T) {
 	w := loadRelease(t)
 	matches := func(tag string) bool {
 		return slices.ContainsFunc(w.On.Push.Tags, func(p string) bool { return githubFilter(p).MatchString(tag) })
 	}
-	for _, tag := range []string{"v0.4.7", "v0.5.0", "v10.20.30", "v0.5.0-rc.1", "v0.5.0-rc.12"} {
+	for _, tag := range []string{"v0.4.7", "v0.5.0", "v10.20.30", "v0.5.0-beta.1", "v0.5.0-beta.3", "v0.5.0-rc.1", "v0.5.0-rc.12"} {
 		if !matches(tag) {
 			t.Errorf("%s does not run the release", tag)
 		}
 	}
-	for _, tag := range []string{"0.5.0", "v0.5", "v0.5.0-beta.1", "v0.5.0-rc", "v0.5.0-rc.1.2", "v0.5.0+rc.1", "v0.5.0-RC.1", "latest", "v0.5.0x"} {
+	for _, tag := range []string{
+		"0.5.0", "v0.5", "v0.5.0-alpha.1", "v0.5.0-beta", "v0.5.0-Beta.1",
+		"v0.5.0-rc", "v0.5.0-rc.1.2", "v0.5.0+rc.1", "v0.5.0-RC.1", "latest", "v0.5.0x",
+	} {
 		if matches(tag) {
 			t.Errorf("%s runs the release", tag)
 		}
 	}
 	verify := runs(w.Jobs["verify"])
-	if !strings.Contains(verify, `=~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]`) {
-		t.Error("verify does not refuse a tag that is no vX.Y.Z or vX.Y.Z-rc.N")
+	if !strings.Contains(verify, `=~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ ]]`) {
+		t.Error("verify does not refuse a tag that is no vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-rc.N")
 	}
 	if !strings.Contains(verify, `git/tags/$tag" --jq .message`) {
-		t.Error("verify does not take a candidate's notes from its tag")
+		t.Error("verify does not take a pre-release's notes from its tag")
 	}
-	if !strings.Contains(runs(w.Jobs["publish"]), `kind=(--prerelease --latest=false)`) {
-		t.Error("publish does not make a candidate a pre-release that is never latest")
+	if !strings.Contains(runs(w.Jobs["publish"]), `if [[ "$VERSION" == *-* ]]; then kind=(--prerelease --latest=false)`) {
+		t.Error("publish does not make a beta or a candidate a pre-release that is never latest")
 	}
 }
 
-// A candidate's notes are its tag's message without the version line and
-// without the trailing signature block alone: a PEM-like line in the
-// notes stays. The step runs here with a gh that answers as GitHub's API
-// after --jq.
-func TestReleaseNotesOfACandidateKeepAllButTheSignature(t *testing.T) {
+// A pre-release's notes, a beta's or a candidate's, are its tag's message
+// without the version line and without the trailing signature block
+// alone: a PEM-like line in the notes stays. The step runs here with a
+// gh that answers as GitHub's API after --jq.
+func TestReleaseNotesOfAPreReleaseKeepAllButTheSignature(t *testing.T) {
 	var script string
 	for _, step := range loadRelease(t).Jobs["verify"].Steps {
 		if step.Name == "Release notes" {
@@ -180,29 +183,36 @@ func TestReleaseNotesOfACandidateKeepAllButTheSignature(t *testing.T) {
 		"PGP":      "-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n",
 		"SSH":      "-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----\n",
 	} {
-		t.Run(name, func(t *testing.T) {
-			dir, bin := t.TempDir(), t.TempDir()
-			message := filepath.Join(bin, "message")
-			if err := os.WriteFile(message, []byte("v1.0.0-rc.1\n\n"+notes+signature), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			gh := "#!/bin/sh\ncase \"$2\" in */git/ref/tags/*) echo abc123 ;; */git/tags/abc123) cat " + message + " ;; *) exit 1 ;; esac\n"
-			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil { // #nosec G306 -- a test's stand-in, run by the test
-				t.Fatal(err)
-			}
-			cmd := exec.CommandContext(t.Context(), "bash", "-e", "-c", script)
-			cmd.Dir = dir
-			cmd.Env = append(os.Environ(), "VERSION=v1.0.0-rc.1", "GITHUB_REPOSITORY=o/aiyori",
-				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Fatalf("%v\n%s", err, out)
-			}
-			got, err := os.ReadFile(filepath.Join(dir, "build", "release-notes.md"))
-			if err != nil || !strings.HasPrefix(string(got), notes+"\n---\n") {
-				t.Errorf("notes (%v):\n%s", err, got)
-			}
-		})
+		for _, version := range []string{"v1.0.0-beta.1", "v1.0.0-rc.1"} {
+			t.Run(name+" "+version, func(t *testing.T) { runNotesStep(t, script, version, notes, signature) })
+		}
+	}
+}
+
+// runNotesStep runs the step Release notes for a tag of version whose
+// message is the notes and the signature, and checks the notes it wrote.
+func runNotesStep(t *testing.T, script, version, notes, signature string) {
+	t.Helper()
+	dir, bin := t.TempDir(), t.TempDir()
+	message := filepath.Join(bin, "message")
+	if err := os.WriteFile(message, []byte(version+"\n\n"+notes+signature), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gh := "#!/bin/sh\ncase \"$2\" in */git/ref/tags/*) echo abc123 ;; */git/tags/abc123) cat " + message + " ;; *) exit 1 ;; esac\n"
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil { // #nosec G306 -- a test's stand-in, run by the test
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "-e", "-c", script)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "VERSION="+version, "GITHUB_REPOSITORY=o/aiyori",
+		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "build", "release-notes.md"))
+	if err != nil || !strings.HasPrefix(string(got), notes+"\n---\n") {
+		t.Errorf("notes (%v):\n%s", err, got)
 	}
 }
 

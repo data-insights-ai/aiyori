@@ -90,7 +90,7 @@ func (s *Service) cancelBranches(ctx context.Context, a act) ([]workflows.StepRu
 // account, which posted it; one the account may no longer close is left.
 func (s *Service) closeForm(ctx context.Context, a act, st workflows.StepRun) error {
 	switch st.Kind {
-	case "assistant":
+	case "agent":
 		return s.cancelAsked(ctx, a.w, a.r.ID, st)
 	case "ask", "poll":
 		p, failed, err := s.principal(ctx, a.w.AccountID)

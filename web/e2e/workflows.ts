@@ -6,7 +6,7 @@ import { onPhone } from './navigation';
 // The workflow builder's actions (src/features/workflows/builder): a
 // step's form opens beside the list at a desk and over it on a phone.
 
-/** The open form titled `title` ("What starts it", "Step 2: Post"), once shown. */
+/** The open form titled `title` ("What starts it", "Step 2: Post a message"), once shown. */
 async function formOf(page: Page, title: string): Promise<Locator> {
   const form = onPhone(page)
     ? page.getByRole('dialog', { name: title })
@@ -16,7 +16,7 @@ async function formOf(page: Page, title: string): Promise<Locator> {
 }
 
 /** Opens the form of the trigger or step whose row's button is `row`
- * ("Schedule", "Step 2: Post") and returns it, titled `title`. */
+ * ("On a schedule", "Step 2: Post a message") and returns it, titled `title`. */
 export async function openStepForm(page: Page, row: string, title = row): Promise<Locator> {
   await page.getByRole('button', { name: row, exact: true }).first().click();
   return formOf(page, title);

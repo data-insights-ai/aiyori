@@ -103,7 +103,7 @@ test('a text names a value of the trigger from the list "{{" opens, and a choice
 test('a number, a yes or no and a person given by the trigger', async () => {
   const dialog = await edit({
     trigger: member,
-    steps: [{ id: 'note', kind: 'entry', entryKind: 'question', text: 'Who are you?' }],
+    steps: [{ id: 'note', kind: 'record', entryKind: 'question', text: 'Who are you?' }],
   });
   const card = step(dialog, 1);
   await userEvent.click(within(card).getByRole('checkbox', { name: 'Wait for a decision' }));
@@ -153,19 +153,19 @@ test("lists: times and weekdays typed or chosen, an ask's buttons one field each
 test('a place is this channel, one the trigger gave or another; an assistant is chosen by name', async () => {
   const dialog = await edit({
     trigger: member,
-    steps: [{ id: 'sum', kind: 'assistant', assistantId: '', instruction: 'Welcome them.' }],
+    steps: [{ id: 'sum', kind: 'agent', agentId: '', instruction: 'Welcome them.' }],
   });
   const card = step(dialog, 1);
   const place = within(card).getByRole('combobox', { name: 'Channel' });
   expect(within(place).getByRole('option', { name: 'This channel' })).toBeInTheDocument();
   await userEvent.selectOptions(place, 'Trigger: channel');
   await userEvent.selectOptions(
-    within(card).getByRole('combobox', { name: 'Assistant' }),
+    within(card).getByRole('combobox', { name: 'Agent' }),
     await within(card).findByRole('option', { name: 'Release Helper' }),
   );
   const def = await save(dialog);
   expect(def?.steps[0]).toMatchObject({ place: '{{trigger.place}}' });
-  expect(def?.steps[0]?.assistantId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(def?.steps[0]?.agentId).toMatch(/^[0-9a-f-]{36}$/);
   await userEvent.selectOptions(place, 'Another channel');
   expect(within(card).getByRole('combobox', { name: 'Channel: channel' })).toBeInTheDocument();
 });
@@ -213,7 +213,7 @@ test('a list a step needs is marked as needed, as every needed field is: labels 
 test('a condition: comparisons on earlier values, its steps indented under its branches', async () => {
   const dialog = await edit(checking({ text: 'Nobody' }));
   const branch = within(dialog).getByRole('region', { name: 'Branch 1 of 2: If it holds' });
-  expect(within(branch).getByRole('group', { name: 'Step 1: Post' })).toBeInTheDocument();
+  expect(within(branch).getByRole('group', { name: 'Step 1: Post a message' })).toBeInTheDocument();
   expect(
     within(dialog).getByRole('region', { name: 'Branch 2 of 2: Otherwise' }),
   ).toBeInTheDocument();
@@ -400,10 +400,10 @@ test('steps move with Move up and Move down, the focus staying on the moved step
   const first = row(page, 1);
   await userEvent.click(within(first).getByRole('button', { name: 'Move down' }));
   expect(row(page, 2)).toBe(first);
-  expect(row(page, 2)).toHaveTextContent(/Step 2: Post/);
-  expect(screen.getByRole('region', { name: 'Step 2: Post' })).toBeInTheDocument();
+  expect(row(page, 2)).toHaveTextContent(/Step 2: Post a message/);
+  expect(screen.getByRole('region', { name: 'Step 2: Post a message' })).toBeInTheDocument();
   expect(within(row(page, 2)).getByRole('button', { name: 'Move down' })).toHaveFocus();
-  expect(screen.getByText('Post moved to position 2.')).toHaveRole('status');
+  expect(screen.getByText('Post a message moved to position 2.')).toHaveRole('status');
   await userEvent.keyboard('{Enter}');
   expect(within(row(page, 3)).getByRole('button', { name: 'Move up' })).toHaveFocus();
   const def = await save(page);
@@ -413,12 +413,15 @@ test('steps move with Move up and Move down, the focus staying on the moved step
 test('a problem of a nested step is marked on its row and on its field', async () => {
   const page = await edit(checking({}));
   const branch = screen.getByRole('region', { name: 'Branch 1 of 2: If it holds' });
-  const nested = within(branch).getByRole('group', { name: 'Step 1: Post' });
+  const nested = within(branch).getByRole('group', { name: 'Step 1: Post a message' });
   expect(await within(nested).findByText('Has problems')).toBeInTheDocument();
-  await userEvent.click(within(nested).getByRole('button', { name: 'Step 1: Post' }));
-  const text = within(screen.getByRole('region', { name: 'Step 1: Post' })).getByRole('textbox', {
-    name: 'Text',
-  });
+  await userEvent.click(within(nested).getByRole('button', { name: 'Step 1: Post a message' }));
+  const text = within(screen.getByRole('region', { name: 'Step 1: Post a message' })).getByRole(
+    'textbox',
+    {
+      name: 'Text',
+    },
+  );
   expect(text).toHaveAccessibleDescription(/Needed\./);
   expect(within(page).getByText('1 problem is marked on its field.')).toHaveRole('status');
 });
@@ -434,13 +437,13 @@ test('"Add step" at a drop point offers the kinds the policy allows', async () =
       within(kind)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Post', 'Wait']);
+    ).toEqual(['Post a message', 'Wait']);
   });
   await userEvent.selectOptions(kind, 'Wait');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Add step' }));
   const form = screen.getByRole('region', { name: 'Step 1: Wait' });
   expect(within(form).getByRole('textbox', { name: 'Step id' })).toHaveValue('wait');
-  expect(row(page, 2)).toHaveTextContent('Step 2: Post');
+  expect(row(page, 2)).toHaveTextContent('Step 2: Post a message');
 });
 
 test('a step moves to a branch without dragging, and a parallel step gets its branches', async () => {
@@ -458,15 +461,15 @@ test('a step moves to a branch without dragging, and a parallel step gets its br
   expect(within(fork).getByRole('region', { name: 'Branch 3 of 3' })).toBeInTheDocument();
   expect(screen.getByText('Branch 3 added')).toBeInTheDocument();
   await userEvent.click(within(row(page, 1)).getByRole('button', { name: 'Move to branch' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Move Post to a branch' });
+  const dialog = await screen.findByRole('dialog', { name: 'Move Post a message to a branch' });
   await userEvent.selectOptions(
     within(dialog).getByRole('combobox', { name: 'Branch' }),
-    'Parallel fork › Branch 2 of 3',
+    'Run branches side by side fork › Branch 2 of 3',
   );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
-  expect(screen.getByRole('region', { name: 'Step 1: Post' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Step 1: Post a message' })).toBeInTheDocument();
   const second = within(row(page, 1)).getByRole('region', { name: 'Branch 2 of 3' });
-  expect(within(second).getByRole('group', { name: 'Step 1: Post' })).toBeInTheDocument();
+  expect(within(second).getByRole('group', { name: 'Step 1: Post a message' })).toBeInTheDocument();
   const def = await save(page);
   expect(def?.steps).toEqual([
     {
@@ -517,7 +520,7 @@ test('the graph beside the list selects and adds as the list does', async () => 
   const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   const graph = within(page).getByRole('group', { name: 'Graph of the workflow' });
   await userEvent.click(within(graph).getByRole('button', { name: /^hi/ }));
-  expect(screen.getByRole('region', { name: 'Step 1: Post' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Step 1: Post a message' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Add Wait at the end' }));
   expect(within(page).getByRole('group', { name: 'Step 2: Wait' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Step 2: Wait' })).toBeInTheDocument();

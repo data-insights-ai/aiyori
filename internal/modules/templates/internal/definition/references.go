@@ -190,7 +190,7 @@ func slotOf(fd field) slot {
 		return slot{accepts: []Type{TypeChannel}, target: true}
 	case "person":
 		return slot{accepts: []Type{TypePerson}, target: true}
-	case "assistant":
+	case "agent":
 		return slot{example: true}
 	case "timeOfDay":
 		return slot{accepts: []Type{TypeTimeOfDay}}

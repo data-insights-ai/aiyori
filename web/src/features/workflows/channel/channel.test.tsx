@@ -172,16 +172,16 @@ test('a manager creates a workflow in the builder, and the list shows it', async
   await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Greet');
   await userEvent.selectOptions(
     await screen.findByRole('combobox', { name: 'Starts' }),
-    'New member',
+    'When someone joins',
   );
   await userEvent.click(screen.getByRole('button', { name: 'Add step at the end' }));
   const add = await screen.findByRole('dialog', { name: 'Add step' });
   await userEvent.selectOptions(
     within(add).getByRole('combobox', { name: 'Kind of the next step' }),
-    'Post',
+    'Post a message',
   );
   await userEvent.click(within(add).getByRole('button', { name: 'Add step' }));
-  const form = await screen.findByRole('region', { name: 'Step 1: Post' });
+  const form = await screen.findByRole('region', { name: 'Step 1: Post a message' });
   await userEvent.type(within(form).getByRole('textbox', { name: 'Text' }), 'Welcome!');
   await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
   // Saved, the address is the workflow's own builder; its way back the tab.
@@ -251,12 +251,12 @@ test('an admin resumes a workspace workflow in this channel alone, where it paus
   const report = mockWorkspaceWorkflow('Weekly report', 'customer');
   const elsewhere = crypto.randomUUID();
   report.pauses = [
-    { channelId: general, reason: 'assistantLimit', pausedAt: '2026-12-14T10:00:00Z' },
+    { channelId: general, reason: 'agentLimit', pausedAt: '2026-12-14T10:00:00Z' },
     { channelId: elsewhere, reason: 'failures', pausedAt: '2026-12-14T11:00:00Z' },
   ];
   const dialog = await openWorkflow(/Weekly report/);
   expect(within(dialog).getByText('Paused because').nextSibling).toHaveTextContent(
-    'Its assistant reached a limit.',
+    'Its agent reached a limit.',
   );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Resume in this channel' }));
   expect(await within(dialog).findByRole('button', { name: 'Turn off' })).toBeInTheDocument();

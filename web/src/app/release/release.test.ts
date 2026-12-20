@@ -43,7 +43,12 @@ test('a server older than the page is told apart from a newer one', () => {
   expect(serverOlder('mock', 'v0.2.0')).toBe(false);
 });
 
-test('a release candidate comes before its release and after the release before', () => {
+test('a pre-release comes before its release and after the release before, betas before candidates', () => {
+  expect(serverOlder('v0.5.0-beta.1', 'v0.5.0-beta.2')).toBe(true);
+  expect(serverOlder('v0.5.0-beta.10', 'v0.5.0-rc.1')).toBe(true);
+  expect(serverOlder('v0.4.7', 'v0.5.0-beta.1')).toBe(true);
+  expect(serverOlder('v0.5.0-rc.1', 'v0.5.0-beta.2')).toBe(false);
+  expect(serverOlder('v0.5.0', 'v0.5.0-beta.2')).toBe(false);
   expect(serverOlder('v0.5.0-rc.2', 'v0.5.0')).toBe(true);
   expect(serverOlder('v0.5.0-rc.1', 'v0.5.0-rc.2')).toBe(true);
   expect(serverOlder('v0.5.0-rc.2', 'v0.5.0-rc.10')).toBe(true);

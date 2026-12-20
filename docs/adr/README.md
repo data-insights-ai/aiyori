@@ -46,4 +46,4 @@ numbers; its number is not used again.
 | [0037](0037-workflows.md) | Workflows are one trigger and steps on River, doing exactly what their owner may, directly where it can be undone |
 | [0038](0038-channel-document-and-polls.md) | Documents of blocks in conversations, the channel document as the first of them, and polls as messages with a form |
 | [0039](0039-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, channels, workflows, skills and documents, shipped or written by members, applied through the existing operations as the applier |
-| [0040](0040-one-participant-model-for-agents.md) | Every non-human account is one thing, an agent: one addressing, a context grant per invocation, and a runtime hosted, external or none |
+| [0040](0040-one-participant-model-for-agents.md) | Agents are asked and workflows run on their own; an agent is one thing, hosted or external, with one addressing and a context grant per invocation |

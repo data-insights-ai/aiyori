@@ -36,8 +36,8 @@ type Checked struct {
 	Places     []Named
 	People     []Named
 	Assistants []Named
-	// AssistantSteps are the ids of the assistant steps, for who pays.
-	AssistantSteps []string
+	// AgentSteps are the ids of the agent steps, for who pays.
+	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
 	StepKinds []StepKind
 	// Steps counts the steps, nested ones included, and Interval is the
@@ -79,7 +79,7 @@ func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
 		c.Places = append(c.Places, n)
 	case FieldPerson:
 		c.People = append(c.People, n)
-	case FieldAssistant:
+	case FieldAgent:
 		c.Assistants = append(c.Assistants, n)
 	}
 }
@@ -205,8 +205,8 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if k.check != nil {
 		k.check(n, c)
 	}
-	if k.Name == "assistant" {
-		c.out.AssistantSteps = append(c.out.AssistantSteps, id)
+	if k.Name == "agent" {
+		c.out.AgentSteps = append(c.out.AgentSteps, id)
 	}
 	given := c.joined[path+"/branches"]
 	if id == "" {

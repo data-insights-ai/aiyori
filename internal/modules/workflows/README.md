@@ -23,13 +23,14 @@ versions, checks them against the catalog of kinds, and runs them.
   (`x-field-type`) and its place in a form (`x-order`), from which the
   web app's builder builds its forms. A text field names a
   value of the trigger or an earlier step between double braces; a
-  field that names a place, a person or an assistant takes an id, or a
-  whole-value reference to one the engine produced, never text.
+  field that names a place, a person or an agent (`agentId`, one that
+  runs in Aiyori) takes an id, or a whole-value reference to one the
+  engine produced, never text.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
-  `member`, `command`; the steps `assistant`, `post`, `ask`, `poll`,
-  `wait`, `condition`, `parallel`, `entry`, `remind`, and the engine
+  `member`, `command`; the steps `agent`, `post`, `ask`, `poll`,
+  `wait`, `condition`, `parallel`, `record`, `remind`, and the engine
   runs each; a
   step of a kind this release does not know (a newer version's) fails
   its run as `stepUnavailable`. `document` follows with ADR 0038's
@@ -172,8 +173,8 @@ versions, checks them against the catalog of kinds, and runs them.
   conversation only while they may read it, and names neither the
   channel nor the workflow.
 - A run's history links each step that posted (`post`, `ask`, `poll`,
-  `entry`, `assistant`) to its message, whose id is the step's effect id
-  (`StepRun.MessageID`), and tells its managers what its assistant steps
+  `record`, `agent`) to its message, whose id is the step's effect id
+  (`StepRun.MessageID`), and tells its managers what its agent steps
   cost: the assistant module sums its runs by workflow run and the core
   hands that on (`Core.RunCosts`), so no edge ties the two modules; without
   the assistant module a run costs nothing.
@@ -259,13 +260,13 @@ versions, checks them against the catalog of kinds, and runs them.
   `validateWorkflow`, and chat checks that rule for the owner when the
   account posts (`chat.PollsFor`, which moves only that rule to the
   owner); an owner who lost the right fails the step.
-- `assistant` runs its assistant in its place through chat's wake
+- `agent` runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant
   answers there (an active account, a member, with the channel's
   assistants on; read as the assistant as identity rebuilds it,
   `PrincipalOf`), else the run fails as `placeLost`
-  or `assistantLost` and the workflow pauses. The run is for the owner,
+  or `agentLost` and the workflow pauses. The run is for the owner,
   who requested it: it starts within the owner's own runs of the hour
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
   workflow's channel, which pays it wherever the step answers
@@ -289,8 +290,8 @@ versions, checks them against the catalog of kinds, and runs them.
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
   step reads through chat. An answer a cap, the hour's runs or billing
-  refused pauses the workflow as `assistantLimit`, one the assistant may
-  no longer give as `assistantLost`, whatever the step's `onFailure`;
+  refused pauses the workflow as `agentLimit`, one the assistant may
+  no longer give as `agentLost`, whatever the step's `onFailure`;
   another problem fails the step. Whenever the step or its run ends
   other than by the answer closing (the owner lost the place, the
   assistant may no longer answer there, a timeout, a cancel, a new
@@ -298,14 +299,14 @@ versions, checks them against the catalog of kinds, and runs them.
   audited as `assistant.answer_stopped` by the owner): by the failing
   step itself, or by the round for a run another path ended
   (`AbandonedSteps`, which then ends the step with its run).
-- `entry` posts its text as a `post` does and writes it to the
+- `record` posts its text as a `post` does and writes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner, with its workflow
   run: in effect where the channel acts and the workflow does not
   propose, else a proposal, which whoever may post there confirms or
   rejects; the step's result `inEffect` says which. It hands the record
   the run's material (`runMaterial`): the step's text as the owner wrote
-  it, every message the run holds, the messages before each assistant
+  it, every message the run holds, the messages before each agent
   step's answer, which its assistant read, and the run's other values;
   an entry with a URL or mention only those carry where no person who
   may post there wrote it is a proposal in every channel (ADR 0038). An

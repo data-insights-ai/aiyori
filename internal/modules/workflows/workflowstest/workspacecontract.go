@@ -146,14 +146,14 @@ func workspacePauses(t *testing.T, s workflows.Store) {
 		}
 		return paused
 	}
-	if !pause(w.ID, workflows.ErrorAssistantLimit) || pause(w.ID, workflows.PauseFailures) || pause(uuid.NewV7(), workflows.PauseFailures) {
+	if !pause(w.ID, workflows.ErrorAgentLimit) || pause(w.ID, workflows.PauseFailures) || pause(uuid.NewV7(), workflows.PauseFailures) {
 		t.Error("paused once, only a workflow that is there")
 	}
 	inHere, err := s.Labeled(t.Context(), []uuid.UUID{w.LabelID, other.LabelID}, here)
 	if err != nil || len(inHere) != 2 {
 		t.Fatalf("as they stand here: %+v %v", inHere, err)
 	}
-	if got := inHere[0]; got.ID != w.ID || got.Enabled || got.PausedReason != workflows.ErrorAssistantLimit || got.LabelID != w.LabelID {
+	if got := inHere[0]; got.ID != w.ID || got.Enabled || got.PausedReason != workflows.ErrorAgentLimit || got.LabelID != w.LabelID {
 		t.Errorf("paused here: %+v", got)
 	}
 	if !inHere[1].Enabled {
