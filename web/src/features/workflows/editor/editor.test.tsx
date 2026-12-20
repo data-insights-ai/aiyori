@@ -79,7 +79,7 @@ test('a text names a value of the trigger from the list "{{" opens, and a choice
 test('a number, a yes or no and a person given by the trigger', async () => {
   const dialog = await edit({
     trigger: member,
-    steps: [{ id: 'note', kind: 'entry', entryKind: 'question', text: 'Who are you?' }],
+    steps: [{ id: 'note', kind: 'record', entryKind: 'question', text: 'Who are you?' }],
   });
   const card = step(dialog, 1);
   await userEvent.click(within(card).getByRole('checkbox', { name: 'Wait for a decision' }));
@@ -129,19 +129,19 @@ test("lists: times and weekdays typed or chosen, an ask's buttons one field each
 test('a place is this channel, one the trigger gave or another; an assistant is chosen by name', async () => {
   const dialog = await edit({
     trigger: member,
-    steps: [{ id: 'sum', kind: 'assistant', assistantId: '', instruction: 'Welcome them.' }],
+    steps: [{ id: 'sum', kind: 'agent', agentId: '', instruction: 'Welcome them.' }],
   });
   const card = step(dialog, 1);
   const place = within(card).getByRole('combobox', { name: 'Channel' });
   expect(within(place).getByRole('option', { name: 'This channel' })).toBeInTheDocument();
   await userEvent.selectOptions(place, 'Trigger: channel');
   await userEvent.selectOptions(
-    within(card).getByRole('combobox', { name: 'Assistant' }),
+    within(card).getByRole('combobox', { name: 'Agent' }),
     await within(card).findByRole('option', { name: 'Release Helper' }),
   );
   const def = await save(dialog);
   expect(def?.steps[0]).toMatchObject({ place: '{{trigger.place}}' });
-  expect(def?.steps[0]?.assistantId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(def?.steps[0]?.agentId).toMatch(/^[0-9a-f-]{36}$/);
   await userEvent.selectOptions(place, 'Another channel');
   expect(within(card).getByRole('combobox', { name: 'Channel: channel' })).toBeInTheDocument();
 });
@@ -173,14 +173,16 @@ test('a list a step needs is marked as needed, as every needed field is: labels 
   });
   const card = (name: string) => within(dialog).getByRole('group', { name });
   for (const [kind, name] of [
-    ['Step 1: Poll', 'Options'],
-    ['Step 2: Ask', 'Buttons'],
+    ['Step 1: Start a poll', 'Options'],
+    ['Step 2: Ask people and wait', 'Buttons'],
   ] as const) {
     const group = within(card(kind)).getByRole('group', { name });
     expect(labelOf(group)).toHaveClass('is-required');
     for (const box of within(group).getAllByRole('textbox')) expect(box).toBeRequired();
   }
-  const comparisons = within(card('Step 3: Condition')).getByRole('group', { name: 'Comparisons' });
+  const comparisons = within(card('Step 3: If … otherwise')).getByRole('group', {
+    name: 'Comparisons',
+  });
   expect(labelOf(comparisons)).toHaveClass('is-required');
   const first = within(comparisons).getByRole('group', { name: 'Comparison 1' });
   expect(within(first).getByRole('combobox', { name: 'Value' })).toBeRequired();
@@ -190,7 +192,7 @@ test('a list a step needs is marked as needed, as every needed field is: labels 
 test('a condition: comparisons on earlier values, its steps indented under its branches', async () => {
   const dialog = await edit(checking({ text: 'Nobody' }));
   const branch = within(dialog).getByRole('region', { name: 'Branch 1 of 2: If it holds' });
-  expect(within(branch).getByRole('group', { name: 'Step 1: Post' })).toBeInTheDocument();
+  expect(within(branch).getByRole('group', { name: 'Step 1: Post a message' })).toBeInTheDocument();
   expect(
     within(dialog).getByRole('region', { name: 'Branch 2 of 2: Otherwise' }),
   ).toBeInTheDocument();
@@ -370,9 +372,9 @@ test('steps move with Move up and Move down, the focus staying on the moved step
   const first = step(dialog, 1);
   await userEvent.click(within(first).getByRole('button', { name: 'Move down' }));
   expect(step(dialog, 2)).toBe(first);
-  expect(step(dialog, 2)).toHaveTextContent(/Step 2: Post/);
+  expect(step(dialog, 2)).toHaveTextContent(/Step 2: Post a message/);
   expect(within(step(dialog, 2)).getByRole('button', { name: 'Move down' })).toHaveFocus();
-  expect(within(dialog).getByText('Post moved to position 2.')).toHaveRole('status');
+  expect(within(dialog).getByText('Post a message moved to position 2.')).toHaveRole('status');
   await userEvent.keyboard('{Enter}');
   expect(within(step(dialog, 3)).getByRole('button', { name: 'Move up' })).toHaveFocus();
   const def = await save(dialog);
@@ -398,7 +400,7 @@ test('the policy limits the kinds a new step may have', async () => {
       within(kind)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Post', 'Wait']);
+    ).toEqual(['Post a message', 'Wait']);
   });
   await userEvent.selectOptions(kind, 'Wait');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Add step' }));

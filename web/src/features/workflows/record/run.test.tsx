@@ -26,7 +26,7 @@ test('a run lists its steps with their state, the message one posted, and its co
   const steps = within(await within(run).findByRole('list', { name: 'Steps' }));
   const [ask, sum] = steps.getAllByRole('listitem').filter((li) => li.dataset.depth);
   expect(ask).toHaveTextContent(/^ask.*Succeeded/);
-  expect(sum).toHaveTextContent(/^sum.*Assistant.*Succeeded/);
+  expect(sum).toHaveTextContent(/^sum.*Ask an agent.*Succeeded/);
   const link = within(run).getByRole('link', { name: 'Open message of step ask' });
   expect(link.getAttribute('href')).toMatch(/^\/messages\//);
   // Its name begins with what it shows (WCAG 2.5.3, label in name).

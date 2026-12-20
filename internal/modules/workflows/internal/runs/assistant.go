@@ -17,11 +17,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
-// assistantDeadline is how long an assistant step waits for its answer
+// assistantDeadline is how long an agent step waits for its answer
 // to close; chat closes an answer whose run stalls well before.
 const assistantDeadline = time.Hour
 
-// AnswerChanged wakes the run whose assistant step waits on the answer
+// AnswerChanged wakes the run whose agent step waits on the answer
 // messageID, once the answer closed (chat's answer.updated, which also
 // comes each time a streaming answer grows, so only a close wakes). An
 // answer the owner can no longer read wakes the run too: its step finds
@@ -92,7 +92,7 @@ func (s *Service) askAssistant(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	assistantID, err := targetOf(a, "assistantId")
+	assistantID, err := targetOf(a, "agentId")
 	if err != nil {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // an assistant the run does not hold fails the step
 	}
@@ -166,10 +166,10 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 // answersThere is nil when the assistant answers in place, read as the
 // assistant as identity rebuilds it now, as an event rule's is: an active
 // account, a member of the place, not archived, with the channel's
-// assistants on. Failed as assistantLost, which pauses the workflow,
+// assistants on. Failed as agentLost, which pauses the workflow,
 // when it does not.
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
-	lost := &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+	lost := &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
 	if refused(err) {
 		return lost, nil
@@ -217,7 +217,7 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if root == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = reply.String()
 	}
-	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "assistantId": assistantID.String()})}, nil
+	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "agentId": assistantID.String()})}, nil
 }
 
 // unanswered is how a closed answer without an answer fails its step:
@@ -227,9 +227,9 @@ func unanswered(m chat.MessageView) *outcome {
 	case m.Deleted():
 		return &outcome{failed: workflows.ErrorStepFailed}
 	case limited(m.Answer.Problem):
-		return &outcome{failed: workflows.ErrorAssistantLimit, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
 	case m.Answer.Problem == chat.ProblemNoAccess || m.Answer.Problem == chat.ProblemDisabled:
-		return &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	case m.Answer.Problem != "":
 		return &outcome{failed: workflows.ErrorStepFailed}
 	}

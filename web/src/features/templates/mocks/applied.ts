@@ -84,7 +84,7 @@ function addWorkflow(out: PreviewPart, p: Part): void {
     name: p.name ?? '',
     definition: p.definition,
     payers: p.definition.steps
-      .filter((s) => s.kind === 'assistant')
+      .filter((s) => s.kind === 'agent')
       .map((s) => ({
         stepId: String(s.id),
         side: 'channel',

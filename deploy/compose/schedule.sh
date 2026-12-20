@@ -415,8 +415,8 @@ run_backup() {
 # its smoke test (a rollback removes no backup). Removed is a directory
 # directly in BACKUP_ROOT (resolved as the daily run resolves it)
 # named exactly as deploy.sh names them, <YYYY-MM-DD>-before-<tag> with
-# a tag of release_pattern (vX.Y.Z or a candidate vX.Y.Z-rc.N), and
-# nothing else: no symlink and nothing it points at, no daily backup
+# a tag of release_pattern (vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-rc.N),
+# and nothing else: no symlink and nothing it points at, no daily backup
 # (those go by BACKUP_KEEP_DAYS), no other entry. The backup kept must be
 # complete (images.env.previous and deploy.previous.tar.gz), else nothing
 # goes. It needs no safe_paths: deploy.sh runs from this tree already,

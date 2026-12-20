@@ -27,7 +27,7 @@ either someone they ask or something that happens on its own.
 
 ## Decision
 
-Two things act without being a person, and nothing else does:
+Two things act without being a person:
 
 - an **agent** is someone people ask: it answers and acts, in Aiyori
   or outside (this ADR);
@@ -36,6 +36,10 @@ Two things act without being a person, and nothing else does:
   slash commands, event rules and recurring tasks are workflows; a
   workflow's account is part of it and no agent.
 
+The accounts Aiyori runs for a connection of the workspace (a
+provisioning connection's, a meeting feed's) are neither: kind `system`,
+never asked, never listed among agents, shown with the connection's
+name.
 ### Words
 
 | Word | Means |
@@ -45,7 +49,7 @@ Two things act without being a person, and nothing else does:
 | invocation | one call of an agent: agent, asker, conversation, trigger, hops |
 | context grant | what one invocation may read |
 | read handle | the credential an external agent adds to its own to read within one invocation's grant |
-| asker | the person whose message or rule started the invocation |
+| asker | the person whose message started the invocation, or the owner of the workflow whose step did |
 
 ### One thing: the agent
 
@@ -59,7 +63,7 @@ a kind of its own.
   whose sections follow the runtime. Templates, the workflow step that
   asks one, badges, the mention picker and the handbook say "agent".
 - **The API** has one collection, `/agents`. `createAgent` takes the
-  owner and where it runs (`runsIn: aiyori | outside`); a hosted agent's
+  owner and its `runtime` (`hosted` or `external`), the same field every read returns; a hosted agent's
   settings come with it. What only one runtime has lives under the
   agent and answers `409 wrongRuntime` for the other:
 
@@ -76,8 +80,9 @@ a kind of its own.
   `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
   operations take the agent's name (`createAgentApiKey`,
   `listAgentVersions`, …) and so do their MCP tools.
-- **A user's `kind`** is `person`, `agent` or `workflow` (the account a
-  workflow posts as, shown with the workflow's name); an agent's
+- **A user's `kind`** is `person`, `agent`, `workflow` (the account a
+  workflow posts as, shown with the workflow's name) or `system` (a
+  connection's, above); an agent's
   `runtime` says how it runs, in the API, the webhook payloads and the
   A2A card alike.
 - **The badge names the exception.** A hosted agent's badge says
@@ -390,12 +395,14 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 
 ### Compatibility and the path
 
-- **One break, in 0.5.0** (ADR 0033, a new minor). The agent as one
-  thing changes a user's `kind`, moves `/assistants` and
-  `/service-accounts` to `/agents` and renames their operations and MCP
-  tools, and integrations become workflows (ADR 0037), marked
-  `BREAKING CHANGE` with what a client calls instead. Everything else
-  only adds: `runtime`, `askable`, the opt-in webhook `accountInvoked`. The schema is expand-only: invocations are new
+- **The breaks of 0.5.0** (ADR 0033, a new minor), each marked `BREAKING
+  CHANGE` with what a client calls instead: a user's `kind`;
+  `/assistants` and `/service-accounts` moved to `/agents` with their
+  operations and MCP tools renamed; integrations, event rules and
+  recurring tasks as workflows (ADR 0037); one `/proposals` for what
+  waits for a person; `/ai-keys` as `/ai-providers`; one scope schema
+  for rules, skills and connectors. Everything else only adds:
+  `runtime`, `askable`, the opt-in webhook `accountInvoked`. The schema is expand-only: invocations are new
   tables, and runs and deliveries are written there too until no
   release reads them alone.
 - **Rollback.** An external invocation opens no row the previous
@@ -408,7 +415,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   2. one settings page and one set of operations for every agent;
   3. the agent as one thing in the web app and the API (above), and
      integrations, event rules and recurring tasks as workflows (ADR
-     0037), the one break of 0.5.0.
+     0037), with the other breaks of 0.5.0 (Compatibility, above).
 
 ### Where it shows
 
@@ -432,16 +439,14 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
 
-Step 3 holds each as a check.
-
 ## Consequences
 
 - An outside agent is asked by mention like an assistant and sees only
   what its grant allows, not the whole channel it would otherwise join.
 - Every runtime is limited, logged and exported in one place; a new
   kind of agent adds a runtime, not a new set of rules.
-- People meet two things, agents and workflows; every account that is
-  no person is one of them or a workflow's.
+- People meet two things, agents and workflows; every other account that
+  is no person is a connection's (`system`) and acts for no one.
 - An admin who turns on mention without membership lets members send
   what they read to hosts that agents' owners chose; the notice and the
   log make that visible, not reversible.

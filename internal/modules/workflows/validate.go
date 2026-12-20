@@ -15,7 +15,7 @@ import (
 )
 
 // Validate checks a request without storing it: every problem, the
-// places and who pays each assistant step. It needs the caller to read
+// places and who pays each agent step. It needs the caller to read
 // the channel, not to manage it.
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
@@ -65,7 +65,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 
 // checkScope checks what the request's scope names: a channel's
 // workflow's channel, or a workspace workflow's label (Workspaces.Check,
-// which also says who pays its assistant steps).
+// which also says who pays its agent steps).
 func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
 	case r.Scope == ScopeChannel:

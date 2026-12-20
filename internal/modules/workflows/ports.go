@@ -270,7 +270,7 @@ type Workspaces interface {
 	// stand there (disabled where they paused there). The caller reads c.
 	Brought(ctx context.Context, c chat.ChannelView) ([]Workflow, error)
 	// Check is what a request of scope workspace names wrongly, and who
-	// pays each assistant step.
+	// pays each agent step.
 	Check(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error)
 	// Insert stores w at version 1 within limit, with its own account,
 	// and returns it so.

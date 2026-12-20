@@ -85,28 +85,36 @@ func writeThenNotes(t *testing.T, tagged bool, version string) string {
 	return out.String()
 }
 
-// A release candidate's notes are the section its release would get,
-// printed for its tag; CHANGELOG.md and its Unreleased text stay for the
-// release.
-func TestWriteOfACandidatePrintsItsNotes(t *testing.T) {
-	dir := repoWith(t, true, "feat(chat): pin a thread", "chore: tidy")
-	changelog := "# Changelog\n\n## [Unreleased]\n\nBy hand.\n"
-	path := filepath.Join(dir, file)
-	if err := os.WriteFile(path, []byte(changelog), 0o600); err != nil {
-		t.Fatal(err)
+// A pre-release's notes, a beta's or a candidate's, are the section its
+// release would get, printed for its tag; CHANGELOG.md and its
+// Unreleased text stay for the release.
+func TestWriteOfAPreReleasePrintsItsNotes(t *testing.T) {
+	for _, version := range []string{"v0.2.0-beta.1", "v0.2.0-rc.1"} {
+		t.Run(version, func(t *testing.T) {
+			dir := repoWith(t, true, "feat(chat): pin a thread", "chore: tidy")
+			changelog := "# Changelog\n\n## [Unreleased]\n\nBy hand.\n"
+			path := filepath.Join(dir, file)
+			if err := os.WriteFile(path, []byte(changelog), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var out strings.Builder
+			err := run(t.Context(), dir, []string{"write", version}, &out, time.Now())
+			if err != nil || !strings.HasPrefix(out.String(), "By hand.\n\n### Added\n\n- **chat:** pin a thread (") || strings.Contains(out.String(), "## [") {
+				t.Errorf("write: %v\n%s", err, out.String())
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || string(got) != changelog {
+				t.Errorf("CHANGELOG.md changed (%v):\n%s", err, got)
+			}
+		})
 	}
-	var out strings.Builder
-	err := run(t.Context(), dir, []string{"write", "v0.2.0-rc.1"}, &out, time.Now())
-	if err != nil || !strings.HasPrefix(out.String(), "By hand.\n\n### Added\n\n- **chat:** pin a thread (") || strings.Contains(out.String(), "## [") {
-		t.Errorf("write: %v\n%s", err, out.String())
-	}
-	got, err := os.ReadFile(path)
-	if err != nil || string(got) != changelog {
-		t.Errorf("CHANGELOG.md changed (%v):\n%s", err, got)
-	}
-	err = run(t.Context(), dir, []string{"write", "v0.2.0-rc.0"}, &out, time.Now())
-	if err == nil {
-		t.Error("wrote the notes of v0.2.0-rc.0")
+	for _, version := range []string{"v0.2.0-rc.0", "v0.2.0-beta.0", "v0.2.0-alpha.1"} {
+		dir := repoWith(t, true, "feat(chat): pin a thread")
+		var out strings.Builder
+		err := run(t.Context(), dir, []string{"write", version}, &out, time.Now())
+		if err == nil {
+			t.Errorf("wrote the notes of %s", version)
+		}
 	}
 }
 

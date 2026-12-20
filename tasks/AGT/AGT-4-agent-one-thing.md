@@ -13,7 +13,7 @@ marked `BREAKING CHANGE` with what a client calls instead.
 Done when:
 
 - `/agents` is the one collection: `createAgent` takes the owner and
-  `runsIn: aiyori | outside` (a hosted agent's settings with it);
+  `runtime: hosted | external` (a hosted agent's settings with it);
   `getAgent`, `updateAgent`, `disableAgent`, `enableAgent` and
   `getAgentCapabilities` (a hosted agent's instructions, skills and
   connectors; an external one's grant and what it may post) serve
@@ -24,7 +24,9 @@ Done when:
   `deliveries`), `envelope`. `/assistants`, `/service-accounts` and
   `/me/service-accounts` are gone; operations and MCP tools take the
   agent's name.
-- A user's `kind` is `person`, `agent` or `workflow`; `runtime` has no
+- A user's `kind` is `person`, `agent`, `workflow` or `system` (a
+  provisioning connection's or meeting feed's account, never listed or
+  asked); `runtime` has no
   `none`; `askable` says whether an external agent can be asked where
   it is no member (webhook and envelope opt-in). The database keeps
   `assistant` and `service`; the API maps them.
@@ -34,6 +36,7 @@ Done when:
   first asks where it runs, one dialog whose sections follow the
   runtime. An external agent's badge reads "Agent · outside" with its
   webhook's host; a hosted one's "Agent".
-- The handbook, `docs/explanation/assistants.md`, `CHANGELOG.md`
+- `docs/explanation/security.md` (no runtime `none`), the handbook,
+  `docs/explanation/assistants.md`, `CHANGELOG.md`
   ([Unreleased], Breaking) and the mocks follow.
 - `make lint test` passes; a reviewer's SHIP (security-relevant).
