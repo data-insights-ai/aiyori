@@ -9,10 +9,10 @@ import {
   TextLink,
 } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../ui/ErrorText';
+import { useKeptState } from '../../ui/keptState';
 import { placeLink, usePlaceName } from '../chat';
 import type { Proposal } from '../notify';
 import { ConfirmButton, useEntryFacts } from './EntryRecord';
@@ -29,7 +29,8 @@ export function RecordEntryItem({ proposal }: { proposal: Proposal }) {
   const facts = useEntryFacts(e).join(' · ');
   const placeName = usePlaceName();
   const reject = useDeleteEntry(e.channelId);
-  const [editing, setEditing] = useState<EntryMode>();
+  // Kept beyond the item, which the phone and desk layouts mount anew.
+  const [editing, setEditing] = useKeptState<EntryMode>(`waiting.entry.${e.id}`);
   return (
     <section aria-label={e.text}>
       <Notice tone="neutral">

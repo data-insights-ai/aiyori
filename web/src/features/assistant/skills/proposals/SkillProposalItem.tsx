@@ -9,8 +9,9 @@ import {
   StatusPill,
   toast,
 } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { useKeptState } from '../../../../ui/keptState';
 
 import type { Proposal } from '../../../notify';
 import { useNames } from '../../../people/directory';
@@ -25,7 +26,9 @@ export function SkillProposalItem({ proposal }: { proposal: Proposal }) {
   const { t } = useTranslation();
   const p = proposal.details as unknown as SkillProposal;
   const name = useNames();
-  const [open, setOpen] = useState(false);
+  // Kept beyond the item: the phone and desk layouts mount it anew as a
+  // window resizes or a phone turns.
+  const [open, setOpen] = useKeptState<boolean>(`waiting.skill.${proposal.id}`);
   const title = visible(p.name);
   return (
     <section aria-label={title}>
@@ -69,7 +72,7 @@ export function SkillProposalItem({ proposal }: { proposal: Proposal }) {
             });
           }}
           onClose={() => {
-            setOpen(false);
+            setOpen(undefined);
           }}
         />
       )}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Notice, NoticeBody, NoticeText, NoticeTitle } from '@data-insights-ai/ui';
+import { Notice, NoticeBody, NoticeText, NoticeTitle, TextLink } from '@data-insights-ai/ui';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -18,7 +18,7 @@ export function ProposalNotices() {
       <NoticeText>
         <NoticeTitle>{t('schedule.proposals.waiting', { count })}</NoticeTitle>
         <NoticeBody>
-          <Link to="/activity">{t('schedule.proposals.review')}</Link>
+          <TextLink render={<Link to="/activity" />}>{t('schedule.proposals.review')}</TextLink>
         </NoticeBody>
       </NoticeText>
     </Notice>

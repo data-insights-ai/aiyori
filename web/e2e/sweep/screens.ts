@@ -117,6 +117,8 @@ export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
   { name: 'join', path: () => '/join#mock-invite', signedOut: true },
   { name: 'inbox', path: () => '/' },
+  // Activity with Waiting for you on top; on a phone '/' is the chats.
+  { name: 'activity', path: () => '/activity' },
   { name: 'channels', path: () => '/channels' },
   { name: 'channel', path: channel, ready: feedReady },
   { name: 'channel-large', path: (ids) => `/channels/${ids.company}`, ready: feedReady },
@@ -140,7 +142,7 @@ export const screens: Screen[] = [
     name: 'dialog-skill-proposal',
     path: () => '/activity',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Review release-notes' }).click();
+      await page.getByRole('button', { name: /release-notes/ }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
