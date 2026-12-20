@@ -51,6 +51,9 @@ type Store interface {
 	ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, at time.Time, ev Event) (bool, error)
 	// PausedIn reports whether a workspace workflow is paused in a channel.
 	PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error)
+	// ResumedIn is when a workspace workflow was last resumed in a channel,
+	// zero when never.
+	ResumedIn(ctx context.Context, workflowID, channelID uuid.UUID) (time.Time, error)
 	// Pauses are the pauses of each workspace workflow given, by channel,
 	// the oldest first; one paused in none is left out.
 	Pauses(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID][]ChannelPause, error)

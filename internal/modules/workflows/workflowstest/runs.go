@@ -71,6 +71,10 @@ func (s *Store) TriggeredEverywhere(_ context.Context, kind string, after uuid.U
 			if !ok {
 				since = w.CreatedAt
 			}
+			// A new version starts counting anew, as in the Postgres store.
+			if vs := s.versions[w.ID]; len(vs) > 0 && vs[len(vs)-1].CreatedAt.After(since) {
+				since = vs[len(vs)-1].CreatedAt
+			}
 			out = append(out, workflows.Armed{Workflow: clone(w), Since: since})
 		}
 	}

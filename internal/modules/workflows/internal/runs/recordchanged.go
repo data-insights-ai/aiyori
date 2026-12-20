@@ -259,6 +259,15 @@ func (s *Service) overdueIn(ctx context.Context, w workflows.Workflow, t entryTr
 		if paused, err := s.p.Store.PausedIn(ctx, w.ID, channelID); err != nil || paused {
 			return err
 		}
+		// Resumed here after a pause: what fell due while paused fires
+		// nothing, as when the whole workflow is enabled again.
+		resumed, err := s.p.Store.ResumedIn(ctx, w.ID, channelID)
+		if err != nil {
+			return err
+		}
+		if resumed.After(since) {
+			since = resumed
+		}
 	}
 	if _, ok, err := s.placeOfOwner(ctx, w, channelID); err != nil || !ok {
 		return err

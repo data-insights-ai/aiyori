@@ -319,3 +319,27 @@ func workspaceResume(t *testing.T, s workflows.Store) {
 		t.Errorf("written by: %+v %v", vs, err)
 	}
 }
+
+// workspaceResumedIn: when a workspace workflow was resumed in one
+// channel; zero where it never was.
+func workspaceResumedIn(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	here := uuid.NewV7()
+	never, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !never.IsZero() {
+		t.Errorf("before a resume: %v %v", never, err)
+	}
+	_, err = s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt, workflows.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := runAt.Add(time.Hour)
+	_, err = s.ResumeIn(t.Context(), w.ID, here, at, workflows.Event{WorkflowID: w.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !got.Equal(at) {
+		t.Errorf("resumed at %v, want %v: %v", got, at, err)
+	}
+}

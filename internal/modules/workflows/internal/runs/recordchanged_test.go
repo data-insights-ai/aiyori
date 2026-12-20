@@ -312,3 +312,53 @@ func TestAWorkspaceWorkflowHearsAnEntryInItsChannel(t *testing.T) {
 		t.Errorf("runs %+v", runs)
 	}
 }
+
+// A new version whose trigger becomes overdue, or a workspace workflow
+// resumed in one channel, counts from then: what fell due before fires
+// nothing, as when the workflow is turned on.
+func TestOverdueCountsFromTheVersionAndTheResume(t *testing.T) {
+	t.Run("new version", func(t *testing.T) {
+		w := newWorld(t)
+		wf := w.create(`{"trigger":{"kind":"recordChanged","change":"done"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+		w.now = w.now.Add(4 * time.Hour)
+		old := w.entry(memory.KindActionItem)
+		old.DueAt = w.now.Add(-3 * time.Hour)
+		w.withEntries(old)
+		_, err := w.defs.Update(w.as(w.owner), wf.ID, workflows.Change{Version: wf.Version, Definition: []byte(overdueFlow)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.now = w.now.Add(time.Minute)
+		err = w.runs.Round(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if started := w.startedFor(wf); len(started) != 0 {
+			t.Errorf("started for entries overdue before the version: %v", started)
+		}
+	})
+	t.Run("resumed in a channel", func(t *testing.T) {
+		w := newWorld(t)
+		wf := w.workspace(overdueFlow)
+		_, err := w.store.PauseIn(context.Background(), wf.ID, w.channel, "test", w.now, workflows.Event{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.now = w.now.Add(3 * time.Hour)
+		old := w.entry(memory.KindActionItem)
+		old.DueAt = w.now.Add(-2 * time.Hour)
+		w.withEntries(old)
+		_, err = w.store.ResumeIn(context.Background(), wf.ID, w.channel, w.now, workflows.Event{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.now = w.now.Add(time.Minute)
+		err = w.runs.Round(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if runs := w.inChannel(wf, w.channel); len(runs) != 0 {
+			t.Errorf("%d runs for an entry overdue while paused", len(runs))
+		}
+	})
+}

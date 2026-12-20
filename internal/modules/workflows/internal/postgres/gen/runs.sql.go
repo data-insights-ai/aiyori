@@ -1214,7 +1214,7 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 
 const triggeredEverywhere = `-- name: TriggeredEverywhere :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, coalesce(w.enabled_at, w.created_at)::timestamptz AS since
+    w.paused_reason, w.label_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace')
@@ -1251,7 +1251,8 @@ type TriggeredEverywhereRow struct {
 // The enabled workflows that act (a channel's with an owner, and the
 // workspace's) whose current trigger is of a kind, by id after a cursor:
 // the round looks for what their triggers wait for (an overdue entry).
-// since is when each was last enabled, else created.
+// since is when each was last enabled (else created) or got its current
+// version, whichever is later.
 func (q *Queries) TriggeredEverywhere(ctx context.Context, arg TriggeredEverywhereParams) ([]TriggeredEverywhereRow, error) {
 	rows, err := q.db.Query(ctx, triggeredEverywhere, arg.Kind, arg.After, arg.Lim)
 	if err != nil {
