@@ -240,6 +240,78 @@
     "fields": {
       "additionalProperties": false,
       "properties": {
+        "change": {
+          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, or overdue: still open overdueMinutes after its time",
+          "enum": ["written", "changed", "confirmed", "done", "overdue"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 2
+        },
+        "entryKind": {
+          "description": "only entries of this kind; any when absent",
+          "enum": ["decision", "question", "actionItem"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 3
+        },
+        "kind": {
+          "const": "recordChanged"
+        },
+        "overdueMinutes": {
+          "description": "with overdue: minutes past an action item's due date, or after a question took effect; only entries that name a person",
+          "maximum": 43200,
+          "minimum": 0,
+          "type": "integer",
+          "x-field-type": "number",
+          "x-order": 4
+        },
+        "place": {
+          "description": "a channel; the workflow's channel when absent",
+          "type": "string",
+          "x-field-type": "place",
+          "x-order": 1
+        }
+      },
+      "required": ["kind", "change"],
+      "type": "object"
+    },
+    "kind": "recordChanged",
+    "results": {
+      "properties": {
+        "due": {
+          "x-value-type": "time"
+        },
+        "entry": {
+          "x-value-type": "entry"
+        },
+        "entryKind": {
+          "enum": ["decision", "question", "actionItem"],
+          "x-value-type": "choice"
+        },
+        "inEffect": {
+          "x-value-type": "yesNo"
+        },
+        "message": {
+          "x-value-type": "message"
+        },
+        "owner": {
+          "x-value-type": "person"
+        },
+        "place": {
+          "x-value-type": "place"
+        },
+        "text": {
+          "x-value-type": "text"
+        }
+      },
+      "type": "object"
+    },
+    "role": "trigger"
+  },
+  {
+    "fields": {
+      "additionalProperties": false,
+      "properties": {
         "agentId": {
           "description": "the agent that answers, one that runs in Aiyori",
           "type": "string",

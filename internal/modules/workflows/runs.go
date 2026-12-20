@@ -174,8 +174,9 @@ const (
 
 // PersonKeys are the values of a run's data that name or quote a person:
 // who asked for a command and what they wrote, who wrote a message, who
-// joined. Erasing the person removes them; RunsOf finds the runs by them.
-var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member"}
+// joined, whose entry of the record it is. Erasing the person removes
+// them; RunsOf finds the runs by them.
+var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member", "trigger.owner"}
 
 // Abandoned is a step still running in a run that ended.
 type Abandoned struct {
@@ -192,4 +193,12 @@ type PostedStep struct {
 	Version    int
 	ChannelID  uuid.UUID
 	Path       string
+}
+
+// Armed is an enabled workflow and since when it is: last enabled, else
+// created. What happened before (an entry overdue while it was off)
+// fires nothing.
+type Armed struct {
+	Workflow
+	Since time.Time
 }

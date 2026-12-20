@@ -5109,13 +5109,15 @@
       "schedule": "Nach Zeitplan",
       "message": "Bei einer Nachricht",
       "member": "Wenn jemand beitritt",
-      "command": "Mit /{{command}}"
+      "command": "Mit /{{command}}",
+      "recordChanged": "Wenn sich das Protokoll ändert"
     },
     "runTrigger": {
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
-      "command": "Befehl"
+      "command": "Befehl",
+      "recordChanged": "Protokoll"
     },
     "kind": {
       "agent": "Einen Agenten fragen",
@@ -5346,6 +5348,7 @@
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
       "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
+      "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet.",
       "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
       "eventTrigger": "Das Ereignis des Auslösers wird nur bei einem Nachrichten- oder Befehlsauslöser gesendet.",
       "fieldName": "Ein Feldname aus Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen.",
@@ -5397,6 +5400,8 @@
       "personId": "Person",
       "inMinutes": "In … Minuten",
       "agentId": "Agent",
+      "change": "Wenn ein Eintrag",
+      "overdueMinutes": "Überfällig nach … Minuten",
       "url": "URL",
       "body": "Inhalt",
       "fields": "Felder",
@@ -5420,6 +5425,7 @@
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
       "votes": "Leer: änderbar, bis die Umfrage endet.",
+      "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen.",
       "url": "Hier geschrieben, nie aus einem Wert übernommen: https, oder http zu einem Host, den Administratoren als intern eingetragen haben.",
       "fields": "Jedes Feld ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern.",
       "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf."
@@ -5467,6 +5473,13 @@
         "sat": "Samstag",
         "sun": "Sonntag"
       },
+      "change": {
+        "written": "geschrieben wird",
+        "changed": "geändert wird",
+        "confirmed": "bestätigt wird",
+        "done": "erledigt oder beantwortet wird",
+        "overdue": "überfällig ist"
+      },
       "body": {
         "fields": "Die Felder unten",
         "event": "Die Nachricht oder der Befehl des Auslösers, wie ausgehende Webhooks ihn senden"
@@ -5496,6 +5509,9 @@
       "winner": "Option mit den meisten Stimmen",
       "tie": "Gleichstand",
       "deleted": "gelöscht",
+      "owner": "wessen Eintrag",
+      "entryKind": "Art des Eintrags",
+      "due": "Fälligkeitsdatum",
       "body": "Inhalt",
       "status": "Status",
       "answer": "Antwort"
@@ -5548,13 +5564,15 @@
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
       "command": "Wenn mit einem Befehl gestartet",
+      "recordChanged": "Wenn sich das Protokoll ändert",
       "webhook": "Wenn ein externes System ihn aufruft"
     },
     "triggerLine": {
       "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
-      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
+      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
+      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
     },
     "endpoints": {
       "title": "Webhook und Aufrufe",

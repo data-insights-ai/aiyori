@@ -85,6 +85,11 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 		"a deadline of an entry that does not wait": {
 			def(member, `{"id":"e","kind":"record","entryKind":"decision","text":"x","deadlineMinutes":60}`), "/steps/0/deadlineMinutes",
 		},
+		"overdue without minutes": {def(`{"kind":"recordChanged","change":"overdue"}`, wait), "/trigger/overdueMinutes"},
+		"minutes without overdue": {def(`{"kind":"recordChanged","change":"done","overdueMinutes":5}`, wait), "/trigger/overdueMinutes"},
+		"an overdue decision": {
+			def(`{"kind":"recordChanged","change":"overdue","overdueMinutes":5,"entryKind":"decision"}`, wait), "/trigger/entryKind",
+		},
 		// A command fires only in the workflow's own channel: it names no place.
 		"a command with a place": {def(`{"kind":"command","place":"`+place+`"}`, wait), "/trigger/place"},
 		"no JSON object":         {`[1]`, ""},
@@ -328,5 +333,16 @@ func TestACommandTriggerRegistersItsCommand(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: %q, want %q", def, got, want)
 		}
+	}
+}
+
+// An overdue action item reminds its owner of its text, at its message:
+// what an event rule of kind actionItem did, as a workflow.
+func TestAnOverdueEntryRemindsItsOwner(t *testing.T) {
+	def := `{"trigger":{"kind":"recordChanged","change":"overdue","entryKind":"actionItem","overdueMinutes":60},"steps":[
+	  {"id":"r","kind":"remind","personId":"{{trigger.owner}}","text":"{{trigger.text}} (due {{trigger.due}})"}]}`
+	got := definition.Check([]byte(def))
+	if len(got.Problems) != 0 {
+		t.Errorf("problems: %+v", got.Problems)
 	}
 }

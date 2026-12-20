@@ -102,7 +102,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
 		},
-		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Entries: record, Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
 		Costs: core.RunCosts,
@@ -168,6 +168,19 @@ func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.He
 		module.CoreEvent(integrations.CallSettled): onIntegrations(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
 		}),
+		// An entry of a channel's record written, changed, confirmed or
+		// done starts the runs of the recordChanged triggers there.
+		module.CoreEvent(memory.EntriesChanged): func(ctx context.Context, payload []byte) error {
+			var e struct {
+				ChannelID uuid.UUID `json:"channelId"`
+				EntryID   uuid.UUID `json:"entryId"`
+				Change    string    `json:"change"`
+			}
+			if err := json.Unmarshal(payload, &e); err != nil {
+				return fmt.Errorf("%s: %w", memory.EntriesChanged, err)
+			}
+			return r.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
+		},
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
 		}),

@@ -184,3 +184,26 @@ func TestALabelChangeTellsTheMenusOfAWorkspaceCommand(t *testing.T) {
 		t.Errorf("with a command: %v %+v", err, store.Events())
 	}
 }
+
+// An entry's change, memory's event, reaches the engine, which looks for
+// the recordChanged triggers of its channel.
+func TestTheModuleHearsAnEntrysChange(t *testing.T) {
+	store := &joins{Store: &workflowstest.Store{}}
+	p, err := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(memory.EntriesChanged)]
+	if hear == nil {
+		t.Fatal("the module does not hear channel-entries.changed")
+	}
+	payload := `{"type":"channel-entries.changed","channelId":"` + uuid.NewV7().String() + `","entryId":"` + uuid.NewV7().String() + `","change":"done"}`
+	err = hear(t.Context(), []byte(payload))
+	if err != nil {
+		t.Error(err)
+	}
+	err = hear(t.Context(), []byte(`{"channelId":1}`))
+	if err == nil {
+		t.Error("a payload that is no event was heard")
+	}
+}

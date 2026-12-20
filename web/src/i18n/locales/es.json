@@ -5109,13 +5109,15 @@
       "schedule": "Según un horario",
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Con /{{command}}"
+      "command": "Con /{{command}}",
+      "recordChanged": "Cuando cambia el registro"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
-      "command": "Comando"
+      "command": "Comando",
+      "recordChanged": "Registro"
     },
     "kind": {
       "agent": "Preguntar a un agente",
@@ -5346,6 +5348,7 @@
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
       "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "actionWithWebhook": "Solo con el mensaje del webhook, cuyos botones y formulario responde.",
       "eventTrigger": "El evento del desencadenante solo se envía con un desencadenante de mensaje o de comando.",
       "fieldName": "Un nombre de campo de letras, cifras, _ y -, de 64 caracteres como máximo.",
@@ -5397,6 +5400,8 @@
       "personId": "Persona",
       "inMinutes": "En … minutos",
       "agentId": "Agente",
+      "change": "Cuando una entrada",
+      "overdueMinutes": "Vencida tras … minutos",
       "url": "URL",
       "body": "Contenido",
       "fields": "Campos",
@@ -5420,6 +5425,7 @@
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
       "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona.",
       "url": "Escrita aquí, nunca tomada de un valor: https, o http a un host que los administradores registraron como interno.",
       "fields": "Cada campo es un texto; los valores del desencadenante y de pasos anteriores van entre llaves dobles.",
       "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada."
@@ -5467,6 +5473,13 @@
         "sat": "Sábado",
         "sun": "Domingo"
       },
+      "change": {
+        "written": "se escribe",
+        "changed": "se modifica",
+        "confirmed": "se confirma",
+        "done": "se completa o se responde",
+        "overdue": "está vencida"
+      },
       "body": {
         "fields": "Los campos de abajo",
         "event": "El mensaje o comando del desencadenante, como lo envían los webhooks salientes"
@@ -5496,6 +5509,9 @@
       "winner": "opción ganadora",
       "tie": "empate",
       "deleted": "eliminada",
+      "owner": "de quién es la entrada",
+      "entryKind": "tipo de entrada",
+      "due": "fecha límite",
       "body": "contenido",
       "status": "estado",
       "answer": "respuesta"
@@ -5548,13 +5564,15 @@
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
+      "recordChanged": "Cuando cambia el registro",
       "webhook": "Cuando un sistema externo lo llama"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
-      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
+      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
     },
     "endpoints": {
       "title": "Webhook y llamadas",

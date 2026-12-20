@@ -69,6 +69,9 @@ DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 -- name: PausedIn :one
 SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2);
 
+-- name: ResumedIn :one
+SELECT resumed_at FROM workflows.channel_resumes WHERE workflow_id = $1 AND channel_id = $2;
+
 -- name: ResumeInChannel :execrows
 -- Ends a workspace workflow's pause in one channel.
 DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2;

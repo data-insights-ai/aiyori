@@ -82,7 +82,7 @@ type Accounts interface {
 // Record lists the open items of a channel's record a follow-up reminds
 // of; the memory service answers it.
 type Record interface {
-	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, limit int) ([]memory.Entry, error)
+	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
 }
 
 // Reminders reminds a person for the calling assistant; the reminders

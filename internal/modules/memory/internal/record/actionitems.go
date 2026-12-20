@@ -47,7 +47,7 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 		if err := tellOwner(ctx, tx, p.UserID, read, next); err != nil {
 			return err
 		}
-		events.Add(memory.EntryEvent(next))
+		events.Add(memory.EntryEvent(next, changeOf(read, next)))
 		if next.State == memory.StateConfirmed {
 			if err := memory.TellDecided(ctx, tx, events, read, false, s.Now()); err != nil {
 				return err
@@ -222,4 +222,17 @@ func (s *Service) handed(ctx context.Context, read, next memory.Entry) (out memo
 		return next, false, false, nil
 	}
 	return memory.Entry{}, false, false, err
+}
+
+// changeOf is what a person's change of read into next did, as the event
+// tells the modules that hear it: a proposal confirmed, an open entry
+// closed, or anything else changed (a reopening among it).
+func changeOf(read, next memory.Entry) memory.EntryChange {
+	switch {
+	case read.State == memory.StateProposed && next.State == memory.StateConfirmed:
+		return memory.ChangeConfirmed
+	case !read.Closed() && next.Closed():
+		return memory.ChangeDone
+	}
+	return memory.ChangeChanged
 }

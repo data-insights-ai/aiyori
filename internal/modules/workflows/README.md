@@ -11,7 +11,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits, schedules and overdue entries; `recordchanged.go`: `EntryChanged` on memory's `channel-entries.changed`, and the round's overdue entries through the port `Entries`; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -29,11 +29,11 @@ versions, checks them against the catalog of kinds, and runs them.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
-  `member`, `command`, `webhook`; the steps `agent`, `post`, `ask`,
-  `poll`, `wait`, `condition`, `record`, `remind`, `call`, and the
-  engine runs each; a step of a kind this release does not know (a newer
-  version's) fails its run as `stepUnavailable`. `document` follows
-  with ADR 0038's documents.
+  `member`, `command`, `recordChanged`, `webhook`; the steps `agent`,
+  `post`, `ask`, `poll`, `wait`, `condition`, `record`, `remind`,
+  `call`, and the engine runs each; a step of a kind this release does
+  not know (a newer version's) fails its run as `stepUnavailable`.
+  `document` follows with ADR 0038's documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
   Whoever writes a version must read every place it names, and every
@@ -379,8 +379,22 @@ versions, checks them against the catalog of kinds, and runs them.
   person, so a workflow's own posts, assistants and integrations start
   nothing. A direct or end-to-end encrypted conversation is never a
   place.
+- A `recordChanged` trigger hears memory's `channel-entries.changed` by
+  its change and reads the entry as what acts for the workflow, so it
+  hears only where that reads; an entry reopened, unconfirmed or gone
+  before it was heard starts nothing. Its overdue change fires from the
+  round (`TriggeredEverywhere`, memory's `FollowUpsDue` paged by id, at
+  most 7 days back and never before the workflow was last enabled,
+  `Armed.Since`). The trigger key is the entry and change, with its
+  closing, its version or its due time, so each starts one run. The run
+  keeps the entry's ids, never its text: a step reads `{{trigger.text}}`
+  through `Entries.Entry` as its actor when it acts, and an agent step
+  hands its assistant no entry text. An entry a workflow run wrote, or an
+  assistant answering for one (its answer's `WorkflowRun`), starts the
+  next one level deeper (ADR 0037, "Loops"). A document's update, the
+  trigger's other case, follows with ADR 0038's documents (WF-15).
 - A person's export lists every run that names them (started it, wrote
-  the message or joined), with a command's text; erasing them takes
+  the message, joined, or owns the entry), with a command's text; erasing them takes
   their id and every trigger value that names or quotes them
   (`workflows.PersonKeys`) off those runs.
 - The compliance sweep empties the data of runs that ended before the
