@@ -51,7 +51,8 @@ func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
 	for _, kind := range formKinds {
 		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, maxPerRound)
 		if err != nil {
-			return err
+			errs = append(errs, err)
+			continue
 		}
 		for _, ab := range abandoned {
 			errs = append(errs, s.abandon(ctx, ab, now))
@@ -74,7 +75,7 @@ func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 		}
 	}
 	if err != nil {
-		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: the answer of a canceled run could not be canceled",
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a canceled run left open could not be closed",
 			slog.String("run", r.ID.String()), slog.Any("error", err))
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -227,6 +228,43 @@ func TestACanceledRunClosesItsAskAndPoll(t *testing.T) {
 		for _, st := range w.run(run).Steps {
 			if st.State != workflows.StepSkipped {
 				t.Errorf("%s: step %s is %s; want skipped", kind, st.StepID, st.State)
+			}
+		}
+	}
+}
+
+// A run another path ended while it waited on an ask or a poll (a new
+// owner, here) has them closed by the round, and the step ends with it.
+func TestTheRoundClosesTheAskAndPollOfAnEndedRun(t *testing.T) {
+	for _, kind := range []string{"ask", "poll"} {
+		w := newWorld(t)
+		def := pollThen
+		if kind == "ask" {
+			def = askThen(quoted(w.member), "")
+		}
+		wf := w.create(def)
+		started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+		msg := w.chat.posted()[0].id
+		w.chat.members[w.channel][w.member] = chat.RoleOwner
+		if _, err := w.defs.Update(w.as(w.member), wf.ID, workflows.Change{Version: wf.Version, Definition: []byte(waitHour)}); err != nil {
+			t.Fatal(err)
+		}
+		w.round()
+		closed := w.chat.askOf(msg).closed
+		if kind == "poll" {
+			closed = w.chat.pollOf(msg).closed != nil
+		}
+		d := w.run(started.ID)
+		if d.State != workflows.RunFailed || d.Error != workflows.ErrorOwnerChanged || !closed {
+			t.Errorf("%s: run %s %s, closed %v; want it ended and closed", kind, d.State, d.Error, closed)
+		}
+		for _, st := range d.Steps {
+			if st.State == workflows.StepRunning {
+				t.Errorf("%s: step %s still runs", kind, st.StepID)
 			}
 		}
 	}
