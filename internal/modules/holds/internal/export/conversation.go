@@ -127,7 +127,9 @@ type Answer struct {
 	Kept bool `json:"kept,omitzero"`
 }
 
-// Ballot is a ballot on a sealed poll of an encrypted conversation (docs/explanation/documents-and-polls.md, "Polls, sealed") as its voter's device sealed it: who voted and
+// Ballot is a ballot on a sealed poll of an encrypted conversation
+// (docs/explanation/documents-and-polls.md, "Polls, sealed") as its voter's
+// device sealed it: who voted and
 // when, the choice only in the ciphertext.
 type Ballot struct {
 	UserID     uuid.UUID `json:"userId"`

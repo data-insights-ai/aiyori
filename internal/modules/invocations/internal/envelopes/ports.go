@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package envelopes is the webhooks' side of the invocations module (docs/explanation/agents.md, "The runtime" and step 3): a delivery to a member service account
+// Package envelopes is the webhooks' side of the invocations module
+// (docs/explanation/agents.md, "The runtime" and step 3): a delivery to a
+// member service account
 // logged as an invocation, an external agent's envelope with a fresh
 // token of its read handle, an integration's firing logged as a call of
 // its account, and the ends of those calls.

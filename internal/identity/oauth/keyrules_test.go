@@ -81,7 +81,9 @@ var credentials = []credential{
 	},
 }
 
-// ADR 0009's rules of a key hold for a connected tool's grant alike (docs/explanation/mcp-oauth.md): it is narrowed to its scopes and channels, a revocation holds on
+// ADR 0009's rules of a key hold for a connected tool's grant alike
+// (docs/explanation/mcp-oauth.md): it is narrowed to its scopes and channels,
+// a revocation holds on
 // the next call, and it ends at its end and with its account.
 func TestTheKeyRulesHoldForKeysAndGrants(t *testing.T) {
 	for _, c := range credentials {

@@ -156,7 +156,6 @@ function develop(): Item[] {
         { text: 'Glossary', link: '/reference/glossary' },
         {
           text: 'How it works',
-          collapsed: true,
           items: howItWorks.map(([file, text]) => ({ text, link: `/explanation/${file}` })),
         },
         {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package review is a person's review of an answer held for them (docs/explanation/assistants.md#who-pays): its run read their own calendar, Drive or mail in a conversation
+// Package review is a person's review of an answer held for them
+// (docs/explanation/assistants.md#who-pays): its run read their own calendar,
+// Drive or mail in a conversation
 // others read, so the api held the answer (chat's Answer.HeldFor) and the
 // work role kept its finished text here. The person reads it and posts
 // exactly that text, or keeps it theirs.

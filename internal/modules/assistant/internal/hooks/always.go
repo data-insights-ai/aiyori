@@ -29,7 +29,9 @@ type Always struct {
 
 // trusts checks who may create the trust rule h and fills its end. A
 // trust rule decides that a person's confirmation is not needed, so it
-// creates access as a key does: only a browser session makes one (docs/explanation/trust-rules.md), never an API key, so no agent allows itself. A person's rule for
+// creates access as a key does: only a browser session makes one
+// (docs/explanation/trust-rules.md), never an API key, so no agent allows
+// itself. A person's rule for
 // every outbound tool ends after BlanketDays; one the organization's
 // policy does not allow at all is refused.
 func (s *Service) trusts(ctx context.Context, p identity.Principal, h *Hook) error {

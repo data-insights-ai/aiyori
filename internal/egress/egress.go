@@ -219,7 +219,9 @@ func (c *Client) GifSearch() *http.Client { return c.gifSearch }
 // GifMedia is the client of the GIF images, see GifSearch.
 func (c *Client) GifMedia() *http.Client { return c.gifMedia }
 
-// Web is an http.Client for the pages assistants read (web_fetch, docs/explanation/agent-tools.md#the-workspace): public https addresses only, never a listed host, at most three
+// Web is an http.Client for the pages assistants read (web_fetch,
+// docs/explanation/agent-tools.md#the-workspace): public https addresses
+// only, never a listed host, at most three
 // redirects; a page over maxWebAnswer fails, a fetch has webTimeout.
 func (c *Client) Web() *http.Client { return c.web }
 

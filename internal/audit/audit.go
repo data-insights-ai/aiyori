@@ -282,7 +282,9 @@ const (
 	ChainKeyRotated Action = "auditlog.chain_key_rotated"
 )
 
-// Historic actions: no longer written, as their features are gone (docs/explanation/connectors.md) or moved under another name (the internal hosts), but kept so the
+// Historic actions: no longer written, as their features are gone
+// (docs/explanation/connectors.md) or moved under another name (the internal
+// hosts), but kept so the
 // entries recorded before still list, filter, show their label and go
 // into a hold's export. The log is immutable.
 const (
