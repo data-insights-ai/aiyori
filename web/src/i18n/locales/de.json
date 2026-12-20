@@ -5549,8 +5549,8 @@
     "created": "{{name}} wurde angelegt.",
     "channelsNote": {
       "title": "Die KI-Einstellungen eines Kanals stehen in seinem Tab Agenten",
-      "body": "Öffnen Sie die Details eines Kanals, dann Agenten: seine Skills, Regeln, Konnektoren und Schlüssel. Ihre Kanäle:",
-      "admin": "Öffnen Sie die Details eines Kanals, dann Agenten: was Agenten dort tun, seine Skills, Regeln, Konnektoren und Schlüssel.",
+      "body": "Öffnen Sie die Details eines Kanals, dann Agenten: seine Skills, Regeln, Konnektoren und KI-Anbieter. Ihre Kanäle:",
+      "admin": "Öffnen Sie die Details eines Kanals, dann Agenten: was Agenten dort tun, seine Skills, Regeln, Konnektoren und KI-Anbieter.",
       "link": "KI-Einstellungen von {{channel}}"
     },
     "connectors": {

@@ -5549,8 +5549,8 @@
     "created": "Se ha creado {{name}}.",
     "channelsNote": {
       "title": "Los ajustes de IA de un canal están en su pestaña Agentes",
-      "body": "Abra los detalles de un canal y luego Agentes: sus habilidades, reglas, conectores y claves. Sus canales:",
-      "admin": "Abra los detalles de un canal y luego Agentes: qué hacen allí los agentes, sus habilidades, reglas, conectores y claves.",
+      "body": "Abra los detalles de un canal y luego Agentes: sus habilidades, reglas, conectores y proveedores de IA. Sus canales:",
+      "admin": "Abra los detalles de un canal y luego Agentes: qué hacen allí los agentes, sus habilidades, reglas, conectores y proveedores de IA.",
       "link": "Ajustes de IA de {{channel}}"
     },
     "connectors": {

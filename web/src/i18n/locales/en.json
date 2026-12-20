@@ -5549,8 +5549,8 @@
     "created": "{{name}} was created.",
     "channelsNote": {
       "title": "A channel's AI settings are on its Agents tab",
-      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and keys. Your channels:",
-      "admin": "Open a channel’s details, then Agents: what agents do there, its skills, rules, connectors and keys.",
+      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and AI providers. Your channels:",
+      "admin": "Open a channel’s details, then Agents: what agents do there, its skills, rules, connectors and AI providers.",
       "link": "AI settings of {{channel}}"
     },
     "connectors": {
