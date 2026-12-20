@@ -19,14 +19,16 @@ export function outdated(server: string, loaded: string): boolean {
   return loaded !== 'dev' && server !== loaded;
 }
 
-/** A release's major, minor, patch and candidate number, or nothing for a
- * version that is no release (dev, mock). A release candidate vX.Y.Z-rc.N
- * comes before its release, which counts as an endless candidate. */
-function parts(version: string): [number, number, number, number] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?(?:[-+].*)?$/.exec(version);
+/** A release's major, minor, patch, pre-release stage and number, or
+ * nothing for a version that is no release (dev, mock). A pre-release
+ * comes before its release, its betas vX.Y.Z-beta.N (stage 0) before its
+ * candidates vX.Y.Z-rc.N (stage 1); the release is stage 2. */
+function parts(version: string): [number, number, number, number, number] | undefined {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?(?:[-+].*)?$/.exec(version);
   if (!match) return undefined;
-  const candidate = match[4] === undefined ? Infinity : Number(match[4]);
-  return [Number(match[1]), Number(match[2]), Number(match[3]), candidate];
+  const stage = match[4] === undefined ? 2 : match[4] === 'beta' ? 0 : 1;
+  const number = match[5] === undefined ? 0 : Number(match[5]);
+  return [Number(match[1]), Number(match[2]), Number(match[3]), stage, number];
 }
 
 /** Whether the server runs a release this page's code cannot work with,
@@ -44,7 +46,8 @@ export function incompatible(server: string, loaded: string): boolean {
 /** Whether the server runs an older release than this page: the web was
  * deployed before the API, or the server was rolled back. A reload then
  * finds no build that fits until the server catches up. By semver, so a
- * server on v0.5.0-rc.2 is older than a page of v0.5.0. */
+ * server on v0.5.0-rc.2 is older than a page of v0.5.0, one on
+ * v0.5.0-beta.3 older than a page of v0.5.0-rc.1. */
 export function serverOlder(server: string, loaded: string): boolean {
   const s = parts(server);
   const l = parts(loaded);

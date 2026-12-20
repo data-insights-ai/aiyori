@@ -19,12 +19,12 @@ import (
 // what it points at, and a file.
 func releaseBackups(t *testing.T, dir string) (older, others []string) {
 	t.Helper()
-	for _, name := range []string{"2026-01-01-before-v0.9.0", "2026-02-01-before-v0.9.2", "2026-02-15-before-v0.9.3-rc.1"} {
+	for _, name := range []string{"2026-01-01-before-v0.9.0", "2026-02-01-before-v0.9.2", "2026-02-10-before-v0.9.3-beta.1", "2026-02-15-before-v0.9.3-rc.1"} {
 		writeFile(t, filepath.Join(dir, name, "SHA256SUMS"), "")
 		older = append(older, filepath.Join(dir, name))
 	}
 	writeFile(t, filepath.Join(older[0], "images.env.previous"), "AIYORI_WEB_IMAGE=ghcr.io/o/aiyori-web:v0.9.1\n")
-	for _, name := range []string{"2026-03-01", "2026-03-02-before-v0.9.2.copy", "2026-03-03-before-v0.9.3-rc"} {
+	for _, name := range []string{"2026-03-01", "2026-03-02-before-v0.9.2.copy", "2026-03-03-before-v0.9.3-rc", "2026-03-04-before-v0.9.3-alpha.1"} {
 		writeFile(t, filepath.Join(dir, name, "SHA256SUMS"), "")
 		others = append(others, filepath.Join(dir, name))
 	}

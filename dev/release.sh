@@ -7,13 +7,15 @@
 #   dev/release.sh tag vX.Y.Z     # docs, release commit, tag, push, wait for the workflow
 #   dev/release.sh push vX.Y.Z    # the push of tag alone, again after it failed
 #
-# Each takes a release candidate vX.Y.Z-rc.N (N from 1) too, on main only:
-# the same gate and checks as its release vX.Y.Z (the API against the last
-# release, never a candidate), but notes writes its notes into
-# build/release/notes-vX.Y.Z-rc.N.md instead of CHANGELOG.md, and tag
-# puts them into the annotated tag on the gated head of main, with no
-# release commit, and pushes the tag alone. A candidate comes before its
-# release and after the candidates of it tagged before.
+# Each takes a pre-release too, on main only: a beta vX.Y.Z-beta.N while
+# the version's features land, a release candidate vX.Y.Z-rc.N once it is
+# complete (N from 1). The same gate and checks as its release vX.Y.Z (the
+# API against the last release, never a pre-release), but notes writes its
+# notes into build/release/notes-vX.Y.Z-beta.N.md (or -rc.N) instead of
+# CHANGELOG.md, and tag puts them into the annotated tag on the gated head
+# of main, with no release commit, and pushes the tag alone. A pre-release
+# comes before its release and after the pre-releases of it tagged
+# before, so a version takes no beta after its first candidate.
 #
 # Both refuse a version that may not ship the API changes since the last
 # tag: a break of a client of it (oasdiff ERR, or a commit marked
@@ -57,26 +59,26 @@ cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=../deploy/upgrade.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../deploy/upgrade.sh"
 step=${1:-} version=${2:-}
-[[ $version =~ ^$release_pattern$ ]] || { echo "usage: dev/release.sh notes|tag|push vX.Y.Z[-rc.N]" >&2; exit 2; }
+[[ $version =~ ^$release_pattern$ ]] || { echo "usage: dev/release.sh notes|tag|push vX.Y.Z[-beta.N|-rc.N]" >&2; exit 2; }
 
-# final is the release a candidate vX.Y.Z-rc.N comes before, or the
-# version itself. A candidate is gated, checked and signed as its release
-# and deployed like one, but writes no section of CHANGELOG.md: its notes
-# go into its annotated tag, which the release workflow publishes as a
-# pre-release. It is tagged on main's head as it is, without a release
-# commit.
-final=${version%%-rc.*} candidate=""
-[ "$final" = "$version" ] || candidate=1
+# final is the release a pre-release (vX.Y.Z-beta.N, vX.Y.Z-rc.N) comes
+# before, or the version itself. A pre-release is gated, checked and
+# signed as its release and deployed like one, but writes no section of
+# CHANGELOG.md: its notes go into its annotated tag, which the release
+# workflow publishes as a GitHub pre-release. It is tagged on main's head
+# as it is, without a release commit.
+final=${version%%-*} prerelease=""
+[ "$final" = "$version" ] || prerelease=1
 
 # branch is main for a release, or hotfix/vX.Y.Z for a hotfix: a branch
 # from the latest release's tag whose version is that release's next
 # patch (.claude/skills/release, Hotfix). A hotfix is a release, never a
-# candidate.
+# pre-release.
 branch=main
 [ "$(git rev-parse --abbrev-ref HEAD)" != "hotfix/$version" ] || branch=hotfix/$version
-[ -z "$candidate" ] || [ "$branch" = main ] || { echo "release: a hotfix is a release vX.Y.Z, not a candidate" >&2; exit 1; }
+[ -z "$prerelease" ] || [ "$branch" = main ] || { echo "release: a hotfix is a release vX.Y.Z, not a pre-release" >&2; exit 1; }
 
-# releases lists the release tags, newest first; a candidate is none.
+# releases lists the release tags, newest first; a pre-release is none.
 releases() {
 	git tag -l 'v*.*.*' --sort=-v:refname "$@" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' || true
 }
@@ -100,14 +102,14 @@ on_branch() {
 	if [ -z "${1:-}" ]; then
 		[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: $branch differs from origin/$branch" >&2; exit 1; }
 		! git rev-parse -q --verify "refs/tags/$version" >/dev/null || { echo "release: $version exists" >&2; exit 1; }
-	elif [ -n "$candidate" ]; then
-		[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: a candidate tags origin/$branch as it is" >&2; exit 1; }
+	elif [ -n "$prerelease" ]; then
+		[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: a pre-release tags origin/$branch as it is" >&2; exit 1; }
 		[ "$(git rev-parse -q --verify "refs/tags/$version^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "release: $version does not tag HEAD" >&2; exit 1; }
 	else
 		[ "$(git rev-parse HEAD^)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: HEAD is not one release commit on origin/$branch" >&2; exit 1; }
 		[ "$(git rev-parse -q --verify "refs/tags/$version^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "release: $version does not tag HEAD" >&2; exit 1; }
 	fi
-	[ -z "$candidate" ] || candidate_order
+	[ -z "$prerelease" ] || prerelease_order
 	if [ "$branch" != main ]; then
 		local latest patch
 		latest=$(releases | grep -vxF "$version" | head -n 1)
@@ -135,15 +137,22 @@ on_branch() {
 	upgrade_checks
 }
 
-# candidate_order: a candidate comes before its release, which is not
-# tagged yet, and after every candidate of it tagged before: hosts order
-# them by semver (deploy/upgrade.sh older).
-candidate_order() {
+# prerelease_order: a pre-release comes before its release, which is not
+# tagged yet, and after every pre-release of it tagged before: hosts order
+# them by semver (deploy/upgrade.sh older), betas before candidates, so
+# a beta after the first candidate is refused. A candidate promises that
+# the version is complete; a beta says it is not yet.
+prerelease_order() {
 	local tag
-	! git rev-parse -q --verify "refs/tags/$final" >/dev/null || { echo "release: $final is released; a candidate comes before its release" >&2; exit 1; }
-	for tag in $(git tag -l "$final-rc.*" | grep -vxF "$version" || true); do
+	! git rev-parse -q --verify "refs/tags/$final" >/dev/null || { echo "release: $final is released; a pre-release comes before its release" >&2; exit 1; }
+	for tag in $(git tag -l "$final-*" | grep -vxF "$version" || true); do
 		[[ $tag =~ ^$release_pattern$ ]] || continue
-		! older "$version" "$tag" || { echo "release: $tag exists; the next candidate of $final is newer" >&2; exit 1; }
+		older "$version" "$tag" || continue
+		case $version,$tag in
+		*-beta.*,*-rc.*) echo "release: $tag exists; $final takes no beta after its first candidate" >&2 ;;
+		*) echo "release: $tag exists; the next pre-release of $final is newer" >&2 ;;
+		esac
+		exit 1
 	done
 }
 
@@ -157,8 +166,8 @@ candidate_order() {
 # a file drops only to rebuild it declares nothing. CLUSTER is no
 # newer than this version, and names it when the cluster's part changed
 # since the last release, which the instances' deploy.sh then waits for.
-# A candidate is checked as its release (final) against the last release,
-# never against a candidate: upgrade.env names releases only, which a
+# A pre-release is checked as its release (final) against the last
+# release, never against a pre-release: upgrade.env names releases only, which a
 # host parses with the deploy.sh of the release it runs.
 upgrade_checks() {
 	local settings from stop last contracts cluster=-
@@ -168,7 +177,7 @@ upgrade_checks() {
 		cluster=$(cluster_setting <deploy/kubernetes/upgrade.env) || exit 1
 	fi
 	last=$(releases --merged HEAD | grep -vxF "$version" | head -n 1 || true)
-	# A release, and a candidate as its release, is newer than the last
+	# A release, and a pre-release as its release, is newer than the last
 	# one: hosts would take an older one for a downgrade.
 	if [ -n "$last" ] && ! older "$last" "$final"; then
 		echo "release: $version is not newer than the last release $last" >&2
@@ -271,14 +280,14 @@ notes() {
 	coverage "$logs"
 	printf '%s\n' "${key%%:*}" >"$logs/gated-$version"
 	make changelog VERSION="$version"
-	if [ -n "$candidate" ]; then
+	if [ -n "$prerelease" ]; then
 		echo "release: edit $(notes_file), run review-change, then dev/release.sh tag $version"
 	else
 		echo "release: edit the $version section of CHANGELOG.md, run review-change, then dev/release.sh tag $version"
 	fi
 }
 
-# notes_file: where make changelog writes a candidate's notes, which tag
+# notes_file: where make changelog writes a pre-release's notes, which tag
 # puts into its annotated tag.
 notes_file() { printf 'build/release/notes-%s.md\n' "$version"; }
 
@@ -433,8 +442,8 @@ coverage() {
 push() {
 	on_branch tagged
 	local gated=build/release/gated-$version merge since
-	# A candidate is its tag alone, on the gated head of main.
-	if [ -n "$candidate" ]; then
+	# A pre-release is its tag alone, on the gated head of main.
+	if [ -n "$prerelease" ]; then
 		[ -f "$gated" ] && [ "$(cat "$gated")" = "$(git rev-parse HEAD)" ] || { echo "release: HEAD is not the commit release-notes gated ($gated)" >&2; exit 1; }
 		git push origin "refs/tags/$version"
 		return
@@ -479,13 +488,13 @@ tag() {
 	on_branch
 	local gated=build/release/gated-$version
 	[ -f "$gated" ] && [ "$(cat "$gated")" = "$(git rev-parse HEAD)" ] || { echo "release: HEAD is not the commit release-notes gated ($gated)" >&2; exit 1; }
-	if [ -n "$candidate" ]; then
+	if [ -n "$prerelease" ]; then
 		# No release commit: the tag goes on the gated head of main, and its
 		# message, the version and the edited notes, is the GitHub
 		# release's text (release.yml). verbatim keeps the notes' "### "
 		# headings, which git's default cleanup takes for comments.
 		[ -s "$(notes_file)" ] || { echo "release: no notes in $(notes_file); make release-notes VERSION=$version writes them" >&2; exit 1; }
-		[ -z "$(git status --porcelain)" ] || { echo "release: a candidate changes nothing; the working tree is not clean" >&2; exit 1; }
+		[ -z "$(git status --porcelain)" ] || { echo "release: a pre-release changes nothing; the working tree is not clean" >&2; exit 1; }
 		git tag -a --cleanup=verbatim -F - "$version" < <(printf '%s\n\n' "$version"; cat "$(notes_file)")
 	else
 		grep -q "^## \[${version#v}\]" CHANGELOG.md || { echo "release: CHANGELOG.md has no section [${version#v}]" >&2; exit 1; }
