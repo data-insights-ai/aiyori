@@ -315,3 +315,16 @@ LIMIT sqlc.arg(max_steps);
 -- running, with the effect the sweep found.
 UPDATE workflows.run_steps SET state = sqlc.arg(state), error = sqlc.narg(error), ended_at = sqlc.arg(ended_at)
 WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running' AND effect_id = sqlc.arg(effect_id);
+
+-- name: BusiestWorkflows :many
+-- The workflows with the most runs started since a time in one channel,
+-- as CountRunsSince counts them, with their open runs as CountOpenRuns
+-- counts them.
+SELECT r.workflow_id, w.name, r.channel_id,
+    count(*) FILTER (WHERE r.created_at > sqlc.arg(since) AND r.state <> 'skipped')::integer AS last_hour,
+    count(*) FILTER (WHERE r.state IN ('running', 'waiting'))::integer AS open
+FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
+WHERE (r.created_at > sqlc.arg(since) AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting'))
+GROUP BY r.workflow_id, w.name, r.channel_id
+ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
+LIMIT sqlc.arg(max);

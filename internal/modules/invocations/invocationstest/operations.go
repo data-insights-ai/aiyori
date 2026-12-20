@@ -170,3 +170,29 @@ func (s *Store) Log(_ context.Context, f invocations.LogFilter, after uuid.UUID,
 	}
 	return all[:min(limit, len(all))], nil
 }
+
+// Busiest implements invocations.Store.
+func (s *Store) Busiest(_ context.Context, uncapped []string, since time.Time, n int) (askers, channels []invocations.CapUsed, err error) {
+	defer s.lock()()
+	byAsker, byChannel := map[uuid.UUID]int{}, map[uuid.UUID]int{}
+	for _, i := range s.data().invocations {
+		if !i.CreatedAt.After(since) || slices.Contains(uncapped, string(i.Trigger)) {
+			continue
+		}
+		if i.AskerID != (uuid.UUID{}) {
+			byAsker[i.AskerID]++
+		}
+		byChannel[i.ChannelID]++
+	}
+	return busiest(byAsker, n), busiest(byChannel, n), nil
+}
+
+// busiest are the most used of counts, most first, at most n.
+func busiest(counts map[uuid.UUID]int, n int) []invocations.CapUsed {
+	out := make([]invocations.CapUsed, 0, len(counts))
+	for id, used := range counts {
+		out = append(out, invocations.CapUsed{ID: id, Used: used})
+	}
+	slices.SortFunc(out, func(a, b invocations.CapUsed) int { return cmp.Or(b.Used-a.Used, a.ID.Compare(b.ID)) })
+	return out[:min(n, len(out))]
+}

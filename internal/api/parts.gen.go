@@ -269,6 +269,7 @@ type AssistantOperations interface {
 	GetSkillProposal(ctx context.Context, request GetSkillProposalRequestObject) (GetSkillProposalResponseObject, error)
 	AcceptSkillProposal(ctx context.Context, request AcceptSkillProposalRequestObject) (AcceptSkillProposalResponseObject, error)
 	RejectSkillProposal(ctx context.Context, request RejectSkillProposalRequestObject) (RejectSkillProposalResponseObject, error)
+	GetAiRunUse(ctx context.Context, request GetAiRunUseRequestObject) (GetAiRunUseResponseObject, error)
 	ListAiPersonLimits(ctx context.Context, request ListAiPersonLimitsRequestObject) (ListAiPersonLimitsResponseObject, error)
 	SetAiPersonLimit(ctx context.Context, request SetAiPersonLimitRequestObject) (SetAiPersonLimitResponseObject, error)
 	DeleteAiPersonLimit(ctx context.Context, request DeleteAiPersonLimitRequestObject) (DeleteAiPersonLimitResponseObject, error)
@@ -554,6 +555,7 @@ func (IntegrationsPart) fragment() string { return "api/modules/integrations.yam
 type InvocationsOperations interface {
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
 	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
+	GetAgentInvocationUse(ctx context.Context, request GetAgentInvocationUseRequestObject) (GetAgentInvocationUseResponseObject, error)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
 	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
 	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
@@ -734,6 +736,7 @@ type WorkflowsOperations interface {
 	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
 	GetWorkflowPolicy(ctx context.Context, request GetWorkflowPolicyRequestObject) (GetWorkflowPolicyResponseObject, error)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
 	SetChannelWorkflowLimits(ctx context.Context, request SetChannelWorkflowLimitsRequestObject) (SetChannelWorkflowLimitsResponseObject, error)
 }

@@ -6334,6 +6334,25 @@ paths:
           $ref: "#/components/responses/Problem"
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+  /ai-run-use:
+    get:
+      operationId: getAiRunUse
+      summary: Get the runs each person may start in an hour, with the people who started most in the last hour.
+      description: >-
+        For admins. The ten people who started the most runs that AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most first: their mentions, direct conversations, commands and tasks, not comparisons, embeddings or workspace searches.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "200":
+          description: The limit and its use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRunUse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /ai-person-limits:
     get:
       operationId: listAiPersonLimits
@@ -10307,6 +10326,25 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /agent-invocation-use:
+    get:
+      operationId: getAgentInvocationUse
+      summary: Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+      description: >-
+        For admins. The ten askers and the ten conversations with the most invocations the caps count in the hour before now, most first; a delivery to a member, an outgoing webhook's firing and a slash command are not counted, nor a wake no person asked among the askers.
+      tags: [agent]
+      x-permission: admin
+      responses:
+        "200":
+          description: The caps and their use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationUse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /agent-invocations:
     get:
       operationId: listAgentInvocations
@@ -12458,6 +12496,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowPolicy"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflow-run-use:
+    get:
+      operationId: getWorkflowRunUse
+      summary: Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+      description: >-
+        For admins, beside the limits of getWorkflowPolicy: the ten workflows with the most runs started in the hour before now in one channel, most first, which `runsPerHour` limits, and their runs not ended, which `runsAtOnce` limits. A skipped run is not counted.
+      tags: [workflow]
+      x-permission: admin
+      responses:
+        "200":
+          description: The workflows' use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunUse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -16672,6 +16729,19 @@ components:
       enum: [organization, channel, person, agent]
       description: >-
         Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
       enum: [person, service, assistant]
@@ -20221,6 +20291,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AiRunUse:
+      type: object
+      additionalProperties: false
+      required: [runsPerPersonPerHour, people]
+      properties:
+        runsPerPersonPerHour:
+          type: integer
+          minimum: 1
+          description: AI_RUNS_PER_PERSON_PER_HOUR.
+        people:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AiPersonLimitList:
       type: object
       additionalProperties: false
@@ -24304,6 +24388,29 @@ components:
           type: integer
           minimum: 1
           description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+    AgentInvocationUse:
+      type: object
+      additionalProperties: false
+      required: [invocationsPerAskerPerHour, invocationsPerChannelPerHour, askers, channels]
+      properties:
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+        askers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
+        channels:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AgentInvocationList:
       type: object
       additionalProperties: false
@@ -26442,6 +26549,38 @@ components:
           maximum: 36500
           description: >-
             Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone.
+    WorkflowRunUse:
+      type: object
+      additionalProperties: false
+      required: [workflows]
+      properties:
+        workflows:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/WorkflowRunUseItem"
+    WorkflowRunUseItem:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name, channelId, runsLastHour, runsOpen]
+      description: One workflow's runs in one channel.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        channelId:
+          type: string
+          format: uuid
+        runsLastHour:
+          type: integer
+          minimum: 0
+          description: Runs started in the hour before now, skipped ones not counted.
+        runsOpen:
+          type: integer
+          minimum: 0
+          description: Runs running or waiting now.
     WorkflowPolicy:
       type: object
       additionalProperties: false

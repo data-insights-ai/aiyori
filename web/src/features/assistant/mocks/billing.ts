@@ -203,6 +203,16 @@ export const billingHandlers = [
     state.persons = state.persons.filter((l) => l.userId !== params.userId);
     return response(204).empty();
   }),
+  // The runs of the last hour: ada's and bob's of the seeded usage.
+  http.get('/ai-run-use', ({ response }) =>
+    response(200).json({
+      runsPerPersonPerHour: 30,
+      people: [
+        { id: ada, used: 4 },
+        { id: bob, used: 1 },
+      ],
+    }),
+  ),
   http.get('/ai-usage', ({ query, response }) => {
     const by = query.get('by');
     return response(200).json({

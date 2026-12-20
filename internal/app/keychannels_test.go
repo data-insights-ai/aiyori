@@ -364,7 +364,7 @@ func TestBillingIsClosedToAKeyLimitedToChannels(t *testing.T) {
 			}
 		}
 	}
-	if billing != 13 {
+	if billing != 14 {
 		t.Errorf("%d billing operations; decide x-channels for a new one here", billing)
 	}
 }

@@ -3934,6 +3934,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the runs each person may start in an hour, with the people who started most in the last hour.
+         * @description For admins. The ten people who started the most runs that AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most first: their mentions, direct conversations, commands and tasks, not comparisons, embeddings or workspace searches.
+         */
+        get: operations["getAiRunUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai-person-limits": {
         parameters: {
             query?: never;
@@ -6373,6 +6393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-invocation-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+         * @description For admins. The ten askers and the ten conversations with the most invocations the caps count in the hour before now, most first; a delivery to a member, an outgoing webhook's firing and a slash command are not counted, nor a wake no person asked among the askers.
+         */
+        get: operations["getAgentInvocationUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-invocations": {
         parameters: {
             query?: never;
@@ -7686,6 +7726,26 @@ export interface paths {
          * @description 409 of type version-stale when the policy is no longer at `version`; 422 for a limit above its ceiling (the shortest interval below its floor) or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel, steps per definition, the shortest interval), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds, data per run) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
          */
         put: operations["setWorkflowPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+         * @description For admins, beside the limits of getWorkflowPolicy: the ten workflows with the most runs started in the hour before now in one channel, most first, which `runsPerHour` limits, and their runs not ended, which `runsAtOnce` limits. A skipped run is not counted.
+         */
+        get: operations["getWorkflowRunUse"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -9720,6 +9780,15 @@ export interface components {
          * @enum {string}
          */
         AgentScope: "organization" | "channel" | "person" | "agent";
+        /** @description What one person, conversation or workflow used of an hourly limit in the hour before now. */
+        HourlyUse: {
+            /**
+             * Format: uuid
+             * @description The person, conversation or workflow.
+             */
+            id: string;
+            used: number;
+        };
         /** @enum {string} */
         Kind: "person" | "service" | "assistant";
         User: {
@@ -11702,6 +11771,11 @@ export interface components {
             monthlyLimitUsd: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        AiRunUse: {
+            /** @description AI_RUNS_PER_PERSON_PER_HOUR. */
+            runsPerPersonPerHour: number;
+            people: components["schemas"]["HourlyUse"][];
         };
         AiPersonLimitList: {
             items: components["schemas"]["AiPersonLimit"][];
@@ -14006,6 +14080,14 @@ export interface components {
             /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
             invocationsPerChannelPerHour: number;
         };
+        AgentInvocationUse: {
+            /** @description AGENT_INVOCATIONS_PER_ASKER_PER_HOUR. */
+            invocationsPerAskerPerHour: number;
+            /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
+            invocationsPerChannelPerHour: number;
+            askers: components["schemas"]["HourlyUse"][];
+            channels: components["schemas"]["HourlyUse"][];
+        };
         AgentInvocationList: {
             items: components["schemas"]["ExportedInvocation"][];
             nextCursor?: string;
@@ -15271,6 +15353,21 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone. */
             retentionDays: number;
+        };
+        WorkflowRunUse: {
+            workflows: components["schemas"]["WorkflowRunUseItem"][];
+        };
+        /** @description One workflow's runs in one channel. */
+        WorkflowRunUseItem: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+            /** Format: uuid */
+            channelId: string;
+            /** @description Runs started in the hour before now, skipped ones not counted. */
+            runsLastHour: number;
+            /** @description Runs running or waiting now. */
+            runsOpen: number;
         };
         WorkflowPolicy: {
             /** @description Sent back with a change; 0 while no admin set one. */
@@ -22247,6 +22344,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getAiRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limit and its use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listAiPersonLimits: {
         parameters: {
             query?: never;
@@ -26408,6 +26527,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getAgentInvocationUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caps and their use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listAgentInvocations: {
         parameters: {
             query?: {
@@ -28741,6 +28882,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowPolicy"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getWorkflowRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflows' use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunUse"];
                 };
             };
             429: components["responses"]["TooManyRequests"];

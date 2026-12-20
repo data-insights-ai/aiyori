@@ -77,3 +77,15 @@ func (s *Service) Admit(ctx context.Context, a Ask) (Admission, error) {
 func (s *Service) MessageDepth(ctx context.Context, author uuid.UUID, byAgent bool, channel uuid.UUID) (int, error) {
 	return s.admission.MessageDepth(ctx, author, byAgent, channel)
 }
+
+// CapUse is the caps with the busiest askers' and conversations' use of
+// them in the hour before now.
+type CapUse = limits.Use
+
+// CapUsed is how many counted invocations one asker or conversation had.
+type CapUsed = limits.Used
+
+// UseOfCaps is the caps' use, for an admin.
+func (s *Service) UseOfCaps(ctx context.Context) (CapUse, error) {
+	return limits.UseOf(ctx, s.p.Store, s.p.CapSizes, s.p.Now())
+}

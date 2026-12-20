@@ -8815,6 +8815,19 @@ components:
         in their direct conversations with agents, or a person's or
         everyone's for admins where an operation says so; agent, one
         agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
       enum: [person, service, assistant]

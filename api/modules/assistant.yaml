@@ -1382,6 +1382,26 @@ paths:
           description: Rejected.
         default:
           $ref: "#/components/responses/Problem"
+  /ai-run-use:
+    get:
+      operationId: getAiRunUse
+      summary: Get the runs each person may start in an hour, with the people who started most in the last hour.
+      description: >-
+        For admins. The ten people who started the most runs that
+        AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most
+        first: their mentions, direct conversations, commands and tasks,
+        not comparisons, embeddings or workspace searches.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "200":
+          description: The limit and its use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRunUse"
+        default:
+          $ref: "#/components/responses/Problem"
   /ai-person-limits:
     get:
       operationId: listAiPersonLimits
@@ -3728,6 +3748,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AiRunUse:
+      type: object
+      additionalProperties: false
+      required: [runsPerPersonPerHour, people]
+      properties:
+        runsPerPersonPerHour:
+          type: integer
+          minimum: 1
+          description: AI_RUNS_PER_PERSON_PER_HOUR.
+        people:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AiPersonLimitList:
       type: object
       additionalProperties: false

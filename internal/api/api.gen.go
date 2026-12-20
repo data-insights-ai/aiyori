@@ -5552,6 +5552,18 @@ type AgentInvocationList struct {
 	NextCursor *string              `json:"nextCursor,omitempty"`
 }
 
+// AgentInvocationUse defines model for AgentInvocationUse.
+type AgentInvocationUse struct {
+	Askers   []HourlyUse `json:"askers"`
+	Channels []HourlyUse `json:"channels"`
+
+	// InvocationsPerAskerPerHour AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+	InvocationsPerAskerPerHour int `json:"invocationsPerAskerPerHour"`
+
+	// InvocationsPerChannelPerHour AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+	InvocationsPerChannelPerHour int `json:"invocationsPerChannelPerHour"`
+}
+
 // AgentList defines model for AgentList.
 type AgentList struct {
 	Items []Agent `json:"items"`
@@ -5707,6 +5719,14 @@ type AiProviderScope string
 // AiProviderSecret defines model for AiProviderSecret.
 type AiProviderSecret struct {
 	Key *string `json:"key,omitempty"`
+}
+
+// AiRunUse defines model for AiRunUse.
+type AiRunUse struct {
+	People []HourlyUse `json:"people"`
+
+	// RunsPerPersonPerHour AI_RUNS_PER_PERSON_PER_HOUR.
+	RunsPerPersonPerHour int `json:"runsPerPersonPerHour"`
 }
 
 // AiSearch defines model for AiSearch.
@@ -10160,6 +10180,13 @@ type HoldUpdate struct {
 	Version int `json:"version"`
 }
 
+// HourlyUse What one person, conversation or workflow used of an hourly limit in the hour before now.
+type HourlyUse struct {
+	// Id The person, conversation or workflow.
+	Id   openapi_types.UUID `json:"id"`
+	Used int                `json:"used"`
+}
+
 // Import defines model for Import.
 type Import struct {
 	ArchiveSize int64 `json:"archiveSize"`
@@ -14384,6 +14411,24 @@ type WorkflowRunStep struct {
 // WorkflowRunStepState defines model for WorkflowRunStep.State.
 type WorkflowRunStepState string
 
+// WorkflowRunUse defines model for WorkflowRunUse.
+type WorkflowRunUse struct {
+	Workflows []WorkflowRunUseItem `json:"workflows"`
+}
+
+// WorkflowRunUseItem One workflow's runs in one channel.
+type WorkflowRunUseItem struct {
+	ChannelId openapi_types.UUID `json:"channelId"`
+	Name      string             `json:"name"`
+
+	// RunsLastHour Runs started in the hour before now, skipped ones not counted.
+	RunsLastHour int `json:"runsLastHour"`
+
+	// RunsOpen Runs running or waiting now.
+	RunsOpen   int                `json:"runsOpen"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
+}
+
 // WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 type WorkflowScope string
 
@@ -16842,6 +16887,9 @@ func (t *MeetingEvent) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAgentInvocationUse Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+	// (GET /agent-invocation-use)
+	GetAgentInvocationUse(w http.ResponseWriter, r *http.Request)
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(w http.ResponseWriter, r *http.Request, params ListAgentInvocationsParams)
@@ -16905,6 +16953,9 @@ type ServerInterface interface {
 	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
 	// (PUT /ai-providers/{aiProviderId}/secret)
 	ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// GetAiRunUse Get the runs each person may start in an hour, with the people who started most in the last hour.
+	// (GET /ai-run-use)
+	GetAiRunUse(w http.ResponseWriter, r *http.Request)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(w http.ResponseWriter, r *http.Request)
@@ -18264,6 +18315,9 @@ type ServerInterface interface {
 	// SetWorkflowPolicy Replace the workspace's policy for workflows.
 	// (PUT /workflow-policy)
 	SetWorkflowPolicy(w http.ResponseWriter, r *http.Request)
+	// GetWorkflowRunUse Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+	// (GET /workflow-run-use)
+	GetWorkflowRunUse(w http.ResponseWriter, r *http.Request)
 	// GetWorkflowRun Get a workflow run with its steps.
 	// (GET /workflow-runs/{workflowRunId})
 	GetWorkflowRun(w http.ResponseWriter, r *http.Request, workflowRunId WorkflowRunId)
@@ -18355,6 +18409,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAgentInvocationUse operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentInvocationUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentInvocationUse(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAgentInvocations operation middleware
 func (siw *ServerInterfaceWrapper) ListAgentInvocations(w http.ResponseWriter, r *http.Request) {
@@ -18936,6 +19004,20 @@ func (siw *ServerInterfaceWrapper) ReplaceAiProviderSecret(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplaceAiProviderSecret(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiRunUse operation middleware
+func (siw *ServerInterfaceWrapper) GetAiRunUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiRunUse(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32187,6 +32269,20 @@ func (siw *ServerInterfaceWrapper) SetWorkflowPolicy(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkflowRunUse operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowRunUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowRunUse(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkflowRun operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkflowRun(w http.ResponseWriter, r *http.Request) {
 
@@ -33385,6 +33481,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skill-proposals/{proposalId}", wrapper.GetSkillProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/acceptance", wrapper.AcceptSkillProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/rejection", wrapper.RejectSkillProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-run-use", wrapper.GetAiRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-person-limits", wrapper.ListAiPersonLimits)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-person-limits/{userId}", wrapper.DeleteAiPersonLimit)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-person-limits/{userId}", wrapper.SetAiPersonLimit)
@@ -33544,6 +33641,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/webhooks/{webhookId}/resume", wrapper.ResumeWebhook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-settings", wrapper.GetAgentSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-settings", wrapper.UpdateAgentSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocation-use", wrapper.GetAgentInvocationUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocations", wrapper.ListAgentInvocations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents", wrapper.ListAgents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}", wrapper.GetAgent)
@@ -33634,6 +33732,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflow-runs/{workflowRunId}/retry", wrapper.RetryWorkflowRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-policy", wrapper.GetWorkflowPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workflow-policy", wrapper.SetWorkflowPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-run-use", wrapper.GetWorkflowRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.GetChannelWorkflowLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.SetChannelWorkflowLimits)
 
@@ -34148,6 +34247,69 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers TooManyRequestsResponseHeaders
+}
+
+type GetAgentInvocationUseRequestObject struct {
+}
+
+type GetAgentInvocationUseResponseObject interface {
+	VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error
+}
+
+type GetAgentInvocationUse200JSONResponse AgentInvocationUse
+
+func (response GetAgentInvocationUse200JSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentInvocationUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentInvocationUse429ApplicationProblemPlusJSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentInvocationUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentInvocationUsedefaultApplicationProblemPlusJSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListAgentInvocationsRequestObject struct {
@@ -35468,6 +35630,69 @@ type ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUseRequestObject struct {
+}
+
+type GetAiRunUseResponseObject interface {
+	VisitGetAiRunUseResponse(w http.ResponseWriter) error
+}
+
+type GetAiRunUse200JSONResponse AiRunUse
+
+func (response GetAiRunUse200JSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAiRunUse429ApplicationProblemPlusJSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAiRunUsedefaultApplicationProblemPlusJSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -65966,6 +66191,69 @@ func (response SetWorkflowPolicydefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetWorkflowRunUseRequestObject struct {
+}
+
+type GetWorkflowRunUseResponseObject interface {
+	VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error
+}
+
+type GetWorkflowRunUse200JSONResponse WorkflowRunUse
+
+func (response GetWorkflowRunUse200JSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowRunUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowRunUse429ApplicationProblemPlusJSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowRunUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetWorkflowRunUsedefaultApplicationProblemPlusJSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkflowRunRequestObject struct {
 	WorkflowRunId WorkflowRunId `json:"workflowRunId"`
 }
@@ -67886,6 +68174,9 @@ func (response SetSwitchdefaultApplicationProblemPlusJSONResponse) VisitSetSwitc
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAgentInvocationUse Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+	// (GET /agent-invocation-use)
+	GetAgentInvocationUse(ctx context.Context, request GetAgentInvocationUseRequestObject) (GetAgentInvocationUseResponseObject, error)
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
@@ -67949,6 +68240,9 @@ type StrictServerInterface interface {
 	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
 	// (PUT /ai-providers/{aiProviderId}/secret)
 	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
+	// GetAiRunUse Get the runs each person may start in an hour, with the people who started most in the last hour.
+	// (GET /ai-run-use)
+	GetAiRunUse(ctx context.Context, request GetAiRunUseRequestObject) (GetAiRunUseResponseObject, error)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
@@ -69308,6 +69602,9 @@ type StrictServerInterface interface {
 	// SetWorkflowPolicy Replace the workspace's policy for workflows.
 	// (PUT /workflow-policy)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	// GetWorkflowRunUse Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+	// (GET /workflow-run-use)
+	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	// GetWorkflowRun Get a workflow run with its steps.
 	// (GET /workflow-runs/{workflowRunId})
 	GetWorkflowRun(ctx context.Context, request GetWorkflowRunRequestObject) (GetWorkflowRunResponseObject, error)
@@ -69428,6 +69725,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetAgentInvocationUse operation middleware
+func (sh *strictHandler) GetAgentInvocationUse(w http.ResponseWriter, r *http.Request) {
+	var request GetAgentInvocationUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentInvocationUse(ctx, request.(GetAgentInvocationUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentInvocationUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentInvocationUseResponseObject); ok {
+		if err := validResponse.VisitGetAgentInvocationUseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAgentInvocations operation middleware
@@ -70014,6 +70335,30 @@ func (sh *strictHandler) ReplaceAiProviderSecret(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplaceAiProviderSecretResponseObject); ok {
 		if err := validResponse.VisitReplaceAiProviderSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiRunUse operation middleware
+func (sh *strictHandler) GetAiRunUse(w http.ResponseWriter, r *http.Request) {
+	var request GetAiRunUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAiRunUse(ctx, request.(GetAiRunUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiRunUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiRunUseResponseObject); ok {
+		if err := validResponse.VisitGetAiRunUseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -82771,6 +83116,30 @@ func (sh *strictHandler) SetWorkflowPolicy(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetWorkflowPolicyResponseObject); ok {
 		if err := validResponse.VisitSetWorkflowPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkflowRunUse operation middleware
+func (sh *strictHandler) GetWorkflowRunUse(w http.ResponseWriter, r *http.Request) {
+	var request GetWorkflowRunUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkflowRunUse(ctx, request.(GetWorkflowRunUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkflowRunUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkflowRunUseResponseObject); ok {
+		if err := validResponse.VisitGetWorkflowRunUseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -227,3 +227,16 @@ func toAiSearch(m embeddings.SearchModel) api.AiSearch {
 	}
 	return api.AiSearch{Model: &api.AiSearchModel{Provider: m.Provider, Id: m.Model}}
 }
+
+// GetAiRunUse implements api.StrictServerInterface.
+func (h *Handlers) GetAiRunUse(ctx context.Context, _ api.GetAiRunUseRequestObject) (api.GetAiRunUseResponseObject, error) {
+	u, err := h.billing.RunUse(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetAiRunUse200JSONResponse{RunsPerPersonPerHour: u.PerPersonPerHour, People: make([]api.HourlyUse, len(u.People))}
+	for i, p := range u.People {
+		out.People[i] = api.HourlyUse{Id: types.UUID(p.PersonID), Used: p.Runs}
+	}
+	return out, nil
+}

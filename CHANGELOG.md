@@ -27,6 +27,16 @@ first release they are the whole section.
   and reads `agent` where it used `assistant`, for example
   `listSkills?scope=agent&ownerId=…`.
 
+### Added
+
+- Admins read what the hourly limits used in the last hour:
+  `getAgentInvocationUse` names the askers and conversations with the
+  most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`
+  and `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, `getAiRunUse` the people
+  with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
+  `getWorkflowRunUse` the workflows with the most runs, each in its
+  channel, with their open runs.
+
 ### Changed
 
 - A chain of agents stops at 3 hops, for members and every other agent
