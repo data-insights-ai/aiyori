@@ -102,3 +102,13 @@ test('text that replaces a file that is no text is shown in full, with a note', 
   render(<FileChange file={{ path: 'assets/logo.png', proposed: asset }} />);
   expect(screen.getByText('Not a text file; it cannot be compared here.')).toBeInTheDocument();
 });
+
+test('a skill proposed for an agent says so, in its item and in its dialog', async () => {
+  renderPage();
+  await screen.findByRole('region', { name: 'release-notes' });
+  proposeSkillElsewhere('agent-notes', 'agent');
+  const proposed = await screen.findByRole('region', { name: 'agent-notes' });
+  expect(within(proposed).getByText(/For an agent/)).toBeInTheDocument();
+  const dialog = await openRecord('agent-notes');
+  expect(dialog.getByText('For an agent')).toBeInTheDocument();
+});

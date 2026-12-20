@@ -98,13 +98,13 @@ function told(id: string) {
 }
 
 /** An assistant proposes while the page is open: it hears of it only
- * through realtime. */
-export function proposeSkillElsewhere(name: string) {
+ * through realtime. For an agent's skill, the release helper owns it. */
+export function proposeSkillElsewhere(name: string, scope: 'person' | 'agent' = 'person') {
   const p = proposal(
     `c${String(state.proposals.length)}`,
     {
-      scope: 'person',
-      ownerId: ada,
+      scope,
+      ownerId: scope === 'agent' ? (mockReleaseHelper()?.id ?? '') : ada,
       name,
       reason: 'Proposed while the page was open.',
       requestedBy: ada,

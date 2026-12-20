@@ -3516,7 +3516,7 @@
         "organization": "Para la organización",
         "channel": "Para un canal",
         "person": "Para usted",
-        "assistant": "Para un asistente"
+        "agent": "Para un agente"
       },
       "eyebrow": "Propuesta de habilidad",
       "panel": "Propuesta de un asistente",

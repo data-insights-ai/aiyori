@@ -3516,7 +3516,7 @@
         "organization": "For the organization",
         "channel": "For a channel",
         "person": "For you",
-        "assistant": "For an assistant"
+        "agent": "For an agent"
       },
       "eyebrow": "Skill proposal",
       "panel": "Proposed by an assistant",
