@@ -41,9 +41,9 @@ deleted.
 | Trigger | In the editor | Starts a run |
 |---|---|---|
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
-| `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
+| `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
-| `command` | **With /\<command\>** | when a person types its **Command** in this channel or starts it (below) |
+| `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -56,25 +56,25 @@ Messages of a workflow, an assistant or an integration start no
 
 | Step | Does | Gives later steps |
 |---|---|---|
-| **Post** | posts the **Text** (Markdown) in a channel | the message |
-| **Ask** | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
-| **Poll** | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
-| **Assistant** | runs the **Assistant** in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
-| **Entry** | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
-| **Reminder** | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
-| **Wait** | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
-| **Condition** | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel | the message |
+| **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
+| **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
+| **Ask an agent** (`agent`) | runs the **Assistant** in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
+| **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
+| **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
+| **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 
-**Post**, **Ask**, **Poll**, **Assistant** and **Entry** act in this
+**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
 channel unless you choose **Another channel** you may post in. The
-**Thread** of **Post**, **Poll** and **Assistant** is the channel, the
+**Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
 default).
 
 Only the **Instruction** instructs an assistant. Values from the trigger
 or earlier steps reach it as material, not as instructions.
 
-Where only admins create polls, only an admin can add a **Poll** step.
+Where only admins create polls, only an admin can add a **Start a poll** step.
 Polls themselves: [Start a poll](write.md#start-a-poll).
 
 Steps nest up to four levels deep. Every step has **If it fails**:
@@ -213,7 +213,7 @@ keeps the data.
 
 ## Autonomy
 
-A workflow's **Entry** steps write to the channel's record. Whether such
+A workflow's **Add to the record** steps write to the channel's record. Whether such
 an entry counts at once or waits for a person follows the autonomy of
 the channel it writes in (**Details → Settings → Autonomy**,
 [Confirm decisions and action items](assistants.md#confirm-decisions-and-action-items)).
@@ -235,7 +235,7 @@ Such a workflow is listed in the channel's **Workflows** with
 Everyone in the channel, its owners too, sees it and its runs, but only
 admins change it or act on its runs. It runs in this channel with this
 channel's limits, autonomy and retention, and the channel side pays for
-its assistant steps.
+its agent steps.
 
 ## Your data
 

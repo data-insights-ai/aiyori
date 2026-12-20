@@ -31,7 +31,7 @@ const standup = `{
    "trigger": {"kind": "schedule", "times": ["{{params.at}}"], "weekdays": "{{params.days}}", "timeZone": "{{params.zone}}"},
    "steps": [
     {"id": "ask", "kind": "post", "text": "{{params.questions}} ({{trigger.time}})"},
-    {"id": "sum", "kind": "assistant", "assistantId": {"example": "Standup"}, "instruction": "Sum up {{steps.ask.message}}."}]}}]}`
+    {"id": "sum", "kind": "agent", "assistantId": {"example": "Standup"}, "instruction": "Sum up {{steps.ask.message}}."}]}}]}`
 
 func catalog() definition.Catalog {
 	return definition.NewCatalog(workflows.NewService(workflows.Ports{}).Kinds())

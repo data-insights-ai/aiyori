@@ -17,11 +17,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
-// assistantDeadline is how long an assistant step waits for its answer
+// assistantDeadline is how long an agent step waits for its answer
 // to close; chat closes an answer whose run stalls well before.
 const assistantDeadline = time.Hour
 
-// AnswerChanged wakes the run whose assistant step waits on the answer
+// AnswerChanged wakes the run whose agent step waits on the answer
 // messageID, once the answer closed (chat's answer.updated, which also
 // comes each time a streaming answer grows, so only a close wakes). An
 // answer the owner can no longer read wakes the run too: its step finds

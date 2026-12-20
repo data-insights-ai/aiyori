@@ -26,7 +26,7 @@ const standup = `{
   "steps": [
     {"id": "ask", "kind": "post", "place": "` + place + `", "text": "What did you do, what is next, what blocks you?"},
     {"id": "later", "kind": "wait", "minutes": 120},
-    {"id": "sum", "kind": "assistant", "assistantId": "` + assistant + `", "place": "` + place + `",
+    {"id": "sum", "kind": "agent", "assistantId": "` + assistant + `", "place": "` + place + `",
      "instruction": "Sum up the answers in the thread of {{steps.ask.message}}.", "thread": "run"}
   ]
 }`
@@ -39,8 +39,8 @@ func TestADefinitionOfTheCatalogHolds(t *testing.T) {
 	if len(got.Places) != 2 || len(got.Assistants) != 1 || got.Assistants[0].Path != "/steps/2/assistantId" {
 		t.Errorf("named: %+v", got)
 	}
-	if len(got.AssistantSteps) != 1 || got.AssistantSteps[0] != "sum" {
-		t.Errorf("assistant steps: %+v", got.AssistantSteps)
+	if len(got.AgentSteps) != 1 || got.AgentSteps[0] != "sum" {
+		t.Errorf("agent steps: %+v", got.AgentSteps)
 	}
 }
 
@@ -83,7 +83,7 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 			def(member, `{"id":"a","kind":"ask","people":["`+person+`"],"question":"ok?","actions":["{{trigger.member}}"]}`), "/steps/0/actions/0",
 		},
 		"a deadline of an entry that does not wait": {
-			def(member, `{"id":"e","kind":"entry","entryKind":"decision","text":"x","deadlineMinutes":60}`), "/steps/0/deadlineMinutes",
+			def(member, `{"id":"e","kind":"record","entryKind":"decision","text":"x","deadlineMinutes":60}`), "/steps/0/deadlineMinutes",
 		},
 		// A command fires only in the workflow's own channel: it names no place.
 		"a command with a place": {def(`{"kind":"command","place":"`+place+`"}`, wait), "/trigger/place"},
@@ -271,13 +271,13 @@ func TestTheCatalogKeepsTheOrderOfTheFields(t *testing.T) {
 }
 
 // A result that is a choice lists its values, so a condition on it can be
-// written: an entry step's decision is accepted or rejected, and absent
+// written: a record step's decision is accepted or rejected, and absent
 // when it timed out.
 func TestAChoiceResultListsItsValues(t *testing.T) {
 	_, steps := definition.Catalog()
-	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "entry" })
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "record" })
 	if i < 0 {
-		t.Fatal("no entry step")
+		t.Fatal("no record step")
 	}
 	props, _ := steps[i].Results["properties"].(map[string]any)
 	decision, _ := props["decision"].(map[string]any)
@@ -293,7 +293,7 @@ func TestAChoiceResultListsItsValues(t *testing.T) {
 func TestAnExampleValueStandsWhereAnIdGoes(t *testing.T) {
 	got := definition.Check([]byte(`{"trigger":{"kind":"message","place":{"example":"Support channel"}},"steps":[
 	  {"id":"a","kind":"remind","personId":{"example":"Team lead"},"text":"Look"},
-	  {"id":"b","kind":"assistant","assistantId":{"example":"Helper"},"instruction":"Sum up"}]}`))
+	  {"id":"b","kind":"agent","assistantId":{"example":"Helper"},"instruction":"Sum up"}]}`))
 	if len(got.Problems) != 0 || len(got.Examples) != 3 || len(got.Places) != 0 {
 		t.Fatalf("checked %+v", got)
 	}

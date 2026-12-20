@@ -69,7 +69,7 @@ func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == Er
 // postingKinds are the step kinds that post a message under their effect
 // id: the post, the ask with its buttons, the poll, the entry's message
 // and the assistant's answer.
-var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "entry": true, "assistant": true}
+var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "record": true, "agent": true}
 
 // MessageID is the message st posted, which the run's history links to:
 // its effect id once it acted (succeeded, or Acted); zero for a step that
@@ -156,10 +156,10 @@ const (
 	// ErrorAccountLost is a post the workflow's own account may no longer
 	// make: it was disabled.
 	ErrorAccountLost = "accountLost"
-	// ErrorAssistantLost is an assistant step whose assistant may not answer
+	// ErrorAssistantLost is an agent step whose assistant may not answer
 	// in its place: the channel's assistants are off, or it is no member.
 	ErrorAssistantLost = "assistantLost"
-	// ErrorAssistantLimit is an assistant step that a cap, the hour's runs
+	// ErrorAssistantLimit is an agent step that a cap, the hour's runs
 	// or billing refused: a spending limit, no key that pays, or too many
 	// runs of the hour.
 	ErrorAssistantLimit = "assistantLimit"

@@ -80,7 +80,7 @@ function standupRuns(w: Workflow, message: string): WorkflowRun[] {
         {
           path: '/steps/1',
           stepId: 'sum',
-          kind: 'assistant',
+          kind: 'agent',
           state: 'succeeded',
           startedAt: at(20),
           endedAt: at(21),
@@ -106,7 +106,7 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     trigger: { kind: 'schedule', everyMinutes: 1440 },
     steps: [
       { id: 'ask', kind: 'ask', question: 'What are you working on today?', actions: ['Done'] },
-      { id: 'sum', kind: 'assistant', instruction: 'Sum up the answers.' },
+      { id: 'sum', kind: 'agent', instruction: 'Sum up the answers.' },
     ],
   });
   const welcome = workflow(

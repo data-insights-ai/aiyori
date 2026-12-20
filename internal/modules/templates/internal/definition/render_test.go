@@ -138,7 +138,7 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 			map[string]any{"kind": "assistant", "displayName": "Bot"},
 			map[string]any{"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Ask", "definition": map[string]any{
 				"trigger": map[string]any{"kind": "member"},
-				"steps":   []any{map[string]any{"id": "a", "kind": "assistant", "assistantId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
+				"steps":   []any{map[string]any{"id": "a", "kind": "agent", "assistantId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
 			}},
 		},
 	})

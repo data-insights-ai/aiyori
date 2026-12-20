@@ -5118,14 +5118,14 @@
       "command": "Command"
     },
     "kind": {
-      "assistant": "Assistant",
-      "post": "Post",
-      "ask": "Ask",
-      "poll": "Poll",
+      "agent": "Ask an agent",
+      "post": "Post a message",
+      "ask": "Ask people and wait",
+      "poll": "Start a poll",
       "wait": "Wait",
-      "condition": "Condition",
-      "entry": "Entry",
-      "remind": "Reminder"
+      "condition": "If … otherwise",
+      "record": "Add to the record",
+      "remind": "Remind someone"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5500,6 +5500,28 @@
       "retentionHint": "0 keeps run data as long as each channel's retention.",
       "invalid": "A value lies outside the operator's limits.",
       "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
+    },
+    "kindLine": {
+      "agent": "An agent answers in a channel, with an instruction of this step.",
+      "post": "Posts a text in a channel, a thread or for the starter alone.",
+      "ask": "Asks named people with buttons and waits for their answer.",
+      "poll": "Asks the channel in a poll and waits until it closes.",
+      "wait": "Waits some minutes or until a time of day.",
+      "condition": "Runs some steps when comparisons hold, others when not.",
+      "record": "Writes a decision, an open question or an action item to the channel's record.",
+      "remind": "Sets a reminder for a person."
+    },
+    "triggerKind": {
+      "schedule": "On a schedule",
+      "message": "When a message is posted",
+      "member": "When someone joins",
+      "command": "When started with a command"
+    },
+    "triggerLine": {
+      "schedule": "At times of day, on a day of the month, or every few minutes.",
+      "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
+      "member": "A person joins a channel, once per person.",
+      "command": "A slash command, the Start button or the API, in this channel."
     }
   }
 }

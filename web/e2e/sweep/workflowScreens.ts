@@ -126,7 +126,7 @@ export const workflowScreens: Screen[] = [
     name: 'dialog-workflow-editor-nested',
     path: generalWorkflows,
     open: async (page) => {
-      await addLastStep(page, 'Condition');
+      await addLastStep(page, 'If … otherwise');
       await branch(page)
         .getByRole('button', { name: de('Add step') })
         .click();
@@ -164,7 +164,7 @@ export const workflowScreens: Screen[] = [
     name: 'dialog-workflow-editor-poll',
     path: generalWorkflows,
     open: async (page) => {
-      await addLastStep(page, 'Poll');
+      await addLastStep(page, 'Start a poll');
       await expect(
         page.getByRole('dialog').getByRole('combobox', { name: de('Votes') }),
       ).toBeVisible();

@@ -26,7 +26,7 @@ func (c costs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 }
 
 // A run's history links each step to the message it posted, and tells
-// the workflow's managers what its assistant steps cost; a member sees
+// the workflow's managers what its agent steps cost; a member sees
 // the links, not the cost.
 func TestARunsHistoryLinksItsMessagesAndTellsManagersItsCost(t *testing.T) {
 	w := newWorld(t)

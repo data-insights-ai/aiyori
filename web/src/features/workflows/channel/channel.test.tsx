@@ -178,11 +178,11 @@ test('a manager creates a workflow in the editor, and the list shows it', async 
   await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Greet');
   await userEvent.selectOptions(
     await within(editor).findByRole('combobox', { name: 'Starts' }),
-    'New member',
+    'When someone joins',
   );
   await userEvent.selectOptions(
     within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
-    'Post',
+    'Post a message',
   );
   await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
   await userEvent.type(within(editor).getByRole('textbox', { name: 'Text' }), 'Welcome!');

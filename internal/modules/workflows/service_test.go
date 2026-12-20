@@ -88,7 +88,7 @@ func (w world) request(def string) workflows.Request {
 
 func (w world) welcome() string {
 	return `{"trigger":{"kind":"member"},"steps":[
-	  {"id":"hi","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
+	  {"id":"hi","kind":"agent","assistantId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
 	  {"id":"tell","kind":"post","place":"` + w.other.String() + `","text":"{{trigger.member}} joined."}]}`
 }
 
@@ -471,7 +471,7 @@ func TestANameIsCheckedAlone(t *testing.T) {
 func TestADefinitionIsCheckedWithoutAChannel(t *testing.T) {
 	w := newWorld(t)
 	def := []byte(`{"trigger":{"kind":"member","place":{"example":"Team"}},"steps":[
-	  {"id":"hi","kind":"assistant","assistantId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
+	  {"id":"hi","kind":"agent","assistantId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
 	problems, err := w.s.CheckDefinition(context.Background(), def)
 	if err != nil || len(problems) != 0 {
 		t.Fatalf("checked %+v %v", problems, err)

@@ -14,13 +14,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// cancelAsked cancels the answer an assistant step asked for (the step's
+// cancelAsked cancels the answer an agent step asked for (the step's
 // effect id) once nothing waits for it, for the workflow's owner, and
 // audits it as a person's stop is (assistant.answer_stopped): it would
 // run, and be paid, for nobody. An answer that closed, was never opened
 // or is not the run's is left as it is.
 func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID uuid.UUID, step workflows.StepRun) error {
-	if step.Kind != "assistant" || step.EffectID == (uuid.UUID{}) {
+	if step.Kind != "agent" || step.EffectID == (uuid.UUID{}) {
 		return nil
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
@@ -40,11 +40,11 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 	return nil
 }
 
-// cancelAbandoned cancels the answers of the assistant steps whose run
+// cancelAbandoned cancels the answers of the agent steps whose run
 // ended while they waited: it timed out, or the workflow's new owner
 // ended it (ownerChanged), or a person's cancel (canceled) could not.
 func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
-	abandoned, err := s.p.Store.AbandonedSteps(ctx, "assistant", maxPerRound)
+	abandoned, err := s.p.Store.AbandonedSteps(ctx, "agent", maxPerRound)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
 func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 	steps, err := s.p.Store.RunSteps(ctx, r.ID)
 	for _, st := range steps {
-		if err == nil && st.Kind == "assistant" && st.State == workflows.StepRunning {
+		if err == nil && st.Kind == "agent" && st.State == workflows.StepRunning {
 			err = s.abandon(ctx, workflows.Abandoned{
 				RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st,
 			}, r.EndedAt)

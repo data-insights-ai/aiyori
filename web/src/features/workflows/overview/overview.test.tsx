@@ -95,11 +95,11 @@ test('an admin creates a workspace workflow whose place is a label, and its step
   await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Weekly report');
   await userEvent.selectOptions(
     await within(editor).findByRole('combobox', { name: 'Starts' }),
-    'New member',
+    'When someone joins',
   );
   await userEvent.selectOptions(
     within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
-    'Assistant',
+    'Ask an agent',
   );
   await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
   const step = within(editor).getByRole('group', { name: /^Step 1:/ });

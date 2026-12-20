@@ -11,13 +11,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// An entry step posts its text and proposes it to the channel's record,
+// An record step posts its text and proposes it to the channel's record,
 // linked to that message, by the workflow's account for its owner, with
 // the owner the trigger names; a job that runs again proposes once.
 func TestAnEntryStepProposesAnEntryLinkedToItsMessage(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(`{"trigger":{"kind":"command","command":"todo"},"steps":[
-	  {"id":"item","kind":"entry","entryKind":"actionItem","text":"Do: {{trigger.text}}","ownerId":"{{trigger.person}}"}]}`)
+	  {"id":"item","kind":"record","entryKind":"actionItem","text":"Do: {{trigger.text}}","ownerId":"{{trigger.person}}"}]}`)
 	store := &movesLost{Store: w.store, fails: 1}
 	w.onStore(store)
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "the release notes")
@@ -50,7 +50,7 @@ func TestAnEntryStepProposesAnEntryLinkedToItsMessage(t *testing.T) {
 func TestAnEntryTheRecordRefusesFailsTheStep(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(`{"trigger":{"kind":"command","command":"decide"},"steps":[
-	  {"id":"d","kind":"entry","entryKind":"decision","text":"We ship","ownerId":"{{trigger.person}}"}]}`)
+	  {"id":"d","kind":"record","entryKind":"decision","text":"We ship","ownerId":"{{trigger.person}}"}]}`)
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
 	if err != nil {
 		t.Fatal(err)

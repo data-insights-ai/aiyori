@@ -5118,14 +5118,14 @@
       "command": "Comando"
     },
     "kind": {
-      "assistant": "Asistente",
-      "post": "Publicar",
-      "ask": "Preguntar",
-      "poll": "Encuesta",
+      "agent": "Preguntar a un agente",
+      "post": "Publicar un mensaje",
+      "ask": "Preguntar a personas y esperar",
+      "poll": "Iniciar una encuesta",
       "wait": "Esperar",
-      "condition": "Condición",
-      "entry": "Entrada",
-      "remind": "Recordatorio"
+      "condition": "Si … si no",
+      "record": "Añadir al registro",
+      "remind": "Recordar a alguien"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5500,6 +5500,28 @@
       "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
+    },
+    "kindLine": {
+      "agent": "Un agente responde en un canal, con una instrucción de este paso.",
+      "post": "Publica un texto en un canal, un hilo o solo para quien lo inició.",
+      "ask": "Pregunta a personas nombradas con botones y espera su respuesta.",
+      "poll": "Pregunta al canal en una encuesta y espera a que se cierre.",
+      "wait": "Espera unos minutos o hasta una hora del día.",
+      "condition": "Ejecuta unos pasos si se cumplen las comparaciones y otros si no.",
+      "record": "Escribe una decisión, una pregunta abierta o una tarea en el registro del canal.",
+      "remind": "Crea un recordatorio para una persona."
+    },
+    "triggerKind": {
+      "schedule": "Según un horario",
+      "message": "Cuando se publica un mensaje",
+      "member": "Cuando alguien se une",
+      "command": "Cuando se inicia con un comando"
+    },
+    "triggerLine": {
+      "schedule": "A horas del día, un día del mes o cada pocos minutos.",
+      "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
+      "member": "Una persona se une a un canal, una vez por persona.",
+      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
     }
   }
 }

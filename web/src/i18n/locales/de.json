@@ -5118,14 +5118,14 @@
       "command": "Befehl"
     },
     "kind": {
-      "assistant": "Assistent",
-      "post": "Posten",
-      "ask": "Fragen",
-      "poll": "Umfrage",
+      "agent": "Einen Agenten fragen",
+      "post": "Eine Nachricht posten",
+      "ask": "Personen fragen und warten",
+      "poll": "Eine Umfrage starten",
       "wait": "Warten",
-      "condition": "Bedingung",
-      "entry": "Eintrag",
-      "remind": "Erinnerung"
+      "condition": "Wenn … sonst",
+      "record": "Ins Protokoll eintragen",
+      "remind": "Jemanden erinnern"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5500,6 +5500,28 @@
       "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
       "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
+    },
+    "kindLine": {
+      "agent": "Ein Agent antwortet in einem Kanal, mit einer Anweisung dieses Schritts.",
+      "post": "Postet einen Text in einem Kanal, einem Thread oder nur für die Person, die gestartet hat.",
+      "ask": "Fragt benannte Personen mit Schaltflächen und wartet auf ihre Antwort.",
+      "poll": "Fragt den Kanal in einer Umfrage und wartet, bis sie endet.",
+      "wait": "Wartet einige Minuten oder bis zu einer Uhrzeit.",
+      "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
+      "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
+      "remind": "Legt eine Erinnerung für eine Person an."
+    },
+    "triggerKind": {
+      "schedule": "Nach Zeitplan",
+      "message": "Wenn eine Nachricht gepostet wird",
+      "member": "Wenn jemand beitritt",
+      "command": "Wenn mit einem Befehl gestartet"
+    },
+    "triggerLine": {
+      "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
+      "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
+      "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
+      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
     }
   }
 }

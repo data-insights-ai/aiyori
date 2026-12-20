@@ -12,7 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// asking starts a run of w whose first step, an assistant step, asks and
+// asking starts a run of w whose first step, an agent step, asks and
 // waits.
 func asking(t *testing.T, s workflows.Store, w workflows.Workflow, key string) (workflows.Run, workflows.StepRun) {
 	t.Helper()
@@ -20,7 +20,7 @@ func asking(t *testing.T, s workflows.Store, w workflows.Workflow, key string) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := workflows.StepRun{Path: "/steps/0", StepID: "a", Kind: "assistant", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runAt}
+	st := workflows.StepRun{Path: "/steps/0", StepID: "a", Kind: "agent", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runAt}
 	if _, err := s.ClaimStep(t.Context(), r.ID, st); err != nil {
 		t.Fatal(err)
 	}
@@ -42,13 +42,13 @@ func abandonedSteps(t *testing.T, s workflows.Store) {
 	if got, err := s.AbandonedSteps(t.Context(), "wait", 10); err != nil || len(got) != 0 {
 		t.Errorf("another kind: %+v, %v", got, err)
 	}
-	got, err := s.AbandonedSteps(t.Context(), "assistant", 10)
+	got, err := s.AbandonedSteps(t.Context(), "agent", 10)
 	want := workflows.Abandoned{RunID: ended.ID, WorkflowID: w.ID, RunState: workflows.RunCanceled, Step: st}
 	if err != nil || len(got) != 1 || !sameAbandoned(got[0], want) {
 		t.Fatalf("abandoned %+v, %v; want the canceled run's step, not the open run %v's", got, err, open.ID)
 	}
 	settleOnce(t, s, got[0])
-	if got, err := s.AbandonedSteps(t.Context(), "assistant", 10); err != nil || len(got) != 0 {
+	if got, err := s.AbandonedSteps(t.Context(), "agent", 10); err != nil || len(got) != 0 {
 		t.Errorf("after its end: %+v, %v", got, err)
 	}
 	steps, err := s.RunSteps(t.Context(), ended.ID)
@@ -74,7 +74,7 @@ func settleOnce(t *testing.T, s workflows.Store, ab workflows.Abandoned) {
 	if _, err := s.SettleAbandoned(t.Context(), ab, end, func(context.Context) error { return failing }); !errors.Is(err, failing) {
 		t.Errorf("a failing cancel: %v", err)
 	}
-	if got, err := s.AbandonedSteps(t.Context(), "assistant", 10); err != nil || len(got) != 1 {
+	if got, err := s.AbandonedSteps(t.Context(), "agent", 10); err != nil || len(got) != 1 {
 		t.Errorf("after a failing cancel: %+v, %v; want the step still running", got, err)
 	}
 	for i, want := range []bool{true, false} {
@@ -94,7 +94,7 @@ func retriedBetween(t *testing.T, s workflows.Store) {
 	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
-	found, err := s.AbandonedSteps(t.Context(), "assistant", 10)
+	found, err := s.AbandonedSteps(t.Context(), "agent", 10)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("abandoned %+v, %v", found, err)
 	}

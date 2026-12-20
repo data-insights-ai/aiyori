@@ -15,7 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// waitingElsewhere starts a workflow whose assistant step asks in the
+// waitingElsewhere starts a workflow whose agent step asks in the
 // second channel and waits for its answer, and returns the workflow, the
 // run and the answer's id.
 func (w *world) waitingElsewhere() (workflows.Workflow, uuid.UUID, uuid.UUID) {
@@ -74,7 +74,7 @@ func (w *world) checkCanceled(run, reply uuid.UUID, state workflows.RunState, co
 	}
 }
 
-// Whenever a run or its assistant step ends other than by its answer
+// Whenever a run or its agent step ends other than by its answer
 // closing, the answer it asked for is canceled: nothing waits for it.
 func TestAnAnswerNothingWaitsForIsCanceled(t *testing.T) {
 	for name, c := range map[string]struct {
