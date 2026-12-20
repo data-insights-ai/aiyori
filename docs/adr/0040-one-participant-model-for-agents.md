@@ -21,34 +21,102 @@ being asked, reading and paying:
 So an outside agent must join a channel to be asked, and then reads
 everything posted there. A run is recorded in `assistant.runs`, a
 webhook delivery in `integrations`, and their limits, consent and log
-differ. Each new kind of agent would add a fifth set.
+differ. Each new kind of agent would add a fifth set, and people meet
+three names (assistant, service account, integration) for what is
+either someone they ask or something that happens on its own.
 
 ## Decision
 
+Two things act without being a person:
+
+- an **agent** is someone people ask: it answers and acts, in Aiyori
+  or outside (this ADR);
+- a **workflow** is something that happens on its own: when a trigger
+  fires, it runs its steps (ADR 0037). Incoming and outgoing webhooks,
+  slash commands, event rules and recurring tasks are workflows; a
+  workflow's account is part of it and no agent.
+
+The accounts Aiyori runs for a connection of the workspace (a
+provisioning connection's, a meeting feed's) are neither: kind `system`,
+never asked, never listed among agents, shown with the connection's
+name.
 ### Words
 
 | Word | Means |
 |---|---|
-| agent | every non-human account: an owner (the organization or a person), a badge, addressing, a context grant and a runtime |
-| runtime | where the agent's work runs: `hosted`, `external` or `none` |
+| agent | an account someone made to be asked: an owner (the organization or a person), a badge, addressing, a context grant and a runtime |
+| runtime | where the agent's work runs, chosen when it is made: `hosted` (in Aiyori) or `external` (outside) |
 | invocation | one call of an agent: agent, asker, conversation, trigger, hops |
 | context grant | what one invocation may read |
 | read handle | the credential an external agent adds to its own to read within one invocation's grant |
-| asker | the person whose message or rule started the invocation |
+| asker | the person whose message started the invocation, or the owner of the workflow whose step did |
 
-"Assistant" stays the word for a hosted agent, "service account" for an
-external one, in the web app and the API.
+### One thing: the agent
+
+An agent is one thing in the web app and the API. "Assistant" and
+"service account" leave both; how an agent runs is a property of it, not
+a kind of its own.
+
+- **The web app** says "agent" everywhere: one list, one **New agent**
+  whose form first asks where it runs (**in Aiyori**: provider, model,
+  instructions, tools; **outside**: keys and a webhook), one dialog
+  whose sections follow the runtime. Templates, the workflow step that
+  asks one, badges, the mention picker and the handbook say "agent".
+- **The API** has one collection, `/agents`. `createAgent` takes the
+  owner and its `runtime` (`hosted` or `external`), the same field every read returns; a hosted agent's
+  settings come with it. What only one runtime has lives under the
+  agent and answers `409 wrongRuntime` for the other:
+
+  | Under `/agents/{agentId}` | For |
+  |---|---|
+  | the agent itself, `disable`, `enable`, `capabilities` | every agent; `capabilities` says what it may do when asked: a hosted one its instructions, skills and connectors, one outside its grant and what it may post |
+  | `versions`, `evaluation-sets`, `evaluations`, `notes` | hosted: they version, test and remember what Aiyori runs |
+  | `api-keys` (with `owner-access`), `webhook` (with `secret`, `deliveries`), `envelope` | outside: a hosted agent acts through its runs, never with a key of its own |
+
+  The workflow step `agent` (ADR 0037) asks a hosted agent; asking one
+  outside from a workflow waits for an answer that may never come and
+  is a decision of its own.
+
+  `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
+  operations take the agent's name (`createAgentApiKey`,
+  `listAgentVersions`, …) and so do their MCP tools.
+- **A user's `kind`** is `person`, `agent`, `workflow` (the account a
+  workflow posts as, shown with the workflow's name) or `system` (a
+  connection's, above); an agent's
+  `runtime` says how it runs, in the API, the webhook payloads and the
+  A2A card alike.
+- **The badge names the exception.** A hosted agent's badge says
+  "Agent"; an external one's says "Agent · outside" and the host its
+  webhook sends to, so a reader sees on the message that what it read
+  left Aiyori. The badge opens what that means.
+- **`invocations` owns `/agents`** and creates an agent through two ports
+  defined there: identity's account for one that runs outside,
+  assistant's for a hosted one, refused with `agentUnreachable` while
+  `assistant` is switched off. The fragments of `assistant`, `memory`,
+  `identity` and `integrations` keep the paths of their parts under
+  `/agents/{agentId}`. An existing integration's account becomes its
+  workflow's (ADR 0037), and is no agent.
+- **Inside, the names stay in 0.5.0.** v0.4.9 must run on 0.5.0's schema
+  for a rollback, so the database keeps `kind` `assistant` and `service`
+  and the API maps them. A later release may rename them with a
+  `-- contract:` migration once no release it rolls back to reads them;
+  the module `assistant` and its schema keep their names. In older ADRs
+  "assistant" means a hosted agent and "service account" one that runs
+  outside.
 
 ### Addressing is the same for every agent
 
 - An agent is reached by **mention, direct conversation and
-  membership**, and, where the operator allows it, by **observe mode and
-  event rules**. Slash commands and outgoing webhooks become triggers
-  on an agent, not participants of their own.
+  membership**, by **observe mode** where the operator allows it, and
+  by a workflow's `agent` step. What happens on its own (a schedule, a
+  command, a call from outside) is a workflow's trigger, never an
+  agent's.
 - Each call is an **invocation** (agent, asker, conversation, trigger,
-  hops). It replaces today's assistant run and today's webhook delivery
-  as the one record, is written in the transaction that stores the
-  message, and is the audit row.
+  hops). It replaces today's assistant run and today's delivery to an
+  agent's webhook as the one record, is written in the transaction that
+  stores the message, and is the audit row. A workflow's step that asks
+  an agent is an invocation with the workflow's owner as asker; the
+  workflow's other steps are in its run history (ADR 0037).
 - **Mention without membership** lets an invocable agent answer where it
   is no member, for the asker who is one, while the invocation's reply
   is open. It reads within its grant, writes only that reply, and never
@@ -100,28 +168,22 @@ access stays as it is.
 | Runtime | When | Answers |
 |---|---|---|
 | `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules (ADR 0005, 0010, 0031) | the run streams into the invocation's reply, as today |
-| `external` | a service account of a person or of the organization (not an integration's) with a webhook and its owner's envelope opt-in | Aiyori sends an invocation envelope to the webhook; the agent reads within the grant with the read handle and answers into the invocation's reply |
-| `none` | every other account that is no person: a service account without webhook or opt-in, an integration's account (incoming webhook, slash command, CI) and a workflow's (ADR 0037), whatever keys it holds | never invoked without membership; reached as a member as today |
+| `external` | an agent made to run outside: keys or OAuth grants, and a webhook if it wants to be told | as a member, today's `accountReached` payloads at its webhook; where it is no member, once its owner opted in to the envelope, Aiyori sends an invocation envelope; the agent reads within the grant with the read handle and answers into the invocation's reply |
 
-- **The runtime is derived, never set by hand**, and `runtime` and this
-  rule are in the contract. It changes only when the account's webhook
-  is set or removed or its owner opts in or out; keys and grants never
-  change it. An MCP-only client (a key or OAuth grant, no webhook) has
-  no way to be told of an invocation, so it stays `none` and is reached
-  as today, as a member.
-- **What a member receives does not change.** A service account, `none`
-  or `external`, where it is a member gets today's `accountReached`
-  payloads at its webhook, if it has one. Each such delivery is logged
-  as an invocation with trigger `membership` and is not capped, so
-  existing bots behave as before. An `external` agent gets
-  `accountInvoked` only where it is no member. A `none` account is never
-  invoked without membership and never offered for it in the mention
-  picker.
-- **An integration's firing** (a slash command or an outgoing webhook,
-  step 3) is an invocation of that integration's `none` agent, with its
-  trigger and today's payload, never an envelope, and like a member
-  delivery it is not capped.
-- **A change to `none` closes open invocations.** The integrations module
+- **The runtime is chosen when the agent is made and never changes.**
+  Whether an external agent can be asked where it is no member is
+  derived, `askable` in the contract: it has a webhook and its owner's
+  envelope opt-in. Keys and grants never change it. An MCP-only client
+  (a key or OAuth grant, no webhook) cannot be told of an invocation,
+  so it is not askable and is reached as a member, as today.
+- **What a member receives does not change.** An external agent where it
+  is a member gets today's `accountReached` payloads at its webhook, if
+  it has one. Each such delivery is logged as an invocation with trigger
+  `membership` and is not capped, so existing bots behave as before. It
+  gets `accountInvoked` only where it is no member. One that is not
+  askable is never invoked without membership and never offered for it
+  in the mention picker.
+- **Losing `askable` closes open invocations.** The integrations module
   emits `account_webhook.changed` in the transaction that removes the
   webhook; the opt-out is the invocations module's own write. Either way
   the invocations module closes that agent's open invocations as
@@ -162,8 +224,9 @@ access stays as it is.
   it is sent only to an agent whose owner opted in per agent, and
   without that the webhook gets only today's payloads. Once released,
   its own changes are checked like every payload (ADR 0033).
-- **Today's workflow accounts** (keyless, ADR 0037) become agents with
-  runtime `none` and keep every rule of ADR 0037.
+- **A workflow's account** (keyless, ADR 0037) is no agent: it is never
+  invoked, never in the agents list or the mention picker, and keeps
+  every rule of ADR 0037.
 
 ### Inside and outside differ, and Aiyori says so
 
@@ -332,12 +395,16 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 
 ### Compatibility and the path
 
-- **The public API stays compatible** (ADR 0033). A user's `kind` keeps
-  `person`, `assistant` and `service`; `runtime` is a new read-only field
-  beside it. Webhook payloads, slash commands, MCP tools and the A2A
-  card only gain fields, and the opt-in webhook `accountInvoked`. The
-  schema is expand-only: invocations are new tables, and runs and deliveries are
-  written there too until no release reads them alone.
+- **The breaks of 0.5.0** (ADR 0033, a new minor), each marked `BREAKING
+  CHANGE` with what a client calls instead: a user's `kind`;
+  `/assistants` and `/service-accounts` moved to `/agents` with their
+  operations and MCP tools renamed; integrations, event rules and
+  recurring tasks as workflows (ADR 0037); one `/proposals` for what
+  waits for a person; `/ai-keys` as `/ai-providers`; one scope schema
+  for rules, skills and connectors. Everything else only adds:
+  `runtime`, `askable`, the opt-in webhook `accountInvoked`. The schema is expand-only: invocations are new
+  tables, and runs and deliveries are written there too until no
+  release reads them alone.
 - **Rollback.** An external invocation opens no row the previous
   release reads as an open answer (`AnswersIn`), and the previous
   release knows no read handle. So a rollback widens no access: it ends
@@ -346,8 +413,9 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   1. the shared invocation table, the context grant, the read handle,
      the envelope and mention without membership;
   2. one settings page and one set of operations for every agent;
-  3. integrations (outgoing webhooks, slash commands) as triggers on a
-     `none` agent, each firing an invocation without an envelope.
+  3. the agent as one thing in the web app and the API (above), and
+     integrations, event rules and recurring tasks as workflows (ADR
+     0037), with the other breaks of 0.5.0 (Compatibility, above).
 
 ### Where it shows
 
@@ -365,12 +433,11 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   catalog) and instructions stay where they are, linked from an agent's
   hosted section. API keys stay personal.
 - `/connect` shows the agent with its runtime and the opt-in.
-- In step 3, Admin → Commands and the channel's **Integrations** tab
-  show outgoing webhooks and commands as triggers; meeting feeds stay.
+- Admin → Commands and the channel's **Integrations** tab go: webhooks
+  and commands are workflows, in the channel's and the admins' lists of
+  workflows; meeting feeds stay.
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
-
-Step 2's ticket holds each as a check.
 
 ## Consequences
 
@@ -378,6 +445,8 @@ Step 2's ticket holds each as a check.
   what its grant allows, not the whole channel it would otherwise join.
 - Every runtime is limited, logged and exported in one place; a new
   kind of agent adds a runtime, not a new set of rules.
+- People meet two things, agents and workflows; every other account that
+  is no person is a connection's (`system`) and acts for no one.
 - An admin who turns on mention without membership lets members send
   what they read to hosts that agents' owners chose; the notice and the
   log make that visible, not reversible.
@@ -386,6 +455,24 @@ Step 2's ticket holds each as a check.
 
 ## Alternatives
 
+- **Two words for the two runtimes** ("assistant", "service account"):
+  people see two things where there is one, choose between two "New"
+  buttons and two dialogs, and an API client learns two collections
+  for the same account.
+- **"Assistant" and "app" as two words in one list**: the words leave
+  the difference that matters for trust (does what it reads leave
+  Aiyori) to a convention people must learn, the web app and the API
+  differ, and a third runtime needs a third word. The badge states it
+  instead.
+- **Integrations as agents** (an incoming webhook as a posting key of an
+  outside agent, an outgoing webhook as one that listens): what an
+  outside system sends is its own JSON, which a workflow's steps turn
+  into a message; as a key it would be a second way in beside the
+  workflow's `webhook` trigger.
+- **Every non-human account an agent, a workflow's and an
+  integration's too** (runtime `none`): they appear where people ask
+  agents but cannot be asked, and need rules of their own to keep them
+  from being edited there.
 - **Separate concepts with a "mentions only" filter on the webhook**:
   the outside agent stays a member that could read the whole
   conversation, and the run log, limits and consent stay apart.

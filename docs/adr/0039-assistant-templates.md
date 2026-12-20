@@ -20,7 +20,7 @@ and the **parts** around it:
 | Part | Is | Created through |
 |---|---|---|
 | `channel` | a new public or private channel with a name, a topic and labels (ADR 0037), its members and its invited guests | `createChannel`, `addChannelMember`, `createInvites` |
-| `assistant` | a new account with model and instructions, or an existing one | `createAssistant` |
+| `agent` | a new agent that runs in Aiyori, with model and instructions, or an existing one | `createAgent` |
 | `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
 | `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
 | `skill` | an Agent Skills folder bound to the assistant | `createSkill`, `approveSkill` |
@@ -140,7 +140,7 @@ asks for.
   their own; an existing assistant is used by whoever may add it to the
   place. With an existing assistant the template leaves its
   instructions alone: what the use needs is in the workflow's
-  `assistant` step.
+  `agent` step.
 - A `channel` workflow needs an owner or admin of the channel it
   belongs to, a `person` workflow the workflow policy's permission
   (ADR 0037).
@@ -162,7 +162,7 @@ No step waits for an approval of its own.
 
 `previewAssistantTemplate` takes the same input as applying, writes
 nothing and returns each part as it would be created: the rendered
-texts, who pays each assistant step (from `validateWorkflow`), whether
+texts, who pays each `agent` step (from `validateWorkflow`), whether
 a key of the chosen provider is in place, each skill's files and
 whether applying approves it, and for a part the applier may not
 create the operation's refusal. Applying names the template version
@@ -277,11 +277,11 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 | Template | Workflow | Other parts |
 |---|---|---|
-| Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `assistant` summarizes that thread's answers and blockers | assistant, membership |
-| Support triage | `message` in the channel: `assistant` classifies, names who takes it and suggests an answer from the record; optional `entry` for an action item. From 0.6.0 the answer draws on the channel's document too | assistant, membership |
-| Onboarding buddy | `member`: `assistant` welcomes the person with the channel's description and record and answers in that thread. From 0.6.0 it welcomes with the channel's document too | assistant, membership; from 0.6.0 `document`: the channel's purpose, when its section is empty |
-| Incident companion | `command` or `message` with the chosen words: `assistant` writes the timeline from the thread; `repeat` with a status update until a button ends it; `assistant` drafts the postmortem | assistant, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
-| Weekly digest | a `person` workflow, `schedule` weekly: `assistant` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own assistant |
+| Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
+| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record; optional `record` for an action item. From 0.6.0 the answer draws on the channel's document too | agent, membership |
+| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description and record and answers in that thread. From 0.6.0 it welcomes with the channel's document too | agent, membership; from 0.6.0 `document`: the channel's purpose, when its section is empty |
+| Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
+| Weekly digest | a `person` workflow, `schedule` weekly: `agent` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own agent |
 
 ## Consequences
 

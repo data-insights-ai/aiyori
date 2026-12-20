@@ -76,7 +76,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   record and documents, marked, shown and undone as above. Under ADR
   0031 they are reversible writes inside the conversation: they ask
   nobody, follow the channel's autonomy instead of trust rules, and run
-  in unattended runs (a task, upkeep, a workflow's assistant step).
+  in unattended runs (a task, upkeep, a workflow's `agent` step).
 - **Foreign input does not act unseen.** In an `act` channel, an entry
   or a document edit by automation becomes a proposal when it carries a
   URL or a mention that appears only in text no person who may post in
@@ -88,7 +88,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   result, an assistant's own earlier output). URLs are compared after
   normalising: scheme and host in lower case, without fragment and
   trailing slash. An action item's owner that automation chose counts
-  as a mention. This holds for entries from 0.5.0 (an `entry` step,
+  as a mention. This holds for entries from 0.5.0 (a `record` step,
   `propose_entries`) and for documents from 0.6.0. The proposal names
   where the URL or mention came from only as far as every reader of the
   channel may see it: a message of the channel by its id, anything else
@@ -300,7 +300,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 ### Upkeep (0.6.0)
 
 - **A built-in workflow** (ADR 0037): the trigger `quiet` and one
-  assistant step of the run kind `upkeep`. `documents` and `memory`
+  `agent` step of the run kind `upkeep`. `documents` and `memory`
   build no scheduler.
 - **The run** reads the messages since its last run, the channel
   document and the record, as material. It adds and closes entries
@@ -682,7 +682,7 @@ closing that fails warns and never stops the rollback.
 1. **0.5.0, polls**: the part in chat, all four modes, the dialog,
    `/poll`, `create_poll`, the decision on closing, sealed polls with
    open ballots. The channel's autonomy and the record's `by` and
-   `inEffect` come with ADR 0037's 0.5.0, for its `entry` step and
+   `inEffect` come with ADR 0037's 0.5.0, for its `record` step and
    the poll's decision.
 2. **0.6.0, documents**: first the spike that picks the Yjs engine;
    then the module, updates and versions, comments, live blocks, the
