@@ -113,3 +113,29 @@ func TestAnAnswerNobodyMayReadIsNotRated(t *testing.T) {
 		t.Errorf("no answer named: %d", rec.Code)
 	}
 }
+
+// managedElsewhere manages one agent of the other runtime.
+type managedElsewhere struct{ id uuid.UUID }
+
+func (m managedElsewhere) WrongRuntime(_ context.Context, id uuid.UUID, _ identity.Runtime) error {
+	if id == m.id {
+		return identity.ErrWrongRuntime
+	}
+	return nil
+}
+
+// An external agent's versions, evaluation sets and evaluations answer
+// wrongRuntime to whoever manages it, and not found for every other id,
+// as before (ADR 0040).
+func TestVersionsAndEvaluationsOfTheOtherRuntimeAnswerWrongRuntime(t *testing.T) {
+	outside := uuid.NewV7()
+	h, _ := newHandlers(t, managedElsewhere{outside})
+	for _, sub := range []string{"/versions", "/evaluation-sets", "/evaluations"} {
+		if rec := do(t, h, http.MethodGet, "/agents/"+outside.String()+sub, nil); rec.Code != http.StatusConflict {
+			t.Errorf("%s of the manager's: %d %s", sub, rec.Code, rec.Body)
+		}
+		if rec := do(t, h, http.MethodGet, "/agents/"+uuid.NewV7().String()+sub, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("%s of any other id: %d", sub, rec.Code)
+		}
+	}
+}

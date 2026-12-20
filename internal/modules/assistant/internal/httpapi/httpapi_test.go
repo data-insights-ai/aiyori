@@ -53,7 +53,7 @@ var asAdmin = identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin,
 
 // newHandlers is newServer with its handlers, whose hosted agents the
 // invocations module's /agents asks for.
-func newHandlers(t *testing.T) (http.Handler, *httpapi.Handlers) {
+func newHandlers(t *testing.T, runtimes ...identity.RuntimeTeller) (http.Handler, *httpapi.Handlers) {
 	t.Helper()
 	accounts := identitytest.NewStore()
 	admin := identity.User{ID: asAdmin.UserID, Kind: identity.KindPerson, DisplayName: "Ada", Role: identity.RoleAdmin, Handle: make([]byte, 32)}
@@ -86,6 +86,9 @@ func newHandlers(t *testing.T) (http.Handler, *httpapi.Handlers) {
 	}
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) {
 		status, ok := httpapi.Status(err)
+		if errors.Is(err, identity.ErrWrongRuntime) { // the app's problem type
+			status, ok = http.StatusConflict, true
+		}
 		if errors.Is(err, identity.ErrInvalidInput) {
 			status, ok = http.StatusUnprocessableEntity, true
 		}
@@ -97,6 +100,9 @@ func newHandlers(t *testing.T) (http.Handler, *httpapi.Handlers) {
 	scopes := skills.NewService(skills.Ports{Store: assistanttest.NewSkills(), Assistants: service})
 	rules := hooks.NewService(hooks.Ports{Store: assistanttest.NewHooks(), Assistants: service, Audit: &audittest.Recorder{}})
 	parts := httpapi.Parts{Billing: bills, Skills: scopes, Hooks: rules, Feedback: ratings, Handbook: guide}
+	if len(runtimes) > 0 {
+		parts.Runtimes = runtimes[0]
+	}
 	handlers := httpapi.NewHandlers(service, parts)
 	strict := api.NewStrictHandlerWithOptions(all{Handlers: handlers}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
