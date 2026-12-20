@@ -282,6 +282,9 @@ func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) er
 			return err
 		}
 		return s.inTx(ctx, func(q *gen.Queries) error {
+			if err := q.DeleteConfirmations(ctx, id); err != nil {
+				return err
+			}
 			account, err := q.DeleteWorkflow(ctx, id)
 			switch {
 			case errors.Is(err, pgx.ErrNoRows):

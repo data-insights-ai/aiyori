@@ -124,7 +124,7 @@ export function LabelsField({ id, field, value, set, text }: FieldProps) {
 
 /** A field of several controls, named as every field is: its label row
  * with the required mark, the controls, and the one line under them. */
-function FieldGroup({
+export function FieldGroup({
   id,
   field,
   text,

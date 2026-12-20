@@ -31,7 +31,10 @@ type Kind struct {
 	// ResultValues are the values a choice result takes, when the kind
 	// fixes them (an ask's labels are the definition's own).
 	ResultValues map[string][]string
-	check        func(n node, c *checker)
+	// Open are the prefixes of the results whose names come from outside
+	// (open.go): a text each.
+	Open  []string
+	check func(n node, c *checker)
 }
 
 // The steps' shared fields: what happens when a step fails (ADR 0037,
@@ -73,6 +76,10 @@ var Triggers = []Kind{
 		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
 	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+	// A webhook trigger fires on a POST to the workflow's own URL with its
+	// token (integrations keeps both). The body is its value as text, each
+	// field of its top level one more under body.; none ever names a target.
+	{Name: "webhook", Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
 }
 
 // Steps are the step kinds of this release whose owning module exists;
@@ -86,9 +93,12 @@ var Steps = []Kind{
 	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
 	{Name: "post", Fields: []Field{
 		placeField,
-		{Name: "text", Type: FieldText, Required: true, Max: 4000, Doc: "the message, in Markdown"},
+		{Name: "text", Type: FieldText, Max: 4000, Doc: "the message, in Markdown; needed unless message is webhook"},
+		{Name: "message", Type: FieldChoice, Values: []string{"text", "webhook"},
+			Doc: "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it"},
+		{Name: "actionUrl", Type: FieldURL, Doc: "where the answers to the webhook message's buttons and form go, signed as a call sends"},
 		threadField,
-	}, Results: map[string]ValueType{"message": ValueMessage}},
+	}, Results: map[string]ValueType{"message": ValueMessage}, check: checkPost},
 	{Name: "ask", Fields: []Field{
 		placeField,
 		{Name: "people", Type: FieldPeople, Required: true, Max: MaxAnswerers, Doc: "who is asked"},
@@ -135,6 +145,15 @@ var Steps = []Kind{
 	}, Results: map[string]ValueType{
 		"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo, "decision": ValueChoice, "timedOut": ValueYesNo,
 	}, ResultValues: map[string][]string{"decision": {"accepted", "rejected"}}, check: checkEntry},
+	// A call sends a signed request to the URL the step names, through
+	// integrations (its secrets, egress guard and delivery log), and waits
+	// for its delivery without a process.
+	{Name: "call", Fields: []Field{
+		{Name: "url", Type: FieldURL, Required: true, Doc: "the URL, written here; https, or http to a host admins listed as internal"},
+		{Name: "body", Type: FieldChoice, Values: []string{"fields", "event"},
+			Doc: "fields: a JSON object of the fields below (the default); event: the trigger's message or command as outgoing webhooks and slash commands send it"},
+		{Name: "fields", Type: FieldFields, Max: 50, Doc: "the body's fields, each a text"},
+	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText}, Open: []string{"answer."}, check: checkCall},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},

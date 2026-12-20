@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -165,6 +166,14 @@ type RunStore interface {
 	// its move refused, and the new job acts with what woke the run. False
 	// when no open run's current step has that effect.
 	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
+	// Confirm stores that by confirmed a version's calls in a browser
+	// session and wakes the version's waiting runs, as WakeStep wakes one.
+	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	// ConfirmedBy lists who confirmed a version, by id.
+	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
+	// PostOf is the post step whose message is messageID, ErrNotFound for
+	// any other message.
+	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
@@ -306,6 +315,9 @@ type Ports struct {
 	// before the workflows' (every other source's module.SlashCommands
 	// Names), which a workflow's command may not take; nil: none.
 	OtherCommands func(ctx context.Context) ([]string, error)
+	// Integrations keeps the webhook tokens, signing secrets and bearer
+	// tokens of the workflows' webhook triggers and calls.
+	Integrations Integrations
 }
 
 // Sealer seals a value bound to its use, so the caller can neither read
@@ -330,3 +342,29 @@ type Start struct {
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.
 type Holds func(ctx context.Context) (records.HeldScope, error)
+
+// noIntegrations is Integrations without the module, in tests that need
+// none: a workflow holds nothing there, and a call is refused.
+type noIntegrations struct{}
+
+func (noIntegrations) CheckTarget(context.Context, string, string, bool) error {
+	return ErrConflict
+}
+
+func (noIntegrations) IssueWorkflowToken(context.Context, uuid.UUID) (integrations.WorkflowHook, error) {
+	return integrations.WorkflowHook{}, ErrConflict
+}
+
+func (noIntegrations) RotateWorkflowSecret(context.Context, uuid.UUID) (string, error) {
+	return "", ErrConflict
+}
+
+func (noIntegrations) SetWorkflowBearer(context.Context, uuid.UUID, string, string) (integrations.BearerOutcome, error) {
+	return integrations.BearerKept, ErrConflict
+}
+
+func (noIntegrations) WorkflowEndpointsOf(context.Context, uuid.UUID) (integrations.WorkflowEndpoints, error) {
+	return integrations.WorkflowEndpoints{}, nil
+}
+
+func (noIntegrations) RemoveWorkflow(context.Context, uuid.UUID) error { return nil }

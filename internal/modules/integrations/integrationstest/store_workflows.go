@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package integrationstest
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+)
+
+// workflowRow is the workflow's row of kind with url, as the store's
+// unique indexes find it.
+func (s *Store) workflowRow(workflowID uuid.UUID, kind integrations.Kind, url string) (integrations.Integration, error) {
+	for _, i := range s.d.integrations {
+		if i.WorkflowID == workflowID && i.Kind == kind && i.URL == url {
+			return i, nil
+		}
+	}
+	return integrations.Integration{}, integrations.ErrNotFound
+}
+
+// WorkflowRow implements integrations.Store.
+func (s *Store) WorkflowRow(_ context.Context, workflowID uuid.UUID) (integrations.Integration, error) {
+	defer s.lock()()
+	return s.workflowRow(workflowID, integrations.KindWorkflow, "")
+}
+
+// WorkflowEndpoint implements integrations.Store.
+func (s *Store) WorkflowEndpoint(_ context.Context, workflowID uuid.UUID, url string) (integrations.Integration, error) {
+	defer s.lock()()
+	return s.workflowRow(workflowID, integrations.KindEndpoint, url)
+}
+
+// WorkflowEndpoints implements integrations.Store.
+func (s *Store) WorkflowEndpoints(_ context.Context, workflowID uuid.UUID) ([]integrations.Integration, error) {
+	return s.list(func(i integrations.Integration) bool {
+		return i.WorkflowID == workflowID && i.Kind == integrations.KindEndpoint
+	}, func(a, b integrations.Integration) int { return strings.Compare(a.URL, b.URL) }), nil
+}
+
+// InsertWorkflowRow implements integrations.Store: the first row of a
+// kind and URL stays.
+func (s *Store) InsertWorkflowRow(_ context.Context, i integrations.Integration) error {
+	defer s.lock()()
+	if _, err := s.workflowRow(i.WorkflowID, i.Kind, i.URL); err == nil {
+		return nil
+	}
+	s.d.integrations[i.ID] = i
+	return nil
+}
+
+// RotateWorkflowSecret implements integrations.Store.
+func (s *Store) RotateWorkflowSecret(_ context.Context, workflowID uuid.UUID, generation int, salt []byte) error {
+	defer s.lock()()
+	i, err := s.workflowRow(workflowID, integrations.KindWorkflow, "")
+	if err != nil {
+		return err
+	}
+	i.Generation, i.SecretSalt = generation, slices.Clone(salt)
+	s.d.integrations[i.ID] = i
+	return nil
+}
+
+// DeleteWorkflowRows implements integrations.Store.
+func (s *Store) DeleteWorkflowRows(_ context.Context, workflowID uuid.UUID) error {
+	defer s.lock()()
+	gone := map[uuid.UUID]bool{}
+	maps.DeleteFunc(s.d.integrations, func(id uuid.UUID, i integrations.Integration) bool {
+		gone[id] = i.WorkflowID == workflowID
+		return gone[id]
+	})
+	maps.DeleteFunc(s.d.deliveries, func(_ uuid.UUID, d integrations.Delivery) bool { return gone[d.IntegrationID] })
+	maps.DeleteFunc(s.d.received, func(_ uuid.UUID, r integrations.Received) bool { return r.WorkflowID == workflowID })
+	return nil
+}
+
+// InsertReceived implements integrations.Store.
+func (s *Store) InsertReceived(_ context.Context, r integrations.Received) error {
+	defer s.lock()()
+	s.d.received[r.ID] = r
+	return nil
+}
+
+// Received implements integrations.Store.
+func (s *Store) Received(_ context.Context, id uuid.UUID) (integrations.Received, error) {
+	defer s.lock()()
+	r, ok := s.d.received[id]
+	if !ok {
+		return integrations.Received{}, integrations.ErrNotFound
+	}
+	return r, nil
+}
+
+// DeleteReceived implements integrations.Store.
+func (s *Store) DeleteReceived(_ context.Context, id uuid.UUID) error {
+	defer s.lock()()
+	delete(s.d.received, id)
+	return nil
+}
+
+// DeleteReceivedBefore implements integrations.Store.
+func (s *Store) DeleteReceivedBefore(_ context.Context, t time.Time) (int64, error) {
+	defer s.lock()()
+	n := len(s.d.received)
+	maps.DeleteFunc(s.d.received, func(_ uuid.UUID, r integrations.Received) bool { return r.CreatedAt.Before(t) })
+	return int64(n - len(s.d.received)), nil
+}
+
+// InsertCall implements integrations.Store: pending and due at its
+// NextAttemptAt, once per id.
+func (s *Store) InsertCall(_ context.Context, d integrations.Delivery) (bool, error) {
+	defer s.lock()()
+	if _, ok := s.d.integrations[d.IntegrationID]; !ok {
+		return false, errNoIntegration
+	}
+	if _, ok := s.d.deliveries[d.ID]; ok {
+		return false, nil
+	}
+	d.Attempt = egress.Attempt{Status: egress.DeliveryPending, NextAttemptAt: d.NextAttemptAt}
+	d.CreatedAt, d.UpdatedAt = *d.NextAttemptAt, *d.NextAttemptAt
+	s.d.deliveries[d.ID] = d
+	return true, nil
+}
+
+// DeliveryByID implements integrations.Store.
+func (s *Store) DeliveryByID(_ context.Context, id uuid.UUID) (integrations.Delivery, error) {
+	defer s.lock()()
+	d, ok := s.d.deliveries[id]
+	if !ok {
+		return integrations.Delivery{}, integrations.ErrNotFound
+	}
+	return d, nil
+}

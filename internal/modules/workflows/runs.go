@@ -184,3 +184,12 @@ type Abandoned struct {
 	RunError          string
 	Step              StepRun
 }
+
+// PostedStep is a post step of a run, found by its message.
+type PostedStep struct {
+	RunID      uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int
+	ChannelID  uuid.UUID
+	Path       string
+}

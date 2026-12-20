@@ -44,6 +44,9 @@ type Checked struct {
 	// schedule's shortest (zero without one): the policy bounds both.
 	Steps    int
 	Interval Interval
+	// URLs are the URLs the steps call and send answers to, for the
+	// check of their hosts.
+	URLs []URL
 	// Examples are the example values where a target goes.
 	Examples []Example
 	Problems []Problem
@@ -55,6 +58,12 @@ type Example struct {
 	Path  string
 	Type  FieldType
 	Label string
+}
+
+// URL is a URL a definition names and the field it is in.
+type URL struct {
+	Path string
+	URL  string
 }
 
 // StepKind is a step's kind and its field.
@@ -115,6 +124,9 @@ type checker struct {
 	count int
 	depth int
 	ids   map[string]bool
+	// triggerKind is the trigger's, which some steps depend on (a call that
+	// sends the trigger's event).
+	triggerKind string
 }
 
 func (c *checker) add(path string, code Code, params Params) {
@@ -156,7 +168,8 @@ func (c *checker) trigger(v any) map[string]ValueType {
 	if k.check != nil {
 		k.check(n, c)
 	}
-	return prefixed("trigger.", k.Results)
+	c.triggerKind = k.Name
+	return results("trigger.", k)
 }
 
 // steps checks a list of steps; each sees the values of the steps before
@@ -204,7 +217,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if id == "" {
 		return nil
 	}
-	return prefixed("steps."+id+".", k.Results)
+	return results("steps."+id+".", k)
 }
 
 var stepID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
@@ -262,7 +275,7 @@ type scope struct {
 }
 
 func (s scope) lookup(ref string) (ValueType, bool) {
-	if t, ok := s.values[ref]; ok {
+	if t, ok := TypeOf(s.values, ref); ok {
 		return t, true
 	}
 	if s.outer != nil {

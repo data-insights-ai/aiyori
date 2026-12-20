@@ -5125,7 +5125,8 @@
       "wait": "Warten",
       "condition": "Wenn … sonst",
       "record": "Ins Protokoll eintragen",
-      "remind": "Jemanden erinnern"
+      "remind": "Jemanden erinnern",
+      "call": "Externes System aufrufen"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5273,7 +5274,9 @@
       "channelFull": "Dieser Kanal hat so viele Workflows wie erlaubt.",
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
-      "unknownAgent": "Ein Agent, den Sie nicht sehen"
+      "unknownAgent": "Ein Agent, den Sie nicht sehen",
+      "fieldName": "Name von Feld {{n}}",
+      "fieldValue": "Wert von Feld {{n}}"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5342,7 +5345,17 @@
       "weekdaysOrDay": "Entweder Wochentage oder ein Tag des Monats.",
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
-      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft."
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
+      "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
+      "eventTrigger": "Das Ereignis des Auslösers wird nur bei einem Nachrichten- oder Befehlsauslöser gesendet.",
+      "fieldName": "Ein Feldname aus Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen.",
+      "fields": "1 bis {{max}} Felder.",
+      "fieldsWithEvent": "Nur bei einem Inhalt aus Feldern, nicht beim Ereignis des Auslösers.",
+      "https": "https; http nur zu einem Host, den Administratoren als intern eingetragen haben.",
+      "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf.",
+      "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
+      "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
+      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5383,7 +5396,12 @@
       "wait": "Auf eine Entscheidung warten",
       "personId": "Person",
       "inMinutes": "In … Minuten",
-      "agentId": "Agent"
+      "agentId": "Agent",
+      "url": "URL",
+      "body": "Inhalt",
+      "fields": "Felder",
+      "message": "Nachricht",
+      "actionUrl": "Aktions-URL"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5401,7 +5419,10 @@
       "deadlineMinutes": "Leer: 7 Tage.",
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
-      "votes": "Leer: änderbar, bis die Umfrage endet."
+      "votes": "Leer: änderbar, bis die Umfrage endet.",
+      "url": "Hier geschrieben, nie aus einem Wert übernommen: https, oder http zu einem Host, den Administratoren als intern eingetragen haben.",
+      "fields": "Jedes Feld ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern.",
+      "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf."
     },
     "choice": {
       "thread": {
@@ -5445,6 +5466,14 @@
         "fri": "Freitag",
         "sat": "Samstag",
         "sun": "Sonntag"
+      },
+      "body": {
+        "fields": "Die Felder unten",
+        "event": "Die Nachricht oder der Befehl des Auslösers, wie ausgehende Webhooks ihn senden"
+      },
+      "message": {
+        "text": "Der Text unten",
+        "webhook": "Die Nachricht, die der Inhalt des Webhooks beschreibt"
       }
     },
     "value": {
@@ -5466,7 +5495,10 @@
       "voters": "Anzahl der Abstimmenden",
       "winner": "Option mit den meisten Stimmen",
       "tie": "Gleichstand",
-      "deleted": "gelöscht"
+      "deleted": "gelöscht",
+      "body": "Inhalt",
+      "status": "Status",
+      "answer": "Antwort"
     },
     "overview": {
       "title": "Workflows",
@@ -5515,13 +5547,27 @@
       "schedule": "Nach Zeitplan",
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
-      "command": "Wenn mit einem Befehl gestartet"
+      "command": "Wenn mit einem Befehl gestartet",
+      "webhook": "Wenn ein externes System ihn aufruft"
     },
     "triggerLine": {
       "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
+    },
+    "endpoints": {
+      "title": "Webhook und Aufrufe",
+      "webhookUrl": "Webhook-URL",
+      "noWebhookUrl": "Noch keine URL. Erstellen Sie eine, damit ein externes System diesen Workflow starten kann.",
+      "newToken": "Neue URL erstellen",
+      "newSecret": "Neues Signaturgeheimnis anzeigen",
+      "confirmed": "Seine Aufrufe senden ohne Rückfrage.",
+      "unconfirmed": "Seine Aufrufe warten: Diese Version wurde mit einem API-Schlüssel gespeichert. Bestätigen Sie sie, damit ihre Läufe aufrufen dürfen.",
+      "confirm": "Aufrufe bestätigen",
+      "onlyOwner": "Nur der Eigentümer des Workflows bestätigt seine Aufrufe.",
+      "callUrl": "Ruft auf",
+      "saveBearer": "Token für {{url}} speichern"
     }
   }
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/httpapi"
@@ -28,7 +29,7 @@ import (
 )
 
 // Name is the module's name: its schema and fragment.
-const Name = "integrations"
+const Name = integrations.ModuleName
 
 // limiterName is the api's keyed limiter of the messages each incoming
 // webhook posts, configured in internal/app (60 a minute).
@@ -111,15 +112,23 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 			core.Background("webhook-pauses", module.Round(core.Logger, "webhook pauses round", pauseEvery, hooks.PauseOrphaned))
 		}
 		return module.Provides{
-			API:      api.IntegrationsPart{IntegrationsOperations: httpapi.NewHandlers(service, hooks, commands, core.Message)},
-			Status:   httpapi.Status,
-			Detail:   httpapi.Detail,
-			Hears:    hooks.Hears(),
+			API:    api.IntegrationsPart{IntegrationsOperations: httpapi.NewHandlers(service, hooks, commands, core.Message)},
+			Status: httpapi.Status,
+			Detail: httpapi.Detail,
+			Hears:  hooks.Hears(),
+			// The workflows module hears a webhook trigger's body and a call that
+			// ended (ADR 0037, Consequences).
+			Emits: map[module.CoreEvent]string{
+				integrations.WebhookReceived: identity.ServerTopic, integrations.CallSettled: identity.ServerTopic,
+			},
 			Endpoint: httpapi.Endpoint(hooks, core.Message),
 			Personal: httpapi.Personal(service),
 			// The invocations module derives an agent's runtime from its
 			// webhook (ADR 0040, Core.Webhooks).
 			Webhooks: service,
+			// The workflows module keeps its webhook triggers' tokens and its
+			// calls here (ADR 0037, Consequences).
+			Offers: service,
 			// The menu lists them itself; provided, so a workflow's command
 			// does not take a registered command's name.
 			SlashCommands: commands.Registered(),

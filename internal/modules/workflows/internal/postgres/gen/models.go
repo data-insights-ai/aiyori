@@ -46,6 +46,13 @@ type WorkflowsChannelResume struct {
 	ResumedAt  time.Time
 }
 
+type WorkflowsConfirmation struct {
+	WorkflowID  uuid.UUID
+	Version     int32
+	ConfirmedBy uuid.UUID
+	ConfirmedAt time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32

@@ -26,6 +26,7 @@ func toDelivery(r gen.IntegrationsDelivery) integrations.Delivery {
 		MessageID: cmp.Or(maybe.Value(r.MessageID), maybe.Value(r.AnswerMessageID)), AnsweredBy: maybe.Value(r.AnsweredBy), InvocationID: maybe.Value(r.InvocationID),
 		Status: egress.DeliveryStatus(r.Status), Attempts: int(r.Attempts), StatusCode: int(r.StatusCode.Int32),
 		Error: maybe.Value(r.Error), NextAttemptAt: r.NextAttemptAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Body: r.Body, Answer: r.Answer,
 	}
 }
 
@@ -82,7 +83,7 @@ func (s *Store) PendingDeliveries(ctx context.Context, integrationID uuid.UUID) 
 func (s *Store) FinishDelivery(ctx context.Context, d integrations.Delivery, lease time.Time) error {
 	n, err := s.q(ctx).FinishDelivery(ctx, gen.FinishDeliveryParams{
 		ID: d.ID, Status: string(d.Status), Attempts: safecast.IntToInt32(min(d.Attempts, 1<<20)), StatusCode: statusCode(d.StatusCode),
-		Error: ptr(d.Error), NextAttemptAt: d.NextAttemptAt, UpdatedAt: d.UpdatedAt, Lease: &lease,
+		Error: ptr(d.Error), NextAttemptAt: d.NextAttemptAt, UpdatedAt: d.UpdatedAt, Lease: &lease, Answer: d.Answer,
 	})
 	return leased(ctx, n, err, d.ID, s.q(ctx).DeliveryExists)
 }

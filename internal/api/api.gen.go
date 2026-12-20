@@ -4881,6 +4881,7 @@ func (e WorkflowPayerSide) Valid() bool {
 
 // Defines values for WorkflowProblemCode.
 const (
+	WorkflowProblemCodeActionWithWebhook    WorkflowProblemCode = "actionWithWebhook"
 	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
@@ -4893,8 +4894,14 @@ const (
 	WorkflowProblemCodeDeadlineWithWait     WorkflowProblemCode = "deadlineWithWait"
 	WorkflowProblemCodeDefinition           WorkflowProblemCode = "definition"
 	WorkflowProblemCodeDuplicateId          WorkflowProblemCode = "duplicateId"
+	WorkflowProblemCodeEventTrigger         WorkflowProblemCode = "eventTrigger"
 	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
 	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
+	WorkflowProblemCodeFieldName            WorkflowProblemCode = "fieldName"
+	WorkflowProblemCodeFields               WorkflowProblemCode = "fields"
+	WorkflowProblemCodeFieldsWithEvent      WorkflowProblemCode = "fieldsWithEvent"
+	WorkflowProblemCodeHttps                WorkflowProblemCode = "https"
+	WorkflowProblemCodeInternalHost         WorkflowProblemCode = "internalHost"
 	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
 	WorkflowProblemCodeLabel                WorkflowProblemCode = "label"
 	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
@@ -4935,6 +4942,7 @@ const (
 	WorkflowProblemCodeTargetReference      WorkflowProblemCode = "targetReference"
 	WorkflowProblemCodeTargetValue          WorkflowProblemCode = "targetValue"
 	WorkflowProblemCodeText                 WorkflowProblemCode = "text"
+	WorkflowProblemCodeTextOrWebhook        WorkflowProblemCode = "textOrWebhook"
 	WorkflowProblemCodeTimeOfDay            WorkflowProblemCode = "timeOfDay"
 	WorkflowProblemCodeTimeZone             WorkflowProblemCode = "timeZone"
 	WorkflowProblemCodeTimesOrInterval      WorkflowProblemCode = "timesOrInterval"
@@ -4944,6 +4952,8 @@ const (
 	WorkflowProblemCodeTriggerKind          WorkflowProblemCode = "triggerKind"
 	WorkflowProblemCodeUnknownField         WorkflowProblemCode = "unknownField"
 	WorkflowProblemCodeUnknownReference     WorkflowProblemCode = "unknownReference"
+	WorkflowProblemCodeUrl                  WorkflowProblemCode = "url"
+	WorkflowProblemCodeWebhookTrigger       WorkflowProblemCode = "webhookTrigger"
 	WorkflowProblemCodeWeekdaysOrDay        WorkflowProblemCode = "weekdaysOrDay"
 	WorkflowProblemCodeWorkspacePlace       WorkflowProblemCode = "workspacePlace"
 	WorkflowProblemCodeZoneWithTimes        WorkflowProblemCode = "zoneWithTimes"
@@ -4953,6 +4963,8 @@ const (
 // Valid indicates whether the value is a known member of the WorkflowProblemCode enum.
 func (e WorkflowProblemCode) Valid() bool {
 	switch e {
+	case WorkflowProblemCodeActionWithWebhook:
+		return true
 	case WorkflowProblemCodeAgent:
 		return true
 	case WorkflowProblemCodeAutonomy:
@@ -4977,9 +4989,21 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeDuplicateId:
 		return true
+	case WorkflowProblemCodeEventTrigger:
+		return true
 	case WorkflowProblemCodeExample:
 		return true
 	case WorkflowProblemCodeExampleValue:
+		return true
+	case WorkflowProblemCodeFieldName:
+		return true
+	case WorkflowProblemCodeFields:
+		return true
+	case WorkflowProblemCodeFieldsWithEvent:
+		return true
+	case WorkflowProblemCodeHttps:
+		return true
+	case WorkflowProblemCodeInternalHost:
 		return true
 	case WorkflowProblemCodeIntervalAlone:
 		return true
@@ -5061,6 +5085,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeText:
 		return true
+	case WorkflowProblemCodeTextOrWebhook:
+		return true
 	case WorkflowProblemCodeTimeOfDay:
 		return true
 	case WorkflowProblemCodeTimeZone:
@@ -5078,6 +5104,10 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeUnknownField:
 		return true
 	case WorkflowProblemCodeUnknownReference:
+		return true
+	case WorkflowProblemCodeUrl:
+		return true
+	case WorkflowProblemCodeWebhookTrigger:
 		return true
 	case WorkflowProblemCodeWeekdaysOrDay:
 		return true
@@ -14161,6 +14191,21 @@ type WorkflowAllowance struct {
 	StepKinds *[]string `json:"stepKinds,omitempty"`
 }
 
+// WorkflowBearerToken defines model for WorkflowBearerToken.
+type WorkflowBearerToken struct {
+	// BearerToken The token, with or without "Bearer "; empty removes it.
+	BearerToken string `json:"bearerToken"`
+
+	// Url A URL a call step or an action URL of the workflow names.
+	Url string `json:"url"`
+}
+
+// WorkflowCallUrl defines model for WorkflowCallUrl.
+type WorkflowCallUrl struct {
+	BearerTokenSet bool   `json:"bearerTokenSet"`
+	Url            string `json:"url"`
+}
+
 // WorkflowChange defines model for WorkflowChange.
 type WorkflowChange struct {
 	// Autonomy The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does.
@@ -14197,6 +14242,18 @@ type WorkflowDefinition struct {
 
 	// Trigger A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an agent takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}.
 	Trigger WorkflowNode `json:"trigger"`
+}
+
+// WorkflowEndpoints defines model for WorkflowEndpoints.
+type WorkflowEndpoints struct {
+	// Calls The URLs its steps send to, as its current version names them.
+	Calls []WorkflowCallUrl `json:"calls"`
+
+	// CallsConfirmed Its current version's calls send without asking (confirmWorkflow).
+	CallsConfirmed bool `json:"callsConfirmed"`
+
+	// WebhookUrl Where its webhook trigger takes posts, without the token; absent until a token was issued.
+	WebhookUrl *string `json:"webhookUrl,omitempty"`
 }
 
 // WorkflowExample defines model for WorkflowExample.
@@ -14466,6 +14523,11 @@ type WorkflowRunStepState string
 // WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 type WorkflowScope string
 
+// WorkflowSigningSecret defines model for WorkflowSigningSecret.
+type WorkflowSigningSecret struct {
+	SigningSecret string `json:"signingSecret"`
+}
+
 // WorkflowValidation defines model for WorkflowValidation.
 type WorkflowValidation struct {
 	// Allowed What the workspace's policy allows whoever writes a workflow, as it applies now, with the limits as they apply in the workflow's channel (getWorkflowPolicy is the admins', getChannelWorkflowLimits the channel's).
@@ -14499,6 +14561,21 @@ type WorkflowVersionList struct {
 
 	// NextCursor The next page; absent after the last. A page before it may hold fewer items than limit, or none.
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// WorkflowWebhookReceived A body a workflow's webhook trigger took.
+type WorkflowWebhookReceived struct {
+	// Id The body's id; each run it starts names it in its trigger key.
+	Id openapi_types.UUID `json:"id"`
+}
+
+// WorkflowWebhookToken defines model for WorkflowWebhookToken.
+type WorkflowWebhookToken struct {
+	// Token The token, for the header X-Aiyori-Token.
+	Token string `json:"token"`
+
+	// Url The URL with the token in its query, for a tool that can only call a URL.
+	Url string `json:"url"`
 }
 
 // Workspace defines model for Workspace.
@@ -16556,6 +16633,9 @@ type CreateWorkflowJSONRequestBody = WorkflowRequest
 // UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONRequestBody = WorkflowChange
 
+// SetWorkflowBearerTokenJSONRequestBody defines body for SetWorkflowBearerToken for application/json ContentType.
+type SetWorkflowBearerTokenJSONRequestBody = WorkflowBearerToken
+
 // ResumeWorkflowJSONRequestBody defines body for ResumeWorkflow for application/json ContentType.
 type ResumeWorkflowJSONRequestBody = WorkflowResume
 
@@ -18370,6 +18450,15 @@ type ServerInterface interface {
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.
 	// (PATCH /workflows/{workflowId})
 	UpdateWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
+	// SetWorkflowBearerToken Set the bearer token a workflow sends to one of its URLs.
+	// (PUT /workflows/{workflowId}/bearer-token)
+	SetWorkflowBearerToken(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
+	// ConfirmWorkflow Let a workflow's calls send without asking.
+	// (POST /workflows/{workflowId}/confirm)
+	ConfirmWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
+	// GetWorkflowEndpoints What a workflow holds for its webhook trigger and its calls.
+	// (GET /workflows/{workflowId}/endpoints)
+	GetWorkflowEndpoints(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// ResumeWorkflow Resume a workspace workflow in one channel it paused in alone.
 	// (POST /workflows/{workflowId}/resume)
 	ResumeWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
@@ -18379,9 +18468,15 @@ type ServerInterface interface {
 	// StartWorkflowRun Start a run of an enabled workflow whose trigger is a command.
 	// (POST /workflows/{workflowId}/runs)
 	StartWorkflowRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params StartWorkflowRunParams)
+	// RotateWorkflowSigningSecret Give a workflow a new signing secret, shown once.
+	// (POST /workflows/{workflowId}/signing-secret)
+	RotateWorkflowSigningSecret(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// ListWorkflowVersions List a workflow's versions, the newest first.
 	// (GET /workflows/{workflowId}/versions)
 	ListWorkflowVersions(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListWorkflowVersionsParams)
+	// RotateWorkflowWebhookToken Give a workflow's webhook trigger a new token, shown once.
+	// (POST /workflows/{workflowId}/webhook-token)
+	RotateWorkflowWebhookToken(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// GetWorkspace Get the workspace's name, logo, default language and time zone.
 	// (GET /workspace)
 	GetWorkspace(w http.ResponseWriter, r *http.Request)
@@ -32549,6 +32644,84 @@ func (siw *ServerInterfaceWrapper) UpdateWorkflow(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// SetWorkflowBearerToken operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkflowBearerToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWorkflowBearerToken(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmWorkflow(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkflowEndpoints operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowEndpoints(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowEndpoints(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ResumeWorkflow operation middleware
 func (siw *ServerInterfaceWrapper) ResumeWorkflow(w http.ResponseWriter, r *http.Request) {
 
@@ -32693,6 +32866,32 @@ func (siw *ServerInterfaceWrapper) StartWorkflowRun(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// RotateWorkflowSigningSecret operation middleware
+func (siw *ServerInterfaceWrapper) RotateWorkflowSigningSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateWorkflowSigningSecret(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWorkflowVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkflowVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -32739,6 +32938,32 @@ func (siw *ServerInterfaceWrapper) ListWorkflowVersions(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWorkflowVersions(w, r, workflowId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateWorkflowWebhookToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateWorkflowWebhookToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateWorkflowWebhookToken(w, r, workflowId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33705,6 +33930,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows/{workflowId}", wrapper.GetWorkflow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workflows/{workflowId}", wrapper.UpdateWorkflow)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows/{workflowId}/resume", wrapper.ResumeWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows/{workflowId}/endpoints", wrapper.GetWorkflowEndpoints)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows/{workflowId}/webhook-token", wrapper.RotateWorkflowWebhookToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows/{workflowId}/signing-secret", wrapper.RotateWorkflowSigningSecret)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workflows/{workflowId}/bearer-token", wrapper.SetWorkflowBearerToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows/{workflowId}/confirm", wrapper.ConfirmWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows/{workflowId}/versions", wrapper.ListWorkflowVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows/{workflowId}/runs", wrapper.ListWorkflowRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows/{workflowId}/runs", wrapper.StartWorkflowRun)
@@ -66681,6 +66911,199 @@ func (response UpdateWorkflowdefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type SetWorkflowBearerTokenRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+	Body       *SetWorkflowBearerTokenJSONRequestBody
+}
+
+type SetWorkflowBearerTokenResponseObject interface {
+	VisitSetWorkflowBearerTokenResponse(w http.ResponseWriter) error
+}
+
+type SetWorkflowBearerToken200JSONResponse WorkflowEndpoints
+
+func (response SetWorkflowBearerToken200JSONResponse) VisitSetWorkflowBearerTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWorkflowBearerToken429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetWorkflowBearerToken429ApplicationProblemPlusJSONResponse) VisitSetWorkflowBearerTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWorkflowBearerTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetWorkflowBearerTokendefaultApplicationProblemPlusJSONResponse) VisitSetWorkflowBearerTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmWorkflowRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type ConfirmWorkflowResponseObject interface {
+	VisitConfirmWorkflowResponse(w http.ResponseWriter) error
+}
+
+type ConfirmWorkflow200JSONResponse Workflow
+
+func (response ConfirmWorkflow200JSONResponse) VisitConfirmWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmWorkflow429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmWorkflow429ApplicationProblemPlusJSONResponse) VisitConfirmWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfirmWorkflowdefaultApplicationProblemPlusJSONResponse) VisitConfirmWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowEndpointsRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type GetWorkflowEndpointsResponseObject interface {
+	VisitGetWorkflowEndpointsResponse(w http.ResponseWriter) error
+}
+
+type GetWorkflowEndpoints200JSONResponse WorkflowEndpoints
+
+func (response GetWorkflowEndpoints200JSONResponse) VisitGetWorkflowEndpointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowEndpoints429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowEndpoints429ApplicationProblemPlusJSONResponse) VisitGetWorkflowEndpointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowEndpointsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetWorkflowEndpointsdefaultApplicationProblemPlusJSONResponse) VisitGetWorkflowEndpointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResumeWorkflowRequestObject struct {
 	WorkflowId WorkflowId `json:"workflowId"`
 	Body       *ResumeWorkflowJSONRequestBody
@@ -66941,6 +67364,70 @@ func (response StartWorkflowRundefaultApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type RotateWorkflowSigningSecretRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type RotateWorkflowSigningSecretResponseObject interface {
+	VisitRotateWorkflowSigningSecretResponse(w http.ResponseWriter) error
+}
+
+type RotateWorkflowSigningSecret200JSONResponse WorkflowSigningSecret
+
+func (response RotateWorkflowSigningSecret200JSONResponse) VisitRotateWorkflowSigningSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWorkflowSigningSecret429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RotateWorkflowSigningSecret429ApplicationProblemPlusJSONResponse) VisitRotateWorkflowSigningSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWorkflowSigningSecretdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RotateWorkflowSigningSecretdefaultApplicationProblemPlusJSONResponse) VisitRotateWorkflowSigningSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWorkflowVersionsRequestObject struct {
 	WorkflowId WorkflowId `json:"workflowId"`
 	Params     ListWorkflowVersionsParams
@@ -66995,6 +67482,70 @@ type ListWorkflowVersionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListWorkflowVersionsdefaultApplicationProblemPlusJSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWorkflowWebhookTokenRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type RotateWorkflowWebhookTokenResponseObject interface {
+	VisitRotateWorkflowWebhookTokenResponse(w http.ResponseWriter) error
+}
+
+type RotateWorkflowWebhookToken200JSONResponse WorkflowWebhookToken
+
+func (response RotateWorkflowWebhookToken200JSONResponse) VisitRotateWorkflowWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWorkflowWebhookToken429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RotateWorkflowWebhookToken429ApplicationProblemPlusJSONResponse) VisitRotateWorkflowWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWorkflowWebhookTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RotateWorkflowWebhookTokendefaultApplicationProblemPlusJSONResponse) VisitRotateWorkflowWebhookTokenResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -69414,6 +69965,15 @@ type StrictServerInterface interface {
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.
 	// (PATCH /workflows/{workflowId})
 	UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error)
+	// SetWorkflowBearerToken Set the bearer token a workflow sends to one of its URLs.
+	// (PUT /workflows/{workflowId}/bearer-token)
+	SetWorkflowBearerToken(ctx context.Context, request SetWorkflowBearerTokenRequestObject) (SetWorkflowBearerTokenResponseObject, error)
+	// ConfirmWorkflow Let a workflow's calls send without asking.
+	// (POST /workflows/{workflowId}/confirm)
+	ConfirmWorkflow(ctx context.Context, request ConfirmWorkflowRequestObject) (ConfirmWorkflowResponseObject, error)
+	// GetWorkflowEndpoints What a workflow holds for its webhook trigger and its calls.
+	// (GET /workflows/{workflowId}/endpoints)
+	GetWorkflowEndpoints(ctx context.Context, request GetWorkflowEndpointsRequestObject) (GetWorkflowEndpointsResponseObject, error)
 	// ResumeWorkflow Resume a workspace workflow in one channel it paused in alone.
 	// (POST /workflows/{workflowId}/resume)
 	ResumeWorkflow(ctx context.Context, request ResumeWorkflowRequestObject) (ResumeWorkflowResponseObject, error)
@@ -69423,9 +69983,15 @@ type StrictServerInterface interface {
 	// StartWorkflowRun Start a run of an enabled workflow whose trigger is a command.
 	// (POST /workflows/{workflowId}/runs)
 	StartWorkflowRun(ctx context.Context, request StartWorkflowRunRequestObject) (StartWorkflowRunResponseObject, error)
+	// RotateWorkflowSigningSecret Give a workflow a new signing secret, shown once.
+	// (POST /workflows/{workflowId}/signing-secret)
+	RotateWorkflowSigningSecret(ctx context.Context, request RotateWorkflowSigningSecretRequestObject) (RotateWorkflowSigningSecretResponseObject, error)
 	// ListWorkflowVersions List a workflow's versions, the newest first.
 	// (GET /workflows/{workflowId}/versions)
 	ListWorkflowVersions(ctx context.Context, request ListWorkflowVersionsRequestObject) (ListWorkflowVersionsResponseObject, error)
+	// RotateWorkflowWebhookToken Give a workflow's webhook trigger a new token, shown once.
+	// (POST /workflows/{workflowId}/webhook-token)
+	RotateWorkflowWebhookToken(ctx context.Context, request RotateWorkflowWebhookTokenRequestObject) (RotateWorkflowWebhookTokenResponseObject, error)
 	// GetWorkspace Get the workspace's name, logo, default language and time zone.
 	// (GET /workspace)
 	GetWorkspace(ctx context.Context, request GetWorkspaceRequestObject) (GetWorkspaceResponseObject, error)
@@ -83110,6 +83676,91 @@ func (sh *strictHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// SetWorkflowBearerToken operation middleware
+func (sh *strictHandler) SetWorkflowBearerToken(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request SetWorkflowBearerTokenRequestObject
+
+	request.WorkflowId = workflowId
+
+	var body SetWorkflowBearerTokenJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetWorkflowBearerToken(ctx, request.(SetWorkflowBearerTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWorkflowBearerToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWorkflowBearerTokenResponseObject); ok {
+		if err := validResponse.VisitSetWorkflowBearerTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmWorkflow operation middleware
+func (sh *strictHandler) ConfirmWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request ConfirmWorkflowRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmWorkflow(ctx, request.(ConfirmWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmWorkflowResponseObject); ok {
+		if err := validResponse.VisitConfirmWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkflowEndpoints operation middleware
+func (sh *strictHandler) GetWorkflowEndpoints(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request GetWorkflowEndpointsRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkflowEndpoints(ctx, request.(GetWorkflowEndpointsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkflowEndpoints")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkflowEndpointsResponseObject); ok {
+		if err := validResponse.VisitGetWorkflowEndpointsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ResumeWorkflow operation middleware
 func (sh *strictHandler) ResumeWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
 	var request ResumeWorkflowRequestObject
@@ -83204,6 +83855,32 @@ func (sh *strictHandler) StartWorkflowRun(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// RotateWorkflowSigningSecret operation middleware
+func (sh *strictHandler) RotateWorkflowSigningSecret(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request RotateWorkflowSigningSecretRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RotateWorkflowSigningSecret(ctx, request.(RotateWorkflowSigningSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateWorkflowSigningSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateWorkflowSigningSecretResponseObject); ok {
+		if err := validResponse.VisitRotateWorkflowSigningSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListWorkflowVersions operation middleware
 func (sh *strictHandler) ListWorkflowVersions(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListWorkflowVersionsParams) {
 	var request ListWorkflowVersionsRequestObject
@@ -83224,6 +83901,32 @@ func (sh *strictHandler) ListWorkflowVersions(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListWorkflowVersionsResponseObject); ok {
 		if err := validResponse.VisitListWorkflowVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateWorkflowWebhookToken operation middleware
+func (sh *strictHandler) RotateWorkflowWebhookToken(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request RotateWorkflowWebhookTokenRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RotateWorkflowWebhookToken(ctx, request.(RotateWorkflowWebhookTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateWorkflowWebhookToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateWorkflowWebhookTokenResponseObject); ok {
+		if err := validResponse.VisitRotateWorkflowWebhookTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

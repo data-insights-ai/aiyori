@@ -44,6 +44,7 @@ deleted.
 | `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
+| `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -56,7 +57,7 @@ Messages of a workflow, an assistant or an integration start no
 
 | Step | Does | Gives later steps |
 |---|---|---|
-| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel | the message |
+| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#add-a-webhook-to-a-channel) would post it; the answers to its buttons and form go to its **Action URL** | the message |
 | **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
@@ -64,6 +65,7 @@ Messages of a workflow, an assistant or an integration start no
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 
 **Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
 channel unless you choose **Another channel** you may post in. The
@@ -80,6 +82,34 @@ Polls themselves: [Start a poll](write.md#start-a-poll).
 Steps nest up to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
+
+## Hear and call outside systems
+
+A workflow with the trigger **When an outside system posts to it** has
+its own webhook URL. Open the workflow, then under **Webhook and calls**
+choose **Create a new URL** and copy it: it is shown once, and a new one
+replaces it. The system posts a JSON object (at most 256 KiB) to it; each
+field is a value of the run as text, `{{trigger.body.<field>}}`, and the
+whole body is `{{trigger.body}}`. A value from the body never chooses a
+channel, a person, an agent or a URL.
+
+::: v-pre
+A **Call an outside system** step sends to the **URL** written in the
+step, never one a value names: https, or http to a host admins listed as
+internal, which only a workspace workflow or one an admin owns may call.
+Its **Fields** are texts that may hold values, such as
+`{{trigger.body.ticket}}`; its answer gives `{{steps.<id>.status}}` and
+each JSON field as `{{steps.<id>.answer.<field>}}`. Each request is
+signed as outgoing webhooks are (`X-Aiyori-Signature`) with the
+workflow's signing secret: **Show a new signing secret** shows a new
+one once. A receiver that wants a bearer token gets one per URL, sent
+only to that URL.
+:::
+
+A call sends data out of Aiyori, so saving or turning on a workflow in
+the browser confirms its calls. A version saved with an API key waits at
+its first call until its owner (for a workspace workflow an admin)
+chooses **Confirm calls** in the browser.
 
 ## Use values between steps
 

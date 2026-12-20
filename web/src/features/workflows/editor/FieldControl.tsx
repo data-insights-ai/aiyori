@@ -16,6 +16,7 @@ import type { Field } from './catalog';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
 import { ComparisonsField, LabelsField, ListField } from './ListFields';
+import { PairsField } from './PairsField';
 import { AgentField, PeopleField, PlaceField } from './TargetField';
 import { ReferenceText } from './TextValue';
 
@@ -238,6 +239,8 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   person: PeopleField,
   people: PeopleField,
   agent: AgentField,
+  url: PlainText,
+  fields: PairsField,
   // A step's lists are its branches, which the step's card shows.
   steps: () => null,
   unknown: UnknownControl,

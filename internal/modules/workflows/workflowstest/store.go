@@ -49,6 +49,8 @@ type Store struct {
 	// resumedAt is when a workspace workflow was last resumed in one
 	// channel, by workflow and channel.
 	resumedAt map[[2]uuid.UUID]time.Time
+	// confirmations are who confirmed which version's calls.
+	confirmations []confirmation
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -202,6 +204,7 @@ func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) erro
 	}
 	s.workflows = slices.Delete(s.workflows, i, i+1)
 	delete(s.versions, id)
+	s.unconfirm(func(c confirmation) bool { return c.workflowID == id })
 	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id })
 	s.events = append(s.events, ev)
 	return nil
@@ -265,6 +268,7 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.unnameLimits(userID)
+	s.unconfirm(func(c confirmation) bool { return c.by == userID })
 	for i, r := range s.runs {
 		if !names(r, userID) {
 			continue

@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflowstest
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+)
+
+// Integrations is an in-memory fake of what the integrations module
+// keeps for workflows: tokens, secrets, bearer tokens, received bodies
+// and calls, which a test settles (Settle). Internal hosts are those
+// named "*.internal".
+type Integrations struct {
+	mu       sync.Mutex
+	tokens   map[uuid.UUID]string
+	bearers  map[uuid.UUID]map[string]bool
+	received map[uuid.UUID]integrations.Received
+	calls    map[uuid.UUID]SentCall
+	outcomes map[uuid.UUID]integrations.CallOutcome
+	removed  []uuid.UUID
+}
+
+// SentCall is a call as the fake queued it.
+type SentCall struct {
+	integrations.Call
+	Body []byte
+}
+
+func (f *Integrations) lock() func() {
+	f.mu.Lock()
+	if f.tokens == nil {
+		f.tokens, f.bearers = map[uuid.UUID]string{}, map[uuid.UUID]map[string]bool{}
+		f.received, f.calls = map[uuid.UUID]integrations.Received{}, map[uuid.UUID]SentCall{}
+		f.outcomes = map[uuid.UUID]integrations.CallOutcome{}
+	}
+	return f.mu.Unlock
+}
+
+// CheckTarget refuses a host named *.internal unless privileged, and
+// http elsewhere.
+func (f *Integrations) CheckTarget(_ context.Context, field, raw string, privileged bool) error {
+	listed := strings.Contains(raw, ".internal")
+	switch {
+	case listed && !privileged:
+		return &integrations.TargetRefused{Field: field, Rule: "listed", Listed: true}
+	case !listed && !strings.HasPrefix(raw, "https://"):
+		return &integrations.TargetRefused{Field: field, Rule: "https"}
+	}
+	return nil
+}
+
+// IssueWorkflowToken implements workflows.Integrations.
+func (f *Integrations) IssueWorkflowToken(_ context.Context, workflowID uuid.UUID) (integrations.WorkflowHook, error) {
+	defer f.lock()()
+	token := uuid.NewV4().String()
+	f.tokens[workflowID] = token
+	return integrations.WorkflowHook{URL: "https://aiyori.test/api/v1/hooks/workflows/" + workflowID.String() + "?token=" + token, Token: token}, nil
+}
+
+// RotateWorkflowSecret implements workflows.Integrations.
+func (f *Integrations) RotateWorkflowSecret(context.Context, uuid.UUID) (string, error) {
+	return "whsec_" + uuid.NewV4().String(), nil
+}
+
+// SetWorkflowBearer implements workflows.Integrations.
+func (f *Integrations) SetWorkflowBearer(_ context.Context, workflowID uuid.UUID, url, token string) (integrations.BearerOutcome, error) {
+	defer f.lock()()
+	if f.bearers[workflowID] == nil {
+		f.bearers[workflowID] = map[string]bool{}
+	}
+	if token == "" {
+		delete(f.bearers[workflowID], url)
+		return integrations.BearerRemoved, nil
+	}
+	f.bearers[workflowID][url] = true
+	return integrations.BearerSet, nil
+}
+
+// WorkflowEndpointsOf implements workflows.Integrations.
+func (f *Integrations) WorkflowEndpointsOf(_ context.Context, workflowID uuid.UUID) (integrations.WorkflowEndpoints, error) {
+	defer f.lock()()
+	out := integrations.WorkflowEndpoints{BearerSet: map[string]bool{}}
+	if f.tokens[workflowID] != "" {
+		out.HookURL = "https://aiyori.test/api/v1/hooks/workflows/" + workflowID.String()
+	}
+	for url := range f.bearers[workflowID] {
+		out.BearerSet[url] = true
+	}
+	return out, nil
+}
+
+// RemoveWorkflow implements workflows.Integrations.
+func (f *Integrations) RemoveWorkflow(_ context.Context, workflowID uuid.UUID) error {
+	defer f.lock()()
+	delete(f.tokens, workflowID)
+	f.removed = append(f.removed, workflowID)
+	return nil
+}
+
+// Receive keeps a body for the workflow, as a POST to its webhook does,
+// and returns its id for WebhookReceived.
+func (f *Integrations) Receive(workflowID uuid.UUID, body string) uuid.UUID {
+	defer f.lock()()
+	id := uuid.NewV7()
+	f.received[id] = integrations.Received{ID: id, WorkflowID: workflowID, Body: []byte(body)}
+	return id
+}
+
+// ReceivedBody implements runs.Calls.
+func (f *Integrations) ReceivedBody(_ context.Context, id uuid.UUID) (integrations.Received, error) {
+	defer f.lock()()
+	r, ok := f.received[id]
+	if !ok {
+		return integrations.Received{}, integrations.ErrNotFound
+	}
+	return r, nil
+}
+
+// ForgetReceived implements runs.Calls.
+func (f *Integrations) ForgetReceived(_ context.Context, id uuid.UUID) error {
+	defer f.lock()()
+	delete(f.received, id)
+	return nil
+}
+
+// Call implements runs.Calls: queued once per id, its body built at once.
+func (f *Integrations) Call(ctx context.Context, c integrations.Call) error {
+	if err := f.CheckTarget(ctx, "url", c.URL, c.Privileged); err != nil {
+		return err
+	}
+	body, err := c.Body(c.WorkflowID)
+	if err != nil {
+		return err
+	}
+	defer f.lock()()
+	if _, ok := f.calls[c.ID]; !ok {
+		f.calls[c.ID] = SentCall{Call: c, Body: body}
+	}
+	return nil
+}
+
+// Calls are the calls queued so far.
+func (f *Integrations) Calls() []SentCall {
+	defer f.lock()()
+	out := make([]SentCall, 0, len(f.calls))
+	for _, c := range f.calls {
+		out = append(out, c)
+	}
+	return out
+}
+
+// Settle ends the call id with out, as the delivery worker does.
+func (f *Integrations) Settle(id uuid.UUID, out integrations.CallOutcome) {
+	defer f.lock()()
+	out.Settled = true
+	f.outcomes[id] = out
+}
+
+// CallOutcomeOf implements runs.Calls.
+func (f *Integrations) CallOutcomeOf(_ context.Context, id uuid.UUID) (integrations.CallOutcome, error) {
+	defer f.lock()()
+	if _, ok := f.calls[id]; !ok {
+		return integrations.CallOutcome{}, integrations.ErrNotFound
+	}
+	return f.outcomes[id], nil
+}
+
+// Removed are the workflows whose rows were removed.
+func (f *Integrations) Removed() []uuid.UUID {
+	defer f.lock()()
+	return append([]uuid.UUID(nil), f.removed...)
+}

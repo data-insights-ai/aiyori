@@ -10,8 +10,11 @@ package wire
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
@@ -25,6 +28,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -61,7 +65,8 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
-		Needs: []string{memory.ModuleName, reminders.ModuleName},
+		// Its webhook triggers and calls go through integrations.
+		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -81,13 +86,18 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if err != nil {
 		return module.Provides{}, err
 	}
+	calls, err := module.Need[*integrations.Service](core, integrations.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
+	}
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core), Integrations: calls,
 	})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
+		Calls: calls,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
@@ -128,9 +138,10 @@ func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.He
 		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
 		}),
-		// An answer to an ask's buttons wakes the run that waits for it.
+		// An answer to an ask's buttons wakes the run that waits for it; one
+		// to a webhook message's goes to its post step's action URL.
 		module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.Answered(ctx, e.MessageID)
+			return errors.Join(r.Answered(ctx, e.MessageID), r.AnsweredAction(ctx, e.MessageID, e.UserID))
 		}),
 		// A deleted poll ends the poll step that waits on it.
 		module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -148,6 +159,14 @@ func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.He
 		// waits on it, by the proposal's message.
 		module.CoreEvent(memory.EntryDecided): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.Decided(ctx, e.MessageID)
+		}),
+		// A webhook trigger's body starts runs; a call that ended wakes its
+		// step.
+		module.CoreEvent(integrations.WebhookReceived): onIntegrations(func(ctx context.Context, e integrationIDs) error {
+			return r.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
+		}),
+		module.CoreEvent(integrations.CallSettled): onIntegrations(func(ctx context.Context, e integrationIDs) error {
+			return r.Delivered(ctx, e.DeliveryID)
 		}),
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
@@ -261,4 +280,22 @@ func loadCeilings(env *module.Env) workflows.Limits {
 		env.Fail(err)
 	}
 	return c
+}
+
+// integrationIDs are the ids of integrations' events for workflows.
+type integrationIDs struct {
+	WorkflowID uuid.UUID `json:"workflowId"`
+	ReceivedID uuid.UUID `json:"receivedId"`
+	DeliveryID uuid.UUID `json:"deliveryId"`
+}
+
+// onIntegrations hears an integrations event by its ids.
+func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) module.Hear {
+	return func(ctx context.Context, payload []byte) error {
+		var ids integrationIDs
+		if err := json.Unmarshal(payload, &ids); err != nil {
+			return fmt.Errorf("integrations event: %w", err)
+		}
+		return hear(ctx, ids)
+	}
 }

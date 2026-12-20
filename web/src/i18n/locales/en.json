@@ -5125,7 +5125,8 @@
       "wait": "Wait",
       "condition": "If … otherwise",
       "record": "Add to the record",
-      "remind": "Remind someone"
+      "remind": "Remind someone",
+      "call": "Call an outside system"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5273,7 +5274,9 @@
       "channelFull": "This channel holds as many workflows as allowed.",
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
       "forbidden": "Only the workspace's admins create and change workflows.",
-      "unknownAgent": "An agent you cannot see"
+      "unknownAgent": "An agent you cannot see",
+      "fieldName": "Name of field {{n}}",
+      "fieldValue": "Value of field {{n}}"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5342,7 +5345,17 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
-      "agent": "Choose an enabled agent that runs in Aiyori."
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "actionWithWebhook": "Only with the webhook’s message, whose buttons and form it answers.",
+      "eventTrigger": "The trigger’s event is sent only for a message or command trigger.",
+      "fieldName": "A field name of letters, digits, _ and -, at most 64 characters.",
+      "fields": "1 to {{max}} fields.",
+      "fieldsWithEvent": "Only with a body of fields, not with the trigger’s event.",
+      "https": "https; http only to a host admins listed as internal.",
+      "internalHost": "Admins listed this host as internal: only a workflow an admin owns, or a workspace workflow, calls it.",
+      "textOrWebhook": "Either a text or the webhook’s message.",
+      "url": "An http or https URL of at most {{max}} characters, with a host, without a user and without {{open}}.",
+      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger."
     },
     "field": {
       "id": "Step id",
@@ -5383,7 +5396,12 @@
       "wait": "Wait for a decision",
       "personId": "Person",
       "inMinutes": "In … minutes",
-      "agentId": "Agent"
+      "agentId": "Agent",
+      "url": "URL",
+      "body": "Body",
+      "fields": "Fields",
+      "message": "Message",
+      "actionUrl": "Action URL"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5401,7 +5419,10 @@
       "deadlineMinutes": "7 days when empty.",
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
-      "votes": "Changeable until the poll closes when empty."
+      "votes": "Changeable until the poll closes when empty.",
+      "url": "Written here, never taken from a value: https, or http to a host admins listed as internal.",
+      "fields": "Each field a text; values of the trigger and earlier steps go between double braces.",
+      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call."
     },
     "choice": {
       "thread": {
@@ -5445,6 +5466,14 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      },
+      "body": {
+        "fields": "The fields below",
+        "event": "The trigger’s message or command, as outgoing webhooks send it"
+      },
+      "message": {
+        "text": "The text below",
+        "webhook": "The message the webhook’s body describes"
       }
     },
     "value": {
@@ -5466,7 +5495,10 @@
       "voters": "number of voters",
       "winner": "winning option",
       "tie": "tie",
-      "deleted": "deleted"
+      "deleted": "deleted",
+      "body": "body",
+      "status": "status",
+      "answer": "answer"
     },
     "overview": {
       "title": "Workflows",
@@ -5515,13 +5547,27 @@
       "schedule": "On a schedule",
       "message": "When a message is posted",
       "member": "When someone joins",
-      "command": "When started with a command"
+      "command": "When started with a command",
+      "webhook": "When an outside system posts to it"
     },
     "triggerLine": {
       "schedule": "At times of day, on a day of the month, or every few minutes.",
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel."
+    },
+    "endpoints": {
+      "title": "Webhook and calls",
+      "webhookUrl": "Webhook URL",
+      "noWebhookUrl": "No URL yet. Create one to let an outside system start this workflow.",
+      "newToken": "Create a new URL",
+      "newSecret": "Show a new signing secret",
+      "confirmed": "Its calls send without asking.",
+      "unconfirmed": "Its calls wait: this version was saved with an API key. Confirm it to let its runs call out.",
+      "confirm": "Confirm calls",
+      "onlyOwner": "Only the workflow’s owner confirms its calls.",
+      "callUrl": "Calls",
+      "saveBearer": "Save the token for {{url}}"
     }
   }
 }

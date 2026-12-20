@@ -5125,7 +5125,8 @@
       "wait": "Esperar",
       "condition": "Si … si no",
       "record": "Añadir al registro",
-      "remind": "Recordar a alguien"
+      "remind": "Recordar a alguien",
+      "call": "Llamar a un sistema externo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5273,7 +5274,9 @@
       "channelFull": "Este canal tiene tantos flujos de trabajo como se permiten.",
       "takesOver": "Al guardar los pasos cambiados, usted pasa a ser el propietario de este flujo de trabajo: se ejecuta entonces con sus permisos.",
       "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo.",
-      "unknownAgent": "Un agente que usted no ve"
+      "unknownAgent": "Un agente que usted no ve",
+      "fieldName": "Nombre del campo {{n}}",
+      "fieldValue": "Valor del campo {{n}}"
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5342,7 +5345,17 @@
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
-      "agent": "Elija un agente habilitado que se ejecute en Aiyori."
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "actionWithWebhook": "Solo con el mensaje del webhook, cuyos botones y formulario responde.",
+      "eventTrigger": "El evento del desencadenante solo se envía con un desencadenante de mensaje o de comando.",
+      "fieldName": "Un nombre de campo de letras, cifras, _ y -, de 64 caracteres como máximo.",
+      "fields": "De 1 a {{max}} campos.",
+      "fieldsWithEvent": "Solo con un contenido de campos, no con el evento del desencadenante.",
+      "https": "https; http solo a un host que los administradores registraron como interno.",
+      "internalHost": "Los administradores registraron este host como interno: solo lo llama un flujo de trabajo de un administrador o uno del espacio de trabajo.",
+      "textOrWebhook": "Un texto o el mensaje del webhook.",
+      "url": "Una URL http o https de {{max}} caracteres como máximo, con host, sin usuario y sin {{open}}.",
+      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook."
     },
     "field": {
       "id": "Id del paso",
@@ -5383,7 +5396,12 @@
       "wait": "Esperar una decisión",
       "personId": "Persona",
       "inMinutes": "En … minutos",
-      "agentId": "Agente"
+      "agentId": "Agente",
+      "url": "URL",
+      "body": "Contenido",
+      "fields": "Campos",
+      "message": "Mensaje",
+      "actionUrl": "URL de acción"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5401,7 +5419,10 @@
       "deadlineMinutes": "Vacío: 7 días.",
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
-      "votes": "Vacío: modificable hasta que se cierre la encuesta."
+      "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "url": "Escrita aquí, nunca tomada de un valor: https, o http a un host que los administradores registraron como interno.",
+      "fields": "Cada campo es un texto; los valores del desencadenante y de pasos anteriores van entre llaves dobles.",
+      "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada."
     },
     "choice": {
       "thread": {
@@ -5445,6 +5466,14 @@
         "fri": "Viernes",
         "sat": "Sábado",
         "sun": "Domingo"
+      },
+      "body": {
+        "fields": "Los campos de abajo",
+        "event": "El mensaje o comando del desencadenante, como lo envían los webhooks salientes"
+      },
+      "message": {
+        "text": "El texto de abajo",
+        "webhook": "El mensaje que describe el contenido del webhook"
       }
     },
     "value": {
@@ -5466,7 +5495,10 @@
       "voters": "número de votantes",
       "winner": "opción ganadora",
       "tie": "empate",
-      "deleted": "eliminada"
+      "deleted": "eliminada",
+      "body": "contenido",
+      "status": "estado",
+      "answer": "respuesta"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5515,13 +5547,27 @@
       "schedule": "Según un horario",
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Cuando se inicia con un comando"
+      "command": "Cuando se inicia con un comando",
+      "webhook": "Cuando un sistema externo lo llama"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
+    },
+    "endpoints": {
+      "title": "Webhook y llamadas",
+      "webhookUrl": "URL del webhook",
+      "noWebhookUrl": "Aún no hay URL. Cree una para que un sistema externo pueda iniciar este flujo de trabajo.",
+      "newToken": "Crear una URL nueva",
+      "newSecret": "Mostrar un secreto de firma nuevo",
+      "confirmed": "Sus llamadas se envían sin preguntar.",
+      "unconfirmed": "Sus llamadas esperan: esta versión se guardó con una clave de API. Confírmela para que sus ejecuciones puedan llamar.",
+      "confirm": "Confirmar llamadas",
+      "onlyOwner": "Solo el propietario del flujo de trabajo confirma sus llamadas.",
+      "callUrl": "Llama a",
+      "saveBearer": "Guardar el token para {{url}}"
     }
   }
 }

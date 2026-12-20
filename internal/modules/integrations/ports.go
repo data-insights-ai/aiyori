@@ -17,6 +17,8 @@ import (
 // Store keeps integrations and their deliveries; internal/postgres
 // implements it.
 type Store interface {
+	WorkflowStore
+
 	// InTx runs fn with a Store whose writes commit together or not at all.
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
 	// Emit writes a realtime event; only inside InTx.

@@ -29,6 +29,7 @@ import {
   useReason,
   useTrigger,
 } from './describe';
+import { WorkflowEndpoints } from '../endpoints';
 import { WorkflowAutonomy } from './WorkflowAutonomy';
 
 /** An action of the record that opens a dialog in its place. */
@@ -104,6 +105,7 @@ export function WorkflowDialog({
         {/* A channel's list shows only its own pause: the overview lists them all. */}
         {workflow.channelId === undefined && <ChannelPauses workflow={workflow} />}
         <WorkflowAutonomy workflow={workflow} />
+        <WorkflowEndpoints workflow={workflow} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>

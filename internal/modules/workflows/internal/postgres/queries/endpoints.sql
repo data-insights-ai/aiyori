@@ -1,0 +1,29 @@
+-- name: InsertConfirmation :exec
+INSERT INTO workflows.confirmations (workflow_id, version, confirmed_by, confirmed_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT DO NOTHING;
+
+-- name: ConfirmedBy :many
+SELECT confirmed_by FROM workflows.confirmations WHERE workflow_id = $1 AND version = $2 ORDER BY confirmed_by;
+
+-- name: UnnameConfirmations :exec
+DELETE FROM workflows.confirmations WHERE confirmed_by = $1;
+
+-- name: DeleteConfirmations :exec
+DELETE FROM workflows.confirmations WHERE workflow_id = $1;
+
+-- name: WakeVersion :many
+-- Wakes the waiting runs of a version, as WakeStep does one: each step
+-- that waits reads again what it waits for, and waits on.
+UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
+    updated_at = greatest(sqlc.arg(now)::timestamptz, r.updated_at + interval '1 microsecond')
+WHERE r.workflow_id = sqlc.arg(workflow_id) AND r.version = sqlc.arg(version) AND r.state = 'waiting' AND r.deadline > sqlc.arg(now)
+RETURNING r.id;
+
+-- name: PostOfMessage :one
+-- The post step whose message is the effect, with its run: the answers
+-- to its buttons go to the step's action URL, after the run went on.
+SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, s.path
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+WHERE s.effect_id = $1 AND s.kind = 'post'
+LIMIT 1;

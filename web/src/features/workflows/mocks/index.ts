@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The workflows' part of the mock server: a channel's workflows and the
-// catalog of kinds, their runs, the workspace's policy and a channel's
-// own limits.
+// catalog of kinds, their runs, the workspace's policy, a channel's own
+// limits and what a workflow holds for its webhook and calls.
+import { resetEndpointsMock, workflowEndpointsHandlers } from './endpoints';
 import { channelLimitsHandlers, resetChannelLimitsMock } from './limits';
 import { resetWorkflowPolicyMock, workflowPolicyHandlers } from './policy';
 import { workflowRunsHandlers } from './runs';
@@ -13,6 +14,7 @@ export const handlers = [
   ...workflowRunsHandlers,
   ...workflowPolicyHandlers,
   ...channelLimitsHandlers,
+  ...workflowEndpointsHandlers,
 ];
 
 /** Resets the state after each test. */
@@ -20,4 +22,5 @@ export function reset() {
   resetWorkflowsMock();
   resetWorkflowPolicyMock();
   resetChannelLimitsMock();
+  resetEndpointsMock();
 }
