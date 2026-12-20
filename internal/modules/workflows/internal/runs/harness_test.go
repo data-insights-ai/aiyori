@@ -159,8 +159,8 @@ type fakeChat struct {
 	// there is,
 	// as an answer may close meanwhile.
 	reading func(messageID uuid.UUID)
-	// posting, when set, runs once right before the next post, as a
-	// person may cancel the run meanwhile.
+	// posting, when set, runs once right before the next post or opened
+	// answer, as a person may cancel the run meanwhile.
 	posting func()
 }
 

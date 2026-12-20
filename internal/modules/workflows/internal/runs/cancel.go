@@ -126,19 +126,22 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 	return nil
 }
 
-// refused closes what the job's steps opened when its move was refused
-// because the run ended meanwhile (a person's cancel, most often): the
-// cancel looked before the job posted, so the buttons, the poll or the
-// agent's answer the job opened would wait for nothing. A run another
-// job moved on still waits for them.
-func (s *Service) refused(ctx context.Context, j *job) {
+// closeOrphans closes what the job's steps opened and still wait on
+// (claimed, not ended by the job) once their run ended other than by the
+// job: a cancel that looked before the job posted found nothing to
+// close, and the step it skipped is no longer the round's. Closing twice
+// does nothing.
+func (s *Service) closeOrphans(ctx context.Context, j *job) {
+	if len(j.claims) == 0 {
+		return
+	}
 	r, err := s.p.Store.Run(ctx, j.r.ID)
 	if err != nil || !r.State.Ended() {
 		return
 	}
 	var errs []error
 	for _, st := range j.claims {
-		if slices.Contains(formKinds, st.Kind) {
+		if slices.Contains(formKinds, st.Kind) && !recorded(j.records, st.Path) {
 			errs = append(errs, s.closeForm(ctx, j.w, r.ID, st))
 		}
 	}

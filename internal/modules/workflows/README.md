@@ -301,9 +301,9 @@ versions, checks them against the catalog of kinds, and runs them.
   (`AbandonedSteps`, which then ends the step with its run). An `ask`'s
   buttons and a `poll` close the same way when their run ends while
   they wait (`cancel.go`: `closeForm`, which the join uses too). A job
-  whose move the run refuses because it ended meanwhile closes what it
-  opened itself (`refused`): a cancel that looked before the job posted
-  found nothing to close.
+  whose run ended meanwhile closes what its steps opened and still wait
+  on itself (`closeOrphans`), however it stops: a cancel that looked
+  before the job posted found nothing to close.
 - `record` posts its text as a `post` does and writes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner, with its workflow

@@ -271,15 +271,27 @@ func TestTheRoundClosesTheAskAndPollOfAnEndedRun(t *testing.T) {
 }
 
 // A cancel that looked before the job posted found nothing to close: the
-// job, whose move the ended run refuses, closes what it posted.
+// job, whose run ended meanwhile, closes what it posted, also when it
+// stops at a later branch's claim, which the ended run refuses.
 func TestACancelBeforeThePostClosesWhatTheJobPosted(t *testing.T) {
-	for _, kind := range []string{"ask", "poll"} {
+	for name, c := range map[string]struct {
+		def    func(w *world) string
+		closed func(w *world, msg uuid.UUID) bool
+	}{
+		"ask": {func(w *world) string { return askThen(quoted(w.member), "") }, askClosed},
+		"poll": {func(*world) string { return pollThen }, func(w *world, msg uuid.UUID) bool {
+			return w.chat.pollOf(msg).closed != nil
+		}},
+		"an ask in a branch, before the other branch's claim": {func(*world) string {
+			return forkOf(``, asking("a"), asking("b"))
+		}, askClosed},
+		"agent": {func(w *world) string {
+			w.chat.join(w.channel, w.bot)
+			return `{"trigger":{"kind":"command"},"steps":[{"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Sum up."}]}`
+		}, func(w *world, msg uuid.UUID) bool { return slices.Contains(w.chat.canceled, msg) }},
+	} {
 		w := newWorld(t)
-		def := pollThen
-		if kind == "ask" {
-			def = askThen(quoted(w.member), "")
-		}
-		started, err := w.runs.Start(w.as(w.member), w.create(def).ID, "")
+		started, err := w.runs.Start(w.as(w.member), w.create(c.def(w)).ID, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,16 +301,23 @@ func TestACancelBeforeThePostClosesWhatTheJobPosted(t *testing.T) {
 			}
 		}
 		w.work()
-		posts := w.chat.posted()
-		if d := w.run(started.ID); d.State != workflows.RunCanceled || len(posts) != 1 {
-			t.Fatalf("%s: run %s, posts %+v; want it canceled after the post", kind, d.State, posts)
+		opened := append(w.chat.posted(), wokenPosts(w)...)
+		if d := w.run(started.ID); d.State != workflows.RunCanceled || len(opened) != 1 {
+			t.Fatalf("%s: run %s, opened %+v; want it canceled after one post", name, d.State, opened)
 		}
-		closed := w.chat.askOf(posts[0].id).closed
-		if kind == "poll" {
-			closed = w.chat.pollOf(posts[0].id).closed != nil
-		}
-		if !closed {
-			t.Errorf("%s: what the job posted stays open", kind)
+		if !c.closed(w, opened[0].id) {
+			t.Errorf("%s: what the job opened stays open", name)
 		}
 	}
+}
+
+func askClosed(w *world, msg uuid.UUID) bool { return w.chat.askOf(msg).closed }
+
+// wokenPosts are the answers the steps opened, as posts.
+func wokenPosts(w *world) []post {
+	var out []post
+	for _, r := range w.chat.woken() {
+		out = append(out, post{id: r.ReplyID})
+	}
+	return out
 }
