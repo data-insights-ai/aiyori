@@ -10,7 +10,8 @@ import (
 // An operation's x-also-scopes is a list of scope names or a contract
 // error: a scope its service checks on top is never dropped unnoticed.
 func TestXAlsoScopesIsAListOfNames(t *testing.T) {
-	if got, err := scopeNames("op", "x-also-scopes", []any{"assistant-confirmation:write"}); err != nil || !slices.Equal(got, []string{"assistant-confirmation:write"}) {
+	got, err := scopeNames("op", "x-also-scopes", []any{"assistant-confirmation:write"})
+	if err != nil || !slices.Equal(got, []string{"assistant-confirmation:write"}) {
 		t.Errorf("a list: %v, %v", got, err)
 	}
 	if got, err := scopeNames("op", "x-also-scopes", nil); err != nil || got != nil {

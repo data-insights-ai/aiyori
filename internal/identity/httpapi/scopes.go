@@ -115,20 +115,11 @@ func LoadScopes() (*Scopes, error) {
 			if len(op.Tags) != 1 {
 				return nil, fmt.Errorf("operation %s needs exactly one tag", op.OperationID)
 			}
-			also, err := scopeNames(op.OperationID, "x-also-scopes", op.Extensions["x-also-scopes"])
+			r, err := ruleOf(method, op)
 			if err != nil {
 				return nil, err
 			}
-			anyOf, err := scopeNames(op.OperationID, "x-any-scopes", op.Extensions["x-any-scopes"])
-			if err != nil {
-				return nil, err
-			}
-			s.rules[op.OperationID] = rule{
-				scope: api.Scope(method, op), operation: api.OperationScope(method, op),
-				apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
-				guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
-				also: also, any: anyOf,
-			}
+			s.rules[op.OperationID] = r
 		}
 	}
 	var admin []Scope
@@ -347,4 +338,22 @@ func scopeNames(id, name string, ext any) ([]string, error) {
 func (s *Scopes) Permits(ctx context.Context, operationID string) bool {
 	_, err := s.check(ctx, operationID)
 	return err == nil
+}
+
+// ruleOf is what a key needs to call op, by its contract.
+func ruleOf(method string, op *openapi3.Operation) (rule, error) {
+	also, err := scopeNames(op.OperationID, "x-also-scopes", op.Extensions["x-also-scopes"])
+	if err != nil {
+		return rule{}, err
+	}
+	anyOf, err := scopeNames(op.OperationID, "x-any-scopes", op.Extensions["x-any-scopes"])
+	if err != nil {
+		return rule{}, err
+	}
+	return rule{
+		scope: api.Scope(method, op), operation: api.OperationScope(method, op),
+		apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
+		guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
+		also: also, any: anyOf,
+	}, nil
 }
