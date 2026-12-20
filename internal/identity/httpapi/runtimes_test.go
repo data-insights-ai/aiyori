@@ -59,16 +59,7 @@ func TestAUserShowsWhatItIs(t *testing.T) {
 		t.Fatalf("the agents %+v, want the hosted and the external one", agents.Items)
 	}
 	for _, a := range agents.Items {
-		want := api.AgentRuntimeHosted
-		if uuid.UUID(a.Id) == external {
-			want = api.AgentRuntimeExternal
-			if a.Askable == nil || !*a.Askable || a.Host == nil || *a.Host != "agent.example" {
-				t.Errorf("the external agent shows askable %v, host %v", a.Askable, a.Host)
-			}
-		}
-		if a.Kind != api.KindAgent || a.Runtime == nil || *a.Runtime != want {
-			t.Errorf("%s shows %s, %v, want an agent %s", a.DisplayName, a.Kind, a.Runtime, want)
-		}
+		showsAgent(t, a, external)
 	}
 	flows := decode[api.UserList](t, c.do(http.MethodGet, "/users?kind=workflow", nil))
 	if len(flows.Items) != 1 || flows.Items[0].Kind != api.KindWorkflow || flows.Items[0].Runtime != nil {
@@ -89,7 +80,9 @@ func TestAHostedAgentHasNoKeys(t *testing.T) {
 	signUp(t, c, service)
 	me := decode[api.User](t, c.do(http.MethodGet, "/me", nil))
 	owner := uuid.UUID(me.Id)
-	hosted := identity.User{ID: uuid.NewV7(), Kind: identity.KindAssistant, DisplayName: "Helper", OwnerID: &owner, Role: identity.RoleMember, CreatedAt: time.Now()}
+	hosted := identity.User{
+		ID: uuid.NewV7(), Kind: identity.KindAssistant, DisplayName: "Helper", OwnerID: &owner, Role: identity.RoleMember, CreatedAt: time.Now(),
+	}
 	if err := c.store.InsertUser(t.Context(), hosted); err != nil {
 		t.Fatal(err)
 	}
@@ -100,5 +93,21 @@ func TestAHostedAgentHasNoKeys(t *testing.T) {
 	rec = c.do(http.MethodGet, "/agents/"+uuid.NewV7().String()+"/api-keys", nil)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("nobody's keys: %d, want 404", rec.Code)
+	}
+}
+
+// showsAgent checks that a shows itself an agent: the external one
+// external, askable and with its host, any other hosted.
+func showsAgent(t *testing.T, a api.User, external uuid.UUID) {
+	t.Helper()
+	want := api.AgentRuntimeHosted
+	if uuid.UUID(a.Id) == external {
+		want = api.AgentRuntimeExternal
+		if a.Askable == nil || !*a.Askable || a.Host == nil || *a.Host != "agent.example" {
+			t.Errorf("the external agent shows askable %v, host %v", a.Askable, a.Host)
+		}
+	}
+	if a.Kind != api.KindAgent || a.Runtime == nil || *a.Runtime != want {
+		t.Errorf("%s shows %s, %v, want an agent %s", a.DisplayName, a.Kind, a.Runtime, want)
 	}
 }

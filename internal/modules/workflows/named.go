@@ -3,7 +3,7 @@
 package workflows
 
 // What a version names: its places, people and assistants, checked as
-// its writer, and who pays its assistant steps.
+// its writer, and who pays its agent steps.
 
 import (
 	"context"
@@ -92,7 +92,7 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	}
 	for _, n := range c.Assistants {
 		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
-			out = append(out, problem("/definition"+n.Path, definition.CodeAssistant, nil))
+			out = append(out, problem("/definition"+n.Path, definition.CodeAgent, nil))
 		}
 	}
 	return out, nil
@@ -110,12 +110,12 @@ func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
 	return out
 }
 
-// payers are the run's channel's side for each assistant step, whichever
+// payers are the run's channel's side for each agent step, whichever
 // place it acts in (ADR 0037, "Billing"; billing.ResolvePayer decides the
 // same for a channel's workflow).
 func payers(channelID uuid.UUID, c definition.Checked) []Payer {
-	out := make([]Payer, 0, len(c.AssistantSteps))
-	for _, id := range c.AssistantSteps {
+	out := make([]Payer, 0, len(c.AgentSteps))
+	for _, id := range c.AgentSteps {
 		out = append(out, Payer{StepID: id, Side: SideChannel, ChannelID: channelID})
 	}
 	return out

@@ -30,7 +30,8 @@ func TestTheAgentListGetsOneAssistantByItsID(t *testing.T) {
 	ada := uuid.NewV7()
 	own := assistant.Assistant{ID: uuid.NewV7(), DisplayName: "Helper", OwnerID: &ada}
 	got, ok, err := visible{assistants: listed{own}}.VisibleOne(t.Context(), own.ID)
-	if err != nil || !ok || got.Settings == nil || got.Settings.DisplayName != "Helper" || bare(got) != (module.HostedAgent{ID: own.ID, DisplayName: "Helper", Owner: ada}) {
+	want := module.HostedAgent{ID: own.ID, DisplayName: "Helper", Owner: ada}
+	if err != nil || !ok || got.Settings == nil || got.Settings.DisplayName != "Helper" || bare(got) != want {
 		t.Errorf("got %+v, %t, %v", got, ok, err)
 	}
 	_, ok, err = visible{assistants: listed{own}}.VisibleOne(t.Context(), uuid.NewV7())

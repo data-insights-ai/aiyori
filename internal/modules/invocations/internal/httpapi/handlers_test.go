@@ -18,8 +18,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )

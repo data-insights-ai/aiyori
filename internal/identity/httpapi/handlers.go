@@ -277,7 +277,8 @@ func (h *Handlers) directoryEntries(ctx context.Context, entries []identity.Pers
 	items := make([]api.DirectoryEntry, len(entries))
 	for i, u := range entries {
 		items[i] = api.DirectoryEntry{
-			Id: types.UUID(u.ID), Kind: api.Kind(described[u.ID].Party), DisplayName: u.DisplayName, Initials: optional(u.Initials), Addable: u.Addable, Directable: u.Directable,
+			Id: types.UUID(u.ID), Kind: api.Kind(described[u.ID].Party), DisplayName: u.DisplayName,
+			Initials: optional(u.Initials), Addable: u.Addable, Directable: u.Directable,
 			OwnerId: (*types.UUID)(u.OwnerID),
 			Title:   optional(u.Title),
 		}

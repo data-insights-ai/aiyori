@@ -14,14 +14,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// waitingEntry is a workflow that proposes, whose entry step waits for
+// waitingEntry is a workflow that proposes, whose record step waits for
 // its proposal's decision, and a post of the step's results.
 const waitingEntry = `{"trigger":{"kind":"command","command":"decide"},"steps":[
-  {"id":"e","kind":"entry","entryKind":"decision","text":"We ship on Friday","wait":true,"deadlineMinutes":120},
+  {"id":"e","kind":"record","entryKind":"decision","text":"We ship on Friday","wait":true,"deadlineMinutes":120},
   {"id":"say","kind":"post","text":"{{steps.e.decision}}, in effect {{steps.e.inEffect}}, timed out {{steps.e.timedOut}}"}]}`
 
 // startWaiting starts a workflow that proposes with def and works its
-// jobs: the run waits, and the entry step's message is the first post.
+// jobs: the run waits, and the record step's message is the first post.
 func (w *world) startWaiting(def string) (uuid.UUID, uuid.UUID) {
 	w.t.Helper()
 	wf := w.create(def)
@@ -35,7 +35,7 @@ func (w *world) startWaiting(def string) (uuid.UUID, uuid.UUID) {
 	w.work()
 	posts := w.chat.posted()
 	if d := w.run(started.ID); d.State != workflows.RunWaiting || len(posts) != 1 || len(w.record.all()) != 1 {
-		w.t.Fatalf("after the entry step: run %s %s, posts %+v, entries %+v; want it waiting", d.State, d.Error, posts, w.record.all())
+		w.t.Fatalf("after the record step: run %s %s, posts %+v, entries %+v; want it waiting", d.State, d.Error, posts, w.record.all())
 	}
 	return started.ID, posts[0].id
 }
@@ -51,7 +51,7 @@ func (w *world) decided(msg uuid.UUID, accept bool) {
 	w.work()
 }
 
-// said is the post that follows the entry step, once the run ended.
+// said is the post that follows the record step, once the run ended.
 func (w *world) said(run uuid.UUID) string {
 	w.t.Helper()
 	posts := w.chat.posted()
@@ -61,7 +61,7 @@ func (w *world) said(run uuid.UUID) string {
 	return posts[1].text
 }
 
-// A waiting entry step goes on once a person accepts its proposal, with
+// A waiting record step goes on once a person accepts its proposal, with
 // accepted, and the entry is in effect then; the step is audited once.
 func TestAWaitingEntryStepResumesOnAccept(t *testing.T) {
 	w := newWorld(t)
@@ -75,14 +75,14 @@ func TestAWaitingEntryStepResumesOnAccept(t *testing.T) {
 		t.Errorf("text %q, want %q", got, want)
 	}
 	if n := w.audit.count(audit.WorkflowStepActed); n != 2 {
-		t.Errorf("audited %d times; want the entry step and the post once each", n)
+		t.Errorf("audited %d times; want the record step and the post once each", n)
 	}
 	if len(w.record.proposals) != 1 {
 		t.Errorf("proposed %d times; want once", len(w.record.proposals))
 	}
 }
 
-// A waiting entry step goes on once a person rejects its proposal, with
+// A waiting record step goes on once a person rejects its proposal, with
 // rejected.
 func TestAWaitingEntryStepResumesOnReject(t *testing.T) {
 	w := newWorld(t)
@@ -201,7 +201,7 @@ func TestAnEntryInEffectDoesNotWait(t *testing.T) {
 func TestAProposalOfAStepThatDoesNotWaitGoesOn(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(`{"trigger":{"kind":"command","command":"decide"},"steps":[
-	  {"id":"e","kind":"entry","entryKind":"decision","text":"We ship on Friday"}]}`)
+	  {"id":"e","kind":"record","entryKind":"decision","text":"We ship on Friday"}]}`)
 	if _, err := w.defs.Update(w.as(w.owner), wf.ID, workflows.Change{Version: 1, Autonomy: new(identity.AutonomyPropose)}); err != nil {
 		t.Fatal(err)
 	}

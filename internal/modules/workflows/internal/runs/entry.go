@@ -31,7 +31,7 @@ type Record interface {
 	Decided(ctx context.Context, id, workflowRunID uuid.UUID) (memory.Decision, error)
 }
 
-// Decided wakes the run whose entry step waits on the proposal linked to
+// Decided wakes the run whose record step waits on the proposal linked to
 // messageID: a person accepted or rejected it (memory's
 // channel-entry.decided). A message no run waits on wakes nothing.
 func (s *Service) Decided(ctx context.Context, messageID uuid.UUID) error {
@@ -91,7 +91,7 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 	return proposed(a, p, entries[0]), nil
 }
 
-// proposed is how an entry step goes on from the entry the record gave
+// proposed is how a record step goes on from the entry the record gave
 // it: at once, or, set to wait for a proposal, waiting.
 func proposed(a act, p posted, e memory.Entry) outcome {
 	key := "steps." + a.step.ID + "."
@@ -120,13 +120,13 @@ func recordRefused(err error) bool {
 		errors.Is(err, memory.ErrForbidden) || errors.Is(err, memory.ErrConflict) || errors.Is(err, memory.ErrNotFound)
 }
 
-// waits reports whether an entry step waits for its proposal's decision.
+// waits reports whether a record step waits for its proposal's decision.
 func waits(a act) bool {
 	w, _ := a.step.Fields["wait"].(bool)
 	return w
 }
 
-// awaitDecision is a waiting entry step woken: by a decision on its
+// awaitDecision is a waiting record step woken: by a decision on its
 // proposal, which it reads from the record, or at its deadline. Nothing
 // is posted or proposed again: a rejected proposal is gone, and proposing
 // it once more would bring it back.
@@ -158,7 +158,7 @@ func (s *Service) awaitDecision(ctx context.Context, a act) (outcome, error) {
 	return outcome{values: values, acted: acted(a, place, effect)}, nil
 }
 
-// decided puts a decision into a waiting entry step's results and its
+// decided puts a decision into a waiting record step's results and its
 // audit entry: an accepted proposal is in effect.
 func decided(values map[string]string, key string, d memory.Decision, timedOut bool, effect map[string]string) {
 	if d != memory.DecisionOpen {
@@ -171,8 +171,8 @@ func decided(values map[string]string, key string, d memory.Decision, timedOut b
 	values[key+"timedOut"] = strconv.FormatBool(timedOut)
 }
 
-// readBefore is how many messages before an assistant step's answer an
-// entry step hands the record as what that assistant read.
+// readBefore is how many messages before an agent step's answer a
+// record step hands the record as what that assistant read.
 const readBefore = 200
 
 // runMaterial is what the run read and was given, against which the

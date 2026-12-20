@@ -195,10 +195,10 @@ func TestAWorkspaceScheduleStartsOneRunPerChannel(t *testing.T) {
 }
 
 const sum = `{"trigger":{"kind":"command","command":"sum"},"steps":[
-  {"id":"a","kind":"assistant","assistantId":"BOT","instruction":"Summarize {{trigger.text}}"}]}`
+  {"id":"a","kind":"agent","agentId":"BOT","instruction":"Summarize {{trigger.text}}"}]}`
 
 // A schedule in 40 labeled channels starts a run in each in one round;
-// none pauses, and each assistant step is asked as no person's, so the
+// none pauses, and each agent step is asked as no person's, so the
 // account counts in no one's hour but each channel's.
 func TestAWorkspaceScheduleInFortyChannelsPausesNone(t *testing.T) {
 	w := newWorld(t)
@@ -214,7 +214,7 @@ func TestAWorkspaceScheduleInFortyChannelsPausesNone(t *testing.T) {
 		w.labels.mu.Unlock()
 	}
 	wf := w.workspace(replaceBot(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[
-	  {"id":"a","kind":"assistant","assistantId":"BOT","instruction":"Summarize the week"}]}`, w.bot))
+	  {"id":"a","kind":"agent","agentId":"BOT","instruction":"Summarize the week"}]}`, w.bot))
 	for range 2 {
 		if err := w.runs.Round(context.Background()); err != nil {
 			t.Fatal(err)
@@ -248,7 +248,7 @@ func asTheAccountThere(r wake.Request, account uuid.UUID) bool {
 }
 
 // Two labeled channels: each counts its own runs with its own limits,
-// each pays its own assistant steps, and a billing refusal in one pauses
+// each pays its own agent steps, and a billing refusal in one pauses
 // the workflow there alone.
 func TestEachLabeledChannelHasItsOwnRunsLimitsAndPayer(t *testing.T) {
 	w := newWorld(t)
@@ -290,7 +290,7 @@ func TestEachLabeledChannelHasItsOwnRunsLimitsAndPayer(t *testing.T) {
 	}
 	w.work()
 	here, err := w.defs.List(w.as(w.member), w.channel)
-	if err != nil || len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAssistantLimit {
+	if err != nil || len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAgentLimit {
 		t.Errorf("paused in channel: %+v %v", here, err)
 	}
 	if _, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, ""); !errors.Is(err, workflows.ErrConflict) {

@@ -25,7 +25,9 @@ func (h *Handlers) ListAgentEvaluationSets(ctx context.Context, r api.ListAgentE
 }
 
 // CreateAgentEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) CreateAgentEvaluationSet(ctx context.Context, r api.CreateAgentEvaluationSetRequestObject) (api.CreateAgentEvaluationSetResponseObject, error) {
+func (h *Handlers) CreateAgentEvaluationSet(
+	ctx context.Context, r api.CreateAgentEvaluationSetRequestObject,
+) (api.CreateAgentEvaluationSetResponseObject, error) {
 	s, err := h.feedback.CreateAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), feedback.NewEvaluationSet{Name: r.Body.Name, Questions: r.Body.Questions})
 	if err != nil {
 		return nil, h.hosted(ctx, r.AgentId, err)
@@ -34,7 +36,9 @@ func (h *Handlers) CreateAgentEvaluationSet(ctx context.Context, r api.CreateAge
 }
 
 // UpdateAgentEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) UpdateAgentEvaluationSet(ctx context.Context, r api.UpdateAgentEvaluationSetRequestObject) (api.UpdateAgentEvaluationSetResponseObject, error) {
+func (h *Handlers) UpdateAgentEvaluationSet(
+	ctx context.Context, r api.UpdateAgentEvaluationSetRequestObject,
+) (api.UpdateAgentEvaluationSetResponseObject, error) {
 	set := feedback.NewEvaluationSet{Name: r.Body.Name, Questions: r.Body.Questions}
 	s, err := h.feedback.UpdateAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.SetId), set)
 	if err != nil {
@@ -44,7 +48,9 @@ func (h *Handlers) UpdateAgentEvaluationSet(ctx context.Context, r api.UpdateAge
 }
 
 // DeleteAgentEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) DeleteAgentEvaluationSet(ctx context.Context, r api.DeleteAgentEvaluationSetRequestObject) (api.DeleteAgentEvaluationSetResponseObject, error) {
+func (h *Handlers) DeleteAgentEvaluationSet(
+	ctx context.Context, r api.DeleteAgentEvaluationSetRequestObject,
+) (api.DeleteAgentEvaluationSetResponseObject, error) {
 	if err := h.feedback.DeleteAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.SetId)); err != nil {
 		return nil, h.hosted(ctx, r.AgentId, err)
 	}

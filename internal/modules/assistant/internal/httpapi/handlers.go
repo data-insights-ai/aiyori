@@ -74,7 +74,8 @@ type Parts struct {
 // NewHandlers returns the handlers on the services.
 func NewHandlers(service *assistant.Service, p Parts) *Handlers {
 	return &Handlers{service: service, billing: p.Billing, skills: p.Skills, proposals: p.Proposals, hooks: p.Hooks,
-		feedback: p.Feedback, events: p.Events, summaries: p.Summaries, tasks: p.Tasks, handbook: p.Handbook, review: p.Review, capabilities: p.Capabilities, runtimes: p.Runtimes}
+		feedback: p.Feedback, events: p.Events, summaries: p.Summaries, tasks: p.Tasks, handbook: p.Handbook,
+		review: p.Review, capabilities: p.Capabilities, runtimes: p.Runtimes}
 }
 
 // Status maps an assistant error to its HTTP status; false for any other

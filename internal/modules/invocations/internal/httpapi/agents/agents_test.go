@@ -41,7 +41,9 @@ func (w *world) Get(_ context.Context, id uuid.UUID) (roster.Agent, error) {
 	case helper:
 		return roster.Agent{ID: id, Runtime: identity.RuntimeHosted, Owner: ada}, nil
 	case adasTool:
-		return roster.Agent{ID: id, Runtime: identity.RuntimeExternal, Owner: ada, Askable: true, Host: "agent.example", Grant: &grants.Grant{Reach: grants.Message}}, nil
+		return roster.Agent{
+			ID: id, Runtime: identity.RuntimeExternal, Owner: ada, Askable: true, Host: "agent.example", Grant: &grants.Grant{Reach: grants.Message},
+		}, nil
 	}
 	return roster.Agent{}, invocations.ErrNotFound
 }
@@ -212,7 +214,8 @@ func TestAnExternalAgentsCapabilities(t *testing.T) {
 		t.Fatalf("%+v, %v", got, err)
 	}
 	e := got.External
-	if !e.Askable || e.Host == nil || *e.Host != "agent.example" || e.Grant == nil || *e.Grant != api.InvocationGrantThread || e.Documents == nil || !*e.Documents {
+	if !e.Askable || e.Host == nil || *e.Host != "agent.example" ||
+		e.Grant == nil || *e.Grant != api.InvocationGrantThread || e.Documents == nil || !*e.Documents {
 		t.Errorf("its facts %+v", e)
 	}
 	want := []api.ExternalAgentCapabilitiesPosts{

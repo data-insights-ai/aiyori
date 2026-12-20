@@ -44,7 +44,7 @@ type rule struct {
 	// checked against.
 	scopes    []string
 	operation string
-	apiKey           bool
+	apiKey    bool
 	// channels: a key limited to channels may call it (x-channels).
 	channels bool
 	// guests: a guest may call it (x-guests, ADR 0019).
@@ -135,15 +135,8 @@ func LoadScopes() (*Scopes, error) {
 		admin = append(admin, admins...)
 	}
 	s.list = append(s.list, admin...)
-	for id, r := range s.rules {
-		if len(r.scopes) < 2 { // only x-runtime-scopes names scopes by hand
-			continue
-		}
-		for _, scope := range r.scopes {
-			if !slices.ContainsFunc(s.list, func(sc Scope) bool { return sc.Name == scope }) {
-				return nil, fmt.Errorf("operation %s: x-runtime-scopes names %q, no tag's scope", id, scope)
-			}
-		}
+	if err := s.checkRuntimeScopes(); err != nil {
+		return nil, err
 	}
 	for id, r := range s.rules {
 		for _, also := range r.also {
@@ -357,4 +350,20 @@ func alsoScopes(id string, ext any) ([]string, error) {
 func (s *Scopes) Permits(ctx context.Context, operationID string) bool {
 	_, err := s.check(ctx, operationID)
 	return err == nil
+}
+
+// checkRuntimeScopes refuses an operation whose x-runtime-scopes names an
+// area without a scope at its level, so no key could call it.
+func (s *Scopes) checkRuntimeScopes() error {
+	for id, r := range s.rules {
+		if len(r.scopes) < 2 { // only x-runtime-scopes names scopes by hand
+			continue
+		}
+		for _, scope := range r.scopes {
+			if !slices.ContainsFunc(s.list, func(sc Scope) bool { return sc.Name == scope }) {
+				return fmt.Errorf("operation %s: x-runtime-scopes names %q, no tag's scope", id, scope)
+			}
+		}
+	}
+	return nil
 }

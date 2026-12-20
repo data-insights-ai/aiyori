@@ -93,7 +93,8 @@ func (h *Handlers) AdoptScimAccount(ctx context.Context, r api.AdoptScimAccountR
 	}
 	u := p.User
 	out := api.User{
-		Id: types.UUID(u.ID), Kind: api.Kind(identity.PartyOf(u.Kind)), DisplayName: u.DisplayName, Role: api.Role(u.Role), CreatedAt: u.CreatedAt, Disabled: u.Disabled,
+		Id: types.UUID(u.ID), Kind: api.Kind(identity.PartyOf(u.Kind)), DisplayName: u.DisplayName,
+		Role: api.Role(u.Role), CreatedAt: u.CreatedAt, Disabled: u.Disabled,
 		ManagedBy: optional(u.ManagedBy),
 	}
 	if u.Email != "" {

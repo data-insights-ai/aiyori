@@ -21,10 +21,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
+	oneagent "github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
-	oneagent "github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 )
 

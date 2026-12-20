@@ -100,7 +100,8 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
 	return chat.MessageView{
-		Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached, NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
+		Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached,
+		NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
 		// The author of a first message follows its thread from its first reply on.
 		Following:   !m.Reply(),
 		Interaction: polls.Posted(m, in, forms.Posted(m, in.Interaction)),

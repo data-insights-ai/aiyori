@@ -37,7 +37,7 @@ function Heading({ level, id, children }: { level: number; id?: string; children
 export function useKindLabel() {
   const { t } = useTranslation();
   return (role: 'trigger' | 'step', kind: string) =>
-    t(role === 'trigger' ? `workflows.runTrigger.${kind}` : `workflows.kind.${kind}`);
+    t(role === 'trigger' ? `workflows.triggerKind.${kind}` : `workflows.kind.${kind}`);
 }
 
 /** The node's fields, its own problems, what it holds that the catalog
@@ -153,6 +153,7 @@ export function TriggerCard() {
           id={id}
           label={t('workflows.editor.trigger')}
           value={current}
+          hint={t(`workflows.triggerLine.${current}`, { defaultValue: '' })}
           onChange={(e) => {
             const kind = e.target.value;
             change((d) => ({ ...d, trigger: { kind } }));
@@ -317,6 +318,7 @@ function AddStep({ list }: { list: Path }) {
         id={id}
         label={t('workflows.editor.newStepKind')}
         value={chosen}
+        hint={t(`workflows.kindLine.${chosen}`, { defaultValue: '' })}
         onChange={(e) => {
           setKind(e.target.value);
         }}

@@ -40,7 +40,7 @@ type Ports struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
-	// Costs tells the runs' history what assistant steps cost; without it
+	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs Costs
 }
@@ -67,7 +67,7 @@ func NewService(p Ports) *Service {
 type Detail struct {
 	workflows.Run
 	Steps []workflows.StepRun
-	// CostUSD is what its assistant steps cost, for the workflow's
+	// CostUSD is what its agent steps cost, for the workflow's
 	// managers as its data; nil for anyone else.
 	CostUSD *float64
 }

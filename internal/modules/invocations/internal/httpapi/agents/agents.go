@@ -132,25 +132,7 @@ func (s *Service) Change(ctx context.Context, id uuid.UUID, c api.AgentChange) (
 		return Shown{}, err
 	}
 	if a.Runtime == identity.RuntimeHosted {
-		change := api.AssistantChange{}
-		if c.Hosted != nil {
-			change = *c.Hosted
-		}
-		if change.DisplayName != nil && c.DisplayName != nil && *change.DisplayName != *c.DisplayName {
-			return Shown{}, fmt.Errorf("%w: displayName: one name, here or in hosted", refusals.ErrInvalidInput)
-		}
-		if c.DisplayName != nil {
-			change.DisplayName = c.DisplayName
-		}
-		ctx, err := as(ctx, p, identity.ScopeAssistantWrite)
-		if err != nil {
-			return Shown{}, err
-		}
-		settings, err := s.p.Hosted.ChangeHosted(ctx, id, change)
-		if err != nil {
-			return Shown{}, err
-		}
-		return hosted(p, settings), nil
+		return s.changeHosted(ctx, p, id, c)
 	}
 	switch {
 	case c.Hosted != nil:
@@ -247,3 +229,26 @@ func as(ctx context.Context, p identity.Principal, scope string) (context.Contex
 	return identity.WithPrincipal(ctx, doing), nil
 }
 
+// changeHosted is Change of a hosted agent, its name beside its settings
+// or in them, by updateAssistant's rule.
+func (s *Service) changeHosted(ctx context.Context, p identity.Principal, id uuid.UUID, c api.AgentChange) (Shown, error) {
+	change := api.AssistantChange{}
+	if c.Hosted != nil {
+		change = *c.Hosted
+	}
+	if change.DisplayName != nil && c.DisplayName != nil && *change.DisplayName != *c.DisplayName {
+		return Shown{}, fmt.Errorf("%w: displayName: one name, here or in hosted", refusals.ErrInvalidInput)
+	}
+	if c.DisplayName != nil {
+		change.DisplayName = c.DisplayName
+	}
+	ctx, err := as(ctx, p, identity.ScopeAssistantWrite)
+	if err != nil {
+		return Shown{}, err
+	}
+	settings, err := s.p.Hosted.ChangeHosted(ctx, id, change)
+	if err != nil {
+		return Shown{}, err
+	}
+	return hosted(p, settings), nil
+}

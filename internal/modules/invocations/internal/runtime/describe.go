@@ -121,14 +121,7 @@ func (d *Describer) describeServices(ctx context.Context, ids []uuid.UUID) (map[
 		acc.System = slices.Contains(systems, id)
 		acc.Webhook = hook.Host != ""
 		acc.OptedIn = slices.ContainsFunc(envelopes, func(e Envelope) bool { return e.AgentID == id && e.Version == EnvelopeVersion })
-		described := Described{Runtime: Of(acc), Owner: a.Owner, Party: Party(acc)}
-		if described.Runtime == External {
-			described.Host = hook.Host
-		}
-		if described.Party == identity.PartyAgent {
-			described.Webhook = hook.Host
-		}
-		out[id] = described
+		out[id] = described(acc, a.Owner, hook.Host)
 	}
 	return out, nil
 }
@@ -151,4 +144,18 @@ func (d *Describer) DescribeServices(ctx context.Context, ids []uuid.UUID) (map[
 		out[id] = shown
 	}
 	return out, nil
+}
+
+// described is a service account acc of owner whose webhook sends to
+// host: its host as a call needs it while it is external, and as the API
+// shows it while it is an agent.
+func described(acc Account, owner uuid.UUID, host string) Described {
+	out := Described{Runtime: Of(acc), Owner: owner, Party: Party(acc)}
+	if out.Runtime == External {
+		out.Host = host
+	}
+	if out.Party == identity.PartyAgent {
+		out.Webhook = host
+	}
+	return out
 }

@@ -560,18 +560,18 @@ pages-check: ## The built public website in Chromium: axe, light and dark, desk 
 ## Releases (.claude/skills/release)
 
 .PHONY: release-notes release-tag
-release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side; a rerun on the same commit reuses what passed), then write the changelog section (a candidate's notes): make release-notes VERSION=vX.Y.Z[-rc.N] [FRESH=1]
+release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side; a rerun on the same commit reuses what passed), then write the changelog section (a pre-release's notes): make release-notes VERSION=vX.Y.Z[-beta.N|-rc.N] [FRESH=1]
 	FRESH=$(FRESH) dev/release.sh notes $(VERSION)
 
-release-tag: ## After editing the notes: docs, release commit, tag, push, follow the release workflow (a candidate: tag with its notes, push): make release-tag VERSION=vX.Y.Z[-rc.N]
+release-tag: ## After editing the notes: docs, release commit, tag, push, follow the release workflow (a pre-release: tag with its notes, push): make release-tag VERSION=vX.Y.Z[-beta.N|-rc.N]
 	dev/release.sh tag $(VERSION)
 
 .PHONY: changelog hooks
-changelog: api-changes ## Write the release's section at the top of CHANGELOG.md from the commits and the API changes since the last release; a candidate's notes into build/release/notes-vX.Y.Z-rc.N.md: make changelog VERSION=vX.Y.Z[-rc.N]
+changelog: api-changes ## Write the release's section at the top of CHANGELOG.md from the commits and the API changes since the last release; a pre-release's notes into build/release/notes-vX.Y.Z-beta.N.md or -rc.N.md: make changelog VERSION=vX.Y.Z[-beta.N|-rc.N]
 	@case "$(VERSION)" in \
-	v[0-9]*.[0-9]*.[0-9]*-rc.[0-9]*) mkdir -p build/release && go run ./internal/changelog/cmd/changelog write "$(VERSION)" $(API_CHANGES) >"build/release/notes-$(VERSION).md" ;; \
+	v[0-9]*.[0-9]*.[0-9]*-beta.[0-9]* | v[0-9]*.[0-9]*.[0-9]*-rc.[0-9]*) mkdir -p build/release && go run ./internal/changelog/cmd/changelog write "$(VERSION)" $(API_CHANGES) >"build/release/notes-$(VERSION).md" ;; \
 	v[0-9]*.[0-9]*.[0-9]*) go run ./internal/changelog/cmd/changelog write "$(VERSION)" $(API_CHANGES) ;; \
-	*) echo "usage: make changelog VERSION=vX.Y.Z[-rc.N]" >&2; exit 2 ;; \
+	*) echo "usage: make changelog VERSION=vX.Y.Z[-beta.N|-rc.N]" >&2; exit 2 ;; \
 	esac
 
 # The hook goes into the hooks directory every worktree shares; a checkout

@@ -19,6 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/capabilities"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/handbook"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/httpapi/moduletools"
@@ -126,15 +127,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	core.Background("run-key-sweep", module.Cleanup(sweepRunKeys(core.Logger, core.Accounts())))
 	files := s.workspace.workspaces(core, st)
 	core.Background("assistant-workspaces", module.Cleanup(module.Round(core.Logger, "assistant workspaces expiry", workspaceSweepEvery, files.Sweep)))
-	handlers := httpapi.NewHandlers(p.assistants, httpapi.Parts{
-		Billing: p.billing, Skills: skillsService, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
-		Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
-		Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
-		Capabilities: capabilities.NewService(capabilities.Ports{
-			Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: skillsService, Hooks: p.rules, Connectors: connectorService,
-		}),
-		Runtimes: core.Runtimes(),
-	})
+	handlers := apiHandlers(core, st, p, guide, connectorService)
 	return module.Provides{
 		API:           api.AssistantPart{AssistantOperations: handlers},
 		Status:        httpapi.Status,
@@ -299,4 +292,18 @@ func followUps(logger *slog.Logger, events *rules.Service, every time.Duration) 
 			}
 		})
 	}
+}
+
+// apiHandlers are the module's operations, which the invocations module's
+// /agents asks for a hosted agent too (Provides.Agents).
+func apiHandlers(core module.Core, st APIStores, p apiParts, guide *handbook.Service, connectorService *connectors.Service) *httpapi.Handlers {
+	return httpapi.NewHandlers(p.assistants, httpapi.Parts{
+		Billing: p.billing, Skills: p.skills, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
+		Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
+		Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
+		Capabilities: capabilities.NewService(capabilities.Ports{
+			Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: p.skills, Hooks: p.rules, Connectors: connectorService,
+		}),
+		Runtimes: core.Runtimes(),
+	})
 }

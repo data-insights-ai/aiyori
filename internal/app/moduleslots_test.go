@@ -68,31 +68,32 @@ func (c fixedCosts) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uu
 // oneAgent hosts one assistant every caller sees; what else the
 // module does is not asked.
 type oneAgent struct {
-	module.HostedAgent
 	module.Agents
+
+	hosted module.HostedAgent
 }
 
 func (a oneAgent) Visible(context.Context) ([]module.HostedAgent, error) {
-	return []module.HostedAgent{a.HostedAgent}, nil
+	return []module.HostedAgent{a.hosted}, nil
 }
 
 func (a oneAgent) VisibleOne(_ context.Context, id uuid.UUID) (module.HostedAgent, bool, error) {
-	return a.HostedAgent, id == a.ID, nil
+	return a.hosted, id == a.hosted.ID, nil
 }
 
 // The list of every agent shows the assistants of the module that hosts
 // them while it is on, and none while it is switched off.
 func TestHostedAgentsComeFromTheModuleThatIsOn(t *testing.T) {
 	t.Parallel()
-	helper := oneAgent{HostedAgent: module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Helper"}}
+	helper := oneAgent{hosted: module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Helper"}}
 	built := []module.Built{{Name: "invocations"}, {Name: "assistant", Agents: helper}}
 	on := hostedAgents{&built, func(string) bool { return true }}
 	got, err := on.Visible(t.Context())
-	if err != nil || len(got) != 1 || got[0] != helper.HostedAgent {
+	if err != nil || len(got) != 1 || got[0] != helper.hosted {
 		t.Errorf("with the assistant module on: %v %v", got, err)
 	}
-	one, ok, err := on.VisibleOne(t.Context(), helper.ID)
-	if err != nil || !ok || one != helper.HostedAgent {
+	one, ok, err := on.VisibleOne(t.Context(), helper.hosted.ID)
+	if err != nil || !ok || one != helper.hosted {
 		t.Errorf("one with the module on: %v %t %v", one, ok, err)
 	}
 	off := hostedAgents{&built, func(name string) bool { return name != "assistant" }}
@@ -100,7 +101,7 @@ func TestHostedAgentsComeFromTheModuleThatIsOn(t *testing.T) {
 	if err != nil || len(got) != 0 {
 		t.Errorf("with it switched off: %v %v", got, err)
 	}
-	_, ok, err = off.VisibleOne(t.Context(), helper.ID)
+	_, ok, err = off.VisibleOne(t.Context(), helper.hosted.ID)
 	if err != nil || ok {
 		t.Errorf("one with it switched off: %t %v", ok, err)
 	}
