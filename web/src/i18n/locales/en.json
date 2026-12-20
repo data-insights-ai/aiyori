@@ -4017,7 +4017,9 @@
       }
     },
     "pages": "Pages of {{section}}",
-    "instructions": "Instructions"
+    "instructions": "Instructions",
+    "agentRules": "Rules for agents",
+    "limits": "Limits"
   },
   "ui": {
     "cancel": "Cancel",
@@ -4053,6 +4055,10 @@
       "unreachableRead": "Aiyori cannot reach the server. It tries again when the connection is back.",
       "unknown": "Something went wrong. Please try again.",
       "requestId": "Request ID"
+    },
+    "use": {
+      "used": "Used",
+      "ofLimit": "{{used}} of {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -5522,6 +5528,57 @@
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel."
+    }
+  },
+  "agentRules": {
+    "above": {
+      "title": "What comes first",
+      "organization": "Aiyori's own rules come first. The workspace's follow in every run of every agent, then a channel's or the asking person's, then the agent's own.",
+      "channel": "Aiyori's own rules and the workspace's come first; this channel's follow for agents asked here.",
+      "person": "Aiyori's own rules and the workspace's come first; yours follow in your direct conversations with agents.",
+      "agent": "Aiyori's own rules and the workspace's come first, then those of the channel it is asked in or of the person who asks; this agent's own follow.",
+      "link": "Open the workspace's rules for agents"
+    },
+    "of": "Rules for {{name}}"
+  },
+  "limits": {
+    "intro": "Every limit on what agents use, each with what the busiest used of it. The operator sets the hourly limits in the configuration; the money per person is set here and on each AI provider.",
+    "perHour": "{{count}} an hour",
+    "person": "Person",
+    "conversation": "Conversation",
+    "otherConversation": "A conversation you are not in",
+    "noneThisHour": "Nothing used it in the last hour.",
+    "invocations": {
+      "askers": "Askers with the most invocations in the last hour",
+      "channels": "Conversations with the most invocations in the last hour",
+      "title": "Agent invocations"
+    },
+    "runs": {
+      "title": "Runs per person",
+      "intro": "How many runs of agents in Aiyori one person starts in an hour: their mentions, direct conversations, commands and tasks, not comparisons or workspace searches (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Per person",
+      "people": "People with the most runs in the last hour"
+    },
+    "money": {
+      "title": "Money per person",
+      "intro": "What each person may spend a month on the organization's AI providers: each provider's limit per person, unless an admin gave them a limit of their own below. Months are calendar months in UTC.",
+      "perPerson": "{{provider}}, per person",
+      "caption": "What people spent in {{month}} on every AI provider",
+      "spent": "Spent",
+      "own": "Own limit",
+      "providersOwn": "the providers'",
+      "none": "Nobody spent anything this month."
+    },
+    "workflows": {
+      "title": "Workflow runs",
+      "intro": "How many runs one workflow starts in an hour and keeps open at once in each channel, as the workspace's policy sets them within the operator's ceilings; a channel's owners may set lower ones.",
+      "policy": "Change them in the workflows' policy",
+      "perHour": "Runs per workflow",
+      "atOnce": "Open at once",
+      "busiest": "Workflows with the most runs in the last hour",
+      "workflow": "Workflow",
+      "lastHour": "Last hour",
+      "open": "Open now"
     }
   }
 }

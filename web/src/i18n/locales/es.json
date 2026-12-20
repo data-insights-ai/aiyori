@@ -4017,7 +4017,9 @@
       }
     },
     "pages": "Páginas de {{section}}",
-    "instructions": "Instrucciones"
+    "instructions": "Instrucciones",
+    "agentRules": "Reglas para agentes",
+    "limits": "Límites"
   },
   "ui": {
     "cancel": "Cancelar",
@@ -4053,6 +4055,10 @@
       "unreachableRead": "Aiyori no puede conectar con el servidor. Lo intentará de nuevo cuando se restablezca la conexión.",
       "unknown": "Algo ha fallado. Inténtelo de nuevo.",
       "requestId": "ID de la solicitud"
+    },
+    "use": {
+      "used": "Usado",
+      "ofLimit": "{{used}} de {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -5522,6 +5528,57 @@
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
+    }
+  },
+  "agentRules": {
+    "above": {
+      "title": "Lo que rige primero",
+      "organization": "Primero rigen las reglas propias de Aiyori. Las del espacio de trabajo siguen en cada ejecución de cada agente, luego las de un canal o de la persona que pregunta y luego las propias del agente.",
+      "channel": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo; las de este canal siguen para los agentes a los que se pregunta aquí.",
+      "person": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo; las suyas siguen en sus conversaciones directas con agentes.",
+      "agent": "Primero rigen las reglas propias de Aiyori y las del espacio de trabajo, luego las del canal en el que se le pregunta o de la persona que pregunta; las propias de este agente siguen.",
+      "link": "Abrir las reglas del espacio de trabajo para agentes"
+    },
+    "of": "Reglas para {{name}}"
+  },
+  "limits": {
+    "intro": "Todos los límites de lo que usan los agentes, cada uno con lo que los más activos usaron de él. El operador fija los límites por hora en la configuración; el dinero por persona se fija aquí y en cada proveedor de IA.",
+    "perHour": "{{count}} por hora",
+    "person": "Persona",
+    "conversation": "Conversación",
+    "otherConversation": "Una conversación en la que usted no está",
+    "noneThisHour": "Nada lo usó en la última hora.",
+    "invocations": {
+      "askers": "Personas con más invocaciones en la última hora",
+      "channels": "Conversaciones con más invocaciones en la última hora",
+      "title": "Invocaciones de agentes"
+    },
+    "runs": {
+      "title": "Ejecuciones por persona",
+      "intro": "Cuántas ejecuciones de agentes en Aiyori inicia una persona en una hora: sus menciones, conversaciones directas, comandos y tareas, no comparaciones ni búsquedas en el espacio de trabajo (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Por persona",
+      "people": "Personas con más ejecuciones en la última hora"
+    },
+    "money": {
+      "title": "Dinero por persona",
+      "intro": "Lo que cada persona puede gastar al mes en los proveedores de IA de la organización: el límite por persona de cada proveedor, salvo que un administrador le haya dado abajo un límite propio. Los meses son meses naturales en UTC.",
+      "perPerson": "{{provider}}, por persona",
+      "caption": "Lo que las personas gastaron en {{month}} en todos los proveedores de IA",
+      "spent": "Gastado",
+      "own": "Límite propio",
+      "providersOwn": "el de los proveedores",
+      "none": "Nadie ha gastado nada este mes."
+    },
+    "workflows": {
+      "title": "Ejecuciones de flujos de trabajo",
+      "intro": "Cuántas ejecuciones inicia un flujo de trabajo en una hora y mantiene abiertas a la vez en cada canal, según la política del espacio de trabajo dentro de los topes del operador; los propietarios de un canal pueden fijar otros más bajos.",
+      "policy": "Cambiarlos en la política de flujos de trabajo",
+      "perHour": "Ejecuciones por flujo de trabajo",
+      "atOnce": "Abiertas a la vez",
+      "busiest": "Flujos de trabajo con más ejecuciones en la última hora",
+      "workflow": "Flujo de trabajo",
+      "lastHour": "Última hora",
+      "open": "Abiertas ahora"
     }
   }
 }

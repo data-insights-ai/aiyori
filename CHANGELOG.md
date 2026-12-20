@@ -36,6 +36,17 @@ first release they are the whole section.
   with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
   `getWorkflowRunUse` the workflows with the most runs, each in its
   channel, with their open runs.
+- **Administration → Limits** shows every limit on what agents use, each
+  beside what the busiest used of it: agent invocations per person and
+  conversation, runs per person, money per person on the AI providers,
+  and workflow runs. The caps left **Administration → Agents** and the
+  personal spending limits left **AI providers and usage** for it.
+- One **Rules for agents** page per scope holds its instructions, rules,
+  skills and connectors and says what comes before it: **Administration
+  → AI → Rules for agents** for the workspace, **Settings → AI → Rules
+  for agents** for oneself, a channel's **Details → Agents**, and an
+  agent's dialog. It replaces the pages Instructions, Skills and Rules;
+  their old addresses lead to it.
 
 ### Changed
 

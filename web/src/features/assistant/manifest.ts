@@ -6,38 +6,38 @@
 // events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { adminRoute, settingsRoute } from '../../app/baseRoutes';
+import { adminRoute, movedRoute, settingsRoute } from '../../app/baseRoutes';
 import { integrable } from '../integrations';
 import type { FeatureManifest } from '../slots';
 import { assistantEventKeys } from './realtime';
 
 const assistantAgent = () => import('./setup/AssistantAgent');
 const billingPage = () => import('./billing/BillingPage');
-const hooksPage = () => import('./aihooks/HooksPage');
-const skillsPage = () => import('./skills/SkillsPage');
+const billingLimits = () => import('./billing');
+const rulesPage = () => import('./agentrules');
 const proposalsPage = () => import('./skills/proposals');
 const answerParts = () => import('./answerParts');
 
-/** Settings → AI: the caller's skills, the proposals of skills that wait
- * for the caller, rules and keys, after Agents in the account's group;
- * the assistants are on the Agents page (agentKinds). */
+/** Settings → AI: the caller's rules for agents, the proposals of skills
+ * that wait for the caller and their AI providers, after Agents in the
+ * account's group; the assistants are on the Agents page (agentKinds). */
 const settings = [
   {
     group: 'account',
     under: 'sections.ai',
-    label: 'sections.skills',
+    label: 'sections.agentRules',
     after: 'sections.agents',
     route: createRoute({
       getParentRoute: () => settingsRoute,
-      path: 'ai/skills',
-      component: lazyRouteComponent(skillsPage, 'MySkillsPage'),
+      path: 'ai/rules',
+      component: lazyRouteComponent(rulesPage, 'MyAgentRulesPage'),
     }),
   },
   {
     group: 'account',
     under: 'sections.ai',
     label: 'sections.skillProposals',
-    after: 'sections.skills',
+    after: 'sections.agentRules',
     route: createRoute({
       getParentRoute: () => settingsRoute,
       path: 'ai/skill-proposals',
@@ -47,19 +47,8 @@ const settings = [
   {
     group: 'account',
     under: 'sections.ai',
-    label: 'sections.aiHooks',
-    after: 'sections.skillProposals',
-    route: createRoute({
-      getParentRoute: () => settingsRoute,
-      path: 'ai/rules',
-      component: lazyRouteComponent(hooksPage, 'MyAiHooksPage'),
-    }),
-  },
-  {
-    group: 'account',
-    under: 'sections.ai',
     label: 'sections.aiBilling',
-    after: 'sections.aiHooks',
+    after: 'sections.skillProposals',
     route: createRoute({
       getParentRoute: () => settingsRoute,
       path: 'ai/providers',
@@ -69,44 +58,19 @@ const settings = [
 ] as const;
 
 /** Administration → AI, the organization group's last entry: the
- * organization's instructions, skills, rules and keys; the connectors
- * feature adds the catalog. The assistants are on Administration →
- * Agents (agentKinds). */
+ * workspace's rules for agents (instructions, rules, skills, connectors)
+ * and its AI providers; the connectors feature adds the catalog. The
+ * assistants are on Administration → Agents (agentKinds). */
 const admin = [
   {
     group: 'organization',
     under: 'sections.ai',
-    label: 'sections.instructions',
+    label: 'sections.agentRules',
     after: 'imports.title',
     route: createRoute({
       getParentRoute: () => adminRoute,
-      path: 'ai/instructions',
-      component: lazyRouteComponent(
-        () => import('./instructions/InstructionsPage'),
-        'InstructionsPage',
-      ),
-    }),
-  },
-  {
-    group: 'organization',
-    under: 'sections.ai',
-    label: 'sections.skills',
-    after: 'sections.instructions',
-    route: createRoute({
-      getParentRoute: () => adminRoute,
-      path: 'ai/skills',
-      component: lazyRouteComponent(skillsPage, 'OrganizationSkillsPage'),
-    }),
-  },
-  {
-    group: 'organization',
-    under: 'sections.ai',
-    label: 'sections.aiHooks',
-    after: 'sections.skills',
-    route: createRoute({
-      getParentRoute: () => adminRoute,
       path: 'ai/rules',
-      component: lazyRouteComponent(hooksPage, 'OrganizationAiHooksPage'),
+      component: lazyRouteComponent(rulesPage, 'OrganizationAgentRulesPage'),
     }),
   },
   {
@@ -123,6 +87,14 @@ const admin = [
 ] as const;
 
 export const assistant = {
+  // The addresses the rules for agents and the AI providers replaced.
+  routes: [
+    movedRoute('/settings/ai/skills', '/settings/ai/rules'),
+    movedRoute('/settings/ai/keys', '/settings/ai/providers'),
+    movedRoute('/admin/ai/instructions', '/admin/ai/rules'),
+    movedRoute('/admin/ai/skills', '/admin/ai/rules'),
+    movedRoute('/admin/ai/keys', '/admin/ai/providers'),
+  ],
   settings,
   agentKinds: [
     {
@@ -134,6 +106,10 @@ export const assistant = {
     },
   ],
   admin,
+  limits: [
+    lazyRouteComponent(billingLimits, 'RunLimits'),
+    lazyRouteComponent(billingLimits, 'MoneyLimits'),
+  ],
   // A conversation's AI settings, on its Agents tab where integrations
   // may act.
   agentsTabParts: [

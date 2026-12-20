@@ -6,6 +6,7 @@ import { renderPage } from '../../chat/testing';
 
 import { openNew, openRecord } from '../../../test/dialogs';
 import { MyAiBillingPage, OrganizationAiBillingPage } from './BillingPage';
+import { MoneyLimits } from './MoneyLimits';
 
 test('an admin adds an organization key, which shows only its last four characters', async () => {
   renderPage(OrganizationAiBillingPage);
@@ -76,9 +77,8 @@ test('a person reads the policy and keeps keys of their own', async () => {
   expect(await screen.findByText('No AI providers yet')).toBeInTheDocument();
 });
 
-test('an admin gives one person a limit, found by name or address', async () => {
-  renderPage(OrganizationAiBillingPage);
-  await userEvent.click(await screen.findByRole('tab', { name: "People's" }));
+test('an admin gives one person a limit on the Limits page, found by name or address', async () => {
+  renderPage(MoneyLimits);
   const form = await openNew('Set a limit');
   const person = form.getByRole('combobox', { name: 'Person' });
   await userEvent.type(person, 'bob@');

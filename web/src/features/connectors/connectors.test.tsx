@@ -18,7 +18,7 @@ import {
 import { useTopic } from '../../realtime/useTopic';
 import { ConnectorCallbackPage } from './ConnectorCallback';
 import { MyConnectorsPage, OrganizationConnectorsPage } from './ConnectorsPage';
-import { OrganizationSkillsPage } from '../assistant/skills/SkillsPage';
+import { OrganizationAgentRulesPage } from '../assistant/agentrules';
 
 /** The caller's own topic, which the shell follows. */
 function MyTopic() {
@@ -75,7 +75,7 @@ async function startDriveSignIn() {
 }
 
 test('an admin adds a server to the catalog, binds one to the organization, and its imported skill waits for approval', async () => {
-  renderPages(OrganizationConnectorsPage, OrganizationSkillsPage);
+  renderPages(OrganizationConnectorsPage, OrganizationAgentRulesPage);
   expect(await screen.findByRole('heading', { name: 'Drive' })).toBeInTheDocument();
   const add = await openNew('Add server');
   await userEvent.type(add.getByLabelText('Title'), 'Calendar');
@@ -87,12 +87,10 @@ test('an admin adds a server to the catalog, binds one to the organization, and 
   await userEvent.click(add.getByRole('button', { name: 'Add server' }));
   expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
 
-  const connectors = screen.getAllByRole('tablist')[0];
-  if (!connectors) throw new Error('no tabs');
-  await userEvent.click(within(connectors).getByRole('tab', { name: 'Organization' }));
+  // The organization's connectors are on its rules for agents.
   const bind = await openNew('Add connector');
   await userEvent.click(bind.getByRole('button', { name: 'Add connector' }));
-  const drive = await openRecord('Drive', screen.getAllByRole('tabpanel')[0]);
+  const drive = await openRecord('Drive', screen.getAllByRole('tabpanel')[1]);
   await userEvent.click(await drive.findByRole('button', { name: 'Import skills of Drive' }));
   expect(await drive.findByText('1 skill imported')).toBeInTheDocument();
   await userEvent.click(drive.getByRole('button', { name: 'Close' }));

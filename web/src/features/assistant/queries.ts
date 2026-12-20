@@ -79,6 +79,8 @@ export const billingKeys = {
   /** Every month's usage (ai_usage.changed). */
   allUsage: ['billing', 'usage'] as const,
   usage: (month: string, by: UsageGrouping) => ['billing', 'usage', month, by] as const,
+  /** The runs per person with their use in the last hour (Limits). */
+  runUse: ['billing', 'run-use'] as const,
 };
 
 /** The assistants the caller sees: the organization's, their own, and for

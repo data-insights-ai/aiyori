@@ -3,105 +3,50 @@ import { Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
 import { ScopeTabs } from '../../ui/lists/ScopeTabs';
-import {
-  ChannelsNote,
-  useOwnAssistants,
-  OneOf,
-  type OwnerChoice,
-  useAssistants,
-} from '../assistant';
+import { ChannelsNote } from '../assistant';
 import { ConnectionPanel } from './ConnectionPanel';
-import { ConnectorPanel } from './ConnectorPanel';
 import { BuiltinPanels } from './builtin';
 import { ServerCatalog } from './ServerCatalog';
 
-/** /settings/connectors: the caller's accounts at built-in connectors, their own
- * connectors and sign-ins, and those of their own assistants; a channel's
- * are on its Agents tab. */
+/** /settings/connectors: the caller's accounts at built-in connectors and
+ * their sign-ins. Which connectors agents use is in the rules for agents:
+ * one's own under Settings → AI, a channel's in its details, an agent's
+ * in its dialog. */
 export function MyConnectorsPage() {
   const { t } = useTranslation();
-  const { me, assistants } = useOwnAssistants();
   return (
     <Stack>
-      <ScopeTabs scopes={['mine', 'assistant']}>
-        {(scope) => {
-          if (scope === 'mine')
-            return (
-              <Stack>
-                <BuiltinPanels />
-                {me && (
-                  <ConnectorPanel
-                    label={t('connectors.mine')}
-                    note={t('connectors.mineIntro')}
-                    scope="person"
-                    ownerId={me.id}
-                  />
-                )}
-                <ConnectionPanel
-                  title={t('connectors.mySignIns')}
-                  intro={t('connectors.mySignInsIntro')}
-                  side="person"
-                />
-              </Stack>
-            );
-          return <AssistantConnectors assistants={assistants} />;
-        }}
-      </ScopeTabs>
+      <BuiltinPanels />
+      <ConnectionPanel
+        title={t('connectors.mySignIns')}
+        intro={t('connectors.mySignInsIntro')}
+        side="person"
+      />
       <ChannelsNote admin={false} />
     </Stack>
   );
 }
 
-/** /admin/ai/connectors: the catalog, the organization's connectors and
- * sign-ins, and every assistant's; a channel's are on its Agents tab. */
+/** /admin/ai/connectors: the catalog and the organization's sign-ins.
+ * Which connectors agents use is in the rules for agents. */
 export function OrganizationConnectorsPage() {
   const { t } = useTranslation();
-  const assistants = (useAssistants().data ?? []).map((a) => ({ id: a.id, name: a.displayName }));
   return (
     <Stack>
-      <ScopeTabs scopes={['catalog', 'organization', 'assistant']}>
-        {(scope) => {
-          if (scope === 'catalog') return <ServerCatalog />;
-          if (scope === 'organization')
-            return (
-              <Stack>
-                <ConnectorPanel
-                  label={t('connectors.organization')}
-                  note={t('connectors.organizationIntro')}
-                  scope="organization"
-                />
-                <ConnectionPanel
-                  title={t('connectors.organizationSignIns')}
-                  intro={t('connectors.organizationSignInsIntro')}
-                  side="organization"
-                />
-              </Stack>
-            );
-          return <AssistantConnectors assistants={assistants} />;
-        }}
+      <ScopeTabs scopes={['catalog', 'organization']}>
+        {(scope) =>
+          scope === 'catalog' ? (
+            <ServerCatalog />
+          ) : (
+            <ConnectionPanel
+              title={t('connectors.organizationSignIns')}
+              intro={t('connectors.organizationSignInsIntro')}
+              side="organization"
+            />
+          )
+        }
       </ScopeTabs>
       <ChannelsNote admin />
     </Stack>
-  );
-}
-
-/** An assistant's connectors, one assistant at a time. */
-function AssistantConnectors({ assistants }: { assistants: OwnerChoice[] }) {
-  const { t } = useTranslation();
-  return (
-    <OneOf kind="assistant" label={t('skills.assistant')} choices={assistants}>
-      {(id, picker) => (
-        <ConnectorPanel
-          key={id}
-          label={t('connectors.ofAssistant', {
-            assistant: assistants.find((a) => a.id === id)?.name ?? '',
-          })}
-          note={t('connectors.assistantIntro')}
-          scope="agent"
-          ownerId={id}
-          picker={picker}
-        />
-      )}
-    </OneOf>
   );
 }

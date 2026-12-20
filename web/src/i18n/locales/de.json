@@ -4017,7 +4017,9 @@
       }
     },
     "pages": "Seiten von {{section}}",
-    "instructions": "Anweisungen"
+    "instructions": "Anweisungen",
+    "agentRules": "Regeln für Agenten",
+    "limits": "Limits"
   },
   "ui": {
     "cancel": "Abbrechen",
@@ -4053,6 +4055,10 @@
       "unreachableRead": "Aiyori erreicht den Server nicht. Es versucht es erneut, sobald die Verbindung wieder besteht.",
       "unknown": "Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.",
       "requestId": "Anfrage-ID"
+    },
+    "use": {
+      "used": "Genutzt",
+      "ofLimit": "{{used}} von {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -5522,6 +5528,57 @@
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
+    }
+  },
+  "agentRules": {
+    "above": {
+      "title": "Was zuerst gilt",
+      "organization": "Zuerst gelten die eigenen Regeln von Aiyori. Die des Arbeitsbereichs folgen in jedem Lauf jedes Agenten, dann die eines Kanals oder der fragenden Person, dann die eigenen des Agenten.",
+      "channel": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs; die dieses Kanals folgen für Agenten, die hier gefragt werden.",
+      "person": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs; Ihre folgen in Ihren Direktunterhaltungen mit Agenten.",
+      "agent": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs, dann die des Kanals, in dem er gefragt wird, oder der fragenden Person; die eigenen dieses Agenten folgen.",
+      "link": "Regeln des Arbeitsbereichs für Agenten öffnen"
+    },
+    "of": "Regeln für {{name}}"
+  },
+  "limits": {
+    "intro": "Alle Limits dessen, was Agenten nutzen, jedes mit dem, was die Aktivsten davon genutzt haben. Die stündlichen Limits legt der Betreiber in der Konfiguration fest; das Geld je Person hier und bei jedem KI-Anbieter.",
+    "perHour": "{{count}} pro Stunde",
+    "person": "Person",
+    "conversation": "Unterhaltung",
+    "otherConversation": "Eine Unterhaltung, in der Sie nicht sind",
+    "noneThisHour": "In der letzten Stunde wurde es nicht genutzt.",
+    "invocations": {
+      "askers": "Fragende mit den meisten Aufrufen in der letzten Stunde",
+      "channels": "Unterhaltungen mit den meisten Aufrufen in der letzten Stunde",
+      "title": "Aufrufe von Agenten"
+    },
+    "runs": {
+      "title": "Läufe je Person",
+      "intro": "Wie viele Läufe von Agenten in Aiyori eine Person in einer Stunde startet: ihre Erwähnungen, Direktunterhaltungen, Befehle und Aufgaben, keine Vergleiche oder Suchen im Arbeitsbereich (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Je Person",
+      "people": "Personen mit den meisten Läufen in der letzten Stunde"
+    },
+    "money": {
+      "title": "Geld je Person",
+      "intro": "Was jede Person im Monat bei den KI-Anbietern der Organisation ausgeben darf: das Limit je Person jedes Anbieters, sofern ein Administrator ihr unten kein eigenes Limit gegeben hat. Monate sind Kalendermonate in UTC.",
+      "perPerson": "{{provider}}, je Person",
+      "caption": "Was Personen im {{month}} bei allen KI-Anbietern ausgegeben haben",
+      "spent": "Ausgegeben",
+      "own": "Eigenes Limit",
+      "providersOwn": "das der Anbieter",
+      "none": "In diesem Monat hat niemand etwas ausgegeben."
+    },
+    "workflows": {
+      "title": "Workflow-Läufe",
+      "intro": "Wie viele Läufe ein Workflow in einer Stunde startet und gleichzeitig offen hält, in jedem Kanal, wie die Richtlinie des Arbeitsbereichs sie innerhalb der Obergrenzen des Betreibers festlegt; die Inhaber eines Kanals können niedrigere festlegen.",
+      "policy": "In der Richtlinie für Workflows ändern",
+      "perHour": "Läufe je Workflow",
+      "atOnce": "Gleichzeitig offen",
+      "busiest": "Workflows mit den meisten Läufen in der letzten Stunde",
+      "workflow": "Workflow",
+      "lastHour": "Letzte Stunde",
+      "open": "Jetzt offen"
     }
   }
 }

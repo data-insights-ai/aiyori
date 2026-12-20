@@ -3,13 +3,11 @@ import { Panel, Select, Stack } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ScopeTabs } from '../../../ui/lists/ScopeTabs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type AiBillingPolicy, useAiBilling, useSetAiBilling } from './billingQueries';
 import { ChannelsNote, type UsageGrouping, useChannelChoices } from '..';
 import { ProviderPanel } from './ProviderPanel';
-import { PersonLimitsPanel } from './PersonLimitsPanel';
 import { SearchPanel } from './SearchPanel';
 import { UsagePanel } from './UsagePanel';
 import { useNames } from '../../people/directory';
@@ -49,38 +47,28 @@ export function MyAiBillingPage() {
   );
 }
 
-/** /admin/ai/providers: the organization with the policy, its keys, the
- * workspace search's model and everyone's usage; then the people's own
- * limits. A channel's keys are on its Agents tab. */
+/** /admin/ai/providers: the policy, the organization's AI providers, the
+ * workspace search's model and everyone's usage. A channel's AI providers
+ * are on its Agents tab, the limits per person on the Limits page. */
 export function OrganizationAiBillingPage() {
   const { t } = useTranslation();
   const { names } = useChannelChoices(true);
   const name = useNamer(names);
   return (
-    <Stack>
-      <ScopeTabs scopes={['organization', 'people']}>
-        {(scope) =>
-          scope === 'organization' ? (
-            <Stack gap={32}>
-              <PolicySection />
-              <ProviderPanel
-                label={t('billing.keys.organization')}
-                note={t('billing.keys.organizationIntro')}
-                scope="organization"
-              />
-              <SearchPanel />
-              <UsagePanel
-                title={t('billing.usage.all')}
-                intro={t('billing.usage.allIntro')}
-                groupings={['person', 'channel', 'model']}
-                name={name}
-              />
-            </Stack>
-          ) : (
-            <PersonLimitsPanel />
-          )
-        }
-      </ScopeTabs>
+    <Stack gap={32}>
+      <PolicySection />
+      <ProviderPanel
+        label={t('billing.keys.organization')}
+        note={t('billing.keys.organizationIntro')}
+        scope="organization"
+      />
+      <SearchPanel />
+      <UsagePanel
+        title={t('billing.usage.all')}
+        intro={t('billing.usage.allIntro')}
+        groupings={['person', 'channel', 'model']}
+        name={name}
+      />
       <ChannelsNote admin />
     </Stack>
   );
