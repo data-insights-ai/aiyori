@@ -106,3 +106,76 @@ func claimedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key strin
 	}
 	return r, claim.EffectID
 }
+
+const parallelDef = `{"trigger":{"kind":"member"},"steps":[{"id":"p","kind":"parallel","branches":[` +
+	`{"steps":[{"id":"a","kind":"wait","minutes":1}]},{"steps":[{"id":"b","kind":"wait","minutes":1}]}]}]}`
+
+// branchSteps: a step in an open branch of a parallel step is claimed,
+// and what it posted wakes its run and finds it, as the run's own
+// position does; once its branch ended, it is none of these.
+func branchSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, parallelDef)
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const branch, at = "/steps/0/branches/0", "/steps/0/branches/0/steps/0"
+	started := r
+	started.Data = map[string]string{"trigger.member": "x", workflows.BranchKey(branch): at}
+	started.UpdatedAt = runAt.Add(time.Second)
+	if err := s.MoveRun(t.Context(), started, r, nil, workflows.RunEventOf(started)); err != nil {
+		t.Fatal(err)
+	}
+	step := workflows.StepRun{Path: at, StepID: "a", Kind: "wait", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runAt}
+	claimed, err := s.ClaimStep(t.Context(), r.ID, step)
+	if err != nil || claimed.EffectID != step.EffectID {
+		t.Fatalf("the claim of the branch's step: %+v, %v", claimed, err)
+	}
+	waiting := started
+	waiting.State, waiting.WaitUntil, waiting.UpdatedAt = workflows.RunWaiting, runAt.Add(time.Hour), runAt.Add(2*time.Second)
+	if err := s.MoveRun(t.Context(), waiting, started, nil, workflows.RunEventOf(waiting)); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := s.RunAtStep(t.Context(), step.EffectID); err != nil || found.ID != r.ID {
+		t.Errorf("the run at the branch's step: %+v, %v", found, err)
+	}
+	enqueued()
+	woke, err := s.WakeStep(t.Context(), step.EffectID, runAt.Add(time.Minute))
+	if err != nil || !woke {
+		t.Fatalf("the branch's step woke %v, %v", woke, err)
+	}
+	if ids := enqueued(); !slices.Equal(ids, []uuid.UUID{r.ID}) {
+		t.Errorf("enqueued %v; want the woken run", ids)
+	}
+	running, err := s.Run(t.Context(), r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endedBranch(t, s, running, step, branch)
+}
+
+// endedBranch ends the branch of step: its effect then wakes and finds
+// nothing, and a claim in a branch the run is not in is refused.
+func endedBranch(t *testing.T, s workflows.Store, running workflows.Run, step workflows.StepRun, branch string) {
+	r := running
+	done := step
+	done.State, done.EndedAt = workflows.StepSucceeded, runAt.Add(2*time.Minute)
+	ended := running
+	ended.Data = map[string]string{"trigger.member": "x", workflows.BranchKey(branch): workflows.BranchEnded}
+	ended.UpdatedAt = runAt.Add(2 * time.Minute)
+	if err := s.MoveRun(t.Context(), ended, running, []workflows.StepRun{done}, workflows.RunEventOf(ended)); err != nil {
+		t.Fatal(err)
+	}
+	if woke, err := s.WakeStep(t.Context(), step.EffectID, runAt.Add(3*time.Minute)); err != nil || woke {
+		t.Errorf("an ended branch's step woke %v, %v", woke, err)
+	}
+	if _, err := s.RunAtStep(t.Context(), step.EffectID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("the run at an ended branch's step: %v; want ErrNotFound", err)
+	}
+	again := workflows.StepRun{
+		Path: "/steps/0/branches/1/steps/0", StepID: "b", Kind: "wait", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runAt,
+	}
+	if _, err := s.ClaimStep(t.Context(), r.ID, again); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a claim in a branch the run is not in: %v; want a conflict", err)
+	}
+}

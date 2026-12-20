@@ -55,7 +55,7 @@ Over the API: `listWorkflows` without a channel gives the same overview;
 | **Shortest schedule interval (minutes)** | 5 |
 | **Data per run (bytes)** | 1 MiB |
 | **Keep run data (days)** | 0: as long as each channel's retention |
-| **Branches per parallel step** (kept for the parallel step of 0.6.0) | 5 |
+| **Branches per parallel step** | 5 |
 | **People's own workflows** (Settings → Workflows) | on |
 | **Workflows per person** (1 to 1000) | 50 |
 

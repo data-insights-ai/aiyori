@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import type { WorkflowKind } from '../queries';
-import { type Result, kindOf, resultsOf } from './catalog';
+import { type Field, type Result, fieldsOf, holdsSteps, kindOf, resultsOf } from './catalog';
 
 // A definition while it is edited: every change makes a new one, so the
 // page sends what it shows. A place in it is a path of field names and
@@ -55,10 +55,12 @@ export function moveStep(def: Definition, list: Path, index: number, delta: -1 |
 }
 
 /** Removes a step; a nested list left empty is left out, as an optional
- * branch without steps is absent. */
+ * branch without steps is absent. A parallel step's branch keeps its
+ * list, empty, so steps can be added to it again. */
 export function removeStep(def: Definition, list: Path, index: number): Definition {
   const steps = listAt(def, list).filter((_, i) => i !== index);
-  return setAt(def, list, steps.length === 0 && list.length > 1 ? undefined : steps);
+  const optional = list.length > 1 && list[list.length - 3] !== 'branches';
+  return setAt(def, list, steps.length === 0 && optional ? undefined : steps);
 }
 
 /** Every step id the definition holds, at any depth. */
@@ -84,9 +86,18 @@ export function newId(def: Definition, kind: string): string {
   return `${base}_${String(n)}`;
 }
 
-/** Appends a new step of `kind` to the list at `list`. */
-export function addStep(def: Definition, list: Path, kind: string): Definition {
-  return setAt(def, list, [...listAt(def, list), { id: newId(def, kind), kind }]);
+/** A new step of `kind`: a parallel step starts with two branches. */
+function newStep(def: Definition, kind: string): WorkflowNode {
+  const step: WorkflowNode = { id: newId(def, kind), kind };
+  if (kind === 'parallel') step.branches = [{ steps: [] }, { steps: [] }];
+  return step;
+}
+
+/** Puts a new step of `kind` at `index` of the list at `list`. */
+export function insertStep(def: Definition, list: Path, index: number, kind: string): Definition {
+  const steps = [...listAt(def, list)];
+  steps.splice(index, 0, newStep(def, kind));
+  return setAt(def, list, steps);
 }
 
 /** A value the trigger or an earlier step gives: `ref` goes between
@@ -113,13 +124,116 @@ export function referencesAt(
     const list = at(parent, [path[i] ?? '']);
     const index = Number(path[i + 1]);
     if (!Array.isArray(list)) break;
-    for (const step of (list as WorkflowNode[]).slice(0, index)) {
-      if (typeof step.id !== 'string') continue;
-      const id = step.id;
-      for (const r of resultsOf(kindOf(kinds, step.kind, 'step')))
-        out.push({ ...r, ref: `steps.${id}.${r.name}`, step: id });
-    }
+    for (const step of (list as WorkflowNode[]).slice(0, index)) out.push(...given(step, kinds));
     parent = list[index];
   }
   return out;
 }
+
+/** The values a step gives the steps after it: its own results, and a
+ * parallel step every branch's, as the steps after its join read them. */
+function given(step: WorkflowNode, kinds: readonly WorkflowKind[]): Reference[] {
+  if (typeof step.id !== 'string') return [];
+  const id = step.id;
+  const own = resultsOf(kindOf(kinds, step.kind, 'step')).map((r) => ({
+    ...r,
+    ref: `steps.${id}.${r.name}`,
+    step: id,
+  }));
+  const branches = Array.isArray(step.branches) ? (step.branches as { steps?: unknown }[]) : [];
+  const inner = branches.flatMap((b) =>
+    Array.isArray(b.steps) ? (b.steps as WorkflowNode[]).flatMap((s) => given(s, kinds)) : [],
+  );
+  return [...own, ...inner];
+}
+
+/** A list of steps the definition holds: the workflow's own, a step's
+ * (its `field`: then, otherwise, recover) or a branch of a parallel
+ * step's (`branch`, from 0). `owner` is the step that holds it. */
+export interface StepList {
+  list: Path;
+  owner?: Path;
+  field?: string;
+  branch?: number;
+}
+
+/** Every list of steps in reading order, at any depth, as the catalog
+ * gives a step its lists: a condition both its branches, a step the
+ * steps that recover once it says recover or has them, a parallel step
+ * each of its branches. */
+export function stepLists(def: Definition, kinds: readonly WorkflowKind[]): StepList[] {
+  const out: StepList[] = [];
+  const walk = (list: Path) => {
+    listAt(def, list).forEach((step, i) => {
+      const owner = [...list, i];
+      for (const f of listsOf(step, kinds)) {
+        if (f.control === 'branches') {
+          branchesAt(def, owner).forEach((_, b) => {
+            const inner = [...owner, 'branches', b, 'steps'];
+            out.push({ list: inner, owner, field: f.name, branch: b });
+            walk(inner);
+          });
+        } else {
+          out.push({ list: [...owner, f.name], owner, field: f.name });
+          walk([...owner, f.name]);
+        }
+      }
+    });
+  };
+  out.push({ list: ['steps'] });
+  walk(['steps']);
+  return out;
+}
+
+/** The fields of a step that hold steps, as its list shows them. */
+export function listsOf(step: WorkflowNode, kinds: readonly WorkflowKind[]): Field[] {
+  const recovers = step.onFailure === 'recover' || step.recover !== undefined;
+  const kind = kindOf(kinds, step.kind, 'step');
+  if (!kind) return [];
+  return fieldsOf(kind)
+    .filter(holdsSteps)
+    .filter((f) => f.name !== 'recover' || recovers);
+}
+
+const startsWith = (path: Path, prefix: Path) =>
+  prefix.length <= path.length && prefix.every((p, i) => path[i] === p);
+
+/** The lists the step at `path` may move to: every other, but those it
+ * holds itself. */
+export function targetsOf(def: Definition, kinds: readonly WorkflowKind[], path: Path): StepList[] {
+  const from = path.slice(0, -1);
+  return stepLists(def, kinds).filter(
+    (l) => !startsWith(l.list, path) && l.list.join('/') !== from.join('/'),
+  );
+}
+
+/** Moves the step at `path` into the list at `to`, before the step at
+ * `index` as the list is before the move (its end when absent); a path
+ * after the step in the same list names one index lower once it left.
+ * With the step's new path. */
+export function moveStepTo(
+  def: Definition,
+  path: Path,
+  to: Path,
+  index?: number,
+): [Definition, Path] {
+  const step = at(def, path) as WorkflowNode | undefined;
+  const from = path.slice(0, -1);
+  const fromIndex = Number(path[path.length - 1]);
+  if (!step || startsWith(to, path)) return [def, path];
+  const left = removeStep(def, from, fromIndex);
+  const shifted =
+    startsWith(to, from) && to.length > from.length && Number(to[from.length]) > fromIndex
+      ? to.map((p, i) => (i === from.length ? Number(p) - 1 : p))
+      : to;
+  const steps = [...listAt(left, shifted)];
+  const same = shifted.join('/') === from.join('/');
+  const asked = index ?? Infinity;
+  const place = Math.min(steps.length, same && asked > fromIndex ? asked - 1 : asked);
+  steps.splice(place, 0, step);
+  return [setAt(left, shifted, steps), [...shifted, place]];
+}
+
+/** A parallel step's branches, each a list of steps. */
+const branchesAt = (def: Definition, path: Path) =>
+  (at(def, [...path, 'branches']) as unknown[] | undefined) ?? [];

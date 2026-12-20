@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -298,20 +297,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 	defer s.mu.Unlock()
 	deleted = s.deleteOwn(userID, h)
 	s.unnameLimits(userID)
-	for i, r := range s.runs {
-		if !names(r, userID) || s.heldRun(r, h) {
-			continue
-		}
-		if r.StartedBy == userID {
-			r.StartedBy = uuid.UUID{}
-		}
-		r.Data = maps.Clone(r.Data)
-		for _, k := range workflows.PersonKeys {
-			delete(r.Data, k)
-		}
-		r.UpdatedAt = at
-		s.runs[i] = r
-	}
+	s.unnameRuns(userID, at, h)
 	for i, w := range s.workflows {
 		if w.OwnerID != userID {
 			continue
@@ -375,11 +361,11 @@ func (s *Store) Notices() []notify.Request {
 }
 
 // deleteOwn deletes a person's own workflows with their versions and
-// runs, under s.mu, and returns them.
+// the runs no hold in h keeps, under s.mu, and returns them.
 func (s *Store) deleteOwn(userID uuid.UUID, h records.HeldScope) []workflows.Workflow {
 	var out []workflows.Workflow
-	for i := len(s.workflows) - 1; i >= 0; i-- {
-		if w := s.workflows[i]; w.Personal() && w.OwnerID == userID {
+	for i, w := range slices.Backward(s.workflows) {
+		if w.Personal() && w.OwnerID == userID {
 			out = append(out, clone(s.remove(i, h)))
 		}
 	}

@@ -128,19 +128,23 @@ func deleteOwn(ctx context.Context, q *gen.Queries, userID uuid.UUID, h records.
 	return out, err
 }
 
-// PurgeDeleted implements workflows.RunStore: up to limit deleted
-// workflows that a hold kept go once no hold keeps their runs.
-func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, limit int) (int, error) {
+// PurgeDeleted implements workflows.RunStore: of a page of deleted
+// workflows that a hold kept, those go whose runs no hold keeps now.
+func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, after uuid.UUID, limit int) (int, uuid.UUID, error) {
 	var n int64
+	var next uuid.UUID
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		h, err := holdsIn(ctx, q, held)
 		if err != nil {
 			return err
 		}
-		ids, err := q.DeletedWorkflows(ctx, safecast.IntToInt32(limit))
+		ids, err := q.DeletedWorkflows(ctx, gen.DeletedWorkflowsParams{After: after, Lim: safecast.IntToInt32(limit)})
 		if err != nil || len(ids) == 0 {
 			return err
+		}
+		if len(ids) == limit {
+			next = ids[len(ids)-1]
 		}
 		for _, id := range ids {
 			if err := q.LockWorkflowRuns(ctx, id); err != nil {
@@ -154,5 +158,8 @@ func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, limit in
 		n, err = q.DeleteUnkept(ctx, ids)
 		return err
 	})
-	return int(n), err
+	if err != nil {
+		return 0, uuid.UUID{}, err
+	}
+	return int(n), next, nil
 }

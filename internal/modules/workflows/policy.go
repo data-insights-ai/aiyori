@@ -41,8 +41,7 @@ type Limits struct {
 	RunDepth int
 	// StepsPerDefinition counts nested steps too.
 	StepsPerDefinition int
-	// BranchesPerParallel holds a parallel step's branches; the kind comes
-	// with 0.6.0, until then the policy only keeps the value.
+	// BranchesPerParallel holds a parallel step's branches.
 	BranchesPerParallel int
 	// MinIntervalMinutes is the shortest interval of a schedule (and of
 	// repeat, from 0.6.0). Its ceiling is a floor: no policy goes below.
@@ -89,14 +88,15 @@ const maxDataPerRun = 1 << 30
 
 // CheckCeilings reports operator ceilings c that the release cannot keep:
 // more steps than a definition holds, a floor of more than a day, fewer
-// than two branches or more data per run than maxDataPerRun.
+// than two branches or more than a parallel step holds, or more data per
+// run than maxDataPerRun.
 func (c Limits) CheckCeilings() error {
 	var errs []error
 	if c.StepsPerDefinition > definition.MaxSteps {
 		errs = append(errs, redact.Safef("WORKFLOWS_MAX_STEPS must be at most %d", definition.MaxSteps))
 	}
-	if c.BranchesPerParallel < minBranches {
-		errs = append(errs, redact.Safef("WORKFLOWS_MAX_BRANCHES must be at least %d", minBranches))
+	if c.BranchesPerParallel < minBranches || c.BranchesPerParallel > definition.MaxBranches {
+		errs = append(errs, redact.Safef("WORKFLOWS_MAX_BRANCHES must be %d to %d", minBranches, definition.MaxBranches))
 	}
 	if c.MinIntervalMinutes > definition.MaxIntervalMinutes {
 		errs = append(errs, redact.Safef("WORKFLOWS_MIN_INTERVAL_MINUTES must be at most %d", definition.MaxIntervalMinutes))
@@ -302,12 +302,17 @@ func (s *Service) CheckDefinition(ctx context.Context, raw []byte) ([]Problem, e
 }
 
 // notAllowed lists what of a definition pol does not allow: a step of a
-// kind it leaves out, more steps than it holds, a schedule that fires
-// more often than its shortest interval.
+// kind it leaves out, more steps than it holds, a parallel step of more
+// branches, a schedule that fires more often than its shortest interval.
 func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
 	if checked.Steps > pol.Limits.StepsPerDefinition {
 		out = append(out, problem("/definition/steps", definition.CodePolicySteps, definition.Params{"max": pol.Limits.StepsPerDefinition}))
+	}
+	for _, b := range checked.Branches {
+		if b.Count > pol.Limits.BranchesPerParallel {
+			out = append(out, problem("/definition"+b.Path, definition.CodePolicyBranches, definition.Params{"max": pol.Limits.BranchesPerParallel}))
+		}
 	}
 	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
 		out = append(out, problem("/definition"+iv.Path, definition.CodePolicyInterval, definition.Params{"min": pol.Limits.MinIntervalMinutes}))

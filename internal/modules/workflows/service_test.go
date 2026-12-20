@@ -13,8 +13,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -74,7 +74,7 @@ func newWorld(t *testing.T) world {
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
-		Held: func(context.Context) (records.HeldScope, error) { return *w.held, nil },
+		Held:          func(context.Context) (records.HeldScope, error) { return *w.held, nil },
 	})
 	return w
 }

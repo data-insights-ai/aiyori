@@ -209,10 +209,13 @@ type RunStore interface {
 	// but those the holds held reads keep; it returns how many. The store
 	// reads the holds under chat's holds lock, in its transaction.
 	ExpireRunData(ctx context.Context, e records.Expiry, held Holds, limit int) (int, error)
-	// PurgeDeleted deletes up to limit workflows deleted while a legal hold
-	// kept some of their runs, with the runs, once the holds held reads
-	// keep none of them; it returns how many went.
-	PurgeDeleted(ctx context.Context, held Holds, limit int) (int, error)
+	// PurgeDeleted reads up to limit workflows deleted while a legal hold
+	// kept some of their runs, by id after the cursor, deletes the runs the
+	// holds held reads no longer keep and each workflow left without runs;
+	// it returns how many workflows went and the cursor of the next page,
+	// zero after the last. A page of held workflows never stops the purge
+	// of those behind it.
+	PurgeDeleted(ctx context.Context, held Holds, after uuid.UUID, limit int) (purged int, next uuid.UUID, err error)
 	// OpenRuns counts the runs not ended by state, and returns when the
 	// oldest running one last moved; zero when none runs.
 	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)

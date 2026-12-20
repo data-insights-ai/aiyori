@@ -64,7 +64,7 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Held: workflowstest.NoHolds,
+		Held:       workflowstest.NoHolds,
 		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = runs.NewService(runs.Ports{
@@ -160,6 +160,9 @@ type fakeChat struct {
 	// there is,
 	// as an answer may close meanwhile.
 	reading func(messageID uuid.UUID)
+	// posting, when set, runs once right before the next post or opened
+	// answer, as a person may cancel the run meanwhile.
+	posting func()
 }
 
 type post struct {
@@ -240,6 +243,13 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewM
 }
 
 func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	c.mu.Lock()
+	hook := c.posting
+	c.posting = nil
+	c.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	// A poll is checked before the post looks for its id, as chat's
 	// polls.Prepare is.
 	if err := c.preparePoll(ctx, in.Poll); err != nil {

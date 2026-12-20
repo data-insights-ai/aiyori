@@ -48,12 +48,16 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 	}
 	// The workflows deleted while a hold kept some of their runs go once
 	// no hold keeps any (ADR 0023).
-	for n := expireBatch; n == expireBatch; {
-		var err error
-		if n, err = s.p.Store.PurgeDeleted(ctx, s.p.Held, expireBatch); err != nil {
+	for after := (uuid.UUID{}); ; {
+		n, next, err := s.p.Store.PurgeDeleted(ctx, s.p.Held, after, expireBatch)
+		out["deletedWorkflows"] += n
+		if err != nil {
 			return out, err
 		}
-		out["deletedWorkflows"] += n
+		if next == (uuid.UUID{}) {
+			break
+		}
+		after = next
 	}
 	for _, e := range expiries {
 		for {

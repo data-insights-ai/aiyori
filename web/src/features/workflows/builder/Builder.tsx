@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Button, Loading, Section, Stack } from '@data-insights-ai/ui';
+import { type ComponentProps, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { ProblemError } from '../../../api/problem';
+import { ErrorText } from '../../../ui/ErrorText';
+import { usePhoneLayout } from '../../../ui/media';
+import { EditingContext, type Path, useEditing, useKindLabel, useSaveWorkflow } from '../editor';
+import type { Workflow } from '../queries';
+import { type Draft, useDraft } from './draftState';
+import { BuilderGraph } from './Graph';
+import { BuilderHead, NameFields, SaveError } from './HeadFields';
+import { StepList } from './Outline';
+import { type Selection, SelectionContext, samePath, useSelection } from './selection';
+import { AddStepDialog, MoveToBranchDialog } from './StepDialogs';
+import { StepPanel } from './StepPanel';
+import './builder.css';
+
+/** A dialog the list opened: a new step at a drop point, or a step to
+ * move to another branch. */
+type Opened = { add: { list: Path; index: number } } | { move: Path } | null;
+
+/**
+ * The workflow builder (ADR 0037, "Authoring"): a page of its own with
+ * the workflow's name, its list ("When" and "Then") and the selected
+ * step's form in a panel beside it; on a desk the graph stands beside the
+ * list and shares its selection. Changes are a draft until
+ * "Save version"; validateWorkflow marks each problem on its step and
+ * its field. `onSaved` gets the version saved (a new workflow's first).
+ */
+export function Builder({
+  channelId,
+  personal = false,
+  workflow,
+  back,
+  backLabel,
+  onSaved,
+}: {
+  /** The channel the workflow is of; undefined for the workspace's. */
+  channelId: string | undefined;
+  /** A person's own workflow, which has neither channel nor label. */
+  personal?: boolean;
+  /** The workflow to change; none creates one. */
+  workflow?: Workflow | undefined;
+  /** The link back to the list that opened it, and where it goes. */
+  back: ComponentProps<typeof BuilderHead>['back'];
+  backLabel: string;
+  onSaved: (saved: Workflow) => void;
+}) {
+  const { t } = useTranslation();
+  const draft = useDraft(channelId, workflow, personal);
+  const { save, submit, saved, nameTaken } = useSaveVersion(draft, onSaved);
+  // Who reads a workflow but may not manage it (the record hides Edit,
+  // the address does not) sees it as it is and saves nothing.
+  const readOnly = workflow !== undefined && !workflow.manageable;
+  const head = (
+    <BuilderHead
+      title={workflow?.name ?? t('workflows.editor.newTitle')}
+      back={back}
+      backLabel={backLabel}
+      action={
+        <Button
+          loading={save.isPending}
+          disabled={
+            readOnly || !draft.changed || draft.request === undefined || draft.name.trim() === ''
+          }
+          onClick={submit}
+        >
+          {t('workflows.builder.saveVersion')}
+        </Button>
+      }
+    />
+  );
+  if (!draft.editing) {
+    return (
+      <Stack gap={24}>
+        {head}
+        {draft.kinds.error ? (
+          <ErrorText error={draft.kinds.error} />
+        ) : (
+          <Loading label={t('ui.loading')} />
+        )}
+      </Stack>
+    );
+  }
+  return (
+    <EditingContext value={draft.editing}>
+      <Stack gap={24}>
+        {head}
+        {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
+        <NameFields
+          draft={draft}
+          nameTaken={nameTaken}
+          onName={() => {
+            if (nameTaken) save.reset();
+          }}
+        />
+        <SaveError
+          base={draft.base}
+          error={nameTaken ? null : save.error}
+          restart={(w) => {
+            draft.restart(w);
+            save.reset();
+          }}
+        />
+        <Layout />
+        <p role="status" className="visually-hidden">
+          {[draft.said, saved].filter(Boolean).join(' ')}
+        </p>
+      </Stack>
+    </EditingContext>
+  );
+}
+
+/** "Save version": the draft as a new version, or a new workflow; the
+ * draft then starts from it, and a status line says which version. A
+ * taken name is the name field's problem, and the draft stays. */
+function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
+  const { t } = useTranslation();
+  const save = useSaveWorkflow(draft.base);
+  const [saved, setSaved] = useState('');
+  const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
+  const submit = () => {
+    if (!draft.request) return;
+    save.mutate(draft.request, {
+      onSuccess: (w) => {
+        // The draft is done with: the page shows the saved version, and
+        // what others save later.
+        draft.forget();
+        setSaved(t('workflows.builder.saved', { version: w.version }));
+        onSaved(w);
+      },
+    });
+  };
+  return { save, submit, saved, nameTaken };
+}
+
+/** The list, the graph beside it on a desk, and the panel of the
+ * selected step, with the dialogs the list opens. */
+function Layout() {
+  const phone = usePhoneLayout();
+  const [selected, setSelected] = useState<Path>(['trigger']);
+  // On a phone the form is a dialog over the list, open once chosen.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [opened, setOpened] = useState<Opened>(null);
+  const select = (path: Path) => {
+    setSelected(path);
+    setPanelOpen(true);
+  };
+  const selection: Selection = {
+    selected,
+    select,
+    follow: setSelected,
+    addAt: (list, index) => {
+      setOpened({ add: { list, index } });
+    },
+    moveToBranch: (path) => {
+      setOpened({ move: path });
+    },
+  };
+  const close = () => {
+    setOpened(null);
+  };
+  return (
+    <SelectionContext value={selection}>
+      <div className="workflow-builder" data-graph={!phone || undefined}>
+        {!phone && (
+          <div className="workflow-builder-graph">
+            <BuilderGraph />
+          </div>
+        )}
+        <ListColumn />
+        <StepPanel
+          open={panelOpen}
+          onClose={() => {
+            setPanelOpen(false);
+          }}
+        />
+      </div>
+      {opened && 'add' in opened && (
+        <AddStepDialog
+          list={opened.add.list}
+          index={opened.add.index}
+          onAdded={(path) => {
+            close();
+            select(path);
+          }}
+          onClose={close}
+        />
+      )}
+      {opened && 'move' in opened && (
+        <MoveToBranchDialog
+          path={opened.move}
+          onMoved={(path) => {
+            close();
+            setSelected(path);
+          }}
+          onClose={close}
+        />
+      )}
+    </SelectionContext>
+  );
+}
+
+/** "When" with the trigger's row, then "Then" with the steps. */
+function ListColumn() {
+  const { t } = useTranslation();
+  return (
+    <div className="workflow-builder-outline">
+      <Section title={t('workflows.editor.when')} heading={2}>
+        <TriggerRow />
+      </Section>
+      <Section title={t('workflows.editor.then')} heading={2}>
+        <StepList list={['steps']} depth={0} />
+      </Section>
+    </div>
+  );
+}
+
+function TriggerRow() {
+  const label = useKindLabel();
+  const { definition } = useEditing();
+  const { selected, select } = useSelection();
+  const current = samePath(selected, ['trigger']);
+  return (
+    <div className="workflow-builder-step" data-selected={current || undefined}>
+      <Button
+        variant="ghost"
+        className="workflow-builder-select"
+        aria-current={current ? 'step' : undefined}
+        onClick={() => {
+          select(['trigger']);
+        }}
+      >
+        {label('trigger', definition.trigger.kind)}
+      </Button>
+    </div>
+  );
+}

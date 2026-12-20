@@ -47,6 +47,8 @@ type Checked struct {
 	// schedule's shortest (zero without one): the policy bounds both.
 	Steps    int
 	Interval Interval
+	// Branches are the parallel steps' branches, for the policy.
+	Branches []Branches
 	// Examples are the example values where a target goes.
 	Examples []Example
 	Problems []Problem
@@ -118,6 +120,9 @@ type checker struct {
 	count int
 	depth int
 	ids   map[string]bool
+	// joined are the values each parallel step's branches give, by
+	// the path of its branches.
+	joined map[string]map[string]ValueType
 }
 
 func (c *checker) add(path string, code Code, params Params) {
@@ -163,12 +168,13 @@ func (c *checker) trigger(v any) map[string]ValueType {
 }
 
 // steps checks a list of steps; each sees the values of the steps before
-// it in its list and in the lists around it.
-func (c *checker) steps(path string, v any, outer scope) {
+// it in its list and in the lists around it. It returns what the list's
+// steps give.
+func (c *checker) steps(path string, v any, outer scope) map[string]ValueType {
 	items, ok := v.([]any)
 	if !ok || len(items) == 0 {
 		c.add(path, CodeSteps, nil)
-		return
+		return nil
 	}
 	if c.depth++; c.depth > MaxDepth {
 		c.add(path, CodeTooDeep, Params{"max": MaxDepth})
@@ -179,6 +185,7 @@ func (c *checker) steps(path string, v any, outer scope) {
 		results := c.step(itemPath(path, i), item, sc)
 		maps.Copy(sc.values, results)
 	}
+	return sc.values
 }
 
 // step checks one step and returns the values it gives the steps after it.
@@ -204,10 +211,11 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if k.Name == "agent" {
 		c.out.AgentSteps = append(c.out.AgentSteps, id)
 	}
+	given := c.joined[path+"/branches"]
 	if id == "" {
-		return nil
+		return given
 	}
-	return prefixed("steps."+id+".", k.Results)
+	return mergedValues(prefixed("steps."+id+".", k.Results), given)
 }
 
 var stepID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
@@ -307,3 +315,9 @@ func prefixed(prefix string, results map[string]ValueType) map[string]ValueType 
 }
 
 func itemPath(path string, i int) string { return path + "/" + strconv.Itoa(i) }
+
+// mergedValues is a and b in one map.
+func mergedValues(a, b map[string]ValueType) map[string]ValueType {
+	maps.Copy(a, b)
+	return a
+}

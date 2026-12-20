@@ -5,6 +5,7 @@ package workflowstest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -69,12 +70,60 @@ func deletedUnderHold(t *testing.T, s workflows.Store) {
 	if err := s.Insert(t.Context(), again, 50, workflows.Event{}); err != nil {
 		t.Errorf("the name of the deleted workflow: %v", err)
 	}
-	if n, err := s.PurgeDeleted(t.Context(), holding(&scope), 10); err != nil || n != 0 || gone(t, s, kept.ID) {
-		t.Errorf("purged %d while held: %v", n, err)
+	purge(t, s, scope)
+	if gone(t, s, kept.ID) {
+		t.Error("purged while held")
 	}
-	scope = records.HeldScope{}
-	if n, err := s.PurgeDeleted(t.Context(), holding(&scope), 10); err != nil || n != 1 || !gone(t, s, kept.ID) {
-		t.Errorf("purged %d after the hold: %v", n, err)
+	purge(t, s, records.HeldScope{})
+	if !gone(t, s, kept.ID) {
+		t.Error("kept after the hold")
+	}
+}
+
+// purge pages through the deleted workflows two at a time, as the
+// retention sweep does, and returns how many went.
+func purge(t *testing.T, s workflows.Store, scope records.HeldScope) int {
+	t.Helper()
+	total := 0
+	for after := (uuid.UUID{}); ; {
+		n, next, err := s.PurgeDeleted(t.Context(), holding(&scope), after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += n
+		if next == (uuid.UUID{}) {
+			return total
+		}
+		after = next
+	}
+}
+
+// purgedBehindHeld: more deleted workflows than one page that a hold
+// keeps never stop the purge of one behind them that none keeps.
+func purgedBehindHeld(t *testing.T, s workflows.Store) {
+	held, freed := uuid.NewV7(), uuid.NewV7()
+	scope := records.HeldScope{Custodians: []uuid.UUID{held, freed}}
+	var kept []workflows.Run
+	for i := range 3 {
+		w := enabledWorkflow(t, s, memberDef)
+		kept = append(kept, endedRun(t, s, w, fmt.Sprint("member:", i), runAt, nil, held))
+		if err := s.Delete(t.Context(), w.ID, holding(&scope), workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := enabledWorkflow(t, s, memberDef)
+	behind := endedRun(t, s, last, "member:9", runAt, nil, freed)
+	if err := s.Delete(t.Context(), last.ID, holding(&scope), workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	scope.Custodians = []uuid.UUID{held}
+	if n := purge(t, s, scope); n < 1 || !gone(t, s, behind.ID) {
+		t.Errorf("purged %d, the one behind the held ones not", n)
+	}
+	for _, r := range kept {
+		if gone(t, s, r.ID) {
+			t.Errorf("a held run went: %v", r.ID)
+		}
 	}
 }
 

@@ -80,20 +80,9 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		if deleted, err = deleteOwn(ctx, q, userID, h); err != nil {
 			return err
 		}
-		rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
-		if err != nil {
-			return err
-		}
 		var evs []workflows.Event
-		for _, r := range rows {
-			// Each lost its owner, which the channel's list shows.
-			// One that ran leaves the menus if it had a command; an erasure
-			// is rare, so its menus refetch without reading the definition.
-			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID, Commands: r.WasEnabled})
-			if !r.WasEnabled {
-				continue // it did not run: nothing paused to audit
-			}
-			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
+		if paused, evs, err = pauseOwned(ctx, q, userID, at); err != nil {
+			return err
 		}
 		if err := unname(ctx, q, userID); err != nil {
 			return err
@@ -105,4 +94,24 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
 	})
 	return paused, deleted, err
+}
+
+// pauseOwned pauses the channels' workflows the person owned, and
+// returns those that ran and every changed one's event.
+func pauseOwned(ctx context.Context, q *gen.Queries, userID uuid.UUID, at time.Time) (paused []workflows.Workflow, evs []workflows.Event, err error) {
+	rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range rows {
+		// Each lost its owner, which the channel's list shows.
+		// One that ran leaves the menus if it had a command; an erasure
+		// is rare, so its menus refetch without reading the definition.
+		evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID, Commands: r.WasEnabled})
+		if !r.WasEnabled {
+			continue // it did not run: nothing paused to audit
+		}
+		paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
+	}
+	return paused, evs, nil
 }

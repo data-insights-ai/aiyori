@@ -1,4 +1,3 @@
--- contract: v0.5.0 the unique (channel_id, name) of every workflow becomes the partial unique index workflows_channel_name of the rows without a person that are not deleted, which are all the rows v0.5.0-rc.1 reads and writes; it refuses a taken name by the error code alone (no ON CONFLICT names it), so it runs on this schema. After a rollback it lists a workflow deleted under a legal hold as a disabled one, until the hold ends and a later release purges it
 -- widens: workflows_scope_check takes person, a person's own workflows
 -- widens: workflows_workspace_label also places a person's own workflow, by person_id
 -- A person's workflows (docs/adr/0037-workflows.md, "Who creates, sees
@@ -19,9 +18,8 @@
 -- person's topic. NULL for every other run, and the release before
 -- neither reads nor writes it.
 --
--- The checks come NOT VALID, so the lock is short; 00020 validates them.
--- The indexes are built in the transaction: the table holds a few
--- thousand rows at most (the policy's limits).
+-- The checks come NOT VALID, so the lock is short; 00020 validates them
+-- and builds the per-person unique names without blocking a writer.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -39,12 +37,6 @@ ALTER TABLE workflows.workflows DROP CONSTRAINT workflows_workspace_label,
         AND (scope = 'channel' OR owner_id IS NULL)
         AND (scope = 'channel' OR channel_id = '00000000-0000-0000-0000-000000000000')
     ) NOT VALID;
-
-CREATE UNIQUE INDEX workflows_channel_name ON workflows.workflows (channel_id, name)
-    WHERE person_id IS NULL AND deleted_at IS NULL;
-CREATE UNIQUE INDEX workflows_person_name ON workflows.workflows (person_id, name)
-    WHERE person_id IS NOT NULL AND deleted_at IS NULL;
-ALTER TABLE workflows.workflows DROP CONSTRAINT workflows_channel_id_name_key;
 
 ALTER TABLE workflows.runs ADD COLUMN person_id uuid;
 

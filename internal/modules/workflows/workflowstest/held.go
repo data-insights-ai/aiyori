@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
@@ -102,18 +103,21 @@ func (s *Store) remove(i int, h records.HeldScope) workflows.Workflow {
 }
 
 // PurgeDeleted implements workflows.RunStore.
-func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, limit int) (int, error) {
+func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, after uuid.UUID, limit int) (int, uuid.UUID, error) {
 	h, err := holdsOf(ctx, held)
 	if err != nil {
-		return 0, err
+		return 0, uuid.UUID{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	ids := slices.SortedFunc(maps.Keys(s.deleted), func(a, b uuid.UUID) int { return a.Compare(b) })
+	ids = slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id.Compare(after) <= 0 })
+	var next uuid.UUID
+	if len(ids) >= limit {
+		ids, next = ids[:limit], ids[limit-1]
+	}
 	n := 0
-	for _, id := range slices.SortedFunc(maps.Keys(s.deleted), func(a, b uuid.UUID) int { return a.Compare(b) }) {
-		if n == limit {
-			break
-		}
+	for _, id := range ids {
 		s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id && !s.heldRun(r, h) })
 		if !slices.ContainsFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id }) {
 			delete(s.deleted, id)
@@ -121,7 +125,7 @@ func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, limit in
 			n++
 		}
 	}
-	return n, nil
+	return n, next, nil
 }
 
 // Deleted reports whether the store keeps the workflow as deleted, for
@@ -135,3 +139,22 @@ func (s *Store) Deleted(id uuid.UUID) bool {
 
 // NoHolds are the holds of a workspace without any; for tests.
 func NoHolds(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
+
+// unnameRuns takes the person out of the runs that name them, but those
+// a hold in h keeps. The caller holds s.mu.
+func (s *Store) unnameRuns(userID uuid.UUID, at time.Time, h records.HeldScope) {
+	for i, r := range s.runs {
+		if !names(r, userID) || s.heldRun(r, h) {
+			continue
+		}
+		if r.StartedBy == userID {
+			r.StartedBy = uuid.UUID{}
+		}
+		r.Data = maps.Clone(r.Data)
+		for _, k := range workflows.PersonKeys {
+			delete(r.Data, k)
+		}
+		r.UpdatedAt = at
+		s.runs[i] = r
+	}
+}

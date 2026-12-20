@@ -5129,7 +5129,8 @@
       "wait": "Esperar",
       "condition": "Si … si no",
       "record": "Añadir al registro",
-      "remind": "Recordar a alguien"
+      "remind": "Recordar a alguien",
+      "parallel": "Ejecutar ramas en paralelo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5218,14 +5219,10 @@
     },
     "editor": {
       "newTitle": "Nuevo flujo de trabajo",
-      "newWorkspaceTitle": "Nuevo flujo de trabajo del espacio de trabajo",
-      "editTitle": "Editar {{name}}",
       "name": "Nombre",
       "when": "Cuando",
       "then": "Entonces",
       "trigger": "Empieza",
-      "create": "Crear flujo de trabajo",
-      "save": "Guardar",
       "stepTitle": "Paso {{n}}: {{kind}}",
       "branch": "Rama {{n}} de {{count}}: {{name}}",
       "moveUp": "Subir",
@@ -5347,6 +5344,10 @@
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
+      "branch": "Una rama contiene una lista de pasos.",
+      "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
+      "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal.",
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
       "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
       "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "personPlace": "Elija un canal o una {{open}}referencia{{close}}: un flujo de trabajo propio no tiene canal propio.",
@@ -5391,6 +5392,10 @@
       "wait": "Esperar una decisión",
       "personId": "Persona",
       "inMinutes": "En … minutos",
+      "branches": "Ramas",
+      "join": "Continuar",
+      "n": "Ramas que esperar",
+      "agentId": "Agente",
       "agentId": "Agente",
       "change": "Cuando una entrada",
       "overdueMinutes": "Vencida tras … minutos"
@@ -5412,6 +5417,7 @@
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
       "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
       "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona."
     },
     "choice": {
@@ -5457,6 +5463,11 @@
         "sat": "Sábado",
         "sun": "Domingo"
       },
+      "join": {
+        "all": "Cuando terminen todas las ramas",
+        "any": "Cuando termine una rama",
+        "n": "Cuando terminen tantas"
+      },
       "change": {
         "written": "se escribe",
         "changed": "se modifica",
@@ -5485,6 +5496,8 @@
       "winner": "opción ganadora",
       "tie": "empate",
       "deleted": "eliminada",
+      "ended": "ramas que terminaron",
+      "endedCount": "número de ramas que terminaron",
       "owner": "de quién es la entrada",
       "entryKind": "tipo de entrada",
       "due": "fecha límite"
@@ -5527,6 +5540,30 @@
       "personOff": "Desactivado",
       "workflowsPerPerson": "Flujos de trabajo por persona"
     },
+    "builder": {
+      "title": "Flujo de trabajo",
+      "saveVersion": "Guardar versión",
+      "saved": "Versión {{version}} guardada.",
+      "draft": "Sus cambios son un borrador hasta que guarde una versión.",
+      "addAtEnd": "Añadir paso al final",
+      "addBefore": "Añadir paso antes del paso {{n}}",
+      "addTitle": "Añadir paso",
+      "addBranch": "Añadir rama",
+      "readOnly": "Puede leer este flujo de trabajo; solo quienes lo gestionan pueden guardar una versión.",
+      "branchAdded": "Rama {{n}} añadida",
+      "branchRemoved": "Rama {{n}} quitada con sus pasos",
+      "graph": "Gráfico del flujo de trabajo",
+      "removeBranch": "Quitar la rama {{n}}",
+      "branchOf": "Rama {{n}} de {{count}}",
+      "hasProblems": "Tiene problemas",
+      "moveToBranch": "Mover a una rama",
+      "moveTitle": "Mover {{kind}} a una rama",
+      "branch": "Rama",
+      "move": "Mover",
+      "movedTo": "Movido al final de {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Qué lo inicia"
+    },
     "kindLine": {
       "agent": "Un agente responde en un canal, con una instrucción de este paso.",
       "post": "Publica un texto en un canal, un hilo o solo para quien lo inició.",
@@ -5535,7 +5572,8 @@
       "wait": "Espera unos minutos o hasta una hora del día.",
       "condition": "Ejecuta unos pasos si se cumplen las comparaciones y otros si no.",
       "record": "Escribe una decisión, una pregunta abierta o una tarea en el registro del canal.",
-      "remind": "Crea un recordatorio para una persona."
+      "remind": "Crea un recordatorio para una persona.",
+      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado."
     },
     "triggerKind": {
       "schedule": "Según un horario",
