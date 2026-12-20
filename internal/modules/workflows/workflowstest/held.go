@@ -3,16 +3,36 @@
 package workflowstest
 
 import (
+	"context"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
+// heldRun reports whether a legal hold in h keeps r, as the database's
+// workflows.run_held: its channel is held, a custodian started it, owns
+// it or is named in its data, or a person's own workflow's run acted in
+// a held channel. The caller holds s.mu.
+func (s *Store) heldRun(r workflows.Run, h records.HeldScope) bool {
+	custodian := func(id uuid.UUID) bool { return id != (uuid.UUID{}) && slices.Contains(h.Custodians, id) }
+	if slices.Contains(h.Channels, r.ChannelID) || custodian(r.StartedBy) || custodian(r.PersonID) {
+		return true
+	}
+	for _, v := range r.Data {
+		if slices.ContainsFunc(h.Custodians, func(c uuid.UUID) bool { return c.String() == v }) {
+			return true
+		}
+	}
+	return s.actedInHeld(r, h.Channels)
+}
+
 // actedInHeld reports whether r is a run of a person's own workflow that
-// acted in a held channel, as ExpireRunData keeps it: one its version
-// names as a place, or one its data holds. The caller holds s.mu.
+// acted in a held channel: one its version names as a place, or one its
+// data holds.
 func (s *Store) actedInHeld(r workflows.Run, held []uuid.UUID) bool {
 	if r.PersonID == (uuid.UUID{}) {
 		return false
@@ -26,11 +46,8 @@ func (s *Store) actedInHeld(r workflows.Run, held []uuid.UUID) bool {
 		}
 	}
 	for _, v := range s.versions[r.WorkflowID] {
-		if v.Number != r.Version {
-			continue
-		}
 		var def any
-		if json.Unmarshal(v.Definition, &def) == nil && slices.ContainsFunc(placesIn(def), named) {
+		if v.Number == r.Version && json.Unmarshal(v.Definition, &def) == nil && slices.ContainsFunc(placesIn(def), named) {
 			return true
 		}
 	}
@@ -56,3 +73,65 @@ func placesIn(v any) []string {
 	}
 	return out
 }
+
+// holdsOf reads the holds as the database store does, refusing without
+// them.
+func holdsOf(ctx context.Context, held workflows.Holds) (records.HeldScope, error) {
+	if held == nil {
+		return records.HeldScope{}, workflows.ErrNoHolds
+	}
+	return held(ctx)
+}
+
+// remove takes the workflow at i out of the store: its runs no hold in h
+// keeps go, and so does it, or into deleted with the runs a hold keeps.
+// The caller holds s.mu.
+func (s *Store) remove(i int, h records.HeldScope) workflows.Workflow {
+	w := s.workflows[i]
+	s.workflows = slices.Delete(s.workflows, i, i+1)
+	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == w.ID && !s.heldRun(r, h) })
+	if slices.ContainsFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == w.ID }) {
+		if s.deleted == nil {
+			s.deleted = map[uuid.UUID]workflows.Workflow{}
+		}
+		s.deleted[w.ID] = w
+		return w
+	}
+	delete(s.versions, w.ID)
+	return w
+}
+
+// PurgeDeleted implements workflows.RunStore.
+func (s *Store) PurgeDeleted(ctx context.Context, held workflows.Holds, limit int) (int, error) {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, id := range slices.SortedFunc(maps.Keys(s.deleted), func(a, b uuid.UUID) int { return a.Compare(b) }) {
+		if n == limit {
+			break
+		}
+		s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id && !s.heldRun(r, h) })
+		if !slices.ContainsFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id }) {
+			delete(s.deleted, id)
+			delete(s.versions, id)
+			n++
+		}
+	}
+	return n, nil
+}
+
+// Deleted reports whether the store keeps the workflow as deleted, for
+// the runs a hold keeps; for tests.
+func (s *Store) Deleted(id uuid.UUID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.deleted[id]
+	return ok
+}
+
+// NoHolds are the holds of a workspace without any; for tests.
+func NoHolds(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }

@@ -35,13 +35,17 @@ func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
 	return out, err
 }
 
-// person is the caller when they are a person: only a person keeps
-// workflows of their own, which act as them. An assistant or another
-// service account acts for someone else, and has no personal side to pay.
+// person is the caller when they are a person and no guest: only a
+// member keeps workflows of their own, which act as them. An assistant
+// or another service account acts for someone else, and has no personal
+// side to pay; a guest owns no workflow.
 func (s *Service) person(ctx context.Context) (identity.Principal, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return p, err
+	}
+	if p.Role == identity.RoleGuest {
+		return p, fmt.Errorf("%w: a guest owns no workflow", ErrForbidden)
 	}
 	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{p.UserID})
 	if err != nil {

@@ -351,7 +351,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, ev); err != nil {
+	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)

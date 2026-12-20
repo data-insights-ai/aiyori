@@ -59,7 +59,7 @@ paths:
         A key limited to channels gets, with channelId, only the workflows
         whose every place is one of them.
       tags: [workflow]
-      x-permission: signed-in; without channelId an admin, but for scope person
+      x-permission: signed-in; without channelId an admin, but for scope person every member, no guest
       x-channels: true
       parameters:
         - name: channelId
@@ -119,7 +119,7 @@ paths:
         the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets
         admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin; scope person every person for themselves
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin; scope person every member for themselves, no guest
       x-channels: true
       requestBody:
         required: true

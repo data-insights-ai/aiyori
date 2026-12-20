@@ -46,7 +46,7 @@ func (s *Store) TriggeredEverywhere(ctx context.Context, kind string, after uuid
 		w := toWorkflow(gen.WorkflowRow{
 			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled, Version: r.Version,
 			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID, Autonomy: r.Autonomy,
-			PausedReason: r.PausedReason, LabelID: r.LabelID,
+			PausedReason: r.PausedReason, LabelID: r.LabelID, PersonID: r.PersonID,
 		})
 		out[i] = workflows.Armed{Workflow: w, Since: r.Since}
 	}
@@ -362,12 +362,12 @@ func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID, cha
 	return s.after(ctx, r)
 }
 
-// stateOf is the workflow a retry reads: a person's own row keeps its
-// person in channel_id, not in owner_id (rowPlace).
+// stateOf is the workflow a retry reads: a person's own row has its
+// person in person_id, not in owner_id (rowOwner).
 func stateOf(w gen.WorkflowStateRow) workflows.Workflow {
 	out := workflows.Workflow{Scope: workflows.Scope(w.Scope), Enabled: w.Enabled, OwnerID: orZero(w.OwnerID)}
 	if out.Personal() {
-		out.OwnerID = w.ChannelID
+		out.OwnerID = orZero(w.PersonID)
 	}
 	return out
 }

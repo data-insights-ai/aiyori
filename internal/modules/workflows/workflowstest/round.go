@@ -207,7 +207,7 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	defer s.mu.Unlock()
 	order := make([]int, 0, len(s.runs))
 	for i, r := range s.runs {
-		if expires(r, e, h) && !s.actedInHeld(r, h.Channels) {
+		if expires(r, e) && !s.heldRun(r, h) {
 			order = append(order, i)
 		}
 	}
@@ -219,21 +219,10 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	return n, nil
 }
 
-// expires reports whether r's data goes by e, unless h keeps it.
-func expires(r workflows.Run, e records.Expiry, h records.HeldScope) bool {
-	switch {
-	case !r.State.Ended() || !r.EndedAt.Before(e.Before) || len(r.Data) == 0:
-		return false
-	case e.Channel != (uuid.UUID{}) && r.ChannelID != e.Channel, slices.Contains(h.Channels, r.ChannelID), slices.Contains(h.Custodians, r.StartedBy),
-		r.PersonID != (uuid.UUID{}) && slices.Contains(h.Custodians, r.PersonID):
-		return false
-	}
-	for _, v := range r.Data {
-		if slices.ContainsFunc(h.Custodians, func(c uuid.UUID) bool { return c.String() == v }) {
-			return false
-		}
-	}
-	return true
+// expires reports whether r's data goes by e, unless a hold keeps it.
+func expires(r workflows.Run, e records.Expiry) bool {
+	return r.State.Ended() && r.EndedAt.Before(e.Before) && len(r.Data) > 0 &&
+		(e.Channel == (uuid.UUID{}) || r.ChannelID == e.Channel)
 }
 
 // AbandonedSteps implements workflows.RunStore.

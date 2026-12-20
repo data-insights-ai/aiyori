@@ -64,7 +64,7 @@ func policy(t *testing.T, s workflows.Store) {
 
 // unnamed: erasing the admin who set the policy takes their id off it.
 func unnamed(t *testing.T, s workflows.Store, admin uuid.UUID, stored workflows.Policy) {
-	_, _, err := s.ErasePerson(t.Context(), admin, stored.UpdatedAt.Add(time.Hour))
+	_, _, err := s.ErasePerson(t.Context(), admin, stored.UpdatedAt.Add(time.Hour), NoHolds)
 	if err != nil {
 		t.Fatal(err)
 	}

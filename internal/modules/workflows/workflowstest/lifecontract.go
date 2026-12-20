@@ -39,7 +39,7 @@ func people(t *testing.T, s workflows.Store) {
 	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID}) {
 		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
 	}
-	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
+	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute), NoHolds); err != nil {
 		t.Fatal(err)
 	}
 	if named, err := s.RunsOf(t.Context(), person); err != nil || len(named) != 0 {
@@ -85,7 +85,7 @@ func places(t *testing.T, s workflows.Store) {
 	if got, err := s.AccountPlaces(t.Context(), account); err != nil || !slices.Equal(got, []uuid.UUID{place}) {
 		t.Errorf("places: %v %v", got, err)
 	}
-	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s.AccountPlaces(t.Context(), account); err != nil || len(got) != 1 {
@@ -228,7 +228,7 @@ func storedAccounts(t *testing.T, s workflows.Store) {
 	has(w.ID, account, true, "the workflow's account")
 	has(w.ID, uuid.NewV7(), false, "another account")
 	has(uuid.NewV7(), account, false, "another workflow")
-	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
 	has(w.ID, account, false, "a deleted workflow")

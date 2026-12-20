@@ -92,6 +92,13 @@ func TestAPersonsWorkflowNamesItsPlacesAndIsPaidByThem(t *testing.T) {
 	if _, err := w.s.Create(keyed, w.own("Keyed")); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("a key limited to channels created one: %v", err)
 	}
+	guest := identity.WithPrincipal(t.Context(), identity.Principal{UserID: w.member, Role: identity.RoleGuest})
+	if _, err := w.s.Create(guest, w.own("Guest's")); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a guest created one: %v", err)
+	}
+	if _, err := w.s.ListOwn(guest); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a guest listed their own: %v", err)
+	}
 }
 
 func TestAPersonHoldsThePolicysWorkflowsAndLosesThemWithTheAccount(t *testing.T) {

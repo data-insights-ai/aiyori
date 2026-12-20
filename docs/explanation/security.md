@@ -293,7 +293,9 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   person reads, changes or lists it, admins neither, and a key limited to
   channels reaches none. Its definitions and runs are the person's
   personal data: in their export (ADR 0016) and deleted with their
-  erasure.
+  erasure. Deleting any workflow, and that erasure, keep the runs a legal
+  hold covers (ADR 0023): the workflow is gone for every reader, and the
+  sweep deletes it with them once no hold covers them.
 - A skill's script gets a read key for its channel only after the asking
   person says yes, without admin rights, ending with the run.
 - A key approves an assistant's call only with

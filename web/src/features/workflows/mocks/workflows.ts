@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { me, state as chat } from '../../chat/mocks/chatState';
+import { mockIsGuest } from '../../identity/mocks/identity';
 import { channelHasLabel } from '../../chat/mocks/labels';
 import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
@@ -153,7 +154,9 @@ export const workflowsHandlers = [
   http.get('/workflows', ({ query, response }) => {
     const channelId = query.get('channelId');
     if (!channelId) {
-      // A person's own workflows, which nobody else sees.
+      // A person's own workflows, which nobody else sees; a guest has none.
+      if (query.get('scope') === 'person' && mockIsGuest())
+        return response('default').json(forbidden(), { status: 403 });
       if (query.get('scope') === 'person')
         return response(200).json({
           items: current()
@@ -178,6 +181,8 @@ export const workflowsHandlers = [
     const body = await request.json();
     const { workflows } = current();
     const own = body.scope === 'person';
+    // A guest owns no workflow.
+    if (own && mockIsGuest()) return response('default').json(forbidden(), { status: 403 });
     if (!own && !state.manageable) return response('default').json(forbidden(), { status: 403 });
     if (own && !mockPersonPolicy().on)
       return response('default').json(forbidden(), { status: 403 });

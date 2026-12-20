@@ -32,7 +32,7 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 // without owner acts for nobody until a manager enables it again and
 // becomes its owner.
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	paused, deleted, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now())
+	paused, deleted, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now(), s.p.Held)
 	if err != nil {
 		return err
 	}

@@ -303,7 +303,7 @@ func TestADeleteRetiresTheAccountWithIt(t *testing.T) {
 	if _, err := store.SetAccount(t.Context(), w.ID, account); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+	if err := store.Delete(t.Context(), w.ID, workflowstest.NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if got := q.Retired(); !slices.Equal(got, []workflowstest.Retirement{{AccountID: account, WorkflowID: w.ID}}) {
@@ -346,7 +346,7 @@ func TestADeleteWaitsForAMoveOfItsRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	moveBeside(t, pool, w, r.ID, func() error {
-		return store.Delete(context.Background(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
+		return store.Delete(context.Background(), w.ID, workflowstest.NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
 	})
 	if _, err := store.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("after the delete: %v", err)
@@ -365,7 +365,7 @@ func TestAnErasureWaitsForAMoveOfTheRunsItChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	moveBeside(t, pool, w, r.ID, func() error {
-		_, _, err := store.ErasePerson(context.Background(), w.OwnerID, runsAt.Add(time.Hour))
+		_, _, err := store.ErasePerson(context.Background(), w.OwnerID, runsAt.Add(time.Hour), workflowstest.NoHolds)
 		return err
 	})
 	if got, err := store.RunsOf(t.Context(), w.OwnerID); err != nil || len(got) != 0 {

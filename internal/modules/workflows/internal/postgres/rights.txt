@@ -5,7 +5,8 @@ columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, sta
 columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
 columns workflows.schedules: UPDATE (due_at, version)
 columns workflows.versions: UPDATE (created_by)
-columns workflows.workflows: UPDATE (account_id, autonomy, enabled, enabled_at, name, owner_id, paused_reason, updated_at, version)
+columns workflows.workflows: UPDATE (account_id, autonomy, deleted_at, enabled, enabled_at, name, owner_id, paused_reason, updated_at, version)
+function workflows.run_held(r workflows.runs, held_channels uuid[], custodians uuid[]): EXECUTE
 schema workflows: USAGE
 table workflows.account_places: DELETE, INSERT, SELECT
 table workflows.channel_limits: INSERT, SELECT
@@ -13,7 +14,7 @@ table workflows.channel_pauses: DELETE, INSERT, SELECT
 table workflows.channel_resumes: INSERT, SELECT
 table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
-table workflows.runs: INSERT, SELECT
+table workflows.runs: DELETE, INSERT, SELECT
 table workflows.schedules: INSERT, SELECT
 table workflows.versions: INSERT, SELECT
 table workflows.workflows: DELETE, INSERT, SELECT

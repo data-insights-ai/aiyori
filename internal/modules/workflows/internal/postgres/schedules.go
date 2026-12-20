@@ -161,7 +161,7 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fi
 		w := toWorkflow(gen.WorkflowRow{
 			ID: row.ID, Scope: row.Scope, ChannelID: row.ChannelID, OwnerID: row.OwnerID, Name: row.Name, Enabled: row.Enabled,
 			Version: row.Version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Definition: row.Definition, AccountID: row.AccountID,
-			Autonomy: row.Autonomy, PausedReason: row.PausedReason, LabelID: row.LabelID,
+			Autonomy: row.Autonomy, PausedReason: row.PausedReason, LabelID: row.LabelID, PersonID: row.PersonID,
 		})
 		var due time.Time
 		if row.DueAt != nil {
@@ -223,22 +223,13 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	var n int64
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := q.LockHolds(ctx); err != nil {
-			return err
-		}
-		h, err := held(ctx)
+		h, err := holdsIn(ctx, q, held)
 		if err != nil {
 			return err
 		}
-		// A nil list would reach PostgreSQL as NULL, which keeps every run.
-		h.Channels, h.Custodians = nonNil(h.Channels), nonNil(h.Custodians)
-		custodians := make([]string, len(h.Custodians))
-		for i, c := range h.Custodians {
-			custodians[i] = c.String()
-		}
 		n, err = q.ExpireRunData(ctx, gen.ExpireRunDataParams{
 			Before: e.Before, ChannelID: e.Channel, HeldChannels: h.Channels, Custodians: h.Custodians,
-			CustodianIds: custodians, MaxRuns: safecast.IntToInt32(limit),
+			MaxRuns: safecast.IntToInt32(limit),
 		})
 		return err
 	})

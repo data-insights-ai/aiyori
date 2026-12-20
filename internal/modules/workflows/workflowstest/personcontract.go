@@ -30,7 +30,7 @@ func personal(t *testing.T, s workflows.Store, newWorkflow maker) {
 		t.Fatal(err)
 	}
 	run := personalRun(t, s, mine)
-	paused, deleted, err := s.ErasePerson(t.Context(), ann, mine.CreatedAt.AddDate(0, 0, 1))
+	paused, deleted, err := s.ErasePerson(t.Context(), ann, mine.CreatedAt.AddDate(0, 0, 1), NoHolds)
 	if err != nil || len(deleted) != 2 || len(paused) != 1 || paused[0].ID != channels.ID {
 		t.Fatalf("erased: paused %+v, deleted %+v, %v", paused, deleted, err)
 	}

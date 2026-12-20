@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -49,6 +50,9 @@ type Store struct {
 	// resumedAt is when a workspace workflow was last resumed in one
 	// channel, by workflow and channel.
 	resumedAt map[[2]uuid.UUID]time.Time
+	// deleted are the workflows deleted while a legal hold kept some of
+	// their runs, which no reader sees, until PurgeDeleted.
+	deleted map[uuid.UUID]workflows.Workflow
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -199,7 +203,11 @@ func (s *Store) endOtherVersions(w workflows.Workflow) {
 }
 
 // Delete implements workflows.Store.
-func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, held workflows.Holds, ev workflows.Event) error {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
@@ -209,9 +217,7 @@ func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) erro
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
 		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
 	}
-	s.workflows = slices.Delete(s.workflows, i, i+1)
-	delete(s.versions, id)
-	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id })
+	s.remove(i, h)
 	s.events = append(s.events, ev)
 	return nil
 }
@@ -283,13 +289,17 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 }
 
 // ErasePerson implements workflows.Store.
-func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) (paused, deleted []workflows.Workflow, err error) {
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds) (paused, deleted []workflows.Workflow, err error) {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return nil, nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	deleted = s.deleteOwn(userID)
+	deleted = s.deleteOwn(userID, h)
 	s.unnameLimits(userID)
 	for i, r := range s.runs {
-		if !names(r, userID) {
+		if !names(r, userID) || s.heldRun(r, h) {
 			continue
 		}
 		if r.StartedBy == userID {
@@ -366,16 +376,13 @@ func (s *Store) Notices() []notify.Request {
 
 // deleteOwn deletes a person's own workflows with their versions and
 // runs, under s.mu, and returns them.
-func (s *Store) deleteOwn(userID uuid.UUID) []workflows.Workflow {
+func (s *Store) deleteOwn(userID uuid.UUID, h records.HeldScope) []workflows.Workflow {
 	var out []workflows.Workflow
-	s.workflows = slices.DeleteFunc(s.workflows, func(w workflows.Workflow) bool {
-		if !w.Personal() || w.OwnerID != userID {
-			return false
+	for i := len(s.workflows) - 1; i >= 0; i-- {
+		if w := s.workflows[i]; w.Personal() && w.OwnerID == userID {
+			out = append(out, clone(s.remove(i, h)))
 		}
-		out = append(out, clone(w))
-		delete(s.versions, w.ID)
-		s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == w.ID })
-		return true
-	})
+	}
+	slices.Reverse(out)
 	return out
 }

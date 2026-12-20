@@ -24,7 +24,8 @@ const ownRoute = createRoute({
 });
 
 export const workflows = {
-  settings: [{ group: 'account', label: 'workflows.own.title', route: ownRoute, guests: true }],
+  // A guest owns no workflow.
+  settings: [{ group: 'account', label: 'workflows.own.title', route: ownRoute }],
   admin: [{ group: 'organization', label: 'workflows.overview.title', route: overviewRoute }],
   channelTabs: [
     {

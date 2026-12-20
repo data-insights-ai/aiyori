@@ -44,11 +44,11 @@ versions, checks them against the catalog of kinds, and runs them.
 - A person's own workflow (scope `person`, `person.go`) is theirs alone:
   only they list (`ListOwn`, `listWorkflows?scope=person`), read and
   change it, admins neither, and a key limited to channels reaches none;
-  only an account of kind person creates one. Its row has no owner and
-  `channel_id` is the person (so the release before ignores it, and the
-  per-channel unique name and count hold per person, against the
-  policy's `WorkflowsPerPerson`); in Go `OwnerID` is the person and
-  `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
+  only an account of kind person that is no guest creates one. Its row
+  has its person in `person_id`, no owner and the zero `channel_id` (so
+  the release before ignores it); names are unique per person and the
+  count holds against the policy's `WorkflowsPerPerson`; in Go `OwnerID`
+  is the person and `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
   writing, enabling and starting one (`ErrPersonWorkflowsOff`), and no
   trigger or schedule starts one. It acts as its person, as they
   may act then (`runs/person.go`), with no account of its own: every
@@ -400,9 +400,16 @@ versions, checks them against the catalog of kinds, and runs them.
   channel's own), the policy's `retentionDays` and the channel owners'
   period for workflows (`ChannelRetentions`), a batch
   at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
-  times and steps stay. A legal hold on the channel, or on a custodian
-  who started the run or whom its data names, keeps the data; without
-  chat's reading of the holds nothing expires.
+  times and steps stay. A legal hold keeps a run (ADR 0023, the SQL
+  function `workflows.run_held`): one on its channel, on a custodian who
+  started it, owns it or whom its data names, and for a person's own
+  workflow's run one on a channel it acted in. Every removal of runs
+  (the expiry, `Delete`, `ErasePerson`) takes chat.holds shared, reads
+  the holds in its transaction and removes only the rest; without
+  chat's reading of the holds nothing goes (`ErrNoHolds`). A workflow
+  deleted while a hold keeps some of its runs stays as a row no reader
+  sees (`deleted_at`), its name free, until the sweep's `PurgeDeleted`
+  finds none kept.
   A failed run whose data went is not retried (`ErrDataExpired`), also
   when the sweep empties it during the retry.
 

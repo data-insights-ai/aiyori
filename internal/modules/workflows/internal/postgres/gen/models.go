@@ -129,4 +129,6 @@ type WorkflowsWorkflow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
+	DeletedAt    *time.Time
 }

@@ -258,7 +258,7 @@ its agent steps.
 
 Under **Settings → Workflows** you keep workflows of your own, for
 example a digest each morning or a reminder when someone posts a word.
-Only you see them; admins do not. Choose **New workflow**; the editor is
+Only you see them; admins do not. Guests have none. Choose **New workflow**; the editor is
 the same as a channel's.
 
 - **They act as you.** A workflow of your own posts, asks and runs polls

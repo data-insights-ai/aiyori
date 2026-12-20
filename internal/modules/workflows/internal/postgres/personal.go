@@ -26,7 +26,7 @@ func (s *Store) OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Work
 
 // PersonWorkflows implements workflows.Store.
 func (s *Store) PersonWorkflows(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
-	rows, err := s.q(ctx).PersonWorkflows(ctx, userID)
+	rows, err := s.q(ctx).PersonWorkflows(ctx, &userID)
 	out := make([]workflows.Workflow, len(rows))
 	for i, r := range rows {
 		out[i] = toWorkflow(gen.WorkflowRow(r))
@@ -56,26 +56,18 @@ func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
 	return q.UnnameChannelLimits(ctx, &userID)
 }
 
-// deleteOwn deletes a person's own workflows with their versions, runs
-// and schedules: they have no account to retire, and only the person
-// heard of them.
-func deleteOwn(ctx context.Context, q *gen.Queries, userID uuid.UUID) ([]workflows.Workflow, error) {
-	gone, err := q.DeletePersonWorkflows(ctx, userID)
-	out := make([]workflows.Workflow, 0, len(gone))
-	for _, r := range gone {
-		out = append(out, workflows.Workflow{ID: r.ID, Scope: workflows.ScopePerson, OwnerID: userID, Version: int(r.Version)})
-	}
-	return out, err
-}
-
 // ErasePerson implements workflows.Store: the delete, the pause, the
-// unnaming and
-// every changed workflow's event commit together. It first takes the
+// unnaming and every changed workflow's event commit together, under
+// chat.holds shared: what a legal hold keeps stays (ADR 0023). It first takes the
 // runs lock of every workflow it changes, in the order of their ids, as
 // a move of their runs takes it before any row.
-func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) (paused, deleted []workflows.Workflow, err error) {
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds) (paused, deleted []workflows.Workflow, err error) {
 	err = s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		h, err := holdsIn(ctx, q, held)
+		if err != nil {
+			return err
+		}
 		ids, err := q.WorkflowsOfPerson(ctx, userID)
 		if err != nil {
 			return err
@@ -85,7 +77,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 				return err
 			}
 		}
-		if deleted, err = deleteOwn(ctx, q, userID); err != nil {
+		if deleted, err = deleteOwn(ctx, q, userID, h); err != nil {
 			return err
 		}
 		rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
@@ -106,7 +98,8 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		if err := unname(ctx, q, userID); err != nil {
 			return err
 		}
-		if err := q.EraseRunsOf(ctx, gen.EraseRunsOfParams{UserID: userID, At: at}); err != nil {
+		erased := gen.EraseRunsOfParams{UserID: userID, At: at, HeldChannels: h.Channels, Custodians: h.Custodians}
+		if err := q.EraseRunsOf(ctx, erased); err != nil {
 			return err
 		}
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)

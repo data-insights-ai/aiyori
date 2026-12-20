@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -38,6 +39,8 @@ type world struct {
 	labeled map[uuid.UUID][]uuid.UUID
 	// others are the other sources' command names, which a test changes.
 	others *[]string
+	// held are the legal holds in force, which a test changes.
+	held *records.HeldScope
 }
 
 func newWorld(t *testing.T) world {
@@ -47,6 +50,7 @@ func newWorld(t *testing.T) world {
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
 		customer: uuid.NewV7(), unused: uuid.NewV7(), account: uuid.NewV7(),
+		held: &records.HeldScope{},
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
@@ -70,6 +74,7 @@ func newWorld(t *testing.T) world {
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
+		Held: func(context.Context) (records.HeldScope, error) { return *w.held, nil },
 	})
 	return w
 }
