@@ -2775,6 +2775,7 @@
       "webhookPaused": "A webhook paused: its creator lost access. Resume it in the channel settings.",
       "workflowPaused": "A workflow you own paused",
       "workflowRunFailed": "A run of a workflow you own failed",
+      "workflowConfirm": "A workflow waits for you to confirm its calls",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
       "storedFilesBlocked": "The malware scanner blocked files stored before they were checked",
       "reaction": "{{name}} reacted to your message"

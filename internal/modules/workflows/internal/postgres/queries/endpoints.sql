@@ -27,3 +27,17 @@ SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, s.path
 FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
 WHERE s.effect_id = $1 AND s.kind = 'post'
 LIMIT 1;
+
+-- name: SetEnabler :exec
+INSERT INTO workflows.enablers (workflow_id, version, enabled_by, enabled_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (workflow_id, version) DO UPDATE SET enabled_by = excluded.enabled_by, enabled_at = excluded.enabled_at;
+
+-- name: EnablerOf :one
+SELECT enabled_by FROM workflows.enablers WHERE workflow_id = $1 AND version = $2;
+
+-- name: UnnameEnablers :exec
+DELETE FROM workflows.enablers WHERE enabled_by = $1;
+
+-- name: DeleteEnablers :exec
+DELETE FROM workflows.enablers WHERE workflow_id = $1;

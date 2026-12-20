@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Advance moves a run one step, for the job workflows.advance. It reads
@@ -110,6 +111,9 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// notices go out with the step's move (a call that waits to be
+	// confirmed asks its confirmer).
+	notices []notify.Request
 	// acted is the step's effect's audit entry, recorded with the move.
 	acted *audit.Entry
 }
@@ -147,9 +151,7 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 			return s.end(ctx, w, r, &record, workflows.ErrorStepFailed)
 		}
 	case !out.waitUntil.IsZero():
-		// A step that waits may keep what it did so far (an ask's reminder).
-		next.State, next.WaitUntil, next.Data = workflows.RunWaiting, out.waitUntil, withValues(r.Data, out.values)
-		return settled(s.move(ctx, next, r, nil, workflows.RunEventOf(next)))
+		return s.waitAs(ctx, next, r, out)
 	default:
 		record.State, record.EndedAt = workflows.StepSucceeded, now
 		next.Data = withValues(r.Data, out.values)
@@ -167,6 +169,16 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 		ev.Acted = []audit.Entry{*out.acted}
 	}
 	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, ev))
+}
+
+// waitAs moves the run to wait as out says. A step that waits may keep
+// what it did so far (an ask's reminder), and may ask someone (a call
+// that waits to be confirmed).
+func (s *Service) waitAs(ctx context.Context, next, r workflows.Run, out outcome) error {
+	next.State, next.WaitUntil, next.Data = workflows.RunWaiting, out.waitUntil, withValues(r.Data, out.values)
+	ev := workflows.RunEventOf(next)
+	ev.Notices = out.notices
+	return settled(s.move(ctx, next, r, nil, ev))
 }
 
 // withValues is data with values added, a copy.

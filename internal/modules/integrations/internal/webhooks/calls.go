@@ -4,6 +4,7 @@ package webhooks
 
 import (
 	"context"
+	"errors"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -15,8 +16,19 @@ import (
 // delivery, and keeps the answer for the step, which CallSettled wakes.
 
 // attemptCall sends a call once and keeps what the receiver answered,
-// sealed as its body is.
+// sealed as its body is. Each attempt checks the target again: a call to
+// a host admins listed as internal fails for good once the workflow may
+// no longer reach it.
 func (s *Service) attemptCall(ctx context.Context, h integrations.Integration, d integrations.Delivery) integrations.Delivery {
+	privileged, err := s.CallTarget(ctx, h)
+	if _, refused := errors.AsType[*integrations.TargetRefused](err); refused {
+		d.Status, d.NextAttemptAt, d.Error = egress.DeliveryFailed, nil, "the workflow may no longer reach this host"
+		return d
+	}
+	if err != nil {
+		return s.outcome(d, 0, err)
+	}
+	h.Privileged = privileged
 	body, err := s.OpenCallBody(ctx, d)
 	if err != nil {
 		return s.outcome(d, 0, err)

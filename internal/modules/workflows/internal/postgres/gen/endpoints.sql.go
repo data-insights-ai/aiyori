@@ -50,6 +50,31 @@ func (q *Queries) DeleteConfirmations(ctx context.Context, workflowID uuid.UUID)
 	return err
 }
 
+const deleteEnablers = `-- name: DeleteEnablers :exec
+DELETE FROM workflows.enablers WHERE workflow_id = $1
+`
+
+func (q *Queries) DeleteEnablers(ctx context.Context, workflowID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteEnablers, workflowID)
+	return err
+}
+
+const enablerOf = `-- name: EnablerOf :one
+SELECT enabled_by FROM workflows.enablers WHERE workflow_id = $1 AND version = $2
+`
+
+type EnablerOfParams struct {
+	WorkflowID uuid.UUID
+	Version    int32
+}
+
+func (q *Queries) EnablerOf(ctx context.Context, arg EnablerOfParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, enablerOf, arg.WorkflowID, arg.Version)
+	var enabled_by uuid.UUID
+	err := row.Scan(&enabled_by)
+	return enabled_by, err
+}
+
 const insertConfirmation = `-- name: InsertConfirmation :exec
 INSERT INTO workflows.confirmations (workflow_id, version, confirmed_by, confirmed_at)
 VALUES ($1, $2, $3, $4)
@@ -103,12 +128,44 @@ func (q *Queries) PostOfMessage(ctx context.Context, effectID uuid.UUID) (PostOf
 	return i, err
 }
 
+const setEnabler = `-- name: SetEnabler :exec
+INSERT INTO workflows.enablers (workflow_id, version, enabled_by, enabled_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (workflow_id, version) DO UPDATE SET enabled_by = excluded.enabled_by, enabled_at = excluded.enabled_at
+`
+
+type SetEnablerParams struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	EnabledBy  uuid.UUID
+	EnabledAt  time.Time
+}
+
+func (q *Queries) SetEnabler(ctx context.Context, arg SetEnablerParams) error {
+	_, err := q.db.Exec(ctx, setEnabler,
+		arg.WorkflowID,
+		arg.Version,
+		arg.EnabledBy,
+		arg.EnabledAt,
+	)
+	return err
+}
+
 const unnameConfirmations = `-- name: UnnameConfirmations :exec
 DELETE FROM workflows.confirmations WHERE confirmed_by = $1
 `
 
 func (q *Queries) UnnameConfirmations(ctx context.Context, confirmedBy uuid.UUID) error {
 	_, err := q.db.Exec(ctx, unnameConfirmations, confirmedBy)
+	return err
+}
+
+const unnameEnablers = `-- name: UnnameEnablers :exec
+DELETE FROM workflows.enablers WHERE enabled_by = $1
+`
+
+func (q *Queries) UnnameEnablers(ctx context.Context, enabledBy uuid.UUID) error {
+	_, err := q.db.Exec(ctx, unnameEnablers, enabledBy)
 	return err
 }
 

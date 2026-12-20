@@ -57,3 +57,19 @@ func (s *Store) PostOf(ctx context.Context, messageID uuid.UUID) (workflows.Post
 	}
 	return workflows.PostedStep{RunID: r.RunID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, Path: r.Path}, nil
 }
+
+// SetEnabler implements workflows.Store.
+func (s *Store) SetEnabler(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error {
+	return s.q(ctx).SetEnabler(ctx, gen.SetEnablerParams{
+		WorkflowID: workflowID, Version: safecast.IntToInt32(min(version, 1<<30)), EnabledBy: by, EnabledAt: at,
+	})
+}
+
+// EnablerOf implements workflows.Store.
+func (s *Store) EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error) {
+	by, err := s.q(ctx).EnablerOf(ctx, gen.EnablerOfParams{WorkflowID: workflowID, Version: safecast.IntToInt32(min(version, 1<<30))})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, workflows.ErrNotFound
+	}
+	return by, err
+}

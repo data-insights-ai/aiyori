@@ -52,8 +52,12 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	}
 	if !confirmed {
 		// Confirm wakes the version's waiting runs; the run's deadline
-		// ends one nobody confirms.
-		return outcome{waitUntil: a.r.Deadline}, nil
+		// ends one nobody confirms. Its confirmer is asked once per version.
+		to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{waitUntil: a.r.Deadline, notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version)}, nil
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {

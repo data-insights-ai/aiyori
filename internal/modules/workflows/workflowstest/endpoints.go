@@ -54,10 +54,32 @@ func (s *Store) ConfirmedBy(_ context.Context, workflowID uuid.UUID, version int
 	return out, nil
 }
 
-// unconfirm takes what userID confirmed, or what workflowID holds; the
-// caller holds the lock.
+// unconfirm takes what userID confirmed or enabled, or what workflowID
+// holds; the caller holds the lock.
 func (s *Store) unconfirm(drop func(confirmation) bool) {
 	s.confirmations = slices.DeleteFunc(s.confirmations, drop)
+	s.enablers = slices.DeleteFunc(s.enablers, drop)
+}
+
+// SetEnabler implements workflows.Store: one per version, the latest.
+func (s *Store) SetEnabler(_ context.Context, workflowID uuid.UUID, version int, by uuid.UUID, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.enablers = slices.DeleteFunc(s.enablers, func(c confirmation) bool { return c.workflowID == workflowID && c.version == version })
+	s.enablers = append(s.enablers, confirmation{workflowID: workflowID, version: version, by: by})
+	return nil
+}
+
+// EnablerOf implements workflows.Store.
+func (s *Store) EnablerOf(_ context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.enablers {
+		if c.workflowID == workflowID && c.version == version {
+			return c.by, nil
+		}
+	}
+	return uuid.UUID{}, workflows.ErrNotFound
 }
 
 // PostOf implements workflows.Store.

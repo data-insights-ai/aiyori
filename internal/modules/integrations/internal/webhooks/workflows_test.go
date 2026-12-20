@@ -3,10 +3,12 @@
 package webhooks_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
@@ -129,6 +131,8 @@ func TestAWorkflowReachesAnInternalHostOnlyPrivileged(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	h.Hosts["erp.internal:8080"] = true
 	workflow := uuid.NewV7()
+	admins := privileges{workflow: true}
+	h.Service.UseWorkflowPrivileges(admins)
 	if _, err := call(h, workflow, "http://erp.internal:8080/hook", false, `{}`); !errors.Is(err, integrations.ErrInvalidInput) {
 		t.Errorf("a channel owner's call to an internal host: %v", err)
 	}
@@ -148,5 +152,41 @@ func TestAWorkflowReachesAnInternalHostOnlyPrivileged(t *testing.T) {
 	}
 	if err := h.Service.VerifyWorkflowToken(t.Context(), workflow, hook.Token); !errors.Is(err, integrations.ErrBadToken) {
 		t.Errorf("a removed workflow's token: %v", err)
+	}
+}
+
+// privileges answers integrations.WorkflowPrivileges from a table: the
+// workflows whose owner is an admin, or that are the workspace's.
+type privileges map[uuid.UUID]bool
+
+func (p privileges) PrivilegedNow(_ context.Context, id uuid.UUID) (bool, error) { return p[id], nil }
+
+// A retry checks the internal host again: once the workflow's owner is
+// no longer an admin, the call fails for good instead of reaching it.
+func TestARetryReachesAnInternalHostOnlyWhileStillPrivileged(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	h.Hosts["erp.internal:8080"] = true
+	workflow := uuid.NewV7()
+	admins := privileges{workflow: true}
+	h.Service.UseWorkflowPrivileges(admins)
+	h.Sender.Answer = func(egress.Request) (egress.Response, error) { return egress.Response{Status: 503}, egress.ErrStatus }
+	id, err := call(h, workflow, "http://erp.internal:8080/hook", true, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.DeliverDue()
+	if reqs := h.Sender.Requests(); len(reqs) != 1 || !reqs[0].Internal {
+		t.Fatalf("first attempt %+v", reqs)
+	}
+
+	admins[workflow] = false
+	h.Now = h.Now.Add(24 * time.Hour)
+	h.DeliverDue()
+	if reqs := h.Sender.Requests(); len(reqs) != 1 {
+		t.Errorf("a retry reached the internal host: %+v", reqs)
+	}
+	out, err := h.Service.CallOutcomeOf(t.Context(), id)
+	if err != nil || !out.Settled || out.Delivered {
+		t.Errorf("outcome %+v, %v", out, err)
 	}
 }

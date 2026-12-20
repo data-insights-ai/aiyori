@@ -369,8 +369,13 @@ versions, checks them against the catalog of kinds, and runs them.
   owns (`Privileged`, checked at save and at sending). A version written
   or enabled in a browser session is confirmed by it; one an API key
   wrote waits at its first call until its owner (for a workspace
-  workflow an admin) confirms it in a session (`confirmWorkflow`,
-  `workflows.confirmations`). A `post` with `message: webhook` posts the
+  workflow the admin who last wrote or enabled the version,
+  `workflows.enablers`, while still an admin) confirms it in a session
+  (`confirmWorkflow`, `workflows.confirmations`), and asks them once per
+  version (notify source `workflowConfirm`). Each attempt of a call to an
+  internal host asks again whether the workflow may reach it
+  (`PrivilegedNow`, which integrations asks); a retry after the owner
+  lost admin fails. A `post` with `message: webhook` posts the
   message the webhook's body describes in the incoming webhook payload,
   mentions escaped; the answers to its buttons and form go to its
   `actionUrl` as a call sends (`AnsweredAction`).

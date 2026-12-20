@@ -2775,6 +2775,7 @@
       "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Reanúdelo en la configuración del canal.",
       "workflowPaused": "Un flujo de trabajo suyo se pausó",
       "workflowRunFailed": "Una ejecución de un flujo de trabajo suyo falló",
+      "workflowConfirm": "Un flujo de trabajo espera a que usted confirme sus llamadas",
       "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",
       "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos",
       "reaction": "{{name}} ha reaccionado a su mensaje"

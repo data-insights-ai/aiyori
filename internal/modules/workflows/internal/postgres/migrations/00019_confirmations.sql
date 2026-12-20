@@ -1,11 +1,11 @@
 -- A version whose steps send data out of Aiyori (call) acts without
 -- asking only once the person whose rights act confirmed it in a browser
--- session (docs/adr/0037-workflows.md, "Autonomy"): its owner, for a
--- workspace workflow an admin. Writing or enabling it in a session
--- confirms it; with an API key it waits until they confirm it there. A
--- new owner's version counts only with their own confirmation. Erasing
--- the person takes theirs. The release before neither reads nor writes
--- the table.
+-- session (docs/adr/0037-workflows.md, "Autonomy"): a channel workflow's
+-- owner; for a workspace workflow the admin who enabled the version
+-- (enablers), while they are an admin. Writing or enabling it in a
+-- session confirms it; with an API key it waits until they confirm it
+-- there. Erasing the person takes theirs. The release before neither
+-- reads nor writes the tables.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -18,3 +18,15 @@ CREATE TABLE workflows.confirmations (
 );
 CREATE INDEX confirmations_by ON workflows.confirmations (confirmed_by);
 GRANT SELECT, INSERT, DELETE ON workflows.confirmations TO aiyori_app;
+
+-- Who last wrote or enabled each version: the one whose yes counts.
+CREATE TABLE workflows.enablers (
+    workflow_id uuid NOT NULL,
+    version     integer NOT NULL CHECK (version >= 1),
+    enabled_by  uuid NOT NULL,
+    enabled_at  timestamptz NOT NULL,
+    PRIMARY KEY (workflow_id, version)
+);
+CREATE INDEX enablers_by ON workflows.enablers (enabled_by);
+GRANT SELECT, INSERT, DELETE ON workflows.enablers TO aiyori_app;
+GRANT UPDATE (enabled_by, enabled_at) ON workflows.enablers TO aiyori_app;

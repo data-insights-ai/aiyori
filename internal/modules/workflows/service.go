@@ -154,7 +154,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err != nil {
 		return Workflow{}, err
 	}
-	if err := s.confirmIn(ctx, p, w); err != nil {
+	if err := s.enabledBy(ctx, p, w); err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
@@ -269,7 +269,7 @@ func (s *Service) save(ctx context.Context, p identity.Principal, next, read Wor
 	if err != nil || !newVersion && !enabling {
 		return err
 	}
-	return s.confirmIn(ctx, p, next)
+	return s.enabledBy(ctx, p, next)
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:

@@ -179,6 +179,10 @@ type RunStore interface {
 	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
 	// ConfirmedBy lists who confirmed a version, by id.
 	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
+	// SetEnabler stores who last wrote or enabled a version; EnablerOf
+	// reads it, ErrNotFound when nobody did (or they were erased).
+	SetEnabler(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
 	// PostOf is the post step whose message is messageID, ErrNotFound for
 	// any other message.
 	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
@@ -272,6 +276,9 @@ type Chat interface {
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	// PrincipalOf is the account as it would authenticate now: whether a
+	// workspace workflow's enabler is still an admin, an owner still one.
+	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 }
 
 // Workspaces are the workspace workflows' own part (internal/workspace):

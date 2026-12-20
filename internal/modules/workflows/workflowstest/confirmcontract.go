@@ -35,7 +35,37 @@ func confirmed(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(by) != 0 {
 		t.Errorf("version 2 confirmed by %v, %v", by, err)
 	}
+	enabled(t, s, w, owner, admin, at)
 	unconfirmed(t, s, w, owner, admin, at)
+}
+
+// enabled: a version keeps who last wrote or enabled it, which erasing
+// them takes.
+func enabled(t *testing.T, s workflows.Store, w workflows.Workflow, owner, admin uuid.UUID, at time.Time) {
+	_, err := s.EnablerOf(t.Context(), w.ID, 1)
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("nobody enabled it yet: %v", err)
+	}
+	for _, by := range []uuid.UUID{admin, owner} {
+		if err := s.SetEnabler(t.Context(), w.ID, 1, by, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.EnablerOf(t.Context(), w.ID, 1)
+	if err != nil || got != owner {
+		t.Errorf("enabled by %v, %v", got, err)
+	}
+	former := uuid.NewV7()
+	if err := s.SetEnabler(t.Context(), w.ID, 2, former, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ErasePerson(t.Context(), former, at); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.EnablerOf(t.Context(), w.ID, 2)
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("an erased admin still enabled version 2: %v", err)
+	}
 }
 
 // unconfirmed: erasing a person takes their confirmations, deleting the

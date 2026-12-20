@@ -51,6 +51,8 @@ type Store struct {
 	resumedAt map[[2]uuid.UUID]time.Time
 	// confirmations are who confirmed which version's calls.
 	confirmations []confirmation
+	// enablers are who last wrote or enabled each version.
+	enablers []confirmation
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit

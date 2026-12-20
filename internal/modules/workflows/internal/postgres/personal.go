@@ -46,6 +46,9 @@ func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
 	if err := q.UnnameConfirmations(ctx, userID); err != nil {
 		return err
 	}
+	if err := q.UnnameEnablers(ctx, userID); err != nil {
+		return err
+	}
 	return q.UnnameChannelLimits(ctx, &userID)
 }
 

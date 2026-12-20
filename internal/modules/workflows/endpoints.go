@@ -176,17 +176,22 @@ func (s *Service) SetBearerToken(ctx context.Context, id uuid.UUID, url, token s
 
 // Confirm lets the current version's calls send without asking, from a
 // browser session (ADR 0037, "Autonomy"): its owner's, for a workspace
-// workflow an admin's. Its runs that wait for it go on.
+// workflow the admin's who enabled the version. Its runs that wait for
+// it go on.
 func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
 	w, p, manage, err := s.read(ctx, id)
-	switch {
-	case err != nil:
+	if err != nil {
 		return Workflow{}, err
-	case p.ViaKey():
+	}
+	if p.ViaKey() {
 		return Workflow{}, fmt.Errorf("%w: a workflow's calls are confirmed in a browser session", ErrForbidden)
-	case w.Workspace() && manage == nil, !w.Workspace() && w.OwnerID == p.UserID:
-	default:
-		return Workflow{}, fmt.Errorf("%w: only its owner confirms a workflow's calls", ErrForbidden)
+	}
+	confirmer, err := s.Confirmer(ctx, w, w.Version)
+	if err != nil {
+		return Workflow{}, err
+	}
+	if confirmer != p.UserID || confirmer == (uuid.UUID{}) || w.Workspace() && manage != nil {
+		return Workflow{}, fmt.Errorf("%w: only its owner, or the admin who enabled a workspace workflow's version, confirms its calls", ErrForbidden)
 	}
 	if err := s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, s.p.Now()); err != nil {
 		return Workflow{}, err
@@ -196,23 +201,76 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
 	return w, nil
 }
 
-// confirmIn confirms a version p wrote or enabled from a browser session:
-// writing it there is the confirmation (ADR 0037, "Autonomy").
-func (s *Service) confirmIn(ctx context.Context, p identity.Principal, w Workflow) error {
+// enabledBy records that p wrote or enabled w's version, whose yes
+// then counts for a workspace workflow, and confirms it when p did so
+// from a browser session: writing it there is the confirmation (ADR
+// 0037, "Autonomy").
+func (s *Service) enabledBy(ctx context.Context, p identity.Principal, w Workflow) error {
+	now := s.p.Now()
+	if err := s.p.Store.SetEnabler(ctx, w.ID, w.Version, p.UserID, now); err != nil {
+		return err
+	}
 	if p.ViaKey() || len(definition.Check(w.Definition).URLs) == 0 {
 		return nil
 	}
-	return s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, s.p.Now())
+	return s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, now)
+}
+
+// Confirmer is who confirms version's calls: a channel workflow's
+// owner, a workspace workflow's admin who last wrote or enabled the
+// version; zero when nobody may (an owner or admin erased).
+func (s *Service) Confirmer(ctx context.Context, w Workflow, version int) (uuid.UUID, error) {
+	if !w.Workspace() {
+		return w.OwnerID, nil
+	}
+	by, err := s.p.Store.EnablerOf(ctx, w.ID, version)
+	if errors.Is(err, ErrNotFound) {
+		return uuid.UUID{}, nil
+	}
+	return by, err
 }
 
 // Confirmed reports whether version's calls send without asking: its
-// owner confirmed it, or for a workspace workflow an admin did.
+// confirmer confirmed it, and a workspace workflow's is still an admin.
 func (s *Service) Confirmed(ctx context.Context, w Workflow, version int) (bool, error) {
-	by, err := s.p.Store.ConfirmedBy(ctx, w.ID, version)
-	if err != nil || w.Workspace() {
-		return len(by) > 0, err
+	confirmer, err := s.Confirmer(ctx, w, version)
+	if err != nil || confirmer == (uuid.UUID{}) {
+		return false, err
 	}
-	return slices.Contains(by, w.OwnerID) && w.OwnerID != (uuid.UUID{}), nil
+	by, err := s.p.Store.ConfirmedBy(ctx, w.ID, version)
+	if err != nil || !slices.Contains(by, confirmer) || !w.Workspace() {
+		return err == nil && slices.Contains(by, confirmer), err
+	}
+	return s.actsAsAdmin(ctx, confirmer)
+}
+
+// PrivilegedNow reports whether the workflow id may reach a host admins
+// listed as internal as it stands now (integrations asks on each
+// attempt of a call): a workspace workflow, or one whose owner is still
+// an admin. A workflow that is gone may not.
+func (s *Service) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error) {
+	w, err := s.p.Store.Workflow(ctx, id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	case w.Workspace():
+		return true, nil
+	case w.OwnerID == (uuid.UUID{}):
+		return false, nil
+	}
+	return s.actsAsAdmin(ctx, w.OwnerID)
+}
+
+// actsAsAdmin reports whether userID is an admin now; a disabled or
+// erased account is not.
+func (s *Service) actsAsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	p, err := s.p.Accounts.PrincipalOf(ctx, userID, uuid.UUID{})
+	if errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrForbidden) || errors.Is(err, identity.ErrUnauthenticated) {
+		return false, nil
+	}
+	return err == nil && p.ActsAsAdmin(), err
 }
 
 // recordPart audits a change of what a workflow holds outside its

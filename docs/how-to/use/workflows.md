@@ -124,8 +124,12 @@ only to that URL.
 
 A call sends data out of Aiyori, so saving or turning on a workflow in
 the browser confirms its calls. A version saved with an API key waits at
-its first call until its owner (for a workspace workflow an admin)
-chooses **Confirm calls** in the browser.
+its first call until its owner chooses **Confirm calls** in the browser;
+they get a notification once per version. For a workspace workflow, the
+admin who last saved or turned on the version confirms, and their
+confirmation counts only while they are an admin. If the owner of a
+workflow that calls an internal host is no longer an admin, its calls
+there fail, also those already being retried.
 
 ## Use values between steps
 

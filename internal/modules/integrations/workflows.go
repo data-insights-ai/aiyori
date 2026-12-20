@@ -361,21 +361,3 @@ func (s *Service) ForgetReceived(ctx context.Context, id uuid.UUID) error {
 func (s *Service) RemoveWorkflow(ctx context.Context, workflowID uuid.UUID) error {
 	return s.p.Store.DeleteWorkflowRows(ctx, workflowID)
 }
-
-// A call's body, its answer and a webhook's body hold a run's data, which
-// may quote messages, so they are sealed at rest (SECRETS_KEK), each bound
-// to its row: what one row holds never opens as another's.
-
-func dataBinding(kind string, id uuid.UUID) []string {
-	return []string{"workflow-" + kind, id.String()}
-}
-
-// OpenCallBody is what the call d sends.
-func (s *Service) OpenCallBody(ctx context.Context, d Delivery) ([]byte, error) {
-	return s.p.Sealer.Open(ctx, d.Body, dataBinding("call", d.ID)...)
-}
-
-// SealAnswer seals what the receiver of the call d answered.
-func (s *Service) SealAnswer(ctx context.Context, d Delivery, answer []byte) ([]byte, error) {
-	return s.p.Sealer.Seal(ctx, answer, dataBinding("answer", d.ID)...)
-}

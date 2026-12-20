@@ -2775,6 +2775,7 @@
       "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
       "workflowPaused": "Ein Workflow, der Ihnen gehört, wurde pausiert",
       "workflowRunFailed": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen",
+      "workflowConfirm": "Ein Workflow wartet darauf, dass Sie seine Aufrufe bestätigen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
       "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden",
       "reaction": "{{name}} hat auf Ihre Nachricht reagiert"

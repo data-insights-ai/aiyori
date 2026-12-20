@@ -53,6 +53,13 @@ type WorkflowsConfirmation struct {
 	ConfirmedAt time.Time
 }
 
+type WorkflowsEnabler struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	EnabledBy  uuid.UUID
+	EnabledAt  time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32

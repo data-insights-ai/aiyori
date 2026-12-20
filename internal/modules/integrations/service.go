@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -75,6 +76,10 @@ type Service struct {
 	audit Audit
 	// demo refuses what sends a demo visitor's data out (WithDemo).
 	demo bool
+	// privileges answers, on each attempt of a workflow's call, whether
+	// the workflow may still reach a host admins listed as internal
+	// (UseWorkflowPrivileges); none answers no.
+	privileges atomic.Pointer[privilegesOf]
 }
 
 // Ports returns a copy of what the service was built on, so a part reads

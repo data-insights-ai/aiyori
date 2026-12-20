@@ -41,6 +41,8 @@ type Definitions interface {
 	// owner confirmed it in a browser session, for a workspace workflow an
 	// admin did.
 	Confirmed(ctx context.Context, w workflows.Workflow, version int) (bool, error)
+	// Confirmer is who confirms a version's calls, zero when nobody may.
+	Confirmer(ctx context.Context, w workflows.Workflow, version int) (uuid.UUID, error)
 }
 
 // Chat is what runs need of conversations, for the caller in the context;

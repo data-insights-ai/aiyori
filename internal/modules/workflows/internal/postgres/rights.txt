@@ -1,5 +1,6 @@
 columns workflows.channel_limits: UPDATE (branches_per_parallel, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.channel_resumes: UPDATE (resumed_at)
+columns workflows.enablers: UPDATE (enabled_at, enabled_by)
 columns workflows.policy: UPDATE (branches_per_parallel, creators, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, state)
 columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
@@ -12,6 +13,7 @@ table workflows.channel_limits: INSERT, SELECT
 table workflows.channel_pauses: DELETE, INSERT, SELECT
 table workflows.channel_resumes: INSERT, SELECT
 table workflows.confirmations: DELETE, INSERT, SELECT
+table workflows.enablers: DELETE, INSERT, SELECT
 table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
 table workflows.runs: INSERT, SELECT
