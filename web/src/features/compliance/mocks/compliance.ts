@@ -17,7 +17,7 @@ const initial: Policy = {
   messageDays: 0,
   notificationReadDays: 90,
   notificationDays: 365,
-  assistantRunDays: 3653,
+  agentRunDays: 3653,
   auditDays: 365,
 };
 
@@ -40,7 +40,7 @@ function channelRetention(channelId: string) {
 function ruleRun(at: string): Export['assistantRuns'][number] {
   return {
     startedAt: at,
-    assistantId: '0193a5d0-0000-7000-8000-0000000000e1',
+    agentId: '0193a5d0-0000-7000-8000-0000000000e1',
     trigger: 'eventRule',
     channelId: 'c1',
     model: 'claude-sonnet-5-5',
@@ -72,7 +72,7 @@ const defaultNotificationSettings: Export['notificationSettings'] = {
   timeZone: 'UTC',
   scheduleEnabled: false,
   reactions: 'activity',
-  assistantReactions: false,
+  agentReactions: false,
 };
 
 function exportedAccount(at: string): Export['account'] {
@@ -146,7 +146,7 @@ function exported(): Export {
     connectors: [],
     connectorConnections: [],
     connectorApps: [],
-    serviceAccountWebhooks: [],
+    agentWebhooks: [],
     meetingFeeds: [],
     followedCalls: [],
     drafts: [],

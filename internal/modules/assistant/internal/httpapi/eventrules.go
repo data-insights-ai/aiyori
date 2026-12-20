@@ -32,7 +32,7 @@ func (h *Handlers) CreateAssistantEventRule(
 ) (api.CreateAssistantEventRuleResponseObject, error) {
 	b := r.Body
 	in := rules.Rule{
-		ChannelID: uuid.UUID(b.ChannelId), AssistantID: uuid.UUID(b.AssistantId), Name: b.Name, Kind: rules.Kind(b.Kind),
+		ChannelID: uuid.UUID(b.ChannelId), AssistantID: uuid.UUID(b.AgentId), Name: b.Name, Kind: rules.Kind(b.Kind),
 		Words: maybe.Value(b.Words), Pattern: maybe.Value(b.Pattern), Instruction: maybe.Value(b.Instruction), AfterMinutes: maybe.Value(b.AfterMinutes),
 		Paused: maybe.Value(b.Paused),
 	}
@@ -74,7 +74,7 @@ func (h *Handlers) DeleteAssistantEventRule(
 
 func toEventRule(r rules.Rule) api.AssistantEventRule {
 	out := api.AssistantEventRule{
-		Id: types.UUID(r.ID), ChannelId: types.UUID(r.ChannelID), AssistantId: types.UUID(r.AssistantID), Name: r.Name,
+		Id: types.UUID(r.ID), ChannelId: types.UUID(r.ChannelID), AgentId: types.UUID(r.AssistantID), Name: r.Name,
 		Kind: api.AssistantEventRuleKind(r.Kind), Words: orEmpty(r.Words), Paused: r.Paused, Manageable: r.Manageable,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}

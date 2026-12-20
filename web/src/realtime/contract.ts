@@ -41,7 +41,7 @@ export interface RealtimeEvent {
   change?: string;
   /** The assistant whose notes changed, and the note (assistant-notes.changed);
    * or whose results changed (assistant_results.updated). */
-  assistantId?: string;
+  agentId?: string;
   noteId?: string;
   /** The webhook whose delivery changed. */
   webhookId?: string;
@@ -126,7 +126,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   labelId: 'string',
   entryId: 'string',
   change: 'string',
-  assistantId: 'string',
+  agentId: 'string',
   noteId: 'string',
   webhookId: 'string',
   accountId: 'string',

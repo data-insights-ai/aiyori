@@ -127,7 +127,7 @@ paths:
         An external agent acts through API keys (createAgentApiKey) and, if
         it wants to be told, a webhook (setAgentWebhook); 422 with
         `hosted`. It is a person's own, a member shown with its owner, when
-        the workspace's serviceAccountCreation lets everyone create one, at
+        the workspace's externalAgentCreation lets everyone create one, at
         most 5 enabled each (409); admins always may, and the
         organization's is an admin's only (403 for others), as an admin or
         a member (`role`). Guests create none. Needs a browser session for

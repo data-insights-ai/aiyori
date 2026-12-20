@@ -36,7 +36,7 @@ func (h *Handlers) DecideAssistantAnswerPreview(
 
 func toPreview(pv review.Preview) api.AssistantAnswerPreview {
 	out := api.AssistantAnswerPreview{
-		AnswerId: types.UUID(pv.ReplyID), AssistantId: types.UUID(pv.AssistantID), ChannelId: types.UUID(pv.ChannelID),
+		AnswerId: types.UUID(pv.ReplyID), AgentId: types.UUID(pv.AssistantID), ChannelId: types.UUID(pv.ChannelID),
 		Text: pv.Text, TextHash: pv.TextHash(), CreatedAt: pv.CreatedAt,
 	}
 	if pv.Decision != "" {

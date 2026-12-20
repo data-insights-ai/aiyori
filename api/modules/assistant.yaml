@@ -1354,7 +1354,7 @@ paths:
         until the work role reads it, the revision until the caller
         dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded
         and audited without text. The caller's default assistant answers
-        (their own, else the organization's default), or `assistantId`, one
+        (their own, else the organization's default), or `agentId`, one
         of the organization's or their own. The personal side pays, and the
         run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context:
         [conversation]` lets it read the newest messages of the thread or
@@ -1474,7 +1474,7 @@ paths:
       tags: [assistant]
       x-permission: signed-in
       parameters:
-        - name: assistantId
+        - name: agentId
           in: query
           required: false
           description: >-
@@ -1612,7 +1612,7 @@ components:
     AssistantTask:
       type: object
       additionalProperties: false
-      required: [id, kind, assistantId, userId, canceled, withheld, createdAt]
+      required: [id, kind, agentId, userId, canceled, withheld, createdAt]
       properties:
         id:
           type: string
@@ -1621,7 +1621,7 @@ components:
           type: string
           enum: [followUp, recurring, connector]
           description: A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
-        assistantId:
+        agentId:
           type: string
           format: uuid
         userId:
@@ -1678,9 +1678,9 @@ components:
     AssistantTaskRequest:
       type: object
       additionalProperties: false
-      required: [assistantId, instruction, firstRunAt, repeat, timeZone]
+      required: [agentId, instruction, firstRunAt, repeat, timeZone]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: One of the caller's own assistants.
@@ -1705,12 +1705,12 @@ components:
     ExportedRun:
       type: object
       additionalProperties: false
-      required: [startedAt, assistantId, trigger, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
+      required: [startedAt, agentId, trigger, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
       properties:
         startedAt:
           type: string
           format: date-time
-        assistantId:
+        agentId:
           type: string
           format: uuid
         trigger:
@@ -1739,9 +1739,9 @@ components:
     ExportedAssistantVersion:
       type: object
       additionalProperties: false
-      required: [assistantId, version, provider, model, instructions, browser, workspace, web, createdAt]
+      required: [agentId, version, provider, model, instructions, browser, workspace, web, createdAt]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         version:
@@ -1788,9 +1788,9 @@ components:
     ConversationSummary:
       type: object
       additionalProperties: false
-      required: [assistantId, channelId, text, messages, throughId, updatedAt]
+      required: [agentId, channelId, text, messages, throughId, updatedAt]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -1868,12 +1868,12 @@ components:
       type: object
       additionalProperties: false
       description: A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
-      required: [channelId, assistantId, name, kind, words, createdByMe, namesMe, paused, createdAt]
+      required: [channelId, agentId, name, kind, words, createdByMe, namesMe, paused, createdAt]
       properties:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -2215,12 +2215,12 @@ components:
     AssistantEventRuleRequest:
       type: object
       additionalProperties: false
-      required: [channelId, assistantId, name, kind]
+      required: [channelId, agentId, name, kind]
       properties:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: "An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder."
@@ -2298,7 +2298,7 @@ components:
     AssistantEventRule:
       type: object
       additionalProperties: false
-      required: [id, channelId, assistantId, name, kind, words, paused, manageable, createdAt, updatedAt]
+      required: [id, channelId, agentId, name, kind, words, paused, manageable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2306,7 +2306,7 @@ components:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -2357,7 +2357,7 @@ components:
     AssistantConfirmation:
       type: object
       additionalProperties: false
-      required: [id, assistantId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
+      required: [id, agentId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
       description: >-
         A tool call that waits for the person who asked: the assistant, the
         answer (replyId) in its conversation, the tool and its input as the
@@ -2372,7 +2372,7 @@ components:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -2582,12 +2582,12 @@ components:
     AssistantAnswerPreview:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, channelId, text, textHash, createdAt]
+      required: [answerId, agentId, channelId, text, textHash, createdAt]
       properties:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -2625,7 +2625,7 @@ components:
     AssistantHandover:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, channelId, markdown, steps, files]
+      required: [answerId, agentId, channelId, markdown, steps, files]
       description: >-
         The state of an answer someone took over: the text its assistant
         wrote, the steps its run went through, oldest first, and the files
@@ -2635,7 +2635,7 @@ components:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -2855,9 +2855,9 @@ components:
     AssistantCapabilities:
       type: object
       additionalProperties: false
-      required: [assistantId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
+      required: [agentId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -3036,12 +3036,12 @@ components:
     AnswerRating:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, helpful, ratedAt]
+      required: [answerId, agentId, helpful, ratedAt]
       properties:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         version:
@@ -3166,12 +3166,12 @@ components:
     EvaluationSet:
       type: object
       additionalProperties: false
-      required: [id, assistantId, name, questions, createdAt, updatedAt]
+      required: [id, agentId, name, questions, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -3291,12 +3291,12 @@ components:
     Evaluation:
       type: object
       additionalProperties: false
-      required: [id, assistantId, setName, questions, sides, state, createdAt, answers]
+      required: [id, agentId, setName, questions, sides, state, createdAt, answers]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         setId:
@@ -3848,7 +3848,7 @@ components:
     SkillProposal:
       type: object
       additionalProperties: false
-      required: [id, scope, name, digest, size, reason, assistantId, createdAt]
+      required: [id, scope, name, digest, size, reason, agentId, createdAt]
       description: >-
         A change to a skill (skillId) or a new skill that an assistant
         proposed in a run, waiting for a person who may write the skill.
@@ -3880,7 +3880,7 @@ components:
         reason:
           type: string
           description: Why the assistant proposes it, in its words.
-        assistantId:
+        agentId:
           type: string
           format: uuid
         requestedBy:
@@ -4011,7 +4011,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that translates; absent for `noAssistant`.
@@ -4049,7 +4049,7 @@ components:
           type: string
           maxLength: 1000
           description: The caller's own instruction, in any language; required without a preset.
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
@@ -4075,7 +4075,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that revises; absent for `noAssistant`.
@@ -4104,12 +4104,12 @@ components:
     CommandAnswer:
       type: object
       additionalProperties: false
-      required: [id, assistantId, state, markdown]
+      required: [id, agentId, state, markdown]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         state:

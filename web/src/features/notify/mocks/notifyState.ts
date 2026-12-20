@@ -40,7 +40,7 @@ function defaults(): Settings {
     digest: { enabled: false, confirmed: false },
     channels: [],
     reactions: 'activity',
-    assistantReactions: false,
+    agentReactions: false,
   };
 }
 
@@ -186,8 +186,7 @@ export function notifyWorkflowPaused(createdAt: string): Notification {
 export function reactionsShown(messageId: string): Notification['reactions'] {
   const counted = (extraState.reactions.get(messageId) ?? []).filter(
     (r) =>
-      r.userId !== me() &&
-      (notifyState.settings.assistantReactions || mockKind(r.userId) !== 'agent'),
+      r.userId !== me() && (notifyState.settings.agentReactions || mockKind(r.userId) !== 'agent'),
   );
   if (counted.length === 0) return undefined;
   const people = [...new Set(counted.map((r) => r.userId).reverse())];

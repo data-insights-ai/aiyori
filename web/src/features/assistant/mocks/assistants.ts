@@ -70,13 +70,13 @@ function saveVersion(a: Assistant) {
 }
 
 /** An assistant's saved versions, newest first. */
-export function mockVersions(assistantId: string): SavedVersion[] {
-  return state.versions.get(assistantId) ?? [];
+export function mockVersions(agentId: string): SavedVersion[] {
+  return state.versions.get(agentId) ?? [];
 }
 
 /** One assistant, or undefined. */
-export function mockAssistant(assistantId: string): Assistant | undefined {
-  return state.assistants.find((a) => a.id === assistantId);
+export function mockAssistant(agentId: string): Assistant | undefined {
+  return state.assistants.find((a) => a.id === agentId);
 }
 
 const assistant = (
@@ -287,7 +287,7 @@ export function mockUpdateHosted(id: string, body: AssistantChange): Assistant |
   if (!modelKept(body, current)) return 422;
   if (current && body.version !== undefined && body.version !== current.version) return 409;
   const changed = update(id, changeOf(body, current));
-  mockRealtime.emit('public-channels', { type: 'assistants.changed', assistantId: id });
+  mockRealtime.emit('public-channels', { type: 'assistants.changed', agentId: id });
   return changed ?? 404;
 }
 

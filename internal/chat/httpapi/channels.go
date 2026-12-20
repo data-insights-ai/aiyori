@@ -163,7 +163,7 @@ func (h *Handlers) UpdateChannel(ctx context.Context, r api.UpdateChannelRequest
 			change.Autonomy = new(identity.Autonomy(""))
 		}
 	}
-	if set := r.Body.Assistant; set != nil {
+	if set := r.Body.Agent; set != nil {
 		change.Assistant = &chat.AssistantSetting{Mode: chat.AssistantMode(set.Mode)}
 		if set.ObserverId != nil {
 			change.Assistant.ObserverID = uuid.UUID(*set.ObserverId)

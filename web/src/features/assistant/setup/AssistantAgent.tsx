@@ -187,7 +187,7 @@ function NewAssistantForm({
                 {t('assistants.created', { name: create.data.displayName })}
               </NoticeTitle>
             </Notice>
-            <MorningSummary assistantId={create.data.id} name={create.data.displayName} />
+            <MorningSummary agentId={create.data.id} name={create.data.displayName} />
           </Stack>
         ) : undefined
       }

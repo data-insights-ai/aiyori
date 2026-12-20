@@ -82,7 +82,7 @@ func (h *Handlers) RejectSkillProposal(ctx context.Context, r api.RejectSkillPro
 func toProposal(p proposals.Proposal) api.SkillProposal {
 	out := api.SkillProposal{
 		Id: types.UUID(p.ID), Scope: api.SkillScope(p.Scope), Name: p.Name, Digest: p.Digest, Size: p.Size, Reason: p.Reason,
-		AssistantId: types.UUID(p.AssistantID), CreatedAt: p.CreatedAt,
+		AgentId: types.UUID(p.AssistantID), CreatedAt: p.CreatedAt,
 	}
 	if p.SkillID != uuid.Nil() {
 		out.SkillId = new(types.UUID(p.SkillID))

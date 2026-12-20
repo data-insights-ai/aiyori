@@ -36,9 +36,9 @@ export function rememberNotAsked(m: Message) {
 }
 
 /** Drops the notice of one assistant at a message, or all of them. */
-export function forgetNotAsked(messageId: string, assistantId?: string) {
+export function forgetNotAsked(messageId: string, agentId?: string) {
   const left = (byMessage.get(messageId) ?? []).filter(
-    (n) => assistantId !== undefined && n.assistantId !== assistantId,
+    (n) => agentId !== undefined && n.agentId !== agentId,
   );
   if (left.length === 0) byMessage.delete(messageId);
   else byMessage.set(messageId, left);
@@ -66,10 +66,10 @@ export function useNotAsked(messageId: string): NotAsked[] {
 export function useAskAssistant(message: Message) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (assistantId: string) => {
+    mutationFn: async (agentId: string) => {
       const { data, error, response } = await api.POST('/messages/{messageId}/answers', {
         params: { path: { messageId: message.id } },
-        body: { assistantId },
+        body: { agentId },
       });
       if (error) fail(error, response);
       return data;

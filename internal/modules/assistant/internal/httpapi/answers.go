@@ -39,7 +39,7 @@ func (h *Handlers) TakeOverAssistantAnswer(ctx context.Context, r api.TakeOverAs
 func toHandover(h assistant.Handover, reader uuid.UUID) api.AssistantHandover {
 	m := h.Answer
 	out := api.AssistantHandover{
-		AnswerId: types.UUID(m.ID), AssistantId: types.UUID(m.AuthorID), ChannelId: types.UUID(m.ChannelID), Markdown: m.Markdown,
+		AnswerId: types.UUID(m.ID), AgentId: types.UUID(m.AuthorID), ChannelId: types.UUID(m.ChannelID), Markdown: m.Markdown,
 		Steps: make([]api.AnswerStep, len(m.Answer.Steps)), Files: make([]api.AssistantHandoverFile, len(m.Attachments)),
 	}
 	if m.ThreadRootID != (uuid.UUID{}) {

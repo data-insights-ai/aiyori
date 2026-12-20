@@ -143,7 +143,7 @@ func mappedIDs(in []uuid.UUID) []types.UUID {
 func toChannel(c chat.ChannelView) api.Channel {
 	out := api.Channel{
 		Id: types.UUID(c.ID), Kind: api.ChannelKind(c.Kind), Topic: c.Topic, Encrypted: c.Encrypted,
-		Description: c.Description, IsDefault: c.Default, AssistantMode: api.AssistantMode(c.AssistantMode),
+		Description: c.Description, IsDefault: c.Default, AgentMode: api.AssistantMode(c.AssistantMode),
 		CreatedBy: types.UUID(c.CreatedBy), CreatedAt: c.CreatedAt, Archived: c.Archived(),
 		PostingMode: api.ChannelPostingMode(c.Posting.Mode), ReaderReactions: c.Posting.ReaderReactions, ReaderReplies: c.Posting.ReaderReplies,
 		LinkPreviews: c.LinkPreviews,

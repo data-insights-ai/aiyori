@@ -18,14 +18,14 @@ type Agent = components['schemas']['Agent'];
 const chatOnly = ['chat:read', 'chat:write'];
 
 /** Whether the workspace lets the signed-in person create outside agents
- * and their keys (serviceAccountCreation); undefined until both answers
+ * and their keys (externalAgentCreation); undefined until both answers
  * are in, so no key is offered too early. The server decides all the
  * same. */
 function useMayCreate(): boolean | undefined {
   const settings = useWorkspaceSettings().data;
   const me = useMe().data;
   if (!settings || !me) return undefined;
-  return settings.serviceAccountCreation === 'everyone' || me.role === 'admin';
+  return settings.externalAgentCreation === 'everyone' || me.role === 'admin';
 }
 
 /** One's own outside agent, opened from its row on Settings → Agents. */

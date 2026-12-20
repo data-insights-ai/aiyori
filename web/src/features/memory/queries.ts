@@ -17,7 +17,7 @@ export type AssistantNote = components['schemas']['AssistantNote'];
 export const memoryKeys = {
   entries: (channelId: string) => ['memory', 'entries', channelId] as const,
   automation: (channelId: string) => ['memory', 'entries', channelId, 'automation'] as const,
-  notes: (assistantId: string) => ['memory', 'notes', assistantId] as const,
+  notes: (agentId: string) => ['memory', 'notes', agentId] as const,
   allNotes: ['memory', 'notes'] as const,
 };
 
@@ -111,12 +111,12 @@ export function useDeleteEntry(channelId: string) {
 }
 
 /** The caller's notes for one of their own assistants. */
-export function useNotes(assistantId: string) {
+export function useNotes(agentId: string) {
   return useQuery({
-    queryKey: memoryKeys.notes(assistantId),
+    queryKey: memoryKeys.notes(agentId),
     queryFn: async () => {
       const { data, error, response } = await api.GET('/agents/{agentId}/notes', {
-        params: { path: { agentId: assistantId } },
+        params: { path: { agentId: agentId } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -125,14 +125,14 @@ export function useNotes(assistantId: string) {
 }
 
 /** Adds a note (no id), changes one, or removes one (text null). */
-export function useSaveNote(assistantId: string) {
+export function useSaveNote(agentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, text }: { id?: string; text: string | null }) => {
       const { error, response } =
         id === undefined
           ? await api.POST('/agents/{agentId}/notes', {
-              params: { path: { agentId: assistantId } },
+              params: { path: { agentId: agentId } },
               body: { text: text ?? '' },
             })
           : text === null
@@ -143,6 +143,6 @@ export function useSaveNote(assistantId: string) {
               });
       if (error) fail(error, response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.notes(assistantId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.notes(agentId) }),
   });
 }

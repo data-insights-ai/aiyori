@@ -59,7 +59,7 @@ func (h *Handlers) DeleteAgentEvaluationSet(
 
 func toSet(s feedback.EvaluationSet) api.EvaluationSet {
 	return api.EvaluationSet{
-		Id: types.UUID(s.ID), AssistantId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
+		Id: types.UUID(s.ID), AgentId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
 		CreatedAt: s.CreatedAt.UTC(), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }
@@ -111,7 +111,7 @@ func (h *Handlers) DeleteAgentEvaluation(ctx context.Context, r api.DeleteAgentE
 
 func toEvaluation(e feedback.Evaluation) api.Evaluation {
 	out := api.Evaluation{
-		Id: types.UUID(e.ID), AssistantId: types.UUID(e.AssistantID), SetName: e.SetName, Questions: e.Questions,
+		Id: types.UUID(e.ID), AgentId: types.UUID(e.AssistantID), SetName: e.SetName, Questions: e.Questions,
 		State: api.EvaluationState(e.State), CreatedAt: e.CreatedAt.UTC(), FinishedAt: e.FinishedAt,
 		Sides: make([]api.EvaluationSide, len(e.Sides)), Answers: make([]api.EvaluationAnswer, len(e.Answers)),
 	}

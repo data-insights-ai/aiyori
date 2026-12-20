@@ -72,7 +72,7 @@ export function mockHostedCapabilities(
     }),
   );
   return {
-    assistantId: a.id,
+    agentId: a.id,
     ...(channelId ? { channelId } : {}),
     aiyoriRules,
     organizationInstructions: { present: false },

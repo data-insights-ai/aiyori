@@ -11,7 +11,7 @@ import type { AssistantConfirmation, Decision } from './hookQueries';
 
 const reading: AssistantConfirmation = {
   id: '01900000-0000-7000-8000-000000000001',
-  assistantId: '01900000-0000-7000-8000-000000000002',
+  agentId: '01900000-0000-7000-8000-000000000002',
   channelId: '01900000-0000-7000-8000-000000000003',
   replyId: '01900000-0000-7000-8000-000000000004',
   tool: 'run_skill_script',

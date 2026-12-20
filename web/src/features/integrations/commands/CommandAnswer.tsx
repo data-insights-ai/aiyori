@@ -86,7 +86,7 @@ function PrivateAnswer({
 function useAnswerTitle(answer: PrivateCommandAnswer) {
   const { t } = useTranslation();
   const names = useNames();
-  const by = answer.assistantId === undefined ? undefined : names(answer.assistantId);
+  const by = answer.agentId === undefined ? undefined : names(answer.agentId);
   const title =
     by === undefined
       ? t('chat.composer.privateAnswer')

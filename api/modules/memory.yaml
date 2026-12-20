@@ -470,12 +470,12 @@ components:
     AssistantNote:
       type: object
       additionalProperties: false
-      required: [id, assistantId, text, createdAt, updatedAt]
+      required: [id, agentId, text, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         text:

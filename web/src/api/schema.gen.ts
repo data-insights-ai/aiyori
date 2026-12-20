@@ -2793,7 +2793,7 @@ export interface paths {
         };
         /**
          * Get what an MCP client asks for, for the consent page.
-         * @description 404 for a request that is unknown, another person's, used or older than 10 minutes. A guest, or a person the workspace's serviceAccountCreation does not allow, gets it with mayConsent false.
+         * @description 404 for a request that is unknown, another person's, used or older than 10 minutes. A guest, or a person the workspace's externalAgentCreation does not allow, gets it with mayConsent false.
          */
         get: operations["getOAuthRequest"];
         put?: never;
@@ -2817,7 +2817,7 @@ export interface paths {
         put?: never;
         /**
          * Let the client act as one of the caller's own service accounts.
-         * @description Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). serviceAccountId names an enabled external agent of the caller's own, or newAgent creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
+         * @description Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). agentId names an enabled external agent of the caller's own, or newAgent creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
          */
         post: operations["approveOAuthRequest"];
         delete?: never;
@@ -3869,7 +3869,7 @@ export interface paths {
         put?: never;
         /**
          * Have the caller's assistant revise a draft for them alone.
-         * @description The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `assistantId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
+         * @description The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
          */
         post: operations["reviseDraft"];
         delete?: never;
@@ -5970,7 +5970,7 @@ export interface paths {
         get: operations["getAgentWebhook"];
         /**
          * Create an external agent's webhook, or change its URL.
-         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of every account but a person's send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the agent is disabled and for an integration's account, whose webhook is its own; 409 wrongRuntime for a hosted agent. Like issuing the agent a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
+         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of every account but a person's send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the agent is disabled and for an integration's account, whose webhook is its own; 409 wrongRuntime for a hosted agent. Like issuing the agent a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's externalAgentCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
          */
         put: operations["setAgentWebhook"];
         post?: never;
@@ -6251,7 +6251,7 @@ export interface paths {
         put?: never;
         /**
          * Create an agent, hosted in Aiyori or external, outside.
-         * @description The runtime is chosen now and never changes. A hosted agent takes its settings (`hosted`; 422 without them) and answers in Aiyori: an admin creates the organization's, everyone their own; 503 switched-off and agentUnreachable while the assistant module is off. An external agent acts through API keys (createAgentApiKey) and, if it wants to be told, a webhook (setAgentWebhook); 422 with `hosted`. It is a person's own, a member shown with its owner, when the workspace's serviceAccountCreation lets everyone create one, at most 5 enabled each (409); admins always may, and the organization's is an admin's only (403 for others), as an admin or a member (`role`). Guests create none. Needs a browser session for an external agent, as it gives access.
+         * @description The runtime is chosen now and never changes. A hosted agent takes its settings (`hosted`; 422 without them) and answers in Aiyori: an admin creates the organization's, everyone their own; 503 switched-off and agentUnreachable while the assistant module is off. An external agent acts through API keys (createAgentApiKey) and, if it wants to be told, a webhook (setAgentWebhook); 422 with `hosted`. It is a person's own, a member shown with its owner, when the workspace's externalAgentCreation lets everyone create one, at most 5 enabled each (409); admins always may, and the organization's is an admin's only (403 for others), as an admin or a member (`role`). Guests create none. Needs a browser session for an external agent, as it gives access.
          */
         post: operations["createAgent"];
         delete?: never;
@@ -7790,7 +7790,7 @@ export interface components {
             priority?: "important" | "urgent";
             reactions?: components["schemas"]["NotificationReactions"];
         };
-        /** @description For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too. */
+        /** @description For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with agentReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too. */
         NotificationReactions: {
             /** @description Each emoji once, in the order first given; a custom emoji as its :name:. */
             emoji: string[];
@@ -7902,7 +7902,7 @@ export interface components {
             digest: components["schemas"]["DigestStatus"];
             reactions: components["schemas"]["ReactionNotices"];
             /** @description An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on. */
-            assistantReactions: boolean;
+            agentReactions: boolean;
             /** @description The conversations whose settings differ from the person's. */
             channels: components["schemas"]["ChannelNotificationSettings"][];
         };
@@ -7938,7 +7938,7 @@ export interface components {
             /** @description Unchanged when absent. */
             reactions?: components["schemas"]["ReactionNotices"];
             /** @description Unchanged when absent. */
-            assistantReactions?: boolean;
+            agentReactions?: boolean;
             /** @description Words that notify when someone writes them in a conversation of the person's; 1 to 40 characters each, matched as whole words, ignoring case. */
             keywords: string[];
             timeZone: string;
@@ -7990,7 +7990,7 @@ export interface components {
             /** @description How many days any notification is kept; never longer than messages. */
             notificationDays: number;
             /** @description How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing. */
-            assistantRunDays: number;
+            agentRunDays: number;
             /** @description How many days audit entries are kept. */
             auditDays: number;
         };
@@ -8114,7 +8114,7 @@ export interface components {
             /** @description The accounts in other chat systems this account was imported from (V2-18). */
             importedAccounts: components["schemas"]["ExportedImportedAccount"][];
             /** @description The webhooks the person set for external agents, by the agent; never a secret. */
-            serviceAccountWebhooks: components["schemas"]["ExportedAccountWebhook"][];
+            agentWebhooks: components["schemas"]["ExportedAccountWebhook"][];
             /** @description The agents this account asked, by ids, never text (ADR 0040). */
             agentInvocations: components["schemas"]["ExportedInvocation"][];
             /** @description The invocations of the agents this account owns, in conversations it is a member of, without who else asked. */
@@ -8174,7 +8174,7 @@ export interface components {
             /** Format: date-time */
             doNotDisturbUntil?: string;
             reactions: components["schemas"]["ReactionNotices"];
-            assistantReactions: boolean;
+            agentReactions: boolean;
         };
         ExportedMessage: {
             system?: components["schemas"]["SystemEvent"];
@@ -8438,7 +8438,7 @@ export interface components {
             autonomy?: components["schemas"]["Autonomy"];
             /** @description The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer. */
             mayPost?: boolean;
-            assistantMode: components["schemas"]["AssistantMode"];
+            agentMode: components["schemas"]["AssistantMode"];
             /**
              * Format: uuid
              * @description The assistant that reads every new message; only in observe mode. The web app shows it in the channel's header.
@@ -8544,7 +8544,7 @@ export interface components {
             kind?: components["schemas"]["ChannelKind"];
             /** @description Admins only, public channels only; a channel made private is no default any more. */
             isDefault?: boolean;
-            assistant?: components["schemas"]["ChannelAssistant"];
+            agent?: components["schemas"]["ChannelAssistant"];
             postingMode?: components["schemas"]["ChannelPostingMode"];
             readerReactions?: boolean;
             readerReplies?: boolean;
@@ -8979,7 +8979,7 @@ export interface components {
         };
         NotAskedAssistant: {
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * @description It is not a member of the conversation, it is disabled, the message already asks the most assistants one message asks (3), or the channel's assistant mode is off, or the channel is an announcement channel whose posters do not name it (setChannelPosters).
              * @enum {string}
@@ -8990,7 +8990,7 @@ export interface components {
         };
         AskAssistantRequest: {
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
         };
         /** @description An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAssistantConfirmations, decideAssistantConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`. */
         Answer: {
@@ -10177,7 +10177,7 @@ export interface components {
             invitations: components["schemas"]["Who"];
             emojiCreation: components["schemas"]["Who"];
             /** @description Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are. */
-            serviceAccountCreation: components["schemas"]["Who"];
+            externalAgentCreation: components["schemas"]["Who"];
             /** @description The largest channel whose members may notify all of it at once; its owners and admins may in any channel, so 0 leaves it to them. */
             notifyAllMembers: number;
             /** @description How long after posting an author may edit a message; 0 means always. */
@@ -10223,7 +10223,7 @@ export interface components {
             groupCreation?: components["schemas"]["Who"];
             invitations?: components["schemas"]["Who"];
             emojiCreation?: components["schemas"]["Who"];
-            serviceAccountCreation?: components["schemas"]["Who"];
+            externalAgentCreation?: components["schemas"]["Who"];
             notifyAllMembers?: number;
             editWindowMinutes?: number;
             deleteWindowMinutes?: number;
@@ -10296,7 +10296,7 @@ export interface components {
             refused?: string[];
             /** @description The caller's live grants for this client, so the page marks what each account holds already beside everything the client asks for. */
             granted?: components["schemas"]["OAuthGrantSummary"][];
-            /** @description False for a guest and for a person the workspace's serviceAccountCreation does not allow. */
+            /** @description False for a guest and for a person the workspace's externalAgentCreation does not allow. */
             mayConsent: boolean;
             /** @description Whether the workspace lets a connected tool read for its owner (mcpOwnerReading), so the page offers messageIsYes. */
             ownerReading: boolean;
@@ -10307,7 +10307,7 @@ export interface components {
             /** Format: uuid */
             keyId: string;
             /** Format: uuid */
-            serviceAccountId: string;
+            agentId: string;
             scopes: string[];
             /** Format: date-time */
             expiresAt: string;
@@ -10319,7 +10319,7 @@ export interface components {
              * Format: uuid
              * @description One of the caller's own enabled external agents; or give newAgent.
              */
-            serviceAccountId?: string;
+            agentId?: string;
             /** @description The display name of an external agent of the caller's own to create for the client. */
             newAgent?: string;
             /** @description The scopes the person ticked, each one the client asked for (or of the preset when it asked for none). */
@@ -10393,7 +10393,7 @@ export interface components {
              */
             keyId: string;
             /** Format: uuid */
-            serviceAccountId: string;
+            agentId: string;
             client: components["schemas"]["OAuthClientSummary"];
             scopes: string[];
             channels?: string[];
@@ -10613,7 +10613,7 @@ export interface components {
              */
             kind: "followUp" | "recurring" | "connector";
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * Format: uuid
              * @description The person it is for, who asked, or the task's owner.
@@ -10658,7 +10658,7 @@ export interface components {
              * Format: uuid
              * @description One of the caller's own assistants.
              */
-            assistantId: string;
+            agentId: string;
             instruction: string;
             /**
              * Format: date-time
@@ -10679,7 +10679,7 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * @description What started the run; an evaluation's runs answer its questions and have no channel, eventRule is a channel's event rule, which runs its assistant as requester, and workflow a workflow's assistant step, run for the workflow's owner.
              * @enum {string}
@@ -10702,7 +10702,7 @@ export interface components {
         };
         ExportedAssistantVersion: {
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             version: number;
             provider: string;
             model: string;
@@ -10731,7 +10731,7 @@ export interface components {
         };
         ConversationSummary: {
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** Format: uuid */
             channelId: string;
             /** @description The summary the assistant reads instead of the messages it covers. */
@@ -10777,7 +10777,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             name: string;
             kind: components["schemas"]["AssistantEventRuleKind"];
             words: string[];
@@ -10961,7 +10961,7 @@ export interface components {
              * Format: uuid
              * @description An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
              */
-            assistantId: string;
+            agentId: string;
             name: string;
             kind: components["schemas"]["AssistantEventRuleKind"];
             /** @description For message: any of these words, whole and in any case. */
@@ -11000,7 +11000,7 @@ export interface components {
             /** Format: uuid */
             channelId: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             name: string;
             kind: components["schemas"]["AssistantEventRuleKind"];
             words: string[];
@@ -11035,7 +11035,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** Format: uuid */
             channelId: string;
             /** Format: uuid */
@@ -11129,7 +11129,7 @@ export interface components {
             /** Format: uuid */
             answerId: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** Format: uuid */
             channelId: string;
             /** @description The answer as the assistant finished it, Markdown, naming the files, mails and calendar it read. */
@@ -11160,7 +11160,7 @@ export interface components {
             /** Format: uuid */
             answerId: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** Format: uuid */
             channelId: string;
             /** Format: uuid */
@@ -11272,7 +11272,7 @@ export interface components {
         CapabilityReason: "active" | "turnedOff" | "waitingForApproval" | "shadowed" | "directOnly" | "disabled" | "notBound" | "restricted" | "notConnected" | "keyLacksScope";
         AssistantCapabilities: {
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * Format: uuid
              * @description The channel it is seen in; absent for a direct conversation.
@@ -11360,7 +11360,7 @@ export interface components {
             /** Format: uuid */
             answerId: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** @description The assistant's version that answered; absent for an answer from before versions were recorded. */
             version?: number;
             helpful: boolean;
@@ -11418,7 +11418,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             name: string;
             questions: string[];
             /** Format: date-time */
@@ -11481,7 +11481,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * Format: uuid
              * @description Absent once the set was deleted.
@@ -11812,7 +11812,7 @@ export interface components {
             /** @description Why the assistant proposes it, in its words. */
             reason: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /**
              * Format: uuid
              * @description The person whose request the run answered; absent for none.
@@ -11882,7 +11882,7 @@ export interface components {
              * Format: uuid
              * @description The assistant that translates; absent for `noAssistant`.
              */
-            assistantId?: string;
+            agentId?: string;
             /**
              * Format: uuid
              * @description The translation, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
@@ -11906,7 +11906,7 @@ export interface components {
              * Format: uuid
              * @description The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
              */
-            assistantId?: string;
+            agentId?: string;
             /**
              * Format: uuid
              * @description The thread the draft replies in, which `context` then reads instead of the channel.
@@ -11920,7 +11920,7 @@ export interface components {
              * Format: uuid
              * @description The assistant that revises; absent for `noAssistant`.
              */
-            assistantId?: string;
+            agentId?: string;
             /**
              * Format: uuid
              * @description The revision, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
@@ -11942,7 +11942,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             /** @enum {string} */
             state: "writing" | "done" | "failed";
             /** @description The text so far; what a failed answer wrote before it failed. */
@@ -13583,7 +13583,7 @@ export interface components {
              * Format: uuid
              * @description The assistant that answers, for a command of the source `assistant`.
              */
-            assistantId?: string;
+            agentId?: string;
             /**
              * Format: uuid
              * @description The assistant's answer, which streams after the response (`getCommandAnswer`); absent when it gave none (`problem`).
@@ -14259,7 +14259,7 @@ export interface components {
              * Format: uuid
              * @description The assistant that summarizes each transcript and proposes its entries; absent for none.
              */
-            assistantId?: string;
+            agentId?: string;
             /** @description The one meeting (a recurring one's ID) the feed brings; absent for every meeting of the account. */
             meetingId?: string;
             /** Format: uuid */
@@ -14282,7 +14282,7 @@ export interface components {
              * Format: uuid
              * @description An assistant that is a member of the channel; absent for none.
              */
-            assistantId?: string;
+            agentId?: string;
             meetingId?: components["schemas"]["MeetingRef"];
         };
         /** @description A meeting's ID (its number) or the UUID of one of its instances, as the meeting tool names it. */
@@ -14295,7 +14295,7 @@ export interface components {
              * Format: uuid
              * @description An assistant that is a member of the channel, to summarize each transcript; absent for none.
              */
-            assistantId?: string;
+            agentId?: string;
             meetingId?: components["schemas"]["MeetingRef"];
         };
         MeetingSignInAnswer: {
@@ -14509,7 +14509,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            assistantId: string;
+            agentId: string;
             text: string;
             /** Format: date-time */
             createdAt: string;
@@ -15047,10 +15047,10 @@ export interface components {
             /** @description The digest the preview showed of each skill part; applying a template with a skill part needs it. */
             skillDigests?: components["schemas"]["AssistantTemplateSkillDigest"][];
         };
-        /** @description The template's assistant: an existing one (assistantId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant). */
+        /** @description The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant). */
         AssistantTemplateAssistantChoice: {
             /** Format: uuid */
-            assistantId?: string;
+            agentId?: string;
             /** @enum {string} */
             owner?: "organization" | "me";
             provider?: string;
@@ -15095,7 +15095,7 @@ export interface components {
              * Format: uuid
              * @description The existing assistant; absent for a new one.
              */
-            assistantId?: string;
+            agentId?: string;
             displayName: string;
             /** @description The instructions it will have; an existing assistant's own. */
             instructions: string;
@@ -15767,7 +15767,6 @@ export interface components {
         SessionId: string;
         /** @description The agent's user id, as in the directory and in channel members. */
         AgentId: string;
-        AssistantId: string;
         PasskeyId: string;
         UserId: string;
         AssistantTaskId: string;
@@ -22239,7 +22238,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller. */
-                assistantId?: string;
+                agentId?: string;
                 /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];

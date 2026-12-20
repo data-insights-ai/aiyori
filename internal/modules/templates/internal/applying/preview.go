@@ -316,7 +316,7 @@ func choiceProblems(c Choice) []templates.Problem {
 		return nil
 	}
 	return []templates.Problem{workflows.NewProblem("/assistant", workflows.CodeOneOf,
-		workflows.Params{"values": "assistantId, or owner, provider and model"})}
+		workflows.Params{"values": "agentId, or owner, provider and model"})}
 }
 
 // valueProblems refuse an example where a channel or a person goes: a

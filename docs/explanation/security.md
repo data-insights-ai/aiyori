@@ -154,7 +154,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   revoked key or disabled account stops what is queued.
 - A **person's own service account** (`@Grok` for their AI tool,
   `createAgent` with runtime `external` and owner `me`) is a member owned by them, shown
-  as "App of" its owner; the workspace's `serviceAccountCreation` allows
+  as "App of" its owner; the workspace's `externalAgentCreation` allows
   it, at most 5 enabled and 25 in all each, never for guests. Only its
   owner issues its keys (chat only to start with), so it acts for nobody
   else's tool; an admin lists and revokes them and disables it. It is
@@ -162,7 +162,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   disabled, so no one issues it a key to read what people sent their
   tool. After a rollback to 0.2.1 an admin may issue such an account a
   key and an erasure makes it the organization's.
-- **Limiting `serviceAccountCreation` to admins later** stops what
+- **Limiting `externalAgentCreation` to admins later** stops what
   creates or redirects access for people who are no admins: a new
   account of their own, a new key for one, an OAuth consent, setting or
   rotating its webhook, and sending its proposals. What exists keeps
@@ -286,7 +286,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   owned by the sender, so a revoked key, a disabled account, a lost
   membership or a new owner stops it. The sender must also still be one
   who could issue the account a key (no guest, while the workspace's
-  `serviceAccountCreation` lets them create one) and must read the
+  `externalAgentCreation` lets them create one) and must read the
   conversation it goes to, so an owner does not post their own words as
   the tool where they no longer are, such as someone's direct
   conversation with the tool. Its text comes from the tool and
@@ -418,7 +418,7 @@ redirect; private, link-local and cloud metadata addresses are refused.
 |---|---|
 | AI provider | its fixed `https` host |
 | Webhooks, slash commands | public https; an admin may allow named internal hosts for admins' integrations. An optional bearer token goes with each request as for a service account's webhook (below), set by who may set the URL (of a webhook an admin set up only by an admin). Outgoing webhooks send each message's text, author and channel. |
-| A service account's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `serviceAccountCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
+| A service account's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `externalAgentCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
 | Link previews | one cookieless GET to public https, bounded in redirects, time and size; keeps title, description, site name. Links that look like tokens and links in assistants' answers are not fetched. Admins, channel owners and each person can turn previews off ([ADR 0017](../adr/0017-shared-channels-and-link-previews.md)). |
 | Another Aiyori (shared channel) | one-time code, then signed events; only that channel's messages leave |
 | Sign-on providers, Zoom | https to the provider's hosts. Identity comes from the ID token alone. |

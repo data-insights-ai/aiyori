@@ -583,7 +583,7 @@ components:
           type: string
           format: uuid
           description: The integration account that posts the transcripts.
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that summarizes each transcript and proposes its entries; absent for none.
@@ -616,7 +616,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: An assistant that is a member of the channel; absent for none.
@@ -638,7 +638,7 @@ components:
           format: uuid
         tool:
           $ref: "#/components/schemas/MeetingToolName"
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: An assistant that is a member of the channel, to summarize each transcript; absent for none.

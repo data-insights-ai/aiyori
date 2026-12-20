@@ -298,7 +298,7 @@ test('a channel’s record and a person’s notes make only their lists stale', 
   expect(keysFor({ type: 'channel-entries.changed', channelId: 'c1', entryId: 'e1' })).toEqual([
     ['memory', 'entries', 'c1'],
   ]);
-  expect(keysFor({ type: 'assistant-notes.changed', assistantId: 'a1', noteId: 'n1' })).toEqual([
+  expect(keysFor({ type: 'assistant-notes.changed', agentId: 'a1', noteId: 'n1' })).toEqual([
     ['memory', 'notes', 'a1'],
   ]);
 });
@@ -307,7 +307,7 @@ test('a rating makes only the rater’s rating stale, the owner’s results only
   expect(keysFor({ type: 'answer.rated', answerId: 'm1', ownerId: 'a1' })).toEqual([
     ['assistant', 'ratings', 'm1'],
   ]);
-  expect(keysFor({ type: 'assistant_results.updated', assistantId: 'a1' })).toEqual([
+  expect(keysFor({ type: 'assistant_results.updated', agentId: 'a1' })).toEqual([
     ['assistant', 'versions', 'a1'],
   ]);
   expect(keysFor({ type: 'evaluation.updated', evaluationId: 'e1', ownerId: 'a1' })).toEqual([

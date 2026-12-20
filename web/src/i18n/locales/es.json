@@ -1002,7 +1002,7 @@
       "archiveTitle": "¿Archivar {{name}}?",
       "unarchiveTitle": "¿Desarchivar {{name}}?"
     },
-    "assistantMode": {
+    "agentMode": {
       "label": "Agentes",
       "hint": "Desactivado mantiene este canal completamente alejado de los proveedores de IA: sin respuestas a menciones, sin observación y sin comandos de agentes. En el modo de observación, el agente lee cada mensaje nuevo y puede reaccionar o responder a una pregunta abierta; su proveedor de IA recibe los mensajes del canal y paga el lado del canal.",
       "mention": "Responder cuando se le menciona",
@@ -1377,7 +1377,7 @@
       "linkPreviewsHint": "Para los mensajes nuevos, el servidor obtiene el título y la descripción de los tres primeros enlaces, también en canales privados y mensajes directos. La solicitud puede gastar un enlace de un solo uso y llega a páginas que solo admiten la dirección del servidor; se omiten los enlaces que parecen llevar un token. Un enlace escrito entre comillas invertidas no se obtiene. Al desactivarlo, las vistas previas existentes se mantienen; los canales y las personas también pueden desactivar las vistas previas de sus enlaces nuevos.",
       "encryptedChannels": "Canales cifrados de extremo a extremo",
       "encryptedChannelsHint": "Los miembros pueden cifrar de extremo a extremo un canal privado. El servidor y sus administradores no pueden leer esos canales, ni buscar, conservar o exportar su texto. Desactivarlo mantiene los canales cifrados que ya existen.",
-      "serviceAccountCreation": "Quién puede crear agentes externos (cada persona los suyos)"
+      "externalAgentCreation": "Quién puede crear agentes externos (cada persona los suyos)"
     },
     "stats": {
       "title": "Estadísticas",

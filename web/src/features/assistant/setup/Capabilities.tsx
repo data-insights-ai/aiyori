@@ -14,17 +14,17 @@ type Reason = components['schemas']['CapabilityReason'];
  * mentioned in one of their channels: Aiyori's rules, the instructions,
  * its switches, skills, connectors and rules, each with why it applies or
  * not. Only the caller's own accounts show; another person sees theirs. */
-export function Capabilities({ assistantId }: { assistantId: string }) {
+export function Capabilities({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
   const [channelId, setChannelId] = useState('');
   const channels = (useMyChannels().data ?? []).filter(
     (c) => c.kind !== 'direct' && !c.encrypted && c.name,
   );
-  const view = useAssistantCapabilities(assistantId, channelId || undefined);
+  const view = useAssistantCapabilities(agentId, channelId || undefined);
   return (
     <Stack gap={16}>
       <Select
-        id={`${assistantId}-capabilities-where`}
+        id={`${agentId}-capabilities-where`}
         label={t('assistants.capabilities.where')}
         value={channelId}
         onChange={(event) => {

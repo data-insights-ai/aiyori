@@ -23,11 +23,11 @@ import { useExcerpt } from '../../chat/markdown';
 import { useNames } from '../../people/directory';
 
 /** What assistants do later: the follow-ups, recurring tasks and long jobs
- * they keep for the person, or, with assistantId, every one of an
+ * they keep for the person, or, with agentId, every one of an
  * assistant its owner or an admin manages; each can be canceled. */
-export function AssistantTasks({ assistantId }: { assistantId?: string }) {
+export function AssistantTasks({ agentId }: { agentId?: string }) {
   const { t } = useTranslation();
-  const tasks = useAssistantTasks(assistantId);
+  const tasks = useAssistantTasks(agentId);
   const cancel = useCancelAssistantTask();
   if (tasks.isPending) return <Loading label={t('ui.loading')} />;
   return (
@@ -43,7 +43,7 @@ export function AssistantTasks({ assistantId }: { assistantId?: string }) {
         <TaskItem
           key={task.id}
           task={task}
-          showAssistant={assistantId === undefined}
+          showAssistant={agentId === undefined}
           busy={cancel.isPending && cancel.variables === task.id}
           onCancel={() => {
             cancel.mutate(task.id);
@@ -69,7 +69,7 @@ function TaskItem({
   const name = useNames();
   const excerpt = useExcerpt();
   const title = taskTitle(task, t, name, excerpt);
-  const by = showAssistant ? t('schedule.assistantTasks.by', { name: name(task.assistantId) }) : '';
+  const by = showAssistant ? t('schedule.assistantTasks.by', { name: name(task.agentId) }) : '';
   return (
     <RecordCard layout="row" title={title}>
       <RecordDetail>

@@ -52,22 +52,22 @@ function problems(body: Application): Problem[] {
     .filter((p) => body.values[p.name] === undefined || body.values[p.name] === '')
     .map((p) => ({ path: `/values/${p.name}`, code: 'needed', message: 'is needed' }));
   const a = body.assistant;
-  if (a.assistantId !== undefined || (a.owner && a.provider && a.model)) return missing;
+  if (a.agentId !== undefined || (a.owner && a.provider && a.model)) return missing;
   return [
     {
       path: '/assistant',
       code: 'oneOf',
-      params: { values: 'assistantId, or owner, provider and model' },
-      message: 'one of assistantId, or owner, provider and model',
+      params: { values: 'agentId, or owner, provider and model' },
+      message: 'one of agentId, or owner, provider and model',
     },
     ...missing,
   ];
 }
 
 function assistantPreview(p: Part, body: Application): NonNullable<PreviewPart['assistant']> {
-  const existing = body.assistant.assistantId;
+  const existing = body.assistant.agentId;
   return {
-    ...(existing !== undefined ? { assistantId: existing } : {}),
+    ...(existing !== undefined ? { agentId: existing } : {}),
     displayName: p.displayName ?? '',
     instructions: existing !== undefined ? 'Its own instructions.' : (p.instructions ?? ''),
     keepsInstructions: existing !== undefined,
@@ -128,7 +128,7 @@ function preview(d: (typeof shipped)[number], body: Application) {
 }
 
 function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number] {
-  const existing = p.kind === 'assistant' ? body.assistant.assistantId : undefined;
+  const existing = p.kind === 'assistant' ? body.assistant.agentId : undefined;
   const id = existing ?? (p.kind === 'membership' ? p.channelId : undefined) ?? crypto.randomUUID();
   return {
     part: p.part,

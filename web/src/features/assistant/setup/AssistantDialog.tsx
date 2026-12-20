@@ -225,7 +225,7 @@ function Insights({ assistant, models }: { assistant: Assistant; models: Model[]
   return (
     <Stack gap={12}>
       <Opened title={t('assistants.capabilities.of', { name })}>
-        {() => <Capabilities assistantId={assistant.id} />}
+        {() => <Capabilities agentId={assistant.id} />}
       </Opened>
       <Opened title={t('assistants.results.of', { name })}>
         {() => <AssistantResults assistant={assistant} />}
@@ -234,11 +234,11 @@ function Insights({ assistant, models }: { assistant: Assistant; models: Model[]
         {() => <AssistantEvaluations assistant={assistant} models={models} />}
       </Opened>
       <Opened title={t('assistants.tasksOf', { name })}>
-        {() => <AssistantTasks assistantId={assistant.id} />}
+        {() => <AssistantTasks agentId={assistant.id} />}
       </Opened>
       {own && (
         <Opened title={t('memory.notes.of', { name })}>
-          {() => <AssistantNotes assistantId={assistant.id} />}
+          {() => <AssistantNotes agentId={assistant.id} />}
         </Opened>
       )}
     </Stack>

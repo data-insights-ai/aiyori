@@ -200,7 +200,7 @@ func toMessages(ctx context.Context, in []chat.MessageView) []api.Message {
 
 // AskAssistant implements api.StrictServerInterface.
 func (h *Handlers) AskAssistant(ctx context.Context, r api.AskAssistantRequestObject) (api.AskAssistantResponseObject, error) {
-	m, err := h.parts.Answers.Ask(ctx, uuid.UUID(r.MessageId), uuid.UUID(r.Body.AssistantId))
+	m, err := h.parts.Answers.Ask(ctx, uuid.UUID(r.MessageId), uuid.UUID(r.Body.AgentId))
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (h *Handlers) AskAssistant(ctx context.Context, r api.AskAssistantRequestOb
 func toNotAsked(in []chat.NotAsked) []api.NotAskedAssistant {
 	out := make([]api.NotAskedAssistant, len(in))
 	for i, n := range in {
-		out[i] = api.NotAskedAssistant{AssistantId: types.UUID(n.AssistantID), Reason: api.NotAskedAssistantReason(n.Reason), Addable: n.Addable}
+		out[i] = api.NotAskedAssistant{AgentId: types.UUID(n.AssistantID), Reason: api.NotAskedAssistantReason(n.Reason), Addable: n.Addable}
 	}
 	return out
 }

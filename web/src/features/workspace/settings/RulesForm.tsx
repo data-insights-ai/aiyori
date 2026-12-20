@@ -25,7 +25,7 @@ interface Draft {
   groupCreation: Who;
   invitations: Who;
   emojiCreation: Who;
-  serviceAccountCreation: Who;
+  externalAgentCreation: Who;
   pollCreation: Who;
   pollOptions: string;
   notifyAll: string;
@@ -43,7 +43,7 @@ function draftOf(s: WorkspaceSettings): Draft {
     groupCreation: s.groupCreation,
     invitations: s.invitations,
     emojiCreation: s.emojiCreation,
-    serviceAccountCreation: s.serviceAccountCreation,
+    externalAgentCreation: s.externalAgentCreation,
     pollCreation: s.pollCreation,
     pollOptions: String(s.pollOptions),
     notifyAll: String(s.notifyAllMembers),
@@ -62,7 +62,7 @@ function changeOf(d: Draft): WorkspaceChange {
     groupCreation: d.groupCreation,
     invitations: d.invitations,
     emojiCreation: d.emojiCreation,
-    serviceAccountCreation: d.serviceAccountCreation,
+    externalAgentCreation: d.externalAgentCreation,
     pollCreation: d.pollCreation,
     pollOptions: Number(d.pollOptions),
     notifyAllMembers: Number(d.notifyAll),
@@ -112,8 +112,8 @@ function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
       <Fact label={t('workspace.rules.groupCreation')}>{who(settings.groupCreation)}</Fact>
       <Fact label={t('workspace.rules.invitations')}>{who(settings.invitations)}</Fact>
       <Fact label={t('workspace.rules.emojiCreation')}>{who(settings.emojiCreation)}</Fact>
-      <Fact label={t('workspace.rules.serviceAccountCreation')}>
-        {who(settings.serviceAccountCreation)}
+      <Fact label={t('workspace.rules.externalAgentCreation')}>
+        {who(settings.externalAgentCreation)}
       </Fact>
       <Fact label={t('workspace.rules.pollCreation')}>{who(settings.pollCreation)}</Fact>
       <Fact label={t('workspace.rules.pollOptions')}>{settings.pollOptions}</Fact>
@@ -191,9 +191,9 @@ function WhoFields({ draft, set }: FieldsProps) {
       />
       <WhoChoice
         name="service-account-creation"
-        legend={t('workspace.rules.serviceAccountCreation')}
-        value={draft.serviceAccountCreation}
-        onChange={set('serviceAccountCreation')}
+        legend={t('workspace.rules.externalAgentCreation')}
+        value={draft.externalAgentCreation}
+        onChange={set('externalAgentCreation')}
       />
       <WhoChoice
         name="poll-creation"

@@ -34,7 +34,7 @@ function offReason(
   text: string,
   calendar: boolean,
 ): string | undefined {
-  if (channel?.assistantMode === 'off') return 'off';
+  if (channel?.agentMode === 'off') return 'off';
   if (text.trim() === '' && !calendar) return 'empty';
   return undefined;
 }

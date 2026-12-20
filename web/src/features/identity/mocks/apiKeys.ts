@@ -218,9 +218,7 @@ export function connectTool(
   client: NonNullable<ApiKey['client']>,
   approval: components['schemas']['OAuthApproval'],
 ): { key: ApiKey; account: string } {
-  let account = state.accounts.find(
-    (a) => a.id === approval.serviceAccountId && a.ownerId === owner,
-  );
+  let account = state.accounts.find((a) => a.id === approval.agentId && a.ownerId === owner);
   if (!account) {
     account = {
       id: uuid(),

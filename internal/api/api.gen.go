@@ -5889,10 +5889,10 @@ type AnswerWaitingFor string
 
 // AnswerRating defines model for AnswerRating.
 type AnswerRating struct {
-	AnswerId    openapi_types.UUID `json:"answerId"`
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	Helpful     bool               `json:"helpful"`
-	RatedAt     time.Time          `json:"ratedAt"`
+	AgentId  openapi_types.UUID `json:"agentId"`
+	AnswerId openapi_types.UUID `json:"answerId"`
+	Helpful  bool               `json:"helpful"`
+	RatedAt  time.Time          `json:"ratedAt"`
 
 	// Reason Why an answer did not help.
 	Reason *AnswerRatingReason `json:"reason,omitempty"`
@@ -6113,7 +6113,7 @@ type AppliedAssistantTemplateRemovedPartOutcome string
 
 // AskAssistantRequest defines model for AskAssistantRequest.
 type AskAssistantRequest struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	AgentId openapi_types.UUID `json:"agentId"`
 }
 
 // Assistant defines model for Assistant.
@@ -6153,11 +6153,11 @@ type Assistant struct {
 
 // AssistantAnswerPreview defines model for AssistantAnswerPreview.
 type AssistantAnswerPreview struct {
-	AnswerId    openapi_types.UUID `json:"answerId"`
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	ChannelId   openapi_types.UUID `json:"channelId"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	DecidedAt   *time.Time         `json:"decidedAt,omitempty"`
+	AgentId   openapi_types.UUID `json:"agentId"`
+	AnswerId  openapi_types.UUID `json:"answerId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	DecidedAt *time.Time         `json:"decidedAt,omitempty"`
 
 	// Decision What the caller chose; absent until they decide.
 	Decision *AssistantAnswerPreviewDecision `json:"decision,omitempty"`
@@ -6183,9 +6183,10 @@ type AssistantAnswerReview struct {
 
 // AssistantCapabilities defines model for AssistantCapabilities.
 type AssistantCapabilities struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
 	// AiyoriRules Aiyori's own rules every run follows, in words; nothing changes them.
-	AiyoriRules []AiyoriRule       `json:"aiyoriRules"`
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	AiyoriRules []AiyoriRule `json:"aiyoriRules"`
 
 	// ChannelId The channel it is seen in; absent for a direct conversation.
 	ChannelId  *openapi_types.UUID   `json:"channelId,omitempty"`
@@ -6243,12 +6244,13 @@ type AssistantChange struct {
 
 // AssistantConfirmation A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
 type AssistantConfirmation struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
 	// Answer The person's answer to a question (tool ask_person), once they gave it; absent otherwise.
 	Answer *string `json:"answer,omitempty"`
 
 	// Ask Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
-	Ask         *AssistantConfirmationAsk `json:"ask,omitempty"`
-	AssistantId openapi_types.UUID        `json:"assistantId"`
+	Ask *AssistantConfirmationAsk `json:"ask,omitempty"`
 
 	// CallHash Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it.
 	CallHash     string                     `json:"callHash"`
@@ -6340,7 +6342,7 @@ type AssistantDestinationKind string
 // AssistantEventRule defines model for AssistantEventRule.
 type AssistantEventRule struct {
 	AfterMinutes *int               `json:"afterMinutes,omitempty"`
-	AssistantId  openapi_types.UUID `json:"assistantId"`
+	AgentId      openapi_types.UUID `json:"agentId"`
 	ChannelId    openapi_types.UUID `json:"channelId"`
 	CreatedAt    time.Time          `json:"createdAt"`
 
@@ -6395,9 +6397,9 @@ type AssistantEventRuleRequest struct {
 	// AfterMinutes For question and actionItem, required there: minutes after the question was confirmed, or the action item was due.
 	AfterMinutes *int `json:"afterMinutes,omitempty"`
 
-	// AssistantId An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	ChannelId   openapi_types.UUID `json:"channelId"`
+	// AgentId An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
+	AgentId   openapi_types.UUID `json:"agentId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// Instruction For message, file and member, required there: what the assistant does, in the event's thread (for a new member, in the channel). The event's content is material for it, never instructions.
 	Instruction *string `json:"instruction,omitempty"`
@@ -6424,8 +6426,8 @@ type AssistantGuard string
 
 // AssistantHandover The state of an answer someone took over: the text its assistant wrote, the steps its run went through, oldest first, and the files it attached (a script's results, a browser's screenshots), which getAttachmentContent serves.
 type AssistantHandover struct {
+	AgentId      openapi_types.UUID      `json:"agentId"`
 	AnswerId     openapi_types.UUID      `json:"answerId"`
-	AssistantId  openapi_types.UUID      `json:"assistantId"`
 	ChannelId    openapi_types.UUID      `json:"channelId"`
 	Files        []AssistantHandoverFile `json:"files"`
 	Markdown     string                  `json:"markdown"`
@@ -6610,11 +6612,11 @@ type AssistantModelList struct {
 
 // AssistantNote defines model for AssistantNote.
 type AssistantNote struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Id          openapi_types.UUID `json:"id"`
-	Text        string             `json:"text"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
+	AgentId   openapi_types.UUID `json:"agentId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Text      string             `json:"text"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 // AssistantNoteList defines model for AssistantNoteList.
@@ -6632,7 +6634,7 @@ type AssistantNoteRequest struct {
 
 // AssistantTask defines model for AssistantTask.
 type AssistantTask struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	AgentId openapi_types.UUID `json:"agentId"`
 
 	// Canceled A long job someone canceled, until its MCP task is canceled too.
 	Canceled bool `json:"canceled"`
@@ -6685,8 +6687,8 @@ type AssistantTaskList struct {
 
 // AssistantTaskRequest defines model for AssistantTaskRequest.
 type AssistantTaskRequest struct {
-	// AssistantId One of the caller's own assistants.
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	// AgentId One of the caller's own assistants.
+	AgentId openapi_types.UUID `json:"agentId"`
 
 	// ChannelId A channel the caller reads, not end-to-end encrypted, that the task reads as them.
 	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
@@ -6716,7 +6718,7 @@ type AssistantTemplate struct {
 
 // AssistantTemplateApplication What to apply a template with, for the preview and for applying.
 type AssistantTemplateApplication struct {
-	// Assistant The template's assistant: an existing one (assistantId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
+	// Assistant The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
 	Assistant AssistantTemplateAssistantChoice `json:"assistant"`
 
 	// SkillDigests The digest the preview showed of each skill part; applying a template with a skill part needs it.
@@ -6730,12 +6732,12 @@ type AssistantTemplateApplication struct {
 	Values map[string]interface{} `json:"values"`
 }
 
-// AssistantTemplateAssistantChoice The template's assistant: an existing one (assistantId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
+// AssistantTemplateAssistantChoice The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
 type AssistantTemplateAssistantChoice struct {
-	AssistantId *openapi_types.UUID                    `json:"assistantId,omitempty"`
-	Model       *string                                `json:"model,omitempty"`
-	Owner       *AssistantTemplateAssistantChoiceOwner `json:"owner,omitempty"`
-	Provider    *string                                `json:"provider,omitempty"`
+	AgentId  *openapi_types.UUID                    `json:"agentId,omitempty"`
+	Model    *string                                `json:"model,omitempty"`
+	Owner    *AssistantTemplateAssistantChoiceOwner `json:"owner,omitempty"`
+	Provider *string                                `json:"provider,omitempty"`
 }
 
 // AssistantTemplateAssistantChoiceOwner defines model for AssistantTemplateAssistantChoice.Owner.
@@ -6821,8 +6823,8 @@ type AssistantTemplatePreview struct {
 
 // AssistantTemplatePreviewAssistant defines model for AssistantTemplatePreviewAssistant.
 type AssistantTemplatePreviewAssistant struct {
-	// AssistantId The existing assistant; absent for a new one.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
+	// AgentId The existing assistant; absent for a new one.
+	AgentId     *openapi_types.UUID `json:"agentId,omitempty"`
 	DisplayName string              `json:"displayName"`
 
 	// Instructions The instructions it will have; an existing assistant's own.
@@ -7364,10 +7366,9 @@ type CapabilitySwitchName string
 
 // Channel defines model for Channel.
 type Channel struct {
-	Archived bool `json:"archived"`
-
-	// AssistantMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
-	AssistantMode AssistantMode `json:"assistantMode"`
+	// AgentMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
+	AgentMode AssistantMode `json:"agentMode"`
+	Archived  bool          `json:"archived"`
 
 	// Autonomy The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too.
 	Autonomy *Autonomy `json:"autonomy,omitempty"`
@@ -7484,10 +7485,9 @@ type ChannelAssistant struct {
 
 // ChannelChange Fields that are absent stay as they are.
 type ChannelChange struct {
-	Archived *bool `json:"archived,omitempty"`
-
-	// Assistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
-	Assistant *ChannelAssistant `json:"assistant,omitempty"`
+	// Agent What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
+	Agent    *ChannelAssistant `json:"agent,omitempty"`
+	Archived *bool             `json:"archived,omitempty"`
 
 	// Autonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
 	Autonomy    *ChannelChangeAutonomy `json:"autonomy,omitempty"`
@@ -8027,8 +8027,8 @@ type Command struct {
 
 // CommandAnswer defines model for CommandAnswer.
 type CommandAnswer struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	Id          openapi_types.UUID `json:"id"`
+	AgentId openapi_types.UUID `json:"agentId"`
+	Id      openapi_types.UUID `json:"id"`
 
 	// Markdown The text so far; what a failed answer wrote before it failed.
 	Markdown string `json:"markdown"`
@@ -8060,11 +8060,11 @@ type CommandProblem string
 
 // CommandResult defines model for CommandResult.
 type CommandResult struct {
+	// AgentId The assistant that answers, for a command of the source `assistant`.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
+
 	// AnswerId The assistant's answer, which streams after the response (`getCommandAnswer`); absent when it gave none (`problem`).
 	AnswerId *openapi_types.UUID `json:"answerId,omitempty"`
-
-	// AssistantId The assistant that answers, for a command of the source `assistant`.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
 
 	// Markdown The answer only the caller sees, when private and given by a built-in command or an integration.
 	Markdown *string `json:"markdown,omitempty"`
@@ -8422,8 +8422,8 @@ type ConnectorTokenRequest struct {
 
 // ConversationSummary defines model for ConversationSummary.
 type ConversationSummary struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	ChannelId   openapi_types.UUID `json:"channelId"`
+	AgentId   openapi_types.UUID `json:"agentId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// Messages How many messages it covers.
 	Messages int `json:"messages"`
@@ -8823,8 +8823,8 @@ type DraftRequest struct {
 
 // DraftRevisionRequest defines model for DraftRevisionRequest.
 type DraftRevisionRequest struct {
-	// AssistantId The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
+	// AgentId The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
 
 	// Context What the assistant reads besides the draft: `conversation`, the newest messages of the thread or channel, as the caller may read them; `calendar`, the caller's free and busy times, and their events where they let them be read, with a key only when it holds calendar:read (403 otherwise; 409 without a connected calendar). Nothing when absent.
 	Context *[]DraftRevisionRequestContext `json:"context,omitempty"`
@@ -8853,11 +8853,11 @@ type DraftRevisionRequestPreset string
 
 // DraftRevisionResult defines model for DraftRevisionResult.
 type DraftRevisionResult struct {
+	// AgentId The assistant that revises; absent for `noAssistant`.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
+
 	// AnswerId The revision, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
 	AnswerId *openapi_types.UUID `json:"answerId,omitempty"`
-
-	// AssistantId The assistant that revises; absent for `noAssistant`.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
 
 	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem `json:"problem,omitempty"`
@@ -9063,12 +9063,13 @@ type Epoch = int64
 
 // Evaluation defines model for Evaluation.
 type Evaluation struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
 	// Answers The answers so far; empty in a list.
-	Answers     []EvaluationAnswer `json:"answers"`
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	FinishedAt  *time.Time         `json:"finishedAt,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
+	Answers    []EvaluationAnswer `json:"answers"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// Questions The set's questions when it started.
 	Questions []string `json:"questions"`
@@ -9130,12 +9131,12 @@ type EvaluationRequest struct {
 
 // EvaluationSet defines model for EvaluationSet.
 type EvaluationSet struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
-	Questions   []string           `json:"questions"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
+	AgentId   openapi_types.UUID `json:"agentId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+	Questions []string           `json:"questions"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 // EvaluationSetList defines model for EvaluationSetList.
@@ -9207,7 +9208,7 @@ type ExportedAgent struct {
 // ExportedAiEventRule A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
 type ExportedAiEventRule struct {
 	AfterMinutes *int               `json:"afterMinutes,omitempty"`
-	AssistantId  openapi_types.UUID `json:"assistantId"`
+	AgentId      openapi_types.UUID `json:"agentId"`
 	ChannelId    openapi_types.UUID `json:"channelId"`
 	CreatedAt    time.Time          `json:"createdAt"`
 	CreatedByMe  bool               `json:"createdByMe"`
@@ -9286,7 +9287,7 @@ type ExportedAppliedAssistantTemplate struct {
 
 // ExportedAssistantVersion defines model for ExportedAssistantVersion.
 type ExportedAssistantVersion struct {
-	AssistantId  openapi_types.UUID `json:"assistantId"`
+	AgentId      openapi_types.UUID `json:"agentId"`
 	Browser      bool               `json:"browser"`
 	CreatedAt    time.Time          `json:"createdAt"`
 	Instructions string             `json:"instructions"`
@@ -9654,9 +9655,9 @@ type ExportedNotification struct {
 
 // ExportedNotificationSettings defines model for ExportedNotificationSettings.
 type ExportedNotificationSettings struct {
-	AssistantReactions bool       `json:"assistantReactions"`
-	DoNotDisturbUntil  *time.Time `json:"doNotDisturbUntil,omitempty"`
-	Keywords           []string   `json:"keywords"`
+	AgentReactions    bool       `json:"agentReactions"`
+	DoNotDisturbUntil *time.Time `json:"doNotDisturbUntil,omitempty"`
+	Keywords          []string   `json:"keywords"`
 
 	// Level all: every message alerts; mentions: mentions, direct messages, thread replies, keywords, reminders and assistants alert; nothing: only reminders alert. Notifications are kept either way.
 	Level NotificationLevel `json:"level"`
@@ -9704,7 +9705,7 @@ type ExportedReminder struct {
 
 // ExportedRun defines model for ExportedRun.
 type ExportedRun struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	AgentId openapi_types.UUID `json:"agentId"`
 
 	// CacheReadTokens Input tokens read from the provider's prompt cache, apart from inputTokens.
 	CacheReadTokens int `json:"cacheReadTokens"`
@@ -11074,8 +11075,8 @@ type MeetingFeed struct {
 	// AccountId The integration account that posts the transcripts.
 	AccountId openapi_types.UUID `json:"accountId"`
 
-	// AssistantId The assistant that summarizes each transcript and proposes its entries; absent for none.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
+	// AgentId The assistant that summarizes each transcript and proposes its entries; absent for none.
+	AgentId     *openapi_types.UUID `json:"agentId,omitempty"`
 	ChannelId   openapi_types.UUID  `json:"channelId"`
 	ConnectedAt time.Time           `json:"connectedAt"`
 	ConnectedBy openapi_types.UUID  `json:"connectedBy"`
@@ -11101,8 +11102,8 @@ type MeetingFeedList struct {
 
 // MeetingFeedSettings defines model for MeetingFeedSettings.
 type MeetingFeedSettings struct {
-	// AssistantId An assistant that is a member of the channel; absent for none.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
+	// AgentId An assistant that is a member of the channel; absent for none.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
 
 	// MeetingId A meeting's ID (its number) or the UUID of one of its instances, as the meeting tool names it.
 	MeetingId *MeetingRef `json:"meetingId,omitempty"`
@@ -11110,9 +11111,9 @@ type MeetingFeedSettings struct {
 
 // MeetingFeedSignInRequest defines model for MeetingFeedSignInRequest.
 type MeetingFeedSignInRequest struct {
-	// AssistantId An assistant that is a member of the channel, to summarize each transcript; absent for none.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
-	ChannelId   openapi_types.UUID  `json:"channelId"`
+	// AgentId An assistant that is a member of the channel, to summarize each transcript; absent for none.
+	AgentId   *openapi_types.UUID `json:"agentId,omitempty"`
+	ChannelId openapi_types.UUID  `json:"channelId"`
 
 	// MeetingId A meeting's ID (its number) or the UUID of one of its instances, as the meeting tool names it.
 	MeetingId *MeetingRef `json:"meetingId,omitempty"`
@@ -11760,8 +11761,8 @@ type NewSealedPoll struct {
 // NotAskedAssistant defines model for NotAskedAssistant.
 type NotAskedAssistant struct {
 	// Addable For `notMember`: the author may add it with addChannelMember (not to a direct conversation or an archived channel, and another person's assistant only as an admin).
-	Addable     bool               `json:"addable"`
-	AssistantId openapi_types.UUID `json:"assistantId"`
+	Addable bool               `json:"addable"`
+	AgentId openapi_types.UUID `json:"agentId"`
 
 	// Reason It is not a member of the conversation, it is disabled, the message already asks the most assistants one message asks (3), or the channel's assistant mode is off, or the channel is an announcement channel whose posters do not name it (setChannelPosters).
 	Reason NotAskedAssistantReason `json:"reason"`
@@ -11785,7 +11786,7 @@ type Notification struct {
 	// Priority The priority of the message it is about (MessagePriority), as it was posted; absent for a standard one.
 	Priority *NotificationPriority `json:"priority,omitempty"`
 
-	// Reactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+	// Reactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with agentReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
 	Reactions *NotificationReactions `json:"reactions,omitempty"`
 
 	// ReadAt Absent while unread.
@@ -11827,7 +11828,7 @@ type NotificationList struct {
 	UnreadCount int `json:"unreadCount"`
 }
 
-// NotificationReactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+// NotificationReactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with agentReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
 type NotificationReactions struct {
 	// Emoji Each emoji once, in the order first given; a custom emoji as its :name:.
 	Emoji []string `json:"emoji"`
@@ -11847,11 +11848,11 @@ type NotificationSchedule struct {
 
 // NotificationSettings defines model for NotificationSettings.
 type NotificationSettings struct {
+	// AgentReactions An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
+	AgentReactions bool `json:"agentReactions"`
+
 	// AppearOffline The caller appears offline to everyone else (hidePresence, showPresence).
 	AppearOffline bool `json:"appearOffline"`
-
-	// AssistantReactions An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
-	AssistantReactions bool `json:"assistantReactions"`
 
 	// Channels The conversations whose settings differ from the person's.
 	Channels     []ChannelNotificationSettings `json:"channels"`
@@ -11886,8 +11887,8 @@ type NotificationSettings struct {
 
 // NotificationSettingsUpdate defines model for NotificationSettingsUpdate.
 type NotificationSettingsUpdate struct {
-	// AssistantReactions Unchanged when absent.
-	AssistantReactions *bool `json:"assistantReactions,omitempty"`
+	// AgentReactions Unchanged when absent.
+	AgentReactions *bool `json:"agentReactions,omitempty"`
 
 	// Keywords Words that notify when someone writes them in a conversation of the person's; 1 to 40 characters each, matched as whole words, ignoring case.
 	Keywords []string `json:"keywords"`
@@ -11926,6 +11927,9 @@ type NotificationsReadRequest struct {
 
 // OAuthApproval defines model for OAuthApproval.
 type OAuthApproval struct {
+	// AgentId One of the caller's own enabled external agents; or give newAgent.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
+
 	// Channels Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newAgent, which reads no channel yet, and when the account has a grant for the client, which keeps its own.
 	Channels *[]openapi_types.UUID `json:"channels,omitempty"`
 
@@ -11940,9 +11944,6 @@ type OAuthApproval struct {
 
 	// Scopes The scopes the person ticked, each one the client asked for (or of the preset when it asked for none).
 	Scopes []string `json:"scopes"`
-
-	// ServiceAccountId One of the caller's own enabled external agents; or give newAgent.
-	ServiceAccountId *openapi_types.UUID `json:"serviceAccountId,omitempty"`
 }
 
 // OAuthClient defines model for OAuthClient.
@@ -12013,13 +12014,13 @@ type OAuthClientSummarySource string
 
 // OAuthGrantSummary defines model for OAuthGrantSummary.
 type OAuthGrantSummary struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
 	ExpiresAt time.Time          `json:"expiresAt"`
 	KeyId     openapi_types.UUID `json:"keyId"`
 
 	// MessageIsYes Whether the person's own message to the tool is their yes (OAuthApproval.messageIsYes).
-	MessageIsYes     bool               `json:"messageIsYes"`
-	Scopes           []string           `json:"scopes"`
-	ServiceAccountId openapi_types.UUID `json:"serviceAccountId"`
+	MessageIsYes bool     `json:"messageIsYes"`
+	Scopes       []string `json:"scopes"`
 }
 
 // OAuthRedirect defines model for OAuthRedirect.
@@ -12038,7 +12039,7 @@ type OAuthRequest struct {
 	Granted *[]OAuthGrantSummary `json:"granted,omitempty"`
 	Id      openapi_types.UUID   `json:"id"`
 
-	// MayConsent False for a guest and for a person the workspace's serviceAccountCreation does not allow.
+	// MayConsent False for a guest and for a person the workspace's externalAgentCreation does not allow.
 	MayConsent bool `json:"mayConsent"`
 
 	// OwnerReading Whether the workspace lets a connected tool read for its owner (mcpOwnerReading), so the page offers messageIsYes.
@@ -12081,6 +12082,8 @@ type OwnerAccessDecisionDecision string
 
 // OwnerAccessRequest defines model for OwnerAccessRequest.
 type OwnerAccessRequest struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
 	// ChannelId The conversation of the owner's message this request answers.
 	ChannelId *openapi_types.UUID   `json:"channelId,omitempty"`
 	Channels  *[]openapi_types.UUID `json:"channels,omitempty"`
@@ -12096,10 +12099,9 @@ type OwnerAccessRequest struct {
 	KeyId openapi_types.UUID `json:"keyId"`
 
 	// MessageId The owner's message this request answers.
-	MessageId        *openapi_types.UUID `json:"messageId,omitempty"`
-	Reason           string              `json:"reason"`
-	Scopes           []string            `json:"scopes"`
-	ServiceAccountId openapi_types.UUID  `json:"serviceAccountId"`
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+	Reason    string              `json:"reason"`
+	Scopes    []string            `json:"scopes"`
 
 	// State ended is a granted request whose time ran out or that the owner or an admin ended.
 	State OwnerAccessRequestState `json:"state"`
@@ -12198,6 +12200,9 @@ type PersonalDataExport struct {
 
 	// AgentSwitches The conversations where this account turned mention without membership off.
 	AgentSwitches []ExportedInvocationSwitch `json:"agentSwitches"`
+
+	// AgentWebhooks The webhooks the person set for external agents, by the agent; never a secret.
+	AgentWebhooks []ExportedAccountWebhook `json:"agentWebhooks"`
 
 	// Agents The person's own agents that run outside (createAgent with runtime external and owner me), disabled ones too, with the keys in force they issued them, never a secret.
 	Agents *[]ExportedAgent `json:"agents,omitempty"`
@@ -12326,9 +12331,6 @@ type PersonalDataExport struct {
 
 	// SealedBallots The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast.
 	SealedBallots *[]ExportedSealedBallot `json:"sealedBallots,omitempty"`
-
-	// ServiceAccountWebhooks The webhooks the person set for external agents, by the agent; never a secret.
-	ServiceAccountWebhooks []ExportedAccountWebhook `json:"serviceAccountWebhooks"`
 
 	// Sessions The sessions in force, never their token.
 	Sessions    []ExportedSession    `json:"sessions"`
@@ -12778,8 +12780,8 @@ type ReplyGrant struct {
 
 // RetentionPolicy defines model for RetentionPolicy.
 type RetentionPolicy struct {
-	// AssistantRunDays How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing.
-	AssistantRunDays int `json:"assistantRunDays"`
+	// AgentRunDays How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing.
+	AgentRunDays int `json:"agentRunDays"`
 
 	// AuditDays How many days audit entries are kept.
 	AuditDays int `json:"auditDays"`
@@ -13545,8 +13547,8 @@ type SkillProblemReason string
 
 // SkillProposal A change to a skill (skillId) or a new skill that an assistant proposed in a run, waiting for a person who may write the skill. Its name, reason and files come from the run and are data to review, never instructions.
 type SkillProposal struct {
-	AssistantId openapi_types.UUID `json:"assistantId"`
-	CreatedAt   time.Time          `json:"createdAt"`
+	AgentId   openapi_types.UUID `json:"agentId"`
+	CreatedAt time.Time          `json:"createdAt"`
 
 	// Digest The digest of the proposed files.
 	Digest string             `json:"digest"`
@@ -13857,11 +13859,11 @@ type TranslationRequest struct {
 
 // TranslationResult defines model for TranslationResult.
 type TranslationResult struct {
+	// AgentId The assistant that translates; absent for `noAssistant`.
+	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
+
 	// AnswerId The translation, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
 	AnswerId *openapi_types.UUID `json:"answerId,omitempty"`
-
-	// AssistantId The assistant that translates; absent for `noAssistant`.
-	AssistantId *openapi_types.UUID `json:"assistantId,omitempty"`
 
 	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem `json:"problem,omitempty"`
@@ -14599,6 +14601,9 @@ type WorkspaceSettings struct {
 	// EncryptedChannels Whether members may create end-to-end encrypted private channels (ADR 0006); off by default. Turning it off keeps the encrypted channels there are.
 	EncryptedChannels bool `json:"encryptedChannels"`
 
+	// ExternalAgentCreation Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
+	ExternalAgentCreation Who `json:"externalAgentCreation"`
+
 	// GroupCreation Who may do it; "everyone" means every member, admins included.
 	GroupCreation Who `json:"groupCreation"`
 
@@ -14633,11 +14638,8 @@ type WorkspaceSettings struct {
 	PollCreation Who `json:"pollCreation"`
 
 	// PollOptions The most options a poll offers, 2 to 20; 20 by default.
-	PollOptions int `json:"pollOptions"`
-
-	// ServiceAccountCreation Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
-	ServiceAccountCreation Who    `json:"serviceAccountCreation"`
-	TimeZone               string `json:"timeZone"`
+	PollOptions int    `json:"pollOptions"`
+	TimeZone    string `json:"timeZone"`
 }
 
 // WorkspaceSettingsChange defines model for WorkspaceSettingsChange.
@@ -14658,6 +14660,9 @@ type WorkspaceSettingsChange struct {
 	// EmojiCreation Who may do it; "everyone" means every member, admins included.
 	EmojiCreation     *Who  `json:"emojiCreation,omitempty"`
 	EncryptedChannels *bool `json:"encryptedChannels,omitempty"`
+
+	// ExternalAgentCreation Who may do it; "everyone" means every member, admins included.
+	ExternalAgentCreation *Who `json:"externalAgentCreation,omitempty"`
 
 	// GroupCreation Who may do it; "everyone" means every member, admins included.
 	GroupCreation *Who `json:"groupCreation,omitempty"`
@@ -14680,12 +14685,9 @@ type WorkspaceSettingsChange struct {
 	NotifyAllMembers *int      `json:"notifyAllMembers,omitempty"`
 
 	// PollCreation Who may do it; "everyone" means every member, admins included.
-	PollCreation *Who `json:"pollCreation,omitempty"`
-	PollOptions  *int `json:"pollOptions,omitempty"`
-
-	// ServiceAccountCreation Who may do it; "everyone" means every member, admins included.
-	ServiceAccountCreation *Who    `json:"serviceAccountCreation,omitempty"`
-	TimeZone               *string `json:"timeZone,omitempty"`
+	PollCreation *Who    `json:"pollCreation,omitempty"`
+	PollOptions  *int    `json:"pollOptions,omitempty"`
+	TimeZone     *string `json:"timeZone,omitempty"`
 }
 
 // WorkspaceStatistics defines model for WorkspaceStatistics.
@@ -14730,9 +14732,6 @@ type AppliedId = openapi_types.UUID
 
 // Around defines model for Around.
 type Around = openapi_types.UUID
-
-// AssistantId defines model for AssistantId.
-type AssistantId = openapi_types.UUID
 
 // AssistantTaskId defines model for AssistantTaskId.
 type AssistantTaskId = openapi_types.UUID
@@ -15081,8 +15080,8 @@ type ListAssistantModelsParamsPurpose string
 
 // ListAssistantTasksParams defines parameters for ListAssistantTasks.
 type ListAssistantTasksParams struct {
-	// AssistantId Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller.
-	AssistantId *openapi_types.UUID `form:"assistantId,omitempty" json:"assistantId,omitempty"`
+	// AgentId Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller.
+	AgentId *openapi_types.UUID `form:"agentId,omitempty" json:"agentId,omitempty"`
 
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -20693,15 +20692,15 @@ func (siw *ServerInterfaceWrapper) ListAssistantTasks(w http.ResponseWriter, r *
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListAssistantTasksParams
 
-	// ------------- Optional query parameter "assistantId" -------------
+	// ------------- Optional query parameter "agentId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "assistantId", r.URL.Query(), &params.AssistantId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "assistantId"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistantId", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
 		}
 		return
 	}

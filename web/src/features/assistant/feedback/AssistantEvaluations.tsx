@@ -71,8 +71,8 @@ export function AssistantEvaluations({
       {open && (
         <SetDialog assistant={assistant} models={models} set={open} onClose={opened.close} />
       )}
-      {creating.opened && <NewSet assistantId={assistant.id} onClose={creating.close} />}
-      <EvaluationList assistantId={assistant.id} name={assistant.displayName} />
+      {creating.opened && <NewSet agentId={assistant.id} onClose={creating.close} />}
+      <EvaluationList agentId={assistant.id} name={assistant.displayName} />
     </Stack>
   );
 }
@@ -127,9 +127,9 @@ function SetFields({
 }
 
 /** Saves a new set. */
-function NewSet({ assistantId, onClose }: { assistantId: string; onClose: () => void }) {
+function NewSet({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const save = useSaveEvaluationSet(assistantId);
+  const save = useSaveEvaluationSet(agentId);
   const [name, setName] = useState('');
   const [questions, setQuestions] = useState('');
   return (
@@ -143,7 +143,7 @@ function NewSet({ assistantId, onClose }: { assistantId: string; onClose: () => 
       }}
     >
       <SetFields
-        id={`evaluation-set-new-${assistantId}`}
+        id={`evaluation-set-new-${agentId}`}
         name={name}
         questions={questions}
         onName={setName}
@@ -174,7 +174,7 @@ function SetDialog({
   return (
     <SideDialog title={set.name} eyebrow={t('assistants.evaluations.setEyebrow')} onClose={onClose}>
       <Stack gap={24}>
-        <SetQuestions assistantId={assistant.id} set={set} />
+        <SetQuestions agentId={assistant.id} set={set} />
         <div>
           <Button
             onClick={() => {
@@ -231,9 +231,9 @@ function SetDialog({
 }
 
 /** A set's questions, read first and changed with its name by Edit. */
-function SetQuestions({ assistantId, set }: { assistantId: string; set: EvaluationSet }) {
+function SetQuestions({ agentId, set }: { agentId: string; set: EvaluationSet }) {
   const { t } = useTranslation();
-  const save = useSaveEvaluationSet(assistantId, set.id);
+  const save = useSaveEvaluationSet(agentId, set.id);
   const [name, setName] = useState(set.name);
   const [questions, setQuestions] = useState('');
   return (

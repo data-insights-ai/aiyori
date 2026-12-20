@@ -101,9 +101,9 @@ function MeetingFeedCard({ feed }: { feed: MeetingFeed }) {
   };
   const tool = t(`meetings.tool.tools.${feed.tool}`);
   const facts = [
-    feed.assistantId === undefined
+    feed.agentId === undefined
       ? t('meetings.tool.noSummary')
-      : t('meetings.tool.summarizedBy', { name: person(feed.assistantId).displayName }),
+      : t('meetings.tool.summarizedBy', { name: person(feed.agentId).displayName }),
     feed.meetingId === undefined
       ? t('meetings.tool.allMeetings')
       : t('meetings.tool.only', { id: feed.meetingId }),

@@ -52,5 +52,5 @@ func (h *Handlers) DeleteAgentNote(ctx context.Context, r api.DeleteAgentNoteReq
 }
 
 func toNote(n memory.Note) api.AssistantNote {
-	return api.AssistantNote{Id: types.UUID(n.ID), AssistantId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
+	return api.AssistantNote{Id: types.UUID(n.ID), AgentId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
 }

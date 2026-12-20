@@ -37,7 +37,7 @@ export function resetFeedbackMock() {
   state.sets = [
     {
       id: newId(),
-      assistantId: releaseHelper,
+      agentId: releaseHelper,
       name: 'Release questions',
       questions: ['How do I roll back a release?', 'Which checks run before a deploy?'],
       createdAt: '2026-11-20T09:00:00Z',
@@ -58,20 +58,20 @@ const told = (event: RealtimeEvent) => {
 
 /** The rater hears which answer; whoever manages the assistant (here the
  * same person) only that its results changed. */
-const rated = (answerId: string, assistantId: string) => {
-  told({ type: 'answer.rated', answerId, ownerId: assistantId });
-  told({ type: 'assistant_results.updated', assistantId });
+const rated = (answerId: string, agentId: string) => {
+  told({ type: 'answer.rated', answerId, ownerId: agentId });
+  told({ type: 'assistant_results.updated', agentId });
 };
 
 /** A page of the contract's size: 50 unless the caller asks, at most 200. */
 const pageOf = (limit: string | null) => Math.min(Number(limit ?? 50) || 50, 200);
 
 /** The assistant's answers in chat count for its current version. */
-function results(assistantId: string) {
-  const answers = chat.messages.filter((m) => m.authorId === assistantId && m.answer !== undefined);
-  const ratings = [...state.ratings.values()].filter((r) => r.assistantId === assistantId);
-  const current = mockAssistant(assistantId)?.version;
-  return mockVersions(assistantId).map((v) => {
+function results(agentId: string) {
+  const answers = chat.messages.filter((m) => m.authorId === agentId && m.answer !== undefined);
+  const ratings = [...state.ratings.values()].filter((r) => r.agentId === agentId);
+  const current = mockAssistant(agentId)?.version;
+  return mockVersions(agentId).map((v) => {
     const mine = ratings.filter((r) => r.version === v.version);
     const reason = (name: string) => mine.filter((r) => r.reason === name).length;
     const counted = v.version === current ? answers : [];
@@ -112,11 +112,11 @@ function answered(e: Evaluation): Evaluation {
 }
 
 function sideOf(
-  assistantId: string,
+  agentId: string,
   choice: components['schemas']['EvaluationSideRequest'],
 ): Side | undefined {
   if (choice.candidate) return { ...choice.candidate, costUsd: 0 };
-  const saved = mockVersions(assistantId).find((v) => v.version === choice.version);
+  const saved = mockVersions(agentId).find((v) => v.version === choice.version);
   return (
     saved && {
       version: saved.version,
@@ -147,7 +147,7 @@ export const feedbackHandlers = [
     }
     const rating = {
       answerId: m.id,
-      assistantId: m.authorId,
+      agentId: m.authorId,
       helpful: body.helpful,
       ...(body.reason ? { reason: body.reason } : {}),
       ...(mockAssistant(m.authorId) ? { version: mockAssistant(m.authorId)?.version ?? 1 } : {}),
@@ -161,7 +161,7 @@ export const feedbackHandlers = [
     const rating = state.ratings.get(params.answerId);
     if (!rating) return response('default').json(notFound.body, notFound.init);
     state.ratings.delete(params.answerId);
-    rated(params.answerId, rating.assistantId);
+    rated(params.answerId, rating.agentId);
     return response(204).empty();
   }),
   http.get('/answer-ratings', ({ query, response }) => {
@@ -187,7 +187,7 @@ export const feedbackHandlers = [
   http.get('/agents/{agentId}/evaluation-sets', ({ params, response }) =>
     response(200).json({
       items: state.sets
-        .filter((s) => s.assistantId === params.agentId)
+        .filter((s) => s.agentId === params.agentId)
         .sort((a, b) => a.name.localeCompare(b.name)),
     }),
   ),
@@ -199,7 +199,7 @@ export const feedbackHandlers = [
     }
     const set = {
       id: newId(),
-      assistantId: params.agentId,
+      agentId: params.agentId,
       ...fields,
       createdAt: now(),
       updatedAt: now(),
@@ -214,7 +214,7 @@ export const feedbackHandlers = [
   }),
   http.put('/agents/{agentId}/evaluation-sets/{setId}', async ({ params, request, response }) => {
     const fields = setRequest(await request.json());
-    const set = state.sets.find((s) => s.id === params.setId && s.assistantId === params.agentId);
+    const set = state.sets.find((s) => s.id === params.setId && s.agentId === params.agentId);
     if (!set) return response('default').json(notFound.body, notFound.init);
     if (!fields) {
       const invalid = failure(422);
@@ -247,13 +247,13 @@ function evaluationHandlers() {
     http.get('/agents/{agentId}/evaluations', ({ params, response }) =>
       response(200).json({
         items: state.evaluations
-          .filter((e) => e.assistantId === params.agentId)
+          .filter((e) => e.agentId === params.agentId)
           .map((e) => ({ ...e, answers: [], sides: e.sides.map((s) => ({ ...s, costUsd: 0 })) })),
       }),
     ),
     http.post('/agents/{agentId}/evaluations', async ({ params, request, response }) => {
       const body = await request.json();
-      const set = state.sets.find((s) => s.id === body.setId && s.assistantId === params.agentId);
+      const set = state.sets.find((s) => s.id === body.setId && s.agentId === params.agentId);
       const sides = body.sides.map((choice) => sideOf(params.agentId, choice));
       // AI_EVALUATIONS_PER_PERSON_PER_HOUR, 3 unless configured.
       const hourAgo = Date.now() - 3_600_000;
@@ -267,7 +267,7 @@ function evaluationHandlers() {
       }
       const started: Evaluation = {
         id: newId(),
-        assistantId: params.agentId,
+        agentId: params.agentId,
         setId: set.id,
         setName: set.name,
         questions: [...set.questions],
@@ -286,7 +286,7 @@ function evaluationHandlers() {
     }),
     http.get('/agents/{agentId}/evaluations/{evaluationId}', ({ params, response }) => {
       const found = state.evaluations.find(
-        (e) => e.id === params.evaluationId && e.assistantId === params.agentId,
+        (e) => e.id === params.evaluationId && e.agentId === params.agentId,
       );
       return found
         ? response(200).json(found)

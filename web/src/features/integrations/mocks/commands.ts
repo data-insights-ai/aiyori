@@ -103,10 +103,7 @@ const personal: Command[] = [
 // Neither offered nor run where the assistant mode is off (problem off).
 function personalIn(channelId: string): Command[] {
   const channel = chat.channels.find((c) => c.id === channelId);
-  return channel &&
-    !channel.encrypted &&
-    channel.assistantMode !== 'off' &&
-    mockCommandAssistant(me())
+  return channel && !channel.encrypted && channel.agentMode !== 'off' && mockCommandAssistant(me())
     ? personal
     : [];
 }
@@ -196,9 +193,9 @@ function validPeriod(args: string): boolean {
 function offIn(channelId: string, name: string): CommandResult | undefined {
   const channel = chat.channels.find((c) => c.id === channelId);
   const assistant = mockCommandAssistant(me());
-  if (channel?.assistantMode !== 'off' || !assistant || !personal.some((p) => p.name === name))
+  if (channel?.agentMode !== 'off' || !assistant || !personal.some((p) => p.name === name))
     return undefined;
-  return { visibility: 'private', assistantId: assistant.id, markdown: '', problem: 'off' };
+  return { visibility: 'private', agentId: assistant.id, markdown: '', problem: 'off' };
 }
 
 // What the caller's assistant answers, only to them and streamed; a
@@ -217,7 +214,7 @@ function runPersonal(name: string, args: string): CommandResult | undefined {
   }[name];
   return {
     visibility: 'private',
-    assistantId: assistant.id,
+    agentId: assistant.id,
     answerId: streamCommandAnswer(assistant.id, markdown ?? ''),
   };
 }

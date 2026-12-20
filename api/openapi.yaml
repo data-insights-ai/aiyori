@@ -4632,7 +4632,7 @@ paths:
       operationId: getOAuthRequest
       summary: Get what an MCP client asks for, for the consent page.
       description: >-
-        404 for a request that is unknown, another person's, used or older than 10 minutes. A guest, or a person the workspace's serviceAccountCreation does not allow, gets it with mayConsent false.
+        404 for a request that is unknown, another person's, used or older than 10 minutes. A guest, or a person the workspace's externalAgentCreation does not allow, gets it with mayConsent false.
       tags: [identity]
       x-permission: signed-in
       x-api-key: false
@@ -4655,7 +4655,7 @@ paths:
       operationId: approveOAuthRequest
       summary: Let the client act as one of the caller's own service accounts.
       description: >-
-        Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). serviceAccountId names an enabled external agent of the caller's own, or newAgent creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
+        Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). agentId names an enabled external agent of the caller's own, or newAgent creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
       tags: [identity]
       x-permission: signed-in
       x-api-key: false
@@ -6225,7 +6225,7 @@ paths:
       operationId: reviseDraft
       summary: Have the caller's assistant revise a draft for them alone.
       description: >-
-        The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `assistantId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
+        The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
       tags: [assistant]
       x-permission: whoever may read the channel
       x-channels: true
@@ -6333,7 +6333,7 @@ paths:
       tags: [assistant]
       x-permission: signed-in
       parameters:
-        - name: assistantId
+        - name: agentId
           in: query
           required: false
           description: >-
@@ -9719,7 +9719,7 @@ paths:
       operationId: setAgentWebhook
       summary: Create an external agent's webhook, or change its URL.
       description: >-
-        The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of every account but a person's send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the agent is disabled and for an integration's account, whose webhook is its own; 409 wrongRuntime for a hosted agent. Like issuing the agent a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
+        The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of every account but a person's send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the agent is disabled and for an integration's account, whose webhook is its own; 409 wrongRuntime for a hosted agent. Like issuing the agent a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's externalAgentCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
       tags: [integrations]
       x-permission: admin for the workspace's; the owner for a person's own
       x-api-key: false
@@ -10132,7 +10132,7 @@ paths:
       x-idempotent: get getAgent
       summary: Create an agent, hosted in Aiyori or external, outside.
       description: >-
-        The runtime is chosen now and never changes. A hosted agent takes its settings (`hosted`; 422 without them) and answers in Aiyori: an admin creates the organization's, everyone their own; 503 switched-off and agentUnreachable while the assistant module is off. An external agent acts through API keys (createAgentApiKey) and, if it wants to be told, a webhook (setAgentWebhook); 422 with `hosted`. It is a person's own, a member shown with its owner, when the workspace's serviceAccountCreation lets everyone create one, at most 5 enabled each (409); admins always may, and the organization's is an admin's only (403 for others), as an admin or a member (`role`). Guests create none. Needs a browser session for an external agent, as it gives access.
+        The runtime is chosen now and never changes. A hosted agent takes its settings (`hosted`; 422 without them) and answers in Aiyori: an admin creates the organization's, everyone their own; 503 switched-off and agentUnreachable while the assistant module is off. An external agent acts through API keys (createAgentApiKey) and, if it wants to be told, a webhook (setAgentWebhook); 422 with `hosted`. It is a person's own, a member shown with its owner, when the workspace's externalAgentCreation lets everyone create one, at most 5 enabled each (409); admins always may, and the organization's is an admin's only (403 for others), as an admin or a member (`role`). Guests create none. Needs a browser session for an external agent, as it gives access.
       tags: [agent]
       x-permission: admin for the organization's, any person for their own
       requestBody:
@@ -12574,13 +12574,6 @@ components:
       schema:
         type: string
         format: uuid
-    AssistantId:
-      name: assistantId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     PasskeyId:
       name: passkeyId
       in: path
@@ -12991,7 +12984,7 @@ components:
       additionalProperties: false
       required: [emoji, userIds, people]
       description: >-
-        For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+        For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with agentReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
       properties:
         emoji:
           type: array
@@ -13163,7 +13156,7 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -13196,7 +13189,7 @@ components:
           $ref: "#/components/schemas/DigestStatus"
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
         channels:
@@ -13252,7 +13245,7 @@ components:
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
           description: Unchanged when absent.
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: Unchanged when absent.
         keywords:
@@ -13341,7 +13334,7 @@ components:
     RetentionPolicy:
       type: object
       additionalProperties: false
-      required: [messageDays, notificationReadDays, notificationDays, assistantRunDays, auditDays]
+      required: [messageDays, notificationReadDays, notificationDays, agentRunDays, auditDays]
       properties:
         messageDays:
           type: integer
@@ -13352,7 +13345,7 @@ components:
         notificationDays:
           type: integer
           description: How many days any notification is kept; never longer than messages.
-        assistantRunDays:
+        agentRunDays:
           type: integer
           description: How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing.
         auditDays:
@@ -13428,7 +13421,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, serviceAccountWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -13658,7 +13651,7 @@ components:
           description: The accounts in other chat systems this account was imported from (V2-18).
           items:
             $ref: "#/components/schemas/ExportedImportedAccount"
-        serviceAccountWebhooks:
+        agentWebhooks:
           type: array
           description: The webhooks the person set for external agents, by the agent; never a secret.
           items:
@@ -13782,7 +13775,7 @@ components:
     ExportedNotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -13803,7 +13796,7 @@ components:
           format: date-time
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
     ExportedMessage:
       type: object
@@ -14435,7 +14428,7 @@ components:
     Channel:
       type: object
       additionalProperties: false
-      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, assistantMode, postingMode, readerReactions, readerReplies, linkPreviews]
+      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, agentMode, postingMode, readerReactions, readerReplies, linkPreviews]
       properties:
         id:
           type: string
@@ -14482,7 +14475,7 @@ components:
           type: boolean
           description: >-
             The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer.
-        assistantMode:
+        agentMode:
           $ref: "#/components/schemas/AssistantMode"
         observerId:
           type: string
@@ -14653,7 +14646,7 @@ components:
         isDefault:
           type: boolean
           description: Admins only, public channels only; a channel made private is no default any more.
-        assistant:
+        agent:
           $ref: "#/components/schemas/ChannelAssistant"
         postingMode:
           $ref: "#/components/schemas/ChannelPostingMode"
@@ -15488,9 +15481,9 @@ components:
     NotAskedAssistant:
       type: object
       additionalProperties: false
-      required: [assistantId, reason, addable]
+      required: [agentId, reason, addable]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         reason:
@@ -15505,9 +15498,9 @@ components:
     AskAssistantRequest:
       type: object
       additionalProperties: false
-      required: [assistantId]
+      required: [agentId]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
     Answer:
@@ -17481,7 +17474,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, externalAgentCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
       properties:
         name:
           type: string
@@ -17500,7 +17493,7 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
           description: Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
         notifyAllMembers:
@@ -17580,7 +17573,7 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
         notifyAllMembers:
           type: integer
@@ -17713,7 +17706,7 @@ components:
             $ref: "#/components/schemas/OAuthGrantSummary"
         mayConsent:
           type: boolean
-          description: False for a guest and for a person the workspace's serviceAccountCreation does not allow.
+          description: False for a guest and for a person the workspace's externalAgentCreation does not allow.
         ownerReading:
           type: boolean
           description: Whether the workspace lets a connected tool read for its owner (mcpOwnerReading), so the page offers messageIsYes.
@@ -17723,12 +17716,12 @@ components:
     OAuthGrantSummary:
       type: object
       additionalProperties: false
-      required: [keyId, serviceAccountId, scopes, expiresAt, messageIsYes]
+      required: [keyId, agentId, scopes, expiresAt, messageIsYes]
       properties:
         keyId:
           type: string
           format: uuid
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         scopes:
@@ -17746,7 +17739,7 @@ components:
       additionalProperties: false
       required: [scopes]
       properties:
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
           description: One of the caller's own enabled external agents; or give newAgent.
@@ -17900,7 +17893,7 @@ components:
     OwnerAccessRequest:
       type: object
       additionalProperties: false
-      required: [id, keyId, serviceAccountId, client, scopes, reason, state, createdAt]
+      required: [id, keyId, agentId, client, scopes, reason, state, createdAt]
       properties:
         id:
           type: string
@@ -17910,7 +17903,7 @@ components:
           type: string
           format: uuid
           description: The grant.
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         client:
@@ -18264,7 +18257,7 @@ components:
     AssistantTask:
       type: object
       additionalProperties: false
-      required: [id, kind, assistantId, userId, canceled, withheld, createdAt]
+      required: [id, kind, agentId, userId, canceled, withheld, createdAt]
       properties:
         id:
           type: string
@@ -18273,7 +18266,7 @@ components:
           type: string
           enum: [followUp, recurring, connector]
           description: A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
-        assistantId:
+        agentId:
           type: string
           format: uuid
         userId:
@@ -18330,9 +18323,9 @@ components:
     AssistantTaskRequest:
       type: object
       additionalProperties: false
-      required: [assistantId, instruction, firstRunAt, repeat, timeZone]
+      required: [agentId, instruction, firstRunAt, repeat, timeZone]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: One of the caller's own assistants.
@@ -18357,12 +18350,12 @@ components:
     ExportedRun:
       type: object
       additionalProperties: false
-      required: [startedAt, assistantId, trigger, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
+      required: [startedAt, agentId, trigger, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
       properties:
         startedAt:
           type: string
           format: date-time
-        assistantId:
+        agentId:
           type: string
           format: uuid
         trigger:
@@ -18391,9 +18384,9 @@ components:
     ExportedAssistantVersion:
       type: object
       additionalProperties: false
-      required: [assistantId, version, provider, model, instructions, browser, workspace, web, createdAt]
+      required: [agentId, version, provider, model, instructions, browser, workspace, web, createdAt]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         version:
@@ -18440,9 +18433,9 @@ components:
     ConversationSummary:
       type: object
       additionalProperties: false
-      required: [assistantId, channelId, text, messages, throughId, updatedAt]
+      required: [agentId, channelId, text, messages, throughId, updatedAt]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -18520,12 +18513,12 @@ components:
       type: object
       additionalProperties: false
       description: A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
-      required: [channelId, assistantId, name, kind, words, createdByMe, namesMe, paused, createdAt]
+      required: [channelId, agentId, name, kind, words, createdByMe, namesMe, paused, createdAt]
       properties:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -18834,12 +18827,12 @@ components:
     AssistantEventRuleRequest:
       type: object
       additionalProperties: false
-      required: [channelId, assistantId, name, kind]
+      required: [channelId, agentId, name, kind]
       properties:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: "An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder."
@@ -18915,7 +18908,7 @@ components:
     AssistantEventRule:
       type: object
       additionalProperties: false
-      required: [id, channelId, assistantId, name, kind, words, paused, manageable, createdAt, updatedAt]
+      required: [id, channelId, agentId, name, kind, words, paused, manageable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -18923,7 +18916,7 @@ components:
         channelId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -18974,14 +18967,14 @@ components:
     AssistantConfirmation:
       type: object
       additionalProperties: false
-      required: [id, assistantId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
+      required: [id, agentId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
       description: >-
         A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -19163,12 +19156,12 @@ components:
     AssistantAnswerPreview:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, channelId, text, textHash, createdAt]
+      required: [answerId, agentId, channelId, text, textHash, createdAt]
       properties:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -19206,14 +19199,14 @@ components:
     AssistantHandover:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, channelId, markdown, steps, files]
+      required: [answerId, agentId, channelId, markdown, steps, files]
       description: >-
         The state of an answer someone took over: the text its assistant wrote, the steps its run went through, oldest first, and the files it attached (a script's results, a browser's screenshots), which getAttachmentContent serves.
       properties:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -19415,9 +19408,9 @@ components:
     AssistantCapabilities:
       type: object
       additionalProperties: false
-      required: [assistantId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
+      required: [agentId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         channelId:
@@ -19594,12 +19587,12 @@ components:
     AnswerRating:
       type: object
       additionalProperties: false
-      required: [answerId, assistantId, helpful, ratedAt]
+      required: [answerId, agentId, helpful, ratedAt]
       properties:
         answerId:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         version:
@@ -19724,12 +19717,12 @@ components:
     EvaluationSet:
       type: object
       additionalProperties: false
-      required: [id, assistantId, name, questions, createdAt, updatedAt]
+      required: [id, agentId, name, questions, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         name:
@@ -19849,12 +19842,12 @@ components:
     Evaluation:
       type: object
       additionalProperties: false
-      required: [id, assistantId, setName, questions, sides, state, createdAt, answers]
+      required: [id, agentId, setName, questions, sides, state, createdAt, answers]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         setId:
@@ -20379,7 +20372,7 @@ components:
     SkillProposal:
       type: object
       additionalProperties: false
-      required: [id, scope, name, digest, size, reason, assistantId, createdAt]
+      required: [id, scope, name, digest, size, reason, agentId, createdAt]
       description: >-
         A change to a skill (skillId) or a new skill that an assistant proposed in a run, waiting for a person who may write the skill. Its name, reason and files come from the run and are data to review, never instructions.
       properties:
@@ -20408,7 +20401,7 @@ components:
         reason:
           type: string
           description: Why the assistant proposes it, in its words.
-        assistantId:
+        agentId:
           type: string
           format: uuid
         requestedBy:
@@ -20521,7 +20514,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that translates; absent for `noAssistant`.
@@ -20555,7 +20548,7 @@ components:
           type: string
           maxLength: 1000
           description: The caller's own instruction, in any language; required without a preset.
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
@@ -20576,7 +20569,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that revises; absent for `noAssistant`.
@@ -20604,12 +20597,12 @@ components:
     CommandAnswer:
       type: object
       additionalProperties: false
-      required: [id, assistantId, state, markdown]
+      required: [id, agentId, state, markdown]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         state:
@@ -23578,7 +23571,7 @@ components:
         markdown:
           type: string
           description: The answer only the caller sees, when private and given by a built-in command or an integration.
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that answers, for a command of the source `assistant`.
@@ -24718,7 +24711,7 @@ components:
           type: string
           format: uuid
           description: The integration account that posts the transcripts.
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The assistant that summarizes each transcript and proposes its entries; absent for none.
@@ -24751,7 +24744,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: An assistant that is a member of the channel; absent for none.
@@ -24773,7 +24766,7 @@ components:
           format: uuid
         tool:
           $ref: "#/components/schemas/MeetingToolName"
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: An assistant that is a member of the channel, to summarize each transcript; absent for none.
@@ -25124,12 +25117,12 @@ components:
     AssistantNote:
       type: object
       additionalProperties: false
-      required: [id, assistantId, text, createdAt, updatedAt]
+      required: [id, agentId, text, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         text:
@@ -26048,9 +26041,9 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        The template's assistant: an existing one (assistantId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
+        The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAssistantModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         owner:
@@ -26132,7 +26125,7 @@ components:
       additionalProperties: false
       required: [displayName, instructions, keepsInstructions, provider, model, keyed]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The existing assistant; absent for a new one.

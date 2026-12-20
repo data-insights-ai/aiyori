@@ -100,7 +100,7 @@ function AssistantPart({ assistant: a }: { assistant: NonNullable<PreviewPart['a
     <>
       <FactList layout="columns">
         <Fact label={t('templates.preview.assistantIs')}>
-          {t(a.assistantId ? 'templates.preview.existing' : 'templates.preview.new')}
+          {t(a.agentId ? 'templates.preview.existing' : 'templates.preview.new')}
         </Fact>
         <Fact label={t('templates.preview.model')}>{`${a.provider} · ${a.model}`}</Fact>
         <Fact label={t('templates.preview.key')}>

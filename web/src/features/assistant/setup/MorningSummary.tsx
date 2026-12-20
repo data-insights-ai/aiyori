@@ -28,7 +28,7 @@ function useSetMorningSummary() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: {
-      assistantId: string;
+      agentId: string;
       instruction: string;
       firstRunAt: string;
       timeZone: string;
@@ -51,7 +51,7 @@ function useSetMorningSummary() {
  * their own use. The instruction is in their language, so the assistant
  * answers in it. Nothing runs unless they set it up.
  */
-export function MorningSummary({ assistantId, name }: { assistantId: string; name: string }) {
+export function MorningSummary({ agentId, name }: { agentId: string; name: string }) {
   const { t } = useTranslation();
   const zone = useTimeZone();
   const id = useId();
@@ -70,7 +70,7 @@ export function MorningSummary({ assistantId, name }: { assistantId: string; nam
         onSubmit={(event) => {
           event.preventDefault();
           set.mutate({
-            assistantId,
+            agentId,
             instruction: t('assistants.morning.instruction'),
             firstRunAt: nextWeekday(time, zone).toISOString(),
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

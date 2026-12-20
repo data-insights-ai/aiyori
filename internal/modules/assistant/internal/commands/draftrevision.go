@@ -122,7 +122,7 @@ func (c *Commands) reviser(ctx context.Context, person, id uuid.UUID) (identity.
 	}
 	i := slices.IndexFunc(slices.Concat(u.own, u.shared), func(a identity.User) bool { return a.ID == id })
 	if i < 0 {
-		return identity.User{}, false, fmt.Errorf("%w: assistantId: not an assistant you may use", assistant.ErrInvalidInput)
+		return identity.User{}, false, fmt.Errorf("%w: agentId: not an assistant you may use", assistant.ErrInvalidInput)
 	}
 	return slices.Concat(u.own, u.shared)[i], true, nil
 }

@@ -17,14 +17,14 @@ import '../assistant.css';
 /** The comparisons of an assistant, newest first; each opens to its
  * answers side by side. evaluation.updated keeps them current while the
  * work role answers. */
-export function EvaluationList({ assistantId, name }: { assistantId: string; name: string }) {
+export function EvaluationList({ agentId, name }: { agentId: string; name: string }) {
   const { t } = useTranslation();
-  const list = useEvaluations(assistantId);
+  const list = useEvaluations(agentId);
   return (
     <>
       <ErrorText error={list.error} />
       {list.data?.map((e) => (
-        <Item key={e.id} assistantId={assistantId} name={name} evaluation={e} />
+        <Item key={e.id} agentId={agentId} name={name} evaluation={e} />
       ))}
       {list.data?.length === 0 && <p className="hint">{t('assistants.evaluations.none')}</p>}
     </>
@@ -41,11 +41,11 @@ function useSideName() {
 }
 
 function Item({
-  assistantId,
+  agentId,
   name,
   evaluation,
 }: {
-  assistantId: string;
+  agentId: string;
   name: string;
   evaluation: Evaluation;
 }) {
@@ -62,7 +62,7 @@ function Item({
       <StatusPill tone={evaluation.state === 'failed' ? 'warn' : 'ok'}>
         {t(`assistants.evaluations.state.${evaluation.state}`)}
       </StatusPill>
-      {open && <Answers assistantId={assistantId} name={name} evaluationId={evaluation.id} />}
+      {open && <Answers agentId={agentId} name={name} evaluationId={evaluation.id} />}
     </Disclosure>
   );
 }
@@ -70,17 +70,17 @@ function Item({
 /** Each question with both sides' answers, what each side cost, and
  * deleting it once it finished. */
 function Answers({
-  assistantId,
+  agentId,
   name,
   evaluationId,
 }: {
-  assistantId: string;
+  agentId: string;
   name: string;
   evaluationId: string;
 }) {
   const { t } = useTranslation();
-  const one = useEvaluation(assistantId, evaluationId);
-  const remove = useEvaluationAction(assistantId);
+  const one = useEvaluation(agentId, evaluationId);
+  const remove = useEvaluationAction(agentId);
   const usd = useUsd();
   const sideName = useSideName();
   if (one.isPending) return <Loading label={t('ui.loading')} />;

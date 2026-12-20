@@ -17,7 +17,7 @@ export function TranslateItems({ message, close }: { message: Message; close: ()
   const shown =
     channel !== undefined &&
     !channel.encrypted &&
-    channel.assistantMode !== 'off' &&
+    channel.agentMode !== 'off' &&
     message.markdown !== '';
   if (!shown) return null;
   const item = closingItem(close);

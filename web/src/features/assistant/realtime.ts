@@ -77,9 +77,7 @@ function feedbackEvents(event: RealtimeEvent): QueryKey[] | undefined {
     case 'answer.rated':
       return [event.answerId ? assistantKeys.rating(event.answerId) : assistantKeys.ratings];
     case 'assistant_results.updated':
-      return [
-        event.assistantId ? assistantKeys.versions(event.assistantId) : ['assistant', 'versions'],
-      ];
+      return [event.agentId ? assistantKeys.versions(event.agentId) : ['assistant', 'versions']];
     case 'evaluation.updated':
       return [owner ? assistantKeys.evaluations(owner) : ['assistant', 'evaluations']];
     case 'evaluation_set.updated':

@@ -64,7 +64,7 @@ func aiConfirmation(c runs.Confirmation) api.AssistantConfirmation {
 		input = map[string]any{}
 	}
 	out := api.AssistantConfirmation{
-		Id: types.UUID(c.ID), AssistantId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID),
+		Id: types.UUID(c.ID), AgentId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID),
 		ReplyId: types.UUID(c.Job.ReplyID), ThreadRootId: optional(c.Job.ThreadRootID), Tool: c.Call.Name, Input: input,
 		Target: c.Target, State: api.AssistantConfirmationState(c.State), CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt,
 	}
@@ -76,7 +76,7 @@ func aiConfirmation(c runs.Confirmation) api.AssistantConfirmation {
 
 func aiSummary(s summaries.Summary) api.ConversationSummary {
 	return api.ConversationSummary{
-		AssistantId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
+		AgentId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
 		ThroughId: types.UUID(s.Through), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }
@@ -84,7 +84,7 @@ func aiSummary(s summaries.Summary) api.ConversationSummary {
 // aiEventRule is an event rule the person set or that names them.
 func aiEventRule(r AIEventRule) api.ExportedAiEventRule {
 	out := api.ExportedAiEventRule{
-		ChannelId: types.UUID(r.ChannelID), AssistantId: types.UUID(r.AssistantID), Name: r.Name, Kind: api.AssistantEventRuleKind(r.Kind),
+		ChannelId: types.UUID(r.ChannelID), AgentId: types.UUID(r.AssistantID), Name: r.Name, Kind: api.AssistantEventRuleKind(r.Kind),
 		Words: r.Words, CreatedByMe: r.CreatedByMe, NamesMe: r.NamesMe, Paused: r.Paused, CreatedAt: r.CreatedAt,
 	}
 	if out.Words == nil {

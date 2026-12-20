@@ -35,7 +35,7 @@ func (h *Handlers) UpdateNotificationSettings(
 	p, err := h.parts.Preferences.UpdateSettings(ctx, preferences.SettingsChange{
 		Level: notify.Level(req.Body.Level), PushLevel: level(req.Body.PushLevel), Sound: req.Body.Sound == nil || *req.Body.Sound,
 		Keywords: req.Body.Keywords, TimeZone: req.Body.TimeZone, Schedule: schedule,
-		Reactions: (*notify.Reactions)(req.Body.Reactions), AssistantReactions: req.Body.AssistantReactions,
+		Reactions: (*notify.Reactions)(req.Body.Reactions), AssistantReactions: req.Body.AgentReactions,
 	})
 	if err != nil {
 		return nil, err
@@ -135,7 +135,7 @@ func toSettings(p preferences.Preferences) api.NotificationSettings {
 	return api.NotificationSettings{
 		Level: api.NotificationLevel(p.Level), PushLevel: apiLevel(p.PushLevel), Sound: p.Sound, Keywords: p.Keywords, TimeZone: p.TimeZone,
 		Schedule: toSchedule(p.Schedule), DoNotDisturb: dnd, AppearOffline: p.AppearOffline, Channels: channels,
-		Reactions: api.ReactionNotices(p.Reactions), AssistantReactions: p.AssistantReactions,
+		Reactions: api.ReactionNotices(p.Reactions), AgentReactions: p.AssistantReactions,
 		Push: p.Delivery.Push, PushDelay: api.PushDelay(notify.PushDelayName(p.Delivery.PushDelay)), Digest: toDigest(p.Delivery),
 	}
 }

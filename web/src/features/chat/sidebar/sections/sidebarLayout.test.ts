@@ -27,7 +27,7 @@ const channel = (id: string, extra: Partial<Channel> = {}): Channel => ({
   createdBy: 'ada',
   createdAt: '2026-11-01T00:00:00Z',
   archived: false,
-  assistantMode: 'mention',
+  agentMode: 'mention',
   postingMode: 'everyone',
   readerReactions: true,
   readerReplies: true,

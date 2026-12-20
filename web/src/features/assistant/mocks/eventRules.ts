@@ -44,7 +44,7 @@ export const eventRuleHandlers = [
     const rule: Rule = {
       id: crypto.randomUUID(),
       channelId: b.channelId,
-      assistantId: b.assistantId,
+      agentId: b.agentId,
       name: b.name,
       kind: b.kind,
       words: b.words ?? [],

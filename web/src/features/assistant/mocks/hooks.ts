@@ -138,7 +138,7 @@ export function waitForConfirmation(
   const now = new Date();
   const c: Confirmation = {
     id: id(),
-    assistantId: reply.authorId,
+    agentId: reply.authorId,
     channelId: reply.channelId,
     replyId: reply.id,
     ...(reply.threadRootId ? { threadRootId: reply.threadRootId } : {}),

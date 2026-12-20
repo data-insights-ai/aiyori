@@ -137,7 +137,7 @@ function useApplication(template: Template) {
     mode: 'me',
     provider: '',
     model: '',
-    assistantId: '',
+    agentId: '',
   });
   // A new assistant starts with the first model that has a key.
   const assistant = draft.provider ? draft : { ...draft, ...firstModel(models.data?.items ?? []) };

@@ -139,16 +139,16 @@ test('an admin chooses what assistants do on the AI tab, and the header shows wh
   expect(mode).toHaveValue(`observe:${channel(engineering)?.observerId ?? ''}`);
   await userEvent.selectOptions(mode, 'off');
   // Choosing applies nothing yet (WCAG 3.2.2); Save does.
-  expect(channel(engineering)).toMatchObject({ assistantMode: 'observe' });
+  expect(channel(engineering)).toMatchObject({ agentMode: 'observe' });
   await userEvent.click(options.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
-    expect(channel(engineering)).toMatchObject({ assistantMode: 'off' });
+    expect(channel(engineering)).toMatchObject({ agentMode: 'off' });
   });
   expect(await options.findByText('Off: no AI in this channel')).toBeInTheDocument();
   await waitFor(() => {
     expect(options.getByRole('button', { name: 'Edit' })).toHaveFocus();
   });
-  expect(channel(engineering)).toMatchObject({ assistantMode: 'off' });
+  expect(channel(engineering)).toMatchObject({ agentMode: 'off' });
   expect(channel(engineering)?.observerId).toBeUndefined();
 });
 
@@ -202,7 +202,7 @@ test('Resume now ends a pause for billing, and the settings follow changes elsew
   });
   expect(channel(engineering)?.observePausedUntil).toBeUndefined();
   // Another admin switches it off.
-  c.assistantMode = 'off';
+  c.agentMode = 'off';
   delete c.observerId;
   // What channel.updated does: the channel is fetched again.
   await userEvent.click(screen.getByRole('button', { name: 'refetch' }));

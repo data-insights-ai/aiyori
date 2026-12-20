@@ -526,13 +526,13 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        The template's assistant: an existing one (assistantId), which
+        The template's assistant: an existing one (agentId), which
         keeps its name and instructions, or a new one with owner, provider
         and model (listAssistantModels), named and instructed by the
         template. An admin creates the organization's, everyone their own
         (createAssistant).
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         owner:
@@ -614,7 +614,7 @@ components:
       additionalProperties: false
       required: [displayName, instructions, keepsInstructions, provider, model, keyed]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
           description: The existing assistant; absent for a new one.

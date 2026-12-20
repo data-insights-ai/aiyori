@@ -47,9 +47,9 @@ export function AssistantChoiceFields({
           id={`${id}-existing`}
           label={t('templates.form.existing')}
           required
-          value={draft.assistantId}
+          value={draft.agentId}
           onChange={(e) => {
-            onChange({ assistantId: e.target.value });
+            onChange({ agentId: e.target.value });
           }}
         >
           <option value="">{t('templates.form.choose')}</option>

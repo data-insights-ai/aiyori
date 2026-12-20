@@ -254,16 +254,16 @@ func (s *Service) checkConsented(req Request, scopes []string) error {
 func (s *Service) account(ctx context.Context, p identity.Principal, a Approval, c identity.OAuthClient) (identity.User, bool, error) {
 	switch {
 	case a.ServiceAccountID != nil && a.NewServiceAccount != "":
-		return identity.User{}, false, fmt.Errorf("%w: serviceAccountId or newAgent, not both", identity.ErrInvalidInput)
+		return identity.User{}, false, fmt.Errorf("%w: agentId or newAgent, not both", identity.ErrInvalidInput)
 	case a.ServiceAccountID != nil:
 		u, err := s.store.UserByID(ctx, *a.ServiceAccountID)
 		switch {
 		case errors.Is(err, identity.ErrNotFound):
-			return identity.User{}, false, fmt.Errorf("%w: serviceAccountId: not a service account of your own", identity.ErrInvalidInput)
+			return identity.User{}, false, fmt.Errorf("%w: agentId: not an external agent of your own", identity.ErrInvalidInput)
 		case err != nil:
 			return identity.User{}, false, err
 		case u.Kind != identity.KindService || u.OwnerID == nil || *u.OwnerID != p.UserID:
-			return identity.User{}, false, fmt.Errorf("%w: serviceAccountId: not a service account of your own", identity.ErrInvalidInput)
+			return identity.User{}, false, fmt.Errorf("%w: agentId: not an external agent of your own", identity.ErrInvalidInput)
 		case u.Disabled:
 			return identity.User{}, false, fmt.Errorf("%w: the service account is disabled", identity.ErrConflict)
 		}

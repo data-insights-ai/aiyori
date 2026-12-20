@@ -464,7 +464,7 @@ func (w keyWorld) bodies() map[string]string {
 		"PostMessage": `{"markdown":"x"}`, "EditMessage": `{"markdown":"x"}`, "UploadAttachment": "x",
 		"MarkChannelRead":   `{"messageId":"` + w.message.String() + `"}`,
 		"MarkThreadRead":    `{"messageId":"` + w.message.String() + `"}`,
-		"AskAssistant":      `{"assistantId":"` + uuid.NewV7().String() + `"}`,
+		"AskAssistant":      `{"agentId":"` + uuid.NewV7().String() + `"}`,
 		"OpenDirectChannel": `{"userIds":["` + w.bob.String() + `"]}`,
 		// A quote into the key's own channel of a message outside it.
 		"QuoteMessage":             `{"channelId":"` + w.allowed.String() + `"}`,

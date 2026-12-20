@@ -99,7 +99,7 @@ func TestThePolicyAndItsErrors(t *testing.T) {
 	got, err := h.GetRetentionPolicy(ctx, api.GetRetentionPolicyRequestObject{})
 	apitest.Answer(t, got)
 	p, ok := got.(api.GetRetentionPolicy200JSONResponse)
-	if err != nil || !ok || p.AuditDays != 365 || p.AssistantRunDays != int(compliance.DefaultRunRetention/compliance.Day) {
+	if err != nil || !ok || p.AuditDays != 365 || p.AgentRunDays != int(compliance.DefaultRunRetention/compliance.Day) {
 		t.Errorf("policy %+v, %v", got, err)
 	}
 	if status, ok := httpapi.Status(compliance.ErrInvalidInput); !ok || status != http.StatusUnprocessableEntity || !httpapi.Detail(compliance.ErrInvalidInput) {

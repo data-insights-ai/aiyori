@@ -91,7 +91,7 @@ func (e Event) Topic() string {
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
 	for key, id := range map[string]uuid.UUID{
-		"channelId": e.ChannelID, "entryId": e.EntryID, "assistantId": e.AssistantID, "noteId": e.NoteID, "messageId": e.MessageID,
+		"channelId": e.ChannelID, "entryId": e.EntryID, "agentId": e.AssistantID, "noteId": e.NoteID, "messageId": e.MessageID,
 	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()

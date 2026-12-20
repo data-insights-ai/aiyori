@@ -4709,7 +4709,7 @@ paths:
       description: >-
         404 for a request that is unknown, another person's, used or
         older than 10 minutes. A guest, or a person the workspace's
-        serviceAccountCreation does not allow, gets it with mayConsent
+        externalAgentCreation does not allow, gets it with mayConsent
         false.
       tags: [identity]
       x-permission: signed-in
@@ -4732,7 +4732,7 @@ paths:
       summary: Let the client act as one of the caller's own service accounts.
       description: >-
         Needs a browser session signed in within the last 10 minutes (403
-        otherwise; sign in again). serviceAccountId names an enabled
+        otherwise; sign in again). agentId names an enabled
         external agent of the caller's own, or newAgent creates one (5
         enabled at most). The grant carries the scopes ticked that
         the client asked for (all of the preset when it asked for none),
@@ -5161,14 +5161,6 @@ components:
       schema:
         type: string
         format: uuid
-    AssistantId:
-      name: assistantId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-
     PasskeyId:
       name: passkeyId
       in: path
@@ -5269,7 +5261,7 @@ components:
       description: >-
         For source reaction: the reactions to the caller's message as they
         count now: never the caller's own, an assistant's only with
-        assistantReactions, and for a guest only those of people it may
+        agentReactions, and for a guest only those of people it may
         see. No message text, so it works in an end-to-end encrypted
         conversation too.
       properties:
@@ -5443,7 +5435,7 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -5476,7 +5468,7 @@ components:
           $ref: "#/components/schemas/DigestStatus"
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
         channels:
@@ -5548,7 +5540,7 @@ components:
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
           description: Unchanged when absent.
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: Unchanged when absent.
         keywords:
@@ -5637,7 +5629,7 @@ components:
     RetentionPolicy:
       type: object
       additionalProperties: false
-      required: [messageDays, notificationReadDays, notificationDays, assistantRunDays, auditDays]
+      required: [messageDays, notificationReadDays, notificationDays, agentRunDays, auditDays]
       properties:
         messageDays:
           type: integer
@@ -5648,7 +5640,7 @@ components:
         notificationDays:
           type: integer
           description: How many days any notification is kept; never longer than messages.
-        assistantRunDays:
+        agentRunDays:
           type: integer
           description: How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing.
         auditDays:
@@ -5859,7 +5851,7 @@ components:
     ExportedNotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -5880,7 +5872,7 @@ components:
           format: date-time
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
     ExportedMessage:
       type: object
@@ -6362,7 +6354,7 @@ components:
     Channel:
       type: object
       additionalProperties: false
-      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, assistantMode, postingMode, readerReactions, readerReplies, linkPreviews]
+      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, agentMode, postingMode, readerReactions, readerReplies, linkPreviews]
       properties:
         id:
           type: string
@@ -6420,7 +6412,7 @@ components:
             no announcement channel, or of one where they are an owner, an
             admin or a poster; only in getChannel. The web app shows readers
             a note instead of the composer.
-        assistantMode:
+        agentMode:
           $ref: "#/components/schemas/AssistantMode"
         observerId:
           type: string
@@ -6624,7 +6616,7 @@ components:
         isDefault:
           type: boolean
           description: Admins only, public channels only; a channel made private is no default any more.
-        assistant:
+        agent:
           $ref: "#/components/schemas/ChannelAssistant"
         postingMode:
           $ref: "#/components/schemas/ChannelPostingMode"
@@ -7533,9 +7525,9 @@ components:
     NotAskedAssistant:
       type: object
       additionalProperties: false
-      required: [assistantId, reason, addable]
+      required: [agentId, reason, addable]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         reason:
@@ -7556,9 +7548,9 @@ components:
     AskAssistantRequest:
       type: object
       additionalProperties: false
-      required: [assistantId]
+      required: [agentId]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
     Answer:
@@ -9692,7 +9684,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, externalAgentCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
       properties:
         name:
           type: string
@@ -9711,7 +9703,7 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
           description: Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
         notifyAllMembers:
@@ -9791,7 +9783,7 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
         notifyAllMembers:
           type: integer
@@ -9929,7 +9921,7 @@ components:
             $ref: "#/components/schemas/OAuthGrantSummary"
         mayConsent:
           type: boolean
-          description: False for a guest and for a person the workspace's serviceAccountCreation does not allow.
+          description: False for a guest and for a person the workspace's externalAgentCreation does not allow.
         ownerReading:
           type: boolean
           description: Whether the workspace lets a connected tool read for its owner (mcpOwnerReading), so the page offers messageIsYes.
@@ -9939,12 +9931,12 @@ components:
     OAuthGrantSummary:
       type: object
       additionalProperties: false
-      required: [keyId, serviceAccountId, scopes, expiresAt, messageIsYes]
+      required: [keyId, agentId, scopes, expiresAt, messageIsYes]
       properties:
         keyId:
           type: string
           format: uuid
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         scopes:
@@ -9962,7 +9954,7 @@ components:
       additionalProperties: false
       required: [scopes]
       properties:
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
           description: One of the caller's own enabled external agents; or give newAgent.
@@ -10120,7 +10112,7 @@ components:
     OwnerAccessRequest:
       type: object
       additionalProperties: false
-      required: [id, keyId, serviceAccountId, client, scopes, reason, state, createdAt]
+      required: [id, keyId, agentId, client, scopes, reason, state, createdAt]
       properties:
         id:
           type: string
@@ -10130,7 +10122,7 @@ components:
           type: string
           format: uuid
           description: The grant.
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         client:

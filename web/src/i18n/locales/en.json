@@ -1002,7 +1002,7 @@
       "archiveTitle": "Archive {{name}}?",
       "unarchiveTitle": "Unarchive {{name}}?"
     },
-    "assistantMode": {
+    "agentMode": {
       "label": "Agents",
       "hint": "Off keeps this channel away from AI providers entirely: no answers to mentions, no observing, no agent commands. In observe mode the agent reads every new message and may react or answer an open question; its AI provider receives the channel's messages, and the channel side pays.",
       "mention": "Answer when mentioned",
@@ -1377,7 +1377,7 @@
       "linkPreviewsHint": "For new messages, the server fetches the title and description of the first three links, in private channels and direct messages too. Its request can use up a single-use link and reaches pages that let in only the server's address; links that look like they carry a token are skipped. A link written in backticks is not fetched. Turning this off keeps the previews there are; channels and people can turn off previews of their new links too.",
       "encryptedChannels": "End-to-end encrypted channels",
       "encryptedChannelsHint": "Members may make a private channel end-to-end encrypted. The server and its admins can’t read those channels, nor search, keep or export their text. Turning it off keeps the encrypted channels there are.",
-      "serviceAccountCreation": "Who may create agents that run outside (each person their own)"
+      "externalAgentCreation": "Who may create agents that run outside (each person their own)"
     },
     "stats": {
       "title": "Statistics",

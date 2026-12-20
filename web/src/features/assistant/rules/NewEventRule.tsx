@@ -15,7 +15,7 @@ const kinds: EventRuleKind[] = ['message', 'file', 'member', 'question', 'action
 interface Draft {
   name: string;
   kind: EventRuleKind;
-  assistantId: string;
+  agentId: string;
   words: string;
   pattern: string;
   senderId: string;
@@ -26,7 +26,7 @@ interface Draft {
 const emptyDraft: Draft = {
   name: '',
   kind: 'message',
-  assistantId: '',
+  agentId: '',
   words: '',
   pattern: '',
   senderId: '',
@@ -62,7 +62,7 @@ function requestOf(draft: Draft, channelId: string): EventRuleRequest {
   const message = draft.kind === 'message';
   return {
     channelId,
-    assistantId: draft.assistantId,
+    agentId: draft.agentId,
     name: draft.name,
     kind: draft.kind,
     ...(message && words.length > 0 ? { words } : {}),
@@ -134,10 +134,10 @@ export function NewEventRule({ channelId, onClose }: { channelId: string; onClos
         id={`${id}-assistant`}
         label={t('eventRules.assistant')}
         hint={t('eventRules.assistantHint')}
-        value={draft.assistantId}
+        value={draft.agentId}
         required
         onChange={(event) => {
-          set({ assistantId: event.target.value });
+          set({ agentId: event.target.value });
         }}
       >
         <option value="">{t('eventRules.chooseAssistant')}</option>

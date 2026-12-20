@@ -387,7 +387,7 @@ const event = (type: string): RealtimeEvent => ({
   messageId: 'm1',
   userId: 'u1',
   threadRootId: 'r1',
-  assistantId: 'a1',
+  agentId: 'a1',
   answerId: 'x1',
   webhookId: 'w1',
   accountId: 'sa1',

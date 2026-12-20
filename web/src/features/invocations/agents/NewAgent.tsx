@@ -16,14 +16,14 @@ const icons: Record<Runtime, typeof Cloud> = { hosted: Sparkles, external: Cloud
 
 /** Whether the person may make an agent that runs outside here: an admin
  * always, anyone else their own where the workspace lets everyone
- * (serviceAccountCreation); undefined until both answers are in. The
+ * (externalAgentCreation); undefined until both answers are in. The
  * server decides all the same. */
 function useMayCreateExternal(place: AgentPlace): boolean | undefined {
   const settings = useWorkspaceSettings().data;
   const me = useMe().data;
   if (place === 'admin') return true;
   if (!settings || !me) return undefined;
-  return settings.serviceAccountCreation === 'everyone' || me.role === 'admin';
+  return settings.externalAgentCreation === 'everyone' || me.role === 'admin';
 }
 
 /**

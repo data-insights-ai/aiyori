@@ -49,7 +49,7 @@ func (h *Handlers) ListMyAnswerRatings(ctx context.Context, r api.ListMyAnswerRa
 
 func toRating(r feedback.Rating) api.AnswerRating {
 	out := api.AnswerRating{
-		AnswerId: types.UUID(r.AnswerID), AssistantId: types.UUID(r.AssistantID), Helpful: r.Helpful, RatedAt: r.RatedAt.UTC(),
+		AnswerId: types.UUID(r.AnswerID), AgentId: types.UUID(r.AssistantID), Helpful: r.Helpful, RatedAt: r.RatedAt.UTC(),
 		Version: positive(r.Version),
 	}
 	if r.Reason != "" {

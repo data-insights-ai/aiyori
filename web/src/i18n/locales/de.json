@@ -1002,7 +1002,7 @@
       "archiveTitle": "{{name}} archivieren?",
       "unarchiveTitle": "{{name}} aus dem Archiv holen?"
     },
-    "assistantMode": {
+    "agentMode": {
       "label": "Agenten",
       "hint": "Aus hält diesen Kanal vollständig von KI-Anbietern fern: keine Antworten auf Erwähnungen, kein Beobachten, keine Agenten-Befehle. Im Beobachtungsmodus liest der Agent jede neue Nachricht und kann reagieren oder eine offene Frage beantworten; sein KI-Anbieter erhält die Nachrichten des Kanals, und die Kanalseite bezahlt.",
       "mention": "Antworten, wenn erwähnt",
@@ -1377,7 +1377,7 @@
       "linkPreviewsHint": "Für neue Nachrichten ruft der Server Titel und Beschreibung der ersten drei Links ab, auch in privaten Kanälen und Direktnachrichten. Der Abruf kann einen Einmal-Link verbrauchen und erreicht Seiten, die nur die Adresse des Servers einlassen; Links, die nach einem Token aussehen, werden übersprungen. Ein Link in Backticks wird nicht abgerufen. Ausgeschaltet bleiben vorhandene Vorschauen; auch Kanäle und Personen können Vorschauen ihrer neuen Links ausschalten.",
       "encryptedChannels": "Ende-zu-Ende-verschlüsselte Kanäle",
       "encryptedChannelsHint": "Mitglieder dürfen einen privaten Kanal Ende-zu-Ende verschlüsseln. Der Server und seine Admins können diese Kanäle nicht lesen und ihren Text weder durchsuchen, aufbewahren noch exportieren. Ausschalten lässt die bestehenden verschlüsselten Kanäle bestehen.",
-      "serviceAccountCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)"
+      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)"
     },
     "stats": {
       "title": "Statistik",

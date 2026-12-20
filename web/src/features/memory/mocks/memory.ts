@@ -42,7 +42,7 @@ const changed = (e: Entry) => {
 const notesChanged = (n: Note) => {
   mockRealtime.emit(`user:${me()}`, {
     type: 'assistant-notes.changed',
-    assistantId: n.assistantId,
+    agentId: n.agentId,
     noteId: n.id,
   });
 };
@@ -183,7 +183,7 @@ export const memoryHandlers = [
     return response(204).empty();
   }),
   http.get('/agents/{agentId}/notes', ({ params, response }) =>
-    response(200).json({ items: state.notes.filter((n) => n.assistantId === params.agentId) }),
+    response(200).json({ items: state.notes.filter((n) => n.agentId === params.agentId) }),
   ),
   http.post('/agents/{agentId}/notes', async ({ params, request, response }) => {
     const { text } = await request.json();
@@ -192,7 +192,7 @@ export const memoryHandlers = [
     const now = new Date().toISOString();
     const n: Note = {
       id: id(),
-      assistantId: params.agentId,
+      agentId: params.agentId,
       text,
       createdAt: now,
       updatedAt: now,
@@ -282,7 +282,7 @@ export function resetMemoryMock() {
     state.notes = [
       {
         id: id(),
-        assistantId: assistant.id,
+        agentId: assistant.id,
         text: 'I prefer short answers in bullet points.',
         createdAt: now,
         updatedAt: now,

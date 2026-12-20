@@ -33,7 +33,13 @@ first release they are the whole section.
   | `listEvaluationSets`, `createEvaluationSet`, `updateEvaluationSet`, `deleteEvaluationSet`, `listEvaluations`, `startEvaluation`, `getEvaluation`, `deleteEvaluation` | the same paths as `listAgentEvaluationSets`, `createAgentEvaluationSet`, `updateAgentEvaluationSet`, `deleteAgentEvaluationSet`, `listAgentEvaluations`, `startAgentEvaluation`, `getAgentEvaluation`, `deleteAgentEvaluation` (and their MCP tools) |
   | A2A `/a2a/assistants/{assistantId}` and its `agent-card.json`, AG-UI `/ag-ui/assistants/{assistantId}` | `/a2a/agents/{agentId}`, `/a2a/agents/{agentId}/agent-card.json`, `/ag-ui/agents/{agentId}`; the card's `url` follows |
   | the export's `serviceAccounts` | `agents` |
-  | `approveOAuthRequest`'s `newServiceAccount` | `newAgent` |
+  | `approveOAuthRequest`'s `newServiceAccount` and `serviceAccountId`; `serviceAccountId` of an OAuth grant and of an owner access request | `newAgent`, `agentId` |
+  | `assistantId` in every request, answer, query and export (asking, answers, tasks, event rules, hooks, confirmations, ratings, evaluations, versions, notes, commands, translations, draft revisions, skill proposals, meeting feeds, templates) | `agentId` |
+  | `updateChannel`'s `assistant`; a channel's `assistantMode` | `agent`; `agentMode` |
+  | the workspace setting `serviceAccountCreation` | `externalAgentCreation` |
+  | the notification setting `assistantReactions` | `agentReactions` |
+  | the retention policy's `assistantRunDays` | `agentRunDays` |
+  | the export's `serviceAccountWebhooks` | `agentWebhooks` |
   | the A2A card's name and texts "An assistant" | "An agent" |
   | a channel entry's `by.kind` `assistant` | `agent` |
 

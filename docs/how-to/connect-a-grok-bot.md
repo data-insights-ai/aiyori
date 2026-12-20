@@ -13,7 +13,7 @@ The routine acts as a service account, never as you.
 
 - For yourself: **Settings → Agents**, **New service account**,
   for example "Grok". It shows as "App of" you and ends with your
-  account. The workspace's `serviceAccountCreation` setting decides
+  account. The workspace's `externalAgentCreation` setting decides
   whether you may create one.
 - For a team: an admin creates it under **Administration → Agents**.
 

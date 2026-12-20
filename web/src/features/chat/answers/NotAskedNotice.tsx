@@ -36,7 +36,7 @@ export function NotAskedNotice({ message }: { message: Message }) {
       <NoticeText>
         <NoticeTitle>{t('chat.notAsked.title')}</NoticeTitle>
         {notAsked.map((n) => (
-          <NotAskedLine key={n.assistantId} message={message} notAsked={n} place={place} />
+          <NotAskedLine key={n.agentId} message={message} notAsked={n} place={place} />
         ))}
       </NoticeText>
       <NoticeAction>
@@ -68,7 +68,7 @@ function NotAskedLine({
   place: string;
 }) {
   const { t } = useTranslation();
-  const name = useAssistantName()(notAsked.assistantId);
+  const name = useAssistantName()(notAsked.agentId);
   const add = useAddMembers(message.channelId);
   const ask = useAskAssistant(message);
   const [added, setAdded] = useState(false);
@@ -86,7 +86,7 @@ function NotAskedLine({
             loading={add.isPending}
             onClick={() => {
               add.mutate(
-                { userIds: [notAsked.assistantId], groupIds: [] },
+                { userIds: [notAsked.agentId], groupIds: [] },
                 {
                   onSuccess: () => {
                     setAdded(true);
@@ -104,7 +104,7 @@ function NotAskedLine({
             variant="secondary"
             loading={ask.isPending}
             onClick={() => {
-              ask.mutate(notAsked.assistantId);
+              ask.mutate(notAsked.agentId);
             }}
           >
             {t('chat.notAsked.ask', { name })}

@@ -17,13 +17,13 @@ import './details.css';
 
 /** The choice of the select: a mode, or observe mode with its observer. */
 export function choiceOf(channel: Channel) {
-  return channel.assistantMode === 'observe'
+  return channel.agentMode === 'observe'
     ? `observe:${channel.observerId ?? ''}`
-    : channel.assistantMode;
+    : channel.agentMode;
 }
 
 /** The change a choice makes, or undefined for none. */
-export function assistantChange(choice: string): ChannelChange['assistant'] | undefined {
+export function assistantChange(choice: string): ChannelChange['agent'] | undefined {
   const [mode, observerId] = choice.split(':');
   if (mode === 'observe' && observerId) return { mode, observerId };
   if (mode === 'off' || mode === 'mention') return { mode };
@@ -34,9 +34,9 @@ export function assistantChange(choice: string): ChannelChange['assistant'] | un
 export function useAssistantModeLabel(channel: Channel) {
   const { t } = useTranslation();
   const options = useObserverOptions(channel);
-  if (channel.assistantMode !== 'observe') return t(`chat.assistantMode.${channel.assistantMode}`);
+  if (channel.agentMode !== 'observe') return t(`chat.agentMode.${channel.agentMode}`);
   const name = options.find((a) => a.id === channel.observerId)?.name ?? '';
-  return t('chat.assistantMode.observe', { name });
+  return t('chat.agentMode.observe', { name });
 }
 
 /**
@@ -61,18 +61,18 @@ export function AssistantModeField({
   return (
     <Select
       id={id}
-      label={t('chat.assistantMode.label')}
-      hint={t('chat.assistantMode.hint')}
+      label={t('chat.agentMode.label')}
+      hint={t('chat.agentMode.hint')}
       value={value}
       onChange={(event) => {
         onChange(event.target.value);
       }}
     >
-      <option value="mention">{t('chat.assistantMode.mention')}</option>
-      <option value="off">{t('chat.assistantMode.off')}</option>
+      <option value="mention">{t('chat.agentMode.mention')}</option>
+      <option value="off">{t('chat.agentMode.off')}</option>
       {options.map((a) => (
         <option key={a.id} value={`observe:${a.id}`}>
-          {t('chat.assistantMode.observe', { name: a.name })}
+          {t('chat.agentMode.observe', { name: a.name })}
         </option>
       ))}
     </Select>
@@ -88,11 +88,11 @@ export function AssistantModeSection({ channel }: { channel: Channel }) {
   const [choice, setChoice] = useState(choiceOf(channel));
   return (
     <SettingsSection
-      title={t('chat.assistantMode.title')}
+      title={t('chat.agentMode.title')}
       facts={
         <>
           <FactList layout="stacked">
-            <Fact label={t('chat.assistantMode.label')}>{label}</Fact>
+            <Fact label={t('chat.agentMode.label')}>{label}</Fact>
           </FactList>
           <ResumeObserving channel={channel} />
         </>
@@ -103,7 +103,7 @@ export function AssistantModeSection({ channel }: { channel: Channel }) {
       }}
       onSave={(done) => {
         const assistant = choice !== choiceOf(channel) ? assistantChange(choice) : undefined;
-        update.mutate(assistant ? { assistant } : {}, { onSuccess: done });
+        update.mutate(assistant ? { agent: assistant } : {}, { onSuccess: done });
       }}
       saving={update.isPending}
     >
@@ -120,7 +120,7 @@ export function ResumeObserving({ channel }: { channel: Channel }) {
   const update = useUpdateChannel(channel.id);
   const { observerId, observePauseReason: reason } = channel;
   const billing = reason === 'spendingLimit' || reason === 'billing';
-  if (channel.assistantMode !== 'observe' || observerId === undefined || !billing) return null;
+  if (channel.agentMode !== 'observe' || observerId === undefined || !billing) return null;
   if (channel.observePausedUntil === undefined) return null;
   return (
     <div>
@@ -129,10 +129,10 @@ export function ResumeObserving({ channel }: { channel: Channel }) {
         variant="secondary"
         loading={update.isPending}
         onClick={() => {
-          update.mutate({ assistant: { mode: 'observe', observerId } });
+          update.mutate({ agent: { mode: 'observe', observerId } });
         }}
       >
-        {t('chat.assistantMode.resume')}
+        {t('chat.agentMode.resume')}
       </Button>
       <ErrorText error={update.error} />
     </div>
@@ -152,7 +152,7 @@ function useObserverOptions(channel: Channel) {
   });
   const observer = channel.observerId;
   if (observer === undefined || listed.some((a) => a.id === observer)) return listed;
-  return [...listed, { id: observer, name: t('chat.assistantMode.someAssistant') }];
+  return [...listed, { id: observer, name: t('chat.agentMode.someAssistant') }];
 }
 
 /** Shows in the header that an assistant reads every new message here,
@@ -165,9 +165,9 @@ export function ObserverMark({ channel }: { channel: Channel }) {
   const clock = useClock();
   const lookup = usePersonLookup();
   const observer = channel.observerId ? lookup(channel.observerId) : undefined;
-  const name = observer?.displayName ?? t('chat.assistantMode.someAssistant');
+  const name = observer?.displayName ?? t('chat.agentMode.someAssistant');
   const paused = usePausedUntil(channel.observePausedUntil);
-  if (channel.assistantMode !== 'observe') return null;
+  if (channel.agentMode !== 'observe') return null;
   const time = paused?.toLocaleTimeString(i18n.language, {
     ...zoned(zone),
     hour: '2-digit',
@@ -175,12 +175,12 @@ export function ObserverMark({ channel }: { channel: Channel }) {
     ...clock,
   });
   const text = !paused
-    ? t('chat.assistantMode.reading', { name })
+    ? t('chat.agentMode.reading', { name })
     : channel.observePauseReason === 'spendingLimit'
-      ? t('chat.assistantMode.pausedSpending', { name })
+      ? t('chat.agentMode.pausedSpending', { name })
       : channel.observePauseReason === 'billing'
-        ? t('chat.assistantMode.pausedBilling', { name })
-        : t('chat.assistantMode.paused', { name, time });
+        ? t('chat.agentMode.pausedBilling', { name })
+        : t('chat.agentMode.paused', { name, time });
   return (
     <span className={paused ? 'observer-mark is-paused' : 'observer-mark'}>
       <Bot aria-hidden />

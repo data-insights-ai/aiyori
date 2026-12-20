@@ -66,7 +66,7 @@ export function SkillProposalsPage() {
           >
             <RecordDetail>
               {[
-                t('skills.proposals.by', { assistant: name(p.assistantId) }),
+                t('skills.proposals.by', { assistant: name(p.agentId) }),
                 t(`skills.proposals.scope.${p.scope}`),
                 visible(p.reason),
               ].join(' · ')}
@@ -82,7 +82,7 @@ export function SkillProposalsPage() {
       {open && (
         <ProposalDialog
           proposal={open}
-          assistant={name(open.assistantId)}
+          assistant={name(open.agentId)}
           onAccepted={setAccepted}
           onClose={opened.close}
         />

@@ -36,7 +36,7 @@ func TestADraftIsRevisedThroughTheAPI(t *testing.T) {
 	path := "/channels/" + channelID.String() + "/draft-revisions"
 	started := decode[api.DraftRevisionResult](t, do(t, h, http.MethodPost, path, map[string]any{
 		"draft": "hi all", "preset": "translate", "language": "de", "instruction": "keep it short",
-		"assistantId": helper.String(), "threadRootId": root.String(), "context": []string{"conversation"},
+		"agentId": helper.String(), "threadRootId": root.String(), "context": []string{"conversation"},
 	}), http.StatusOK)
 	want := assistant.DraftAsk{
 		Text: "hi all", Preset: assistant.DraftTranslate, Language: "de", Instruction: "keep it short",
@@ -50,7 +50,7 @@ func TestADraftIsRevisedThroughTheAPI(t *testing.T) {
 	}
 	r.with = assistant.DraftRevision{Problem: "noAssistant"}
 	refused := decode[api.DraftRevisionResult](t, do(t, h, http.MethodPost, path, map[string]any{"draft": "hi", "preset": "shorter"}), http.StatusOK)
-	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAssistant || refused.AnswerId != nil || refused.AssistantId != nil {
+	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAssistant || refused.AnswerId != nil || refused.AgentId != nil {
 		t.Errorf("refused %+v", refused)
 	}
 }

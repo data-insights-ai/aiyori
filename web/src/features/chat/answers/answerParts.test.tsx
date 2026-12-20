@@ -16,7 +16,7 @@ type Answer = NonNullable<components['schemas']['Message']['answer']>;
 
 const pendingCall: components['schemas']['AssistantConfirmation'] = {
   id: 'k1',
-  assistantId: 'a1',
+  agentId: 'a1',
   channelId: 'c1',
   replyId: 'r1',
   tool: 'react',

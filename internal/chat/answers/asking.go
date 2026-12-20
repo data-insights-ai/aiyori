@@ -210,7 +210,7 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 	}
 	asked = asked.only(assistantID)
 	if len(asked.NotAsked) > 0 {
-		return chat.MessageView{}, fmt.Errorf("%w: assistantId: %s", chat.ErrConflict, asked.NotAsked[0].Reason)
+		return chat.MessageView{}, fmt.Errorf("%w: agentId: %s", chat.ErrConflict, asked.NotAsked[0].Reason)
 	}
 	if len(asked.Ask) == 0 {
 		return chat.MessageView{}, errNotNamed
@@ -225,7 +225,7 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 	case err != nil:
 		return chat.MessageView{}, err
 	case len(notAsked) > 0:
-		return chat.MessageView{}, fmt.Errorf("%w: assistantId: %s", chat.ErrConflict, notAsked[0].Reason)
+		return chat.MessageView{}, fmt.Errorf("%w: agentId: %s", chat.ErrConflict, notAsked[0].Reason)
 	case len(replies) == 0:
 		return chat.MessageView{}, errNotNamed
 	}
@@ -234,7 +234,7 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 
 // errNotNamed answers Ask for an assistant the message does not name and
 // for one the caller may not see alike, so Asked reveals no account.
-var errNotNamed = fmt.Errorf("%w: assistantId: the message names no assistant the caller may ask", chat.ErrInvalidInput)
+var errNotNamed = fmt.Errorf("%w: agentId: the message names no assistant the caller may ask", chat.ErrInvalidInput)
 
 // names checks that the current text of m names the account id.
 func (s Asker) names(ctx context.Context, m chat.Message, id uuid.UUID) error {

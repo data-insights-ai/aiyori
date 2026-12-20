@@ -13,17 +13,17 @@ export const assistantTaskKeys = [...scheduleKeys.all, 'assistant-tasks'] as con
 
 export type AssistantTask = components['schemas']['AssistantTask'];
 
-/** What assistants do later: the person's own (no assistantId), or every
+/** What assistants do later: the person's own (no agentId), or every
  * one of an assistant they manage. One page holds them all: the server
  * bounds a person's to 100. assistant-tasks.changed refetches. */
-export function useAssistantTasks(assistantId?: string) {
+export function useAssistantTasks(agentId?: string) {
   const guest = useIsGuest();
   return useQuery({
-    queryKey: [...assistantTaskKeys, assistantId ?? 'mine'],
+    queryKey: [...assistantTaskKeys, agentId ?? 'mine'],
     enabled: !guest,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/assistant-tasks', {
-        params: { query: { limit: 200, ...(assistantId ? { assistantId } : {}) } },
+        params: { query: { limit: 200, ...(agentId ? { agentId } : {}) } },
       });
       if (error) fail(error, response);
       return data.items;

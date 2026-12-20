@@ -54,7 +54,7 @@ export function DraftHelp({
 }: {
   assistants: readonly Assistant[];
   chosen: string;
-  onChoose: (assistantId: string) => void;
+  onChoose: (agentId: string) => void;
   off: string | undefined;
   onOff: (reason: string) => void;
   busy: boolean;
@@ -75,7 +75,7 @@ export function DraftHelp({
   };
   const ask = (a: Ask) => {
     setOpen(false);
-    onAsk({ ...a, assistantId: chosen });
+    onAsk({ ...a, agentId: chosen });
     done();
   };
   if (off !== undefined) return <OffButton label={label} off={off} onOff={onOff} />;
@@ -193,7 +193,7 @@ function AssistantItems({
 }: {
   assistants: readonly Assistant[];
   chosen: string;
-  onChoose: (assistantId: string) => void;
+  onChoose: (agentId: string) => void;
 }) {
   const { t } = useTranslation();
   if (assistants.length < 2) return null;

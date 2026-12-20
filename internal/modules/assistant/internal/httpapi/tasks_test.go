@@ -39,11 +39,11 @@ func TestTheAssistantTaskOperations(t *testing.T) {
 	if len(list.Items) != 1 || list.Items[0].Kind != api.AssistantTaskKindConnector || list.Items[0].Tool == nil {
 		t.Fatalf("list = %+v", list.Items)
 	}
-	if mine := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/assistant-tasks?assistantId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
+	if mine := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/assistant-tasks?agentId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
 		t.Fatalf("the owner's list = %+v", mine.Items)
 	}
 	h = as(bob)
-	if rec := do(t, h, http.MethodGet, "/assistant-tasks?assistantId="+bot.String(), nil); rec.Code != http.StatusNotFound {
+	if rec := do(t, h, http.MethodGet, "/assistant-tasks?agentId="+bot.String(), nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("Bob lists Ada's assistant: %d", rec.Code)
 	}
 	if rec := do(t, h, http.MethodDelete, "/assistant-tasks/"+job.ID.String(), nil); rec.Code != http.StatusNotFound {

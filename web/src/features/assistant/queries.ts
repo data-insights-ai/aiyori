@@ -38,16 +38,16 @@ export const assistantKeys = {
   ratings: ['assistant', 'ratings'] as const,
   rating: (answerId: string) => ['assistant', 'ratings', answerId] as const,
   /** An assistant's versions with their results (assistant_results.updated). */
-  versions: (assistantId: string) => ['assistant', 'versions', assistantId] as const,
+  versions: (agentId: string) => ['assistant', 'versions', agentId] as const,
   /** An assistant's evaluation sets (evaluation_set.updated). */
-  evaluationSets: (assistantId: string) => ['assistant', 'evaluation-sets', assistantId] as const,
+  evaluationSets: (agentId: string) => ['assistant', 'evaluation-sets', agentId] as const,
   /** An assistant's evaluations, the list and each one (evaluation.updated). */
-  evaluations: (assistantId: string) => ['assistant', 'evaluations', assistantId] as const,
+  evaluations: (agentId: string) => ['assistant', 'evaluations', agentId] as const,
   /** An assistant's private answer to a person: a command's or a translation (command.answer.updated). */
   /** What each assistant can do (its settings, rules, skills, connectors). */
   allCapabilities: ['assistant', 'capabilities'] as const,
-  capabilities: (assistantId: string, channelId?: string) =>
-    ['assistant', 'capabilities', assistantId, channelId ?? ''] as const,
+  capabilities: (agentId: string, channelId?: string) =>
+    ['assistant', 'capabilities', agentId, channelId ?? ''] as const,
   commandAnswer: (answerId: string) => ['assistant', 'command-answer', answerId] as const,
 };
 
@@ -120,15 +120,15 @@ function hosted(a: Agent): Assistant {
 
 /** What an assistant can do when the caller asks it: directly, or
  * mentioned in channelId, a channel they are a member of. */
-export function useAssistantCapabilities(assistantId: string, channelId?: string) {
+export function useAssistantCapabilities(agentId: string, channelId?: string) {
   return useQuery({
-    queryKey: assistantKeys.capabilities(assistantId, channelId),
+    queryKey: assistantKeys.capabilities(agentId, channelId),
     queryFn: async () => {
       const { data, error, response } = await api.GET('/agents/{agentId}/capabilities', {
-        params: { path: { agentId: assistantId }, query: channelId ? { channelId } : {} },
+        params: { path: { agentId: agentId }, query: channelId ? { channelId } : {} },
       });
       if (error) fail(error, response);
-      if (!data.hosted) throw new Error(`agent ${assistantId} is not hosted`);
+      if (!data.hosted) throw new Error(`agent ${agentId} is not hosted`);
       return data.hosted;
     },
   });
@@ -173,12 +173,12 @@ export function useCreateAssistant() {
   });
 }
 
-export function useUpdateAssistant(assistantId: string) {
+export function useUpdateAssistant(agentId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (body: AssistantChange) => {
       const { data, error, response } = await api.PATCH('/agents/{agentId}', {
-        params: { path: { agentId: assistantId } },
+        params: { path: { agentId: agentId } },
         body: { hosted: body },
       });
       if (error) fail(error, response);
@@ -189,13 +189,13 @@ export function useUpdateAssistant(assistantId: string) {
 }
 
 /** Disables (true) or enables (false) an assistant. */
-export function useSetAssistantDisabled(assistantId: string) {
+export function useSetAssistantDisabled(agentId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (disabled: boolean) => {
       const path = disabled ? '/agents/{agentId}/disable' : '/agents/{agentId}/enable';
       const { data, error, response } = await api.POST(path, {
-        params: { path: { agentId: assistantId } },
+        params: { path: { agentId: agentId } },
       });
       if (error) fail(error, response);
       return hosted(data);

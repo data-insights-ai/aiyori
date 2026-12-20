@@ -116,7 +116,7 @@ export function answerMentions(m: Message): NotAsked[] {
     if (reason === undefined) asked.push(a.id);
     else
       notAsked.push({
-        assistantId: a.id,
+        agentId: a.id,
         reason,
         addable: reason === 'notMember' && addableIn(m.channelId),
       });
@@ -136,18 +136,16 @@ function directAssistant(channelId: string): string | undefined {
 
 /** askAssistant: the reply of an assistant the message names, or of its
  * direct conversation, that is now an enabled member, or undefined (409). */
-export function askAgain(m: Message, assistantId: string): Message | undefined {
-  const a = assistantAccounts().find((x) => x.id === assistantId);
-  const named =
-    m.markdown.includes(`<@${assistantId}>`) || directAssistant(m.channelId) === assistantId;
+export function askAgain(m: Message, agentId: string): Message | undefined {
+  const a = assistantAccounts().find((x) => x.id === agentId);
+  const named = m.markdown.includes(`<@${agentId}>`) || directAssistant(m.channelId) === agentId;
   if (!a || !named) return undefined;
-  if (askedOnce.has(`${m.id}:${assistantId}`)) return undefined;
-  return whyNotAsked(m.channelId, a, 0) === undefined ? openAnswer(m, assistantId) : undefined;
+  if (askedOnce.has(`${m.id}:${agentId}`)) return undefined;
+  return whyNotAsked(m.channelId, a, 0) === undefined ? openAnswer(m, agentId) : undefined;
 }
 
 function whyNotAsked(channelId: string, a: { id: string; disabled: boolean }, asked: number) {
-  if (state.channels.find((c) => c.id === channelId)?.assistantMode === 'off')
-    return 'off' as const;
+  if (state.channels.find((c) => c.id === channelId)?.agentMode === 'off') return 'off' as const;
   if (a.disabled) return 'disabled' as const;
   const direct = state.channels.find((c) => c.id === channelId)?.kind === 'direct';
   if (!direct && !state.members.get(channelId)?.has(a.id)) return 'notMember' as const;
@@ -166,21 +164,21 @@ const askedOnce = new Set<string>();
 
 /** Opens the assistant's queued reply to m and streams it, for a mention,
  * a direct conversation and askAssistant. */
-function openAnswer(m: Message, assistantId: string): Message {
-  askedOnce.add(`${m.id}:${assistantId}`);
+function openAnswer(m: Message, agentId: string): Message {
+  askedOnce.add(`${m.id}:${agentId}`);
   // A direct conversation is answered where the person wrote, a mention in
   // the message's thread.
   const direct = directAssistant(m.channelId);
-  const root = direct === assistantId ? m.threadRootId : (m.threadRootId ?? m.id);
+  const root = direct === agentId ? m.threadRootId : (m.threadRootId ?? m.id);
   const reply = addMessage(
     m.channelId,
-    assistantId,
+    agentId,
     '',
     root === undefined ? {} : { threadRootId: root },
   );
   reply.answer = { state: 'queued', forId: m.authorId, steps: [] };
   // As the server: one that is no member says what its call read there.
-  const asMember = state.members.get(m.channelId)?.has(assistantId) || direct === assistantId;
+  const asMember = state.members.get(m.channelId)?.has(agentId) || direct === agentId;
   if (!asMember) reply.readGrant = { grant: 'conversation', documents: false };
   emit('message.posted', reply);
   stream(reply, phases(m.markdown), m);
@@ -312,7 +310,7 @@ export const answerStopHandlers = [
     if (typeof m === 'number') return response('default').json(problem(m), { status: m });
     return response(200).json({
       answerId: m.id,
-      assistantId: m.authorId,
+      agentId: m.authorId,
       channelId: m.channelId,
       ...(m.threadRootId ? { threadRootId: m.threadRootId } : {}),
       markdown: m.markdown,
@@ -381,7 +379,7 @@ export function setAssistantMode(
   const observer = assistantAccounts().find((a) => a.id === set.observerId);
   if (set.observerId !== undefined && (!observer || observer.disabled)) return 422;
   if (set.observerId !== undefined && !state.members.get(c.id)?.has(set.observerId)) return 409;
-  c.assistantMode = set.mode;
+  c.agentMode = set.mode;
   delete c.observePausedUntil;
   delete c.observePauseReason;
   if (set.observerId === undefined) delete c.observerId;
@@ -393,7 +391,7 @@ export function setAssistantMode(
 export function dropObserver(channelId: string, userId: string) {
   const c = state.channels.find((x) => x.id === channelId);
   if (c?.observerId !== userId) return;
-  c.assistantMode = 'mention';
+  c.agentMode = 'mention';
   delete c.observerId;
   delete c.observePausedUntil;
   delete c.observePauseReason;

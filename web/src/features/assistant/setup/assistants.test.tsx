@@ -214,7 +214,7 @@ test('a rule of a scope I do not manage shows what it does, not its name, and Ai
       response(200).json({
         runtime: 'hosted',
         hosted: {
-          assistantId: params.agentId,
+          agentId: params.agentId,
           aiyoriRules: [{ id: 'material', text: 'The API’s own wording' }],
           organizationInstructions: { present: true },
           instructions: '',

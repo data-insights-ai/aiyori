@@ -22,8 +22,8 @@ func (h *Handlers) ListAssistantTasks(ctx context.Context, r api.ListAssistantTa
 		return nil, err
 	}
 	var assistantID uuid.UUID
-	if r.Params.AssistantId != nil {
-		assistantID = uuid.UUID(*r.Params.AssistantId)
+	if r.Params.AgentId != nil {
+		assistantID = uuid.UUID(*r.Params.AgentId)
 	}
 	p, err := h.tasks.AssistantTasks(ctx, assistantID, after, maybe.Value(r.Params.Limit))
 	if err != nil {
@@ -55,7 +55,7 @@ func (h *Handlers) CreateAssistantTask(ctx context.Context, r api.CreateAssistan
 	if b.ChannelId != nil {
 		in.ChannelID = uuid.UUID(*b.ChannelId)
 	}
-	t, err := h.tasks.SetRecurring(ctx, uuid.UUID(b.AssistantId), in)
+	t, err := h.tasks.SetRecurring(ctx, uuid.UUID(b.AgentId), in)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (h *Handlers) CreateAssistantTask(ctx context.Context, r api.CreateAssistan
 
 func toAssistantTask(t tasks.AssistantTask) api.AssistantTask {
 	out := api.AssistantTask{
-		Id: types.UUID(t.ID), Kind: api.AssistantTaskKind(t.Kind), AssistantId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
+		Id: types.UUID(t.ID), Kind: api.AssistantTaskKind(t.Kind), AgentId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
 		ChannelId: taskID(t.ChannelID), ThreadRootId: taskID(t.ThreadRootID), Instruction: optional(t.Instruction),
 		RunAt: taskTime(t.RunAt), TimeZone: optional(t.TimeZone), Tool: optional(t.Tool), Status: optional(t.Status),
 		Canceled: t.Canceled, Withheld: t.Withheld, CreatedAt: t.CreatedAt,

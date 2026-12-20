@@ -132,7 +132,7 @@ func toHook(k hooks.Hook) api.AssistantHook {
 
 func toConfirmation(c runs.Confirmation) api.AssistantConfirmation {
 	out := api.AssistantConfirmation{
-		Id: types.UUID(c.ID), AssistantId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID), ReplyId: types.UUID(c.Job.ReplyID),
+		Id: types.UUID(c.ID), AgentId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID), ReplyId: types.UUID(c.Job.ReplyID),
 		Tool: c.Call.Name, Input: c.Call.Input, CallHash: c.Call.Hash(), Target: c.Target, State: api.AssistantConfirmationState(c.State),
 		CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, ReadsChannel: c.ReadsChannel, ReadGranted: c.ReadGranted,
 	}

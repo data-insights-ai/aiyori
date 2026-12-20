@@ -44,7 +44,7 @@ export function holdForReview(reply: Message) {
       notificationId: n.id,
       preview: {
         answerId: reply.id,
-        assistantId: reply.authorId,
+        agentId: reply.authorId,
         channelId: reply.channelId,
         text: mockPreviewText,
         textHash,

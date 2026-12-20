@@ -22,7 +22,7 @@ func (h *Handlers) TranslateMessage(ctx context.Context, req api.TranslateMessag
 		return nil, err
 	}
 	var out api.TranslationResult
-	out.AssistantId, out.AnswerId, out.Problem = started(t.AssistantID, t.AnswerID, t.Problem)
+	out.AgentId, out.AnswerId, out.Problem = started(t.AssistantID, t.AnswerID, t.Problem)
 	return api.TranslateMessage200JSONResponse(out), nil
 }
 

@@ -75,8 +75,8 @@ type Event struct {
 // idKeys name the id of each event in its payload.
 var idKeys = map[EventType]string{
 	SkillUpdated: "skillId", AIKeyUpdated: "keyId", SkillProposalUpdated: "proposalId",
-	AnswerRated: "answerId", ResultsUpdated: "assistantId", EvaluationSetUpdated: "setId", EvaluationUpdated: "evaluationId", EventRuleUpdated: "ruleId",
-	AssistantsChanged: "assistantId", HookChanged: "hookId", UsageChanged: "runId",
+	AnswerRated: "answerId", ResultsUpdated: "agentId", EvaluationSetUpdated: "setId", EvaluationUpdated: "evaluationId", EventRuleUpdated: "ruleId",
+	AssistantsChanged: "agentId", HookChanged: "hookId", UsageChanged: "runId",
 }
 
 // Payload is the change as the browser receives it:

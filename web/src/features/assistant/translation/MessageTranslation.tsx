@@ -48,7 +48,7 @@ function useStreamed(shown: ShownTranslation) {
   const { t } = useTranslation();
   const names = useNames();
   const answer = useCommandAnswer(shown.answerId).data;
-  const name = shown.assistantId === undefined ? '' : names(shown.assistantId);
+  const name = shown.agentId === undefined ? '' : names(shown.agentId);
   const problem = shown.problem ?? answer?.problem;
   const own = problem === 'noAssistant' || problem === 'empty' || problem === 'leftOut';
   return {

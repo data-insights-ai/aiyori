@@ -50,7 +50,7 @@ test('a member creates their own agent that runs outside, a chat-only key for it
 });
 
 test('when only admins may, a member is offered no agent that runs outside and told why', async () => {
-  resetWorkspaceMock({ serviceAccountCreation: 'admins' });
+  resetWorkspaceMock({ externalAgentCreation: 'admins' });
   renderPage(AgentsSettingsPage);
   mockMeAs('member');
   const chooser = await openNew('New agent');

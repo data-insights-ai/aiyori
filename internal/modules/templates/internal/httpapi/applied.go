@@ -114,8 +114,8 @@ func request(b api.AssistantTemplateApplication) applying.Request {
 		r.Values = map[string]any{}
 	}
 	c := b.Assistant
-	if c.AssistantId != nil {
-		r.Assistant.ID = uuid.UUID(*c.AssistantId)
+	if c.AgentId != nil {
+		r.Assistant.ID = uuid.UUID(*c.AgentId)
 	}
 	if c.Owner != nil {
 		r.Assistant.Owner = assistant.Owner(*c.Owner)
@@ -138,7 +138,7 @@ func toPreviewPart(p applying.PartPreview) (api.AssistantTemplatePreviewPart, er
 	out := api.AssistantTemplatePreviewPart{Part: p.Index, Kind: api.AssistantTemplatePartKind(p.Kind)}
 	if a := p.Assistant; a != nil {
 		out.Assistant = &api.AssistantTemplatePreviewAssistant{
-			AssistantId: optionalID(a.ID), DisplayName: a.DisplayName, Instructions: a.Instructions, KeepsInstructions: a.Keeps,
+			AgentId: optionalID(a.ID), DisplayName: a.DisplayName, Instructions: a.Instructions, KeepsInstructions: a.Keeps,
 			Provider: a.Provider, Model: a.Model, Keyed: a.Keyed,
 		}
 	}

@@ -25,7 +25,7 @@ func (h *Handlers) HostedCapabilities(ctx context.Context, id, channel uuid.UUID
 
 func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 	out := api.AssistantCapabilities{
-		AssistantId: types.UUID(v.AssistantID), Instructions: v.Instructions,
+		AgentId: types.UUID(v.AssistantID), Instructions: v.Instructions,
 		AiyoriRules: make([]api.AiyoriRule, len(v.Rules)), Switches: make([]api.CapabilitySwitch, len(v.Switches)),
 		Skills: make([]api.CapabilitySkill, len(v.Skills)), Connectors: make([]api.CapabilityConnector, len(v.Connectors)),
 		Rules: make([]api.CapabilityRule, len(v.Hooks)), Withheld: make([]api.AssistantCapabilitiesWithheld, len(v.Withheld)),

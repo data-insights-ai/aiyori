@@ -12,7 +12,7 @@ import { KeptAnswer, ReviewAnswer } from './ReviewAnswer';
 
 const held: AnswerPreview = {
   answerId: '01900000-0000-7000-8000-000000000004',
-  assistantId: '01900000-0000-7000-8000-000000000002',
+  agentId: '01900000-0000-7000-8000-000000000002',
   channelId: '01900000-0000-7000-8000-000000000003',
   text: 'The offer is 40 seats. [Acme offer](https://docs.google.com/document/d/acme/edit)',
   textHash: 'b'.repeat(64),

@@ -318,7 +318,7 @@ func (a Asking) Unasked() bool {
 
 // ErrAnsweredOnce: the assistant answers the message already, or did; a
 // message asks each assistant once. It is a conflict (409).
-var ErrAnsweredOnce = fmt.Errorf("%w: assistantId: it has an answer to this message already", ErrConflict)
+var ErrAnsweredOnce = fmt.Errorf("%w: agentId: it has an answer to this message already", ErrConflict)
 
 // PauseReason says why a channel's observer paused.
 type PauseReason string
