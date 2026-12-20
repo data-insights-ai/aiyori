@@ -15,7 +15,7 @@ type Change = components['schemas']['ChannelEntryChange'];
 // The memory mock: a channel's record, which assistants propose and people
 // confirm, and the signed-in person's notes for their own assistants.
 
-const state = {
+export const state = {
   entries: [] as Entry[],
   notes: [] as Note[],
   next: 0,
@@ -28,7 +28,7 @@ function id(): string {
 
 const member = (channelId: string, userId = me()) =>
   chat.members.get(channelId)?.has(userId) === true;
-const recordable = (channelId: string) => {
+export const recordable = (channelId: string) => {
   const c = chat.channels.find((x) => x.id === channelId);
   return c !== undefined && !c.encrypted && member(channelId);
 };
@@ -37,6 +37,11 @@ const changed = (e: Entry) => {
     type: 'channel-entries.changed',
     channelId: e.channelId,
     entryId: e.id,
+  });
+  mockRealtime.emit(`channel:${e.channelId}`, {
+    type: 'proposals.changed',
+    channelId: e.channelId,
+    proposalId: e.id,
   });
 };
 const notesChanged = (n: Note) => {
@@ -91,7 +96,7 @@ function apply(e: Entry, change: Change): Entry | undefined {
   return assignable(next) ? next : undefined;
 }
 
-function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 409 | 422 {
+export function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 409 | 422 {
   const at = state.entries.findIndex((x) => x.id === entryId);
   const e = state.entries[at];
   if (!e || !recordable(e.channelId)) return 404;
@@ -111,6 +116,16 @@ function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 
   tellOwner(e, next);
   changed(next);
   return next;
+}
+
+/** Removes an entry, a proposal rejected; false for none the caller reads. */
+export function remove(entryId: string): boolean {
+  const e = state.entries.find((x) => x.id === entryId);
+  if (!e || !recordable(e.channelId)) return false;
+  state.entries = state.entries.filter((x) => x.id !== e.id);
+  tellOwner(e, undefined);
+  changed(e);
+  return true;
 }
 
 export const memoryHandlers = [
@@ -163,25 +178,16 @@ export const memoryHandlers = [
     items.forEach(changed);
     return response(201).json({ items });
   }),
-  http.post('/channel-entries/{entryId}/confirmation', async ({ params, request, response }) => {
-    const out = change(params.entryId, await request.json(), true);
-    if (typeof out === 'number') return response('default').json(problem(out), { status: out });
-    return response(200).json(out);
-  }),
   http.patch('/channel-entries/{entryId}', async ({ params, request, response }) => {
     const out = change(params.entryId, await request.json(), false);
     if (typeof out === 'number') return response('default').json(problem(out), { status: out });
     return response(200).json(out);
   }),
-  http.delete('/channel-entries/{entryId}', ({ params, response }) => {
-    const e = state.entries.find((x) => x.id === params.entryId);
-    if (!e || !recordable(e.channelId))
-      return response('default').json(problem(404), { status: 404 });
-    state.entries = state.entries.filter((x) => x.id !== e.id);
-    tellOwner(e, undefined);
-    changed(e);
-    return response(204).empty();
-  }),
+  http.delete('/channel-entries/{entryId}', ({ params, response }) =>
+    remove(params.entryId)
+      ? response(204).empty()
+      : response('default').json(problem(404), { status: 404 }),
+  ),
   http.get('/agents/{agentId}/notes', ({ params, response }) =>
     response(200).json({ items: state.notes.filter((n) => n.agentId === params.agentId) }),
   ),

@@ -34,12 +34,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages"
 	"github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/scheduledmessagestest"
+	"github.com/data-insights-ai/aiyori/internal/notify/notifytest"
 )
 
 // all is a full server from this module's handlers; the rest is a nil
 // interface one level deeper.
 type all struct {
 	*httpapi.Handlers
+	*notifytest.ProposalsAPI
 	others
 }
 
@@ -51,7 +53,7 @@ func chatStatus(err error) int {
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, chat.ErrForbidden):
+	case errors.Is(err, chat.ErrForbidden), errors.Is(err, identity.ErrForbidden):
 		return http.StatusForbidden
 	case errors.Is(err, chat.ErrInvalidInput):
 		return http.StatusUnprocessableEntity
@@ -96,11 +98,15 @@ func newClient(t *testing.T, now time.Time, people ...uuid.UUID) *client {
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) {
 		status, ok := httpapi.Status(err)
 		if !ok {
+			status, ok = notifytest.ProposalStatus(err)
+		}
+		if !ok {
 			status = chatStatus(err)
 		}
 		apitest.Error(w, err, status)
 	}
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, d, r, message)}, nil,
+	h := httpapi.NewHandlers(service, d, r, message)
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: h, ProposalsAPI: notifytest.ProposalHandlers(h.Proposals())}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t, service: service, chats: chats, parts: chattest.WithParts(chats, chatStore), accounts: enabled}

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
 import { useMe } from '../../identity';
+import { WaitingForYou } from '../waiting';
 import { ActivityList, MarkAllDone, useActivityItems } from './ActivityList';
 import type { Kind } from './inboxItems';
 
@@ -28,7 +29,8 @@ const filters = {
 type Filter = keyof typeof filters;
 
 /**
- * The inbox: what needs the person, one compact list, the newest first
+ * The inbox: what waits for the person's yes (WaitingForYou), then what
+ * needs them, one compact list, the newest first
  * (ActivityList, which the bell's panel shows too). "Mark all done" does
  * the list shown; filters narrow it by kind.
  */
@@ -55,6 +57,7 @@ export function InboxPage() {
           </PageHeaderAside>
         )}
       </PageHeader>
+      <WaitingForYou />
       {all.length === 0 ? (
         <ActivityList activity={activity} items={all} />
       ) : (

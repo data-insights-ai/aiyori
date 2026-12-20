@@ -225,7 +225,7 @@ exact keys of each event and fails for an event from
 | the channel labels, a channel's labels | `labels.changed`, `channel_labels.changed` |
 | presence, status, do not disturb | `presence.states` |
 | the sidebar's sections | `sidebar.changed` |
-| the bell, the inbox, notification settings | `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
+| the bell, the inbox, notification settings, Waiting for you | `proposals.changed`, `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
 | names, avatars, the directory, people, assistants | `profile.updated`, `account.created` |
 | who one is; preferences; devices and passkeys | `role.changed`, `preferences.changed`, `passkey.removed`, `session.ended` |
 | the workspace's name, logo and settings | `workspace.updated` |
@@ -239,7 +239,7 @@ exact keys of each event and fails for an event from
 | what a conversation allows agents that are no member (its Agents tab and banner), the workspace's switch | `agent_access.changed`, `agent_settings.changed` |
 | an agent's runtime in its badge, the mention list and the lists of accounts | `agent_runtime.changed` |
 | groups | `group.updated`, `group.member_added`, `group.member_removed` |
-| reminders, scheduled messages, message proposals, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `message-proposals.changed`, `drafts.changed` |
+| reminders, scheduled messages, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `drafts.changed` |
 | encryption groups, keys, devices and welcomes | `encryption.committed`, `encryption.devices_changed`, `encryption.keys_changed`, `encryption.welcomed`, `member.added`, `member.removed` |
 | custom emoji, GIFs, dictation, malware scanning and, for an admin, how many stored files it still has to check, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
 | webhooks, service accounts' webhooks, deliveries, meeting tools, feeds and imports | `webhooks.changed`, `account_webhook.changed`, `delivery.updated`, `meeting_apps.changed`, `meeting_feeds.changed`, `meeting_import.updated` |
@@ -248,7 +248,7 @@ exact keys of each event and fails for an event from
 | a workflow's runs | `workflow_run.changed` |
 | the admins' overview of workflows (to every admin, without ids) | `workflow_overview.changed` |
 | the applied assistant templates (to their owner, or the admins for the organization's, and to who applied them) | `applied-agent-template.changed` |
-| confirmations, command answers, skills, proposals, AI providers, event rules, ratings, results, evaluations | `agent.confirmation.updated`, `command.answer.updated`, `skill.updated`, `skill_proposal.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `agent_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
+| command answers, skills, AI providers, event rules, ratings, results, evaluations | `command.answer.updated`, `skill.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `agent_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
 | the connectors' catalog, connectors and connections | `connector_server.updated`, `connector.updated`, `connector_connection.updated` |
 | assistants, instructions, AI rules, always-allow caps, billing, usage | `agents.changed`, `agent_instructions.changed`, `hook.changed`, `agent_trust_policy.changed`, `billing.changed`, `ai_usage.changed` |
 | retention, legal holds, sharing, imports | `retention.updated`, `channel.retention_updated`, `hold.updated`, `share.changed`, `import.updated` |

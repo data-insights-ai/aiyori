@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 
 import type { components } from '../../../api/schema.gen';
 import { createQueryClient } from '../../../app/queryClient';
-import { assistantKeys } from '../../assistant';
+import { waitingKeys } from '../../notify';
 import { AnswerBody } from './AnswerBody';
 
 // What a waiting answer shows comes from chat and the assistant feature's
@@ -32,7 +32,16 @@ const pendingCall: components['schemas']['AgentConfirmation'] = {
 
 function renderWaiting(answer: Answer) {
   const client = createQueryClient();
-  client.setQueryData(assistantKeys.confirmations, [pendingCall]);
+  client.setQueryData(waitingKeys.list('toolCall'), [
+    {
+      id: pendingCall.id,
+      kind: 'toolCall',
+      proposedBy: pendingCall.agentId,
+      createdAt: pendingCall.createdAt,
+      decidable: true,
+      details: pendingCall,
+    },
+  ]);
   render(
     <AnswerBody
       id="r1"

@@ -16,7 +16,7 @@ import { hookHandlers, resetHookMock } from './hooks';
 import { resetTrustMock, trustHandlers } from './trust';
 import { instructionsHandlers, resetInstructionsMock } from './instructions';
 import { skillHandlers } from './skills';
-import { resetSkillProposalMock, skillProposalHandlers } from './skillProposals';
+import { resetSkillProposalMock } from './skillProposals';
 import { summaryHandlers } from './summaries';
 import { translationHandlers } from './translations';
 
@@ -34,7 +34,6 @@ export const handlers = [
   ...answerStopHandlers,
   ...answerPreviewHandlers,
   ...skillHandlers,
-  ...skillProposalHandlers,
   ...summaryHandlers,
   ...assistantTaskHandlers,
 ];

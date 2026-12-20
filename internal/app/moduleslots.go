@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // commandSources are the slash commands of the modules that are on, which
@@ -218,4 +219,16 @@ func (s systems) SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uu
 		}
 	}
 	return nil, nil
+}
+
+// proposalSources are the proposals of the modules that are on, which
+// notify lists in Waiting for you (listProposals).
+func proposalSources(built []module.Built, on func(string) bool) []waiting.Source {
+	var out []waiting.Source
+	for _, b := range built {
+		if b.Proposals != nil && on(b.Name) {
+			out = append(out, b.Proposals)
+		}
+	}
+	return out
 }

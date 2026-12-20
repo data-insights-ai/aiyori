@@ -27,6 +27,7 @@ import type {
   ChannelNoticePart,
   MentionAgents,
   ExternalAgentPart,
+  ProposalPart,
   AgentKind,
   AgentsTabPart,
   MessageMenuPart,
@@ -109,6 +110,9 @@ export interface FeatureManifest {
   channelHeader?: readonly ChannelHeaderPart[];
   /** Notices above a conversation's messages, after chat's own. */
   channelNotices?: readonly ChannelNoticePart[];
+  /** How it shows and decides the kinds of proposal its module keeps in
+   * Waiting for you (Activity). */
+  proposals?: readonly ProposalPart[];
   /** Which agents that are no member the mention list offers; the first
    * installed serves. */
   mentionAgents?: readonly MentionAgents[];

@@ -190,3 +190,35 @@ func TestAnAgentOperationTakesEitherRuntimesScope(t *testing.T) {
 		t.Errorf("createAgent with agent:write alone: %v", err)
 	}
 }
+
+// A key that held the scope of an operation /proposals replaced (such as
+// assistant:read and assistant:write for an agent's calls over A2A or
+// AG-UI) still calls its replacement, as one with the proposals' scopes
+// does; a key with neither does not (x-any-scopes).
+func TestAModulesScopeCallsTheProposalsAsTheProposalsScopesDo(t *testing.T) {
+	scopes, err := httpapi.LoadScopes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) { return nil, nil }
+	for _, c := range []struct {
+		operation string
+		scopes    []string
+		ok        bool
+	}{
+		{"ListProposals", []string{identity.ScopeProposalsRead}, true},
+		{"ListProposals", []string{identity.ScopeAssistantRead}, true},
+		{"GetProposal", []string{identity.ScopeSkillRead}, true},
+		{"ListProposals", []string{identity.ScopeChatRead}, false},
+		{"AcceptProposal", []string{identity.ScopeAssistantWrite, identity.ScopeAssistantConfirmationWrite}, true},
+		{"AcceptProposal", []string{identity.ScopeProposalsWrite}, true},
+		{"RejectProposal", []string{identity.ScopeMemoryWrite}, true},
+		{"RejectProposal", []string{identity.ScopeChatWrite}, false},
+	} {
+		p := identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: c.scopes}
+		_, err := scopes.Middleware()(pass, c.operation)(identity.WithPrincipal(t.Context(), p), nil, nil, nil)
+		if (err == nil) != c.ok {
+			t.Errorf("%s with %v: %v, want allowed %v", c.operation, c.scopes, err, c.ok)
+		}
+	}
+}

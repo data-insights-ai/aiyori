@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // ToolSpec is a tool as the model is offered it: its name, what it does
@@ -240,10 +241,10 @@ type Applied struct {
 	Decision string
 }
 
-// ConfirmationUpdated is the realtime event that one of a person's confirmations
-// changed, on their user:<id>: the browser refetches them
-// (listAgentConfirmations).
-const ConfirmationUpdated = "agent.confirmation.updated"
+// ConfirmationUpdated is the event that one of a person's confirmations
+// changed, on their user:<id>: notify's one event of what waits for a
+// person, on which the browser refetches listProposals.
+const ConfirmationUpdated = waiting.EventChanged
 
 // ConfirmationState is where a confirmation is.
 type ConfirmationState string

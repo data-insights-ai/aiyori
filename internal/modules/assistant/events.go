@@ -5,6 +5,8 @@ package assistant
 import (
 	"encoding/json/v2"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // EventType names what changed, in the past tense.
@@ -47,8 +49,9 @@ const (
 	InstructionsChanged EventType = "agent_instructions.changed"
 	// SkillProposalUpdated: an assistant proposed a skill or a change to
 	// one, or a person accepted or rejected the proposal; it goes to the
-	// people told of it, who list the proposals.
-	SkillProposalUpdated EventType = "skill_proposal.updated"
+	// people told of it, as notify's one event of what waits for a person
+	// (listProposals).
+	SkillProposalUpdated EventType = waiting.EventChanged
 	// TrustPolicyChanged: the organization's caps on always-allow rules
 	// changed; it goes to everyone signed in, whose cards and rules follow
 	// them.

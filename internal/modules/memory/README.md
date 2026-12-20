@@ -17,6 +17,12 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 | `memorytest/` | in-memory fakes of `Store` and `Accounts`, the parts on a service as the wire builds them (`PartsOf`) and `Harness`, the module on the real chat and reminders services on their fakes |
 | `wire/` | the module's composition root: the facade, the record and the notes in the api and the work role, the facade offered to the assistant module (`Offers`), and its hearing of `message.deleted` and `poll.closed`; `wire/wiretest` builds it on `memorytest` |
 
+- A proposal that waits (`state` proposed, not in effect) is kind
+  `recordEntry` of notify's `/proposals` (`record/waiting.go`): listed
+  for every person who may post in its channel, accepted with
+  `ChannelEntryConfirmation`'s edits or rejected there. An entry
+  automation put in effect is not listed but decided the same way.
+  `proposals.changed` goes to the channel with each change.
 - Only a person who may post in the channel confirms, edits or removes
   an entry. An entry by automation (an assistant's run, a workflow's)
   is in effect at once in a channel that acts (chat's

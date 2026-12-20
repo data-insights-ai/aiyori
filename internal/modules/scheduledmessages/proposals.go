@@ -54,9 +54,6 @@ type NewProposal struct {
 	Markdown string
 }
 
-// ProposalPage is a page of proposals and the cursor of the next.
-type ProposalPage = module.KeyPage[Proposal]
-
 // Propose keeps a message the caller, a person's own service account,
 // proposes for its owner to send, edit or discard, in a place it may post
 // to now.
@@ -111,10 +108,71 @@ func (s *Service) MessageProposal(ctx context.Context, id uuid.UUID) (Proposal, 
 	return m, err
 }
 
-// Proposals lists the proposals that wait for the caller's decision,
-// oldest first, after the cursor (empty for the first page).
-func (s *Service) Proposals(ctx context.Context, cursor string, limit int) (ProposalPage, error) {
-	return listPage(ctx, "proposals", cursor, limit, s.store.ProposalsOf, func(m Proposal) module.Key { return module.Key{At: m.CreatedAt, ID: m.ID} })
+// Waiting lists up to limit proposals that wait for the caller's
+// decision, oldest first, behind after when it is not nil, in channelID
+// when it is not zero (notify's listProposals). A key without
+// schedule:read lists none.
+func (s *Service) Waiting(ctx context.Context, channelID uuid.UUID, after *module.Key, limit int) ([]Proposal, error) {
+	p, err := Caller(ctx)
+	if err != nil || !p.Allows(identity.ScopeScheduleRead) {
+		return nil, err
+	}
+	l := module.Listing{UserID: p.UserID, Channels: p.Channels, After: after, Limit: limit}
+	if channelID != (uuid.UUID{}) {
+		if !p.Reaches(channelID) {
+			return nil, nil
+		}
+		l.Channels = []uuid.UUID{channelID}
+	}
+	return s.store.ProposalsOf(ctx, l)
+}
+
+// Decides returns a proposal the caller, its account's owner, decides;
+// ErrNotFound for any other, and for a key without schedule:read.
+func (s *Service) Decides(ctx context.Context, id uuid.UUID) (Proposal, error) {
+	p, err := Caller(ctx)
+	if err != nil {
+		return Proposal{}, err
+	}
+	if !p.Allows(identity.ScopeScheduleRead) {
+		return Proposal{}, ErrNotFound
+	}
+	m, err := s.MessageProposal(ctx, id)
+	if err == nil && m.OwnerID != p.UserID {
+		err = ErrNotFound
+	}
+	return m, err
+}
+
+// Accept sends a proposal the caller decides, with their edit if any
+// (SendProposal); a key needs schedule:write as well.
+func (s *Service) Accept(ctx context.Context, id uuid.UUID, edit *string) (chat.MessageView, error) {
+	if err := deciding(ctx); err != nil {
+		return chat.MessageView{}, err
+	}
+	return s.SendProposal(ctx, id, edit)
+}
+
+// Reject discards a proposal the caller decides; a key needs
+// schedule:write as well.
+func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
+	if err := deciding(ctx); err != nil {
+		return err
+	}
+	if _, err := s.Decides(ctx, id); err != nil {
+		return err
+	}
+	return s.DiscardProposal(ctx, id)
+}
+
+// deciding refuses a key without schedule:write, the scope the owner's
+// decisions on their accounts' messages always needed.
+func deciding(ctx context.Context) error {
+	p, err := Caller(ctx)
+	if err == nil {
+		_, err = p.Doing(identity.ScopeScheduleWrite)
+	}
+	return err
 }
 
 // DiscardProposal drops a proposal: its owner rejects it, or the account

@@ -3,6 +3,9 @@
 package module
 
 import (
+	"context"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	identityparts "github.com/data-insights-ai/aiyori/internal/identity/parts"
@@ -54,4 +57,13 @@ func (c Core) Runtimes() identity.RuntimeTeller {
 		return nil
 	}
 	return c.Identity
+}
+
+// SignIns is the session cookie and user agent of identity's HTTP
+// adapter, which a module's adapter may not import.
+type SignIns interface {
+	// UserAgent is the request's user agent, which a new session records.
+	UserAgent(ctx context.Context) string
+	// SignedIn answers a sign-in with the account and its session cookie.
+	SignedIn(s identity.SignedIn) api.SignedInJSONResponse
 }

@@ -222,7 +222,7 @@ itself (`moduletools.cleared`): it prepares the call as the work role
 does (`tools.ModuleCall`) and runs the same evaluator (`hooks.Chain`)
 on the rules and the policy it reads from its database. A denial
 refuses the write. One that asks runs only on a yes that
-`decideAgentConfirmation` wrote (`confirmations.confirmed_by`,
+`acceptProposal` of the call wrote (`confirmations.confirmed_by`,
 which the work role cannot write), for this run and exactly this tool
 and input (`callHash`), and only once (`spent_at`); one a trust rule
 lifts runs when the api finds that rule holds and the call stays within
@@ -269,7 +269,7 @@ compared in one form (`module.Disguised`,
 `module.ToolDestination.Format`, `module.IDFormat`).
 
 A call to confirm stores the rounds so far and the answer waits.
-`decideAgentConfirmation` decides only while the stored call still
+`acceptProposal` decides a call only while the stored call still
 has the `callHash` the person was shown, else 409, and enqueues the job
 once. An answer gets no link preview, as a link could carry out what the
 assistant read.
@@ -403,8 +403,9 @@ open a script run.
 `propose_skill` stores a pending proposal, never used, from a run a
 person asked for with a key that has `skill:write`. It asks first when
 someone it tells does not read the conversation, or after any tool
-result. Whoever may write the skill accepts (through `replaceSkillFiles`
-or `createSkill`, as them) or rejects it; either deletes the proposal.
+result. Whoever may write the skill accepts it (`acceptProposal`, which
+writes it as `replaceSkillFiles` or `createSkill` would, as them) or
+rejects it (`rejectProposal`); either deletes the proposal.
 Proposals are personal data of both people (export `skillProposals`).
 
 ## Sandbox

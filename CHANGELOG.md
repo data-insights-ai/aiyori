@@ -34,13 +34,13 @@ first release they are the whole section.
   | A2A `/a2a/assistants/{assistantId}` and its `agent-card.json`, AG-UI `/ag-ui/assistants/{assistantId}` | `/a2a/agents/{agentId}`, `/a2a/agents/{agentId}/agent-card.json`, `/ag-ui/agents/{agentId}`; the card's `url` follows |
   | the export's `serviceAccounts` | `agents` |
   | `approveOAuthRequest`'s `newServiceAccount` and `serviceAccountId`; `serviceAccountId` of an OAuth grant and of an owner access request | `newAgent`, `agentId` |
-  | `assistantId` in every request, answer, query and export (asking, answers, tasks, event rules, hooks, confirmations, ratings, evaluations, versions, notes, commands, translations, draft revisions, skill proposals, meeting feeds, templates) | `agentId` |
+  | `assistantId` in every request, answer, query and export (asking, answers, tasks, event rules, hooks, tool calls, ratings, evaluations, versions, notes, commands, translations, draft revisions, skill proposals, meeting feeds, templates) | `agentId` |
   | `updateChannel`'s `assistant`; a channel's `assistantMode` | `agent`; `agentMode` |
   | the workspace setting `serviceAccountCreation` | `externalAgentCreation` |
   | the notification setting `assistantReactions` | `agentReactions` |
   | the retention policy's `assistantRunDays` | `agentRunDays` |
   | the export's `serviceAccountWebhooks`, `assistantRuns`, `assistantVersions`, `assistantNotes` | `agentWebhooks`, `agentRuns`, `agentVersions`, `agentNotes` |
-  | `/assistant-models`, `/assistant-instructions`, `/assistant-trust-policy`, `/assistant-hooks`, `/assistant-confirmations`, `/assistant-event-rules`, `/assistant-answers`, `/assistant-tasks`, `/assistant-templates`, `/assistant-template-validations`, `/assistant-template-previews`, `/applied-assistant-templates` | the same paths starting `/agent-` and `/applied-agent-templates`; `{assistantTaskId}` is `{agentTaskId}` |
+  | `/assistant-models`, `/assistant-instructions`, `/assistant-trust-policy`, `/assistant-hooks`, `/assistant-event-rules`, `/assistant-answers`, `/assistant-tasks`, `/assistant-templates`, `/assistant-template-validations`, `/assistant-template-previews`, `/applied-assistant-templates` | the same paths starting `/agent-` and `/applied-agent-templates`; `{assistantTaskId}` is `{agentTaskId}` |
   | every operation and MCP tool named `…Assistant…` (`askAssistant`, `listAssistantTasks`, `applyAssistantTemplate` and the others on those paths) | the same name with `Agent` (`askAgent`, `listAgentTasks`, `applyAgentTemplate`) |
   | a template part of kind `assistant`; a template application's and a preview part's `assistant`; `removeAppliedAssistantTemplate`'s `keepAssistant`; the template problems `assistantPart` and `templateAssistant` | kind `agent`; `agent`; `keepAgent`; `agentPart` and `templateAgent` |
   | a command's `source` `assistant` | `agent` |
@@ -75,8 +75,52 @@ first release they are the whole section.
   and reads `agent` where it used `assistant`, for example
   `listSkills?scope=agent&ownerId=…`.
 
+For clients of the REST API and of MCP's `call_api`: one collection,
+`/proposals` (`listProposals`, `getProposal`, `acceptProposal`,
+`rejectProposal`, scopes `proposals:read` and `proposals:write`), holds
+what waits for a person, each with its `kind` (`message`, `skill`,
+`toolCall`, `recordEntry`, `ask`), who proposed it, where and since
+when. A client ignores a kind it does not know. These operations are
+gone:
+
+- `listMessageProposals` and `sendMessageProposal`: use
+  `listProposals?kind=message` and `acceptProposal` with the edits
+  `{"markdown": …}`.
+- `listSkillProposals`, `getSkillProposal`, `acceptSkillProposal` and
+  `rejectSkillProposal`: use `listProposals?kind=skill`, `getProposal`
+  (its `details` hold the files compared), `acceptProposal` with the
+  edits `{"skillDigest": …, "files": […]}`, and `rejectProposal`.
+- `listAssistantConfirmations` and `decideAssistantConfirmation`: use
+  `listProposals?kind=toolCall`, `acceptProposal` with the edits
+  `{"callHash": …, "readChannel"?, "always"?, "answer"?}`, and
+  `rejectProposal` in place of `confirm: false`.
+- `confirmChannelEntry`: use `acceptProposal` with the edits of
+  `ChannelEntryConfirmation`; it also confirms an entry automation put
+  in effect.
+- The events `message-proposals.changed`, `skill_proposal.updated` and
+  `assistant.confirmation.updated` are one, `proposals.changed`, with
+  `proposalId`, on your own topic; for a record entry it goes to the
+  channel's topic, without an id.
+- Keys keep working with no step: a key with a module's scope (such as
+  `assistant:read` and `assistant:write`, as an agent uses over A2A or
+  AG-UI) reaches that module's kinds on `/proposals`, and
+  `proposals:read` and `proposals:write` cover every kind. Accepting
+  with your own edits (a message's text, a skill's files, an entry's
+  fields, an answer) and approving a call still need the module's write
+  scope, and approving a call `assistant-confirmation:write` as well.
+
+A refused edit answers 422 with `reason` and `where`, an `ask` (answered
+on its message) 409.
+
 ### Added
 
+- **Activity → Waiting for you** lists, oldest first and counted, what
+  waits for your yes: messages your agents propose, skills assistants
+  propose, tool calls and questions an answer waits for, entries
+  proposed for a conversation's record, and a workflow's question to
+  you, which links to its message. Each is decided in place; the other
+  places say how many wait and link there. The page of skill proposals
+  under **Settings → AI** is gone.
 - Admins read what the hourly limits used in the last hour:
   `getAgentInvocationUse` names the askers and conversations with the
   most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`

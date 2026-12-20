@@ -4150,6 +4150,33 @@ func (e ProfileAvatarSource) Valid() bool {
 	}
 }
 
+// Defines values for ProposalKind.
+const (
+	ProposalKindAsk         ProposalKind = "ask"
+	ProposalKindMessage     ProposalKind = "message"
+	ProposalKindRecordEntry ProposalKind = "recordEntry"
+	ProposalKindSkill       ProposalKind = "skill"
+	ProposalKindToolCall    ProposalKind = "toolCall"
+)
+
+// Valid indicates whether the value is a known member of the ProposalKind enum.
+func (e ProposalKind) Valid() bool {
+	switch e {
+	case ProposalKindAsk:
+		return true
+	case ProposalKindMessage:
+		return true
+	case ProposalKindRecordEntry:
+		return true
+	case ProposalKindSkill:
+		return true
+	case ProposalKindToolCall:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PushDelay.
 const (
 	PushDelayFiveMinutes PushDelay = "fiveMinutes"
@@ -5558,7 +5585,7 @@ type AgentChange struct {
 	Hosted *HostedAgentChange `json:"hosted,omitempty"`
 }
 
-// AgentConfirmation A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AgentConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
+// AgentConfirmation A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AgentConfirmationAcceptance.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
 type AgentConfirmation struct {
 	AgentId openapi_types.UUID `json:"agentId"`
 
@@ -5568,7 +5595,7 @@ type AgentConfirmation struct {
 	// Ask Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
 	Ask *AgentConfirmationAsk `json:"ask,omitempty"`
 
-	// CallHash Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it.
+	// CallHash Names this call (SHA-256 of its tool and input); acceptProposal's edits echo it.
 	CallHash     string                 `json:"callHash"`
 	ChannelId    openapi_types.UUID     `json:"channelId"`
 	CreatedAt    time.Time              `json:"createdAt"`
@@ -5586,6 +5613,26 @@ type AgentConfirmation struct {
 
 // AgentConfirmationState defines model for AgentConfirmation.State.
 type AgentConfirmationState string
+
+// AgentConfirmationAcceptance acceptProposal's edits of a toolCall: it runs the call, or answers a question (tool ask_person) with `answer`; rejectProposal refuses the call or declines the question.
+type AgentConfirmationAcceptance struct {
+	// Always Allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
+	Always *struct {
+		// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
+		Level      AgentTrustLevel `json:"level"`
+		Targets    *[]string       `json:"targets,omitempty"`
+		Unattended *bool           `json:"unattended,omitempty"`
+	} `json:"always,omitempty"`
+
+	// Answer On a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
+	Answer *string `json:"answer,omitempty"`
+
+	// CallHash The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
+	CallHash string `json:"callHash"`
+
+	// ReadChannel On a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation.
+	ReadChannel *bool `json:"readChannel,omitempty"`
+}
 
 // AgentConfirmationAsk Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
 type AgentConfirmationAsk struct {
@@ -5605,37 +5652,6 @@ type AgentConfirmationAsk struct {
 
 // AgentConfirmationAskReason default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
 type AgentConfirmationAskReason string
-
-// AgentConfirmationDecision defines model for AgentConfirmationDecision.
-type AgentConfirmationDecision struct {
-	// Always With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
-	Always *struct {
-		// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-		Level      AgentTrustLevel `json:"level"`
-		Targets    *[]string       `json:"targets,omitempty"`
-		Unattended *bool           `json:"unattended,omitempty"`
-	} `json:"always,omitempty"`
-
-	// Answer With confirm true on a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
-	Answer *string `json:"answer,omitempty"`
-
-	// CallHash The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
-	CallHash string `json:"callHash"`
-
-	// Confirm true runs the call, false refuses it; for a question (tool ask_person), true with `answer` answers it and false declines.
-	Confirm bool `json:"confirm"`
-
-	// ReadChannel With confirm true on a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation or with confirm false.
-	ReadChannel *bool `json:"readChannel,omitempty"`
-}
-
-// AgentConfirmationList defines model for AgentConfirmationList.
-type AgentConfirmationList struct {
-	Items []AgentConfirmation `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
 
 // AgentConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
 type AgentConnectorLimit struct {
@@ -6622,7 +6638,7 @@ type AiyoriRuleId string
 // AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
 type AllowOverrides = bool
 
-// Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAgentConfirmations, decideAgentConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
+// Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
 type Answer struct {
 	// ClosedAt When it closed; absent while it is open.
 	ClosedAt *time.Time `json:"closedAt,omitempty"`
@@ -7458,7 +7474,7 @@ type ChannelEntryChange struct {
 	Text    *string             `json:"text,omitempty"`
 }
 
-// ChannelEntryConfirmation Edits made while confirming; each absent field stays as proposed.
+// ChannelEntryConfirmation acceptProposal's edits of a recordEntry; each absent field stays as proposed.
 type ChannelEntryConfirmation struct {
 	DueAt   *time.Time          `json:"dueAt,omitempty"`
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
@@ -11155,7 +11171,7 @@ type Message struct {
 	// AlsoInChannel A reply that shows in the channel too; absent for a message in the channel.
 	AlsoInChannel *bool `json:"alsoInChannel,omitempty"`
 
-	// Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAgentConfirmations, decideAgentConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
+	// Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
 	Answer *Answer `json:"answer,omitempty"`
 
 	// Answers Only in postMessage's response, for its author: the answers the message opened, one per assistant it asked, each a reply whose `answer` getMessage reads as it goes on; absent when it asked none.
@@ -11367,14 +11383,6 @@ type MessageProposal struct {
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
 }
 
-// MessageProposalList defines model for MessageProposalList.
-type MessageProposalList struct {
-	Items []MessageProposal `json:"items"`
-
-	// NextCursor Leads to the next page; absent after the last.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
 // MessageProposalRequest defines model for MessageProposalRequest.
 type MessageProposalRequest struct {
 	ChannelId openapi_types.UUID `json:"channelId"`
@@ -11386,7 +11394,7 @@ type MessageProposalRequest struct {
 
 // MessageProposalSend defines model for MessageProposalSend.
 type MessageProposalSend struct {
-	// Markdown The owner's edit, sent instead of the proposed text; absent sends it as proposed.
+	// Markdown The owner's edit, sent instead of the proposed text; absent sends it as proposed (acceptProposal's edits of a message).
 	Markdown *string `json:"markdown,omitempty"`
 }
 
@@ -12536,6 +12544,79 @@ type ProfileChange struct {
 	Title        *string `json:"title,omitempty"`
 }
 
+// Proposal Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description.
+type Proposal struct {
+	// ChannelId The conversation it is about; absent for a skill.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// CreatedAt Since when it waits.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Decidable Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message.
+	Decidable bool `json:"decidable"`
+
+	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry; ask holds none.
+	Details map[string]interface{} `json:"details"`
+
+	// ExpiresAt When it stops waiting undecided, where it does.
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Kind A ProposalKind; a client ignores a kind it does not know, as later releases add some (a workflow an agent proposes).
+	Kind string `json:"kind"`
+
+	// MessageId The message it belongs to: the answer that waits on a tool call, the message an entry of the record comes from, a workflow's question.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+
+	// ProposedBy The account that proposed it, an agent's, a workflow's or a person's (its user's kind says which).
+	ProposedBy   openapi_types.UUID  `json:"proposedBy"`
+	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
+}
+
+// ProposalAcceptance defines model for ProposalAcceptance.
+type ProposalAcceptance struct {
+	// Edits The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool call needs its `callHash`.
+	Edits *map[string]interface{} `json:"edits,omitempty"`
+}
+
+// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+type ProposalKind string
+
+// ProposalList defines model for ProposalList.
+type ProposalList struct {
+	Items []Proposal `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// ProposalOutcome defines model for ProposalOutcome.
+type ProposalOutcome struct {
+	// Details What it made, as its module's operations have it: message the Message posted, skill the SkillDetails written, toolCall the decided AgentConfirmation, recordEntry the ChannelEntry now in effect.
+	Details map[string]interface{} `json:"details"`
+
+	// Kind The proposal's kind.
+	Kind string `json:"kind"`
+}
+
+// ProposalRefusedProblem The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
+type ProposalRefusedProblem struct {
+	// Detail What went wrong this time, for a person to read; names fields, never values.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance The request id (X-Request-Id), which finds the request in the server log.
+	Instance *string `json:"instance,omitempty"`
+	Reason   *string `json:"reason,omitempty"`
+	Status   int     `json:"status"`
+
+	// Title The type's title, the same for every problem of the type.
+	Title string `json:"title"`
+
+	// Type The kind of error, a URI of docs/reference/problems.md; `about:blank` for one that says no more than its status.
+	Type  string  `json:"type"`
+	Where *string `json:"where,omitempty"`
+}
+
 // PubSubPush A Pub/Sub push in the wrapped format; the server reads only what it verified.
 type PubSubPush struct {
 	Message              map[string]interface{} `json:"message"`
@@ -13555,14 +13636,6 @@ type SkillProposalFile struct {
 
 	// Proposed The file's bytes as proposed, in base64.
 	Proposed *[]byte `json:"proposed,omitempty"`
-}
-
-// SkillProposalList defines model for SkillProposalList.
-type SkillProposalList struct {
-	Items []SkillProposal `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
 // SkillResources What one run of the skill's scripts needs, as its SKILL.md declares it (metadata.cpu, metadata.memory, metadata.timeout) or the defaults: a sandbox gets this much CPU and memory, a run is stopped after timeoutSeconds, and runs are admitted within the server's capacity.
@@ -14736,9 +14809,6 @@ type ChannelId = openapi_types.UUID
 // CommandId defines model for CommandId.
 type CommandId = openapi_types.UUID
 
-// ConfirmationId defines model for ConfirmationId.
-type ConfirmationId = openapi_types.UUID
-
 // ConnectionId defines model for ConnectionId.
 type ConnectionId = openapi_types.UUID
 
@@ -14844,6 +14914,9 @@ type OAuthRequestId = openapi_types.UUID
 // PasskeyId defines model for PasskeyId.
 type PasskeyId = openapi_types.UUID
 
+// ProposalId defines model for ProposalId.
+type ProposalId = openapi_types.UUID
+
 // ProviderId defines model for ProviderId.
 type ProviderId = openapi_types.UUID
 
@@ -14861,9 +14934,6 @@ type SignatureHeader = string
 
 // SkillId defines model for SkillId.
 type SkillId = openapi_types.UUID
-
-// SkillProposalId defines model for SkillProposalId.
-type SkillProposalId = openapi_types.UUID
 
 // TemplateId defines model for TemplateId.
 type TemplateId = string
@@ -14900,6 +14970,9 @@ type IdempotencyKeyReused = Problem
 
 // MessageGone The problem a retry gets once the message its first request posted was edited or deleted: the message's id, none of its text.
 type MessageGone = MessageGoneProblem
+
+// ProposalRefused The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
+type ProposalRefused = ProposalRefusedProblem
 
 // SignOnRedirect defines model for SignOnRedirect.
 type SignOnRedirect = SignOnRedirectTarget
@@ -15564,21 +15637,8 @@ type ListMeetingImportsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListMessageProposalsParams defines parameters for ListMessageProposals.
-type ListMessageProposalsParams struct {
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // ProposeMessageParams defines parameters for ProposeMessage.
 type ProposeMessageParams struct {
-	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// SendMessageProposalParams defines parameters for SendMessageProposal.
-type SendMessageProposalParams struct {
 	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -15721,6 +15781,25 @@ type ReportActivityParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListProposalsParams defines parameters for ListProposals.
+type ListProposalsParams struct {
+	// Kind Only proposals of this kind.
+	Kind *ProposalKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// ChannelId Only proposals in this conversation.
+	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
+
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RejectProposalParams defines parameters for RejectProposal.
+type RejectProposalParams struct {
+	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListRemindersParams defines parameters for ListReminders.
 type ListRemindersParams struct {
 	// Due Only the due reminders (true) or only those still waiting (false); both when absent.
@@ -15790,12 +15869,6 @@ type FinishSignOnParams struct {
 	// Iss The provider's issuer (RFC 9207), checked when the provider sends it.
 	Iss   *string `form:"iss,omitempty" json:"iss,omitempty"`
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
-}
-
-// RejectSkillProposalParams defines parameters for RejectSkillProposal.
-type RejectSkillProposalParams struct {
-	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListSkillsParams defines parameters for ListSkills.
@@ -16032,9 +16105,6 @@ type ReceiveSlashCommandParams struct {
 // DecideAgentAnswerPreviewJSONRequestBody defines body for DecideAgentAnswerPreview for application/json ContentType.
 type DecideAgentAnswerPreviewJSONRequestBody = AgentAnswerReview
 
-// DecideAgentConfirmationJSONRequestBody defines body for DecideAgentConfirmation for application/json ContentType.
-type DecideAgentConfirmationJSONRequestBody = AgentConfirmationDecision
-
 // CreateAgentEventRuleJSONRequestBody defines body for CreateAgentEventRule for application/json ContentType.
 type CreateAgentEventRuleJSONRequestBody = AgentEventRuleRequest
 
@@ -16127,9 +16197,6 @@ type UpdateCalendarEventJSONRequestBody = CalendarEventRequest
 
 // UpdateChannelEntryJSONRequestBody defines body for UpdateChannelEntry for application/json ContentType.
 type UpdateChannelEntryJSONRequestBody = ChannelEntryChange
-
-// ConfirmChannelEntryJSONRequestBody defines body for ConfirmChannelEntry for application/json ContentType.
-type ConfirmChannelEntryJSONRequestBody = ChannelEntryConfirmation
 
 // CreateChannelJSONRequestBody defines body for CreateChannel for application/json ContentType.
 type CreateChannelJSONRequestBody = ChannelRequest
@@ -16392,9 +16459,6 @@ type ImportMeetingTranscriptJSONRequestBody = MeetingImportRequest
 // ProposeMessageJSONRequestBody defines body for ProposeMessage for application/json ContentType.
 type ProposeMessageJSONRequestBody = MessageProposalRequest
 
-// SendMessageProposalJSONRequestBody defines body for SendMessageProposal for application/json ContentType.
-type SendMessageProposalJSONRequestBody = MessageProposalSend
-
 // EditMessageJSONRequestBody defines body for EditMessage for application/json ContentType.
 type EditMessageJSONRequestBody = MessageChange
 
@@ -16455,6 +16519,9 @@ type ReportActivityJSONRequestBody = ActivityReport
 // WatchPresenceJSONRequestBody defines body for WatchPresence for application/json ContentType.
 type WatchPresenceJSONRequestBody = PresenceWatch
 
+// AcceptProposalJSONRequestBody defines body for AcceptProposal for application/json ContentType.
+type AcceptProposalJSONRequestBody = ProposalAcceptance
+
 // FinishRegistrationJSONRequestBody defines body for FinishRegistration for application/json ContentType.
 type FinishRegistrationJSONRequestBody = RegistrationRequest
 
@@ -16505,9 +16572,6 @@ type StartSignOnJSONRequestBody = SignOnStart
 
 // UpdateSignOnRulesJSONRequestBody defines body for UpdateSignOnRules for application/json ContentType.
 type UpdateSignOnRulesJSONRequestBody = SignOnRules
-
-// AcceptSkillProposalJSONRequestBody defines body for AcceptSkillProposal for application/json ContentType.
-type AcceptSkillProposalJSONRequestBody = SkillProposalAcceptance
 
 // CreateSkillJSONRequestBody defines body for CreateSkill for application/json ContentType.
 type CreateSkillJSONRequestBody = SkillUpload
@@ -16925,12 +16989,6 @@ type ServerInterface interface {
 	// TakeOverAgentAnswer Take over an assistant's answer that is still going.
 	// (POST /agent-answers/{answerId}/take-over)
 	TakeOverAgentAnswer(w http.ResponseWriter, r *http.Request, answerId AnswerId)
-	// ListAgentConfirmations List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-	// (GET /agent-confirmations)
-	ListAgentConfirmations(w http.ResponseWriter, r *http.Request)
-	// DecideAgentConfirmation Confirm or refuse a tool call that waits for the caller.
-	// (PUT /agent-confirmations/{confirmationId}/decision)
-	DecideAgentConfirmation(w http.ResponseWriter, r *http.Request, confirmationId ConfirmationId)
 	// ListAgentEventRules List the event rules of a channel the caller reads, oldest first.
 	// (GET /agent-event-rules)
 	ListAgentEventRules(w http.ResponseWriter, r *http.Request, params ListAgentEventRulesParams)
@@ -17213,15 +17271,12 @@ type ServerInterface interface {
 	// ListChannelDirectory Browse the channels, with their member counts and the caller's role; the open public ones and the caller's private ones unless `type` or `show` asks otherwise.
 	// (GET /channel-directory)
 	ListChannelDirectory(w http.ResponseWriter, r *http.Request, params ListChannelDirectoryParams)
-	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
+	// DeleteChannelEntry Remove an entry, or reject a proposal as rejectProposal does.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
 	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
-	// ConfirmChannelEntry Confirm a proposal, with edits.
-	// (POST /channel-entries/{entryId}/confirmation)
-	ConfirmChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
 	// ListChannelShares List every channel this workspace shares with another, invitations included.
 	// (GET /channel-shares)
 	ListChannelShares(w http.ResponseWriter, r *http.Request)
@@ -17897,9 +17952,6 @@ type ServerInterface interface {
 	// ImportMeetingTranscript Bring the transcript of a past meeting into the channel.
 	// (POST /meeting-feeds/{feedId}/imports)
 	ImportMeetingTranscript(w http.ResponseWriter, r *http.Request, feedId FeedId)
-	// ListMessageProposals List the message proposals waiting for the caller's decision.
-	// (GET /message-proposals)
-	ListMessageProposals(w http.ResponseWriter, r *http.Request, params ListMessageProposalsParams)
 	// ProposeMessage Propose a message for the service account's owner to send, edit or discard.
 	// (POST /message-proposals)
 	ProposeMessage(w http.ResponseWriter, r *http.Request, params ProposeMessageParams)
@@ -17909,9 +17961,6 @@ type ServerInterface interface {
 	// GetMessageProposal Get a message proposal that waits for the caller, or one the caller made.
 	// (GET /message-proposals/{messageProposalId})
 	GetMessageProposal(w http.ResponseWriter, r *http.Request, messageProposalId MessageProposalId)
-	// SendMessageProposal Send a message proposal as the service account that made it, with the owner's edit if any.
-	// (POST /message-proposals/{messageProposalId}/send)
-	SendMessageProposal(w http.ResponseWriter, r *http.Request, messageProposalId MessageProposalId, params SendMessageProposalParams)
 	// GetMessages Get several messages by id.
 	// (GET /messages)
 	GetMessages(w http.ResponseWriter, r *http.Request, params GetMessagesParams)
@@ -18071,6 +18120,18 @@ type ServerInterface interface {
 	// WatchPresence Name the people a realtime connection shows, and get how they stand.
 	// (PUT /presence/watched)
 	WatchPresence(w http.ResponseWriter, r *http.Request)
+	// ListProposals List what waits for the caller's decision, oldest first.
+	// (GET /proposals)
+	ListProposals(w http.ResponseWriter, r *http.Request, params ListProposalsParams)
+	// GetProposal Get a proposal that waits for the caller, with everything to decide it.
+	// (GET /proposals/{proposalId})
+	GetProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId)
+	// AcceptProposal Accept a proposal, as proposed or with the caller's edits.
+	// (POST /proposals/{proposalId}/acceptance)
+	AcceptProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId)
+	// RejectProposal Reject a proposal; nothing of it takes effect.
+	// (POST /proposals/{proposalId}/rejection)
+	RejectProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId, params RejectProposalParams)
 	// GetRealtimeToken Get a token for the realtime WebSocket.
 	// (GET /realtime/token)
 	GetRealtimeToken(w http.ResponseWriter, r *http.Request)
@@ -18203,18 +18264,6 @@ type ServerInterface interface {
 	// GetSsoOnlyEffect Get what turning ssoOnly on would end now.
 	// (GET /sign-on/rules/effect)
 	GetSsoOnlyEffect(w http.ResponseWriter, r *http.Request)
-	// ListSkillProposals List the skill proposals the caller decides.
-	// (GET /skill-proposals)
-	ListSkillProposals(w http.ResponseWriter, r *http.Request)
-	// GetSkillProposal Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-	// (GET /skill-proposals/{proposalId})
-	GetSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId)
-	// AcceptSkillProposal Accept a skill proposal, as proposed or as the caller edited it.
-	// (POST /skill-proposals/{proposalId}/acceptance)
-	AcceptSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId)
-	// RejectSkillProposal Reject a skill proposal; it is deleted with its files.
-	// (POST /skill-proposals/{proposalId}/rejection)
-	RejectSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId, params RejectSkillProposalParams)
 	// ListSkills List the skills of one scope the caller manages.
 	// (GET /skills)
 	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
@@ -18540,46 +18589,6 @@ func (siw *ServerInterfaceWrapper) TakeOverAgentAnswer(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TakeOverAgentAnswer(w, r, answerId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListAgentConfirmations operation middleware
-func (siw *ServerInterfaceWrapper) ListAgentConfirmations(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgentConfirmations(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DecideAgentConfirmation operation middleware
-func (siw *ServerInterfaceWrapper) DecideAgentConfirmation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "confirmationId" -------------
-	var confirmationId ConfirmationId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "confirmationId", r.PathValue("confirmationId"), &confirmationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmationId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DecideAgentConfirmation(w, r, confirmationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21582,32 +21591,6 @@ func (siw *ServerInterfaceWrapper) UpdateChannelEntry(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateChannelEntry(w, r, entryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ConfirmChannelEntry operation middleware
-func (siw *ServerInterfaceWrapper) ConfirmChannelEntry(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "entryId" -------------
-	var entryId EntryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "entryId", r.PathValue("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ConfirmChannelEntry(w, r, entryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27767,52 +27750,6 @@ func (siw *ServerInterfaceWrapper) ImportMeetingTranscript(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
-// ListMessageProposals operation middleware
-func (siw *ServerInterfaceWrapper) ListMessageProposals(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListMessageProposalsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMessageProposals(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ProposeMessage operation middleware
 func (siw *ServerInterfaceWrapper) ProposeMessage(w http.ResponseWriter, r *http.Request) {
 
@@ -27897,56 +27834,6 @@ func (siw *ServerInterfaceWrapper) GetMessageProposal(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMessageProposal(w, r, messageProposalId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SendMessageProposal operation middleware
-func (siw *ServerInterfaceWrapper) SendMessageProposal(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "messageProposalId" -------------
-	var messageProposalId MessageProposalId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "messageProposalId", r.PathValue("messageProposalId"), &messageProposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageProposalId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SendMessageProposalParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SendMessageProposal(w, r, messageProposalId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29712,6 +29599,180 @@ func (siw *ServerInterfaceWrapper) WatchPresence(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListProposals operation middleware
+func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProposalsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "channelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProposals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProposal operation middleware
+func (siw *ServerInterfaceWrapper) GetProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalId ProposalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProposal(w, r, proposalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptProposal operation middleware
+func (siw *ServerInterfaceWrapper) AcceptProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalId ProposalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptProposal(w, r, proposalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectProposal operation middleware
+func (siw *ServerInterfaceWrapper) RejectProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalId ProposalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RejectProposalParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectProposal(w, r, proposalId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRealtimeToken operation middleware
 func (siw *ServerInterfaceWrapper) GetRealtimeToken(w http.ResponseWriter, r *http.Request) {
 
@@ -30855,122 +30916,6 @@ func (siw *ServerInterfaceWrapper) GetSsoOnlyEffect(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSsoOnlyEffect(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSkillProposals operation middleware
-func (siw *ServerInterfaceWrapper) ListSkillProposals(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSkillProposals(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSkillProposal operation middleware
-func (siw *ServerInterfaceWrapper) GetSkillProposal(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "proposalId" -------------
-	var proposalId SkillProposalId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSkillProposal(w, r, proposalId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AcceptSkillProposal operation middleware
-func (siw *ServerInterfaceWrapper) AcceptSkillProposal(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "proposalId" -------------
-	var proposalId SkillProposalId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AcceptSkillProposal(w, r, proposalId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RejectSkillProposal operation middleware
-func (siw *ServerInterfaceWrapper) RejectSkillProposal(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "proposalId" -------------
-	var proposalId SkillProposalId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RejectSkillProposalParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RejectSkillProposal(w, r, proposalId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33308,6 +33253,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notifications/read", wrapper.MarkNotificationsRead)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notifications/{notificationId}/read", wrapper.MarkNotificationRead)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/inbox", wrapper.GetInbox)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/proposals", wrapper.ListProposals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/proposals/{proposalId}", wrapper.GetProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/proposals/{proposalId}/acceptance", wrapper.AcceptProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/proposals/{proposalId}/rejection", wrapper.RejectProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/notification-settings", wrapper.GetNotificationSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/notification-settings", wrapper.UpdateNotificationSettings)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/do-not-disturb", wrapper.EndDoNotDisturb)
@@ -33358,8 +33307,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-hooks", wrapper.CreateAgentHook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-hooks/owners", wrapper.ListAgentHookOwners)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-hooks/{hookId}", wrapper.DeleteAgentHook)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-confirmations", wrapper.ListAgentConfirmations)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-confirmations/{confirmationId}/decision", wrapper.DecideAgentConfirmation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-event-rules", wrapper.ListAgentEventRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-event-rules", wrapper.CreateAgentEventRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-event-rules/{eventRuleId}", wrapper.DeleteAgentEventRule)
@@ -33384,10 +33331,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skills/{skillId}/files", wrapper.GetSkillFile)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/skills/{skillId}/files", wrapper.ReplaceSkillFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skills/{skillId}/approval", wrapper.ApproveSkill)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skill-proposals", wrapper.ListSkillProposals)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skill-proposals/{proposalId}", wrapper.GetSkillProposal)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/acceptance", wrapper.AcceptSkillProposal)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/rejection", wrapper.RejectSkillProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-run-use", wrapper.GetAiRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-person-limits", wrapper.ListAiPersonLimits)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-person-limits/{userId}", wrapper.DeleteAiPersonLimit)
@@ -33586,7 +33529,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/entries", wrapper.ProposeChannelEntries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/channel-entries/{entryId}", wrapper.DeleteChannelEntry)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/channel-entries/{entryId}", wrapper.UpdateChannelEntry)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-entries/{entryId}/confirmation", wrapper.ConfirmChannelEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/notes", wrapper.ListAgentNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/notes", wrapper.CreateAgentNote)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-notes/{noteId}", wrapper.DeleteAgentNote)
@@ -33605,11 +33547,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/scheduled-messages/{scheduledMessageId}", wrapper.CancelScheduledMessage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/scheduled-messages/{scheduledMessageId}", wrapper.GetScheduledMessage)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/scheduled-messages/{scheduledMessageId}", wrapper.UpdateScheduledMessage)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/message-proposals", wrapper.ListMessageProposals)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/message-proposals", wrapper.ProposeMessage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/message-proposals/{messageProposalId}", wrapper.DiscardMessageProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/message-proposals/{messageProposalId}", wrapper.GetMessageProposal)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/message-proposals/{messageProposalId}/send", wrapper.SendMessageProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/scim/connections", wrapper.ListScimConnections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/scim/connections", wrapper.CreateScimConnection)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/scim/connections/{providerId}", wrapper.DeleteScimConnection)
@@ -34129,6 +34069,8 @@ type MessageGoneApplicationProblemPlusJSONResponse MessageGoneProblem
 
 type ProblemApplicationProblemPlusJSONResponse Problem
 
+type ProposalRefusedApplicationProblemPlusJSONResponse ProposalRefusedProblem
+
 type SignOnRedirectJSONResponse SignOnRedirectTarget
 
 type SignedInResponseHeaders struct {
@@ -34434,134 +34376,6 @@ type TakeOverAgentAnswerdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response TakeOverAgentAnswerdefaultApplicationProblemPlusJSONResponse) VisitTakeOverAgentAnswerResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAgentConfirmationsRequestObject struct {
-}
-
-type ListAgentConfirmationsResponseObject interface {
-	VisitListAgentConfirmationsResponse(w http.ResponseWriter) error
-}
-
-type ListAgentConfirmations200JSONResponse AgentConfirmationList
-
-func (response ListAgentConfirmations200JSONResponse) VisitListAgentConfirmationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAgentConfirmations429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAgentConfirmations429ApplicationProblemPlusJSONResponse) VisitListAgentConfirmationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAgentConfirmationsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAgentConfirmationsdefaultApplicationProblemPlusJSONResponse) VisitListAgentConfirmationsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DecideAgentConfirmationRequestObject struct {
-	ConfirmationId ConfirmationId `json:"confirmationId"`
-	Body           *DecideAgentConfirmationJSONRequestBody
-}
-
-type DecideAgentConfirmationResponseObject interface {
-	VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error
-}
-
-type DecideAgentConfirmation200JSONResponse AgentConfirmation
-
-func (response DecideAgentConfirmation200JSONResponse) VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DecideAgentConfirmation429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DecideAgentConfirmation429ApplicationProblemPlusJSONResponse) VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DecideAgentConfirmationdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DecideAgentConfirmationdefaultApplicationProblemPlusJSONResponse) VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -40863,71 +40677,6 @@ type UpdateChannelEntrydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateChannelEntrydefaultApplicationProblemPlusJSONResponse) VisitUpdateChannelEntryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ConfirmChannelEntryRequestObject struct {
-	EntryId EntryId `json:"entryId"`
-	Body    *ConfirmChannelEntryJSONRequestBody
-}
-
-type ConfirmChannelEntryResponseObject interface {
-	VisitConfirmChannelEntryResponse(w http.ResponseWriter) error
-}
-
-type ConfirmChannelEntry200JSONResponse ChannelEntry
-
-func (response ConfirmChannelEntry200JSONResponse) VisitConfirmChannelEntryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ConfirmChannelEntry429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ConfirmChannelEntry429ApplicationProblemPlusJSONResponse) VisitConfirmChannelEntryResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ConfirmChannelEntrydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ConfirmChannelEntrydefaultApplicationProblemPlusJSONResponse) VisitConfirmChannelEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -55901,70 +55650,6 @@ func (response ImportMeetingTranscriptdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
-type ListMessageProposalsRequestObject struct {
-	Params ListMessageProposalsParams
-}
-
-type ListMessageProposalsResponseObject interface {
-	VisitListMessageProposalsResponse(w http.ResponseWriter) error
-}
-
-type ListMessageProposals200JSONResponse MessageProposalList
-
-func (response ListMessageProposals200JSONResponse) VisitListMessageProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListMessageProposals429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListMessageProposals429ApplicationProblemPlusJSONResponse) VisitListMessageProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListMessageProposalsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListMessageProposalsdefaultApplicationProblemPlusJSONResponse) VisitListMessageProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ProposeMessageRequestObject struct {
 	Params ProposeMessageParams
 	Body   *ProposeMessageJSONRequestBody
@@ -56205,120 +55890,6 @@ type GetMessageProposaldefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMessageProposaldefaultApplicationProblemPlusJSONResponse) VisitGetMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposalRequestObject struct {
-	MessageProposalId MessageProposalId `json:"messageProposalId"`
-	Params            SendMessageProposalParams
-	Body              *SendMessageProposalJSONRequestBody
-}
-
-type SendMessageProposalResponseObject interface {
-	VisitSendMessageProposalResponse(w http.ResponseWriter) error
-}
-
-type SendMessageProposal201JSONResponse Message
-
-func (response SendMessageProposal201JSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposal409ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
-}
-
-func (response SendMessageProposal409ApplicationProblemPlusJSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposal410ApplicationProblemPlusJSONResponse struct {
-	MessageGoneApplicationProblemPlusJSONResponse
-}
-
-func (response SendMessageProposal410ApplicationProblemPlusJSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(410)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposal422ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
-}
-
-func (response SendMessageProposal422ApplicationProblemPlusJSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposal429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response SendMessageProposal429ApplicationProblemPlusJSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SendMessageProposaldefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response SendMessageProposaldefaultApplicationProblemPlusJSONResponse) VisitSendMessageProposalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -60086,6 +59657,306 @@ func (response WatchPresencedefaultApplicationProblemPlusJSONResponse) VisitWatc
 	return err
 }
 
+type ListProposalsRequestObject struct {
+	Params ListProposalsParams
+}
+
+type ListProposalsResponseObject interface {
+	VisitListProposalsResponse(w http.ResponseWriter) error
+}
+
+type ListProposals200JSONResponse ProposalList
+
+func (response ListProposals200JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProposals429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListProposals429ApplicationProblemPlusJSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProposalsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListProposalsdefaultApplicationProblemPlusJSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProposalRequestObject struct {
+	ProposalId ProposalId `json:"proposalId"`
+}
+
+type GetProposalResponseObject interface {
+	VisitGetProposalResponse(w http.ResponseWriter) error
+}
+
+type GetProposal200JSONResponse Proposal
+
+func (response GetProposal200JSONResponse) VisitGetProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProposal429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetProposal429ApplicationProblemPlusJSONResponse) VisitGetProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProposaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProposaldefaultApplicationProblemPlusJSONResponse) VisitGetProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptProposalRequestObject struct {
+	ProposalId ProposalId `json:"proposalId"`
+	Body       *AcceptProposalJSONRequestBody
+}
+
+type AcceptProposalResponseObject interface {
+	VisitAcceptProposalResponse(w http.ResponseWriter) error
+}
+
+type AcceptProposal200JSONResponse ProposalOutcome
+
+func (response AcceptProposal200JSONResponse) VisitAcceptProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptProposal422ApplicationProblemPlusJSONResponse struct {
+	ProposalRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptProposal422ApplicationProblemPlusJSONResponse) VisitAcceptProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptProposal429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptProposal429ApplicationProblemPlusJSONResponse) VisitAcceptProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptProposaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AcceptProposaldefaultApplicationProblemPlusJSONResponse) VisitAcceptProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectProposalRequestObject struct {
+	ProposalId ProposalId `json:"proposalId"`
+	Params     RejectProposalParams
+}
+
+type RejectProposalResponseObject interface {
+	VisitRejectProposalResponse(w http.ResponseWriter) error
+}
+
+type RejectProposal204Response struct {
+}
+
+func (response RejectProposal204Response) VisitRejectProposalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RejectProposal409ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
+}
+
+func (response RejectProposal409ApplicationProblemPlusJSONResponse) VisitRejectProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectProposal422ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectProposal422ApplicationProblemPlusJSONResponse) VisitRejectProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectProposal429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RejectProposal429ApplicationProblemPlusJSONResponse) VisitRejectProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectProposaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RejectProposaldefaultApplicationProblemPlusJSONResponse) VisitRejectProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRealtimeTokenRequestObject struct {
 }
 
@@ -63020,305 +62891,6 @@ type GetSsoOnlyEffectdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetSsoOnlyEffectdefaultApplicationProblemPlusJSONResponse) VisitGetSsoOnlyEffectResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSkillProposalsRequestObject struct {
-}
-
-type ListSkillProposalsResponseObject interface {
-	VisitListSkillProposalsResponse(w http.ResponseWriter) error
-}
-
-type ListSkillProposals200JSONResponse SkillProposalList
-
-func (response ListSkillProposals200JSONResponse) VisitListSkillProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSkillProposals429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListSkillProposals429ApplicationProblemPlusJSONResponse) VisitListSkillProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSkillProposalsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListSkillProposalsdefaultApplicationProblemPlusJSONResponse) VisitListSkillProposalsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSkillProposalRequestObject struct {
-	ProposalId SkillProposalId `json:"proposalId"`
-}
-
-type GetSkillProposalResponseObject interface {
-	VisitGetSkillProposalResponse(w http.ResponseWriter) error
-}
-
-type GetSkillProposal200JSONResponse SkillProposalDetails
-
-func (response GetSkillProposal200JSONResponse) VisitGetSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSkillProposal429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response GetSkillProposal429ApplicationProblemPlusJSONResponse) VisitGetSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSkillProposaldefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetSkillProposaldefaultApplicationProblemPlusJSONResponse) VisitGetSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AcceptSkillProposalRequestObject struct {
-	ProposalId SkillProposalId `json:"proposalId"`
-	Body       *AcceptSkillProposalJSONRequestBody
-}
-
-type AcceptSkillProposalResponseObject interface {
-	VisitAcceptSkillProposalResponse(w http.ResponseWriter) error
-}
-
-type AcceptSkillProposal200JSONResponse SkillDetails
-
-func (response AcceptSkillProposal200JSONResponse) VisitAcceptSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AcceptSkillProposal422ApplicationProblemPlusJSONResponse struct {
-	SkillRefusedApplicationProblemPlusJSONResponse
-}
-
-func (response AcceptSkillProposal422ApplicationProblemPlusJSONResponse) VisitAcceptSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AcceptSkillProposal429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response AcceptSkillProposal429ApplicationProblemPlusJSONResponse) VisitAcceptSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AcceptSkillProposaldefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response AcceptSkillProposaldefaultApplicationProblemPlusJSONResponse) VisitAcceptSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSkillProposalRequestObject struct {
-	ProposalId SkillProposalId `json:"proposalId"`
-	Params     RejectSkillProposalParams
-}
-
-type RejectSkillProposalResponseObject interface {
-	VisitRejectSkillProposalResponse(w http.ResponseWriter) error
-}
-
-type RejectSkillProposal204Response struct {
-}
-
-func (response RejectSkillProposal204Response) VisitRejectSkillProposalResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RejectSkillProposal409ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
-}
-
-func (response RejectSkillProposal409ApplicationProblemPlusJSONResponse) VisitRejectSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSkillProposal422ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
-}
-
-func (response RejectSkillProposal422ApplicationProblemPlusJSONResponse) VisitRejectSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSkillProposal429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response RejectSkillProposal429ApplicationProblemPlusJSONResponse) VisitRejectSkillProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSkillProposaldefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RejectSkillProposaldefaultApplicationProblemPlusJSONResponse) VisitRejectSkillProposalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -67780,12 +67352,6 @@ type StrictServerInterface interface {
 	// TakeOverAgentAnswer Take over an assistant's answer that is still going.
 	// (POST /agent-answers/{answerId}/take-over)
 	TakeOverAgentAnswer(ctx context.Context, request TakeOverAgentAnswerRequestObject) (TakeOverAgentAnswerResponseObject, error)
-	// ListAgentConfirmations List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-	// (GET /agent-confirmations)
-	ListAgentConfirmations(ctx context.Context, request ListAgentConfirmationsRequestObject) (ListAgentConfirmationsResponseObject, error)
-	// DecideAgentConfirmation Confirm or refuse a tool call that waits for the caller.
-	// (PUT /agent-confirmations/{confirmationId}/decision)
-	DecideAgentConfirmation(ctx context.Context, request DecideAgentConfirmationRequestObject) (DecideAgentConfirmationResponseObject, error)
 	// ListAgentEventRules List the event rules of a channel the caller reads, oldest first.
 	// (GET /agent-event-rules)
 	ListAgentEventRules(ctx context.Context, request ListAgentEventRulesRequestObject) (ListAgentEventRulesResponseObject, error)
@@ -68068,15 +67634,12 @@ type StrictServerInterface interface {
 	// ListChannelDirectory Browse the channels, with their member counts and the caller's role; the open public ones and the caller's private ones unless `type` or `show` asks otherwise.
 	// (GET /channel-directory)
 	ListChannelDirectory(ctx context.Context, request ListChannelDirectoryRequestObject) (ListChannelDirectoryResponseObject, error)
-	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
+	// DeleteChannelEntry Remove an entry, or reject a proposal as rejectProposal does.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(ctx context.Context, request DeleteChannelEntryRequestObject) (DeleteChannelEntryResponseObject, error)
 	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(ctx context.Context, request UpdateChannelEntryRequestObject) (UpdateChannelEntryResponseObject, error)
-	// ConfirmChannelEntry Confirm a proposal, with edits.
-	// (POST /channel-entries/{entryId}/confirmation)
-	ConfirmChannelEntry(ctx context.Context, request ConfirmChannelEntryRequestObject) (ConfirmChannelEntryResponseObject, error)
 	// ListChannelShares List every channel this workspace shares with another, invitations included.
 	// (GET /channel-shares)
 	ListChannelShares(ctx context.Context, request ListChannelSharesRequestObject) (ListChannelSharesResponseObject, error)
@@ -68752,9 +68315,6 @@ type StrictServerInterface interface {
 	// ImportMeetingTranscript Bring the transcript of a past meeting into the channel.
 	// (POST /meeting-feeds/{feedId}/imports)
 	ImportMeetingTranscript(ctx context.Context, request ImportMeetingTranscriptRequestObject) (ImportMeetingTranscriptResponseObject, error)
-	// ListMessageProposals List the message proposals waiting for the caller's decision.
-	// (GET /message-proposals)
-	ListMessageProposals(ctx context.Context, request ListMessageProposalsRequestObject) (ListMessageProposalsResponseObject, error)
 	// ProposeMessage Propose a message for the service account's owner to send, edit or discard.
 	// (POST /message-proposals)
 	ProposeMessage(ctx context.Context, request ProposeMessageRequestObject) (ProposeMessageResponseObject, error)
@@ -68764,9 +68324,6 @@ type StrictServerInterface interface {
 	// GetMessageProposal Get a message proposal that waits for the caller, or one the caller made.
 	// (GET /message-proposals/{messageProposalId})
 	GetMessageProposal(ctx context.Context, request GetMessageProposalRequestObject) (GetMessageProposalResponseObject, error)
-	// SendMessageProposal Send a message proposal as the service account that made it, with the owner's edit if any.
-	// (POST /message-proposals/{messageProposalId}/send)
-	SendMessageProposal(ctx context.Context, request SendMessageProposalRequestObject) (SendMessageProposalResponseObject, error)
 	// GetMessages Get several messages by id.
 	// (GET /messages)
 	GetMessages(ctx context.Context, request GetMessagesRequestObject) (GetMessagesResponseObject, error)
@@ -68926,6 +68483,18 @@ type StrictServerInterface interface {
 	// WatchPresence Name the people a realtime connection shows, and get how they stand.
 	// (PUT /presence/watched)
 	WatchPresence(ctx context.Context, request WatchPresenceRequestObject) (WatchPresenceResponseObject, error)
+	// ListProposals List what waits for the caller's decision, oldest first.
+	// (GET /proposals)
+	ListProposals(ctx context.Context, request ListProposalsRequestObject) (ListProposalsResponseObject, error)
+	// GetProposal Get a proposal that waits for the caller, with everything to decide it.
+	// (GET /proposals/{proposalId})
+	GetProposal(ctx context.Context, request GetProposalRequestObject) (GetProposalResponseObject, error)
+	// AcceptProposal Accept a proposal, as proposed or with the caller's edits.
+	// (POST /proposals/{proposalId}/acceptance)
+	AcceptProposal(ctx context.Context, request AcceptProposalRequestObject) (AcceptProposalResponseObject, error)
+	// RejectProposal Reject a proposal; nothing of it takes effect.
+	// (POST /proposals/{proposalId}/rejection)
+	RejectProposal(ctx context.Context, request RejectProposalRequestObject) (RejectProposalResponseObject, error)
 	// GetRealtimeToken Get a token for the realtime WebSocket.
 	// (GET /realtime/token)
 	GetRealtimeToken(ctx context.Context, request GetRealtimeTokenRequestObject) (GetRealtimeTokenResponseObject, error)
@@ -69058,18 +68627,6 @@ type StrictServerInterface interface {
 	// GetSsoOnlyEffect Get what turning ssoOnly on would end now.
 	// (GET /sign-on/rules/effect)
 	GetSsoOnlyEffect(ctx context.Context, request GetSsoOnlyEffectRequestObject) (GetSsoOnlyEffectResponseObject, error)
-	// ListSkillProposals List the skill proposals the caller decides.
-	// (GET /skill-proposals)
-	ListSkillProposals(ctx context.Context, request ListSkillProposalsRequestObject) (ListSkillProposalsResponseObject, error)
-	// GetSkillProposal Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-	// (GET /skill-proposals/{proposalId})
-	GetSkillProposal(ctx context.Context, request GetSkillProposalRequestObject) (GetSkillProposalResponseObject, error)
-	// AcceptSkillProposal Accept a skill proposal, as proposed or as the caller edited it.
-	// (POST /skill-proposals/{proposalId}/acceptance)
-	AcceptSkillProposal(ctx context.Context, request AcceptSkillProposalRequestObject) (AcceptSkillProposalResponseObject, error)
-	// RejectSkillProposal Reject a skill proposal; it is deleted with its files.
-	// (POST /skill-proposals/{proposalId}/rejection)
-	RejectSkillProposal(ctx context.Context, request RejectSkillProposalRequestObject) (RejectSkillProposalResponseObject, error)
 	// ListSkills List the skills of one scope the caller manages.
 	// (GET /skills)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
@@ -69411,63 +68968,6 @@ func (sh *strictHandler) TakeOverAgentAnswer(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TakeOverAgentAnswerResponseObject); ok {
 		if err := validResponse.VisitTakeOverAgentAnswerResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListAgentConfirmations operation middleware
-func (sh *strictHandler) ListAgentConfirmations(w http.ResponseWriter, r *http.Request) {
-	var request ListAgentConfirmationsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAgentConfirmations(ctx, request.(ListAgentConfirmationsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAgentConfirmations")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAgentConfirmationsResponseObject); ok {
-		if err := validResponse.VisitListAgentConfirmationsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DecideAgentConfirmation operation middleware
-func (sh *strictHandler) DecideAgentConfirmation(w http.ResponseWriter, r *http.Request, confirmationId ConfirmationId) {
-	var request DecideAgentConfirmationRequestObject
-
-	request.ConfirmationId = confirmationId
-
-	var body DecideAgentConfirmationJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DecideAgentConfirmation(ctx, request.(DecideAgentConfirmationRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DecideAgentConfirmation")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DecideAgentConfirmationResponseObject); ok {
-		if err := validResponse.VisitDecideAgentConfirmationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -72150,39 +71650,6 @@ func (sh *strictHandler) UpdateChannelEntry(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateChannelEntryResponseObject); ok {
 		if err := validResponse.VisitUpdateChannelEntryResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ConfirmChannelEntry operation middleware
-func (sh *strictHandler) ConfirmChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId) {
-	var request ConfirmChannelEntryRequestObject
-
-	request.EntryId = entryId
-
-	var body ConfirmChannelEntryJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ConfirmChannelEntry(ctx, request.(ConfirmChannelEntryRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ConfirmChannelEntry")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ConfirmChannelEntryResponseObject); ok {
-		if err := validResponse.VisitConfirmChannelEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -78534,32 +78001,6 @@ func (sh *strictHandler) ImportMeetingTranscript(w http.ResponseWriter, r *http.
 	}
 }
 
-// ListMessageProposals operation middleware
-func (sh *strictHandler) ListMessageProposals(w http.ResponseWriter, r *http.Request, params ListMessageProposalsParams) {
-	var request ListMessageProposalsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListMessageProposals(ctx, request.(ListMessageProposalsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListMessageProposals")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListMessageProposalsResponseObject); ok {
-		if err := validResponse.VisitListMessageProposalsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ProposeMessage operation middleware
 func (sh *strictHandler) ProposeMessage(w http.ResponseWriter, r *http.Request, params ProposeMessageParams) {
 	var request ProposeMessageRequestObject
@@ -78638,43 +78079,6 @@ func (sh *strictHandler) GetMessageProposal(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMessageProposalResponseObject); ok {
 		if err := validResponse.VisitGetMessageProposalResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SendMessageProposal operation middleware
-func (sh *strictHandler) SendMessageProposal(w http.ResponseWriter, r *http.Request, messageProposalId MessageProposalId, params SendMessageProposalParams) {
-	var request SendMessageProposalRequestObject
-
-	request.MessageProposalId = messageProposalId
-	request.Params = params
-
-	var body SendMessageProposalJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		if !errors.Is(err, io.EOF) {
-			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-			return
-		}
-	} else {
-		request.Body = &body
-	}
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SendMessageProposal(ctx, request.(SendMessageProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SendMessageProposal")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SendMessageProposalResponseObject); ok {
-		if err := validResponse.VisitSendMessageProposalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -80197,6 +79601,121 @@ func (sh *strictHandler) WatchPresence(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListProposals operation middleware
+func (sh *strictHandler) ListProposals(w http.ResponseWriter, r *http.Request, params ListProposalsParams) {
+	var request ListProposalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListProposals(ctx, request.(ListProposalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProposals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProposalsResponseObject); ok {
+		if err := validResponse.VisitListProposalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProposal operation middleware
+func (sh *strictHandler) GetProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId) {
+	var request GetProposalRequestObject
+
+	request.ProposalId = proposalId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProposal(ctx, request.(GetProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProposalResponseObject); ok {
+		if err := validResponse.VisitGetProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptProposal operation middleware
+func (sh *strictHandler) AcceptProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId) {
+	var request AcceptProposalRequestObject
+
+	request.ProposalId = proposalId
+
+	var body AcceptProposalJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcceptProposal(ctx, request.(AcceptProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptProposalResponseObject); ok {
+		if err := validResponse.VisitAcceptProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectProposal operation middleware
+func (sh *strictHandler) RejectProposal(w http.ResponseWriter, r *http.Request, proposalId ProposalId, params RejectProposalParams) {
+	var request RejectProposalRequestObject
+
+	request.ProposalId = proposalId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejectProposal(ctx, request.(RejectProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectProposalResponseObject); ok {
+		if err := validResponse.VisitRejectProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRealtimeToken operation middleware
 func (sh *strictHandler) GetRealtimeToken(w http.ResponseWriter, r *http.Request) {
 	var request GetRealtimeTokenRequestObject
@@ -81426,116 +80945,6 @@ func (sh *strictHandler) GetSsoOnlyEffect(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSsoOnlyEffectResponseObject); ok {
 		if err := validResponse.VisitGetSsoOnlyEffectResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListSkillProposals operation middleware
-func (sh *strictHandler) ListSkillProposals(w http.ResponseWriter, r *http.Request) {
-	var request ListSkillProposalsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListSkillProposals(ctx, request.(ListSkillProposalsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSkillProposals")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListSkillProposalsResponseObject); ok {
-		if err := validResponse.VisitListSkillProposalsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetSkillProposal operation middleware
-func (sh *strictHandler) GetSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId) {
-	var request GetSkillProposalRequestObject
-
-	request.ProposalId = proposalId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetSkillProposal(ctx, request.(GetSkillProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetSkillProposal")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetSkillProposalResponseObject); ok {
-		if err := validResponse.VisitGetSkillProposalResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AcceptSkillProposal operation middleware
-func (sh *strictHandler) AcceptSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId) {
-	var request AcceptSkillProposalRequestObject
-
-	request.ProposalId = proposalId
-
-	var body AcceptSkillProposalJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AcceptSkillProposal(ctx, request.(AcceptSkillProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AcceptSkillProposal")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AcceptSkillProposalResponseObject); ok {
-		if err := validResponse.VisitAcceptSkillProposalResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RejectSkillProposal operation middleware
-func (sh *strictHandler) RejectSkillProposal(w http.ResponseWriter, r *http.Request, proposalId SkillProposalId, params RejectSkillProposalParams) {
-	var request RejectSkillProposalRequestObject
-
-	request.ProposalId = proposalId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RejectSkillProposal(ctx, request.(RejectSkillProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RejectSkillProposal")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RejectSkillProposalResponseObject); ok {
-		if err := validResponse.VisitRejectSkillProposalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -82,7 +82,7 @@ func TestASourceIsAShortCamelCaseName(t *testing.T) {
 // control characters or a long string, which a push would open.
 func TestALinkIsAPlainLocalPath(t *testing.T) {
 	for link, valid := range map[string]bool{
-		"/reminders": true, "/": true, "/settings/ai/skill-proposals?x=1": true,
+		"/reminders": true, "/": true, "/activity?x=1": true,
 		"": false, "reminders": false, "//evil.example": false, `/\evil.example`: false,
 		"https://evil.example": false, "javascript:alert(1)": false, "/a\nb": false, "/" + strings.Repeat("a", 200): false,
 	} {

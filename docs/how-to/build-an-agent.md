@@ -52,7 +52,7 @@ account.
 
 Your tool may also **propose** a message instead of posting it: the
 `propose_message` tool (`proposeMessage` over HTTP) shows you a private
-preview at the top of Aiyori, which only you see. **Send** posts it as the
+preview in **Activity → Waiting for you**, which only you see. **Send** posts it as the
 tool, **Edit** lets you change the text first, and **Discard** drops it;
 nothing is posted before you decide. At most 20 proposals of one tool
 wait at once.

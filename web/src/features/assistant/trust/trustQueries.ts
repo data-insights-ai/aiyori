@@ -9,7 +9,7 @@ import { assistantKeys } from '..';
 export type TrustPolicy = components['schemas']['AgentTrustPolicy'];
 export type TrustLevel = components['schemas']['AgentTrustLevel'];
 export type ConfirmationAsk = components['schemas']['AgentConfirmationAsk'];
-export type Always = NonNullable<components['schemas']['AgentConfirmationDecision']['always']>;
+export type Always = NonNullable<components['schemas']['AgentConfirmationAcceptance']['always']>;
 
 /** The tool groups the organization's caps name, in the order shown. */
 export const trustGroups = [

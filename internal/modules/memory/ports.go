@@ -42,6 +42,10 @@ type Store interface {
 	// EntriesOf lists a channel's entries after the cursor id, by id,
 	// those of f only.
 	EntriesOf(ctx context.Context, channelID uuid.UUID, f Filter, after uuid.UUID, limit int) ([]Entry, error)
+	// ProposalsIn lists up to limit proposals that wait for a person (not in
+	// effect) in the channels, by creation then id, behind the entry created
+	// at afterAt with afterID.
+	ProposalsIn(ctx context.Context, channels []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Entry, error)
 	// CountEntries counts a channel's entries and its proposals among them.
 	CountEntries(ctx context.Context, channelID uuid.UUID) (all, proposed int, err error)
 	// Remembered lists up to limit of a channel's confirmed entries that
@@ -97,6 +101,9 @@ type Store interface {
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
+	// MyChannels pages through the conversations the caller is in, within
+	// a limited key's channels.
+	MyChannels(ctx context.Context, after uuid.UUID, limit int, readableBy *uuid.UUID) (chat.Page[chat.ChannelView], error)
 	// CanPost checks a post there: who may post keeps the channel's record.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	// Autonomy is the channel's autonomy in effect: whether automation's

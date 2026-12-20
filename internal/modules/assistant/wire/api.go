@@ -127,9 +127,10 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	core.Background("run-key-sweep", module.Cleanup(sweepRunKeys(core.Logger, core.Accounts())))
 	files := s.workspace.workspaces(core, st)
 	core.Background("assistant-workspaces", module.Cleanup(module.Round(core.Logger, "assistant workspaces expiry", workspaceSweepEvery, files.Sweep)))
-	handlers := apiHandlers(core, st, p, guide, connectorService)
+	handlers := p.handlers(core, st, connectorService, guide)
 	return module.Provides{
 		API:           api.AssistantPart{AssistantOperations: handlers},
+		Proposals:     handlers.Proposals(),
 		Status:        httpapi.Status,
 		Detail:        httpapi.Detail,
 		Personal:      personalPart(core, st, p, skillsService, files),
@@ -294,9 +295,9 @@ func followUps(logger *slog.Logger, events *rules.Service, every time.Duration) 
 	}
 }
 
-// apiHandlers are the module's operations, which the invocations module's
-// /agents asks for a hosted agent too (Provides.Agents).
-func apiHandlers(core module.Core, st APIStores, p apiParts, guide *handbook.Service, connectorService *connectors.Service) *httpapi.Handlers {
+// handlers answer the module's operations on its parts, and its
+// proposals (Provides.Proposals).
+func (p apiParts) handlers(core module.Core, st APIStores, connectorService *connectors.Service, guide *handbook.Service) *httpapi.Handlers {
 	return httpapi.NewHandlers(p.assistants, httpapi.Parts{
 		Billing: p.billing, Skills: p.skills, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
 		Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,

@@ -90,14 +90,14 @@ test('a skill another admin approved shows approved without reload', async () =>
   expect(await within(people).findByText('Approved')).toBeInTheDocument();
 });
 
-test('the skills say how many proposals of assistants wait, with the way to them', async () => {
+test('the skills say how many proposals of assistants wait, with the way to Activity', async () => {
   resetSkillProposalMock();
   renderPage(OrganizationAgentRulesPage);
   expect(
     await screen.findByText('2 skill proposals from agents wait for you.'),
   ).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Review the proposals' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Review them in Activity' })).toHaveAttribute(
     'href',
-    '/settings/ai/skill-proposals',
+    '/activity',
   );
 });

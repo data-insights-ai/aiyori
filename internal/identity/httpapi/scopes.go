@@ -54,6 +54,10 @@ type rule struct {
 	// also are the scopes its service checks on top for part of what it
 	// does (x-also-scopes): a key holds them only for that operation.
 	also []string
+	// any are scopes that each let a key call it in place of scope
+	// (x-any-scopes): a collection over the modules' data, whose service
+	// lets each reach its own module's part.
+	any []string
 }
 
 // Scopes are what API keys may do, read from the contract: every tag has
@@ -131,9 +135,9 @@ func LoadScopes() (*Scopes, error) {
 		return nil, err
 	}
 	for id, r := range s.rules {
-		for _, also := range r.also {
+		for _, also := range append(slices.Clone(r.also), r.any...) {
 			if !slices.ContainsFunc(s.list, func(sc Scope) bool { return sc.Name == also }) {
-				return nil, fmt.Errorf("operation %s: x-also-scopes names %q, no tag's scope", id, also)
+				return nil, fmt.Errorf("operation %s: x-also-scopes or x-any-scopes names %q, no tag's scope", id, also)
 			}
 		}
 	}
@@ -292,18 +296,13 @@ func (s *Scopes) check(ctx context.Context, operationID string) (context.Context
 		return nil, fmt.Errorf("%w: %s needs a browser session", ErrKeyNotAllowed, operationID)
 	case p.Limited() && !r.channels:
 		return nil, fmt.Errorf("%w: %s is not open to a key limited to channels", ErrKeyNotAllowed, operationID)
-	case !slices.ContainsFunc(r.scopes, p.Allows):
+	case !r.allows(p):
 		has := strings.Join(slices.Sorted(slices.Values(p.Scopes)), ", ")
-		return nil, fmt.Errorf("%w: %s needs the scope %s; the key has %s", ErrKeyNotAllowed, operationID, strings.Join(r.scopes, " or "), has)
+		return nil, fmt.Errorf("%w: %s needs the scope %s; the key has %s", ErrKeyNotAllowed, operationID, r.needs(), has)
 	}
 	// A connected tool its owner lets read reads with the owner's
 	// memberships, within what was lent; everything else runs as the tool.
-	held, operation := r.scopes[slices.IndexFunc(r.scopes, p.Allows)], r.operation
-	if len(r.scopes) > 1 {
-		// An operation on an agent of either runtime acts in the area of the
-		// scope the key holds; its service acts in the agent's runtime's.
-		operation = held
-	}
+	held, operation := r.acting(p)
 	if owner, lent := p.AsOwner(held); lent && (!owner.Limited() || r.channels) {
 		if s.ownerRead != nil {
 			s.ownerRead(ctx, owner, operationID)
@@ -313,10 +312,10 @@ func (s *Scopes) check(ctx context.Context, operationID string) (context.Context
 	return identity.WithPrincipal(ctx, p.ForOperation(operation)), nil
 }
 
-// alsoScopes reads operation id's x-also-scopes: none, or a list of
-// scope names. Anything else is a contract error, so a scope the service
-// checks on top is never dropped unnoticed.
-func alsoScopes(id string, ext any) ([]string, error) {
+// scopeNames reads operation id's extension name (x-also-scopes,
+// x-any-scopes): none, or a list of scope names. Anything else is a
+// contract error, so a scope is never dropped unnoticed.
+func scopeNames(id, name string, ext any) ([]string, error) {
 	if ext == nil {
 		return nil, nil
 	}
@@ -331,7 +330,7 @@ func alsoScopes(id string, ext any) ([]string, error) {
 		out = append(out, name)
 	}
 	if !ok || len(out) == 0 {
-		return nil, fmt.Errorf("operation %s: x-also-scopes is %v; it lists scope names", id, ext)
+		return nil, fmt.Errorf("operation %s: %s is %v; it lists scope names", id, name, ext)
 	}
 	return out, nil
 }
@@ -349,7 +348,11 @@ func ruleOf(method string, op *openapi3.Operation) (rule, error) {
 	if len(op.Tags) != 1 {
 		return rule{}, fmt.Errorf("operation %s needs exactly one tag", op.OperationID)
 	}
-	also, err := alsoScopes(op.OperationID, op.Extensions["x-also-scopes"])
+	also, err := scopeNames(op.OperationID, "x-also-scopes", op.Extensions["x-also-scopes"])
+	if err != nil {
+		return rule{}, err
+	}
+	anyOf, err := scopeNames(op.OperationID, "x-any-scopes", op.Extensions["x-any-scopes"])
 	if err != nil {
 		return rule{}, err
 	}
@@ -360,6 +363,29 @@ func ruleOf(method string, op *openapi3.Operation) (rule, error) {
 		scopes: api.Scopes(method, op), operation: api.OperationScope(method, op),
 		apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
 		guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
-		also: also,
+		also: also, any: anyOf,
 	}, nil
+}
+
+// allows is whether p's scopes let it call the operation: one of its
+// scopes, or one of x-any-scopes.
+func (r rule) allows(p identity.Principal) bool {
+	return slices.ContainsFunc(r.scopes, p.Allows) || slices.ContainsFunc(r.any, p.Allows)
+}
+
+// needs names the scopes that let a key call the operation.
+func (r rule) needs() string {
+	return strings.Join(append(slices.Clone(r.scopes), r.any...), " or ")
+}
+
+// acting is the scope p calls with and the area it acts in. An operation
+// on an agent of either runtime acts in the area of the scope the key
+// holds; its service acts in the agent's runtime's. A key let in by
+// x-any-scopes acts as one with the tag's scope.
+func (r rule) acting(p identity.Principal) (held, operation string) {
+	held = r.scopes[max(slices.IndexFunc(r.scopes, p.Allows), 0)]
+	if len(r.scopes) > 1 {
+		return held, held
+	}
+	return held, r.operation
 }

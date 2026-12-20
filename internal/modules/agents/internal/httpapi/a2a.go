@@ -136,7 +136,7 @@ func (s *server) decide(ctx context.Context, assistant api.DirectoryEntry, m a2a
 	if c == nil {
 		return api.Message{}, &rpcError{Code: codeInvalidRequest, Message: "the task waits for no confirmation"}
 	}
-	if _, err := s.ops.decide(ctx, c.Id.String(), confirm); err != nil {
+	if err := s.ops.decide(ctx, *c, confirm); err != nil {
 		return api.Message{}, err
 	}
 	return s.ops.message(ctx, reply.Id.String())

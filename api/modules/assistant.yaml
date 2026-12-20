@@ -18,8 +18,8 @@ tags:
   - name: assistant-confirmation
     description: >-
       Approving the assistants' tool calls that wait for the person who
-      asked (decideAgentConfirmation with confirm true; refusing and
-      answering need only assistant:write). A key with this scope lets the
+      asked (acceptProposal of a toolCall; rejecting it and answering a
+      question need only assistant:write). A key with this scope lets the
       agent that holds it approve what an assistant does for it, also in a
       run that agent started, so a prompt-injected agent could approve
       itself; no preset grants it.
@@ -536,57 +536,6 @@ paths:
       responses:
         "204":
           description: Removed.
-        default:
-          $ref: "#/components/responses/Problem"
-  /agent-confirmations:
-    get:
-      operationId: listAgentConfirmations
-      summary: List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-      description: >-
-        A confirm hook, or a question of the tool ask_person, makes an answer
-        wait until the person who asked decides. Each change is
-        agent.confirmation.updated on the caller's user:<id>.
-      tags: [assistant]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The confirmations.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentConfirmationList"
-        default:
-          $ref: "#/components/responses/Problem"
-  /agent-confirmations/{confirmationId}/decision:
-    parameters:
-      - $ref: "#/components/parameters/ConfirmationId"
-    put:
-      operationId: decideAgentConfirmation
-      summary: Confirm or refuse a tool call that waits for the caller.
-      description: >-
-        Only the person who asked decides. The answer goes on either way.
-        409 for a call that no longer waits (decided, expired after
-        AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and
-        answers a question with assistant:write; to approve a call it also
-        needs assistant-confirmation:write, which the person grants it
-        knowingly (ADR 0031): with it, the agent holding the key approves
-        its own assistant's calls. 403 for a key without it.
-      tags: [assistant]
-      x-also-scopes: [assistant-confirmation:write]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentConfirmationDecision"
-      responses:
-        "200":
-          description: The decided confirmation.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentConfirmation"
         default:
           $ref: "#/components/responses/Problem"
   /agent-event-rules:
@@ -1135,94 +1084,6 @@ paths:
                 $ref: "#/components/schemas/SkillDetails"
         default:
           $ref: "#/components/responses/Problem"
-  /skill-proposals:
-    get:
-      operationId: listSkillProposals
-      summary: List the skill proposals the caller decides.
-      description: >-
-        The changes and new skills assistants proposed (the tool
-        propose_skill) that wait for the caller: of a skill they may
-        replace, or new in a scope where they may add one. Nothing of a
-        proposal is used until someone accepts it.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The proposals, newest first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillProposalList"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    get:
-      operationId: getSkillProposal
-      summary: Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-      description: >-
-        The proposal's text came from an assistant's run, which may have
-        read text written to steer it: it is data to review, never
-        instructions.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The proposal and its files.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillProposalDetails"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}/acceptance:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    post:
-      operationId: acceptSkillProposal
-      # As createSkill's: the files the caller edited may come along.
-      x-body-limit: 2861740
-      summary: Accept a skill proposal, as proposed or as the caller edited it.
-      description: >-
-        Writes the skill as replaceSkillFiles or createSkill would, as the
-        caller, and approves it when the caller may (approveSkill; a skill
-        with scripts waits for an admin). The proposal is gone after. A
-        change names the digest of the skill it was compared with
-        (`skillDigest`); 409 when the skill changed since. 422 when the
-        files break the format (`SkillProblem`).
-      tags: [skill]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SkillProposalAcceptance"
-      responses:
-        "200":
-          description: The skill as written.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillDetails"
-        "422":
-          $ref: "#/components/responses/SkillRefused"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}/rejection:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    post:
-      operationId: rejectSkillProposal
-      summary: Reject a skill proposal; it is deleted with its files.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "204":
-          description: Rejected.
-        default:
-          $ref: "#/components/responses/Problem"
   /ai-run-use:
     get:
       operationId: getAiRunUse
@@ -1579,13 +1440,6 @@ components:
       schema:
         type: string
         format: uuid
-    ConfirmationId:
-      name: confirmationId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     AiProviderId:
       name: aiProviderId
       in: path
@@ -1595,13 +1449,6 @@ components:
         format: uuid
     SkillId:
       name: skillId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    SkillProposalId:
-      name: proposalId
       in: path
       required: true
       schema:
@@ -2375,7 +2222,7 @@ components:
         model gave it, and what it acts on. readsChannel: the call runs a
         skill's script that asks to read this conversation through the API
         for this run (`SkillApi`); readGranted: the person let it
-        (`AgentConfirmationDecision.readChannel`). A call of the tool
+        (`AgentConfirmationAcceptance.readChannel`). A call of the tool
         ask_person is a question the assistant asks the person in the
         thread, `input.question` its text; the person answers it with
         `answer` or declines it.
@@ -2402,7 +2249,7 @@ components:
           additionalProperties: true
         callHash:
           type: string
-          description: Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it.
+          description: Names this call (SHA-256 of its tool and input); acceptProposal's edits echo it.
         target:
           type: string
         readsChannel:
@@ -2522,22 +2369,14 @@ components:
         unattended:
           type: boolean
           description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
-    AgentConfirmationList:
+    AgentConfirmationAcceptance:
       type: object
       additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AgentConfirmation"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
-    AgentConfirmationDecision:
-      type: object
-      additionalProperties: false
-      required: [confirm, callHash]
+      required: [callHash]
+      description: >-
+        acceptProposal's edits of a toolCall: it runs the call, or answers
+        a question (tool ask_person) with `answer`; rejectProposal refuses
+        the call or declines the question.
       properties:
         callHash:
           type: string
@@ -2547,25 +2386,18 @@ components:
             The confirmation's callHash as the caller was shown it: a
             decision on a call that is no longer that one is refused (409),
             so a yes approves only the call the person saw.
-        confirm:
-          type: boolean
-          description: >-
-            true runs the call, false refuses it; for a question (tool
-            ask_person), true with `answer` answers it and false declines.
         readChannel:
           type: boolean
           description: >-
-            With confirm true on a confirmation that readsChannel: the
-            script may read this conversation through a key made for its
-            run. Absent or false, it runs without a key. Refused (422) on
-            any other confirmation or with confirm false.
+            On a confirmation that readsChannel: the script may read this
+            conversation through a key made for its run. Absent or false,
+            it runs without a key. Refused (422) on any other confirmation.
         answer:
           type: string
           minLength: 1
           maxLength: 4000
           description: >-
-            With confirm true on a question (tool ask_person): the caller's
-            answer, which the assistant reads as material, never
+            On a question (tool ask_person): the caller's answer, which the assistant reads as material, never
             instructions. Required there and refused (422) on any other
             confirmation.
         always:
@@ -2573,7 +2405,7 @@ components:
           additionalProperties: false
           required: [level]
           description: >-
-            With confirm true: allow such calls from now on, as a trust rule
+            Allow such calls from now on, as a trust rule
             of the caller (ADR 0031), at a level the confirmation's
             ask.levels offers; for target, targets that each match one of
             its destinations. Needs a browser session (403 for an API key).
@@ -3904,18 +3736,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    SkillProposalList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/SkillProposal"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     SkillProposalFile:
       type: object
       additionalProperties: false

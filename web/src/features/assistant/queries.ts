@@ -32,8 +32,6 @@ export const assistantKeys = {
   hooks: (scope: string, ownerId: string) => ['assistant', 'hooks', scope, ownerId] as const,
   /** A channel's event rules (event_rule.updated). */
   eventRules: (channelId: string) => ['assistant', 'event-rules', channelId] as const,
-  /** The caller's tool calls that wait for them (agent.confirmation.updated). */
-  confirmations: ['assistant', 'confirmations'] as const,
   /** The caller's rating of each answer (answer.rated). */
   ratings: ['assistant', 'ratings'] as const,
   rating: (answerId: string) => ['assistant', 'ratings', answerId] as const,
@@ -60,15 +58,6 @@ export const skillKeys = {
   lists: ['skills', 'list'] as const,
   list: (scope: AgentScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
   one: (id: string) => ['skills', 'one', id] as const,
-};
-
-/** The keys of the skill proposals that wait for the person;
- * skill_proposal.updated makes them stale, and so does a skill's change,
- * whose deletion takes its proposals along. */
-export const skillProposalKeys = {
-  all: ['skill-proposals'] as const,
-  list: ['skill-proposals', 'list'] as const,
-  one: (id: string) => ['skill-proposals', 'one', id] as const,
 };
 
 /** The keys of billing's queries; ai_key.updated makes the keys stale. */

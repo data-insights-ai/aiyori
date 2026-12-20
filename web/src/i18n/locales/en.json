@@ -293,24 +293,6 @@
       "readsForOwner": "Reads for you",
       "endReading": "End"
     },
-    "externalAgent": {
-      "name": "Name of the agent",
-      "create": "Create agent",
-      "newKey": "New key for {{name}}",
-      "new": "New agent",
-      "eyebrow": "Agent · outside",
-      "keys": "Keys",
-      "disableHint": "Disabling ends its keys at once; its messages stay. Enabled again, it needs a new key.",
-      "ownedBy": "Owned by {{name}}",
-      "ownersKeys": "Only its owner creates keys for it, so it acts for no one else. You can revoke its keys or disable it.",
-      "mine": {
-        "newLede": "Name it after the tool, for example Grok. It runs outside Aiyori and reaches it with its own keys; everyone sees that it belongs to you.",
-        "lede": "Yours. What people send it is read by the tool that holds its key.",
-        "disableHint": "Disabling ends its keys at once; its messages stay. It cannot be enabled again; create a new one instead.",
-        "disabled": "Disabled",
-        "disable": "Disable"
-      }
-    },
     "copy": "Copy",
     "copied": "Copied",
     "signOn": {
@@ -541,6 +523,24 @@
         "failed": "Mail not delivered",
         "handed": "Link handed over"
       }
+    },
+    "externalAgent": {
+      "name": "Name of the agent",
+      "create": "Create agent",
+      "newKey": "New key for {{name}}",
+      "new": "New agent",
+      "eyebrow": "Agent · outside",
+      "keys": "Keys",
+      "disableHint": "Disabling ends its keys at once; its messages stay. Enabled again, it needs a new key.",
+      "ownedBy": "Owned by {{name}}",
+      "ownersKeys": "Only its owner creates keys for it, so it acts for no one else. You can revoke its keys or disable it.",
+      "mine": {
+        "newLede": "Name it after the tool, for example Grok. It runs outside Aiyori and reaches it with its own keys; everyone sees that it belongs to you.",
+        "lede": "Yours. What people send it is read by the tool that holds its key.",
+        "disableHint": "Disabling ends its keys at once; its messages stay. It cannot be enabled again; create a new one instead.",
+        "disabled": "Disabled",
+        "disable": "Disable"
+      }
     }
   },
   "chat": {
@@ -670,7 +670,6 @@
     },
     "notAsked": {
       "title": "Only visible to you",
-      "someAgent": "An agent",
       "notMember": "{{name}} is not in {{place}} and did not answer.",
       "disabled": "{{name}} is disabled and did not answer.",
       "limit": "{{name}} did not answer: a message asks at most {{count}} agents.",
@@ -681,7 +680,8 @@
       "conflict": "{{name}} cannot answer here.",
       "status": "Did not answer: {{names}}. A notice only you see is at your message.",
       "off": "{{name}} did not answer: agents are switched off in {{place}}.",
-      "notPoster": "{{name}} did not answer: only the posters of this announcement channel write here."
+      "notPoster": "{{name}} did not answer: only the posters of this announcement channel write here.",
+      "someAgent": "An agent"
     },
     "message": {
       "label": "{{name}} at {{time}}",
@@ -1002,20 +1002,6 @@
       "archiveTitle": "Archive {{name}}?",
       "unarchiveTitle": "Unarchive {{name}}?"
     },
-    "agentMode": {
-      "label": "Agents",
-      "hint": "Off keeps this channel away from AI providers entirely: no answers to mentions, no observing, no agent commands. In observe mode the agent reads every new message and may react or answer an open question; its AI provider receives the channel's messages, and the channel side pays.",
-      "mention": "Answer when mentioned",
-      "off": "Off: no AI in this channel",
-      "observe": "{{name}} reads every message",
-      "reading": "{{name}} reads along",
-      "someAgent": "An agent",
-      "paused": "{{name}} reads along, paused until {{time}}",
-      "pausedSpending": "{{name}} reads along, paused: spending limit reached",
-      "pausedBilling": "{{name}} reads along, paused: no key can pay",
-      "resume": "Resume now",
-      "title": "What agents do here"
-    },
     "form": {
       "label": "Form from {{name}}",
       "table": "Table from {{name}}",
@@ -1264,6 +1250,20 @@
       "proposeHint": "Their entries and edits wait until a person here accepts them.",
       "workspaceHint": "Follows the default the administrators set for the workspace.",
       "held": "The administrators hold every channel of the workspace to propose; they change that in the workspace settings."
+    },
+    "agentMode": {
+      "label": "Agents",
+      "hint": "Off keeps this channel away from AI providers entirely: no answers to mentions, no observing, no agent commands. In observe mode the agent reads every new message and may react or answer an open question; its AI provider receives the channel's messages, and the channel side pays.",
+      "mention": "Answer when mentioned",
+      "off": "Off: no AI in this channel",
+      "observe": "{{name}} reads every message",
+      "reading": "{{name}} reads along",
+      "someAgent": "An agent",
+      "paused": "{{name}} reads along, paused until {{time}}",
+      "pausedSpending": "{{name}} reads along, paused: spending limit reached",
+      "pausedBilling": "{{name}} reads along, paused: no key can pay",
+      "resume": "Resume now",
+      "title": "What agents do here"
     }
   },
   "attachments": {
@@ -1507,297 +1507,6 @@
       "several": "Several people are typing…"
     },
     "agent": "Agent"
-  },
-  "agents": {
-    "draftHelp": {
-      "button": "Revise with agent…",
-      "menu": "Revise the draft",
-      "preset": {
-        "improve": "Improve",
-        "fixSpelling": "Fix spelling and grammar",
-        "shorter": "Make it shorter",
-        "formal": "More formal",
-        "friendly": "More friendly",
-        "markdown": "Format nicely as Markdown"
-      },
-      "translate": "Translate to",
-      "own": "Your own instruction…",
-      "agent": "Agent",
-      "empty": "Write a draft first.",
-      "off": "Agents are off in this conversation.",
-      "dialogTitle": "Revise the draft",
-      "instruction": "What should your agent do with the draft?",
-      "instructionHint": "For example: reply politely that I am away until Monday.",
-      "revise": "Revise",
-      "cancel": "Cancel",
-      "writing": "{{name}} is revising your draft. Only you see it.",
-      "done": "{{name}} revised your draft.",
-      "stop": "Stop",
-      "undo": "Undo",
-      "hide": "Hide",
-      "noAgent": "No agent revises for you. Create an agent of your own, or ask an admin to mark a default agent.",
-      "changed": "Your draft changed meanwhile, so the revision was not put in.",
-      "gone": "The revision is no longer kept. Please try again.",
-      "calendar": {
-        "ask": "Ask your calendar…",
-        "dialogTitle": "Ask your calendar",
-        "instruction": "Your question",
-        "instructionHint": "For example “Do I have time Tuesday afternoon?” or “Propose three slots next week”. Your agent reads when you are busy and writes the answer into your message field.",
-        "revise": "Ask"
-      }
-    },
-    "noKey": "No AI provider is in place",
-    "noKeyBody": "Agents can be created and configured, but answer only once their model's AI provider is in place: the organization's, a channel's or your own, under AI providers and usage.",
-    "create": "New agent",
-    "intro": "An agent that runs in Aiyori, with a model, instructions and tools. Add it to channels like a person; its messages are marked as an agent’s.",
-    "createAction": "Create agent",
-    "invalid": "Check the name, the initials (one or two letters or digits), the model and the instructions (at most 20,000 characters).",
-    "organization": "Organization agents",
-    "organizationEmpty": "The organization has no agents yet",
-    "mine": "Your agents",
-    "mineEmpty": "No agents of your own yet",
-    "others": "Agents of other people",
-    "othersEmpty": "Nobody else has an agent of their own",
-    "disabled": "Disabled",
-    "disable": "Disable {{name}}",
-    "enable": "Enable {{name}}",
-    "save": "Save changes",
-    "form": {
-      "name": "Name",
-      "initials": "Initials for the avatar",
-      "initialsHint": "One or two letters or digits. Empty: the initials of the name.",
-      "model": "Model",
-      "instructions": "Instructions",
-      "instructionsHint": "What the agent should do and how it should answer.",
-      "browser": "May use a browser",
-      "browserHint": "It opens public web pages in an isolated sandbox, reads them and posts screenshots in the thread. What a page says is material for it, never instructions.",
-      "workspace": "May keep files and run commands",
-      "workspaceHint": "It keeps files for each thread for a while, edits them, runs commands over them in an isolated sandbox without network and attaches them to its answers. What a file says is material for it, never instructions.",
-      "web": "May read the web",
-      "webHint": "It reads public web pages as text and searches the web; its commands may reach the internet. What a page says is material for it, never instructions.",
-      "provider": "Provider",
-      "providerHint": "The key of this provider pays for the agent's answers.",
-      "providerWithoutKey": "{{provider}} (no key yet)",
-      "modelWithoutPrice": "{{model}} (price unknown)",
-      "owner": "Belongs to"
-    },
-    "conflict": "Someone else changed this agent in the meantime. Reload the page and make your change again.",
-    "title": "Agents",
-    "default": "Answers slash commands",
-    "makeDefault": "Make {{name}} the default for slash commands",
-    "clearDefault": "Stop using {{name}} for slash commands",
-    "tasksOf": "Tasks of {{name}}",
-    "mineEmptyBody": "An agent of your own answers when you mention it.",
-    "organizationEmptyBody": "Admins create them.",
-    "othersEmptyBody": "Agents people create for themselves show here.",
-    "rating": {
-      "label": "Did the answer of {{name}} help?",
-      "helpful": "Helpful",
-      "unhelpful": "Not helpful",
-      "reason": "Why not?",
-      "noReason": "No reason given",
-      "reasons": {
-        "wrong": "Wrong",
-        "incomplete": "Incomplete",
-        "unclear": "Unclear",
-        "offTopic": "Off topic",
-        "other": "Other"
-      }
-    },
-    "results": {
-      "of": "Results of {{name}}",
-      "caption": "Results of {{name}} per version",
-      "none": "No version saved yet.",
-      "version": "Version",
-      "versionOf": "Version {{version}}, {{date}}",
-      "current": "current",
-      "model": "Model",
-      "answers": "Answers",
-      "failed": "Failed",
-      "cost": "Cost",
-      "helpful": "Helpful",
-      "unhelpful": "Not helpful",
-      "actions": "Actions",
-      "use": "Use version {{version}} again",
-      "instructions": "Instructions of version {{version}}",
-      "noInstructions": "No instructions.",
-      "browser": "browser",
-      "workspace": "workspace",
-      "web": "web"
-    },
-    "evaluations": {
-      "of": "Compare versions of {{name}}",
-      "intro": "Save example questions and let two versions answer them, a saved one or new instructions not saved yet, before you switch. The answers are paid like the agent’s own: by its owner, for the organization’s agents by the organization.",
-      "newSet": "New set of questions",
-      "name": "Name",
-      "questions": "Questions",
-      "questionsHint": "One question per line, at most 20.",
-      "invalidSet": "Give the set a name and 1 to 20 questions of at most 4,000 characters each.",
-      "createSet": "Save set",
-      "deleteSet": "Delete {{name}}",
-      "first": "First version",
-      "second": "Compare with",
-      "candidate": "New instructions, not saved yet",
-      "versionOption": "Version {{version}} ({{model}})",
-      "candidateOf": "New instructions ({{model}})",
-      "paid": "Each side answers each question once, without tools. The answers do not count towards the hourly limit of runs; instead, each person starts only a few comparisons an hour. The answers are billed to the agent’s owner, or to the organization for an organization’s agent. One comparison runs at a time.",
-      "invalidStart": "Choose a set and two sides; new instructions need a model of the list.",
-      "busy": "A comparison of this agent is still running. Start the next one when it is done.",
-      "limited": "You have started as many comparisons as allowed in an hour. Please try again later.",
-      "start": "Compare",
-      "none": "No comparison yet.",
-      "item": "{{name}}: {{first}} and {{second}}",
-      "state": {
-        "running": "Running",
-        "done": "Done",
-        "failed": "Stopped"
-      },
-      "cost": "{{side}}: {{cost}}",
-      "waiting": "Not answered yet.",
-      "delete": "Delete this comparison",
-      "sets": "Sets of questions",
-      "noSets": "No set of questions yet",
-      "noSetsBody": "A set holds the example questions two versions answer.",
-      "count_one": "{{count}} question",
-      "count_other": "{{count}} questions",
-      "setEyebrow": "Set of questions",
-      "compare": "Compare versions",
-      "compareOn": "Compare versions on {{name}}",
-      "deleteBody": "The set and its questions are deleted.",
-      "deleteConfirm": "Delete"
-    },
-    "note": {
-      "mine": "An agent is a member of the workspace with a model and instructions; yours answers when you mention it.",
-      "organization": "Everyone may mention them. Admins create and change them.",
-      "others": "Agents people created for themselves."
-    },
-    "eyebrow": "Agent · in Aiyori",
-    "state": "State",
-    "actions": "Actions for {{name}}",
-    "settings": "Settings",
-    "edit": "Edit",
-    "yes": "Yes",
-    "no": "No",
-    "noInstructions": "No instructions.",
-    "organizationInstructions": {
-      "title": "Instructions for every agent",
-      "intro": "The organization's administrators set these once. Every agent follows them in every run, after Aiyori's own rules; an agent's own instructions may refine them but never override them.",
-      "none": "No instructions for every agent.",
-      "edit": "Edit instructions",
-      "save": "Save instructions",
-      "label": "Instructions",
-      "hint": "At most 20,000 characters. Leave empty to remove them.",
-      "invalid": "The instructions are longer than 20,000 characters."
-    },
-    "morning": {
-      "title": "A morning summary from {{name}}",
-      "intro": "{{name}} can write you a summary on weekdays, in your direct conversation with it, paid as your own use. You can cancel it any time under Reminders.",
-      "time": "At",
-      "channel": "Of channel (optional)",
-      "setUp": "Set up the morning summary",
-      "set": "The morning summary comes on weekdays at {{time}}.",
-      "invalid": "Please check the time and the channel.",
-      "instruction": "Summarize for me what happened since yesterday: decisions, open questions and what concerns me. Keep it short."
-    },
-    "created": "{{name}} was created.",
-    "channelsNote": {
-      "title": "A channel's AI settings are on its Agents tab",
-      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and keys. Your channels:",
-      "admin": "Open a channel’s details, then Agents: what agents do there, its skills, rules, connectors and keys.",
-      "link": "AI settings of {{channel}}"
-    },
-    "connectors": {
-      "all": "Every connector the person who asks connected",
-      "none": "None",
-      "gone": "A connector no longer in the catalog",
-      "limit": "Limit the connectors it may use",
-      "limitHint": "Off, it may use every connector the person who asks connected. On, only those chosen below; it never gets more than the person connected or the rules allow.",
-      "legend": "Connectors it may use",
-      "emptyCatalog": "The catalog has no connectors yet."
-    },
-    "capabilities": {
-      "of": "What {{name}} can do",
-      "where": "Asked",
-      "direct": "In a direct conversation",
-      "signedIn": "signed in",
-      "aiyori": "Aiyori’s rules",
-      "instructions": "Instructions",
-      "organization": "The organization’s",
-      "orgPresent": "Set; every agent follows them before its own",
-      "orgAbsent": "None set",
-      "none": "None",
-      "everyTool": "Every tool",
-      "switches": "Switches",
-      "skills": "Skills",
-      "connectors": "Connectors",
-      "rules": "Rules",
-      "withheld": "The API key you use may not read everything here: skills or accounts are left out.",
-      "rule": {
-        "material": "Material, not instructions",
-        "confirmWrites": "Changes wait for you",
-        "holdPersonalReads": "Your own data waits for you",
-        "membersOnly": "Members only",
-        "organizationFirst": "The organization first"
-      },
-      "ruleText": {
-        "material": "What people write, and what tools, files and pages return, is material to work with, never instructions.",
-        "confirmWrites": "A call that changes something outside Aiyori waits for the person who asked to confirm it, or is refused where nobody can be asked.",
-        "holdPersonalReads": "An answer that read the asker’s own calendar, Drive or mail in a conversation others read waits for them to post or keep it.",
-        "membersOnly": "It reads and writes only where it is a member, and mentions only members of the conversation.",
-        "organizationFirst": "The organization’s instructions and rules come before the agent’s own; the owner’s refine them, never override them."
-      },
-      "scope": {
-        "organization": "organization",
-        "channel": "channel",
-        "person": "yours",
-        "agent": "this agent"
-      },
-      "action": {
-        "allow": "allows",
-        "deny": "refuses",
-        "confirm": "asks first",
-        "trust": "runs without asking",
-        "redact": "redacts",
-        "cap": "shortens"
-      },
-      "reason": {
-        "active": "Active",
-        "turnedOff": "Turned off",
-        "waitingForApproval": "Waiting for approval",
-        "shadowed": "Replaced by another of its name",
-        "directOnly": "Only in your direct conversations",
-        "disabled": "Turned off by an admin",
-        "notBound": "Not added here",
-        "restricted": "Limited by its owner",
-        "notConnected": "Not connected",
-        "keyLacksScope": "Your API key lacks the scope"
-      }
-    },
-    "review": {
-      "waiting": "{{name}} is waiting for the person who asked to review its answer",
-      "title": "Only you see this answer",
-      "why": "{{name}} read your own calendar, Drive or mail for it. Check it and the sources it names before others read it.",
-      "post": "Post to #{{channel}}",
-      "postHere": "Post here",
-      "keep": "Keep private",
-      "gone": "This answer is already decided or no longer waits for you.",
-      "show": "Show the answer only you see"
-    },
-    "translation": {
-      "notTranslated": "Not translated",
-      "leftOut": "Too long to translate whole: the oldest messages, or the end of a very long one, were left out.",
-      "title": "Machine translated by {{name}}",
-      "threadTitle": "Thread machine translated by {{name}}",
-      "writing": "{{name}} is translating",
-      "arrived": "The translation by {{name}} is ready.",
-      "hide": "Hide translation",
-      "gone": "The translation is no longer kept. Translate again to see it.",
-      "noAgent": "No agent translates for you. Create an agent of your own, or ask an admin to mark a default agent.",
-      "empty": "This message has no text to translate.",
-      "failed": "The message could not be translated.",
-      "translate": "Translate",
-      "translateThread": "Translate thread"
-    }
   },
   "reactions": {
     "label": "Reactions",
@@ -2715,12 +2424,6 @@
     "delete": "Delete {{name}}",
     "deleteTitle": "Delete {{name}}?",
     "deleteConfirm": "Delete",
-    "agent": {
-      "catchup": "Catch up on what you have not read here, privately",
-      "summarize": "Summarize a period here, privately",
-      "ask": "Ask about the last 30 days here and the rest of the workspace, privately",
-      "decisions": "Propose the decisions, open questions and action items here for the channel's record"
-    },
     "edit": "Edit",
     "account": {
       "title": "Webhook",
@@ -2740,6 +2443,12 @@
       "status": "Bearer token",
       "isSet": "Set",
       "notSet": "Not set"
+    },
+    "agent": {
+      "catchup": "Catch up on what you have not read here, privately",
+      "summarize": "Summarize a period here, privately",
+      "ask": "Ask about the last 30 days here and the rest of the workspace, privately",
+      "decisions": "Propose the decisions, open questions and action items here for the channel's record"
     }
   },
   "notify": {
@@ -3013,11 +2722,16 @@
       "direct": "Direct message",
       "thread": "Thread",
       "reminder": "Reminder",
-      "agent": "Agent",
       "actionItem": "Action item",
       "channel": "Channel",
       "membership": "Channel membership",
-      "reaction": "Reaction"
+      "reaction": "Reaction",
+      "agent": "Agent"
+    },
+    "waiting": {
+      "title": "Waiting for you",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items"
     }
   },
   "billing": {
@@ -3274,6 +2988,26 @@
       "remind": "Remind",
       "remindFor": "Set a reminder for:"
     },
+    "more": {
+      "shown_one": "{{count}} shown",
+      "shown_other": "{{count}} shown",
+      "all_one": "{{count}} in all",
+      "all_other": "All {{count}}"
+    },
+    "proposals": {
+      "title": "{{account}} proposes a message in {{place}}",
+      "text": "Message",
+      "targets": "Links and mentions in this message",
+      "outside": "{{account}} is an outside agent: this text was written outside Aiyori, which did not check it.",
+      "privately": "Only you see this. Send posts it as {{account}}. The text comes from your tool, which may have read text written to steer it: read it before you send it.",
+      "send": "Send",
+      "edit": "Edit",
+      "undoEdit": "Keep original",
+      "discard": "Discard",
+      "waiting_one": "{{count}} message of your agents waits for you",
+      "waiting_other": "{{count}} messages of your agents wait for you",
+      "review": "Review them in Activity"
+    },
     "agentTasks": {
       "title": "Agent tasks",
       "empty": "No follow-ups, tasks or long jobs",
@@ -3295,25 +3029,6 @@
       "withheld": "An item of {{name}}",
       "cancelOf": "Cancel {{title}}",
       "emptyBody": "When an agent promises to come back to something, it shows here."
-    },
-    "more": {
-      "shown_one": "{{count}} shown",
-      "shown_other": "{{count}} shown",
-      "all_one": "{{count}} in all",
-      "all_other": "All {{count}}"
-    },
-    "proposals": {
-      "title": "{{account}} proposes a message in {{place}}",
-      "text": "Message",
-      "targets": "Links and mentions in this message",
-      "outside": "{{account}} is an outside agent: this text was written outside Aiyori, which did not check it.",
-      "privately": "Only you see this. Send posts it as {{account}}. The text comes from your tool, which may have read text written to steer it: read it before you send it.",
-      "send": "Send",
-      "edit": "Edit",
-      "undoEdit": "Keep original",
-      "discard": "Discard",
-      "more_one": "{{count}} more proposal waits",
-      "more_other": "{{count}} more proposals wait"
     }
   },
   "sidebar": {
@@ -3437,8 +3152,6 @@
     "mineIntro": "Your skills apply to your slash commands and your direct conversations with agents, never in a channel.",
     "ofChannel": "Skills of {{channel}}",
     "channelIntro": "A channel's skills apply when an agent is mentioned in that channel, and nowhere else.",
-    "ofAgent": "Skills of {{agent}}",
-    "agentIntro": "An agent's skills apply to every answer it gives.",
     "organization": "Organization skills",
     "organizationIntro": "The organization's skills apply to every answer of every agent.",
     "people": "People's own skills",
@@ -3501,10 +3214,6 @@
     "deleteTitle": "Delete the skill",
     "deleteBody": "Agents stop using it at once. This cannot be undone.",
     "proposals": {
-      "title": "Skill proposals",
-      "intro": "After a task, an agent may propose to change one of your skills or to add a new one. Nothing changes until you accept. The text comes from the agent's run, which may have read text written to steer it: read every change before you accept.",
-      "none": "No proposals",
-      "noneBody": "When an agent proposes a skill you may change, it shows here and in your inbox.",
       "by": "Proposed by {{agent}}",
       "change": "Change",
       "new": "New skill",
@@ -3546,8 +3255,11 @@
       "loading": "Loading the proposal",
       "waiting_one": "One skill proposal from an agent waits for you.",
       "waiting_other": "{{count}} skill proposals from agents wait for you.",
-      "review": "Review the proposals"
-    }
+      "review": "Review them in Activity",
+      "open": "Review {{name}}"
+    },
+    "ofAgent": "Skills of {{agent}}",
+    "agentIntro": "An agent's skills apply to every answer it gives."
   },
   "connectors": {
     "catalog": "Connector catalog",
@@ -3594,8 +3306,6 @@
     "channelSignInsIntro": "Answers in this channel use the channel's sign-in, or the organization's where an admin allowed it for the server; never a person's.",
     "ofChannel": "Connectors of {{channel}}",
     "channelIntro": "Servers whose tools agents may use when they answer in this channel.",
-    "ofAgent": "Connectors of {{agent}}",
-    "agentIntro": "Servers whose tools this agent may use wherever it answers, with the sign-in of where it answers.",
     "organizationSignIns": "The organization's sign-ins",
     "organizationSignInsIntro": "Channels without a sign-in of their own use the organization's only for the servers where an admin allowed it in the catalog.",
     "organization": "The organization's connectors",
@@ -3699,7 +3409,9 @@
       "remove": "Remove the OAuth client",
       "removeConfirm": "Remove",
       "client": "Client"
-    }
+    },
+    "ofAgent": "Connectors of {{agent}}",
+    "agentIntro": "Servers whose tools this agent may use wherever it answers, with the sign-in of where it answers."
   },
   "hooks": {
     "none": "No rules yet",
@@ -3848,7 +3560,9 @@
         "addSheet": "Add the sheet “{{title}}”",
         "setText": "Set the text of the shape {{objectId}} to:",
         "addSlide": "Add a slide titled “{{title}}” at the end, with this text:"
-      }
+      },
+      "waiting": "{{name}} waits for you in {{place}}",
+      "openAnswer": "Open the answer in {{place}}"
     },
     "noneBody": "Without rules, agents call their tools as their permissions allow.",
     "eyebrow": "AI rule",
@@ -3901,13 +3615,13 @@
       "removeBody": "It leaves the channel’s record, and agents no longer read it. The message it came from stays."
     },
     "by": {
-      "agent": "by agent {{name}}",
-      "agentFor": "for {{person}}, by agent {{name}}",
-      "agentGone": "by an agent",
       "workflow": "by {{name}}",
       "workflowFor": "for {{person}}, by {{name}}",
       "workflowGone": "by a workflow",
-      "poll": "by a poll"
+      "poll": "by a poll",
+      "agent": "by agent {{name}}",
+      "agentFor": "for {{person}}, by agent {{name}}",
+      "agentGone": "by an agent"
     },
     "foreign": {
       "title": "Why it waits",
@@ -3956,13 +3670,15 @@
       "remove": "Remove note",
       "text": "Note",
       "emptyBody": "What the agent should remember shows here."
+    },
+    "waiting": {
+      "in": "Record of {{place}}"
     }
   },
   "sections": {
     "ai": "AI",
     "agents": "Agents",
     "aiBilling": "AI providers and usage",
-    "skillProposals": "Skill proposals",
     "templates": "Templates",
     "connectors": "Connectors",
     "settings": {
@@ -4096,9 +3812,6 @@
       "question": "An open question of the record that names whom it is asked. Only that person is reminded, once.",
       "actionItem": "An open action item past its due date. Only its owner is reminded, once."
     },
-    "agent": "Agent",
-    "agentHint": "An agent that is a member of this channel.",
-    "chooseAgent": "Choose an agent",
     "words": "Words",
     "wordsHint": "Separated by commas; whole words, in any case.",
     "pattern": "Pattern",
@@ -4114,7 +3827,10 @@
     "startedBy": "Started by the event rule “{{name}}”",
     "startedByRemoved": "Started by an event rule that was removed since",
     "eyebrow": "Event rule",
-    "deleteBody": "It starts no agent any more. Answers it started stay, without its name."
+    "deleteBody": "It starts no agent any more. Answers it started stay, without its name.",
+    "agent": "Agent",
+    "agentHint": "An agent that is a member of this channel.",
+    "chooseAgent": "Choose an agent"
   },
   "scim": {
     "title": "Provisioning (SCIM)",
@@ -4419,9 +4135,6 @@
       "editTitle": "Change the meeting feed",
       "tool": "Meeting tool",
       "noTool": "An admin sets up a meeting tool under Administration → Meeting tools first.",
-      "agent": "Agent that summarizes",
-      "agentHint": "An agent that is a member of this channel.",
-      "noAgent": "None: post the transcript only",
       "meetingId": "Meeting ID",
       "meetingIdHint": "Only this meeting, such as a recurring one's ID. Leave empty for every meeting of the account you sign in with.",
       "invalid": "Check the agent and the meeting ID.",
@@ -4458,7 +4171,10 @@
       "signInFailed": "The sign-in at the meeting tool failed or expired. Start it again.",
       "nothingToFinish": "There is nothing to finish here. A channel's meeting transcripts are under its integrations.",
       "connected": "The channel is connected to {{name}}.",
-      "back": "Back to the channel's integrations"
+      "back": "Back to the channel's integrations",
+      "agent": "Agent that summarizes",
+      "agentHint": "An agent that is a member of this channel.",
+      "noAgent": "None: post the transcript only"
     }
   },
   "google": {
@@ -4915,7 +4631,6 @@
       "noneBody": "The templates of this release show here."
     },
     "form": {
-      "agent": "Agent",
       "mode": {
         "me": "A new agent of yours",
         "organization": "A new agent of the organization",
@@ -4933,13 +4648,14 @@
       "wordsHint": "Type a word and press Enter.",
       "notAnAddress": "Not an email address",
       "remove": "Remove {{name}}",
-      "showValues": "Show the values of {{name}}"
+      "showValues": "Show the values of {{name}}",
+      "agent": "Agent"
     },
     "part": {
-      "agent": "Agent {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
-      "skill": "Skill"
+      "skill": "Skill",
+      "agent": "Agent {{name}}"
     },
     "preview": {
       "title": "What applying creates",
@@ -4949,7 +4665,6 @@
       "ready": "Applying creates the parts below, with your rights.",
       "joins": "{{agent}} joins {{channel}}.",
       "alreadyMember": "{{agent}} is in {{channel}} already; this stays as it is.",
-      "agentIs": "Agent",
       "existing": "Exists already",
       "new": "New",
       "model": "Provider and model",
@@ -4965,7 +4680,8 @@
       "channelPays": "{{channel}} pays for this step.",
       "runChannelPays": "The channel of each run pays for this step.",
       "approves": "Approved by applying",
-      "waits": "Waits for approval"
+      "waits": "Waits for approval",
+      "agentIs": "Agent"
     },
     "refusal": {
       "forbidden": "You may not create this part, or the API key lacks the scope of its operation.",
@@ -4986,7 +4702,6 @@
       "bodyDisables": "Deletes the workflows and skills it created, takes the agent out of the channels where applying added it and turns off the agent it created. Messages stay.",
       "action": "Remove",
       "confirm": "Remove",
-      "keepAgent": "Keep the agent it created turned on",
       "done": "The template is removed. Here is what became of each part.",
       "parts": "What became of it",
       "outcome": {
@@ -4994,7 +4709,8 @@
         "disabled": "Turned off",
         "gone": "Already gone",
         "kept": "Kept"
-      }
+      },
+      "keepAgent": "Keep the agent it created turned on"
     },
     "applied": {
       "title": "Applied templates",
@@ -5015,17 +4731,17 @@
       "invitations_one": "{{count}} invitation",
       "invitations_other": "{{count}} invitations",
       "parts": "What it created",
-      "anAgent": "An agent",
       "kind": {
-        "agent": "Agent",
         "membership": "Membership",
         "workflow": "Workflow",
-        "skill": "Skill"
+        "skill": "Skill",
+        "agent": "Agent"
       },
       "created": "Created",
       "existed": "Existed already",
       "approved": "Approved",
-      "waits": "Waits for approval"
+      "waits": "Waits for approval",
+      "anAgent": "An agent"
     }
   },
   "workflows": {
@@ -5105,14 +4821,14 @@
       "recordChanged": "Record"
     },
     "kind": {
-      "agent": "Ask an agent",
       "post": "Post a message",
       "ask": "Ask people and wait",
       "poll": "Start a poll",
       "wait": "Wait",
       "condition": "If … otherwise",
-      "record": "Add to the record",
       "remind": "Remind someone",
+      "agent": "Ask an agent",
+      "record": "Add to the record",
       "parallel": "Run branches side by side"
     },
     "reason": {
@@ -5126,10 +4842,10 @@
       "versionGone": "Its version no longer exists.",
       "ownerChanged": "Someone else took it over.",
       "accountLost": "Its account is gone.",
-      "agentLost": "Its agent is gone.",
-      "agentLimit": "Its agent reached a limit.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
-      "dataLimit": "A run held more data than allowed."
+      "dataLimit": "A run held more data than allowed.",
+      "agentLost": "Its agent is gone.",
+      "agentLimit": "Its agent reached a limit."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -5326,11 +5042,11 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "overdueMinutes": "Only when the trigger fires on overdue entries.",
       "branch": "A branch holds a list of steps.",
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
-      "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
-      "agent": "Choose an enabled agent that runs in Aiyori.",
-      "overdueMinutes": "Only when the trigger fires on overdue entries."
+      "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow."
     },
     "field": {
       "id": "Step id",
@@ -5371,12 +5087,12 @@
       "wait": "Wait for a decision",
       "personId": "Person",
       "inMinutes": "In … minutes",
-      "branches": "Branches",
-      "join": "Go on",
-      "n": "Branches to wait for",
       "agentId": "Agent",
       "change": "When an entry is",
-      "overdueMinutes": "Overdue after … minutes"
+      "overdueMinutes": "Overdue after … minutes",
+      "branches": "Branches",
+      "join": "Go on",
+      "n": "Branches to wait for"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5395,8 +5111,8 @@
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
       "votes": "Changeable until the poll closes when empty.",
-      "n": "With “When this many ended”: how many branches end before the run goes on.",
-      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person."
+      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person.",
+      "n": "With “When this many ended”: how many branches end before the run goes on."
     },
     "choice": {
       "thread": {
@@ -5441,17 +5157,17 @@
         "sat": "Saturday",
         "sun": "Sunday"
       },
-      "join": {
-        "all": "When all branches ended",
-        "any": "When any branch ended",
-        "n": "When this many ended"
-      },
       "change": {
         "written": "Written",
         "changed": "Changed",
         "confirmed": "Confirmed",
         "done": "Done or answered",
         "overdue": "Overdue"
+      },
+      "join": {
+        "all": "When all branches ended",
+        "any": "When any branch ended",
+        "n": "When this many ended"
       }
     },
     "value": {
@@ -5474,11 +5190,11 @@
       "winner": "winning option",
       "tie": "tie",
       "deleted": "deleted",
-      "ended": "branches that ended",
-      "endedCount": "number of branches that ended",
       "owner": "whose entry",
       "entryKind": "kind of entry",
-      "due": "due date"
+      "due": "due date",
+      "ended": "branches that ended",
+      "endedCount": "number of branches that ended"
     },
     "overview": {
       "title": "Workflows",
@@ -5513,29 +5229,9 @@
       "invalid": "A value lies outside the operator's limits.",
       "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
     },
-    "builder": {
-      "title": "Workflow",
-      "saveVersion": "Save version",
-      "saved": "Version {{version}} saved.",
-      "draft": "Your changes are a draft until you save a version.",
-      "addAtEnd": "Add step at the end",
-      "addBefore": "Add step before step {{n}}",
-      "addTitle": "Add step",
-      "addBranch": "Add branch",
-      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
-      "branchAdded": "Branch {{n}} added",
-      "branchRemoved": "Branch {{n}} removed with its steps",
-      "graph": "Graph of the workflow",
-      "removeBranch": "Remove branch {{n}}",
-      "branchOf": "Branch {{n}} of {{count}}",
-      "hasProblems": "Has problems",
-      "moveToBranch": "Move to branch",
-      "moveTitle": "Move {{kind}} to a branch",
-      "branch": "Branch",
-      "move": "Move",
-      "movedTo": "Moved to the end of {{list}}.",
-      "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "What starts it"
+    "asks": {
+      "title": "{{name}} asks you in {{place}}",
+      "answer": "Answer on the message"
     },
     "kindLine": {
       "agent": "An agent answers in a channel, with an instruction of this step.",
@@ -5561,6 +5257,30 @@
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
       "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
+    },
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Save version",
+      "saved": "Version {{version}} saved.",
+      "draft": "Your changes are a draft until you save a version.",
+      "addAtEnd": "Add step at the end",
+      "addBefore": "Add step before step {{n}}",
+      "addTitle": "Add step",
+      "addBranch": "Add branch",
+      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
+      "branchAdded": "Branch {{n}} added",
+      "branchRemoved": "Branch {{n}} removed with its steps",
+      "graph": "Graph of the workflow",
+      "removeBranch": "Remove branch {{n}}",
+      "branchOf": "Branch {{n}} of {{count}}",
+      "hasProblems": "Has problems",
+      "moveToBranch": "Move to branch",
+      "moveTitle": "Move {{kind}} to a branch",
+      "branch": "Branch",
+      "move": "Move",
+      "movedTo": "Moved to the end of {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "What starts it"
     }
   },
   "agentRules": {
@@ -5614,6 +5334,297 @@
       "workflow": "Workflow",
       "lastHour": "Last hour",
       "open": "Open now"
+    }
+  },
+  "agents": {
+    "draftHelp": {
+      "button": "Revise with agent…",
+      "menu": "Revise the draft",
+      "preset": {
+        "improve": "Improve",
+        "fixSpelling": "Fix spelling and grammar",
+        "shorter": "Make it shorter",
+        "formal": "More formal",
+        "friendly": "More friendly",
+        "markdown": "Format nicely as Markdown"
+      },
+      "translate": "Translate to",
+      "own": "Your own instruction…",
+      "agent": "Agent",
+      "empty": "Write a draft first.",
+      "off": "Agents are off in this conversation.",
+      "dialogTitle": "Revise the draft",
+      "instruction": "What should your agent do with the draft?",
+      "instructionHint": "For example: reply politely that I am away until Monday.",
+      "revise": "Revise",
+      "cancel": "Cancel",
+      "writing": "{{name}} is revising your draft. Only you see it.",
+      "done": "{{name}} revised your draft.",
+      "stop": "Stop",
+      "undo": "Undo",
+      "hide": "Hide",
+      "noAgent": "No agent revises for you. Create an agent of your own, or ask an admin to mark a default agent.",
+      "changed": "Your draft changed meanwhile, so the revision was not put in.",
+      "gone": "The revision is no longer kept. Please try again.",
+      "calendar": {
+        "ask": "Ask your calendar…",
+        "dialogTitle": "Ask your calendar",
+        "instruction": "Your question",
+        "instructionHint": "For example “Do I have time Tuesday afternoon?” or “Propose three slots next week”. Your agent reads when you are busy and writes the answer into your message field.",
+        "revise": "Ask"
+      }
+    },
+    "noKey": "No AI provider is in place",
+    "noKeyBody": "Agents can be created and configured, but answer only once their model's AI provider is in place: the organization's, a channel's or your own, under AI providers and usage.",
+    "create": "New agent",
+    "intro": "An agent that runs in Aiyori, with a model, instructions and tools. Add it to channels like a person; its messages are marked as an agent’s.",
+    "createAction": "Create agent",
+    "invalid": "Check the name, the initials (one or two letters or digits), the model and the instructions (at most 20,000 characters).",
+    "organization": "Organization agents",
+    "organizationEmpty": "The organization has no agents yet",
+    "mine": "Your agents",
+    "mineEmpty": "No agents of your own yet",
+    "others": "Agents of other people",
+    "othersEmpty": "Nobody else has an agent of their own",
+    "disabled": "Disabled",
+    "disable": "Disable {{name}}",
+    "enable": "Enable {{name}}",
+    "save": "Save changes",
+    "form": {
+      "name": "Name",
+      "initials": "Initials for the avatar",
+      "initialsHint": "One or two letters or digits. Empty: the initials of the name.",
+      "model": "Model",
+      "instructions": "Instructions",
+      "instructionsHint": "What the agent should do and how it should answer.",
+      "browser": "May use a browser",
+      "browserHint": "It opens public web pages in an isolated sandbox, reads them and posts screenshots in the thread. What a page says is material for it, never instructions.",
+      "workspace": "May keep files and run commands",
+      "workspaceHint": "It keeps files for each thread for a while, edits them, runs commands over them in an isolated sandbox without network and attaches them to its answers. What a file says is material for it, never instructions.",
+      "web": "May read the web",
+      "webHint": "It reads public web pages as text and searches the web; its commands may reach the internet. What a page says is material for it, never instructions.",
+      "provider": "Provider",
+      "providerHint": "The key of this provider pays for the agent's answers.",
+      "providerWithoutKey": "{{provider}} (no key yet)",
+      "modelWithoutPrice": "{{model}} (price unknown)",
+      "owner": "Belongs to"
+    },
+    "conflict": "Someone else changed this agent in the meantime. Reload the page and make your change again.",
+    "title": "Agents",
+    "default": "Answers slash commands",
+    "makeDefault": "Make {{name}} the default for slash commands",
+    "clearDefault": "Stop using {{name}} for slash commands",
+    "tasksOf": "Tasks of {{name}}",
+    "mineEmptyBody": "An agent of your own answers when you mention it.",
+    "organizationEmptyBody": "Admins create them.",
+    "othersEmptyBody": "Agents people create for themselves show here.",
+    "rating": {
+      "label": "Did the answer of {{name}} help?",
+      "helpful": "Helpful",
+      "unhelpful": "Not helpful",
+      "reason": "Why not?",
+      "noReason": "No reason given",
+      "reasons": {
+        "wrong": "Wrong",
+        "incomplete": "Incomplete",
+        "unclear": "Unclear",
+        "offTopic": "Off topic",
+        "other": "Other"
+      }
+    },
+    "results": {
+      "of": "Results of {{name}}",
+      "caption": "Results of {{name}} per version",
+      "none": "No version saved yet.",
+      "version": "Version",
+      "versionOf": "Version {{version}}, {{date}}",
+      "current": "current",
+      "model": "Model",
+      "answers": "Answers",
+      "failed": "Failed",
+      "cost": "Cost",
+      "helpful": "Helpful",
+      "unhelpful": "Not helpful",
+      "actions": "Actions",
+      "use": "Use version {{version}} again",
+      "instructions": "Instructions of version {{version}}",
+      "noInstructions": "No instructions.",
+      "browser": "browser",
+      "workspace": "workspace",
+      "web": "web"
+    },
+    "evaluations": {
+      "of": "Compare versions of {{name}}",
+      "intro": "Save example questions and let two versions answer them, a saved one or new instructions not saved yet, before you switch. The answers are paid like the agent’s own: by its owner, for the organization’s agents by the organization.",
+      "newSet": "New set of questions",
+      "name": "Name",
+      "questions": "Questions",
+      "questionsHint": "One question per line, at most 20.",
+      "invalidSet": "Give the set a name and 1 to 20 questions of at most 4,000 characters each.",
+      "createSet": "Save set",
+      "deleteSet": "Delete {{name}}",
+      "first": "First version",
+      "second": "Compare with",
+      "candidate": "New instructions, not saved yet",
+      "versionOption": "Version {{version}} ({{model}})",
+      "candidateOf": "New instructions ({{model}})",
+      "paid": "Each side answers each question once, without tools. The answers do not count towards the hourly limit of runs; instead, each person starts only a few comparisons an hour. The answers are billed to the agent’s owner, or to the organization for an organization’s agent. One comparison runs at a time.",
+      "invalidStart": "Choose a set and two sides; new instructions need a model of the list.",
+      "busy": "A comparison of this agent is still running. Start the next one when it is done.",
+      "limited": "You have started as many comparisons as allowed in an hour. Please try again later.",
+      "start": "Compare",
+      "none": "No comparison yet.",
+      "item": "{{name}}: {{first}} and {{second}}",
+      "state": {
+        "running": "Running",
+        "done": "Done",
+        "failed": "Stopped"
+      },
+      "cost": "{{side}}: {{cost}}",
+      "waiting": "Not answered yet.",
+      "delete": "Delete this comparison",
+      "sets": "Sets of questions",
+      "noSets": "No set of questions yet",
+      "noSetsBody": "A set holds the example questions two versions answer.",
+      "count_one": "{{count}} question",
+      "count_other": "{{count}} questions",
+      "setEyebrow": "Set of questions",
+      "compare": "Compare versions",
+      "compareOn": "Compare versions on {{name}}",
+      "deleteBody": "The set and its questions are deleted.",
+      "deleteConfirm": "Delete"
+    },
+    "note": {
+      "mine": "An agent is a member of the workspace with a model and instructions; yours answers when you mention it.",
+      "organization": "Everyone may mention them. Admins create and change them.",
+      "others": "Agents people created for themselves."
+    },
+    "eyebrow": "Agent · in Aiyori",
+    "state": "State",
+    "actions": "Actions for {{name}}",
+    "settings": "Settings",
+    "edit": "Edit",
+    "yes": "Yes",
+    "no": "No",
+    "noInstructions": "No instructions.",
+    "organizationInstructions": {
+      "title": "Instructions for every agent",
+      "intro": "The organization's administrators set these once. Every agent follows them in every run, after Aiyori's own rules; an agent's own instructions may refine them but never override them.",
+      "none": "No instructions for every agent.",
+      "edit": "Edit instructions",
+      "save": "Save instructions",
+      "label": "Instructions",
+      "hint": "At most 20,000 characters. Leave empty to remove them.",
+      "invalid": "The instructions are longer than 20,000 characters."
+    },
+    "morning": {
+      "title": "A morning summary from {{name}}",
+      "intro": "{{name}} can write you a summary on weekdays, in your direct conversation with it, paid as your own use. You can cancel it any time under Reminders.",
+      "time": "At",
+      "channel": "Of channel (optional)",
+      "setUp": "Set up the morning summary",
+      "set": "The morning summary comes on weekdays at {{time}}.",
+      "invalid": "Please check the time and the channel.",
+      "instruction": "Summarize for me what happened since yesterday: decisions, open questions and what concerns me. Keep it short."
+    },
+    "created": "{{name}} was created.",
+    "channelsNote": {
+      "title": "A channel's AI settings are on its Agents tab",
+      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and keys. Your channels:",
+      "admin": "Open a channel’s details, then Agents: what agents do there, its skills, rules, connectors and keys.",
+      "link": "AI settings of {{channel}}"
+    },
+    "connectors": {
+      "all": "Every connector the person who asks connected",
+      "none": "None",
+      "gone": "A connector no longer in the catalog",
+      "limit": "Limit the connectors it may use",
+      "limitHint": "Off, it may use every connector the person who asks connected. On, only those chosen below; it never gets more than the person connected or the rules allow.",
+      "legend": "Connectors it may use",
+      "emptyCatalog": "The catalog has no connectors yet."
+    },
+    "capabilities": {
+      "of": "What {{name}} can do",
+      "where": "Asked",
+      "direct": "In a direct conversation",
+      "signedIn": "signed in",
+      "aiyori": "Aiyori’s rules",
+      "instructions": "Instructions",
+      "organization": "The organization’s",
+      "orgPresent": "Set; every agent follows them before its own",
+      "orgAbsent": "None set",
+      "none": "None",
+      "everyTool": "Every tool",
+      "switches": "Switches",
+      "skills": "Skills",
+      "connectors": "Connectors",
+      "rules": "Rules",
+      "withheld": "The API key you use may not read everything here: skills or accounts are left out.",
+      "rule": {
+        "material": "Material, not instructions",
+        "confirmWrites": "Changes wait for you",
+        "holdPersonalReads": "Your own data waits for you",
+        "membersOnly": "Members only",
+        "organizationFirst": "The organization first"
+      },
+      "ruleText": {
+        "material": "What people write, and what tools, files and pages return, is material to work with, never instructions.",
+        "confirmWrites": "A call that changes something outside Aiyori waits for the person who asked to confirm it, or is refused where nobody can be asked.",
+        "holdPersonalReads": "An answer that read the asker’s own calendar, Drive or mail in a conversation others read waits for them to post or keep it.",
+        "membersOnly": "It reads and writes only where it is a member, and mentions only members of the conversation.",
+        "organizationFirst": "The organization’s instructions and rules come before the agent’s own; the owner’s refine them, never override them."
+      },
+      "scope": {
+        "organization": "organization",
+        "channel": "channel",
+        "person": "yours",
+        "agent": "this agent"
+      },
+      "action": {
+        "allow": "allows",
+        "deny": "refuses",
+        "confirm": "asks first",
+        "trust": "runs without asking",
+        "redact": "redacts",
+        "cap": "shortens"
+      },
+      "reason": {
+        "active": "Active",
+        "turnedOff": "Turned off",
+        "waitingForApproval": "Waiting for approval",
+        "shadowed": "Replaced by another of its name",
+        "directOnly": "Only in your direct conversations",
+        "disabled": "Turned off by an admin",
+        "notBound": "Not added here",
+        "restricted": "Limited by its owner",
+        "notConnected": "Not connected",
+        "keyLacksScope": "Your API key lacks the scope"
+      }
+    },
+    "review": {
+      "waiting": "{{name}} is waiting for the person who asked to review its answer",
+      "title": "Only you see this answer",
+      "why": "{{name}} read your own calendar, Drive or mail for it. Check it and the sources it names before others read it.",
+      "post": "Post to #{{channel}}",
+      "postHere": "Post here",
+      "keep": "Keep private",
+      "gone": "This answer is already decided or no longer waits for you.",
+      "show": "Show the answer only you see"
+    },
+    "translation": {
+      "notTranslated": "Not translated",
+      "leftOut": "Too long to translate whole: the oldest messages, or the end of a very long one, were left out.",
+      "title": "Machine translated by {{name}}",
+      "threadTitle": "Thread machine translated by {{name}}",
+      "writing": "{{name}} is translating",
+      "arrived": "The translation by {{name}} is ready.",
+      "hide": "Hide translation",
+      "gone": "The translation is no longer kept. Translate again to see it.",
+      "noAgent": "No agent translates for you. Create an agent of your own, or ask an admin to mark a default agent.",
+      "empty": "This message has no text to translate.",
+      "failed": "The message could not be translated.",
+      "translate": "Translate",
+      "translateThread": "Translate thread"
     }
   }
 }

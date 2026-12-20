@@ -258,6 +258,15 @@ Notifications, their preferences, do not disturb and the inbox.
 - `turnOnPush` (PUT /api/v1/me/push, notifications:write): Turn on web push to the caller's subscribed browsers.
 - `updateNotificationSettings` (PUT /api/v1/me/notification-settings, notifications:write): Replace the caller's level, keywords, time zone and schedule.
 
+## API: proposals
+
+What waits for the caller's yes: messages, skills and tool calls agents propose, entries of a channel's record that agents and workflows propose, and workflows' questions. Writing decides a proposal as it was proposed; one accepted with the caller's own edits needs the owning module's write scope as well.
+
+- `acceptProposal` (POST /api/v1/proposals/{proposalId}/acceptance, proposals:write): Accept a proposal, as proposed or with the caller's edits.
+- `getProposal` (GET /api/v1/proposals/{proposalId}, proposals:read): Get a proposal that waits for the caller, with everything to decide it.
+- `listProposals` (GET /api/v1/proposals, proposals:read): List what waits for the caller's decision, oldest first.
+- `rejectProposal` (POST /api/v1/proposals/{proposalId}/rejection, proposals:write): Reject a proposal; nothing of it takes effect.
+
 ## API: audit
 
 The audit log of security-relevant actions.
@@ -329,7 +338,6 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `createAgentHook` (POST /api/v1/agent-hooks, assistant:write): Add a rule hook to a scope the caller manages.
 - `createAgentTask` (POST /api/v1/agent-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
 - `decideAgentAnswerPreview` (PUT /api/v1/agent-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
-- `decideAgentConfirmation` (PUT /api/v1/agent-confirmations/{confirmationId}/decision, assistant:write): Confirm or refuse a tool call that waits for the caller.
 - `deleteAgentEvaluation` (DELETE /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
 - `deleteAgentEvaluationSet` (DELETE /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Delete a set.
 - `deleteAgentEventRule` (DELETE /api/v1/agent-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
@@ -341,7 +349,6 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `getAgentInstructions` (GET /api/v1/agent-instructions, assistant:read): Get the organization's instructions, which every assistant follows in every run.
 - `getAgentTrustPolicy` (GET /api/v1/agent-trust-policy, assistant:read): Get the organization's caps on what people let assistants do without asking.
 - `getCommandAnswer` (GET /api/v1/command-answers/{answerId}, assistant:read): Get one of the caller's private assistant answers, to a slash command or a translation.
-- `listAgentConfirmations` (GET /api/v1/agent-confirmations, assistant:read): List the assistants' tool calls that wait for the caller to confirm them, oldest first.
 - `listAgentEvaluationSets` (GET /api/v1/agents/{agentId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
 - `listAgentEvaluations` (GET /api/v1/agents/{agentId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
 - `listAgentEventRules` (GET /api/v1/agent-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
@@ -388,16 +395,12 @@ Who pays the assistants, the AI providers of the organization, channels and peop
 
 Skills in the Agent Skills format for the assistants, of the organization, channels, people and assistants, and their approval.
 
-- `acceptSkillProposal` (POST /api/v1/skill-proposals/{proposalId}/acceptance, skill:write): Accept a skill proposal, as proposed or as the caller edited it.
 - `approveSkill` (POST /api/v1/skills/{skillId}/approval, skill:write): Approve a skill's files by their digest.
 - `createSkill` (POST /api/v1/skills, skill:write): Upload a skill in the Agent Skills format, as files or a zip archive.
 - `deleteSkill` (DELETE /api/v1/skills/{skillId}, skill:write): Delete a skill.
 - `getSkill` (GET /api/v1/skills/{skillId}, skill:read): Get a skill the caller manages, with its files and the body of its SKILL.md.
 - `getSkillFile` (GET /api/v1/skills/{skillId}/files, skill:read): Get one file of a skill the caller manages, to read it before approving.
-- `getSkillProposal` (GET /api/v1/skill-proposals/{proposalId}, skill:read): Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-- `listSkillProposals` (GET /api/v1/skill-proposals, skill:read): List the skill proposals the caller decides.
 - `listSkills` (GET /api/v1/skills, skill:read): List the skills of one scope the caller manages.
-- `rejectSkillProposal` (POST /api/v1/skill-proposals/{proposalId}/rejection, skill:write): Reject a skill proposal; it is deleted with its files.
 - `replaceSkillFiles` (PUT /api/v1/skills/{skillId}/files, skill:write): Replace a skill's files.
 
 ## API: connector
@@ -550,10 +553,9 @@ Video calls a person starts from a conversation (/meet), with the Google account
 
 A channel's decisions, open questions and action items, which assistants propose and people confirm, and a person's notes for their own assistants.
 
-- `confirmChannelEntry` (POST /api/v1/channel-entries/{entryId}/confirmation, memory:write): Confirm a proposal, with edits.
 - `createAgentNote` (POST /api/v1/agents/{agentId}/notes, memory:write): Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
 - `deleteAgentNote` (DELETE /api/v1/agent-notes/{noteId}, memory:write): Remove one of the caller's notes.
-- `deleteChannelEntry` (DELETE /api/v1/channel-entries/{entryId}, memory:write): Reject a proposal, or remove a confirmed entry.
+- `deleteChannelEntry` (DELETE /api/v1/channel-entries/{entryId}, memory:write): Remove an entry, or reject a proposal as rejectProposal does.
 - `listAgentNotes` (GET /api/v1/agents/{agentId}/notes, memory:read): List the caller's notes for one of their own hosted agents, oldest first.
 - `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 - `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
@@ -581,13 +583,11 @@ Drafts, messages to send later, reminders and the messages the caller's service 
 - `getScheduleSummary` (GET /api/v1/schedule-summary, schedule:read): Count the caller's drafts, scheduled and failed messages and due reminders, and list the channels with a draft.
 - `getScheduledMessage` (GET /api/v1/scheduled-messages/{scheduledMessageId}, schedule:read): Get one of the caller's scheduled messages.
 - `listDrafts` (GET /api/v1/drafts, schedule:read): List the caller's drafts, one per channel or thread, the last edited first.
-- `listMessageProposals` (GET /api/v1/message-proposals, schedule:read): List the message proposals waiting for the caller's decision.
 - `listReminders` (GET /api/v1/reminders, schedule:read): List the caller's reminders, waiting and due, the earliest first.
 - `listScheduledMessages` (GET /api/v1/scheduled-messages, schedule:read): List the caller's scheduled and failed messages by send time.
 - `proposeMessage` (POST /api/v1/message-proposals, schedule:write): Propose a message for the service account's owner to send, edit or discard.
 - `saveDraft` (PUT /api/v1/drafts, schedule:write): Save the caller's draft for a channel or thread.
 - `scheduleMessage` (POST /api/v1/scheduled-messages, schedule:write): Schedule a message to post as the caller later.
-- `sendMessageProposal` (POST /api/v1/message-proposals/{messageProposalId}/send, schedule:write): Send a message proposal as the service account that made it, with the owner's edit if any.
 - `updateReminder` (PATCH /api/v1/reminders/{reminderId}, schedule:write): Change a reminder's text or time.
 - `updateScheduledMessage` (PATCH /api/v1/scheduled-messages/{scheduledMessageId}, schedule:write): Change the text or the send time of a scheduled message.
 

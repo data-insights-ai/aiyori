@@ -49,6 +49,11 @@ takes the safe default.
   operation's level instead of its tag's, for an operation on an agent
   of either runtime (`assistant` hosted, `identity` external); its
   service checks the one of the agent's runtime (ADR 0040).
+- `x-any-scopes`: scopes that each let a key call the operation in
+  place of its tag's: a collection over several modules' data
+  (`/proposals`), whose service lets each scope reach its own module's
+  part. A key that held an older operation's scope keeps working on
+  its replacement, with no step of its own.
 - `x-body-limit`, `x-stream`: a larger body, a longer transfer.
 - `x-idempotent`: the answer field naming the posted message,
   `get <operationId>` for the read of what a create made, or `false`

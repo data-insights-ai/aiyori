@@ -30,12 +30,16 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills"
+	"github.com/data-insights-ai/aiyori/internal/notify/notifytest"
 )
 
 // all is a full server from this module's handlers; the rest is a nil
 // interface one level deeper, as in the other modules' adapter tests.
 type all struct {
 	*httpapi.Handlers
+	// ProposalsAPI answers listProposals and the decisions, as notify
+	// does in the api; nil where a test needs none.
+	*notifytest.ProposalsAPI
 	others
 }
 

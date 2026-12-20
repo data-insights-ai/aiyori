@@ -15,12 +15,11 @@ const assistantAgent = () => import('./setup/AssistantAgent');
 const billingPage = () => import('./billing/BillingPage');
 const billingLimits = () => import('./billing');
 const rulesPage = () => import('./agentrules');
-const proposalsPage = () => import('./skills/proposals');
 const answerParts = () => import('./answerParts');
 
-/** Settings → AI: the caller's rules for agents, the proposals of skills
- * that wait for the caller and their AI providers, after Agents in the
- * account's group; the assistants are on the Agents page (agentKinds). */
+/** Settings → AI: the caller's rules for agents and their AI providers,
+ * after Agents in the account's group; the assistants are on the Agents
+ * page (agentKinds). */
 const settings = [
   {
     group: 'account',
@@ -36,19 +35,8 @@ const settings = [
   {
     group: 'account',
     under: 'sections.ai',
-    label: 'sections.skillProposals',
-    after: 'sections.agentRules',
-    route: createRoute({
-      getParentRoute: () => settingsRoute,
-      path: 'ai/skill-proposals',
-      component: lazyRouteComponent(proposalsPage, 'SkillProposalsPage'),
-    }),
-  },
-  {
-    group: 'account',
-    under: 'sections.ai',
     label: 'sections.aiBilling',
-    after: 'sections.skillProposals',
+    after: 'sections.agentRules',
     route: createRoute({
       getParentRoute: () => settingsRoute,
       path: 'ai/providers',
@@ -142,6 +130,18 @@ export const assistant = {
     {
       place: 'text',
       Part: lazyRouteComponent(() => import('./translation'), 'TranslateItems'),
+    },
+  ],
+  // The proposals of skills and the tool calls that wait for the person,
+  // in Waiting for you.
+  proposals: [
+    {
+      kind: 'skill',
+      Part: lazyRouteComponent(() => import('./skills/proposals'), 'SkillProposalItem'),
+    },
+    {
+      kind: 'toolCall',
+      Part: lazyRouteComponent(() => import('./aihooks/ToolCallItem'), 'ToolCallItem'),
     },
   ],
   composerActions: [() => import('./drafthelp/composerAction').then((m) => m.draftHelpAction)],

@@ -8,6 +8,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify/fanout"
 	"github.com/data-insights-ai/aiyori/internal/notify/inbox"
 	"github.com/data-insights-ai/aiyori/internal/notify/preferences"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // NotifyParts are the services of notify's parts, which a module calls as
@@ -17,6 +18,9 @@ type NotifyParts struct {
 	Preferences  *preferences.Service
 	Availability *availability.Service
 	Fanout       *fanout.Service
+	// Waiting lists what waits for a person's yes from the modules'
+	// sources (Provides.Proposals).
+	Waiting *waiting.Service
 }
 
 // NotifyStore is a store of notify and every one of its parts
@@ -32,7 +36,7 @@ type NotifyStore interface {
 func NewNotifyParts(core *notify.Service, store NotifyStore) NotifyParts {
 	return NotifyParts{
 		Inbox: inbox.New(core, store), Preferences: preferences.New(core, store),
-		Availability: availability.New(core, store), Fanout: fanout.New(core, store),
+		Availability: availability.New(core, store), Fanout: fanout.New(core, store), Waiting: waiting.New(),
 	}
 }
 

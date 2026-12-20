@@ -4,6 +4,7 @@ import { addReaction } from '../../chat/mocks/chatExtraState';
 import { id, me } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { gone, notifyMe } from '../../notify/mocks/notifyState';
+import { addProposalSource, type Decided } from '../../notify/mocks/proposals';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 import { alwaysFits, alwaysRule, mailCall } from './trust';
@@ -11,7 +12,7 @@ import { alwaysFits, alwaysRule, mailCall } from './trust';
 type Hook = components['schemas']['AgentHook'];
 type HookRequest = components['schemas']['AgentHookRequest'];
 type Confirmation = components['schemas']['AgentConfirmation'];
-type Decision = components['schemas']['AgentConfirmationDecision'];
+type Decision = components['schemas']['AgentConfirmationAcceptance'] & { confirm: boolean };
 type Message = components['schemas']['Message'];
 
 // The assistants' rule hooks and the calls that wait for the caller, in
@@ -34,8 +35,8 @@ export function resetHookMock() {
   state.waiting.clear();
 }
 
-function told(confirmationId: string) {
-  mockRealtime.emit(`user:${me()}`, { type: 'agent.confirmation.updated', confirmationId });
+function told(proposalId: string) {
+  mockRealtime.emit(`user:${me()}`, { type: 'proposals.changed', proposalId });
 }
 
 /** A call an answer waits for the caller to confirm or answer. */
@@ -264,38 +265,64 @@ export const hookHandlers = [
     mockRealtime.emit(`user:${me()}`, { type: 'hook.changed', hookId: params.hookId });
     return response(204).empty();
   }),
-  http.get('/agent-confirmations', ({ response }) =>
-    response(200).json({ items: state.confirmations.filter((c) => c.state === 'pending') }),
-  ),
-  http.put(
-    '/agent-confirmations/{confirmationId}/decision',
-    async ({ params, request, response }) => {
-      const c = state.confirmations.find((x) => x.id === params.confirmationId);
-      if (!c) return response('default').json(problem(404), { status: 404 });
-      if (c.state !== 'pending') return response('default').json(problem(409), { status: 409 });
-      const decision = await request.json();
-      if (decision.callHash !== c.callHash)
-        return response('default').json(problem(409), { status: 409 });
-      const { confirm, readChannel = false, answer } = decision;
-      if (!valid(c, decision)) return response('default').json(problem(422), { status: 422 });
-      c.state = confirm ? 'confirmed' : 'refused';
-      c.readGranted = readChannel;
-      if (answer !== undefined) c.answer = answer.trim();
-      if (decision.always) {
-        state.hooks.push(alwaysRule(c, decision.always));
-        mockRealtime.emit(`user:${me()}`, { type: 'hook.changed' });
-      }
-      const waiting = state.waiting.get(c.id);
-      state.waiting.delete(c.id);
-      if (waiting) {
-        gone(waiting.notificationId);
-        waiting.goOn(confirm);
-      }
-      told(c.id);
-      return response(200).json(c);
-    },
-  ),
 ];
+
+/** Decides c as the person did, as the server: the call shown (callHash),
+ * a decision that fits it; the run the call holds goes on. */
+function decide(c: Confirmation, decision: Decision): Decided {
+  if (c.state !== 'pending') return { status: 409 };
+  if (decision.confirm && decision.callHash !== c.callHash) return { status: 409 };
+  const { confirm, readChannel = false, answer } = decision;
+  if (!valid(c, decision)) return { status: 422 };
+  c.state = confirm ? 'confirmed' : 'refused';
+  c.readGranted = readChannel;
+  if (answer !== undefined) c.answer = answer.trim();
+  if (decision.always) {
+    state.hooks.push(alwaysRule(c, decision.always));
+    mockRealtime.emit(`user:${me()}`, { type: 'hook.changed' });
+  }
+  const waiting = state.waiting.get(c.id);
+  state.waiting.delete(c.id);
+  if (waiting) {
+    gone(waiting.notificationId);
+    waiting.goOn(confirm);
+  }
+  told(c.id);
+  return { details: c as unknown as Record<string, unknown> };
+}
+
+const pending = (id: string) => state.confirmations.find((c) => c.id === id);
+
+// The calls that wait for the caller, among their proposals.
+addProposalSource({
+  kinds: ['toolCall'],
+  list: () =>
+    state.confirmations
+      .filter((c) => c.state === 'pending')
+      .map((c) => ({
+        id: c.id,
+        kind: 'toolCall',
+        proposedBy: c.agentId,
+        channelId: c.channelId,
+        messageId: c.replyId,
+        createdAt: c.createdAt,
+        expiresAt: c.expiresAt,
+        decidable: true,
+        details: c,
+      })),
+  accept: (p, edits) => {
+    const c = pending(p.id);
+    if (!c) return { status: 404 };
+    if (typeof edits?.callHash !== 'string') return { status: 422 };
+    return decide(c, { ...(edits as Omit<Decision, 'confirm'>), confirm: true });
+  },
+  reject: (p) => {
+    const c = pending(p.id);
+    if (!c) return { status: 404 };
+    const d = decide(c, { callHash: c.callHash, confirm: false });
+    return 'status' in d ? d : undefined;
+  },
+});
 
 /** Every hook in memory, for the mock of what an assistant can do. */
 export const mockHooks = (): Hook[] => state.hooks;

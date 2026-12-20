@@ -93,6 +93,15 @@ export interface ChannelHeaderPart {
  * (invocations). It shows nothing when it has nothing to say. */
 export type ChannelNoticePart = Part<{ channel: Channel }>;
 
+/** How Waiting for you in Activity shows a kind of proposal (notify's
+ * listProposals), deciding it in place: the feature of the module that
+ * keeps that kind gives it. A kind no feature shows is left out, as the
+ * API asks of a client. */
+export interface ProposalPart {
+  kind: string;
+  Part: Part<{ proposal: components['schemas']['Proposal'] }>;
+}
+
 /** Whether an agent that is no member of a conversation may be mentioned
  * there by the reader (ADR 0040, mention without membership), given who
  * is a member: a hook, called on every render of the mention list. The

@@ -69,16 +69,20 @@ func (f *fakeAPI) handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/v1/channels/{channelId}/messages", f.post)
 	mux.HandleFunc("GET /api/v1/messages/{messageId}", f.message)
-	mux.HandleFunc("GET /api/v1/agent-confirmations", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /api/v1/proposals", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		list := api.AgentConfirmationList{Items: []api.AgentConfirmation{}}
-		if f.confirmation != nil {
-			list.Items = append(list.Items, *f.confirmation)
+		list := api.ProposalList{Items: []api.Proposal{}}
+		if f.confirmation != nil && r.URL.Query().Get("kind") == "toolCall" {
+			raw, _ := json.Marshal(*f.confirmation)
+			var details map[string]any
+			_ = json.Unmarshal(raw, &details)
+			list.Items = append(list.Items, api.Proposal{Id: f.confirmation.Id, Kind: "toolCall", Decidable: true, Details: details})
 		}
 		answer(w, list)
 	})
-	mux.HandleFunc("PUT /api/v1/agent-confirmations/{id}/decision", f.decide)
+	mux.HandleFunc("POST /api/v1/proposals/{id}/acceptance", func(w http.ResponseWriter, r *http.Request) { f.decide(w, r, true) })
+	mux.HandleFunc("POST /api/v1/proposals/{id}/rejection", func(w http.ResponseWriter, r *http.Request) { f.decide(w, r, false) })
 	return mux
 }
 
@@ -142,23 +146,28 @@ func (f *fakeAPI) message(w http.ResponseWriter, r *http.Request) {
 	answer(w, f.reply)
 }
 
-func (f *fakeAPI) decide(w http.ResponseWriter, r *http.Request) {
+func (f *fakeAPI) decide(w http.ResponseWriter, r *http.Request, confirm bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.confirmation == nil || r.PathValue("id") != f.confirmation.Id.String() {
 		http.Error(w, `{"status":409}`, http.StatusConflict)
 		return
 	}
-	var d api.AgentConfirmationDecision
-	if err := json.UnmarshalRead(r.Body, &d); err != nil {
-		http.Error(w, "bad", http.StatusBadRequest)
-		return
+	var a api.ProposalAcceptance
+	if confirm {
+		if err := json.UnmarshalRead(r.Body, &a); err != nil || a.Edits == nil || (*a.Edits)["callHash"] != f.confirmation.CallHash {
+			http.Error(w, "bad", http.StatusUnprocessableEntity)
+			return
+		}
 	}
-	f.decided = append(f.decided, d.Confirm)
-	c := *f.confirmation
+	f.decided = append(f.decided, confirm)
 	f.confirmation = nil
 	f.steps = slices.Clone(f.after)
-	answer(w, c)
+	if !confirm {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	answer(w, api.ProposalOutcome{Kind: "toolCall", Details: map[string]any{}})
 }
 
 func answer(w http.ResponseWriter, v any) {

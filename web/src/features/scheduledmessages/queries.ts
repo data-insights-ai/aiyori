@@ -23,7 +23,6 @@ export const scheduleKeys = {
   scheduled: ['schedule', 'scheduled-messages'] as const,
   reminders: ['schedule', 'reminders'] as const,
   summary: ['schedule', 'summary'] as const,
-  proposals: ['schedule', 'message-proposals'] as const,
 };
 
 /** Refetches a list for later after a change, and the summary that

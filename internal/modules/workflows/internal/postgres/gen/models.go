@@ -16,6 +16,17 @@ type WorkflowsAccountPlace struct {
 	ChannelID uuid.UUID
 }
 
+type WorkflowsAsk struct {
+	MessageID    uuid.UUID
+	PersonID     uuid.UUID
+	RunID        uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	AccountID    uuid.UUID
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+}
+
 type WorkflowsChannelLimit struct {
 	ChannelID           uuid.UUID
 	Version             int32

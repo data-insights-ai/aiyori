@@ -3,7 +3,8 @@ import type { QueryKey } from '@tanstack/react-query';
 
 import type { RealtimeEvent } from '../../realtime/contract';
 import { holdingKey } from '../../realtime/holding';
-import { assistantKeys, billingKeys, modelsKey, skillKeys, skillProposalKeys } from './queries';
+import { waitingKeys } from '../notify';
+import { assistantKeys, billingKeys, modelsKey, skillKeys } from './queries';
 import { assistantTaskKeys } from './tasks';
 
 /** The queries an assistants event makes stale; undefined for other events. */
@@ -33,23 +34,18 @@ const capabilityEvents = new Set([
   'connector_connection.updated',
 ]);
 
-/** One of the person's tool calls that wait for them, on their user topic;
- * a command's answer; a skill's change makes the lists stale, the skill
- * and the proposals, which go with a deleted skill; a proposal's the
- * proposals; a key's the lists of keys and the model list, which marks
+/** A command's answer makes it stale; a skill's change makes the lists stale, the skill
+ * and what waits for the person, whose proposals go with a deleted skill;
+ * a key's the lists of keys and the model list, which marks
  * the providers with a key; a channel's event rule that channel's rules. */
 function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
   switch (event.type) {
-    case 'agent.confirmation.updated':
-      return [assistantKeys.confirmations];
     case 'command.answer.updated':
       return event.answerId ? [assistantKeys.commandAnswer(event.answerId)] : [];
     case 'skill.updated':
       return event.skillId
-        ? [skillKeys.lists, skillKeys.one(event.skillId), skillProposalKeys.all]
-        : [skillKeys.all, skillProposalKeys.all];
-    case 'skill_proposal.updated':
-      return [skillProposalKeys.all];
+        ? [skillKeys.lists, skillKeys.one(event.skillId), waitingKeys.all]
+        : [skillKeys.all, waitingKeys.all];
     case 'agent-tasks.changed':
       return [assistantTaskKeys];
     case 'ai_key.updated':
