@@ -203,3 +203,31 @@ func TestAFailingBranchClosesTheOtherBranchesForms(t *testing.T) {
 		}
 	}
 }
+
+// A person's cancel closes what the run left open, as a join does: an
+// ask's buttons and a poll close, and the waiting step is skipped.
+func TestACanceledRunClosesItsAskAndPoll(t *testing.T) {
+	for _, kind := range []string{"ask", "poll"} {
+		w := newWorld(t)
+		def := pollThen
+		if kind == "ask" {
+			def = askThen(quoted(w.member), "")
+		}
+		run, msg := w.startAsk(def)
+		if _, err := w.runs.Cancel(w.as(w.owner), run); err != nil {
+			t.Fatal(err)
+		}
+		closed := w.chat.askOf(msg).closed
+		if kind == "poll" {
+			closed = w.chat.pollOf(msg).closed != nil
+		}
+		if !closed {
+			t.Errorf("%s: still open after the cancel", kind)
+		}
+		for _, st := range w.run(run).Steps {
+			if st.State != workflows.StepSkipped {
+				t.Errorf("%s: step %s is %s; want skipped", kind, st.StepID, st.State)
+			}
+		}
+	}
+}

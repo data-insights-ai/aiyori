@@ -298,7 +298,9 @@ versions, checks them against the catalog of kinds, and runs them.
   owner), the answer is canceled for its run (chat's `CancelAnswer`,
   audited as `assistant.answer_stopped` by the owner): by the failing
   step itself, or by the round for a run another path ended
-  (`AbandonedSteps`, which then ends the step with its run).
+  (`AbandonedSteps`, which then ends the step with its run). An `ask`'s
+  buttons and a `poll` close the same way when their run ends while
+  they wait (`cancel.go`: `closeForm`, which the join uses too).
 - `record` posts its text as a `post` does and writes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner, with its workflow

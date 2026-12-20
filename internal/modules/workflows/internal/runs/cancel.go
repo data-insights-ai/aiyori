@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -40,28 +42,32 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 	return nil
 }
 
-// cancelAbandoned cancels the answers of the agent steps whose run
-// ended while they waited: it timed out, or the workflow's new owner
-// ended it (ownerChanged), or a person's cancel (canceled) could not.
+// cancelAbandoned closes what the steps whose run ended while they
+// waited left open (formKinds): the run timed out, the workflow's new
+// owner ended it (ownerChanged), or a person's cancel (canceled) could
+// not.
 func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
-	abandoned, err := s.p.Store.AbandonedSteps(ctx, "agent", maxPerRound)
-	if err != nil {
-		return err
-	}
 	var errs []error
-	for _, ab := range abandoned {
-		errs = append(errs, s.abandon(ctx, ab, now))
+	for _, kind := range formKinds {
+		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, maxPerRound)
+		if err != nil {
+			return err
+		}
+		for _, ab := range abandoned {
+			errs = append(errs, s.abandon(ctx, ab, now))
+		}
 	}
 	return errors.Join(errs...)
 }
 
-// canceled cancels the answer the run a person canceled waits for at
-// once, so it does not run on until the next round; the round is the
+// canceled closes what the run a person canceled left open at once, as a
+// join does (closeForm): an agent's answer does not run on until the
+// next round, and an ask's buttons and a poll close. The round is the
 // backstop when this fails.
 func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 	steps, err := s.p.Store.RunSteps(ctx, r.ID)
 	for _, st := range steps {
-		if err == nil && st.Kind == "agent" && st.State == workflows.StepRunning {
+		if err == nil && slices.Contains(formKinds, st.Kind) && st.State == workflows.StepRunning {
 			err = s.abandon(ctx, workflows.Abandoned{
 				RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st,
 			}, r.EndedAt)
@@ -89,7 +95,32 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 		end.State, end.Error = workflows.StepSkipped, ""
 	}
 	_, err = s.p.Store.SettleAbandoned(ctx, ab, end, func(ctx context.Context) error {
-		return s.cancelAsked(ctx, w, ab.RunID, ab.Step)
+		return s.closeForm(ctx, w, ab.RunID, ab.Step)
 	})
 	return err
+}
+
+// formKinds are the step kinds that leave something open while they
+// wait: an agent's answer, an ask's buttons, a poll.
+var formKinds = []string{"agent", "ask", "poll"}
+
+// closeForm closes what a step that nothing waits for any more left
+// open, as the workflow's account, which posted it: an agent's answer is
+// canceled, an ask's buttons and a poll close. One the account may no
+// longer close is left.
+func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
+	switch st.Kind {
+	case "agent":
+		return s.cancelAsked(ctx, w, runID, st)
+	case "ask", "poll":
+		p, failed, err := s.principal(ctx, w.AccountID)
+		if err != nil || failed != nil {
+			return err
+		}
+		_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), st.EffectID, chat.InteractionChange{Close: true})
+		if err != nil && !refused(err) {
+			return err
+		}
+	}
+	return nil
 }

@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
@@ -78,32 +76,13 @@ func (s *Service) cancelBranches(ctx context.Context, a act) ([]workflows.StepRu
 		if st.State != workflows.StepRunning || !strings.HasPrefix(st.Path, inside) || !a.r.At(st.Path) {
 			continue
 		}
-		if err := s.closeForm(ctx, a, st); err != nil {
+		if err := s.closeForm(ctx, a.w, a.r.ID, st); err != nil {
 			return nil, err
 		}
 		st.State, st.EndedAt = workflows.StepSkipped, a.now
 		out = append(out, st)
 	}
 	return out, nil
-}
-
-// closeForm closes what a canceled step waits on, as the workflow's
-// account, which posted it; one the account may no longer close is left.
-func (s *Service) closeForm(ctx context.Context, a act, st workflows.StepRun) error {
-	switch st.Kind {
-	case "agent":
-		return s.cancelAsked(ctx, a.w, a.r.ID, st)
-	case "ask", "poll":
-		p, failed, err := s.principal(ctx, a.w.AccountID)
-		if err != nil || failed != nil {
-			return err
-		}
-		_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), st.EffectID, chat.InteractionChange{Close: true})
-		if err != nil && !refused(err) {
-			return err
-		}
-	}
-	return nil
 }
 
 // closeBranches closes the forms of the steps still open in other
@@ -122,7 +101,7 @@ func (s *Service) closeBranches(ctx context.Context, j *job) error {
 		if st.State != workflows.StepRunning || !j.r.At(st.Path) || recorded(j.records, st.Path) {
 			continue
 		}
-		if err := s.closeForm(ctx, act{w: j.w, r: j.r, now: now}, st); err != nil {
+		if err := s.closeForm(ctx, j.w, j.r.ID, st); err != nil {
 			return err
 		}
 		st.State, st.EndedAt = workflows.StepSkipped, now

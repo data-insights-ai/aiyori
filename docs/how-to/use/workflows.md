@@ -179,7 +179,9 @@ steps cost the channel), and only they act on runs: **Cancel run** ends a
 run that has not ended, **Retry** goes on with a failed run from the step
 that failed. A step that already posted does not post again.
 
-A run that is still open after 30 days fails.
+A run that is still open after 30 days fails. When a run ends while a
+step waits, by a cancel, a failure or its time, the step's buttons and
+poll close and an agent's answer stops.
 
 ## Pauses
 
