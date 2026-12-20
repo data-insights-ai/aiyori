@@ -45,6 +45,11 @@ takes the safe default.
 - `x-also-scopes`: scopes a key needs on top for part of what an
   operation does, which its service checks (approving an assistant's
   call, ADR 0031); a list of scope names, checked at startup.
+- `x-any-scopes`: scopes that each let a key call the operation in
+  place of its tag's: a collection over several modules' data
+  (`/proposals`), whose service lets each scope reach its own module's
+  part. A key that held an older operation's scope keeps working on
+  its replacement, with no step of its own.
 - `x-body-limit`, `x-stream`: a larger body, a longer transfer.
 - `x-idempotent`: the answer field naming the posted message,
   `get <operationId>` for the read of what a create made, or `false`

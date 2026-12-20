@@ -103,15 +103,6 @@ func (h *Handlers) ProposeChannelEntries(ctx context.Context, r api.ProposeChann
 	return api.ProposeChannelEntries201JSONResponse{Items: toEntries(entries)}, nil
 }
 
-// ConfirmChannelEntry implements api.StrictServerInterface.
-func (h *Handlers) ConfirmChannelEntry(ctx context.Context, r api.ConfirmChannelEntryRequestObject) (api.ConfirmChannelEntryResponseObject, error) {
-	e, err := h.record.Confirm(ctx, uuid.UUID(r.EntryId), memory.Change{Text: r.Body.Text, OwnerID: optionalPtr(r.Body.OwnerId), DueAt: r.Body.DueAt})
-	if err != nil {
-		return nil, err
-	}
-	return api.ConfirmChannelEntry200JSONResponse(toEntry(e)), nil
-}
-
 // UpdateChannelEntry implements api.StrictServerInterface.
 func (h *Handlers) UpdateChannelEntry(ctx context.Context, r api.UpdateChannelEntryRequestObject) (api.UpdateChannelEntryResponseObject, error) {
 	e, err := h.record.Update(ctx, uuid.UUID(r.EntryId), memory.Change{

@@ -300,7 +300,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 // rowOwner is w's owner_id and person_id as the row holds them: a
 // person's workflow has its person in person_id and no owner_id, as
 // the release before wants an owner for all that runs and so leaves it
-// alone (migration 00019).
+// alone (migration 00021).
 func rowOwner(w workflows.Workflow) (ownerID, personID *uuid.UUID) {
 	if w.Personal() {
 		return nil, nullable(w.OwnerID)
@@ -371,7 +371,7 @@ func countHeld(ctx context.Context, q *gen.Queries, w workflows.Workflow) (int64
 // workflow has its person there, as the column is never NULL and no
 // channel has that id, so the release before finds no channel for it
 // and so neither lists, reads, changes, runs nor counts it (migration
-// 00020). Not the zero uuid, the workspace workflows'.
+// 00021). Not the zero uuid, the workspace workflows'.
 func rowChannel(w workflows.Workflow) uuid.UUID {
 	if w.Personal() {
 		return w.OwnerID

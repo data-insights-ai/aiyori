@@ -35,6 +35,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -250,15 +251,6 @@ type Core struct {
 // calls chat.
 type ChatParts = chatparts.Parts
 
-// SignIns is the session cookie and user agent of identity's HTTP
-// adapter, which a module's adapter may not import.
-type SignIns interface {
-	// UserAgent is the request's user agent, which a new session records.
-	UserAgent(ctx context.Context) string
-	// SignedIn answers a sign-in with the account and its session cookie.
-	SignedIn(s identity.SignedIn) api.SignedInJSONResponse
-}
-
 // Provides is everything a module fills; a slot it does not use stays zero.
 type Provides struct {
 	// API answers the operations of the module's contract fragment.
@@ -311,6 +303,9 @@ type Provides struct {
 	// Skills are the skills (assistant module), which Core.Skills hands
 	// the connectors module.
 	Skills Skills
+	// Proposals are what the module keeps waiting for a person's yes,
+	// which notify lists and hands the decisions back (listProposals).
+	Proposals waiting.Source
 	// Builtins are its built-in connectors (google module), which
 	// Core.Builtins hands the connectors module.
 	Builtins []Builtin

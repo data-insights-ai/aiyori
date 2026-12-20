@@ -3022,6 +3022,11 @@
       "channel": "Channel",
       "membership": "Channel membership",
       "reaction": "Reaction"
+    },
+    "waiting": {
+      "title": "Waiting for you",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items"
     }
   },
   "billing": {
@@ -3316,8 +3321,9 @@
       "edit": "Edit",
       "undoEdit": "Keep original",
       "discard": "Discard",
-      "more_one": "{{count}} more proposal waits",
-      "more_other": "{{count}} more proposals wait"
+      "waiting_one": "{{count}} message of your agents waits for you",
+      "waiting_other": "{{count}} messages of your agents wait for you",
+      "review": "Review them in Activity"
     }
   },
   "sidebar": {
@@ -3505,10 +3511,6 @@
     "deleteTitle": "Delete the skill",
     "deleteBody": "Assistants stop using it at once. This cannot be undone.",
     "proposals": {
-      "title": "Skill proposals",
-      "intro": "After a task, an assistant may propose to change one of your skills or to add a new one. Nothing changes until you accept. The text comes from the assistant's run, which may have read text written to steer it: read every change before you accept.",
-      "none": "No proposals",
-      "noneBody": "When an assistant proposes a skill you may change, it shows here and in your inbox.",
       "by": "Proposed by {{assistant}}",
       "change": "Change",
       "new": "New skill",
@@ -3516,7 +3518,7 @@
         "organization": "For the organization",
         "channel": "For a channel",
         "person": "For you",
-        "assistant": "For an assistant"
+        "agent": "For an agent"
       },
       "eyebrow": "Skill proposal",
       "panel": "Proposed by an assistant",
@@ -3550,7 +3552,8 @@
       "loading": "Loading the proposal",
       "waiting_one": "One skill proposal from an assistant waits for you.",
       "waiting_other": "{{count}} skill proposals from assistants wait for you.",
-      "review": "Review the proposals"
+      "review": "Review them in Activity",
+      "open": "Review {{name}}"
     }
   },
   "connectors": {
@@ -3852,7 +3855,9 @@
         "addSheet": "Add the sheet “{{title}}”",
         "setText": "Set the text of the shape {{objectId}} to:",
         "addSlide": "Add a slide titled “{{title}}” at the end, with this text:"
-      }
+      },
+      "waiting": "{{name}} waits for you in {{place}}",
+      "openAnswer": "Open the answer in {{place}}"
     },
     "noneBody": "Without rules, assistants call their tools as their permissions allow.",
     "eyebrow": "AI rule",
@@ -3960,13 +3965,15 @@
       "remove": "Remove note",
       "text": "Note",
       "emptyBody": "What the assistant should remember shows here."
+    },
+    "waiting": {
+      "in": "Record of {{place}}"
     }
   },
   "sections": {
     "ai": "AI",
     "agents": "Agents",
     "aiBilling": "AI providers and usage",
-    "skillProposals": "Skill proposals",
     "templates": "Templates",
     "connectors": "Connectors",
     "settings": {
@@ -5109,14 +5116,14 @@
       "recordChanged": "Record"
     },
     "kind": {
-      "agent": "Ask an agent",
       "post": "Post a message",
       "ask": "Ask people and wait",
       "poll": "Start a poll",
       "wait": "Wait",
       "condition": "If … otherwise",
-      "record": "Add to the record",
       "remind": "Remind someone",
+      "agent": "Ask an agent",
+      "record": "Add to the record",
       "parallel": "Run branches side by side"
     },
     "reason": {
@@ -5130,10 +5137,10 @@
       "versionGone": "Its version no longer exists.",
       "ownerChanged": "Someone else took it over.",
       "accountLost": "Its account is gone.",
-      "agentLost": "Its agent is gone.",
-      "agentLimit": "Its agent reached a limit.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
-      "dataLimit": "A run held more data than allowed."
+      "dataLimit": "A run held more data than allowed.",
+      "agentLost": "Its agent is gone.",
+      "agentLimit": "Its agent reached a limit."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -5331,11 +5338,11 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "overdueMinutes": "Only when the trigger fires on overdue entries.",
       "branch": "A branch holds a list of steps.",
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
       "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
-      "agent": "Choose an enabled agent that runs in Aiyori.",
-      "agent": "Choose an enabled agent that runs in Aiyori.",
       "overdueMinutes": "Only when the trigger fires on overdue entries.",
       "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
       "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel."
@@ -5379,13 +5386,12 @@
       "wait": "Wait for a decision",
       "personId": "Person",
       "inMinutes": "In … minutes",
-      "branches": "Branches",
-      "join": "Go on",
-      "n": "Branches to wait for",
-      "agentId": "Agent",
       "agentId": "Agent",
       "change": "When an entry is",
-      "overdueMinutes": "Overdue after … minutes"
+      "overdueMinutes": "Overdue after … minutes",
+      "branches": "Branches",
+      "join": "Go on",
+      "n": "Branches to wait for"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5404,8 +5410,8 @@
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
       "votes": "Changeable until the poll closes when empty.",
-      "n": "With “When this many ended”: how many branches end before the run goes on.",
-      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person."
+      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person.",
+      "n": "With “When this many ended”: how many branches end before the run goes on."
     },
     "choice": {
       "thread": {
@@ -5450,17 +5456,17 @@
         "sat": "Saturday",
         "sun": "Sunday"
       },
-      "join": {
-        "all": "When all branches ended",
-        "any": "When any branch ended",
-        "n": "When this many ended"
-      },
       "change": {
         "written": "Written",
         "changed": "Changed",
         "confirmed": "Confirmed",
         "done": "Done or answered",
         "overdue": "Overdue"
+      },
+      "join": {
+        "all": "When all branches ended",
+        "any": "When any branch ended",
+        "n": "When this many ended"
       }
     },
     "value": {
@@ -5483,11 +5489,11 @@
       "winner": "winning option",
       "tie": "tie",
       "deleted": "deleted",
-      "ended": "branches that ended",
-      "endedCount": "number of branches that ended",
       "owner": "whose entry",
       "entryKind": "kind of entry",
-      "due": "due date"
+      "due": "due date",
+      "ended": "branches that ended",
+      "endedCount": "number of branches that ended"
     },
     "overview": {
       "title": "Workflows",
@@ -5527,29 +5533,9 @@
       "personOff": "Off",
       "workflowsPerPerson": "Workflows per person"
     },
-    "builder": {
-      "title": "Workflow",
-      "saveVersion": "Save version",
-      "saved": "Version {{version}} saved.",
-      "draft": "Your changes are a draft until you save a version.",
-      "addAtEnd": "Add step at the end",
-      "addBefore": "Add step before step {{n}}",
-      "addTitle": "Add step",
-      "addBranch": "Add branch",
-      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
-      "branchAdded": "Branch {{n}} added",
-      "branchRemoved": "Branch {{n}} removed with its steps",
-      "graph": "Graph of the workflow",
-      "removeBranch": "Remove branch {{n}}",
-      "branchOf": "Branch {{n}} of {{count}}",
-      "hasProblems": "Has problems",
-      "moveToBranch": "Move to branch",
-      "moveTitle": "Move {{kind}} to a branch",
-      "branch": "Branch",
-      "move": "Move",
-      "movedTo": "Moved to the end of {{list}}.",
-      "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "What starts it"
+    "asks": {
+      "title": "{{name}} asks you in {{place}}",
+      "answer": "Answer on the message"
     },
     "kindLine": {
       "agent": "An agent answers in a channel, with an instruction of this step.",
@@ -5584,7 +5570,31 @@
       "off": "Your admins turned people's own workflows off. You can read, rename, turn off and delete yours, but not create one, change its steps, turn one on or start one.",
       "full": "You keep as many workflows of your own as allowed."
     },
-    "ownWorkflow": "you (your own workflow)"
+    "ownWorkflow": "you (your own workflow)",
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Save version",
+      "saved": "Version {{version}} saved.",
+      "draft": "Your changes are a draft until you save a version.",
+      "addAtEnd": "Add step at the end",
+      "addBefore": "Add step before step {{n}}",
+      "addTitle": "Add step",
+      "addBranch": "Add branch",
+      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
+      "branchAdded": "Branch {{n}} added",
+      "branchRemoved": "Branch {{n}} removed with its steps",
+      "graph": "Graph of the workflow",
+      "removeBranch": "Remove branch {{n}}",
+      "branchOf": "Branch {{n}} of {{count}}",
+      "hasProblems": "Has problems",
+      "moveToBranch": "Move to branch",
+      "moveTitle": "Move {{kind}} to a branch",
+      "branch": "Branch",
+      "move": "Move",
+      "movedTo": "Moved to the end of {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "What starts it"
+    }
   },
   "agentRules": {
     "above": {

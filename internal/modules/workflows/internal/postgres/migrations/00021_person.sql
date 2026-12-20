@@ -20,7 +20,7 @@
 -- the person as its workflow's does, one stand-in for both. NULL for
 -- every other run, and the release before neither reads nor writes it.
 --
--- The checks come NOT VALID, so the lock is short; 00021 validates them
+-- The checks come NOT VALID, so the lock is short; 00022 validates them
 -- and builds the per-person unique names without blocking a writer.
 
 -- +goose Up

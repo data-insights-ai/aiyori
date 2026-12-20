@@ -9,6 +9,7 @@ columns workflows.workflows: UPDATE (account_id, autonomy, deleted_at, enabled, 
 function workflows.run_held(r workflows.runs, held_channels uuid[], custodians uuid[]): EXECUTE
 schema workflows: USAGE
 table workflows.account_places: DELETE, INSERT, SELECT
+table workflows.asks: DELETE, INSERT, SELECT
 table workflows.channel_limits: INSERT, SELECT
 table workflows.channel_pauses: DELETE, INSERT, SELECT
 table workflows.channel_resumes: INSERT, SELECT

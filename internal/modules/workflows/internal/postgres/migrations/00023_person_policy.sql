@@ -2,7 +2,7 @@
 -- "Who creates, sees and runs"): whether people keep workflows of their
 -- own, and how many each. The release before neither reads nor writes
 -- them: its first policy takes the defaults, its later ones keep what is
--- stored. The check comes NOT VALID, so the lock is short; 00023
+-- stored. The check comes NOT VALID, so the lock is short; 00024
 -- validates it.
 
 -- +goose Up

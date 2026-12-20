@@ -121,7 +121,7 @@ func pending(ctx context.Context, o ops, reply api.Message) (*api.AssistantConfi
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range list.Items {
+	for _, c := range list {
 		if c.ReplyId == reply.Id && c.State == api.AssistantConfirmationStatePending {
 			return &c, nil
 		}

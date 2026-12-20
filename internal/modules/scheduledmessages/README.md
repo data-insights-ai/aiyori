@@ -44,8 +44,9 @@ other schema.
   post now; at most `MaxProposals` wait per account. The round drops one
   older than `ProposalMaxAge` (7 days) and those of a disabled account
   (`DropStaleProposals`). The owner when it
-  proposed is kept and alone lists, sends and discards; the account reads
-  and takes back its own.
+  proposed is kept and alone lists, sends and discards (as kind `message`
+  of notify's `/proposals`: `Waiting`, `Accept`, `Reject`); the account
+  reads and takes back its own.
 - Sending checks that the owner may still use the account as issuing it
   a key would allow (`Accounts.MayUseOwn`) and reads the conversation
   (`Chat.CanRead`), rebuilds the account with the key it proposed with
@@ -69,4 +70,4 @@ other schema.
   `Audit` port, `WithAudit`): by the owner, with the account, the
   proposal and whether the text posted was their edit; one the round
   finds posted too, by the owner without a key.
-- Every change sends `message-proposals.changed` to the owner's topic.
+- Every change sends `proposals.changed` to the owner's topic.

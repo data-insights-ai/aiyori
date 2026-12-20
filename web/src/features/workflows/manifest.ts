@@ -56,6 +56,8 @@ export const workflows = {
   ],
   // The workflows' runs on the Limits page.
   limits: [lazyRouteComponent(() => import('./policy'), 'RunLimits')],
+  // A question of a workflow that waits for the person, in Waiting for you.
+  proposals: [{ kind: 'ask', Part: lazyRouteComponent(() => import('./AskItem'), 'AskItem') }],
   realtime: { keys: workflowEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

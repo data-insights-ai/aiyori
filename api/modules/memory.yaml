@@ -15,8 +15,9 @@ paths:
       description: >-
         Entries in effect count (inEffect): those a person confirmed, and
         automation's in a channel that acts; any other proposal waits for
-        a person to confirm or reject it. Changes reach channel:<id> as
-        channel-entries.changed.
+        a person to accept or reject it (listProposals, kind recordEntry).
+        Changes reach channel:<id> as channel-entries.changed, and a
+        proposal's as proposals.changed too.
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -69,7 +70,7 @@ paths:
       summary: Propose entries for a channel's record, each linked to a message of the channel.
       description: >-
         Each stays a proposal until a person who may post in the channel
-        confirms it (confirmChannelEntry) or rejects it (deleteChannelEntry).
+        accepts it (acceptProposal) or rejects it (rejectProposal).
         A channel holds at most 200 proposals; an end-to-end encrypted channel
         keeps no record.
       tags: [memory]
@@ -121,42 +122,13 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteChannelEntry
-      summary: Reject a proposal, or remove a confirmed entry.
+      summary: Remove an entry, or reject a proposal as rejectProposal does.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
       responses:
         "204":
           description: Removed.
-        default:
-          $ref: "#/components/responses/Problem"
-  /channel-entries/{entryId}/confirmation:
-    parameters:
-      - $ref: "#/components/parameters/EntryId"
-    post:
-      operationId: confirmChannelEntry
-      summary: Confirm a proposal, with edits.
-      description: >-
-        Assistants and service accounts get 403, an entry already confirmed
-        409. An action item needs an owner who reads the channel and a due
-        date within a year; it goes into the owner's inbox (source
-        actionItem) and becomes their reminder on that date.
-      tags: [memory]
-      x-permission: channel member, a person
-      x-channels: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ChannelEntryConfirmation"
-      responses:
-        "200":
-          description: The confirmed entry.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ChannelEntry"
         default:
           $ref: "#/components/responses/Problem"
   /assistants/{assistantId}/notes:
@@ -437,7 +409,7 @@ components:
     ChannelEntryConfirmation:
       type: object
       additionalProperties: false
-      description: Edits made while confirming; each absent field stays as proposed.
+      description: acceptProposal's edits of a recordEntry; each absent field stays as proposed.
       properties:
         text:
           type: string

@@ -8,6 +8,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { researchAgent } from '../../invocations/mocks/agents';
 import { addProposal } from '../mocks';
 import { LaterLayout } from '../testing';
+import { WaitingForYou } from '../../notify';
 import { ProposalNotices } from '.';
 
 // The person's tool: another account the mocks know by name.
@@ -17,10 +18,11 @@ const tool = () => {
   return account;
 };
 
+// Waiting for you as Activity shows it, beside the later lists.
 function renderWithNotices() {
   renderChat(`/channels/${general}`, chatPages, () => (
     <>
-      <ProposalNotices />
+      <WaitingForYou />
       <LaterLayout />
     </>
   ));
@@ -96,23 +98,26 @@ test('a proposal the tool can no longer post says so and stays', async () => {
   expect(chat.messages.some((m) => m.markdown === 'Too late.')).toBe(false);
 });
 
-test('three proposals show at once and the rest are counted', async () => {
-  renderWithNotices();
-  act(() => {
-    for (const n of ['1', '2', '3', '4', '5'])
-      addProposal({ accountId: tool().id, channelId: general, markdown: `Proposal ${n}` });
-  });
-  expect(await screen.findByText('2 more proposals wait')).toBeInTheDocument();
-  expect(screen.getAllByRole('region', { name: /proposes a message/ })).toHaveLength(3);
-});
-
 test('every proposal waiting is counted, past the first page', async () => {
-  renderWithNotices();
+  renderChat(`/channels/${general}`, chatPages, () => <ProposalNotices />);
   act(() => {
     for (let n = 0; n < 205; n++)
       addProposal({ accountId: tool().id, channelId: general, markdown: `Proposal ${String(n)}` });
   });
-  expect(await screen.findByText('202 more proposals wait')).toBeInTheDocument();
+  expect(await screen.findByText('205 messages of your agents wait for you')).toBeInTheDocument();
+});
+
+test('elsewhere a notice counts the proposals and leads to Activity', async () => {
+  renderChat(`/channels/${general}`, chatPages, () => <ProposalNotices />);
+  act(() => {
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'One.' });
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'Two.' });
+  });
+  expect(await screen.findByText('2 messages of your agents wait for you')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Review them in Activity' })).toHaveAttribute(
+    'href',
+    '/activity',
+  );
 });
 
 test('a proposal names where each link really leads and whom it mentions, before one click sends it', async () => {

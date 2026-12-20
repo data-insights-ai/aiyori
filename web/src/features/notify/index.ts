@@ -12,6 +12,19 @@ export {
   useSettingsMutation,
   useUpdateSettings,
 } from './queries';
+export { WaitingForYou } from './waiting';
+export {
+  acceptProposal,
+  ProposalRefused,
+  rejectProposal,
+  useAcceptProposal,
+  useDecision,
+  useProposal,
+  useProposals,
+  useRejectProposal,
+  waitingKeys,
+} from './waiting';
+export type { Proposal, ProposalKind } from './waiting';
 export type {
   ChannelSettingsUpdate,
   Inbox,

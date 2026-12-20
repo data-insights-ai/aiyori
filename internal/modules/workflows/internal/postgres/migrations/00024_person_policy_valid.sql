@@ -1,4 +1,4 @@
--- 00022 added the check of the workflows per person NOT VALID, so its
+-- 00023 added the check of the workflows per person NOT VALID, so its
 -- lock was short; validating it reads the one row without stopping a
 -- writer.
 

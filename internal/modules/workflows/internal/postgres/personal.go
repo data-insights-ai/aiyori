@@ -68,6 +68,10 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		if err != nil {
 			return err
 		}
+		// The questions that wait for them go: nobody is asked any more.
+		if err := q.EraseAsked(ctx, userID); err != nil {
+			return err
+		}
 		ids, err := q.WorkflowsOfPerson(ctx, userID)
 		if err != nil {
 			return err

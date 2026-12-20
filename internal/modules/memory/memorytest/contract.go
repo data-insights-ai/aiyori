@@ -31,6 +31,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("a deleted message and a visitor's erasure", func(t *testing.T) { messagesForgotten(t, open(t)) })
 	t.Run("expiry by the message's time, without what a hold keeps", func(t *testing.T) { expired(t, open(t)) })
 	t.Run("a rejection kept once, read, and forgotten by its time", func(t *testing.T) { rejections(t, open(t)) })
+	t.Run("the proposals that wait, oldest first behind a key", func(t *testing.T) { proposalsWaiting(t, open(t)) })
 	t.Run("events, notices and the holds lock only in a transaction, which keeps nothing when it fails", func(t *testing.T) {
 		transactions(t, open(t))
 	})

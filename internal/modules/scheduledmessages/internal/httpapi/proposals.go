@@ -10,19 +10,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
-	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages"
 )
-
-// ListMessageProposals implements api.ScheduledmessagesOperations.
-func (h *Handlers) ListMessageProposals(ctx context.Context, r api.ListMessageProposalsRequestObject) (api.ListMessageProposalsResponseObject, error) {
-	p, err := h.service.Proposals(ctx, maybe.Value(r.Params.Cursor), maybe.Value(r.Params.Limit))
-	if err != nil {
-		return nil, err
-	}
-	items, next := module.AnswerPage(p, toProposal)
-	return api.ListMessageProposals200JSONResponse{Items: items, NextCursor: next}, nil
-}
 
 // ProposeMessage implements api.ScheduledmessagesOperations.
 func (h *Handlers) ProposeMessage(ctx context.Context, r api.ProposeMessageRequestObject) (api.ProposeMessageResponseObject, error) {
@@ -50,19 +39,6 @@ func (h *Handlers) DiscardMessageProposal(ctx context.Context, r api.DiscardMess
 		return nil, err
 	}
 	return api.DiscardMessageProposal204Response{}, nil
-}
-
-// SendMessageProposal implements api.ScheduledmessagesOperations.
-func (h *Handlers) SendMessageProposal(ctx context.Context, r api.SendMessageProposalRequestObject) (api.SendMessageProposalResponseObject, error) {
-	var edit *string
-	if r.Body != nil {
-		edit = r.Body.Markdown
-	}
-	m, err := h.service.SendProposal(ctx, uuid.UUID(r.MessageProposalId), edit)
-	if err != nil {
-		return nil, err
-	}
-	return api.SendMessageProposal201JSONResponse(h.message(ctx, m)), nil
 }
 
 func toProposal(m scheduledmessages.Proposal) api.MessageProposal {

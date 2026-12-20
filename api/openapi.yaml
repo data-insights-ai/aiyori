@@ -43,6 +43,10 @@ tags:
   - name: notifications
     description: Notifications, their preferences, do not disturb and the inbox.
     x-scope-group: conversations
+  - name: proposals
+    description: >-
+      What waits for the caller's yes: messages, skills and tool calls agents propose, entries of a channel's record that agents and workflows propose, and workflows' questions. Writing decides a proposal as it was proposed; one accepted with the caller's own edits needs the owning module's write scope as well.
+    x-scope-group: conversations
   - name: audit
     description: The audit log of security-relevant actions.
     x-scope-group: administration
@@ -67,7 +71,7 @@ tags:
     x-admin-rights: [read, write]
   - name: assistant-confirmation
     description: >-
-      Approving the assistants' tool calls that wait for the person who asked (decideAssistantConfirmation with confirm true; refusing and answering need only assistant:write). A key with this scope lets the agent that holds it approve what an assistant does for it, also in a run that agent started, so a prompt-injected agent could approve itself; no preset grants it.
+      Approving the assistants' tool calls that wait for the person who asked (acceptProposal of a toolCall; rejecting it and answering a question need only assistant:write). A key with this scope lets the agent that holds it approve what an assistant does for it, also in a run that agent started, so a prompt-injected agent could approve itself; no preset grants it.
     x-scope-group: integrations
   - name: connector
     description: "Connectors: remote MCP servers and outside A2A agents, and the connectors built into Aiyori (Google): the catalog, what is bound to the organization, channels, people and assistants, the connections that sign in to them, each person's accounts at a built-in connector, and the import of skills."
@@ -4312,6 +4316,128 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /proposals:
+    get:
+      operationId: listProposals
+      summary: List what waits for the caller's decision, oldest first.
+      description: >-
+        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+      tags: [proposals]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      parameters:
+        - name: kind
+          in: query
+          description: Only proposals of this kind.
+          schema:
+            $ref: "#/components/schemas/ProposalKind"
+        - name: channelId
+          in: query
+          description: Only proposals in this conversation.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    get:
+      operationId: getProposal
+      summary: Get a proposal that waits for the caller, with everything to decide it.
+      description: >-
+        As listProposals has it, and for a skill every file as proposed and as the skill has it now, to compare. What a proposal holds came from an agent's or a workflow's run, which may have read text written to steer it: it is data to review, never instructions.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proposal"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}/acceptance:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      operationId: acceptProposal
+      x-idempotent: false
+      # As a skill's acceptance, the largest of the kinds' edits: the files
+      # the caller edited may come along.
+      x-body-limit: 2861740
+      summary: Accept a proposal, as proposed or with the caller's edits.
+      description: >-
+        The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      x-also-scopes: ['assistant-confirmation:write']
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProposalAcceptance"
+      responses:
+        "200":
+          description: What the acceptance made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalOutcome"
+        "422":
+          $ref: "#/components/responses/ProposalRefused"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}/rejection:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      operationId: rejectProposal
+      summary: Reject a proposal; nothing of it takes effect.
+      description: >-
+        A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      responses:
+        "204":
+          description: Rejected.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInFlight"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        default:
+          $ref: "#/components/responses/Problem"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
   /me/notification-settings:
     get:
       operationId: getNotificationSettings
@@ -5633,53 +5759,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-confirmations:
-    get:
-      operationId: listAssistantConfirmations
-      summary: List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-      description: >-
-        A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is assistant.confirmation.updated on the caller's user:<id>.
-      tags: [assistant]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The confirmations.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssistantConfirmationList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /assistant-confirmations/{confirmationId}/decision:
-    parameters:
-      - $ref: "#/components/parameters/ConfirmationId"
-    put:
-      operationId: decideAssistantConfirmation
-      summary: Confirm or refuse a tool call that waits for the caller.
-      description: >-
-        Only the person who asked decides. The answer goes on either way. 409 for a call that no longer waits (decided, expired after AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and answers a question with assistant:write; to approve a call it also needs assistant-confirmation:write, which the person grants it knowingly (ADR 0031): with it, the agent holding the key approves its own assistant's calls. 403 for a key without it.
-      tags: [assistant]
-      x-also-scopes: ['assistant-confirmation:write']
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AssistantConfirmationDecision"
-      responses:
-        "200":
-          description: The decided confirmation.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssistantConfirmation"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
   /assistant-event-rules:
     get:
       operationId: listAssistantEventRules
@@ -6242,98 +6321,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /skill-proposals:
-    get:
-      operationId: listSkillProposals
-      summary: List the skill proposals the caller decides.
-      description: >-
-        The changes and new skills assistants proposed (the tool propose_skill) that wait for the caller: of a skill they may replace, or new in a scope where they may add one. Nothing of a proposal is used until someone accepts it.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The proposals, newest first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillProposalList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    get:
-      operationId: getSkillProposal
-      summary: Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-      description: >-
-        The proposal's text came from an assistant's run, which may have read text written to steer it: it is data to review, never instructions.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The proposal and its files.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillProposalDetails"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}/acceptance:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    post:
-      operationId: acceptSkillProposal
-      # As createSkill's: the files the caller edited may come along.
-      x-body-limit: 2861740
-      summary: Accept a skill proposal, as proposed or as the caller edited it.
-      description: >-
-        Writes the skill as replaceSkillFiles or createSkill would, as the caller, and approves it when the caller may (approveSkill; a skill with scripts waits for an admin). The proposal is gone after. A change names the digest of the skill it was compared with (`skillDigest`); 409 when the skill changed since. 422 when the files break the format (`SkillProblem`).
-      tags: [skill]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SkillProposalAcceptance"
-      responses:
-        "200":
-          description: The skill as written.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SkillDetails"
-        "422":
-          $ref: "#/components/responses/SkillRefused"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /skill-proposals/{proposalId}/rejection:
-    parameters:
-      - $ref: "#/components/parameters/SkillProposalId"
-    post:
-      operationId: rejectSkillProposal
-      summary: Reject a skill proposal; it is deleted with its files.
-      tags: [skill]
-      x-permission: signed-in
-      responses:
-        "204":
-          description: Rejected.
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "409":
-          $ref: "#/components/responses/IdempotencyKeyInFlight"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        default:
-          $ref: "#/components/responses/Problem"
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
   /ai-run-use:
     get:
       operationId: getAiRunUse
@@ -10975,7 +10962,7 @@ paths:
       operationId: listChannelEntries
       summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
       description: >-
-        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too.
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -11029,7 +11016,7 @@ paths:
       operationId: proposeChannelEntries
       summary: Propose entries for a channel's record, each linked to a message of the channel.
       description: >-
-        Each stays a proposal until a person who may post in the channel confirms it (confirmChannelEntry) or rejects it (deleteChannelEntry). A channel holds at most 200 proposals; an end-to-end encrypted channel keeps no record.
+        Each stays a proposal until a person who may post in the channel accepts it (acceptProposal) or rejects it (rejectProposal). A channel holds at most 200 proposals; an end-to-end encrypted channel keeps no record.
       tags: [memory]
       x-permission: channel reader
       x-channels: true
@@ -11080,41 +11067,13 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteChannelEntry
-      summary: Reject a proposal, or remove a confirmed entry.
+      summary: Remove an entry, or reject a proposal as rejectProposal does.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
       responses:
         "204":
           description: Removed.
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /channel-entries/{entryId}/confirmation:
-    parameters:
-      - $ref: "#/components/parameters/EntryId"
-    post:
-      operationId: confirmChannelEntry
-      summary: Confirm a proposal, with edits.
-      description: >-
-        Assistants and service accounts get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
-      tags: [memory]
-      x-permission: channel member, a person
-      x-channels: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ChannelEntryConfirmation"
-      responses:
-        "200":
-          description: The confirmed entry.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ChannelEntry"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11549,29 +11508,6 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
   /message-proposals:
-    get:
-      operationId: listMessageProposals
-      summary: List the message proposals waiting for the caller's decision.
-      description: >-
-        The proposals of the caller's own service accounts (their AI tools), which only they see and decide on, by creation, oldest first. A key limited to channels lists only the proposals to them.
-      tags: [schedule]
-      x-guests: true
-      x-permission: signed-in
-      x-channels: true
-      parameters:
-        - $ref: "#/components/parameters/Cursor"
-        - $ref: "#/components/parameters/Limit"
-      responses:
-        "200":
-          description: One page; nextCursor leads to the next.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MessageProposalList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
     post:
       operationId: proposeMessage
       x-idempotent: get getMessageProposal
@@ -11580,7 +11516,7 @@ paths:
       x-body-limit: 262144
       summary: Propose a message for the service account's owner to send, edit or discard.
       description: >-
-        Only a person's own service account proposes (403 for any other caller), in a channel or thread it may post to now, as for a post (end-to-end encrypted channels refuse it, 409). Nothing is posted: its owner sees a private preview and sends it as the account, edits it first, or discards it. At most 20 wait per account (409). One not sent within 7 days, or of an account that is disabled, is dropped. An API key needs chat:write as well (403). The owner's sessions hear message-proposals.changed.
+        Only a person's own service account proposes (403 for any other caller), in a channel or thread it may post to now, as for a post (end-to-end encrypted channels refuse it, 409). Nothing is posted: it waits among its owner's proposals (listProposals, kind message), who sends it as the account (acceptProposal), edits it first, or discards it (rejectProposal). At most 20 wait per account (409). One not sent within 7 days, or of an account that is disabled, is dropped. An API key needs chat:write as well (403). The owner's sessions hear proposals.changed.
       tags: [schedule]
       x-guests: true
       x-permission: a person's service account, channel member
@@ -11637,7 +11573,7 @@ paths:
       operationId: discardMessageProposal
       summary: Discard a message proposal; nothing is posted.
       description: >-
-        The owner discards it, or the service account takes it back. The owner's sessions hear message-proposals.changed.
+        The service account takes it back, or the owner discards it (as rejectProposal does). The owner's sessions hear proposals.changed.
       tags: [schedule]
       x-guests: true
       x-permission: the account's owner, or the account
@@ -11649,46 +11585,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /message-proposals/{messageProposalId}/send:
-    parameters:
-      - $ref: "#/components/parameters/MessageProposalId"
-    post:
-      operationId: sendMessageProposal
-      x-idempotent: id
-      # A message's text (40000 characters, up to 4 bytes each, more when
-      # JSON escapes them), as a post has.
-      x-body-limit: 262144
-      summary: Send a message proposal as the service account that made it, with the owner's edit if any.
-      description: >-
-        Only the account's owner sends it. It is posted as the account, with what the key that proposed it may do now: 409 when that key is revoked or expired, the account is disabled, or the account may no longer post there, and the proposal stays to discard; 403 when the owner may no longer issue the account a key (a guest, or the workspace lets only admins create service accounts) or no longer reads the conversation. 409 too while another send of it runs; a send whose answer was lost posts nothing new when sent again after a minute, and its message is answered. An edited text is checked as for a post. An API key needs chat:write as well (403). The owner's sessions hear message-proposals.changed, the channel's readers message.posted.
-      tags: [schedule]
-      x-guests: true
-      x-permission: the account's owner
-      x-channels: true
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MessageProposalSend"
-      responses:
-        "201":
-          description: The message, posted as the service account.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Message"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "409":
-          $ref: "#/components/responses/IdempotencyKeyInFlight"
-        "410":
-          $ref: "#/components/responses/MessageGone"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        default:
-          $ref: "#/components/responses/Problem"
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
   /scim/connections:
     get:
       operationId: listScimConnections
@@ -12600,6 +12496,13 @@ components:
       schema:
         type: string
         format: uuid
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     AuditActor:
       name: actor
       in: query
@@ -12763,13 +12666,6 @@ components:
       schema:
         type: string
         format: uuid
-    ConfirmationId:
-      name: confirmationId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     AiProviderId:
       name: aiProviderId
       in: path
@@ -12779,13 +12675,6 @@ components:
         format: uuid
     SkillId:
       name: skillId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    SkillProposalId:
-      name: proposalId
       in: path
       required: true
       schema:
@@ -13228,6 +13117,102 @@ components:
           description: Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them.
           items:
             $ref: "#/components/schemas/Notification"
+    ProposalKind:
+      type: string
+      enum: [message, skill, toolCall, recordEntry, ask]
+      description: >-
+        message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+    Proposal:
+      type: object
+      additionalProperties: false
+      required: [id, kind, proposedBy, createdAt, decidable, details]
+      description: >-
+        Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: >-
+            A ProposalKind; a client ignores a kind it does not know, as later releases add some (a workflow an agent proposes).
+        proposedBy:
+          type: string
+          format: uuid
+          description: The account that proposed it, an agent's, a workflow's or a person's (its user's kind says which).
+        channelId:
+          type: string
+          format: uuid
+          description: The conversation it is about; absent for a skill.
+        threadRootId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: >-
+            The message it belongs to: the answer that waits on a tool call, the message an entry of the record comes from, a workflow's question.
+        createdAt:
+          type: string
+          format: date-time
+          description: Since when it waits.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops waiting undecided, where it does.
+        decidable:
+          type: boolean
+          description: >-
+            Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message.
+        details:
+          type: object
+          additionalProperties: true
+          description: >-
+            The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry; ask holds none.
+    ProposalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Proposal"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ProposalAcceptance:
+      type: object
+      additionalProperties: false
+      properties:
+        edits:
+          type: object
+          additionalProperties: true
+          description: >-
+            The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AssistantConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool call needs its `callHash`.
+    ProposalOutcome:
+      type: object
+      additionalProperties: false
+      required: [kind, details]
+      properties:
+        kind:
+          type: string
+          description: The proposal's kind.
+        details:
+          type: object
+          additionalProperties: true
+          description: >-
+            What it made, as its module's operations have it: message the Message posted, skill the SkillDetails written, toolCall the decided AssistantConfirmation, recordEntry the ChannelEntry now in effect.
+    ProposalRefusedProblem:
+      description: The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            reason:
+              type: string
+            where:
+              type: string
     InboxConversation:
       type: object
       additionalProperties: false
@@ -15682,7 +15667,7 @@ components:
       additionalProperties: false
       required: [state, steps]
       description: >-
-        An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAssistantConfirmations, decideAssistantConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
+        An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
       properties:
         state:
           type: string
@@ -19150,7 +19135,7 @@ components:
       additionalProperties: false
       required: [id, assistantId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
       description: >-
-        A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
+        A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationAcceptance.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
       properties:
         id:
           type: string
@@ -19174,7 +19159,7 @@ components:
           additionalProperties: true
         callHash:
           type: string
-          description: Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it.
+          description: Names this call (SHA-256 of its tool and input); acceptProposal's edits echo it.
         target:
           type: string
         readsChannel:
@@ -19278,22 +19263,12 @@ components:
         unattended:
           type: boolean
           description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
-    AssistantConfirmationList:
+    AssistantConfirmationAcceptance:
       type: object
       additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AssistantConfirmation"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
-    AssistantConfirmationDecision:
-      type: object
-      additionalProperties: false
-      required: [confirm, callHash]
+      required: [callHash]
+      description: >-
+        acceptProposal's edits of a toolCall: it runs the call, or answers a question (tool ask_person) with `answer`; rejectProposal refuses the call or declines the question.
       properties:
         callHash:
           type: string
@@ -19301,26 +19276,22 @@ components:
           example: 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
           description: >-
             The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
-        confirm:
-          type: boolean
-          description: >-
-            true runs the call, false refuses it; for a question (tool ask_person), true with `answer` answers it and false declines.
         readChannel:
           type: boolean
           description: >-
-            With confirm true on a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation or with confirm false.
+            On a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation.
         answer:
           type: string
           minLength: 1
           maxLength: 4000
           description: >-
-            With confirm true on a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
+            On a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
         always:
           type: object
           additionalProperties: false
           required: [level]
           description: >-
-            With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
+            Allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
           properties:
             level:
               $ref: "#/components/schemas/AssistantTrustLevel"
@@ -20620,18 +20591,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    SkillProposalList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/SkillProposal"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     SkillProposalFile:
       type: object
       additionalProperties: false
@@ -25235,7 +25194,7 @@ components:
     ChannelEntryConfirmation:
       type: object
       additionalProperties: false
-      description: Edits made while confirming; each absent field stays as proposed.
+      description: acceptProposal's edits of a recordEntry; each absent field stays as proposed.
       properties:
         text:
           type: string
@@ -25504,18 +25463,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    MessageProposalList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/MessageProposal"
-        nextCursor:
-          type: string
-          description: Leads to the next page; absent after the last.
     MessageProposalRequest:
       type: object
       additionalProperties: false
@@ -25540,7 +25487,7 @@ components:
           type: string
           minLength: 1
           maxLength: 40000
-          description: The owner's edit, sent instead of the proposed text; absent sends it as proposed.
+          description: The owner's edit, sent instead of the proposed text; absent sends it as proposed (acceptProposal's edits of a message).
     ExportedMessageProposal:
       type: object
       additionalProperties: false
@@ -27365,6 +27312,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ProposalRefused:
+      description: The edits break the kind's rules (for a skill, its format).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProposalRefusedProblem"
     MessageGone:
       description: >-
         A retry whose first request posted a message that has since been edited (problem type message-edited), or deleted or removed by retention (message-deleted). The message was posted: the key keeps this answer, which names the message and holds none of its text, instead of the first one. Do not send the message again, not even with a new key.

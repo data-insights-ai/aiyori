@@ -5,6 +5,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { useIsGuest } from '../../identity';
+import { acceptProposal, rejectProposal, useDecision, useProposals } from '../../notify';
 import { assistantKeys } from '..';
 
 export type AssistantHook = components['schemas']['AssistantHook'];
@@ -60,42 +61,28 @@ export function useDeleteAssistantHook() {
   });
 }
 
-/** The caller's tool calls that wait for them to confirm. */
+/** The caller's tool calls that wait for them to confirm, among their
+ * proposals (kind toolCall). */
 export function useAssistantConfirmations() {
   const guest = useIsGuest();
-  return useQuery({
-    queryKey: assistantKeys.confirmations,
-    enabled: !guest,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-confirmations');
-      if (error) fail(error, response);
-      return data.items;
-    },
-  });
+  const q = useProposals('toolCall', !guest);
+  return { ...q, data: q.data?.map((p) => p.details as unknown as AssistantConfirmation) };
 }
 
 /** A person's decision: confirm or refuse, and for a script that asks to
- * read the conversation (readsChannel) whether it may. The call it
- * decides goes with it (callHash). */
-export type Decision = Omit<components['schemas']['AssistantConfirmationDecision'], 'callHash'>;
+ * read the conversation (readChannel) whether it may. */
+export type Decision = Omit<
+  components['schemas']['AssistantConfirmationAcceptance'],
+  'callHash'
+> & { confirm: boolean };
 
-/** Confirms (true) or refuses (false) the call shown to the caller: the
- * decision names it by its hash, so one changed since is refused. */
+/** Confirms (accepts) or refuses (rejects) the call shown to the caller:
+ * a confirmation names it by its hash, so one changed since is refused. */
 export function useDecideConfirmation(confirmation: AssistantConfirmation) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (decision: Decision) => {
-      const { data, error, response } = await api.PUT(
-        '/assistant-confirmations/{confirmationId}/decision',
-        {
-          params: { path: { confirmationId: confirmation.id } },
-          body: { ...decision, callHash: confirmation.callHash },
-        },
-      );
-      if (error) fail(error, response);
-      return data;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: assistantKeys.confirmations }),
+  return useDecision(async ({ confirm, ...decision }: Decision) => {
+    if (confirm)
+      await acceptProposal(confirmation.id, { ...decision, callHash: confirmation.callHash });
+    else await rejectProposal(confirmation.id);
   });
 }
 

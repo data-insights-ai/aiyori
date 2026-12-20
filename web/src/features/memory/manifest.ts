@@ -23,6 +23,13 @@ export const memory = {
       Part: lazyRouteComponent(() => import('./MessageEntries'), 'MessageEntries'),
     },
   ],
+  // The entries assistants propose, in Waiting for you.
+  proposals: [
+    {
+      kind: 'recordEntry',
+      Part: lazyRouteComponent(() => import('./RecordEntryItem'), 'RecordEntryItem'),
+    },
+  ],
   realtime: { keys: memoryEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

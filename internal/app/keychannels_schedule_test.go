@@ -105,7 +105,9 @@ func (w keyWorld) scheduleListsShowOnlyTheKeysChannel(t *testing.T) {
 
 // moreUnscoped are further operations that name no channel in their path.
 // The schedule's listings keep the key's channels
-// (scheduleListsShowOnlyTheKeysChannel); what takes a channel or message
+// (scheduleListsShowOnlyTheKeysChannel), and every module lists what waits
+// for the owner (listProposals) within the key's channels alone, none in no
+// channel (a skill's); what takes a channel or message
 // in its body names the other one; only a person's service account
 // proposes a message, so the walk's person is refused before its channel. Custom emoji are the workspace's, like
 // the directory: the key lists and reacts with them but adds and deletes
@@ -114,7 +116,7 @@ func (w keyWorld) scheduleListsShowOnlyTheKeysChannel(t *testing.T) {
 var moreUnscoped = map[string]int{
 	"ListDrafts": http.StatusOK, "ListScheduledMessages": http.StatusOK, "ListReminders": http.StatusOK, "GetScheduleSummary": http.StatusOK,
 	"SaveDraft": http.StatusNotFound, "ScheduleMessage": http.StatusNotFound, "CreateReminder": http.StatusNotFound,
-	"ListMessageProposals": http.StatusOK, "ProposeMessage": http.StatusForbidden,
+	"ListProposals": http.StatusOK, "ProposeMessage": http.StatusForbidden,
 	"ListCustomEmoji": http.StatusOK, "SearchGifs": http.StatusNotFound,
 	"RequestOwnerAccess": http.StatusForbidden,
 }
