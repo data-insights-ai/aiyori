@@ -59,27 +59,58 @@ func TestADeletedWorkflowNeverTriggers(t *testing.T) {
 	}
 }
 
-// A person's own workflow is not on the workspace's channel zero, whose
-// rows v0.5.0-rc.1 counts against the workspace's workflows, and reads
-// back without a channel.
-func TestAPersonsWorkflowIsNotCountedAsTheWorkspaces(t *testing.T) {
+// rc1Overview is v0.5.0-rc.1's AllWorkflows, the admins' overview.
+const rc1Overview = `SELECT w.id, w.channel_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.id > $1::uuid
+ORDER BY w.id
+LIMIT 1000`
+
+// A person's own workflow and its runs keep the person in channel_id:
+// v0.5.0-rc.1's overview finds the row, but chat has no channel of that
+// id, which rc.1 asks for first, so it neither shows nor touches it; nor
+// is it on the workspace's channel zero, whose rows rc.1 counts against
+// the workspace's workflows. This release reads both back without a
+// channel.
+func TestAPersonsWorkflowIsHiddenFromTheReleaseBefore(t *testing.T) {
 	pool, _ := testdb.New(t)
 	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
+	ann := uuid.NewV7()
 	w := workflows.Workflow{
-		ID: uuid.NewV7(), Scope: workflows.ScopePerson, OwnerID: uuid.NewV7(), Name: "Mine", Enabled: true, Version: 1,
+		ID: uuid.NewV7(), Scope: workflows.ScopePerson, OwnerID: ann, Name: "Mine", Enabled: true, Version: 1,
 		Definition: []byte(definition), CreatedAt: runsAt, UpdatedAt: runsAt,
 	}
 	if err := store.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	// v0.5.0-rc.1's CountChannelWorkflows for a workspace workflow.
-	var n int
-	err := pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM workflows.workflows WHERE channel_id = $1`, uuid.UUID{}).Scan(&n)
-	if err != nil || n != 0 {
-		t.Errorf("rc.1 counts %d of the workspace's: %v", n, err)
+	r := runOf(w, "member:1")
+	r.PersonID = ann
+	if _, _, err := store.InsertRun(t.Context(), r, workflows.RunLimits{PerHour: 10, AtOnce: 10}); err != nil {
+		t.Fatal(err)
+	}
+	db := pool.Pool()
+	var channel uuid.UUID
+	err := db.QueryRow(t.Context(), `SELECT channel_id FROM (`+rc1Overview+`) o WHERE o.id = $2`, uuid.UUID{}, w.ID).Scan(&channel)
+	if err != nil || channel != ann {
+		t.Fatalf("rc.1's overview: channel %v %v; want the person's id", channel, err)
+	}
+	var exists bool
+	if err := db.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM chat.channels WHERE id = $1)`, channel).Scan(&exists); err != nil || exists {
+		t.Errorf("a channel of the person's id: %v %v", exists, err)
+	}
+	var zero, runChannel int
+	err = db.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM workflows.workflows WHERE channel_id = $1),
+		(SELECT count(*) FROM workflows.runs WHERE id = $2 AND channel_id = $3)`, uuid.UUID{}, r.ID, ann).Scan(&zero, &runChannel)
+	if err != nil || zero != 0 || runChannel != 1 {
+		t.Errorf("on channel zero %d, the run on the person %d: %v", zero, runChannel, err)
 	}
 	got, err := store.Workflow(t.Context(), w.ID)
-	if err != nil || got.ChannelID != (uuid.UUID{}) || got.OwnerID != w.OwnerID {
+	if err != nil || got.ChannelID != (uuid.UUID{}) || got.OwnerID != ann {
 		t.Errorf("read back: %+v %v", got, err)
+	}
+	run, err := store.Run(t.Context(), r.ID)
+	if err != nil || run.ChannelID != (uuid.UUID{}) || run.PersonID != ann {
+		t.Errorf("its run read back: %+v %v", run, err)
 	}
 }

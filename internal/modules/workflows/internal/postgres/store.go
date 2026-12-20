@@ -367,16 +367,23 @@ func countHeld(ctx context.Context, q *gen.Queries, w workflows.Workflow) (int64
 	return q.CountChannelWorkflows(ctx, gen.CountChannelWorkflowsParams{ChannelID: holder, Scope: string(w.Scope)})
 }
 
-// personsChannel is the channel_id of every person's own workflow: a
-// channel that does not exist, as the column is never NULL. Not the zero
-// uuid, the workspace workflows', which the release before counts
-// against the workspace's workflows (migration 00020).
-var personsChannel = uuid.MustParse("00000000-0000-0000-0000-000000000001")
-
-// rowChannel is w's channel_id as the row holds it.
+// rowChannel is w's channel_id as the row holds it: a person's own
+// workflow has its person there, as the column is never NULL and no
+// channel has that id, so the release before finds no channel for it
+// and so neither lists, reads, changes, runs nor counts it (migration
+// 00020). Not the zero uuid, the workspace workflows'.
 func rowChannel(w workflows.Workflow) uuid.UUID {
 	if w.Personal() {
-		return personsChannel
+		return w.OwnerID
 	}
 	return w.ChannelID
+}
+
+// runChannel is r's channel_id as the row holds it: a person's own
+// workflow's run has its person there, as its workflow does.
+func runChannel(r workflows.Run) uuid.UUID {
+	if r.PersonID != (uuid.UUID{}) {
+		return r.PersonID
+	}
+	return r.ChannelID
 }

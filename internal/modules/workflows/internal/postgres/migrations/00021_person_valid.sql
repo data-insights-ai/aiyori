@@ -1,5 +1,5 @@
--- contract: v0.5.0 the unique (channel_id, name) of every workflow becomes the partial unique indexes workflows_channel_name and workflows_person_name of the rows not deleted; v0.5.0-rc.1 refuses a taken name by the error code alone (no ON CONFLICT names the constraint), so it writes on this schema. A rollback to v0.5.0-rc.1 then: (1) lists a workflow deleted while a legal hold keeps its runs as a disabled one in its channel and in the admins' overview, counts it against its channel's (or the workspace's) workflows, and lets an owner or admin enable it, run it again or delete it with its held runs; this release ignores it again (deleted_at) and purges it once no hold keeps its runs; (2) shows the admins every person's own workflow in the overview (as a workflow of channel 00000000-0000-0000-0000-000000000001, which does not exist), where an admin may change or delete it, but never runs one (it has no owner_id) and never counts one against a channel or the workspace; (3) empties, by its retention, the data of a person's own run that a hold on a channel it acted in keeps (it reads neither runs.person_id nor the run's places), and its deletes and erasures do not ask workflows.run_held
--- 00020 added the checks of a person's workflows NOT VALID, so its lock
+-- contract: v0.5.0 the unique (channel_id, name) of every workflow becomes the partial unique indexes workflows_channel_name and workflows_person_name of the rows not deleted; v0.5.0-rc.1 refuses a taken name by the error code alone (no ON CONFLICT names the constraint), so it writes on this schema. A rollback to v0.5.0-rc.1 then: (1) lists a workflow deleted while a legal hold keeps its runs as a disabled one in its channel and in the admins' overview, counts it against its channel's (or the workspace's) workflows, and lets an owner or admin enable it, run it again or delete it with its held runs; this release ignores it again (deleted_at) and purges it once no hold keeps its runs; (2) neither lists, reads, changes, deletes, runs nor counts a person's own workflow or its runs, as each of its paths first asks chat for the row's channel and no channel has the person's id that channel_id holds; (3) empties, by its retention, the data of a person's own run that a hold on a channel it acted in keeps (it reads neither runs.person_id nor the run's places), and its deletes and erasures do not ask workflows.run_held
+-- 00020 added the checks of a person's workflows and runs NOT VALID, so its lock
 -- was short; validating them reads the rows without stopping a writer.
 -- The unique names, per channel (the workspace's in channel zero) and
 -- per person, of the workflows not deleted, are built without blocking
@@ -12,6 +12,7 @@
 SET lock_timeout = '5s';
 ALTER TABLE workflows.workflows VALIDATE CONSTRAINT workflows_scope_check;
 ALTER TABLE workflows.workflows VALIDATE CONSTRAINT workflows_workspace_label;
+ALTER TABLE workflows.runs VALIDATE CONSTRAINT runs_person_channel;
 -- A build that failed (lock_timeout) leaves an invalid index that IF NOT
 -- EXISTS would keep, so the next run drops it first.
 DROP INDEX CONCURRENTLY IF EXISTS workflows.workflows_channel_name;

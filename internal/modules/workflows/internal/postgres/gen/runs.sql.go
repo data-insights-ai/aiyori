@@ -18,13 +18,15 @@ SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflo
     w.scope, w.owner_id, w.person_id, w.account_id
 FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE s.state = 'running' AND s.kind = $1 AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
+    AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR r.workflow_id = $2::uuid)
 ORDER BY s.started_at
-LIMIT $2
+LIMIT $3
 `
 
 type AbandonedStepsParams struct {
-	Kind     string
-	MaxSteps int32
+	Kind       string
+	WorkflowID uuid.UUID
+	MaxSteps   int32
 }
 
 type AbandonedStepsRow struct {
@@ -45,9 +47,10 @@ type AbandonedStepsRow struct {
 
 // Steps of a kind still running in a run that ended: what they asked for
 // waits on nothing any more. With the workflow's owner and account, also of one
-// deleted while a hold keeps the run, which closes what it opened.
+// deleted while a hold keeps the run, which closes what it opened. Of one
+// workflow, or of all with the zero id.
 func (q *Queries) AbandonedSteps(ctx context.Context, arg AbandonedStepsParams) ([]AbandonedStepsRow, error) {
-	rows, err := q.db.Query(ctx, abandonedSteps, arg.Kind, arg.MaxSteps)
+	rows, err := q.db.Query(ctx, abandonedSteps, arg.Kind, arg.WorkflowID, arg.MaxSteps)
 	if err != nil {
 		return nil, err
 	}
@@ -403,8 +406,7 @@ type DueSchedulesParams struct {
 
 // Workflows with a schedule trigger whose next time is unknown, of an
 // older version, or due: candidates, read without a lock. A workspace
-// workflow has no owner; it fires in every channel with its label. A
-// person's own keeps its person in channel_id.
+// workflow has no owner; it fires in every channel with its label.
 func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, dueSchedules, arg.Now, arg.MaxWorkflows)
 	if err != nil {
@@ -778,7 +780,7 @@ func (q *Queries) KeptWorkflows(ctx context.Context, workflowIds []uuid.UUID) ([
 const lastEnded = `-- name: LastEnded :many
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = r.workflow_id AND cr.channel_id = r.channel_id
-WHERE r.workflow_id = $1 AND r.channel_id = $2 AND r.ended_at IS NOT NULL
+WHERE r.workflow_id = $1 AND (r.channel_id = $2 OR r.person_id IS NOT NULL) AND r.ended_at IS NOT NULL
     AND r.state <> 'skipped' AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
 ORDER BY r.ended_at DESC, r.id DESC LIMIT $3
 `
@@ -791,7 +793,8 @@ type LastEndedParams struct {
 
 // The last runs that ended, of those that ended since the workflow was
 // last enabled or resumed, as a whole or in that channel (channel_resumes),
-// in one channel: a run from before that was retried since counts.
+// in one channel (a person's own workflow's runs have none: all of them):
+// a run from before that was retried since counts.
 func (q *Queries) LastEnded(ctx context.Context, arg LastEndedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, lastEnded, arg.WorkflowID, arg.ChannelID, arg.MaxRuns)
 	if err != nil {

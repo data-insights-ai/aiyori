@@ -46,9 +46,9 @@ versions, checks them against the catalog of kinds, and runs them.
   only they list (`ListOwn`, `listWorkflows?scope=person`), read and
   change it, admins neither, and a key limited to channels reaches none;
   only an account of kind person that is no guest creates one. Its row
-  has its person in `person_id`, no owner (so the release before runs
-  none) and the `channel_id` 00000000-0000-0000-0000-000000000001 of no
-  channel, not the workspace's zero, which the release before counts; names are unique per person and the
+  has its person in `person_id` and, as no channel has that id, in
+  `channel_id` too (its runs alike), so the release before, which asks
+  chat for a row's channel first, never sees it; no owner; names are unique per person and the
   count holds against the policy's `WorkflowsPerPerson`; in Go `OwnerID`
   is the person and `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
   writing, enabling and starting one (`ErrPersonWorkflowsOff`), and no
@@ -424,8 +424,9 @@ versions, checks them against the catalog of kinds, and runs them.
   deleted while a hold keeps some of its runs stays as a row no reader
   sees and that never triggers (`deleted_at`), its name free, its open
   runs ended as canceled; its account's retirement first closes what
-  their steps left open (the round's `cancelAbandoned`, which takes the
-  workflow from `Abandoned`). The sweep's `PurgeDeleted` pages through
+  their steps left open, this workflow's alone (`cancelAbandoned`, which
+  takes the workflow from `Abandoned`), and disables it even when a
+  close fails, which the job then retries. The sweep's `PurgeDeleted` pages through
   them by id and deletes each once no hold keeps its runs.
   A failed run whose data went is not retried (`ErrDataExpired`), also
   when the sweep empties it during the retry.

@@ -188,8 +188,9 @@ type RunStore interface {
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
 	// AbandonedSteps returns up to limit steps of kind still running in runs
 	// that ended, oldest first: a cancel, a timeout or a new owner ended
-	// the run while the step waited.
-	AbandonedSteps(ctx context.Context, kind string, limit int) ([]Abandoned, error)
+	// the run while the step waited. Of workflowID's runs, or of every
+	// workflow's with the zero id.
+	AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]Abandoned, error)
 	// SettleAbandoned ends such a step as end says, under the locks a
 	// retry takes (the workflow's runs and the run's row), if the run is
 	// still ended and the step still runs with the effect ab found, and

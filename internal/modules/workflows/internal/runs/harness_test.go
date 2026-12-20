@@ -140,6 +140,9 @@ type fakeChat struct {
 	posts    []post
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
+	// updateFails are the messages whose buttons or poll cannot change,
+	// with the error; a test sets them.
+	updateFails map[uuid.UUID]error
 	// polls are the posted messages' polls, by message; with adminPolls
 	// only admins create polls; now is chat's clock, which a poll's times
 	// are checked against.

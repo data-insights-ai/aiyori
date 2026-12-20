@@ -3,12 +3,12 @@
 -- A person's workflows (docs/adr/0037-workflows.md, "Who creates, sees
 -- and runs"): every account keeps its own, which only it sees and which
 -- act as it. Such a workflow has no channel and no label: person_id
--- names its person, owner_id stays NULL, and channel_id, never NULL, is
--- 00000000-0000-0000-0000-000000000001, a channel that does not exist.
--- Not the zero uuid, the workspace workflows': the release before counts
--- every row of channel zero against the workspace's workflows. It wants
--- an owner for all that runs, so it neither triggers nor fires one.
--- Names are unique per channel (the workspace's in channel zero) and per
+-- names its person, owner_id stays NULL, and channel_id, never NULL,
+-- holds the person too, an id no channel has. The release before asks
+-- chat for a row's channel first, finds none, and so neither lists,
+-- reads, changes, deletes, runs nor counts one. Not the zero uuid, the
+-- workspace workflows', which it counts against the workspace's. Names
+-- are unique per channel (the workspace's in channel zero) and per
 -- person.
 --
 -- deleted_at: a workflow deleted while a legal hold keeps some of its runs
@@ -16,9 +16,9 @@
 -- hold keeps them; the retention sweep then deletes it.
 --
 -- runs.person_id: a person's workflow's run belongs to its person, not to
--- a channel (channel_id is the zero uuid), and its changes go to the
--- person's topic. NULL for every other run, and the release before
--- neither reads nor writes it.
+-- a channel, and its changes go to the person's topic; channel_id holds
+-- the person as its workflow's does, one stand-in for both. NULL for
+-- every other run, and the release before neither reads nor writes it.
 --
 -- The checks come NOT VALID, so the lock is short; 00021 validates them
 -- and builds the per-person unique names without blocking a writer.
@@ -38,10 +38,11 @@ ALTER TABLE workflows.workflows DROP CONSTRAINT workflows_workspace_label,
         AND (scope = 'person') = (person_id IS NOT NULL)
         AND (scope = 'channel' OR owner_id IS NULL)
         AND (scope <> 'workspace' OR channel_id = '00000000-0000-0000-0000-000000000000')
-        AND (scope <> 'person' OR channel_id = '00000000-0000-0000-0000-000000000001')
+        AND (scope <> 'person' OR channel_id = person_id)
     ) NOT VALID;
 
 ALTER TABLE workflows.runs ADD COLUMN person_id uuid;
+ALTER TABLE workflows.runs ADD CONSTRAINT runs_person_channel CHECK (person_id IS NULL OR channel_id = person_id) NOT VALID;
 
 -- Whether a legal hold keeps a run (ADR 0023): its channel is held, a
 -- custodian started it, owns it (a person's own workflow's) or is named

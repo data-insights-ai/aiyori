@@ -79,12 +79,12 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 		return workflows.Run{}, false, err
 	}
 	hour, err := q.CountRunsSince(ctx, gen.CountRunsSinceParams{
-		WorkflowID: r.WorkflowID, ChannelID: r.ChannelID, Since: r.CreatedAt.Add(-time.Hour),
+		WorkflowID: r.WorkflowID, ChannelID: runChannel(r), Since: r.CreatedAt.Add(-time.Hour),
 	})
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
-	open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: r.WorkflowID, ChannelID: r.ChannelID})
+	open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: r.WorkflowID, ChannelID: runChannel(r)})
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
@@ -94,7 +94,7 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 		return workflows.Run{}, false, err
 	}
 	err = q.InsertRun(ctx, gen.InsertRunParams{
-		ID: r.ID, WorkflowID: r.WorkflowID, Version: safecast.IntToInt32(r.Version), ChannelID: r.ChannelID, State: string(r.State),
+		ID: r.ID, WorkflowID: r.WorkflowID, Version: safecast.IntToInt32(r.Version), ChannelID: runChannel(r), State: string(r.State),
 		Trigger: r.Trigger, TriggerKey: r.TriggerKey, StartedBy: nullable(r.StartedBy), Depth: safecast.IntToInt32(r.Depth), Data: data,
 		Position: r.Position, WaitUntil: timePtr(r.WaitUntil), Deadline: r.Deadline, Error: textPtr(r.Error),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: timePtr(r.EndedAt), PersonID: nullable(r.PersonID),
@@ -280,7 +280,7 @@ func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []w
 		if !next.State.Ended() || !holdsPlace(workflows.RunState(r.State)) {
 			return nil
 		}
-		return s.startQueued(ctx, q, next.WorkflowID, next.ChannelID, next.UpdatedAt)
+		return s.startQueued(ctx, q, next.WorkflowID, runChannel(next), next.UpdatedAt)
 	})
 }
 
@@ -311,7 +311,7 @@ func (s *Store) RetryRun(ctx context.Context, next, from workflows.Run, l workfl
 			int(w.Version) != from.Version:
 			return fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
 		}
-		open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: from.WorkflowID, ChannelID: from.ChannelID})
+		open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: from.WorkflowID, ChannelID: runChannel(from)})
 		if err != nil {
 			return err
 		}

@@ -244,8 +244,8 @@ func nonNil(ids []uuid.UUID) []uuid.UUID {
 }
 
 // AbandonedSteps implements workflows.RunStore.
-func (s *Store) AbandonedSteps(ctx context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
-	rows, err := s.q(ctx).AbandonedSteps(ctx, gen.AbandonedStepsParams{Kind: kind, MaxSteps: safecast.IntToInt32(limit)})
+func (s *Store) AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]workflows.Abandoned, error) {
+	rows, err := s.q(ctx).AbandonedSteps(ctx, gen.AbandonedStepsParams{Kind: kind, WorkflowID: workflowID, MaxSteps: safecast.IntToInt32(limit)})
 	if err != nil {
 		return nil, err
 	}

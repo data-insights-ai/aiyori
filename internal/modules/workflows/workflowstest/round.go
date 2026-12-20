@@ -227,12 +227,12 @@ func expires(r workflows.Run, e records.Expiry) bool {
 }
 
 // AbandonedSteps implements workflows.RunStore.
-func (s *Store) AbandonedSteps(_ context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
+func (s *Store) AbandonedSteps(_ context.Context, kind string, workflowID uuid.UUID, limit int) ([]workflows.Abandoned, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []workflows.Abandoned
 	for _, r := range s.runs {
-		if !r.State.Ended() {
+		if !r.State.Ended() || workflowID != (uuid.UUID{}) && r.WorkflowID != workflowID {
 			continue
 		}
 		for _, st := range s.steps[r.ID] {

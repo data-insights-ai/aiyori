@@ -197,10 +197,25 @@ func openHeldRunsEnd(t *testing.T, s workflows.Store) {
 	if err != nil || slices.ContainsFunc(overdue, func(o workflows.Run) bool { return o.ID == open.ID }) {
 		t.Errorf("overdue: %v", err)
 	}
-	found, err := s.AbandonedSteps(t.Context(), "agent", 1000)
+	found, err := s.AbandonedSteps(t.Context(), "agent", uuid.UUID{}, 1000)
 	at := slices.IndexFunc(found, func(a workflows.Abandoned) bool { return a.RunID == open.ID })
 	if err != nil || at < 0 || found[at].Step.EffectID != st.EffectID || found[at].Workflow.OwnerID != w.OwnerID ||
 		found[at].Workflow.Scope != w.Scope {
 		t.Errorf("its waiting step: %+v %v", found, err)
+	}
+	abandonedOf(t, s, w.ID, open.ID)
+}
+
+// abandonedOf checks that the workflow's abandoned steps are its run's
+// alone, and that another workflow's are not them.
+func abandonedOf(t *testing.T, s workflows.Store, workflowID, runID uuid.UUID) {
+	t.Helper()
+	mine, err := s.AbandonedSteps(t.Context(), "agent", workflowID, 1000)
+	if err != nil || len(mine) != 1 || mine[0].RunID != runID {
+		t.Errorf("of the workflow: %+v %v", mine, err)
+	}
+	other, err := s.AbandonedSteps(t.Context(), "agent", uuid.NewV7(), 1000)
+	if err != nil || len(other) != 0 {
+		t.Errorf("of another workflow: %+v %v", other, err)
 	}
 }

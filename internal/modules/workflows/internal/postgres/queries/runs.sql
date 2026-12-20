@@ -188,18 +188,18 @@ LIMIT sqlc.arg(max_runs);
 -- name: LastEnded :many
 -- The last runs that ended, of those that ended since the workflow was
 -- last enabled or resumed, as a whole or in that channel (channel_resumes),
--- in one channel: a run from before that was retried since counts.
+-- in one channel (a person's own workflow's runs have none: all of them):
+-- a run from before that was retried since counts.
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = r.workflow_id AND cr.channel_id = r.channel_id
-WHERE r.workflow_id = sqlc.arg(workflow_id) AND r.channel_id = sqlc.arg(channel_id) AND r.ended_at IS NOT NULL
+WHERE r.workflow_id = sqlc.arg(workflow_id) AND (r.channel_id = sqlc.arg(channel_id) OR r.person_id IS NOT NULL) AND r.ended_at IS NOT NULL
     AND r.state <> 'skipped' AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
 ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 
 -- name: DueSchedules :many
 -- Workflows with a schedule trigger whose next time is unknown, of an
 -- older version, or due: candidates, read without a lock. A workspace
--- workflow has no owner; it fires in every channel with its label. A
--- person's own keeps its person in channel_id.
+-- workflow has no owner; it fires in every channel with its label.
 SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
@@ -328,11 +328,13 @@ WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN (
 -- name: AbandonedSteps :many
 -- Steps of a kind still running in a run that ended: what they asked for
 -- waits on nothing any more. With the workflow's owner and account, also of one
--- deleted while a hold keeps the run, which closes what it opened.
+-- deleted while a hold keeps the run, which closes what it opened. Of one
+-- workflow, or of all with the zero id.
 SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error,
     w.scope, w.owner_id, w.person_id, w.account_id
 FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE s.state = 'running' AND s.kind = sqlc.arg(kind) AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
+    AND (sqlc.arg(workflow_id)::uuid = '00000000-0000-0000-0000-000000000000' OR r.workflow_id = sqlc.arg(workflow_id)::uuid)
 ORDER BY s.started_at
 LIMIT sqlc.arg(max_steps);
 

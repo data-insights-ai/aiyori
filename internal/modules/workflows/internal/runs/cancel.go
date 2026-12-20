@@ -45,11 +45,11 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 // cancelAbandoned closes what the steps whose run ended while they
 // waited left open (formKinds): the run timed out, the workflow's new
 // owner ended it (ownerChanged), or a person's cancel (canceled) could
-// not.
-func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
+// not. Of workflowID's runs, or of every workflow's with the zero id.
+func (s *Service) cancelAbandoned(ctx context.Context, workflowID uuid.UUID, now time.Time) error {
 	var errs []error
 	for _, kind := range formKinds {
-		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, maxPerRound)
+		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, workflowID, maxPerRound)
 		if err != nil {
 			errs = append(errs, err)
 			continue
