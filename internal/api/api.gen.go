@@ -14970,7 +14970,7 @@ type ListAssistantHooksParams struct {
 
 // ListAssistantHookOwnersParams defines parameters for ListAssistantHookOwners.
 type ListAssistantHookOwnersParams struct {
-	// Scope channel or assistant.
+	// Scope channel or agent.
 	Scope AgentScope `form:"scope" json:"scope"`
 }
 

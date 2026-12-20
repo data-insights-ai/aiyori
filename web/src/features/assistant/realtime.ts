@@ -110,5 +110,5 @@ const settingsEvents: Partial<Record<string, QueryKey[]>> = {
   'account.created': [assistantKeys.list],
   'hook.changed': [assistantKeys.allHooks],
   'billing.changed': [billingKeys.policy, billingKeys.personLimits, billingKeys.search, modelsKey],
-  'ai_usage.changed': [billingKeys.allUsage],
+  'ai_usage.changed': [billingKeys.allUsage, billingKeys.runUse],
 };

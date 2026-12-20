@@ -1521,10 +1521,6 @@
     }
   },
   "assistants": {
-    "hosted": {
-      "title": "Runs in Aiyori",
-      "intro": "Only an agent that runs in Aiyori has these, each on its own page. Marking outside content, confirmations and held answers also apply only here."
-    },
     "draftHelp": {
       "button": "Revise with assistant…",
       "menu": "Revise the draft",
@@ -3388,7 +3384,7 @@
     },
     "export": {
       "title": "Your data",
-      "hint": "One JSON file with your account, settings, sessions, passkeys, API keys, groups and sign-on links (never a key or token itself), your status, channels with your role, saved and pinned messages, uploaded files, the messages you wrote, your reactions, notifications, assistant runs, your own AI keys, drafts, scheduled messages, reminders and the audit entries that name you.",
+      "hint": "One JSON file with your account, settings, sessions, passkeys, API keys, groups and sign-on links (never a key or token itself), your status, channels with your role, saved and pinned messages, uploaded files, the messages you wrote, your reactions, notifications, assistant runs, the AI providers you added, drafts, scheduled messages, reminders and the audit entries that name you.",
       "download": "Download your data"
     },
     "delete": {
@@ -3443,16 +3439,12 @@
     "mineIntro": "Your skills apply to your slash commands and your direct conversations with assistants, never in a channel.",
     "ofChannel": "Skills of {{channel}}",
     "channelIntro": "A channel's skills apply when an assistant is mentioned in that channel, and nowhere else.",
-    "ownAssistant": "Your assistant",
     "ofAssistant": "Skills of {{assistant}}",
     "assistantIntro": "An assistant's skills apply to every answer it gives.",
     "organization": "Organization skills",
     "organizationIntro": "The organization's skills apply to every answer of every assistant.",
     "people": "People's own skills",
     "peopleIntro": "The skills people use for themselves. A skill with scripts waits for an administrator's approval.",
-    "assistants": "Assistant skills",
-    "assistantsIntro": "The skills of every assistant. Each applies to every answer of its assistant.",
-    "assistant": "Assistant",
     "none": "No skills yet",
     "add": "Add a skill",
     "addIntro": "A skill is a folder in the Agent Skills format with a SKILL.md file. Choose the folder, or a .zip or .skill archive of it. No assistant uses it before it is approved.",
@@ -3755,9 +3747,6 @@
     "mineIntro": "They hold when an assistant answers you in your direct conversation with it; what you always allow holds wherever you ask. The organization's rules run first and cannot be lifted here.",
     "organization": "The organization's rules",
     "organizationIntro": "They run first in every answer of every assistant, before the rules of a channel, a person or an assistant, and no other rule lifts a denial of theirs.",
-    "pick": {
-      "assistant": "Assistant"
-    },
     "of": {
       "channel": "Rules of {{name}}",
       "assistant": "Rules of {{name}}"
@@ -3975,8 +3964,6 @@
     "ai": "AI",
     "agents": "Agents",
     "aiBilling": "AI providers and usage",
-    "aiHooks": "Rules",
-    "skills": "Skills",
     "skillProposals": "Skill proposals",
     "templates": "Templates",
     "connectors": "Connectors",
@@ -4009,15 +3996,9 @@
       "label": "Whose",
       "mine": "Yours",
       "organization": "Organization",
-      "assistants": "Assistants",
-      "people": "People's",
-      "no": {
-        "assistant": "No assistant to show",
-        "assistantBody": "Assistants show here once there are any."
-      }
+      "people": "People's"
     },
     "pages": "Pages of {{section}}",
-    "instructions": "Instructions",
     "agentRules": "Rules for agents",
     "limits": "Limits"
   },

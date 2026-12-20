@@ -21537,7 +21537,7 @@ export interface operations {
     listAssistantHookOwners: {
         parameters: {
             query: {
-                /** @description channel or assistant. */
+                /** @description channel or agent. */
                 scope: components["schemas"]["AgentScope"];
             };
             header?: never;

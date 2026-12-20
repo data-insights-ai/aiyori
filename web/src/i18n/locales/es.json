@@ -1521,10 +1521,6 @@
     }
   },
   "assistants": {
-    "hosted": {
-      "title": "Se ejecuta en Aiyori",
-      "intro": "Solo un agente que se ejecuta en Aiyori tiene esto, cada cosa en su propia página. También el marcado de contenido ajeno, las confirmaciones y las respuestas retenidas valen solo aquí."
-    },
     "draftHelp": {
       "button": "Revisar con el asistente…",
       "menu": "Revisar el borrador",
@@ -3388,7 +3384,7 @@
     },
     "export": {
       "title": "Sus datos",
-      "hint": "Un archivo JSON con su cuenta, su configuración, sesiones, llaves de acceso, claves de API, grupos y vínculos de inicio de sesión único (nunca una clave o un token en sí), su estado, sus canales con su rol, mensajes guardados y fijados, archivos subidos, los mensajes que escribió, sus reacciones, notificaciones, ejecuciones de asistentes, sus propias claves de IA, borradores, mensajes programados, recordatorios y las entradas de auditoría que le nombran.",
+      "hint": "Un archivo JSON con su cuenta, su configuración, sesiones, llaves de acceso, claves de API, grupos y vínculos de inicio de sesión único (nunca una clave o un token en sí), su estado, sus canales con su rol, mensajes guardados y fijados, archivos subidos, los mensajes que escribió, sus reacciones, notificaciones, ejecuciones de asistentes, los proveedores de IA que añadió, borradores, mensajes programados, recordatorios y las entradas de auditoría que le nombran.",
       "download": "Descargar sus datos"
     },
     "delete": {
@@ -3443,16 +3439,12 @@
     "mineIntro": "Sus habilidades se aplican a sus comandos de barra y a sus conversaciones directas con asistentes, nunca en un canal.",
     "ofChannel": "Habilidades de {{channel}}",
     "channelIntro": "Las habilidades de un canal se aplican cuando se menciona a un asistente en ese canal, y en ningún otro lugar.",
-    "ownAssistant": "Su asistente",
     "ofAssistant": "Habilidades de {{assistant}}",
     "assistantIntro": "Las habilidades de un asistente se aplican a cada una de sus respuestas.",
     "organization": "Habilidades de la organización",
     "organizationIntro": "Las habilidades de la organización se aplican a cada respuesta de cada asistente.",
     "people": "Habilidades propias de las personas",
     "peopleIntro": "Las habilidades que las personas usan para sí mismas. Una habilidad con scripts espera la aprobación de un administrador.",
-    "assistants": "Habilidades de los asistentes",
-    "assistantsIntro": "Las habilidades de todos los asistentes. Cada una se aplica a cada respuesta de su asistente.",
-    "assistant": "Asistente",
     "none": "Todavía no hay habilidades",
     "add": "Añadir una habilidad",
     "addIntro": "Una habilidad es una carpeta en el formato Agent Skills con un archivo SKILL.md. Elija la carpeta o un archivo .zip o .skill de ella. Ningún asistente la usa antes de que se apruebe.",
@@ -3755,9 +3747,6 @@
     "mineIntro": "Valen cuando un asistente le responde en su conversación directa con él; lo que usted permite siempre vale dondequiera que pregunte. Las reglas de la organización se aplican primero y no se pueden levantar aquí.",
     "organization": "Reglas de la organización",
     "organizationIntro": "Se aplican primero en cada respuesta de cada asistente, antes de las reglas de un canal, una persona o un asistente, y ninguna otra regla anula una prohibición suya.",
-    "pick": {
-      "assistant": "Asistente"
-    },
     "of": {
       "channel": "Reglas de {{name}}",
       "assistant": "Reglas de {{name}}"
@@ -3975,8 +3964,6 @@
     "ai": "IA",
     "agents": "Agentes",
     "aiBilling": "Proveedores de IA y uso",
-    "aiHooks": "Reglas",
-    "skills": "Habilidades",
     "skillProposals": "Propuestas de habilidades",
     "templates": "Plantillas",
     "connectors": "Conectores",
@@ -4009,15 +3996,9 @@
       "label": "De quién",
       "mine": "Suyos",
       "organization": "Organización",
-      "assistants": "Asistentes",
-      "people": "De personas",
-      "no": {
-        "assistant": "No hay asistentes",
-        "assistantBody": "Los asistentes aparecen aquí en cuanto los haya."
-      }
+      "people": "De personas"
     },
     "pages": "Páginas de {{section}}",
-    "instructions": "Instrucciones",
     "agentRules": "Reglas para agentes",
     "limits": "Límites"
   },

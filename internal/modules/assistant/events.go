@@ -72,6 +72,16 @@ type Event struct {
 	Topics []string
 }
 
+// publicScope is a stored scope as the API names it (api.AgentScope): an
+// agent's is stored as assistant. The domain does not import the API's
+// types (depguard), so the one renamed value is named here.
+func publicScope(stored string) string {
+	if stored == "assistant" {
+		return "agent"
+	}
+	return stored
+}
+
 // idKeys name the id of each event in its payload.
 var idKeys = map[EventType]string{
 	SkillUpdated: "skillId", AIKeyUpdated: "keyId", SkillProposalUpdated: "proposalId",
@@ -81,13 +91,15 @@ var idKeys = map[EventType]string{
 
 // Payload is the change as the browser receives it:
 // {"type":"skill.updated","skillId":"…","scope":"channel","ownerId":"…"}.
+// The scope is named as the API names it (AgentScope): agent, not the
+// stored assistant.
 func (c Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(c.Type)}
 	if idKey, ok := idKeys[c.Type]; ok {
 		out[idKey] = c.ID.String()
 	}
 	if c.Scope != "" {
-		out["scope"] = c.Scope
+		out["scope"] = publicScope(c.Scope)
 	}
 	if c.OwnerID != (uuid.UUID{}) {
 		out["ownerId"] = c.OwnerID.String()

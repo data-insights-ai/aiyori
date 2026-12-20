@@ -5602,7 +5602,7 @@ paths:
         - name: scope
           in: query
           required: true
-          description: channel or assistant.
+          description: channel or agent.
           schema:
             $ref: "#/components/schemas/AgentScope"
       responses:

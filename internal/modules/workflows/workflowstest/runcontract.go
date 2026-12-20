@@ -45,6 +45,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a workspace workflow resumes in one channel", func(t *testing.T) { s, _ := open(t); workspaceResumeIn(t, s) })
 	t.Run("a pause from before a resume comes too late", func(t *testing.T) { s, _ := open(t); workspaceLatePause(t, s) })
 	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
+	t.Run("the busiest workflows count per channel", func(t *testing.T) { s, _ := open(t); busiest(t, s) })
 }
 
 // reclaiming: a retry claims a step that failed after it acted (dataLimit)

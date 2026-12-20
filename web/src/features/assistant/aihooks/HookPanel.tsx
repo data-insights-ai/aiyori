@@ -8,7 +8,7 @@ import {
   Stack,
   TextField,
 } from '@data-insights-ai/ui';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -51,14 +51,11 @@ export function HookPanel({
   note,
   scope,
   ownerId,
-  picker,
 }: {
   label: string;
   note: string;
   scope: AgentScope;
   ownerId?: string;
-  /** The channel or assistant picker, in the toolbar. */
-  picker?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
@@ -75,7 +72,6 @@ export function HookPanel({
         note={note}
         newLabel={t('hooks.new')}
         onNew={creating.start}
-        {...(picker === undefined ? {} : { filters: picker })}
         pending={isPending}
         empty={rules?.length === 0 && { title: t('hooks.none'), body: t('hooks.noneBody') }}
       >

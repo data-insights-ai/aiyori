@@ -1521,10 +1521,6 @@
     }
   },
   "assistants": {
-    "hosted": {
-      "title": "Läuft in Aiyori",
-      "intro": "Nur ein Agent, der in Aiyori läuft, hat diese, jedes auf seiner eigenen Seite. Auch Markierung fremder Inhalte, Bestätigungen und zurückgehaltene Antworten gelten nur hier."
-    },
     "draftHelp": {
       "button": "Mit Assistent überarbeiten…",
       "menu": "Entwurf überarbeiten",
@@ -3388,7 +3384,7 @@
     },
     "export": {
       "title": "Ihre Daten",
-      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Assistentenläufen, Ihren eigenen KI-Schlüsseln, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
+      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Assistentenläufen, den KI-Anbietern, die Sie hinzugefügt haben, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
       "download": "Ihre Daten herunterladen"
     },
     "delete": {
@@ -3443,16 +3439,12 @@
     "mineIntro": "Ihre Skills gelten für Ihre Slash-Befehle und Ihre Direktnachrichten mit Assistenten, nie in einem Kanal.",
     "ofChannel": "Skills von {{channel}}",
     "channelIntro": "Die Skills eines Kanals gelten, wenn ein Assistent in diesem Kanal erwähnt wird, und nirgends sonst.",
-    "ownAssistant": "Ihr Assistent",
     "ofAssistant": "Skills von {{assistant}}",
     "assistantIntro": "Die Skills eines Assistenten gelten für jede seiner Antworten.",
     "organization": "Skills der Organisation",
     "organizationIntro": "Die Skills der Organisation gelten für jede Antwort jedes Assistenten.",
     "people": "Eigene Skills der Personen",
     "peopleIntro": "Die Skills, die Personen für sich selbst nutzen. Ein Skill mit Skripten wartet auf die Freigabe durch eine Administratorin oder einen Administrator.",
-    "assistants": "Skills der Assistenten",
-    "assistantsIntro": "Die Skills aller Assistenten. Jeder gilt für jede Antwort seines Assistenten.",
-    "assistant": "Assistent",
     "none": "Noch keine Skills",
     "add": "Skill hinzufügen",
     "addIntro": "Ein Skill ist ein Ordner im Format Agent Skills mit einer Datei SKILL.md. Wählen Sie den Ordner oder ein .zip- oder .skill-Archiv davon. Kein Assistent nutzt ihn, bevor er freigegeben ist.",
@@ -3755,9 +3747,6 @@
     "mineIntro": "Sie gelten, wenn ein Assistent Ihnen in Ihrer direkten Unterhaltung mit ihm antwortet; was Sie immer erlauben, gilt überall, wo Sie fragen. Die Regeln der Organisation laufen zuerst und lassen sich hier nicht aufheben.",
     "organization": "Regeln der Organisation",
     "organizationIntro": "Sie laufen in jeder Antwort jedes Assistenten zuerst, vor den Regeln eines Kanals, einer Person oder eines Assistenten, und keine andere Regel hebt ein Verbot von ihnen auf.",
-    "pick": {
-      "assistant": "Assistent"
-    },
     "of": {
       "channel": "Regeln von {{name}}",
       "assistant": "Regeln von {{name}}"
@@ -3975,8 +3964,6 @@
     "ai": "KI",
     "agents": "Agenten",
     "aiBilling": "KI-Anbieter und Nutzung",
-    "aiHooks": "Regeln",
-    "skills": "Skills",
     "skillProposals": "Skill-Vorschläge",
     "templates": "Vorlagen",
     "connectors": "Konnektoren",
@@ -4009,15 +3996,9 @@
       "label": "Wessen",
       "mine": "Ihre",
       "organization": "Organisation",
-      "assistants": "Assistenten",
-      "people": "Von Personen",
-      "no": {
-        "assistant": "Kein Assistent vorhanden",
-        "assistantBody": "Assistenten erscheinen hier, sobald es welche gibt."
-      }
+      "people": "Von Personen"
     },
     "pages": "Seiten von {{section}}",
-    "instructions": "Anweisungen",
     "agentRules": "Regeln für Agenten",
     "limits": "Limits"
   },

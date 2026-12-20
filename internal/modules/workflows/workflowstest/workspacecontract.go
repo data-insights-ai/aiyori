@@ -319,3 +319,36 @@ func workspaceResume(t *testing.T, s workflows.Store) {
 		t.Errorf("written by: %+v %v", vs, err)
 	}
 }
+
+// busiest: a workflow's runs of the last hour and its open ones count in
+// each channel apart; a skipped run is no run of the hour, and an older
+// run still open counts only as open.
+func busiest(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	one, two := uuid.NewV7(), uuid.NewV7()
+	l := workflows.RunLimits{PerHour: 2, AtOnce: 5}
+	old := newRun(w, "member:old", runAt.Add(-2*time.Hour))
+	old.ChannelID = one
+	if _, _, err := s.InsertRun(t.Context(), old, l); err != nil {
+		t.Fatal(err)
+	}
+	insert := inChannel(t, s, w, l)
+	insert(one, "member:a")
+	insert(one, "member:b")
+	if skipped := insert(one, "member:c"); skipped.State != workflows.RunSkipped {
+		t.Fatalf("past the hour's runs: %s", skipped.State)
+	}
+	insert(two, "member:d")
+	all, err := s.BusiestWorkflows(t.Context(), runAt.Add(-time.Hour), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := slices.DeleteFunc(all, func(u workflows.RunUse) bool { return u.WorkflowID != w.ID })
+	want := []workflows.RunUse{
+		{WorkflowID: w.ID, ChannelID: one, Name: w.Name, LastHour: 2, Open: 3},
+		{WorkflowID: w.ID, ChannelID: two, Name: w.Name, LastHour: 1, Open: 1},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("busiest = %+v, want %+v", got, want)
+	}
+}
