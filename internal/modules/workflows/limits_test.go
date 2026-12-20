@@ -166,10 +166,11 @@ func TestTheCeilingsStayWithinTheRelease(t *testing.T) {
 		t.Errorf("the defaults: %v", err)
 	}
 	for name, change := range map[string]func(*workflows.Limits){
-		"steps":    func(c *workflows.Limits) { c.StepsPerDefinition = 1001 },
-		"branches": func(c *workflows.Limits) { c.BranchesPerParallel = 1 },
-		"interval": func(c *workflows.Limits) { c.MinIntervalMinutes = 1441 },
-		"data":     func(c *workflows.Limits) { c.DataPerRun = 1<<30 + 1 },
+		"steps":                     func(c *workflows.Limits) { c.StepsPerDefinition = 1001 },
+		"branches":                  func(c *workflows.Limits) { c.BranchesPerParallel = 1 },
+		"branches past the release": func(c *workflows.Limits) { c.BranchesPerParallel = 21 },
+		"interval":                  func(c *workflows.Limits) { c.MinIntervalMinutes = 1441 },
+		"data":                      func(c *workflows.Limits) { c.DataPerRun = 1<<30 + 1 },
 	} {
 		c := workflows.DefaultCeilings
 		change(&c)
@@ -203,6 +204,28 @@ func TestScheduleTimesThatAreNoTextAreProblems(t *testing.T) {
 		}
 		if len(v.Problems) == 0 || !strings.HasPrefix(v.Problems[0].Path, "/definition/trigger/times/") {
 			t.Errorf("%s: problems %+v; want the times' fields", times, v.Problems)
+		}
+	}
+}
+
+// A parallel step holds at most the policy's branches.
+func TestThePolicyBoundsTheBranchesOfAParallelStep(t *testing.T) {
+	w := newWorld(t)
+	w.setPolicy(t, func(p *workflows.Policy) { p.Limits.BranchesPerParallel = 2 })
+	fork := func(n int) string {
+		branches := make([]string, n)
+		for i := range branches {
+			branches[i] = `{"steps":[{"id":"b` + strconv.Itoa(i) + `","kind":"wait","minutes":1}]}`
+		}
+		return `{"trigger":{"kind":"member"},"steps":[{"id":"fork","kind":"parallel","branches":[` + strings.Join(branches, ",") + `]}]}`
+	}
+	for n, want := range map[int][]string{2: nil, 3: {"/definition/steps/0/branches"}} {
+		v, err := w.s.Validate(w.as(w.owner), w.request(fork(n)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pathsOf(v.Problems); !slices.Equal(got, want) {
+			t.Errorf("%d branches: problems %+v; want the policy's at %v", n, v.Problems, want)
 		}
 	}
 }

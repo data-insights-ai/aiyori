@@ -52,11 +52,11 @@ func (s *Store) WakeStep(_ context.Context, effectID uuid.UUID, now time.Time) (
 	return false, nil
 }
 
-// current reports whether r's step at its position has effectID and is
-// still running.
+// current reports whether r's step at one of its positions has effectID
+// and is still running.
 func (s *Store) current(r workflows.Run, effectID uuid.UUID) bool {
 	for _, st := range s.steps[r.ID] {
-		if st.Path == r.Position && st.EffectID == effectID && st.State == workflows.StepRunning {
+		if r.At(st.Path) && st.EffectID == effectID && st.State == workflows.StepRunning {
 			return true
 		}
 	}

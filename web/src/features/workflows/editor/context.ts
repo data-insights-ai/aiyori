@@ -16,6 +16,9 @@ export interface Editing {
   problemsAt: (pointer: string, below?: boolean) => string[];
   /** The step kinds the policy allows; undefined for every kind. */
   stepKinds: readonly string[] | undefined;
+  /** The most branches of a parallel step the policy allows; undefined
+   * until validateWorkflow said. */
+  maxBranches: number | undefined;
   /** Says a change away from the focus, such as a moved step. */
   announce: (text: string) => void;
   /** A workspace workflow's: its steps act in each run's channel, and

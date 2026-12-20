@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Workflows (docs/adr/0037-workflows.md): a channel's Workflows tab with
 // its workflows, their runs and the channel's own limits; the admins'
-// overview of every workflow with the workspace's policy; the runs on
-// the Limits page; the catalog of kinds and the events.
+// overview of every workflow with the workspace's policy; the builder of
+// one workflow; the runs on the Limits page; the catalog of kinds and the
+// events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { adminRoute } from '../../app/baseRoutes';
+import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
+import { builderSearch, newWorkflowSearch } from './builderLink';
 import { workflowEventKeys } from './realtime';
 
 const overviewRoute = createRoute({
@@ -15,7 +17,23 @@ const overviewRoute = createRoute({
   component: lazyRouteComponent(() => import('./overview'), 'WorkflowsOverview'),
 });
 
+// The builder, a page of its own (ADR 0037, "Authoring").
+const newWorkflowRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/workflows/new',
+  validateSearch: newWorkflowSearch,
+  component: lazyRouteComponent(() => import('./builder'), 'NewWorkflowPage'),
+});
+
+const builderRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/workflows/$workflowId',
+  validateSearch: builderSearch,
+  component: lazyRouteComponent(() => import('./builder'), 'WorkflowBuilderPage'),
+});
+
 export const workflows = {
+  routes: [newWorkflowRoute, builderRoute],
   admin: [{ group: 'organization', label: 'workflows.overview.title', route: overviewRoute }],
   channelTabs: [
     {

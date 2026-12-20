@@ -852,11 +852,14 @@ func (q *Queries) Run(ctx context.Context, id uuid.UUID) (WorkflowsRun, error) {
 
 const runAtStep = `-- name: RunAtStep :one
 SELECT r.id, r.workflow_id, r.version, r.channel_id, r.state, r.trigger, r.trigger_key, r.started_by, r.depth, r.data, r.position, r.wait_until, r.deadline, r.error, r.created_at, r.updated_at, r.ended_at FROM workflows.runs r
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
+JOIN workflows.run_steps s ON s.run_id = r.id
+    AND (s.path = r.position OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE s.effect_id = $1 AND s.state = 'running' AND r.state IN ('waiting', 'running')
 `
 
-// The open run whose current step, still running, has the effect.
+// The open run whose current step (as WakeStep's), still running, has
+// the effect.
 func (q *Queries) RunAtStep(ctx context.Context, effectID uuid.UUID) (WorkflowsRun, error) {
 	row := q.db.QueryRow(ctx, runAtStep, effectID)
 	var i WorkflowsRun
@@ -1467,7 +1470,9 @@ const wakeStep = `-- name: WakeStep :one
 UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
     updated_at = greatest($1::timestamptz, r.updated_at + interval '1 microsecond')
 FROM workflows.run_steps s
-WHERE s.effect_id = $2 AND s.state = 'running' AND r.id = s.run_id AND r.position = s.path
+WHERE s.effect_id = $2 AND s.state = 'running' AND r.id = s.run_id
+    AND (r.position = s.path OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
     AND r.state IN ('waiting', 'running') AND r.deadline > $1
 RETURNING r.id
 `
@@ -1477,11 +1482,11 @@ type WakeStepParams struct {
 	EffectID uuid.UUID
 }
 
-// Wakes the open run whose current step has the effect: a waiting run
-// becomes running; a running one gets a later last change, so the job
-// acting on that step finds its move refused, and the job the store
-// enqueues acts again. The row's
-// lock orders it after a move under way, whose outcome it then reads. A
+// Wakes the open run whose current step (at its position or an open
+// branch's, which the run keeps in its data as run.branch.<path>) has
+// the effect: a waiting run becomes running; a running one gets a later
+// last change, so the job acting on that step finds its move refused, and
+// the job the store enqueues acts again. The row's lock orders it after a move under way, whose outcome it then reads. A
 // run past its deadline is the round's.
 func (q *Queries) WakeStep(ctx context.Context, arg WakeStepParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, wakeStep, arg.Now, arg.EffectID)

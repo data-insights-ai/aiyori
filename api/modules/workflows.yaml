@@ -608,7 +608,7 @@ components:
           type: integer
           minimum: 2
           maximum: 100000
-          description: Branches of a parallel step (5 by default), checked once that kind comes.
+          description: Branches of a parallel step (5 by default).
         minIntervalMinutes:
           type: integer
           minimum: 1
@@ -1032,6 +1032,7 @@ components:
         - agent
         - autonomy
         - boolean
+        - branch
         - channel
         - command
         - commandBuiltin
@@ -1044,6 +1045,7 @@ components:
         - example
         - exampleValue
         - intervalAlone
+        - joinN
         - label
         - limitCeiling
         - limitFloor
@@ -1064,6 +1066,7 @@ components:
         - placeEncrypted
         - placeUnreadable
         - plainText
+        - policyBranches
         - policyInterval
         - policySteps
         - pollsNotAllowed

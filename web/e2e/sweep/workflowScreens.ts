@@ -5,38 +5,43 @@ import type { Ids, Screen } from './screen';
 import { german as de } from './texts';
 
 // The workflows' screens: #general's Workflows tab, a workflow's record,
-// a run, the list editor, and a new workspace workflow's from the admins'
+// a run, the builder, and a new workspace workflow's from the admins'
 // overview. The workflows' seed is in #general
 // (src/features/workflows/mocks/seed.ts).
 
 const generalWorkflows = (ids: Ids) => `/channels/${ids.general}/details/workflows`;
 
-/** Opens the standup's record, then its editor. */
+/** Opens the standup's record, then its builder. */
 async function editStandup(page: Page) {
   await page.getByRole('button', { name: 'Daily standup' }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: de('Edit'), exact: true })
     .click();
+  await expect(page.getByRole('heading', { name: 'Daily standup', level: 1 })).toBeVisible();
 }
 
-/** Opens the standup's editor and adds a step of the kind with the
- * English label at its end. */
+/** Opens the standup's builder and adds a step of the kind with the
+ * English label at its end, whose form then opens. */
 async function addLastStep(page: Page, kind: string) {
   await editStandup(page);
-  const dialog = page.getByRole('dialog');
-  await dialog
-    .getByRole('combobox', { name: de('Kind of the next step') })
-    .last()
-    .selectOption({ label: de(kind) });
-  await dialog
-    .getByRole('button', { name: de('Add step') })
+  await page
+    .getByRole('button', { name: de('Add step at the end') })
     .last()
     .click();
+  const dialog = page.getByRole('dialog', { name: de('Add step') });
+  await dialog
+    .getByRole('combobox', { name: de('Kind of the next step') })
+    .selectOption({ label: de(kind) });
+  await dialog.getByRole('button', { name: de('Add step') }).click();
+  await expect(dialog).toBeHidden();
 }
 
 /** The first branch of the condition the nested screen adds. */
-const branch = (page: Page) => page.getByRole('dialog').locator('.workflow-editor-branch').first();
+const branch = (page: Page) =>
+  page.getByRole('region', {
+    name: de('Branch {{n}} of {{count}}: {{name}}', { n: 1, count: 2, name: de('If it holds') }),
+  });
 
 /** Puts the label customer on #general, which brings the seeded
  * workspace workflow there; the open tab refetches on the label's event. */
@@ -112,79 +117,78 @@ export const workflowScreens: Screen[] = [
     },
   },
   {
-    // The list editor on the standup: its trigger and steps as cards.
-    name: 'dialog-workflow-editor',
+    // The standup's builder: its list, the trigger's form beside it.
+    name: 'workflow-builder',
     path: generalWorkflows,
     open: async (page) => {
       await editStandup(page);
-      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: de('Save version') })).toBeVisible();
     },
   },
   {
-    // A condition's branch with a step in it: the indented cards, their
+    // A condition's branch with a step in it: the indented rows, their
     // headings and Move buttons at the narrowest widths.
-    name: 'dialog-workflow-editor-nested',
+    name: 'workflow-builder-nested',
     path: generalWorkflows,
     open: async (page) => {
       await addLastStep(page, 'If … otherwise');
+      if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
       await branch(page)
+        .getByRole('button', { name: de('Add step at the end') })
+        .click();
+      await page
+        .getByRole('dialog', { name: de('Add step') })
         .getByRole('button', { name: de('Add step') })
         .click();
     },
-    // The dialog's body scrolled to the branch, its heading at the top,
-    // until it stays there: the phone layout mounts the dialog anew.
     shown: async (page) => {
-      await expect(async () => {
-        const offset = await branch(page).evaluate(async (e) => {
-          const body = e.closest('.di-dialog-body');
-          if (!body) return Infinity;
-          body.scrollTop += e.getBoundingClientRect().top - body.getBoundingClientRect().top;
-          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          return e.getBoundingClientRect().top - body.getBoundingClientRect().top;
-        });
-        expect(Math.abs(offset)).toBeLessThan(2);
-      }).toPass();
+      if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
+      await branch(page).scrollIntoViewIfNeeded();
     },
   },
   {
-    // The admins' editor of a new workspace workflow: its label field.
-    name: 'dialog-workflow-new-workspace',
+    // A parallel step added last: its two branches, each with its drop point.
+    name: 'workflow-builder-parallel',
+    path: generalWorkflows,
+    open: async (page) => {
+      await addLastStep(page, 'Run branches side by side');
+      await expect(page.getByRole('button', { name: de('Add branch') })).toBeAttached();
+    },
+  },
+  {
+    // The admins' builder of a new workspace workflow: its label field.
+    name: 'workflow-builder-new-workspace',
     path: () => '/admin/workflows',
     open: async (page) => {
       await page
         .getByRole('region', { name: de('Workspace workflows') })
         .getByRole('button', { name: de('New workflow') })
         .click();
-      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: de('Add step at the end') })).toBeVisible();
     },
   },
   {
-    // A poll step added last: its question, its options as a list, its
-    // votes as a choice, and its results offered to later steps.
-    name: 'dialog-workflow-editor-poll',
+    // A poll step added last: its form, with its question, its options as
+    // a list, its votes as a choice.
+    name: 'workflow-builder-poll',
     path: generalWorkflows,
     open: async (page) => {
       await addLastStep(page, 'Start a poll');
-      await expect(
-        page.getByRole('dialog').getByRole('combobox', { name: de('Votes') }),
-      ).toBeVisible();
+      await expect(page.getByRole('combobox', { name: de('Votes') })).toBeVisible();
     },
     shown: async (page) => {
-      await page
-        .getByRole('dialog')
-        .getByRole('combobox', { name: de('Votes') })
-        .scrollIntoViewIfNeeded();
+      await page.getByRole('combobox', { name: de('Votes') }).scrollIntoViewIfNeeded();
     },
   },
   {
-    name: 'dialog-workflow-new',
+    name: 'workflow-builder-new',
     path: generalWorkflows,
     open: async (page) => {
       await page
         .getByRole('button', { name: de('New workflow') })
         .first()
         .click();
-      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: de('Add step at the end') })).toBeVisible();
     },
   },
 ];
