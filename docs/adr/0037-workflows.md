@@ -492,17 +492,37 @@ workflow, by itself, with no step of the operator's:
 
 ### Authoring
 
-A form-based list, not a canvas: "When" (the trigger) and "Then" (the
-steps) as cards in one column. A step opens as a form built from the
-catalog's schema with design-system fields; `condition`, `parallel` and
-`repeat` show their steps indented under a heading ("Branch 2 of 3"). Steps move with "Move up"
-and "Move down" buttons, values of earlier steps come from a picker,
-and `validateWorkflow` marks problems on the field. The run view is the
-same list with each step's state. It works at 320 px and with a
-keyboard and a screen reader in reading order. A person can also
-describe the workflow to an assistant and review the proposal there.
-Entries: a channel's settings (replacing Rules), **Settings →
-Workflows**, the admins' overview.
+A workflow is built on a page of its own, the **workflow builder**,
+never in the channel's side panel; the channel's Workflows tab, Settings
+→ Workflows and the admins' overview list workflows and open it.
+
+- **On a desktop, a graph beside the list.** The graph draws the
+  trigger and the steps top to bottom, a `condition` or `parallel` as
+  branches side by side that join again, with pan, zoom and fit. Steps
+  come from a palette of the catalog's kinds and are dragged onto a
+  drop point between steps or into a branch; a placed step is dragged
+  to move it. Selecting a step opens its form in a panel beside the
+  graph. The list beside it is the same definition, in reading order,
+  and follows the selection.
+- **On a phone, the list alone**: "When" (the trigger) and "Then" (the
+  steps) as cards in one column, `condition`, `parallel` and `repeat`
+  indented under a heading ("Branch 2 of 3").
+- **Every drag has a way without dragging** (WCAG 2.2, 2.5.7): "Add
+  step" at each drop point and "Move up", "Move down", "Move to branch"
+  on each step, in the graph and the list; the graph is reached with
+  the keyboard by its arrow keys, and a screen reader reads the list.
+- **One form per step**, built from the catalog's schema with
+  design-system fields; values of earlier steps come from a picker, and
+  `validateWorkflow` marks problems on the step in the graph and on the
+  field. Changes are a draft until "Save version".
+- **The run view is the same graph and list** with each step's state,
+  the branches a run took, and its waits.
+- **The graph is the design system's**: a flow editor built on its
+  `NetworkGraph` (layout, pan and zoom, keyboard navigation), released
+  there first; Aiyori adds only the catalog and the forms.
+
+A person can also describe the workflow to an agent and review the
+proposal in the builder.
 
 ### Templates and the channel document
 
@@ -554,10 +574,12 @@ Workflows**, the admins' overview.
 
 ## Alternatives
 
-- **A canvas editor**: needs a drag alternative for every move, a
-  reading order and reflow at phone width (WCAG 2.2: 2.5.7, 1.3.2,
-  1.4.10), and a component the design system lacks. Branches of a
-  `parallel` read well as indented groups.
+- **The list alone, in the channel's side panel**: fits a phone, but on
+  a desktop branches and joins are hard to follow and every move is a
+  click. The list stays for phones and as the graph's accessible twin.
+- **A free canvas** (nodes placed by hand): positions to store and keep
+  in order, and no reading order; the graph lays itself out from the
+  definition.
 - **An outside engine (Temporal, n8n) or a second queue**: one more
   service with its own permissions, audit and backups. River and rows
   claimed with `SKIP LOCKED` already carry tasks, reminders and
