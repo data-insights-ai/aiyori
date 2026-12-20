@@ -16,7 +16,9 @@ const askedOf = `-- name: AskedOf :many
 SELECT a.message_id, a.run_id, a.channel_id, a.thread_root_id, a.account_id, a.created_at, a.expires_at
 FROM workflows.asks a
 JOIN workflows.runs r ON r.id = a.run_id AND r.ended_at IS NULL
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position AND s.effect_id = a.message_id AND s.state = 'running'
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = a.message_id AND s.state = 'running'
+    AND (s.path = r.position OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE a.person_id = $1
   AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.channel_id = $2::uuid)
   AND (a.created_at, a.message_id) > ($3::timestamptz, $4::uuid)
@@ -42,8 +44,8 @@ type AskedOfRow struct {
 	ExpiresAt    time.Time
 }
 
-// An ask waits while its step, the run's current one, still runs in an
-// open run.
+// An ask waits while its step, the run's current one or an open
+// branch's (as WakeStep), still runs in an open run.
 func (q *Queries) AskedOf(ctx context.Context, arg AskedOfParams) ([]AskedOfRow, error) {
 	rows, err := q.db.Query(ctx, askedOf,
 		arg.PersonID,
@@ -82,7 +84,9 @@ const askedOne = `-- name: AskedOne :one
 SELECT a.message_id, a.run_id, a.channel_id, a.thread_root_id, a.account_id, a.created_at, a.expires_at
 FROM workflows.asks a
 JOIN workflows.runs r ON r.id = a.run_id AND r.ended_at IS NULL
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position AND s.effect_id = a.message_id AND s.state = 'running'
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = a.message_id AND s.state = 'running'
+    AND (s.path = r.position OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE a.person_id = $1 AND a.message_id = $2
 `
 

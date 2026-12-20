@@ -63,3 +63,37 @@ func TestAnAskWaitsForItsPeopleWhileItsStepRuns(t *testing.T) {
 		t.Errorf("after the step: %+v, %v", left, err)
 	}
 }
+
+// An ask in a branch of a parallel step waits while the branch is at it,
+// though the run's own position is the parallel step.
+func TestAnAskInAParallelBranchWaitsForItsPeople(t *testing.T) {
+	pool, _ := testdb.New(t)
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
+	w := storedWorkflow(t, store, definition)
+	run := runOf(w, "member:1")
+	const branch, at = "/steps/0/branches/1", "/steps/0/branches/1/steps/0"
+	run.Data[workflows.BranchKey(branch)] = at
+	r, _, err := store.InsertRun(t.Context(), run, workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	message := uuid.NewV7()
+	if _, err := store.ClaimStep(t.Context(), r.ID, workflows.StepRun{
+		Path: at, StepID: "b", Kind: "ask", State: workflows.StepRunning, EffectID: message, StartedAt: runsAt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ada := uuid.NewV7()
+	asked := workflows.Asked{MessageID: message, RunID: r.ID, ChannelID: w.ChannelID, AccountID: uuid.NewV7(), CreatedAt: runsAt, ExpiresAt: runsAt.Add(time.Hour)}
+	if err := store.SetAsked(t.Context(), asked, []uuid.UUID{ada}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.AskedOf(t.Context(), ada, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(got) != 1 || got[0].MessageID != message {
+		t.Fatalf("what waits for Ada: %+v, %v", got, err)
+	}
+	one, err := store.AskedOne(t.Context(), ada, message)
+	if err != nil || one.MessageID != message {
+		t.Errorf("the ask in the branch: %+v, %v", one, err)
+	}
+}
