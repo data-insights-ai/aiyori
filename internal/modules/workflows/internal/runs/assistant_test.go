@@ -173,7 +173,7 @@ func TestAnAssistantStepElsewhereIsBilledToItsWorkflow(t *testing.T) {
 }
 
 // An answer that a cap, the hour's runs or billing refused pauses the
-// workflow as assistantLimit, whatever the step's onFailure says.
+// workflow as agentLimit, whatever the step's onFailure says.
 func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
@@ -191,7 +191,7 @@ func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	w.work()
 	d := w.run(started.ID)
 	got, err := w.defs.Get(w.as(w.owner), wf.ID)
-	if d.State != workflows.RunFailed || d.Error != workflows.ErrorAssistantLimit || err != nil || got.Enabled || len(w.chat.posted()) != 0 {
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorAgentLimit || err != nil || got.Enabled || len(w.chat.posted()) != 0 {
 		t.Errorf("run %s %s, workflow enabled %v (%v), posts %+v", d.State, d.Error, got.Enabled, err, w.chat.posted())
 	}
 }
@@ -226,7 +226,7 @@ func TestAnAssistantStepFailsWithoutAnAnswer(t *testing.T) {
 // The owner must be able to post in the place, and the assistant must
 // answer there: a direct conversation, of two or of more, fails the step
 // as placeLost; a channel whose assistants are off or that the assistant
-// is no member of as assistantLost. Either pauses the workflow, and no
+// is no member of as agentLost. Either pauses the workflow, and no
 // assistant runs.
 func TestAnAssistantStepAsksOnlyWhereItsAssistantAnswers(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -243,19 +243,19 @@ func TestAnAssistantStepAsksOnlyWhereItsAssistantAnswers(t *testing.T) {
 			w.accounts.mu.Lock()
 			w.accounts.disabled[w.bot] = true
 			w.accounts.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
-		"assistants off": {func(w *world) { w.chat.modes[w.second] = chat.AssistantOff }, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
+		"assistants off": {func(w *world) { w.chat.modes[w.second] = chat.AssistantOff }, workflows.ErrorAgentLost},
 		"no member of a public channel": {func(w *world) {
 			w.chat.kinds[w.second] = chat.KindPublic
 			w.chat.mu.Lock()
 			delete(w.chat.members[w.second], w.bot)
 			w.chat.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
 		"no member": {func(w *world) {
 			w.chat.mu.Lock()
 			delete(w.chat.members[w.second], w.bot)
 			w.chat.mu.Unlock()
-		}, workflows.ErrorAssistantLost},
+		}, workflows.ErrorAgentLost},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)

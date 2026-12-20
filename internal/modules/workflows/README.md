@@ -31,10 +31,9 @@ versions, checks them against the catalog of kinds, and runs them.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`, `webhook`; the steps `agent`, `post`, `ask`,
   `poll`, `wait`, `condition`, `record`, `remind`, `call`, and the
-  engine runs each; a
-  step of a kind this release does not know (a newer version's) fails
-  its run as `stepUnavailable`. `document` follows with ADR 0038's
-  documents.
+  engine runs each; a step of a kind this release does not know (a newer
+  version's) fails its run as `stepUnavailable`. `document` follows
+  with ADR 0038's documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
   Whoever writes a version must read every place it names, and every
@@ -259,7 +258,7 @@ versions, checks them against the catalog of kinds, and runs them.
   answers there (an active account, a member, with the channel's
   assistants on; read as the assistant as identity rebuilds it,
   `PrincipalOf`), else the run fails as `placeLost`
-  or `assistantLost` and the workflow pauses. The run is for the owner,
+  or `agentLost` and the workflow pauses. The run is for the owner,
   who requested it: it starts within the owner's own runs of the hour
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
   workflow's channel, which pays it wherever the step answers
@@ -283,8 +282,8 @@ versions, checks them against the catalog of kinds, and runs them.
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
   step reads through chat. An answer a cap, the hour's runs or billing
-  refused pauses the workflow as `assistantLimit`, one the assistant may
-  no longer give as `assistantLost`, whatever the step's `onFailure`;
+  refused pauses the workflow as `agentLimit`, one the assistant may
+  no longer give as `agentLost`, whatever the step's `onFailure`;
   another problem fails the step. Whenever the step or its run ends
   other than by the answer closing (the owner lost the place, the
   assistant may no longer answer there, a timeout, a cancel, a new

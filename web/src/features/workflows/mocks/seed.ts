@@ -131,7 +131,7 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     }),
     scope: 'workspace',
     // Paused in #general alone, where billing refused an assistant step.
-    pauses: [{ channelId: general.id, reason: 'assistantLimit', pausedAt: at(120) }],
+    pauses: [{ channelId: general.id, reason: 'agentLimit', pausedAt: at(120) }],
   };
   return {
     workflows: [standup, welcome, help, checkIn],

@@ -14,19 +14,27 @@ import (
 // secret and with the endpoint's bearer token, retries it as every
 // delivery, and keeps the answer for the step, which CallSettled wakes.
 
-// attemptCall sends a call once and keeps what the receiver answered.
+// attemptCall sends a call once and keeps what the receiver answered,
+// sealed as its body is.
 func (s *Service) attemptCall(ctx context.Context, h integrations.Integration, d integrations.Delivery) integrations.Delivery {
-	resp, err := s.Send(ctx, h, d.Body, d.ID)
+	body, err := s.OpenCallBody(ctx, d)
+	if err != nil {
+		return s.outcome(d, 0, err)
+	}
+	resp, err := s.Send(ctx, h, body, d.ID)
 	if err != nil {
 		return s.outcome(d, resp.Status, err)
 	}
-	d = s.outcome(d, resp.Status, nil)
+	answer := []byte{} // answered, if with nothing the step can read
 	if len(resp.Body) <= integrations.MaxAnswer {
-		d.Answer = resp.Body
+		answer = resp.Body
 	}
-	if d.Answer == nil {
-		d.Answer = []byte{} // answered, if with nothing the step can read
+	sealed, err := s.SealAnswer(ctx, d, answer)
+	if err != nil {
+		return s.outcome(d, 0, err)
 	}
+	d = s.outcome(d, resp.Status, nil)
+	d.Answer = sealed
 	return d
 }
 

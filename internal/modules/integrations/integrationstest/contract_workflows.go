@@ -61,8 +61,15 @@ func workflowRows(t *testing.T, s integrations.Store) {
 		t.Errorf("endpoints %+v, %v", listed, err)
 	}
 
+	workflowCalls(t, s, wf, endpoint.ID)
+}
+
+// workflowCalls: a call is queued once, keeps its body, and goes with the
+// workflow, as the bodies it received do.
+func workflowCalls(t *testing.T, s integrations.Store, wf, endpointID uuid.UUID) {
+	ctx := context.Background()
 	call := integrations.Delivery{
-		ID: uuid.NewV7(), IntegrationID: endpoint.ID, Status: egress.DeliveryPending, NextAttemptAt: &now,
+		ID: uuid.NewV7(), IntegrationID: endpointID, Status: egress.DeliveryPending, NextAttemptAt: &now,
 		CreatedAt: now, UpdatedAt: now, Body: []byte(`{"a":"b"}`),
 	}
 	queued, err := s.InsertCall(ctx, call)
@@ -78,6 +85,27 @@ func workflowRows(t *testing.T, s integrations.Store) {
 		t.Errorf("call %+v, %v", d, err)
 	}
 
+	received(t, s, wf)
+
+	if err := s.InsertReceived(ctx, integrations.Received{ID: uuid.NewV7(), WorkflowID: wf, Body: []byte(`{}`), CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteWorkflowRows(ctx, wf); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.WorkflowRow(ctx, wf)
+	if !errors.Is(err, integrations.ErrNotFound) {
+		t.Errorf("the row after the deletion: %v", err)
+	}
+	_, err = s.DeliveryByID(ctx, call.ID)
+	if !errors.Is(err, integrations.ErrNotFound) {
+		t.Errorf("the call after the deletion: %v", err)
+	}
+}
+
+// received: a body is kept until it is forgotten or too old.
+func received(t *testing.T, s integrations.Store, wf uuid.UUID) {
+	ctx := context.Background()
 	r := integrations.Received{ID: uuid.NewV7(), WorkflowID: wf, Body: []byte(`{"x":1}`), CreatedAt: now}
 	if err := s.InsertReceived(ctx, r); err != nil {
 		t.Fatal(err)
@@ -101,20 +129,5 @@ func workflowRows(t *testing.T, s integrations.Store) {
 	gone, err := s.DeleteReceivedBefore(ctx, now.Add(time.Second))
 	if err != nil || gone != 1 {
 		t.Errorf("deleted %d, %v", gone, err)
-	}
-
-	if err := s.InsertReceived(ctx, integrations.Received{ID: uuid.NewV7(), WorkflowID: wf, Body: []byte(`{}`), CreatedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.DeleteWorkflowRows(ctx, wf); err != nil {
-		t.Fatal(err)
-	}
-	_, err = s.WorkflowRow(ctx, wf)
-	if !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("the row after the deletion: %v", err)
-	}
-	_, err = s.DeliveryByID(ctx, call.ID)
-	if !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("the call after the deletion: %v", err)
 	}
 }

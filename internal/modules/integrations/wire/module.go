@@ -38,9 +38,15 @@ const limiterName = "webhooks"
 // sealPurpose binds the sealed bearer tokens to their use.
 const sealPurpose = "integrations/bearer-tokens/v1"
 
-// sealed is the column of the bearer tokens, sealed under SECRETS_KEK,
-// which rekey re-wraps after a rotation.
-var sealed = []module.Sealed{{Table: "integrations.integrations", Column: "bearer", RowKey: "id", Key: module.SecretsKey}}
+// sealed are the columns sealed under SECRETS_KEK, which rekey re-wraps
+// after a rotation: the bearer tokens and the data of workflows' calls
+// and webhooks.
+var sealed = []module.Sealed{
+	{Table: "integrations.integrations", Column: "bearer", RowKey: "id", Key: module.SecretsKey},
+	{Table: "integrations.deliveries", Column: "body", RowKey: "id", Key: module.SecretsKey, Where: "body IS NOT NULL"},
+	{Table: "integrations.deliveries", Column: "answer", RowKey: "id", Key: module.SecretsKey, Where: "answer IS NOT NULL"},
+	{Table: "integrations.received", Column: "body", RowKey: "id", Key: module.SecretsKey},
+}
 
 // interval is how often the worker looks for deliveries it was not woken
 // for (retries, expired leases).

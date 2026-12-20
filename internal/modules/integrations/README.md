@@ -84,7 +84,8 @@ composer; a workflow hears its own webhook and calls URLs through it
   workflow's id, so no person's list or erasure shows them. The signing
   secret is derived from `INTEGRATION_KEY` with `WorkflowSalt(id,
   generation)`, stored nowhere. A post to `/hooks/workflows/{id}` keeps
-  its body in `integrations.received` and emits `webhook.received`; the
+  its body, sealed under `SECRETS_KEK` and bound to its row as a call's
+  body and answer are, in `integrations.received` and emits `webhook.received`; the
   workflows module reads it and forgets it once its runs started
   (`ReceivedBody`, `ForgetReceived`; the worker drops what is older than
   the deliveries' log). A call (`Call`) is a delivery of its endpoint

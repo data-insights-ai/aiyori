@@ -19,10 +19,6 @@ import (
 // level, as a JSON field is commonly named.
 var openName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// OpenName is the name raw takes as an open result's, false when it takes
-// none (a nested or oddly named field is read only in the whole text).
-func OpenName(raw string) (string, bool) { return raw, openName.MatchString(raw) }
-
 // TypeOf is the type of ref among values: a value of its own, or a name
 // under one of their open prefixes, which is a text.
 func TypeOf(values map[string]ValueType, ref string) (ValueType, bool) {

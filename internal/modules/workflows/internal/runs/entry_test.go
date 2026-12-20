@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// An record step posts its text and proposes it to the channel's record,
+// A record step posts its text and proposes it to the channel's record,
 // linked to that message, by the workflow's account for its owner, with
 // the owner the trigger names; a job that runs again proposes once.
 func TestAnEntryStepProposesAnEntryLinkedToItsMessage(t *testing.T) {

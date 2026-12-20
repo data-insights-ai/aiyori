@@ -369,7 +369,6 @@ paths:
       tags: [workflow]
       x-permission: the workflow's owner; a workspace workflow an admin
       x-api-key: false
-      x-channels: true
       responses:
         "200":
           description: The workflow.
@@ -975,7 +974,7 @@ components:
           description: >-
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
-            assistantLost, assistantLimit or stepNotAllowed, as a run's
+            agentLost, agentLimit or stepNotAllowed, as a run's
             error names them. Absent while it is enabled or a person
             disabled it; enabling it again (updateWorkflow) resumes it.
         manageable:
@@ -1400,7 +1399,7 @@ components:
           format: uuid
         reason:
           type: string
-          description: Why it paused there, as pausedReason names it (failures, placeLost, assistantLimit, ...).
+          description: Why it paused there, as pausedReason names it (failures, placeLost, agentLimit, ...).
         pausedAt:
           type: string
           format: date-time
@@ -1496,10 +1495,10 @@ components:
             Why it failed or was skipped: stepFailed, ownerLost (the owner
             was disabled or deleted), placeLost (the owner no longer reaches
             a place), accountLost (the workflow's own account was disabled),
-            assistantLost (an assistant step's assistant may not answer in
-            its place: assistants are off there, or it is no member),
-            assistantLimit (a cap, the hour's runs or billing refused an
-            assistant step),
+            agentLost (an agent step's agent may not answer in its
+            place: assistants are off there, or it is no member),
+            agentLimit (a cap, the hour's runs or billing refused an
+            agent step),
             ownerChanged (another person took the workflow over with a newer
             version), timedOut (still open 30 days after it started, in any
             state), versionGone, stepUnavailable (a kind this release does
@@ -1613,7 +1612,7 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone.
-  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run.

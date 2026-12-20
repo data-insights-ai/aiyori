@@ -35,10 +35,16 @@ func confirmed(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(by) != 0 {
 		t.Errorf("version 2 confirmed by %v, %v", by, err)
 	}
+	unconfirmed(t, s, w, owner, admin, at)
+}
+
+// unconfirmed: erasing a person takes their confirmations, deleting the
+// workflow all of them.
+func unconfirmed(t *testing.T, s workflows.Store, w workflows.Workflow, owner, admin uuid.UUID, at time.Time) {
 	if _, err := s.ErasePerson(t.Context(), owner, at); err != nil {
 		t.Fatal(err)
 	}
-	by, err = s.ConfirmedBy(t.Context(), w.ID, 1)
+	by, err := s.ConfirmedBy(t.Context(), w.ID, 1)
 	if err != nil || !slices.Equal(by, []uuid.UUID{admin}) {
 		t.Errorf("after the owner's erasure %v, %v", by, err)
 	}

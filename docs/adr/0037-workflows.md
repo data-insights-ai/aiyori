@@ -474,7 +474,7 @@ workflow, by itself, with no step of the operator's:
 
 - **Nothing outside notices.** URLs, tokens, payloads and signatures
   stay: a signing secret is still derived from `INTEGRATION_KEY` and the
-  integration's id, which the workflow keeps.
+  integration's own salt, whose row the workflow keeps using.
 - **Who it acts for.** A channel owner's integration becomes a channel
   workflow owned by its creator, and pauses as that webhook paused; one
   an admin made is owned by that admin (admins keep access everywhere)

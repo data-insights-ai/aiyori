@@ -5139,8 +5139,8 @@
       "versionGone": "Su versión ya no existe.",
       "ownerChanged": "Otra persona lo ha asumido.",
       "accountLost": "Su cuenta ya no existe.",
-      "assistantLost": "Su asistente ya no existe.",
-      "assistantLimit": "Su asistente ha alcanzado un límite.",
+      "agentLost": "Su agente ya no existe.",
+      "agentLimit": "Su agente ha alcanzado un límite.",
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
       "dataLimit": "Una ejecución contenía más datos de los permitidos."
     },

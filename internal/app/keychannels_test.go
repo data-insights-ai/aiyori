@@ -482,6 +482,7 @@ func (w keyWorld) bodies() map[string]string {
 		"SetMailThreadState":    `{"state":"done"}`, "SendMailReply": `{"markdown":"x","to":["ada@acme.example"]}`,
 		"PullIntoMailThread":           `{"userId":"` + w.owner.String() + `"}`,
 		"DecideAssistantAnswerPreview": `{"post":true,"textHash":"` + strings.Repeat("0", 64) + `"}`,
+		"SetWorkflowBearerToken":       `{"url":"https://erp.example.org/","bearerToken":""}`,
 	}
 }
 

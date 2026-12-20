@@ -9,11 +9,12 @@
 //	changelog base                        the last release tag, an empty line before the first; fails in a shallow clone
 //	changelog api BASE CHANGES [VERSION]  a breaking API change is marked and fits the version (make api-breaking)
 //	changelog surface FILE [BASE]         the public surface beyond REST, at BASE or now, as OpenAPI for oasdiff (make api-changes)
-//	changelog write VERSION [CHANGES]     the release's section into CHANGELOG.md, a candidate's notes to stdout (make changelog)
+//	changelog write VERSION [CHANGES]     the release's section into CHANGELOG.md, a pre-release's notes to stdout (make changelog)
 //	changelog notes vX.Y.Z                the release's section, for the GitHub release
 //
-// VERSION is a release vX.Y.Z or a release candidate vX.Y.Z-rc.N, which
-// is checked as its release and has no section of CHANGELOG.md.
+// VERSION is a release vX.Y.Z or a pre-release of it, vX.Y.Z-beta.N or
+// vX.Y.Z-rc.N, which is checked as its release and has no section of
+// CHANGELOG.md.
 //
 // CHANGES is `oasdiff changelog --format json` from the last release's
 // api/openapi.yaml to this one and from its surface beyond REST to this
@@ -209,10 +210,10 @@ func write(ctx context.Context, root *os.Root, repo changelog.Repository, out io
 	if err != nil {
 		return err
 	}
-	// A release candidate's notes go to its tag and its GitHub release
+	// A pre-release's notes go to its tag and its GitHub release
 	// (dev/release.sh), not into CHANGELOG.md: the release writes its
 	// section from the same commits, and Unreleased stays for it.
-	if changelog.Candidate(version) {
+	if changelog.PreRelease(version) {
 		body, err := changelog.Notes(section, version)
 		if err != nil {
 			return err

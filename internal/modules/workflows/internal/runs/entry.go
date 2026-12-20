@@ -171,7 +171,7 @@ func decided(values map[string]string, key string, d memory.Decision, timedOut b
 	values[key+"timedOut"] = strconv.FormatBool(timedOut)
 }
 
-// readBefore is how many messages before an agent step's answer an
+// readBefore is how many messages before an agent step's answer a
 // record step hands the record as what that assistant read.
 const readBefore = 200
 

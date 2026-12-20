@@ -181,7 +181,7 @@ test('a workspace workflow says in how many channels it paused, and an admin res
   const elsewhere = crypto.randomUUID();
   w.pauses = [
     { channelId: general, reason: 'failures', pausedAt: '2026-12-14T10:00:00Z' },
-    { channelId: elsewhere, reason: 'assistantLimit', pausedAt: '2026-12-14T11:00:00Z' },
+    { channelId: elsewhere, reason: 'agentLimit', pausedAt: '2026-12-14T11:00:00Z' },
   ];
   renderOverview();
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });

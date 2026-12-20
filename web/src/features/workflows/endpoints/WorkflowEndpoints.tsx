@@ -65,41 +65,18 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
         {token.data && <IssuedSecret name={workflow.name} url={token.data.url} />}
         {secret.data && <IssuedSecret name={workflow.name} signing={secret.data.signingSecret} />}
         <Toolbar>
-          {hook && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={token.isPending}
-              onClick={() => {
-                token.mutate();
-              }}
-            >
-              {t('workflows.endpoints.newToken')}
-            </Button>
-          )}
-          {e.calls.length > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={secret.isPending}
-              onClick={() => {
-                secret.mutate();
-              }}
-            >
-              {t('workflows.endpoints.newSecret')}
-            </Button>
-          )}
-          {e.calls.length > 0 && !e.callsConfirmed && (
-            <Button
-              size="sm"
-              loading={confirm.isPending}
-              onClick={() => {
-                confirm.mutate();
-              }}
-            >
-              {t('workflows.endpoints.confirm')}
-            </Button>
-          )}
+          <Action shown={hook} label={t('workflows.endpoints.newToken')} mutation={token} />
+          <Action
+            shown={e.calls.length > 0}
+            label={t('workflows.endpoints.newSecret')}
+            mutation={secret}
+          />
+          <Action
+            shown={e.calls.length > 0 && !e.callsConfirmed}
+            label={t('workflows.endpoints.confirm')}
+            mutation={confirm}
+            primary
+          />
         </Toolbar>
         <ErrorText
           error={token.error ?? secret.error ?? confirm.error}
@@ -107,6 +84,33 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
         />
       </Stack>
     </Panel>
+  );
+}
+
+/** A button of the panel that runs its mutation; nothing when not shown. */
+function Action({
+  shown,
+  label,
+  mutation,
+  primary = false,
+}: {
+  shown: boolean;
+  label: string;
+  mutation: { isPending: boolean; mutate: () => void };
+  primary?: boolean;
+}) {
+  if (!shown) return null;
+  return (
+    <Button
+      variant={primary ? 'primary' : 'secondary'}
+      size="sm"
+      loading={mutation.isPending}
+      onClick={() => {
+        mutation.mutate();
+      }}
+    >
+      {label}
+    </Button>
   );
 }
 

@@ -278,10 +278,14 @@ func (s *Service) Call(ctx context.Context, c Call) error {
 	if len(body) > MaxCallBody {
 		return Invalid("body", fmt.Sprintf("at most %d bytes", MaxCallBody))
 	}
+	sealedBody, err := s.p.Sealer.Seal(ctx, body, dataBinding("call", c.ID)...)
+	if err != nil {
+		return err
+	}
 	now := s.p.Now()
 	queued, err := s.p.Store.InsertCall(ctx, Delivery{
 		ID: c.ID, IntegrationID: e.ID, Status: egress.DeliveryPending, NextAttemptAt: &now,
-		CreatedAt: now, UpdatedAt: now, Body: body,
+		CreatedAt: now, UpdatedAt: now, Body: sealedBody,
 	})
 	if err == nil && queued {
 		s.p.Waker()
@@ -295,10 +299,14 @@ func (s *Service) CallOutcomeOf(ctx context.Context, id uuid.UUID) (CallOutcome,
 	if err != nil {
 		return CallOutcome{}, err
 	}
-	return CallOutcome{
+	out := CallOutcome{
 		Settled: d.Status != egress.DeliveryPending, Delivered: d.Status == egress.DeliveryDelivered,
-		StatusCode: d.StatusCode, Answer: d.Answer, Error: d.Plain().Error,
-	}, nil
+		StatusCode: d.StatusCode, Error: d.Plain().Error,
+	}
+	if d.Answer != nil {
+		out.Answer, err = s.p.Sealer.Open(ctx, d.Answer, dataBinding("answer", d.ID)...)
+	}
+	return out, err
 }
 
 // VerifyWorkflowToken checks a workflow webhook's token, the only
@@ -323,7 +331,11 @@ func (s *Service) ReceiveWorkflow(ctx context.Context, workflowID uuid.UUID, bod
 	if !allowed {
 		return uuid.UUID{}, ErrRateLimited
 	}
-	r := Received{ID: uuid.NewV7(), WorkflowID: workflowID, Body: body, CreatedAt: s.p.Now()}
+	r := Received{ID: uuid.NewV7(), WorkflowID: workflowID, CreatedAt: s.p.Now()}
+	r.Body, err = s.p.Sealer.Seal(ctx, body, dataBinding("received", r.ID)...)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
 	err = s.Emit(ctx, ReceivedEvent(r), func(ctx context.Context, tx Store) error { return tx.InsertReceived(ctx, r) })
 	return r.ID, err
 }
@@ -331,7 +343,12 @@ func (s *Service) ReceiveWorkflow(ctx context.Context, workflowID uuid.UUID, bod
 // ReceivedBody is a webhook trigger's body until the workflows module
 // forgets it (ForgetReceived); ErrNotFound after.
 func (s *Service) ReceivedBody(ctx context.Context, id uuid.UUID) (Received, error) {
-	return s.p.Store.Received(ctx, id)
+	r, err := s.p.Store.Received(ctx, id)
+	if err != nil {
+		return Received{}, err
+	}
+	r.Body, err = s.p.Sealer.Open(ctx, r.Body, dataBinding("received", r.ID)...)
+	return r, err
 }
 
 // ForgetReceived deletes a body once its runs hold what they need.
@@ -343,4 +360,22 @@ func (s *Service) ForgetReceived(ctx context.Context, id uuid.UUID) error {
 // the bodies it received: its token takes no post any more.
 func (s *Service) RemoveWorkflow(ctx context.Context, workflowID uuid.UUID) error {
 	return s.p.Store.DeleteWorkflowRows(ctx, workflowID)
+}
+
+// A call's body, its answer and a webhook's body hold a run's data, which
+// may quote messages, so they are sealed at rest (SECRETS_KEK), each bound
+// to its row: what one row holds never opens as another's.
+
+func dataBinding(kind string, id uuid.UUID) []string {
+	return []string{"workflow-" + kind, id.String()}
+}
+
+// OpenCallBody is what the call d sends.
+func (s *Service) OpenCallBody(ctx context.Context, d Delivery) ([]byte, error) {
+	return s.p.Sealer.Open(ctx, d.Body, dataBinding("call", d.ID)...)
+}
+
+// SealAnswer seals what the receiver of the call d answered.
+func (s *Service) SealAnswer(ctx context.Context, d Delivery, answer []byte) ([]byte, error) {
+	return s.p.Sealer.Seal(ctx, answer, dataBinding("answer", d.ID)...)
 }
