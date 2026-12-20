@@ -2,21 +2,16 @@
 
 For contributors who change assistants or billing. What an assistant
 reads, sends and may do, and what each admin setting does, is in
-[AI assistants for admins](assistants-for-admins.md). The decisions:
-[ADR 0005](../adr/0005-assistants-and-billing.md) (triggers, billing,
-limits), [ADR 0010](../adr/0010-agent-capabilities.md) (connectors,
-skills, hooks, sandbox, MCP, A2A),
-[ADR 0029](../adr/0029-person-first-connectors.md) (the person's
-connectors, tools on demand),
-[ADR 0030](../adr/0030-assistant-workspace.md) (workspace, commands,
-web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules). The
-module's packages and the path of one tool call are in
-`internal/modules/assistant/README.md`; variables in
-[Configuration](../reference/configuration.md).
-[ADR 0040](../adr/0040-one-participant-model-for-agents.md) makes every
-non-human account an agent with a runtime; step 1 (invocations, grants,
-read handles, mention without membership) is built, the common settings
-page and integrations as triggers are AGT-2 and AGT-3.
+[AI assistants for admins](assistants-for-admins.md). The decision is
+[ADR 0040](../adr/0040-agents.md); its parts in detail:
+[Agents](agents.md) (invocations, grants, runtimes),
+[Agent tools and sandbox](agent-tools.md) (connectors, skills, hooks,
+sandbox, MCP, A2A, the workspace), [Connectors](connectors.md) (the
+person's connectors, tools on demand), [Trust rules](trust-rules.md)
+and [OAuth for MCP clients](mcp-oauth.md); triggers, billing and limits
+are under [Who pays](#who-pays). The module's packages and the path of
+one tool call are in `internal/modules/assistant/README.md`; variables
+in [Configuration](../reference/configuration.md).
 
 ## Rules no tool checks
 
@@ -368,6 +363,20 @@ built (`forgetDraft`), and an encrypted conversation is refused first.
 
 ## Who pays
 
+The trigger decides who sees the result and which side pays:
+
+| Trigger | Result | Pays |
+|---|---|---|
+| mention, observe mode, an event rule or a workflow's `agent` step in a channel | a message | channel side |
+| mention in a direct conversation of several people | a message | channel side; under `channel_and_user` the person |
+| a direct conversation of one person and one assistant | a message | personal side |
+| slash command, translation, draft revision, a person's task | private | personal side |
+
+Personal questions are slash commands, never stored as a message. An
+assistant mentioned in a direct conversation of people answers there
+but never joins it. Only an admin turns on observe mode, as it sends
+every message to a provider and spends the channel side's money.
+
 Keys belong to the organization, a channel or a person, one per
 provider each. The policy `ai_billing` names the owners whose keys pay:
 
@@ -377,13 +386,48 @@ provider each. The policy `ai_billing` names the owners whose keys pay:
 | `channel_and_user` (Channels and people pay their own) | the channel | the person (personal side) | the person |
 | `mixed` (Channels pay, else the organization; people pay their own) | the channel, else the organization | the organization | the person |
 
-The first owner with a key of the assistant's provider pays.
+The first owner with a key of the assistant's provider pays; no other
+model answers in its place (`wrongProvider`).
 `billing.ResolvePayer` is the only place that decides; its table test
 covers every policy, conversation and trigger. Spend lives in Redis and
 is summed from `assistant.runs` again when Redis lost it or it is older
-than ten minutes. Keys are envelope-encrypted with the AI keys' public key, bound to id,
-owner and provider; the api seals and cannot open them.
-Limits: [ADR 0005](../adr/0005-assistants-and-billing.md).
+than ten minutes.
+
+**Keys are sealed to the work role.** Provider keys and the remote
+connectors' tokens are write-only and envelope-encrypted with HPKE
+(X25519) under the AI keys' pair, bound to id, owner and provider: the
+api, which stores them, holds only the public key and opens none; the
+work role, which alone calls providers and remote connectors, holds the
+private key. It also revokes a deleted connection's tokens, in a job
+the api enqueues. A remote token's seal is bound to where the work role
+sends it (issuer, token and revocation endpoints, client, resource), so
+the api, which writes connections and jobs, cannot have one sent
+elsewhere; tokens sealed before are bound by the work role while their
+row still names the endpoints the upgrade found, with the api stopped.
+The tokens the api uses itself, of built-in connectors and meeting
+feeds, are under `SECRETS_KEK`, which the work role does not hold.
+X25519 is not post-quantum; X-Wing replaces it once `openssl` makes its
+keys.
+
+**Limits** are US dollars per key and month, with a default per person
+on organization keys, plus run caps per hour. A call checks the spend so
+far and settles its cost after, so concurrent answers pass a limit by at
+most their own cost. A model without a known price is refused while a
+limit applies.
+
+Weighed and left: every use on the caller's key (no single bill) or on
+one organization key (no team, personal or channel budget); an assistant
+that joins a people's conversation when asked (it would read every later
+message); observe mode for channel owners (spends money that may be the
+organization's) or billed to the author (who did not ask); personal
+questions as private mentions (the message would be in the channel's
+history); draft revision in the browser (it holds no provider key);
+another provider's model answering (hides a misconfiguration); reserving
+the worst case before a call (refuses calls a nearly full budget could
+pay); keys only in the environment (an operator and a restart each); one
+symmetric key for the api and the work role (a compromised api would
+open every provider key), or the api asking the work role for each key
+(it needs none).
 
 ## Feedback
 

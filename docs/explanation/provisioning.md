@@ -1,13 +1,11 @@
-# 0020 SCIM provisioning
-
-## Context
+# Provisioning over SCIM
 
 Without provisioning, people from an identity provider (Okta, Entra ID)
 are invited and removed by hand, and a leaver keeps their account. Both
 provision over SCIM 2.0 with a bearer token, a credential that creates
 and removes access (ADR 0009).
 
-## Decision
+## Overview
 
 - **One connection per sign-on provider** (ADR 0015).
   `createScimConnection` makes a service account `SCIM: <provider>` with

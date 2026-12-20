@@ -15,25 +15,11 @@ module, so one owner asks the others.
   by default; a channel may only shorten it. A thread goes with its
   first message, so no reply is left without its thread. What derives
   from a message (notifications, record entries, summaries) goes with
-  it or before it. A document (ADR 0038) keeps its message and the
-  comment thread under it while it lives; its history follows the
-  period, and a document unchanged for longer goes whole with its
-  message. The channel document is the exception: its current content,
-  message and comments stay while the channel exists, and only its
-  history follows the period; a document that stops being the channel
-  document follows the period again from then. While a document lives,
-  deleting its message is refused; `deleteDocument` removes the
-  document with its message and thread, and the channel document is
-  only replaced, never deleted. Other data has its own period in the
-  workspace's policy or the configuration; a draft goes once it was not
-  saved for 90 days (`DRAFT_MAX_AGE`). A connected MCP tool's (ADR 0035)
-  grant keeps one refresh-token record until it ends, to catch the reuse
-  of any of its refresh tokens; the previous token and its sealed answer
-  are kept for the retry only a minute; its requests to read
-  for its owner, with their reason, and what its owner's messages
-  offered it go a day after they stopped letting it read. The OAuth
-  sweep runs every retention interval. What a legal hold covers
-  is kept inside every removal (ADR 0023).
+  it or before it. Documents, a connected MCP tool's grant and the rest
+  have periods of their own in the workspace's policy or the
+  configuration ([Security](../explanation/security.md#retention-export-and-deletion));
+  a draft goes once it was not saved for 90 days (`DRAFT_MAX_AGE`).
+  What a legal hold covers is kept inside every removal (ADR 0023).
 - **The audit log** is never pruned by the api (ADR 0011). The operator
   signs a cut with `aiyori audit-cut`, and `audit-prune` removes entries
   before it under its own login, which may only read and delete. The

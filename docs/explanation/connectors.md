@@ -1,6 +1,6 @@
-# 0029 Person-first connectors
+# Connectors
 
-## Context
+The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 Assistants reach outside data through connectors: MCP servers, A2A
 agents (ADR 0010) and Google. People expect to connect their own tools,
@@ -8,9 +8,7 @@ often several accounts at one provider, once and use them in any chat.
 Aiyori is self-hosted: each installation registers its own Google OAuth
 app, Internal in its Workspace.
 
-## Decision
-
-### Person first
+## Person first
 
 A person connects their tools under **Settings → Connectors**. A run
 uses the connections of the person who asked, in direct conversations
@@ -20,7 +18,7 @@ read in a conversation others read is held for the asker (chat's
 messages and draft revisions are not held. The answer names every file,
 mail and calendar range a tool read.
 
-### One connector model
+## One connector model
 
 A catalog entry has a kind: `mcp` (ADR 0010), `a2a`, or `builtin`, a
 provider compiled into Aiyori (Google) with the interface of an MCP
@@ -34,7 +32,7 @@ The module `connectors` holds the catalog, the bindings and every
 connection in its own schema; google and meetings get tools, calls and
 fresh tokens from it through a narrow port and keep no tokens.
 
-### Accounts and apps
+## Accounts and apps
 
 A connection is a person's (or a channel's, shared) account at a
 connector: account address, OAuth app, accesses. A person may hold
@@ -49,7 +47,7 @@ tokens lapse after 7 days). Its client secret is sealed and never shown
 again. The admin decides whether people may bring own apps and own MCP
 URLs. Setup: [Your own Google app](../how-to/use/own-google-app.md).
 
-### Accesses
+## Accesses
 
 The admin offers a subset of a connector's accesses; the person picks
 at consent and adds more later. Google's Drive writes use `drive`,
@@ -61,13 +59,13 @@ included, as a standing yes its owner confirmed (ADR 0037). A writing tool asks 
 action `confirm`) unless a trust rule lifts it (ADR 0031); a built-in
 read goes only to the person's own account and needs none.
 
-### No domain-wide delegation
+## No domain-wide delegation
 
 Nothing in Aiyori reads a Workspace account no person connected. A
 colleague's free/busy is asked with the asker's own Calendar token
 (`freeBusy`).
 
-### Meet transcripts
+## Meet transcripts
 
 A call started with `/meet` in a channel is followed by a Workspace
 Events subscription made with the starter's token. Google pushes the
@@ -75,7 +73,7 @@ transcript event by Pub/Sub to `/api/v1/meeting-events/google`, and the
 transcript arrives as a thread in that channel. It needs the admin's
 Pub/Sub topic and push service account.
 
-### Tools on demand
+## Tools on demand
 
 The system prompt carries a compact index (per connector the asker's
 accounts, the number of tools, and what is missing or failing and why);
@@ -83,13 +81,13 @@ accounts, the number of tools, and what is missing or failing and why);
 and `call_tool`, load the rest. A loaded tool's call is a direct call to
 rules, audit, confirmations and limits; a tool never found is refused.
 No count of tools caps a run. Details:
-[How assistants are built](../explanation/assistants.md).
+[How assistants are built](assistants.md).
 
 A failing source drops only its own tools; the failure is kept on the
 connection, shown in the index and settings, and audited once per
 reason.
 
-### Settings
+## Settings
 
 | Where | Holds |
 |---|---|
@@ -105,7 +103,7 @@ installation's Google app is set under Administration → Google
 Workspace (`setConnectorInstallationApp`) and kept by the connectors
 module; meetings keeps only Meet's Pub/Sub settings.
 
-### Security
+## Security
 
 - A remote server's tokens are sealed with the AI keys' public key and
   opened only by the work role, a built-in connector's under
@@ -127,7 +125,7 @@ module; meetings keeps only Meet's Pub/Sub settings.
 - A leaked connection reads one account within its chosen accesses.
 - Admins decide what may be connected, not tools per assistant.
 
-## Alternatives
+## Alternatives weighed
 
 - **Tool groups per assistant**: a second model beside connectors.
 - **Domain-wide delegation**: one key that reads the whole domain.

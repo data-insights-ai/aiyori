@@ -1,6 +1,4 @@
-# 0023 Legal hold and eDiscovery
-
-## Context
+# Legal holds and eDiscovery
 
 An organization under a duty to preserve must keep what a matter
 covers, whatever retention (ADR 0016) or an erasure would remove, and
@@ -8,7 +6,7 @@ hand it to counsel in a form a review platform reads and a court can
 trust. Data is removed for good in many places; a hold that one of them
 does not ask, or asks outside its transaction, is no hold.
 
-## Decision
+## Overview
 
 - **The feature module `holds`** (ADR 0018) owns the holds and fills
   chat's and compliance's ports for what they keep. Neither core imports
@@ -74,7 +72,7 @@ does not ask, or asks outside its transaction, is no hold.
 - Changing `INTEGRATION_KEY` changes the signing key; earlier exports
   verify with the old public key, which counsel keeps with them.
 
-## Alternatives
+## Alternatives weighed
 
 - **Holds by search query**: what a query matches changes with the index
   and the query language.

@@ -1,6 +1,6 @@
-# 0035 OAuth for MCP clients
+# OAuth for MCP clients
 
-## Context
+The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 An AI tool reaches Aiyori over `/api/v1/mcp` with an API key (ADR 0009,
 ADR 0010). A person creates a service account of their own, issues it a
@@ -18,12 +18,10 @@ for and says yes.
 
 ADR 0009 keeps OAuth client credentials out: scripts of one organization
 need no more than a key. A tool a person uses is another case: it
-connects with the interactive flow of this ADR, so an API key is no
+connects with the interactive flow on this page, so an API key is no
 longer the only bearer credential a tool can hold.
 
-## Decision
-
-### Aiyori is its own authorization server, for MCP only
+## Aiyori is its own authorization server, for MCP only
 
 - Aiyori already signs people in (passkeys, ADR 0008; single sign-on,
   ADR 0015), so it issues the tokens itself. No outside authorization
@@ -51,7 +49,7 @@ longer the only bearer credential a tool can hold.
 - The consent itself, and listing and revoking grants, are operations of
   the contract under `identity`; consent is `x-api-key: false`.
 
-### Client registration
+## Client registration
 
 All three ways of the spec are offered, in the order clients try them:
 
@@ -85,7 +83,7 @@ A workspace setting `mcpOAuth` (off, on, or only clients registered in
 advance and listed metadata hosts) lets an admin close the flow. It
 defaults to on.
 
-### Consent
+## Consent
 
 - Consent is a page of the web app and needs a browser session with a
   recent sign-in (the same 10 minutes as creating an API key), so ADR
@@ -118,7 +116,7 @@ defaults to on.
   client sends the person to consent again, which shows only what is
   new.
 
-### Acting for its owner
+## Acting for its owner
 
 A tool that sees only its own channels cannot answer "summarise what I
 missed". It may read what its owner can read, never write as them, and
@@ -149,7 +147,7 @@ only when the owner asked for it:
 - The owner sees and ends a standing delegation with the grant; an
   admin can switch delegation off for the workspace.
 
-### Tokens, lifetime and revocation
+## Tokens, lifetime and revocation
 
 - **A grant is a key.** Consent creates one grant: account, client,
   scopes, channels, who consented. Everything ADR 0009 says about a key
@@ -182,7 +180,7 @@ only when the owner asked for it:
   standing delegation are mailed to the account owner's address, as a
   new API key is.
 
-### Audit
+## Audit
 
 Into the audit log (ADR 0011), naming the person, the account, the
 `client_id` and the redirect host; never the client's name, which
@@ -201,7 +199,7 @@ anyone chooses:
 A dynamic registration alone is not audited, as no person is behind it;
 it is a metric with an alert on a burst.
 
-### Where it lives
+## Where it lives
 
 - The identity core owns grants, consent and the protocol endpoints, as
   it owns keys; the MCP module only answers with the 401 challenge and
@@ -233,7 +231,7 @@ it is a metric with an alert on a burst.
   the key list, in en, de and es; the handbook's "Connect over MCP"
   leads with OAuth.
 
-## Alternatives
+## Alternatives weighed
 
 - **Keys only (today)**: four steps and a pasted secret per tool.
 - **An outside authorization server** (the sign-on provider): not every

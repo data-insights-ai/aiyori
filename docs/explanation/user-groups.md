@@ -1,13 +1,11 @@
-# 0014 User groups
-
-## Context
+# User groups
 
 Teams want one name to reach each other (`@backend`) and want their
 channels to follow the team. Organizations keep teams in an identity
 provider: some provision groups over SCIM (ADR 0020), others send only
 a groups claim at sign-in.
 
-## Decision
+## Overview
 
 - Groups belong to the groups module (`internal/modules/groups`, ADR
   0018). Chat reads them only through its core port `chat.Groups`.
@@ -44,7 +42,7 @@ a groups claim at sign-in.
   by hand is never removed by a group.
 - Chat stays a core: the event and its queue are the groups module's.
 
-## Alternatives
+## Alternatives weighed
 
 - **`<@group-id>` like a person**: the parser could not tell groups from
   accounts without a lookup.

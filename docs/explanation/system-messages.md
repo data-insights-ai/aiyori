@@ -1,11 +1,9 @@
-# 0024 System messages
-
-## Context
+# System messages
 
 Members read a channel's history with lines for joins, leaves, adds,
 removals and channel changes; they do not read the audit log.
 
-## Decision
+## Overview
 
 - A system message is a row in `chat.messages` with a `system` record
   `{kind, userId, from, to}` (`messages_system`), never in a thread,

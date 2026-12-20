@@ -1,6 +1,6 @@
-# 0040 One participant model for agents
+# Agents
 
-## Context
+The decision is [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 Aiyori has four kinds of non-human account, each with its own rules for
 being asked, reading and paying:
@@ -25,12 +25,12 @@ differ. Each new kind of agent would add a fifth set, and people meet
 three names (assistant, service account, integration) for what is
 either someone they ask or something that happens on its own.
 
-## Decision
+## Two things act without being a person
 
 Two things act without being a person:
 
 - an **agent** is someone people ask: it answers and acts, in Aiyori
-  or outside (this ADR);
+  or outside (this page);
 - a **workflow** is something that happens on its own: when a trigger
   fires, it runs its steps (ADR 0037). Incoming and outgoing webhooks,
   slash commands, event rules and recurring tasks are workflows; a
@@ -40,7 +40,7 @@ The accounts Aiyori runs for a connection of the workspace (a
 provisioning connection's, a meeting feed's) are neither: kind `system`,
 never asked, never listed among agents, shown with the connection's
 name.
-### Words
+## Words
 
 | Word | Means |
 |---|---|
@@ -51,7 +51,7 @@ name.
 | read handle | the credential an external agent adds to its own to read within one invocation's grant |
 | asker | the person whose message started the invocation, or the owner of the workflow whose step did |
 
-### One thing: the agent
+## One thing: the agent
 
 An agent is one thing in the web app and the API. "Assistant" and
 "service account" leave both; how an agent runs is a property of it, not
@@ -103,7 +103,7 @@ a kind of its own.
   "assistant" means a hosted agent and "service account" one that runs
   outside.
 
-### Addressing is the same for every agent
+## Addressing is the same for every agent
 
 - An agent is reached by **mention, direct conversation and
   membership**, by **observe mode** where the operator allows it, and
@@ -146,7 +146,7 @@ a kind of its own.
   that message's depth plus one; past `chat.MaxAgentDepth` (3, ADR 0010)
   it is refused, for every runtime. A person's message has depth 0.
 
-### The context grant
+## The context grant
 
 Per invocation, one of: **ids only**, **the message**, **the thread**,
 **the conversation**, or one of these **plus documents** (ADR 0038). The
@@ -162,7 +162,7 @@ invocation and its grant, which `Access.CanRead` and the writes consult,
 and it does not reuse `AnswersIn` or an open answer as proof. A member's
 access stays as it is.
 
-### The runtime
+## The runtime
 
 | Runtime | When | Answers |
 |---|---|---|
@@ -227,7 +227,7 @@ access stays as it is.
   invoked, never in the agents list or the mention picker, and keeps
   every rule of ADR 0037.
 
-### Inside and outside differ, and Aiyori says so
+## Inside and outside differ, and Aiyori says so
 
 - **Custody.** What an external agent received is beyond Aiyori's
   retention, erasure and legal hold (ADR 0016, 0023). They cover only
@@ -249,7 +249,7 @@ access stays as it is.
 
 The web app never shows a hosted-only control for an external agent.
 
-### Consent
+## Consent
 
 | Who | Decides |
 |---|---|
@@ -277,7 +277,7 @@ The web app never shows a hosted-only control for an external agent.
 - Guests' conversations get no more than what the guest reads;
   encrypted conversations nothing.
 
-### The invocation log
+## The invocation log
 
 One log for every runtime: asker, agent, conversation, trigger, time,
 hops, outcome and cost where known, never text.
@@ -325,7 +325,7 @@ hops, outcome and cost where known, never text.
   askers, setters and switchers become the nil id and the kept consents
   are deleted.
 
-### Ownership
+## Ownership
 
 A new feature module `invocations` (ADR 0018) owns the invocation
 table, grants and handles, the conversation policies and yeses, the
@@ -392,7 +392,7 @@ invocations.notices      person_id, agent_id, host, shown_at
 invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 ```
 
-### Compatibility and the path
+## Compatibility and the path
 
 - **The breaks of 0.5.0** (ADR 0033, a new minor), each marked `BREAKING
   CHANGE` with what a client calls instead: a user's `kind`;
@@ -408,15 +408,13 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   release reads as an open answer (`AnswersIn`), and the previous
   release knows no read handle. So a rollback widens no access: it ends
   every mention without membership of an external agent.
-- **The steps**, each releasable on its own (tickets AGT-1 to AGT-3):
-  1. the shared invocation table, the context grant, the read handle,
-     the envelope and mention without membership;
-  2. one settings page and one set of operations for every agent;
-  3. the agent as one thing in the web app and the API (above), and
-     integrations, event rules and recurring tasks as workflows (ADR
-     0037), with the other breaks of 0.5.0 (AGT-5, AGT-6).
+- **Built in steps.** The invocation table, the context grant, the read
+  handle, the envelope and mention without membership came first, then
+  one settings page and one set of operations for every agent; the agent
+  as one thing and integrations as workflows are tickets AGT-4 and WF-11,
+  with the other breaks of 0.5.0 in AGT-5 and AGT-6.
 
-### Where it shows
+## Where it shows
 
 - **Settings → Agents** replaces Settings → AI → Assistants
   (`settings/ai/assistants`) and Settings → Security → Service
@@ -438,8 +436,6 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
 
-AGT-4 and WF-11 hold each as a check.
-
 ## Consequences
 
 - An outside agent is asked by mention like an assistant and sees only
@@ -454,7 +450,7 @@ AGT-4 and WF-11 hold each as a check.
 - Hosted-only safeguards stay hosted-only; the documentation and the web
   app say which apply to which agent.
 
-## Alternatives
+## Alternatives weighed
 
 - **Two words for the two runtimes** ("assistant", "service account"):
   people see two things where there is one, choose between two "New"

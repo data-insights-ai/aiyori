@@ -1,6 +1,6 @@
-# 0012 Notifications
+# Notifications
 
-## Decision
+## Overview
 
 - Notifications, their preferences, do not disturb and the inbox are a
   core, `internal/notify`, between identity and chat: `identity` ←
@@ -36,7 +36,7 @@
 - The inbox is an API operation (`getInbox`), so an agent learns what
   needs a person in one call.
 
-## Alternatives
+## Alternatives weighed
 
 - **Chat calls notify after the commit**: a crash between the two loses
   the notification.
