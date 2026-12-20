@@ -58,10 +58,12 @@ Assistants and workflows write **decisions**, **open questions** and
 Each is marked with who wrote it ("by assistant Ann's helper", "by
 Workflow: Standup") in the record and under the message it came from.
 
-1. Open the channel's **Details → Record**, or look under the message.
-2. Choose **Confirm** beside a proposal to keep it as it is, or open it and
-   choose **Edit** or **Reject**; under the message choose **Confirm** or
-   **Reject**.
+1. Open the channel's **Details → Record**, look under the message, or
+   open **Activity → Waiting for you**, which lists the proposals of
+   every channel you may post in.
+2. Choose **Confirm** (in Activity **Accept**) beside a proposal to keep
+   it as it is, or open it and choose **Edit** or **Reject**; under the
+   message choose **Confirm** or **Reject**.
 
 The channel's **Details → Settings → Autonomy** says whether such an
 entry counts at once (**Act**) or waits as a proposal (**Propose**); its

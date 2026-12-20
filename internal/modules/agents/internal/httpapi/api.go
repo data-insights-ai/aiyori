@@ -119,13 +119,39 @@ func (o ops) direct(ctx context.Context, assistantID types.UUID) (api.Channel, e
 	return call[api.Channel](ctx, o, "openDirectChannel", http.MethodPost, "/direct-channels", api.DirectChannelRequest{UserIds: []types.UUID{assistantID}})
 }
 
-func (o ops) confirmations(ctx context.Context) (api.AssistantConfirmationList, error) {
-	return call[api.AssistantConfirmationList](ctx, o, "listAssistantConfirmations", http.MethodGet, "/assistant-confirmations", nil)
+// confirmations are the tool calls that wait for the caller: the first
+// page of their proposals of kind toolCall, each as the assistant module
+// describes it.
+func (o ops) confirmations(ctx context.Context) ([]api.AssistantConfirmation, error) {
+	list, err := call[api.ProposalList](ctx, o, "listProposals", http.MethodGet, "/proposals?kind=toolCall&limit=200", nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.AssistantConfirmation, 0, len(list.Items))
+	for _, p := range list.Items {
+		raw, err := json.Marshal(p.Details)
+		if err != nil {
+			return nil, err
+		}
+		var c api.AssistantConfirmation
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return nil, fmt.Errorf("agents: decode a tool call of listProposals: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, nil
 }
 
-func (o ops) decide(ctx context.Context, id string, confirm bool) (api.AssistantConfirmation, error) {
-	return call[api.AssistantConfirmation](ctx, o, "decideAssistantConfirmation", http.MethodPut,
-		"/assistant-confirmations/"+url.PathEscape(id)+"/decision", api.AssistantConfirmationDecision{Confirm: confirm})
+// decide approves c, the call as it was shown, or refuses it.
+func (o ops) decide(ctx context.Context, c api.AssistantConfirmation, confirm bool) error {
+	path := "/proposals/" + url.PathEscape(c.Id.String())
+	if !confirm {
+		_, err := call[struct{}](ctx, o, "rejectProposal", http.MethodPost, path+"/rejection", nil)
+		return err
+	}
+	edits := map[string]any{"callHash": c.CallHash}
+	_, err := call[api.ProposalOutcome](ctx, o, "acceptProposal", http.MethodPost, path+"/acceptance", api.ProposalAcceptance{Edits: &edits})
+	return err
 }
 
 // recorder keeps an operation's answer, up to maxAnswer.

@@ -202,3 +202,14 @@ func (s *Store) LockHolds(ctx context.Context) error {
 	}
 	return s.q(ctx).LockHolds(ctx)
 }
+
+// ProposalsIn implements memory.Store.
+func (s *Store) ProposalsIn(ctx context.Context, channels []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]memory.Entry, error) {
+	if afterAt.IsZero() {
+		afterAt = time.Unix(0, 0)
+	}
+	rows, err := s.q(ctx).ProposalsIn(ctx, gen.ProposalsInParams{
+		ChannelIds: channels, AfterAt: afterAt, AfterID: afterID, RowLimit: limit32(limit),
+	})
+	return entriesOf(rows), err
+}

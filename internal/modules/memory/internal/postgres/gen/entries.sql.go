@@ -805,6 +805,71 @@ func (q *Queries) NamingMessages(ctx context.Context, userIds []uuid.UUID) ([]uu
 	return items, nil
 }
 
+const proposalsIn = `-- name: ProposalsIn :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+FROM memory.entries
+WHERE channel_id = ANY($1::uuid[]) AND state = 'proposed' AND NOT acting
+  AND (created_at, id) > ($2::timestamptz, $3::uuid)
+ORDER BY created_at, id LIMIT $4
+`
+
+type ProposalsInParams struct {
+	ChannelIds []uuid.UUID
+	AfterAt    time.Time
+	AfterID    uuid.UUID
+	RowLimit   int32
+}
+
+// The proposals that wait for a person in the channels, oldest first,
+// behind the cursor (its creation, then id); an entry in effect (acting)
+// waits for nobody. A channel holds at most 200, read through its index.
+func (q *Queries) ProposalsIn(ctx context.Context, arg ProposalsInParams) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, proposalsIn,
+		arg.ChannelIds,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryEntry{}
+	for rows.Next() {
+		var i MemoryEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.Kind,
+			&i.State,
+			&i.Text,
+			&i.MessageID,
+			&i.MessageAt,
+			&i.OwnerID,
+			&i.DueAt,
+			&i.ReminderID,
+			&i.ProposedBy,
+			&i.RequestedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remembered = `-- name: Remembered :many
 SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries

@@ -51,8 +51,8 @@ test('each event makes exactly its queries stale', () => {
     ['workspace', 'statistics'],
   ]);
   expect(keysFor({ type: 'group.updated', groupId: 'g1' })).toEqual([['groups']]);
-  expect(keysFor({ type: 'assistant.confirmation.updated', confirmationId: 'x' })).toEqual([
-    ['assistant', 'confirmations'],
+  expect(keysFor({ type: 'proposals.changed', proposalId: 'x' })).toEqual([
+    ['notify', 'proposals'],
   ]);
   // A new message in the channel refetches only the newest page.
   expect(keysFor({ type: 'message.posted', channelId: c, messageId: 'm1' })).toEqual([
@@ -259,15 +259,12 @@ test('retention events make the periods and an emptied channel stale', () => {
   expect(keysFor({ type: 'import.updated' })).toEqual([['imports']]);
 });
 
-test('a changed skill makes the lists, the skill, the proposals and what assistants can do stale, a proposal the proposals, a changed AI key the keys and the models', () => {
+test('a changed skill makes the lists, the skill, what waits for the person and what assistants can do stale, a changed AI key the keys and the models', () => {
   expect(keysFor({ type: 'skill.updated', skillId: 's1' })).toEqual([
     ['skills', 'list'],
     ['skills', 'one', 's1'],
-    ['skill-proposals'],
+    ['notify', 'proposals'],
     ['assistant', 'capabilities'],
-  ]);
-  expect(keysFor({ type: 'skill_proposal.updated', proposalId: 'p1' })).toEqual([
-    ['skill-proposals'],
   ]);
   expect(keysFor({ type: 'ai_key.updated', keyId: 'k1' })).toEqual([
     ['billing', 'keys'],

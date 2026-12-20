@@ -59,8 +59,9 @@ promised to come back to. See
 ## Decide on a message your AI tool proposes
 
 A service account of your own (Settings → Agents) can propose
-a message instead of posting it. The proposal appears at the top of
-Aiyori for you alone, with the conversation it is meant for.
+a message instead of posting it. The proposal waits for you alone in
+**Activity → Waiting for you**, with the conversation it is meant for;
+every other page says how many wait and leads there.
 
 - **Send** posts it as your tool.
 - **Edit** lets you change the text first; **Send** then posts your

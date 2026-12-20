@@ -42,7 +42,18 @@ const described = new Set(['react', 'read_thread', 'use_browser', 'run', 'web_fe
 export function ConfirmCall({ replyId, author }: { replyId: string; author: string }) {
   const confirmations = useAssistantConfirmations();
   const c = confirmations.data?.find((x) => x.replyId === replyId && x.state === 'pending');
-  if (!c) return null;
+  return c ? <Confirmation confirmation={c} author={author} /> : null;
+}
+
+/** A call to decide or a question to answer, under its answer or in
+ * Waiting for you. */
+export function Confirmation({
+  confirmation: c,
+  author,
+}: {
+  confirmation: AssistantConfirmation;
+  author: string;
+}) {
   return c.tool === 'ask_person' ? (
     <Answer confirmation={c} author={author} />
   ) : (

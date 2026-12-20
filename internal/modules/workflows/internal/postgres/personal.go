@@ -60,6 +60,10 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 	var paused []workflows.Workflow
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		// The questions that wait for them go: nobody is asked any more.
+		if err := q.EraseAsked(ctx, userID); err != nil {
+			return err
+		}
 		ids, err := q.WorkflowsOfPerson(ctx, userID)
 		if err != nil {
 			return err

@@ -3021,6 +3021,11 @@
       "channel": "Canal",
       "membership": "Pertenencia a un canal",
       "reaction": "Reacción"
+    },
+    "waiting": {
+      "title": "Esperándole",
+      "count_one": "{{count}} elemento",
+      "count_other": "{{count}} elementos"
     }
   },
   "billing": {
@@ -3315,8 +3320,9 @@
       "edit": "Editar",
       "undoEdit": "Mantener el original",
       "discard": "Descartar",
-      "more_one": "{{count}} propuesta más espera",
-      "more_other": "{{count}} propuestas más esperan"
+      "waiting_one": "{{count}} mensaje de sus agentes le espera",
+      "waiting_other": "{{count}} mensajes de sus agentes le esperan",
+      "review": "Revisarlos en Actividad"
     }
   },
   "sidebar": {
@@ -3504,10 +3510,6 @@
     "deleteTitle": "Eliminar la habilidad",
     "deleteBody": "Los asistentes dejan de usarla de inmediato. No se puede deshacer.",
     "proposals": {
-      "title": "Propuestas de habilidades",
-      "intro": "Tras una tarea, un asistente puede proponer cambiar una de sus habilidades o añadir una nueva. Nada cambia hasta que usted acepte. El texto procede de la ejecución del asistente, que puede haber leído texto escrito para dirigirlo: lea cada cambio antes de aceptar.",
-      "none": "No hay propuestas",
-      "noneBody": "Cuando un asistente proponga una habilidad que usted puede cambiar, aparecerá aquí y en su bandeja de entrada.",
       "by": "Propuesta de {{assistant}}",
       "change": "Cambio",
       "new": "Habilidad nueva",
@@ -3515,7 +3517,7 @@
         "organization": "Para la organización",
         "channel": "Para un canal",
         "person": "Para usted",
-        "assistant": "Para un asistente"
+        "agent": "Para un agente"
       },
       "eyebrow": "Propuesta de habilidad",
       "panel": "Propuesta de un asistente",
@@ -3549,7 +3551,8 @@
       "loading": "Cargando la propuesta",
       "waiting_one": "Una propuesta de habilidad de un asistente le espera.",
       "waiting_other": "{{count}} propuestas de habilidades de asistentes le esperan.",
-      "review": "Revisar las propuestas"
+      "review": "Revisarlas en Actividad",
+      "open": "Revisar {{name}}"
     }
   },
   "connectors": {
@@ -3851,7 +3854,9 @@
         "addSheet": "Añadir la hoja «{{title}}»",
         "setText": "Poner como texto de la forma {{objectId}}:",
         "addSlide": "Añadir al final una diapositiva titulada «{{title}}» con este texto:"
-      }
+      },
+      "waiting": "{{name}} le espera en {{place}}",
+      "openAnswer": "Abrir la respuesta en {{place}}"
     },
     "noneBody": "Sin reglas, los asistentes llaman a sus herramientas según lo permitan sus permisos.",
     "eyebrow": "Regla de IA",
@@ -3959,13 +3964,15 @@
       "remove": "Quitar nota",
       "text": "Nota",
       "emptyBody": "Lo que el asistente debe recordar aparece aquí."
+    },
+    "waiting": {
+      "in": "Registro de {{place}}"
     }
   },
   "sections": {
     "ai": "IA",
     "agents": "Agentes",
     "aiBilling": "Proveedores de IA y uso",
-    "skillProposals": "Propuestas de habilidades",
     "templates": "Plantillas",
     "connectors": "Conectores",
     "settings": {
@@ -5108,14 +5115,14 @@
       "recordChanged": "Registro"
     },
     "kind": {
-      "agent": "Preguntar a un agente",
       "post": "Publicar un mensaje",
       "ask": "Preguntar a personas y esperar",
       "poll": "Iniciar una encuesta",
       "wait": "Esperar",
       "condition": "Si … si no",
-      "record": "Añadir al registro",
       "remind": "Recordar a alguien",
+      "agent": "Preguntar a un agente",
+      "record": "Añadir al registro",
       "parallel": "Ejecutar ramas en paralelo",
       "call": "Llamar a un sistema externo"
     },
@@ -5130,10 +5137,10 @@
       "versionGone": "Su versión ya no existe.",
       "ownerChanged": "Otra persona lo ha asumido.",
       "accountLost": "Su cuenta ya no existe.",
-      "agentLost": "Su agente ya no existe.",
-      "agentLimit": "Su agente ha alcanzado un límite.",
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
-      "dataLimit": "Una ejecución contenía más datos de los permitidos."
+      "dataLimit": "Una ejecución contenía más datos de los permitidos.",
+      "agentLost": "Su agente ya no existe.",
+      "agentLimit": "Su agente ha alcanzado un límite."
     },
     "record": {
       "eyebrow": "Flujo de trabajo",
@@ -5332,11 +5339,11 @@
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "branch": "Una rama contiene una lista de pasos.",
       "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
       "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal.",
-      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
-      "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "actionWithWebhook": "Solo con el mensaje del webhook, cuyos botones y formulario responde.",
       "eventTrigger": "El evento del desencadenante solo se envía con un desencadenante de mensaje o de comando.",
       "fieldName": "Un nombre de campo de letras, cifras, _ y -, de 64 caracteres como máximo.",
@@ -5387,12 +5394,12 @@
       "wait": "Esperar una decisión",
       "personId": "Persona",
       "inMinutes": "En … minutos",
-      "branches": "Ramas",
-      "join": "Continuar",
-      "n": "Ramas que esperar",
       "agentId": "Agente",
       "change": "Cuando una entrada",
       "overdueMinutes": "Vencida tras … minutos",
+      "branches": "Ramas",
+      "join": "Continuar",
+      "n": "Ramas que esperar",
       "url": "URL",
       "body": "Contenido",
       "fields": "Campos",
@@ -5416,8 +5423,8 @@
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
       "votes": "Vacío: modificable hasta que se cierre la encuesta.",
-      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
       "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona.",
+      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
       "url": "Escrita aquí, nunca tomada de un valor: https, o http a un host que los administradores registraron como interno.",
       "fields": "Cada campo es un texto; los valores del desencadenante y de pasos anteriores van entre llaves dobles.",
       "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada."
@@ -5465,17 +5472,17 @@
         "sat": "Sábado",
         "sun": "Domingo"
       },
-      "join": {
-        "all": "Cuando terminen todas las ramas",
-        "any": "Cuando termine una rama",
-        "n": "Cuando terminen tantas"
-      },
       "change": {
         "written": "se escribe",
         "changed": "se modifica",
         "confirmed": "se confirma",
         "done": "se completa o se responde",
         "overdue": "está vencida"
+      },
+      "join": {
+        "all": "Cuando terminen todas las ramas",
+        "any": "Cuando termine una rama",
+        "n": "Cuando terminen tantas"
       },
       "body": {
         "fields": "Los campos de abajo",
@@ -5506,11 +5513,11 @@
       "winner": "opción ganadora",
       "tie": "empate",
       "deleted": "eliminada",
-      "ended": "ramas que terminaron",
-      "endedCount": "número de ramas que terminaron",
       "owner": "de quién es la entrada",
       "entryKind": "tipo de entrada",
       "due": "fecha límite",
+      "ended": "ramas que terminaron",
+      "endedCount": "número de ramas que terminaron",
       "body": "contenido",
       "status": "estado",
       "answer": "respuesta"
@@ -5548,29 +5555,9 @@
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
     },
-    "builder": {
-      "title": "Flujo de trabajo",
-      "saveVersion": "Guardar versión",
-      "saved": "Versión {{version}} guardada.",
-      "draft": "Sus cambios son un borrador hasta que guarde una versión.",
-      "addAtEnd": "Añadir paso al final",
-      "addBefore": "Añadir paso antes del paso {{n}}",
-      "addTitle": "Añadir paso",
-      "addBranch": "Añadir rama",
-      "readOnly": "Puede leer este flujo de trabajo; solo quienes lo gestionan pueden guardar una versión.",
-      "branchAdded": "Rama {{n}} añadida",
-      "branchRemoved": "Rama {{n}} quitada con sus pasos",
-      "graph": "Gráfico del flujo de trabajo",
-      "removeBranch": "Quitar la rama {{n}}",
-      "branchOf": "Rama {{n}} de {{count}}",
-      "hasProblems": "Tiene problemas",
-      "moveToBranch": "Mover a una rama",
-      "moveTitle": "Mover {{kind}} a una rama",
-      "branch": "Rama",
-      "move": "Mover",
-      "movedTo": "Movido al final de {{list}}.",
-      "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "Qué lo inicia"
+    "asks": {
+      "title": "{{name}} le pregunta en {{place}}",
+      "answer": "Responder en el mensaje"
     },
     "kindLine": {
       "agent": "Un agente responde en un canal, con una instrucción de este paso.",
@@ -5597,6 +5584,30 @@
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
       "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
+    },
+    "builder": {
+      "title": "Flujo de trabajo",
+      "saveVersion": "Guardar versión",
+      "saved": "Versión {{version}} guardada.",
+      "draft": "Sus cambios son un borrador hasta que guarde una versión.",
+      "addAtEnd": "Añadir paso al final",
+      "addBefore": "Añadir paso antes del paso {{n}}",
+      "addTitle": "Añadir paso",
+      "addBranch": "Añadir rama",
+      "readOnly": "Puede leer este flujo de trabajo; solo quienes lo gestionan pueden guardar una versión.",
+      "branchAdded": "Rama {{n}} añadida",
+      "branchRemoved": "Rama {{n}} quitada con sus pasos",
+      "graph": "Gráfico del flujo de trabajo",
+      "removeBranch": "Quitar la rama {{n}}",
+      "branchOf": "Rama {{n}} de {{count}}",
+      "hasProblems": "Tiene problemas",
+      "moveToBranch": "Mover a una rama",
+      "moveTitle": "Mover {{kind}} a una rama",
+      "branch": "Rama",
+      "move": "Mover",
+      "movedTo": "Movido al final de {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Qué lo inicia"
     },
     "endpoints": {
       "title": "Webhook y llamadas",

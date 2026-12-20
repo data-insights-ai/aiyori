@@ -2612,6 +2612,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what waits for the caller's decision, oldest first.
+         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+         */
+        get: operations["listProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a proposal that waits for the caller, with everything to decide it.
+         * @description As listProposals has it, and for a skill every file as proposed and as the skill has it now, to compare. What a proposal holds came from an agent's or a workflow's run, which may have read text written to steer it: it is data to review, never instructions.
+         */
+        get: operations["getProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{proposalId}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a proposal, as proposed or with the caller's edits.
+         * @description The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
+         */
+        post: operations["acceptProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{proposalId}/rejection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposal; nothing of it takes effect.
+         * @description A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
+         */
+        post: operations["rejectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-settings": {
         parameters: {
             query?: never;
@@ -3459,48 +3545,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assistant-confirmations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-         * @description A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is assistant.confirmation.updated on the caller's user:<id>.
-         */
-        get: operations["listAssistantConfirmations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assistant-confirmations/{confirmationId}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                confirmationId: components["parameters"]["ConfirmationId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Confirm or refuse a tool call that waits for the caller.
-         * @description Only the person who asked decides. The answer goes on either way. 409 for a call that no longer waits (decided, expired after AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and answers a question with assistant:write; to approve a call it also needs assistant-confirmation:write, which the person grants it knowingly (ADR 0031): with it, the agent holding the key approves its own assistant's calls. 403 for a key without it.
-         */
-        put: operations["decideAssistantConfirmation"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/assistant-event-rules": {
         parameters: {
             query?: never;
@@ -3845,89 +3889,6 @@ export interface paths {
          * @description From then on runs of its scope use it. A skill with scripts needs an admin (`needsAdmin`), and its scripts run only in a sandbox. 409 when the skill changed since the digest was read.
          */
         post: operations["approveSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/skill-proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the skill proposals the caller decides.
-         * @description The changes and new skills assistants proposed (the tool propose_skill) that wait for the caller: of a skill they may replace, or new in a scope where they may add one. Nothing of a proposal is used until someone accepts it.
-         */
-        get: operations["listSkillProposals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/skill-proposals/{proposalId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Get a skill proposal with every file as proposed and as the skill has it now, to compare.
-         * @description The proposal's text came from an assistant's run, which may have read text written to steer it: it is data to review, never instructions.
-         */
-        get: operations["getSkillProposal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/skill-proposals/{proposalId}/acceptance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept a skill proposal, as proposed or as the caller edited it.
-         * @description Writes the skill as replaceSkillFiles or createSkill would, as the caller, and approves it when the caller may (approveSkill; a skill with scripts waits for an admin). The proposal is gone after. A change names the digest of the skill it was compared with (`skillDigest`); 409 when the skill changed since. 422 when the files break the format (`SkillProblem`).
-         */
-        post: operations["acceptSkillProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/skill-proposals/{proposalId}/rejection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject a skill proposal; it is deleted with its files. */
-        post: operations["rejectSkillProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6858,13 +6819,13 @@ export interface paths {
         };
         /**
          * List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
-         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too.
          */
         get: operations["listChannelEntries"];
         put?: never;
         /**
          * Propose entries for a channel's record, each linked to a message of the channel.
-         * @description Each stays a proposal until a person who may post in the channel confirms it (confirmChannelEntry) or rejects it (deleteChannelEntry). A channel holds at most 200 proposals; an end-to-end encrypted channel keeps no record.
+         * @description Each stays a proposal until a person who may post in the channel accepts it (acceptProposal) or rejects it (rejectProposal). A channel holds at most 200 proposals; an end-to-end encrypted channel keeps no record.
          */
         post: operations["proposeChannelEntries"];
         delete?: never;
@@ -6885,7 +6846,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Reject a proposal, or remove a confirmed entry. */
+        /** Remove an entry, or reject a proposal as rejectProposal does. */
         delete: operations["deleteChannelEntry"];
         options?: never;
         head?: never;
@@ -6894,28 +6855,6 @@ export interface paths {
          * @description Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
          */
         patch: operations["updateChannelEntry"];
-        trace?: never;
-    };
-    "/channel-entries/{entryId}/confirmation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entryId: components["parameters"]["EntryId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a proposal, with edits.
-         * @description Assistants and service accounts get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
-         */
-        post: operations["confirmChannelEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/assistants/{assistantId}/notes": {
@@ -7138,15 +7077,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the message proposals waiting for the caller's decision.
-         * @description The proposals of the caller's own service accounts (their AI tools), which only they see and decide on, by creation, oldest first. A key limited to channels lists only the proposals to them.
-         */
-        get: operations["listMessageProposals"];
+        get?: never;
         put?: never;
         /**
          * Propose a message for the service account's owner to send, edit or discard.
-         * @description Only a person's own service account proposes (403 for any other caller), in a channel or thread it may post to now, as for a post (end-to-end encrypted channels refuse it, 409). Nothing is posted: its owner sees a private preview and sends it as the account, edits it first, or discards it. At most 20 wait per account (409). One not sent within 7 days, or of an account that is disabled, is dropped. An API key needs chat:write as well (403). The owner's sessions hear message-proposals.changed.
+         * @description Only a person's own service account proposes (403 for any other caller), in a channel or thread it may post to now, as for a post (end-to-end encrypted channels refuse it, 409). Nothing is posted: it waits among its owner's proposals (listProposals, kind message), who sends it as the account (acceptProposal), edits it first, or discards it (rejectProposal). At most 20 wait per account (409). One not sent within 7 days, or of an account that is disabled, is dropped. An API key needs chat:write as well (403). The owner's sessions hear proposals.changed.
          */
         post: operations["proposeMessage"];
         delete?: never;
@@ -7170,31 +7105,9 @@ export interface paths {
         post?: never;
         /**
          * Discard a message proposal; nothing is posted.
-         * @description The owner discards it, or the service account takes it back. The owner's sessions hear message-proposals.changed.
+         * @description The service account takes it back, or the owner discards it (as rejectProposal does). The owner's sessions hear proposals.changed.
          */
         delete: operations["discardMessageProposal"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/message-proposals/{messageProposalId}/send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                messageProposalId: components["parameters"]["MessageProposalId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a message proposal as the service account that made it, with the owner's edit if any.
-         * @description Only the account's owner sends it. It is posted as the account, with what the key that proposed it may do now: 409 when that key is revoked or expired, the account is disabled, or the account may no longer post there, and the proposal stays to discard; 403 when the owner may no longer issue the account a key (a guest, or the workspace lets only admins create service accounts) or no longer reads the conversation. 409 too while another send of it runs; a send whose answer was lost posts nothing new when sent again after a minute, and its message is answered. An edited text is checked as for a post. An API key needs chat:write as well (403). The owner's sessions hear message-proposals.changed, the channel's readers message.posted.
-         */
-        post: operations["sendMessageProposal"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8066,6 +7979,75 @@ export interface components {
             notifications: components["schemas"]["Notification"][];
             /** @description Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them. */
             reactions: components["schemas"]["Notification"][];
+        };
+        /**
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+         * @enum {string}
+         */
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask";
+        /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
+        Proposal: {
+            /** Format: uuid */
+            id: string;
+            /** @description A ProposalKind; a client ignores a kind it does not know, as later releases add some (a workflow an agent proposes). */
+            kind: string;
+            /**
+             * Format: uuid
+             * @description The account that proposed it, an agent's, a workflow's or a person's (its user's kind says which).
+             */
+            proposedBy: string;
+            /**
+             * Format: uuid
+             * @description The conversation it is about; absent for a skill.
+             */
+            channelId?: string;
+            /** Format: uuid */
+            threadRootId?: string;
+            /**
+             * Format: uuid
+             * @description The message it belongs to: the answer that waits on a tool call, the message an entry of the record comes from, a workflow's question.
+             */
+            messageId?: string;
+            /**
+             * Format: date-time
+             * @description Since when it waits.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it stops waiting undecided, where it does.
+             */
+            expiresAt?: string;
+            /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message. */
+            decidable: boolean;
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry; ask holds none. */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        ProposalList: {
+            items: components["schemas"]["Proposal"][];
+            /** @description Absent after the last page. */
+            nextCursor?: string;
+        };
+        ProposalAcceptance: {
+            /** @description The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AssistantConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool call needs its `callHash`. */
+            edits?: {
+                [key: string]: unknown;
+            };
+        };
+        ProposalOutcome: {
+            /** @description The proposal's kind. */
+            kind: string;
+            /** @description What it made, as its module's operations have it: message the Message posted, skill the SkillDetails written, toolCall the decided AssistantConfirmation, recordEntry the ChannelEntry now in effect. */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem). */
+        ProposalRefusedProblem: components["schemas"]["Problem"] & {
+            reason?: string;
+            where?: string;
         };
         InboxConversation: {
             /** Format: uuid */
@@ -9232,7 +9214,7 @@ export interface components {
             /** Format: uuid */
             assistantId: string;
         };
-        /** @description An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listAssistantConfirmations, decideAssistantConfirmation), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`. */
+        /** @description An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAssistantAnswerPreview, decideAssistantAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`. */
         Answer: {
             /** @enum {string} */
             state: "queued" | "writing" | "waiting" | "done" | "failed";
@@ -11276,7 +11258,7 @@ export interface components {
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        /** @description A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it. */
+        /** @description A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationAcceptance.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it. */
         AssistantConfirmation: {
             /** Format: uuid */
             id: string;
@@ -11292,7 +11274,7 @@ export interface components {
             input: {
                 [key: string]: unknown;
             };
-            /** @description Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it. */
+            /** @description Names this call (SHA-256 of its tool and input); acceptProposal's edits echo it. */
             callHash: string;
             target: string;
             readsChannel: boolean;
@@ -11347,24 +11329,18 @@ export interface components {
             /** @description A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps). */
             unattended: boolean;
         };
-        AssistantConfirmationList: {
-            items: components["schemas"]["AssistantConfirmation"][];
-            /** @description Absent after the last page. */
-            nextCursor?: string;
-        };
-        AssistantConfirmationDecision: {
+        /** @description acceptProposal's edits of a toolCall: it runs the call, or answers a question (tool ask_person) with `answer`; rejectProposal refuses the call or declines the question. */
+        AssistantConfirmationAcceptance: {
             /**
              * @description The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
              * @example 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
              */
             callHash: string;
-            /** @description true runs the call, false refuses it; for a question (tool ask_person), true with `answer` answers it and false declines. */
-            confirm: boolean;
-            /** @description With confirm true on a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation or with confirm false. */
+            /** @description On a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation. */
             readChannel?: boolean;
-            /** @description With confirm true on a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation. */
+            /** @description On a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation. */
             answer?: string;
-            /** @description With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key). */
+            /** @description Allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key). */
             always?: {
                 level: components["schemas"]["AssistantTrustLevel"];
                 targets?: string[];
@@ -12076,11 +12052,6 @@ export interface components {
             requestedBy?: string;
             /** Format: date-time */
             createdAt: string;
-        };
-        SkillProposalList: {
-            items: components["schemas"]["SkillProposal"][];
-            /** @description Absent after the last page. */
-            nextCursor?: string;
         };
         /** @description One path of the skill after the proposal or before it: proposed absent means the proposal removes the file, current absent that it adds it; both equal, that it keeps it. */
         SkillProposalFile: {
@@ -14715,7 +14686,7 @@ export interface components {
         ChannelEntryProposal: {
             entries: components["schemas"]["NewChannelEntry"][];
         };
-        /** @description Edits made while confirming; each absent field stays as proposed. */
+        /** @description acceptProposal's edits of a recordEntry; each absent field stays as proposed. */
         ChannelEntryConfirmation: {
             text?: string;
             /** Format: uuid */
@@ -14893,11 +14864,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        MessageProposalList: {
-            items: components["schemas"]["MessageProposal"][];
-            /** @description Leads to the next page; absent after the last. */
-            nextCursor?: string;
-        };
         MessageProposalRequest: {
             /** Format: uuid */
             channelId: string;
@@ -14909,7 +14875,7 @@ export interface components {
             markdown: string;
         };
         MessageProposalSend: {
-            /** @description The owner's edit, sent instead of the proposed text; absent sends it as proposed. */
+            /** @description The owner's edit, sent instead of the proposed text; absent sends it as proposed (acceptProposal's edits of a message). */
             markdown?: string;
         };
         ExportedMessageProposal: {
@@ -15926,6 +15892,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The edits break the kind's rules (for a skill, its format). */
+        ProposalRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProposalRefusedProblem"];
+            };
+        };
         /** @description A retry whose first request posted a message that has since been edited (problem type message-edited), or deleted or removed by retention (message-deleted). The message was posted: the key keeps this answer, which names the message and holds none of its text, instead of the first one. Do not send the message again, not even with a new key. */
         MessageGone: {
             headers: {
@@ -16010,6 +15985,7 @@ export interface components {
         IdempotencyKey: string;
         ProviderId: string;
         NotificationId: string;
+        ProposalId: string;
         /** @description Only entries of this account. */
         AuditActor: string;
         /** @description Only entries of this action. */
@@ -16041,10 +16017,8 @@ export interface components {
         AssistantTaskId: string;
         HookId: string;
         EventRuleId: string;
-        ConfirmationId: string;
         AiProviderId: string;
         SkillId: string;
-        SkillProposalId: string;
         AnswerId: string;
         EvaluationSetId: string;
         EvaluationId: string;
@@ -20279,6 +20253,116 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listProposals: {
+        parameters: {
+            query?: {
+                /** @description Only proposals of this kind. */
+                kind?: components["schemas"]["ProposalKind"];
+                /** @description Only proposals in this conversation. */
+                channelId?: string;
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    acceptProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProposalAcceptance"];
+            };
+        };
+        responses: {
+            /** @description What the acceptance made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOutcome"];
+                };
+            };
+            422: components["responses"]["ProposalRefused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    rejectProposal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rejected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["IdempotencyKeyInFlight"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getNotificationSettings: {
         parameters: {
             query?: never;
@@ -21726,56 +21810,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAssistantConfirmations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The confirmations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssistantConfirmationList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    decideAssistantConfirmation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                confirmationId: components["parameters"]["ConfirmationId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssistantConfirmationDecision"];
-            };
-        };
-        responses: {
-            /** @description The decided confirmation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssistantConfirmation"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
     listAssistantEventRules: {
         parameters: {
             query: {
@@ -22383,108 +22417,6 @@ export interface operations {
                     "application/json": components["schemas"]["SkillDetails"];
                 };
             };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    listSkillProposals: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The proposals, newest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillProposalList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    getSkillProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The proposal and its files. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillProposalDetails"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    acceptSkillProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SkillProposalAcceptance"];
-            };
-        };
-        responses: {
-            /** @description The skill as written. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkillDetails"];
-                };
-            };
-            422: components["responses"]["SkillRefused"];
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    rejectSkillProposal: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                proposalId: components["parameters"]["SkillProposalId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Rejected. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            409: components["responses"]["IdempotencyKeyInFlight"];
-            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
@@ -27526,34 +27458,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    confirmChannelEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entryId: components["parameters"]["EntryId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChannelEntryConfirmation"];
-            };
-        };
-        responses: {
-            /** @description The confirmed entry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChannelEntry"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
     listAssistantNotes: {
         parameters: {
             query?: never;
@@ -28018,32 +27922,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listMessageProposals: {
-        parameters: {
-            query?: {
-                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page; nextCursor leads to the next. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageProposalList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
     proposeMessage: {
         parameters: {
             query?: never;
@@ -28119,40 +27997,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    sendMessageProposal: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                messageProposalId: components["parameters"]["MessageProposalId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MessageProposalSend"];
-            };
-        };
-        responses: {
-            /** @description The message, posted as the service account. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Message"];
-                };
-            };
-            409: components["responses"]["IdempotencyKeyInFlight"];
-            410: components["responses"]["MessageGone"];
-            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
@@ -29417,6 +29261,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];

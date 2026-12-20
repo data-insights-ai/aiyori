@@ -17,6 +17,8 @@ const (
 	ScopeChatWrite          = "chat:write"
 	ScopeNotificationsRead  = "notifications:read"
 	ScopeNotificationsWrite = "notifications:write"
+	ScopeProposalsRead      = "proposals:read"
+	ScopeProposalsWrite     = "proposals:write"
 	ScopeIntegrationsRead   = "integrations:read"
 	ScopeIntegrationsWrite  = "integrations:write"
 	ScopeComplianceRead     = "compliance:read"

@@ -57,6 +57,13 @@ func TestAnAskWaitsForTheFirstAnswer(t *testing.T) {
 	if !slices.Equal(ask.ui.People, []uuid.UUID{w.member}) || ask.ui.PerPerson || len(ask.ui.UI.Components) != 3 {
 		t.Fatalf("buttons %+v", ask.ui)
 	}
+	asked, err := w.store.AskedOf(t.Context(), w.member, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(asked) != 1 || asked[0].MessageID != msg || asked[0].RunID != run || !slices.Contains(w.store.Told, w.member) {
+		t.Fatalf("what waits for the member: %+v, %v", asked, err)
+	}
+	if others, _ := w.store.AskedOf(t.Context(), w.owner, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); len(others) != 0 {
+		t.Errorf("what waits for the owner: %+v", others)
+	}
 	if w.chat.answer(msg, w.owner, "a1", w.now) {
 		t.Fatal("someone the ask does not name answered")
 	}
@@ -76,6 +83,9 @@ func TestAnAskWaitsForTheFirstAnswer(t *testing.T) {
 	}
 	if !w.chat.askOf(msg).closed {
 		t.Error("the buttons stay open")
+	}
+	if asked, _ := w.store.AskedOf(t.Context(), w.member, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); len(asked) != 0 {
+		t.Errorf("waits after the answer: %+v", asked)
 	}
 }
 

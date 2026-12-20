@@ -58,8 +58,6 @@ export interface RealtimeEvent {
   /** The caller's command answer that changed (command.answer.updated), or
    * the answer they rated (answer.rated). */
   answerId?: string;
-  /** The caller's confirmation that changed (assistant.confirmation.updated). */
-  confirmationId?: string;
   /** The workflow that changed (workflow.changed; absent when the
    * channel's own limits changed), or whose run did
    * (workflow_run.changed). */
@@ -68,7 +66,7 @@ export interface RealtimeEvent {
   skillId?: string;
   /** The applied template that changed (applied-assistant-template.changed). */
   appliedId?: string;
-  /** The skill proposal that came or went (skill_proposal.updated). */
+  /** The proposal that came or went (proposals.changed). */
   proposalId?: string;
   /** The AI key that changed (ai_key.updated). */
   keyId?: string;
@@ -133,7 +131,6 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   feedId: 'string',
   groupId: 'string',
   answerId: 'string',
-  confirmationId: 'string',
   skillId: 'string',
   workflowId: 'string',
   proposalId: 'string',

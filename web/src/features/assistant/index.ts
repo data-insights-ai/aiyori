@@ -13,7 +13,6 @@ export {
   billingKeys,
   modelsKey,
   skillKeys,
-  skillProposalKeys,
   useAssistantModels,
   useAssistants,
   useCommandAnswer,

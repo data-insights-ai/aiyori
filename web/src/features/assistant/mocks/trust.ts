@@ -7,7 +7,7 @@ import { problem } from '../../../mocks/problem';
 
 type Hook = components['schemas']['AssistantHook'];
 type Policy = components['schemas']['AssistantTrustPolicy'];
-type Always = NonNullable<components['schemas']['AssistantConfirmationDecision']['always']>;
+type Always = NonNullable<components['schemas']['AssistantConfirmationAcceptance']['always']>;
 type Confirmation = components['schemas']['AssistantConfirmation'];
 
 // Always allow (ADR 0031) in memory: the organization's caps, the

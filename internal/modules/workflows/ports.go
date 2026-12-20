@@ -93,7 +93,8 @@ type Store interface {
 	// ErasePerson pauses the workflows the person owns and makes them, the
 	// versions they wrote and every run that names them (RunsOf) name them
 	// no more, as changed at at: a run loses who started it and each
-	// trigger value that names or quotes them. Every workflow that lost
+	// trigger value that names or quotes them, and no ask waits for them.
+	// Every workflow that lost
 	// its owner gets its event, and it returns the ones it paused, those
 	// that were enabled.
 	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
@@ -113,6 +114,7 @@ type Store interface {
 	// period for run data, with it in days.
 	ChannelRetentions(ctx context.Context) (map[uuid.UUID]int, error)
 	RunStore
+	AskStore
 }
 
 // RunStore keeps the workflow runs, their steps and the schedules' next
