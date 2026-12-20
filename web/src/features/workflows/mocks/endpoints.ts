@@ -2,6 +2,7 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
+import { confirmedCallsMock } from './asks';
 import { current, state } from './workflowState';
 
 type Workflow = components['schemas']['Workflow'];
@@ -105,6 +106,7 @@ export const workflowEndpointsHandlers = [
     const m = managed(params.workflowId);
     if (!m.w) return response('default').json(m.error, { status: m.status });
     holding(m.w.id).confirmed = true;
+    confirmedCallsMock(m.w.id);
     return response(200).json(m.w);
   }),
 ];

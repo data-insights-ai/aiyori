@@ -5620,7 +5620,9 @@
       "confirm": "Confirmar llamadas",
       "onlyOwner": "Solo el propietario del flujo de trabajo confirma sus llamadas.",
       "callUrl": "Llama a",
-      "saveBearer": "Guardar el token para {{url}}"
+      "saveBearer": "Guardar el token para {{url}}",
+      "waiting": "{{name}} espera a que usted confirme sus llamadas",
+      "open": "Abrir el flujo de trabajo para confirmar"
     }
   },
   "agentRules": {

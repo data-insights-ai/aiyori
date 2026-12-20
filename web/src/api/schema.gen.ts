@@ -2621,7 +2621,7 @@ export interface paths {
         };
         /**
          * List what waits for the caller's decision, oldest first.
-         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
          */
         get: operations["listProposals"];
         put?: never;
@@ -2667,7 +2667,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a proposal, as proposed or with the caller's edits.
-         * @description The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
+         * @description The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm): they are confirmed with confirmWorkflow in a browser session. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
          */
         post: operations["acceptProposal"];
         delete?: never;
@@ -2689,7 +2689,7 @@ export interface paths {
         put?: never;
         /**
          * Reject a proposal; nothing of it takes effect.
-         * @description A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
+         * @description A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm), confirmed with confirmWorkflow in a browser session. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
          */
         post: operations["rejectProposal"];
         delete?: never;
@@ -7612,7 +7612,7 @@ export interface paths {
         put?: never;
         /**
          * Let a workflow's calls send without asking.
-         * @description A call step and an action URL send data out of Aiyori: a version written or enabled with an API key waits at its first call until its owner (for a workspace workflow an admin) confirms it here, in a browser session, so a leaked key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version in a browser session confirms it. Its runs that wait go on. 403 for anyone else. Audited as workflow.changed with part confirmed.
+         * @description A call step and an action URL send data out of Aiyori: a version written or enabled with an API key waits at its first call until its owner (for a workspace workflow the admin who enabled it), who finds it among what waits for them (listProposals, kind callConfirm), confirms it here, in a browser session, so a leaked key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version in a browser session confirms it. Its runs that wait go on. 403 for anyone else. Audited as workflow.changed with part confirmed.
          */
         post: operations["confirmWorkflow"];
         delete?: never;
@@ -7981,10 +7981,10 @@ export interface components {
             reactions: components["schemas"]["Notification"][];
         };
         /**
-         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
          * @enum {string}
          */
-        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask";
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm";
         /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
         Proposal: {
             /** Format: uuid */
@@ -8018,9 +8018,9 @@ export interface components {
              * @description When it stops waiting undecided, where it does.
              */
             expiresAt?: string;
-            /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message. */
+            /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow. */
             decidable: boolean;
-            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry; ask holds none. */
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none. */
             details: {
                 [key: string]: unknown;
             };
@@ -15611,6 +15611,14 @@ export interface components {
             };
             /** @description The problem in English, with its params put in. */
             message: string;
+        };
+        /** @description A workflow's version whose calls wait for the caller to confirm them (listProposals, kind callConfirm): in a browser session, with confirmWorkflow, never through acceptProposal. */
+        WorkflowCallConfirmation: {
+            /** Format: uuid */
+            workflowId: string;
+            scope: components["schemas"]["WorkflowScope"];
+            name: string;
+            version: number;
         };
         WorkflowEndpoints: {
             /** @description Where its webhook trigger takes posts, without the token; absent until a token was issued. */
@@ -29261,7 +29269,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
-export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];

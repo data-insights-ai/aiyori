@@ -118,6 +118,9 @@ type RunEvent struct {
 	RunID      uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Unconfirmed are versions whose calls now wait for their confirmer,
+	// kept with the move (AskStore.UnconfirmedOf).
+	Unconfirmed []Unconfirmed
 	// Acted is what a step's effect is audited as (workflow_step.acted), in
 	// the move's transaction too: a job that runs again after a move that
 	// failed acts once, and is audited once.

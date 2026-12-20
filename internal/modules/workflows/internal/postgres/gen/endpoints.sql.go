@@ -59,6 +59,50 @@ func (q *Queries) DeleteEnablers(ctx context.Context, workflowID uuid.UUID) erro
 	return err
 }
 
+const deleteUnconfirmed = `-- name: DeleteUnconfirmed :many
+DELETE FROM workflows.unconfirmed WHERE workflow_id = $1 AND version = $2
+RETURNING id, person_id
+`
+
+type DeleteUnconfirmedParams struct {
+	WorkflowID uuid.UUID
+	Version    int32
+}
+
+type DeleteUnconfirmedRow struct {
+	ID       uuid.UUID
+	PersonID uuid.UUID
+}
+
+func (q *Queries) DeleteUnconfirmed(ctx context.Context, arg DeleteUnconfirmedParams) ([]DeleteUnconfirmedRow, error) {
+	rows, err := q.db.Query(ctx, deleteUnconfirmed, arg.WorkflowID, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeleteUnconfirmedRow{}
+	for rows.Next() {
+		var i DeleteUnconfirmedRow
+		if err := rows.Scan(&i.ID, &i.PersonID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteUnconfirmedOf = `-- name: DeleteUnconfirmedOf :exec
+DELETE FROM workflows.unconfirmed WHERE workflow_id = $1
+`
+
+func (q *Queries) DeleteUnconfirmedOf(ctx context.Context, workflowID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUnconfirmedOf, workflowID)
+	return err
+}
+
 const enablerOf = `-- name: EnablerOf :one
 SELECT enabled_by FROM workflows.enablers WHERE workflow_id = $1 AND version = $2
 `
@@ -73,6 +117,15 @@ func (q *Queries) EnablerOf(ctx context.Context, arg EnablerOfParams) (uuid.UUID
 	var enabled_by uuid.UUID
 	err := row.Scan(&enabled_by)
 	return enabled_by, err
+}
+
+const eraseUnconfirmed = `-- name: EraseUnconfirmed :exec
+DELETE FROM workflows.unconfirmed WHERE person_id = $1
+`
+
+func (q *Queries) EraseUnconfirmed(ctx context.Context, personID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, eraseUnconfirmed, personID)
+	return err
 }
 
 const insertConfirmation = `-- name: InsertConfirmation :exec
@@ -96,6 +149,38 @@ func (q *Queries) InsertConfirmation(ctx context.Context, arg InsertConfirmation
 		arg.ConfirmedAt,
 	)
 	return err
+}
+
+const insertUnconfirmed = `-- name: InsertUnconfirmed :execrows
+INSERT INTO workflows.unconfirmed (id, workflow_id, version, person_id, channel_id, account_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT DO NOTHING
+`
+
+type InsertUnconfirmedParams struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	PersonID   uuid.UUID
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
+}
+
+func (q *Queries) InsertUnconfirmed(ctx context.Context, arg InsertUnconfirmedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertUnconfirmed,
+		arg.ID,
+		arg.WorkflowID,
+		arg.Version,
+		arg.PersonID,
+		arg.ChannelID,
+		arg.AccountID,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const postOfMessage = `-- name: PostOfMessage :one
@@ -149,6 +234,103 @@ func (q *Queries) SetEnabler(ctx context.Context, arg SetEnablerParams) error {
 		arg.EnabledAt,
 	)
 	return err
+}
+
+const unconfirmedOf = `-- name: UnconfirmedOf :many
+SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
+FROM workflows.unconfirmed u
+WHERE u.person_id = $1
+  AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR u.channel_id = $2::uuid)
+  AND (u.created_at, u.id) > ($3::timestamptz, $4::uuid)
+  AND EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = u.workflow_id AND r.version = u.version AND r.ended_at IS NULL)
+ORDER BY u.created_at, u.id
+LIMIT $5
+`
+
+type UnconfirmedOfParams struct {
+	PersonID  uuid.UUID
+	ChannelID uuid.UUID
+	AfterAt   time.Time
+	AfterID   uuid.UUID
+	RowLimit  int32
+}
+
+type UnconfirmedOfRow struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
+}
+
+// A version waits while a run of it is open.
+func (q *Queries) UnconfirmedOf(ctx context.Context, arg UnconfirmedOfParams) ([]UnconfirmedOfRow, error) {
+	rows, err := q.db.Query(ctx, unconfirmedOf,
+		arg.PersonID,
+		arg.ChannelID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UnconfirmedOfRow{}
+	for rows.Next() {
+		var i UnconfirmedOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.Version,
+			&i.ChannelID,
+			&i.AccountID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unconfirmedOne = `-- name: UnconfirmedOne :one
+SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
+FROM workflows.unconfirmed u
+WHERE u.person_id = $1 AND u.id = $2
+  AND EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = u.workflow_id AND r.version = u.version AND r.ended_at IS NULL)
+`
+
+type UnconfirmedOneParams struct {
+	PersonID uuid.UUID
+	ID       uuid.UUID
+}
+
+type UnconfirmedOneRow struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
+}
+
+func (q *Queries) UnconfirmedOne(ctx context.Context, arg UnconfirmedOneParams) (UnconfirmedOneRow, error) {
+	row := q.db.QueryRow(ctx, unconfirmedOne, arg.PersonID, arg.ID)
+	var i UnconfirmedOneRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.Version,
+		&i.ChannelID,
+		&i.AccountID,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const unnameConfirmations = `-- name: UnnameConfirmations :exec

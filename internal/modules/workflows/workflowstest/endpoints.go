@@ -26,6 +26,7 @@ func (s *Store) Confirm(_ context.Context, workflowID uuid.UUID, version int, by
 	if !slices.Contains(s.confirmations, c) {
 		s.confirmations = append(s.confirmations, c)
 	}
+	s.dropUnconfirmed(func(c confirmation) bool { return c.workflowID == workflowID && c.version == version }, true)
 	for i, r := range s.runs {
 		if r.WorkflowID != workflowID || r.Version != version || r.State != workflows.RunWaiting || !r.Deadline.After(at) {
 			continue
@@ -54,11 +55,12 @@ func (s *Store) ConfirmedBy(_ context.Context, workflowID uuid.UUID, version int
 	return out, nil
 }
 
-// unconfirm takes what userID confirmed or enabled, or what workflowID
-// holds; the caller holds the lock.
+// unconfirm takes what userID confirmed or enabled or waits for, or what
+// workflowID holds; the caller holds the lock.
 func (s *Store) unconfirm(drop func(confirmation) bool) {
 	s.confirmations = slices.DeleteFunc(s.confirmations, drop)
 	s.enablers = slices.DeleteFunc(s.enablers, drop)
+	s.dropUnconfirmed(drop, false)
 }
 
 // setEnabler records who wrote or enabled a version, the latest; the

@@ -41,3 +41,35 @@ DELETE FROM workflows.enablers WHERE enabled_by = $1;
 
 -- name: DeleteEnablers :exec
 DELETE FROM workflows.enablers WHERE workflow_id = $1;
+
+-- name: InsertUnconfirmed :execrows
+INSERT INTO workflows.unconfirmed (id, workflow_id, version, person_id, channel_id, account_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteUnconfirmed :many
+DELETE FROM workflows.unconfirmed WHERE workflow_id = $1 AND version = $2
+RETURNING id, person_id;
+
+-- name: UnconfirmedOf :many
+-- A version waits while a run of it is open.
+SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
+FROM workflows.unconfirmed u
+WHERE u.person_id = sqlc.arg(person_id)
+  AND (sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000' OR u.channel_id = sqlc.arg(channel_id)::uuid)
+  AND (u.created_at, u.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+  AND EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = u.workflow_id AND r.version = u.version AND r.ended_at IS NULL)
+ORDER BY u.created_at, u.id
+LIMIT sqlc.arg(row_limit);
+
+-- name: UnconfirmedOne :one
+SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
+FROM workflows.unconfirmed u
+WHERE u.person_id = $1 AND u.id = $2
+  AND EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = u.workflow_id AND r.version = u.version AND r.ended_at IS NULL);
+
+-- name: EraseUnconfirmed :exec
+DELETE FROM workflows.unconfirmed WHERE person_id = $1;
+
+-- name: DeleteUnconfirmedOf :exec
+DELETE FROM workflows.unconfirmed WHERE workflow_id = $1;

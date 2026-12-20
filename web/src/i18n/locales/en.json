@@ -5620,7 +5620,9 @@
       "confirm": "Confirm calls",
       "onlyOwner": "Only the workflow’s owner confirms its calls.",
       "callUrl": "Calls",
-      "saveBearer": "Save the token for {{url}}"
+      "saveBearer": "Save the token for {{url}}",
+      "waiting": "{{name}} waits for you to confirm its calls",
+      "open": "Open the workflow to confirm"
     }
   },
   "agentRules": {

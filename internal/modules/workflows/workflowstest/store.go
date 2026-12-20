@@ -24,7 +24,10 @@ import (
 type Store struct {
 	mu   sync.Mutex
 	asks []askRow
-	// Told are the people SetAsked told their questions changed.
+	// unconfirmed are the versions whose calls wait for a person.
+	unconfirmed []workflows.Unconfirmed
+	// Told are the people told what waits for them changed (SetAsked,
+	// MoveRun's Unconfirmed, Confirm).
 	Told      []uuid.UUID
 	workflows []workflows.Workflow
 	versions  map[uuid.UUID][]workflows.Version

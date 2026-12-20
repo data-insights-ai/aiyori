@@ -5620,7 +5620,9 @@
       "confirm": "Aufrufe bestätigen",
       "onlyOwner": "Nur der Eigentümer des Workflows bestätigt seine Aufrufe.",
       "callUrl": "Ruft auf",
-      "saveBearer": "Token für {{url}} speichern"
+      "saveBearer": "Token für {{url}} speichern",
+      "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",
+      "open": "Workflow zum Bestätigen öffnen"
     }
   },
   "agentRules": {

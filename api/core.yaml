@@ -4414,9 +4414,11 @@ paths:
         (kind message), a skill an assistant proposes in a scope the caller
         may write (skill), a tool call of an assistant the caller asked
         that waits for their yes, or its question (toolCall), an entry of
-        the record of a channel the caller may post in (recordEntry), and
-        a workflow's question to the caller (ask), which is answered at
-        its message, not here. Each module keeps its proposals and its
+        the record of a channel the caller may post in (recordEntry), a
+        workflow's question to the caller (ask), which is answered at its
+        message, not here, and a workflow's version whose calls wait for
+        the caller's confirmation (callConfirm), which is confirmed with
+        confirmWorkflow in a browser session, not here. Each module keeps its proposals and its
         rules; a module that is switched off lists none. A key limited to
         channels lists only the proposals there. A key with proposals:read
         lists every kind; one with a module's read scope instead (such
@@ -4502,7 +4504,9 @@ paths:
         (`callHash`); `always` needs a browser session. An entry of a
         channel's record counts, with the caller's edits; an action item
         needs an owner who reads the channel and a due date within a year.
-        A workflow's question (ask) is 409: it is answered at its message.
+        A workflow's question (ask) is 409: it is answered at its message;
+        so are a workflow's calls (callConfirm): they are confirmed with
+        confirmWorkflow in a browser session.
         A key with proposals:write decides every kind as proposed; one
         with a module's write scope instead (schedule:write,
         skill:write, assistant:write, memory:write) decides that
@@ -4544,8 +4548,9 @@ paths:
         a tool call refused or a question declined (the answer goes on
         without it), an entry of a channel's record removed. A workflow
         that waits on the entry goes on with the rejection. A workflow's
-        question (ask) is 409: it is answered at its message. A key with
-        proposals:write rejects every kind; one with a module's write
+        question (ask) is 409: it is answered at its message; so are a
+        workflow's calls (callConfirm), confirmed with confirmWorkflow in a
+        browser session. A key with proposals:write rejects every kind; one with a module's write
         scope instead rejects that module's kinds, 403 otherwise.
       tags: [proposals]
       x-guests: true
@@ -5587,14 +5592,17 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask]
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
         assistant's tool call, or its question (tool ask_person), that waits
         for the person who asked (AssistantConfirmation); recordEntry, an
         entry of a channel's record (ChannelEntry); ask, a workflow's
-        question to named people, answered at its message.
+        question to named people, answered at its message; callConfirm, a
+        workflow's version whose calls wait for the person who confirms
+        them (WorkflowCallConfirmation), with confirmWorkflow in a browser
+        session.
     Proposal:
       type: object
       additionalProperties: false
@@ -5641,7 +5649,8 @@ components:
           type: boolean
           description: >-
             Whether acceptProposal and rejectProposal decide it; false for a
-            workflow's question, which is answered at its message.
+            workflow's question, which is answered at its message, and a
+            workflow's calls, confirmed with confirmWorkflow.
         details:
           type: object
           additionalProperties: true
@@ -5649,8 +5658,8 @@ components:
             The kind's own description, as its module's operations have it:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
-            AssistantConfirmation, recordEntry a ChannelEntry; ask holds
-            none.
+            AssistantConfirmation, recordEntry a ChannelEntry, callConfirm a
+            WorkflowCallConfirmation; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false

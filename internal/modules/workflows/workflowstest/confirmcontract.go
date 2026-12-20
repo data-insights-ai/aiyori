@@ -97,3 +97,79 @@ func unconfirmed(t *testing.T, s workflows.Store, w workflows.Workflow, owner, a
 		t.Errorf("a message no step posted: %v", err)
 	}
 }
+
+// waitsToConfirm: a move keeps the version its calls wait for once per
+// person, listed while a run of it is open; the confirmation takes it,
+// as do erasing the person and deleting the workflow.
+func waitsToConfirm(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := uuid.NewV7()
+	wait := func(from workflows.Run, at time.Time) workflows.Run {
+		t.Helper()
+		next := from
+		next.State, next.WaitUntil, next.UpdatedAt = workflows.RunWaiting, r.Deadline, at
+		ev := workflows.RunEventOf(next)
+		ev.Unconfirmed = workflows.UnconfirmedOf(w, person, w.Version, at)
+		if err := s.MoveRun(t.Context(), next, from, nil, ev); err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+	wait(wait(r, runAt.Add(time.Second)), runAt.Add(2*time.Second))
+	list, err := s.UnconfirmedOf(t.Context(), person, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(list) != 1 || list[0].WorkflowID != w.ID || list[0].Version != w.Version || list[0].ChannelID != w.ChannelID ||
+		!list[0].CreatedAt.Equal(runAt.Add(time.Second)) {
+		t.Fatalf("waits %+v, %v", list, err)
+	}
+	if got, err := s.UnconfirmedOne(t.Context(), person, list[0].ID); err != nil || got.ID != list[0].ID {
+		t.Errorf("one %+v, %v", got, err)
+	}
+	if others, err := s.UnconfirmedOf(t.Context(), uuid.NewV7(), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(others) != 0 {
+		t.Errorf("another's %+v, %v", others, err)
+	}
+	if other, err := s.UnconfirmedOf(t.Context(), person, uuid.NewV7(), time.Time{}, uuid.UUID{}, 10); err != nil || len(other) != 0 {
+		t.Errorf("in another channel %+v, %v", other, err)
+	}
+	confirmedThenErased(t, s, w, r, person, list[0].ID, wait)
+}
+
+// confirmedThenErased: the confirmation takes the wait, so do erasing the
+// person and the end of the run.
+func confirmedThenErased(
+	t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.Run, person, id uuid.UUID,
+	wait func(workflows.Run, time.Time) workflows.Run,
+) {
+	if err := s.Confirm(t.Context(), w.ID, w.Version, person, runAt.Add(3*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("after the confirmation: %v", err)
+	}
+	woken, err := s.Run(t.Context(), r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := wait(woken, runAt.Add(time.Minute))
+	if _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("after the erasure: %v", err)
+	}
+	again := wait(waiting, runAt.Add(2*time.Minute))
+	if _, err := s.UnconfirmedOne(t.Context(), person, id); err != nil {
+		t.Errorf("waiting again: %v", err)
+	}
+	ended := again
+	ended.State, ended.EndedAt, ended.UpdatedAt = workflows.RunFailed, runAt.Add(3*time.Minute), runAt.Add(3*time.Minute)
+	if err := s.MoveRun(t.Context(), ended, again, nil, workflows.RunEventOf(ended)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("with its run ended: %v", err)
+	}
+}

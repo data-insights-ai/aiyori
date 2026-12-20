@@ -29,4 +29,4 @@ export function reset() {
   resetEndpointsMock();
 }
 
-export { addAsk } from './asks';
+export { addAsk, addCallConfirm } from './asks';

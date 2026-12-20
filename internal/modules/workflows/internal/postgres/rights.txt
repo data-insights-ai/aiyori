@@ -19,5 +19,6 @@ table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
 table workflows.runs: INSERT, SELECT
 table workflows.schedules: INSERT, SELECT
+table workflows.unconfirmed: DELETE, INSERT, SELECT
 table workflows.versions: INSERT, SELECT
 table workflows.workflows: DELETE, INSERT, SELECT

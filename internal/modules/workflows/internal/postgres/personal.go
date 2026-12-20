@@ -60,8 +60,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 	var paused []workflows.Workflow
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		// The questions that wait for them go: nobody is asked any more.
-		if err := q.EraseAsked(ctx, userID); err != nil {
+		if err := eraseWaiting(ctx, q, userID); err != nil {
 			return err
 		}
 		ids, err := q.WorkflowsOfPerson(ctx, userID)
@@ -97,4 +96,13 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
 	})
 	return paused, err
+}
+
+// eraseWaiting takes the questions and the calls that wait for userID:
+// nobody is asked any more.
+func eraseWaiting(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
+	if err := q.EraseAsked(ctx, userID); err != nil {
+		return err
+	}
+	return q.EraseUnconfirmed(ctx, userID)
 }

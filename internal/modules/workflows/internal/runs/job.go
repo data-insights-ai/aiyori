@@ -22,9 +22,10 @@ type job struct {
 	dataLimit int
 	records   []workflows.StepRun
 	acted     []audit.Entry
-	// notices go out with the move (a call that waits to be confirmed
-	// asks its confirmer).
-	notices []notify.Request
+	// notices and unconfirmed go out with the move (a call that waits to
+	// be confirmed asks its confirmer).
+	notices     []notify.Request
+	unconfirmed []workflows.Unconfirmed
 	// claims are the steps this job acted at, with their effect ids.
 	claims    []workflows.StepRun
 	moved     bool
@@ -48,6 +49,7 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		j.acted = append(j.acted, *out.acted)
 	}
 	j.notices = append(j.notices, out.notices...)
+	j.unconfirmed = append(j.unconfirmed, out.unconfirmed...)
 	if out.failed == "" && workflows.DataSize(withValues(j.next.Data, out.values)) > j.dataLimit {
 		record.State, record.Error, record.EndedAt = workflows.StepFailed, workflows.ErrorDataLimit, now
 		j.records = append(j.records, record)

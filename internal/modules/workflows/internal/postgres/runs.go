@@ -131,6 +131,9 @@ func (s *Store) writeRunEvent(ctx context.Context, ev workflows.RunEvent) error 
 	for _, e := range ev.Acted {
 		s.audit.Record(ctx, e)
 	}
+	if err := s.keepUnconfirmed(ctx, s.q(ctx), ev.Unconfirmed); err != nil {
+		return err
+	}
 	return s.notify(ctx, ev.Notices)
 }
 

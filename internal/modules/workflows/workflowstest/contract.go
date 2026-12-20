@@ -38,6 +38,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a channel's limits only from the version stored", func(t *testing.T) { channelLimits(t, open(t), at) })
 	t.Run("the enabled workflows of a command", func(t *testing.T) { commanded(t, open(t), newWorkflow) })
 	t.Run("a version's confirmations, and the step of a posted message", func(t *testing.T) { confirmed(t, open(t), newWorkflow) })
+	t.Run("a version waits for its confirmer while a run of it is open", func(t *testing.T) { waitsToConfirm(t, open(t)) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.

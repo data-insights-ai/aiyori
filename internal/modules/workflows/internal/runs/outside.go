@@ -60,7 +60,10 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{waitUntil: a.r.Deadline, notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version)}, nil
+		return outcome{
+			waitUntil: a.r.Deadline, notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
+			unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
+		}, nil
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {

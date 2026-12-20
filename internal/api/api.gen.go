@@ -4174,6 +4174,7 @@ func (e ProfileAvatarSource) Valid() bool {
 // Defines values for ProposalKind.
 const (
 	ProposalKindAsk         ProposalKind = "ask"
+	ProposalKindCallConfirm ProposalKind = "callConfirm"
 	ProposalKindMessage     ProposalKind = "message"
 	ProposalKindRecordEntry ProposalKind = "recordEntry"
 	ProposalKindSkill       ProposalKind = "skill"
@@ -4184,6 +4185,8 @@ const (
 func (e ProposalKind) Valid() bool {
 	switch e {
 	case ProposalKindAsk:
+		return true
+	case ProposalKindCallConfirm:
 		return true
 	case ProposalKindMessage:
 		return true
@@ -12561,10 +12564,10 @@ type Proposal struct {
 	// CreatedAt Since when it waits.
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Decidable Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message.
+	// Decidable Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow.
 	Decidable bool `json:"decidable"`
 
-	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry; ask holds none.
+	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AssistantConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none.
 	Details map[string]interface{} `json:"details"`
 
 	// ExpiresAt When it stops waiting undecided, where it does.
@@ -12588,7 +12591,7 @@ type ProposalAcceptance struct {
 	Edits *map[string]interface{} `json:"edits,omitempty"`
 }
 
-// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AssistantConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
 type ProposalKind string
 
 // ProposalList defines model for ProposalList.
@@ -14237,6 +14240,16 @@ type WorkflowBearerToken struct {
 
 	// Url A URL a call step or an action URL of the workflow names.
 	Url string `json:"url"`
+}
+
+// WorkflowCallConfirmation A workflow's version whose calls wait for the caller to confirm them (listProposals, kind callConfirm): in a browser session, with confirmWorkflow, never through acceptProposal.
+type WorkflowCallConfirmation struct {
+	Name string `json:"name"`
+
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
+	Scope      WorkflowScope      `json:"scope"`
+	Version    int                `json:"version"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
 // WorkflowCallUrl defines model for WorkflowCallUrl.

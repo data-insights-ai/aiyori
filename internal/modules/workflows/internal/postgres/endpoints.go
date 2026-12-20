@@ -11,8 +11,6 @@ import (
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/bds421/rho-kit/core/v2/safecast"
-
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 )
@@ -22,12 +20,11 @@ import (
 func (s *Store) Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		v := safecast.IntToInt32(min(version, 1<<30))
-		err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: workflowID, Version: v, ConfirmedBy: by, ConfirmedAt: at})
+		err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: workflowID, Version: version32(version), ConfirmedBy: by, ConfirmedAt: at})
 		if err != nil {
 			return err
 		}
-		woken, err := q.WakeVersion(ctx, gen.WakeVersionParams{Now: at, WorkflowID: workflowID, Version: v})
+		woken, err := q.WakeVersion(ctx, gen.WakeVersionParams{Now: at, WorkflowID: workflowID, Version: version32(version)})
 		if err != nil {
 			return err
 		}
@@ -37,13 +34,13 @@ func (s *Store) Confirm(ctx context.Context, workflowID uuid.UUID, version int, 
 				return err
 			}
 		}
-		return nil
+		return s.dropUnconfirmed(ctx, q, workflowID, version)
 	})
 }
 
 // ConfirmedBy implements workflows.Store.
 func (s *Store) ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error) {
-	return s.q(ctx).ConfirmedBy(ctx, gen.ConfirmedByParams{WorkflowID: workflowID, Version: safecast.IntToInt32(min(version, 1<<30))})
+	return s.q(ctx).ConfirmedBy(ctx, gen.ConfirmedByParams{WorkflowID: workflowID, Version: version32(version)})
 }
 
 // PostOf implements workflows.Store.
@@ -66,13 +63,13 @@ func setEnabler(ctx context.Context, q *gen.Queries, w workflows.Workflow, by uu
 		return nil
 	}
 	return q.SetEnabler(ctx, gen.SetEnablerParams{
-		WorkflowID: w.ID, Version: safecast.IntToInt32(min(w.Version, 1<<30)), EnabledBy: by, EnabledAt: at,
+		WorkflowID: w.ID, Version: version32(w.Version), EnabledBy: by, EnabledAt: at,
 	})
 }
 
 // EnablerOf implements workflows.Store.
 func (s *Store) EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error) {
-	by, err := s.q(ctx).EnablerOf(ctx, gen.EnablerOfParams{WorkflowID: workflowID, Version: safecast.IntToInt32(min(version, 1<<30))})
+	by, err := s.q(ctx).EnablerOf(ctx, gen.EnablerOfParams{WorkflowID: workflowID, Version: version32(version)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.UUID{}, workflows.ErrNotFound
 	}

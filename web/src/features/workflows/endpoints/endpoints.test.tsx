@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Outlet } from '@tanstack/react-router';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
+import { WaitingForYou } from '../../notify';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { addCallConfirm } from '../mocks';
 import { unconfirmWorkflowMock } from '../mocks/endpoints';
 import { seedWorkflows } from '../mocks/seed';
 import { resetWorkflowsMock } from '../mocks/workflowState';
@@ -66,4 +70,34 @@ test('the owner confirms the calls of a version an API key saved', async () => {
   await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
   expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
   expect(panel.queryByRole('button', { name: 'Confirm calls' })).not.toBeInTheDocument();
+});
+
+test('calls that wait for the owner are in Waiting for you, which leads to the workflow to confirm them', async () => {
+  const tickets = seedTickets();
+  unconfirmWorkflowMock(tickets.id);
+  renderChat(`/channels/${general}`, [...chatPages, channelDetailsPage], () => (
+    <>
+      <WaitingForYou />
+      <Outlet />
+    </>
+  ));
+  act(() => {
+    addCallConfirm({
+      accountId: mockAccounts()[1]?.id ?? '',
+      workflowId: tickets.id,
+      name: 'Tickets',
+      version: 1,
+      channelId: general,
+    });
+  });
+  const item = await screen.findByRole('region', {
+    name: 'Tickets waits for you to confirm its calls',
+  });
+  // Confirmed only in the browser, at the workflow: the item leads there.
+  expect(within(item).queryByRole('button')).not.toBeInTheDocument();
+  await userEvent.click(within(item).getByRole('link', { name: 'Open the workflow to confirm' }));
+  const dialog = await screen.findByRole('dialog', { name: /Tickets/ });
+  const panel = within(await within(dialog).findByRole('region', { name: 'Webhook and calls' }));
+  await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
+  expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
 });

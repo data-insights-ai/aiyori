@@ -361,9 +361,10 @@ paths:
       description: >-
         A call step and an action URL send data out of Aiyori: a version
         written or enabled with an API key waits at its first call until
-        its owner (for a workspace workflow an admin) confirms it here,
-        in a browser session, so a leaked key cannot give itself a
-        standing pass (ADR 0037, "Autonomy"). Writing or enabling a version
+        its owner (for a workspace workflow the admin who enabled it),
+        who finds it among what waits for them (listProposals, kind
+        callConfirm), confirms it here, in a browser session, so a leaked
+        key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version
         in a browser session confirms it. Its runs that wait go on. 403 for
         anyone else. Audited as workflow.changed with part confirmed.
       tags: [workflow]
@@ -1151,6 +1152,26 @@ components:
         message:
           type: string
           description: The problem in English, with its params put in.
+    WorkflowCallConfirmation:
+      type: object
+      additionalProperties: false
+      required: [workflowId, scope, name, version]
+      description: >-
+        A workflow's version whose calls wait for the caller to confirm
+        them (listProposals, kind callConfirm): in a browser session, with
+        confirmWorkflow, never through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/WorkflowScope"
+        name:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+
     WorkflowEndpoints:
       type: object
       additionalProperties: false

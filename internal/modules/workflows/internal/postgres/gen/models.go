@@ -128,6 +128,16 @@ type WorkflowsSchedule struct {
 	DueAt      time.Time
 }
 
+type WorkflowsUnconfirmed struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	PersonID   uuid.UUID
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
+}
+
 type WorkflowsVersion struct {
 	WorkflowID uuid.UUID
 	Version    int32

@@ -229,6 +229,7 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 			s.Audit.Record(context.Background(), e)
 		}
 	}
+	s.keepUnconfirmed(ev.Unconfirmed)
 	s.runEvents = append(s.runEvents, ev)
 	if next.State.Ended() && holdsPlace(was.State) {
 		s.startQueued(next.WorkflowID, next.ChannelID, next.UpdatedAt)

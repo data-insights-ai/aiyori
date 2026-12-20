@@ -33,6 +33,9 @@ const (
 	// KindAsk is a workflow's question to named people, answered at its
 	// message (workflows module).
 	KindAsk Kind = "ask"
+	// KindCallConfirm is a workflow's version whose calls wait for the
+	// person who confirms them in a browser session (workflows module).
+	KindCallConfirm Kind = "callConfirm"
 )
 
 // Proposal is one thing that waits for the caller's decision.
@@ -48,9 +51,12 @@ type Proposal struct {
 	CreatedAt                          time.Time
 	// ExpiresAt is when it stops waiting undecided; zero for never.
 	ExpiresAt time.Time
-	// Decidable is false for one answered where it was asked (a
-	// workflow's question), which Accept and Reject refuse.
-	Decidable bool
+	// Decidable is false for one decided where it waits (a workflow's
+	// question, a workflow's calls), which Accept and Reject refuse with
+	// DecidedWhere: "at its message", "with confirmWorkflow in a browser
+	// session".
+	Decidable    bool
+	DecidedWhere string
 	// Details is the kind's own description in the API's form, as the
 	// keeping module's adapter writes it.
 	Details any

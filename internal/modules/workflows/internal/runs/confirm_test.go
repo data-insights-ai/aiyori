@@ -5,7 +5,9 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -122,5 +124,75 @@ func TestAnotherAdminWhoEnablesAWorkspaceWorkflowConfirmsIt(t *testing.T) {
 	confirmed, err := w.defs.Confirmed(context.Background(), wf, wf.Version)
 	if err != nil || !confirmed {
 		t.Errorf("the enabling admin's session confirmed it: %v, %v", confirmed, err)
+	}
+}
+
+// A version that waits to be confirmed waits for its owner in Waiting
+// for you, once, told live, for nobody else; confirming it, in a session,
+// takes it from there and tells them again.
+func TestAnUnconfirmedVersionWaitsForItsOwnerUntilConfirmed(t *testing.T) {
+	w := newWorld(t)
+	wf, err := w.defs.Create(key(w.owner), workflows.Request{
+		Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Tickets", Definition: []byte(ticketFlow),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.received(wf, `{"ticket":"1"}`)
+	w.received(wf, `{"ticket":"2"}`)
+	waits, err := w.defs.Unconfirming(w.as(w.owner), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(waits) != 1 || waits[0].WorkflowID != wf.ID || waits[0].Version != wf.Version || waits[0].Name != "Tickets" ||
+		waits[0].ChannelID != w.channel || !slices.Equal(w.store.Told, []uuid.UUID{w.owner}) {
+		t.Fatalf("what waits for the owner: %+v, %v, told %v", waits, err, w.store.Told)
+	}
+	one, err := w.defs.UnconfirmedOne(w.as(w.owner), waits[0].ID)
+	if err != nil || one.ID != waits[0].ID {
+		t.Errorf("one: %+v, %v", one, err)
+	}
+	if others, err := w.defs.Unconfirming(w.as(w.member), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(others) != 0 {
+		t.Errorf("what waits for a member: %+v, %v", others, err)
+	}
+	if _, err := w.defs.UnconfirmedOne(w.as(w.member), waits[0].ID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a member reads the owner's: %v", err)
+	}
+	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID); err != nil {
+		t.Fatal(err)
+	}
+	waits, err = w.defs.Unconfirming(w.as(w.owner), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(waits) != 0 || len(w.store.Told) != 2 {
+		t.Errorf("after the confirmation: %+v, %v, told %v", waits, err, w.store.Told)
+	}
+}
+
+// A workspace workflow's version waits only for the admin who enabled it,
+// and only while they are an admin.
+func TestAnUnconfirmedWorkspaceVersionWaitsForItsEnablingAdmin(t *testing.T) {
+	w := newWorld(t)
+	other := uuid.NewV7()
+	w.accounts.admins = map[uuid.UUID]bool{w.admin: true, other: true}
+	wf := w.workspace(ticketFlow)
+	// A second version, stored as an admin's key stores it: with its
+	// enabler, unconfirmed.
+	next := wf
+	next.Version, next.UpdatedAt = 2, w.now
+	if err := w.store.Update(t.Context(), next, wf, true, w.admin, workflows.Event{WorkflowID: wf.ID, Enables: true}); err != nil {
+		t.Fatal(err)
+	}
+	wf = next
+	w.received(wf, `{"ticket":"1"}`)
+	session := func(id uuid.UUID) context.Context {
+		return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: identity.RoleAdmin})
+	}
+	waits, err := w.defs.Unconfirming(session(w.admin), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(waits) != 1 || waits[0].ChannelID != (uuid.UUID{}) {
+		t.Fatalf("what waits for the enabling admin: %+v, %v", waits, err)
+	}
+	if others, err := w.defs.Unconfirming(session(other), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(others) != 0 {
+		t.Errorf("what waits for another admin: %+v, %v", others, err)
+	}
+	delete(w.accounts.admins, w.admin)
+	waits, err = w.defs.Unconfirming(session(w.admin), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(waits) != 0 {
+		t.Errorf("what waits for a former admin: %+v, %v", waits, err)
 	}
 }
