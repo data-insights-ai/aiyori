@@ -91,6 +91,13 @@ func (s *Store) ResumeIn(_ context.Context, workflowID, channelID uuid.UUID, at 
 	return true, nil
 }
 
+// ResumedIn implements workflows.Store.
+func (s *Store) ResumedIn(_ context.Context, workflowID, channelID uuid.UUID) (time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.resumedAt[[2]uuid.UUID{workflowID, channelID}], nil
+}
+
 // PausedIn implements workflows.Store.
 func (s *Store) PausedIn(_ context.Context, workflowID, channelID uuid.UUID) (bool, error) {
 	s.mu.Lock()

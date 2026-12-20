@@ -12,23 +12,38 @@ conversations and end-to-end encrypted channels have no workflows.
 
 ## Create a workflow
 
+A workflow is built on a page of its own, the **workflow builder**. It
+opens from **New workflow** or a workflow's **Edit** in the channel's
+**Workflows**, and from the admins' overview of workflows.
+
 1. In the channel's **Workflows**, choose **New workflow**.
 2. Give it a **Name**. It is unique in the channel.
-3. Under **When**, choose what **Starts** it and fill in its fields.
-4. Under **Then**, choose the **Kind of the next step** and **Add
-   step**. Fill in each step. **Move up**, **Move down** and **Remove
-   step** change the order.
-5. Choose **Create workflow**.
+3. The list shows **When** (the trigger) and **Then** (the steps). Choose
+   a row to open its form in the panel beside the list (on a phone, over
+   it). Under **When**, choose what **Starts** it and fill in its fields.
+4. Choose **Add step** where the step goes: before a step, or at the end
+   of a list. Pick the **Kind of the next step**, then fill in its form.
+   **Move up**, **Move down**, **Move to branch** and **Remove step**
+   change the order; a row marked **Has problems** has a field to fix.
+   On a wider screen the workflow is also drawn as a graph beside the
+   list: choose a step there to open its form, drag a kind from **Add a
+   step** onto a place, or drag a step to move it. The arrow keys go
+   from step to step, and a step's menu moves it without dragging.
+5. Choose **Save version**.
+
+Your changes are a draft until you save a version: the workflow runs on
+its saved version, and a run finishes on the version it started with.
+The draft stays while you leave the page and come back.
 
 Aiyori checks the workflow as you save. Each problem is marked on its
 field, for example a channel you cannot read or more steps than the
 channel allows. If your admins let only admins create workflows, the
-editor says so when you save.
+builder says so when you save.
 
 A workflow acts for the person who saved its steps or turned it on last:
 **Acts for** names them. It does only what that person may do, in the
 places they reach. If someone else saves changed steps, it acts for them
-from then on, and the editor warns them before they save. Renaming it,
+from then on, and the builder warns them before they save. Renaming it,
 turning it off and changing its autonomy keep whom it acts for.
 
 What a workflow posts comes from its own account, named
@@ -38,12 +53,13 @@ deleted.
 
 ## Triggers
 
-| Trigger | In the editor | Starts a run |
+| Trigger | In the builder | Starts a run |
 |---|---|---|
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
 | `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
+| `recordChanged` | **When the record changes** | when an entry of the **Channel**'s record (a decision, an open question, an action item) is **Written** (proposed or written in effect), **Changed** (its text, owner or due date, or reopened), **Confirmed** by a person, or **Done or answered**; or, with **Overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -51,6 +67,21 @@ time. A time that passed while the workflow was off fires nothing.
 
 Messages of a workflow, an assistant or an integration start no
 `message` trigger, and only people start a `member` trigger.
+
+A `recordChanged` trigger starts one run per entry and change: once
+when it is written, confirmed or overdue (per due date), once each time
+it is done or changed. An entry that was already overdue when the
+workflow was turned on starts nothing. It reads the entry as the
+workflow's owner (a workspace workflow as its own account), so it hears
+only channels they read. The run keeps the entry's id, not its text: a
+step that names `{{trigger.text}}` reads the text when it acts, so an
+edited entry shows its new text and a removed one none. An **Ask an
+agent** step gets the entry's id, not its text, and reads the channel's
+record itself. An entry a workflow wrote, or an assistant answering for
+one, starts the next workflow one level deeper, and past the policy's
+depth nothing starts. To remind people of overdue action items, as an
+event rule of kind `actionItem` did, use **Overdue** with a **Remind
+someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 
 ## Steps
 
@@ -64,6 +95,7 @@ Messages of a workflow, an assistant or an integration start no
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
 
 **Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
 channel unless you choose **Another channel** you may post in. The
@@ -77,7 +109,9 @@ or earlier steps reach it as material, not as instructions.
 Where only admins create polls, only an admin can add a **Start a poll** step.
 Polls themselves: [Start a poll](write.md#start-a-poll).
 
-Steps nest up to four levels deep. Every step has **If it fails**:
+A step in a branch reads the values of the steps before the parallel
+step and of its own branch, not those of another branch. Steps nest up
+to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
 
@@ -161,7 +195,9 @@ steps cost the channel), and only they act on runs: **Cancel run** ends a
 run that has not ended, **Retry** goes on with a failed run from the step
 that failed. A step that already posted does not post again.
 
-A run that is still open after 30 days fails.
+A run that is still open after 30 days fails. When a run ends while a
+step waits, by a cancel, a failure or its time, the step's buttons and
+poll close and an agent's answer stops.
 
 ## Pauses
 

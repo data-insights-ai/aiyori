@@ -5,13 +5,25 @@ import { userEvent } from '@testing-library/user-event';
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
 import { mockLabelOn } from '../../chat/mocks/labels';
 import { addCommand } from '../../integrations/mocks/integrationState';
+import { NewWorkflowPage, WorkflowBuilderPage } from '../builder';
+import { builderSearch, newWorkflowSearch } from '../builderLink';
 import { mockWorkspaceWorkflow, setWorkflowsManageable, state } from '../mocks/workflowState';
 
 // #general's Workflows tab on the mocks, signed in as Ada: a standup on a
 // schedule, a welcome the engine paused after failed runs, and a command.
 
+/** The builder's pages, which the tab's New workflow and Edit open. */
+const builderPages = [
+  { path: '/workflows/new', component: NewWorkflowPage, validateSearch: newWorkflowSearch },
+  { path: '/workflows/$workflowId', component: WorkflowBuilderPage, validateSearch: builderSearch },
+];
+
 async function openTab() {
-  renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
+  renderChat(`/channels/${general}/details/workflows`, [
+    ...chatPages,
+    channelDetailsPage,
+    ...builderPages,
+  ]);
   return screen.findByRole('region', { name: 'Workflows' });
 }
 
@@ -41,7 +53,7 @@ test('the keyboard opens a workflow, and Escape returns to its row', async () =>
   expect(within(tab).getByRole('button', { name: /Daily standup/ })).toHaveFocus();
 });
 
-test('the editor and the start of a run go back to the button that opened them, and the record to its row', async () => {
+test('the start of a run goes back to the button that opened it, and the record to its row', async () => {
   const tab = await openTab();
   (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
   await userEvent.keyboard('{Enter}');
@@ -53,13 +65,6 @@ test('the editor and the start of a run go back to the button that opened them, 
   await userEvent.keyboard('{Escape}');
   await waitFor(async () => {
     expect(await button('Start')).toHaveFocus();
-  });
-  (await button('Edit')).focus();
-  await userEvent.keyboard('{Enter}');
-  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(async () => {
-    expect(await button('Edit')).toHaveFocus();
   });
   await userEvent.keyboard('{Escape}');
   await waitFor(() => {
@@ -86,18 +91,7 @@ test("the browser's Back closes a workflow, which then opens again as any record
   const tab = await screen.findByRole('region', { name: 'Workflows' });
   (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
   await userEvent.keyboard('{Enter}');
-  const record = await screen.findByRole('dialog', { name: /Ask for help/ });
-  within(record).getByRole('button', { name: 'Edit' }).focus();
-  await userEvent.keyboard('{Enter}');
-  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(async () => {
-    expect(
-      within(await screen.findByRole('dialog', { name: /Ask for help/ })).getByRole('button', {
-        name: 'Edit',
-      }),
-    ).toHaveFocus();
-  });
+  await screen.findByRole('dialog', { name: /Ask for help/ });
   act(() => {
     router.history.back();
   });
@@ -171,24 +165,42 @@ test('a manager starts a command workflow with its input, and its run opens', as
   ).toBeInTheDocument();
 });
 
-test('a manager creates a workflow in the editor, and the list shows it', async () => {
+test('a manager creates a workflow in the builder, and the list shows it', async () => {
   const tab = await openTab();
   await userEvent.click(within(tab).getByRole('button', { name: 'New workflow' }));
-  const editor = await screen.findByRole('dialog', { name: /New workflow/ });
-  await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Greet');
+  await screen.findByRole('heading', { name: 'New workflow', level: 1 });
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Greet');
   await userEvent.selectOptions(
-    await within(editor).findByRole('combobox', { name: 'Starts' }),
+    await screen.findByRole('combobox', { name: 'Starts' }),
     'When someone joins',
   );
+  await userEvent.click(screen.getByRole('button', { name: 'Add step at the end' }));
+  const add = await screen.findByRole('dialog', { name: 'Add step' });
   await userEvent.selectOptions(
-    within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
+    within(add).getByRole('combobox', { name: 'Kind of the next step' }),
     'Post a message',
   );
-  await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
-  await userEvent.type(within(editor).getByRole('textbox', { name: 'Text' }), 'Welcome!');
-  await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
-  expect(await within(tab).findByRole('button', { name: /Greet/ })).toBeInTheDocument();
-  expect(editor).not.toBeInTheDocument();
+  await userEvent.click(within(add).getByRole('button', { name: 'Add step' }));
+  const form = await screen.findByRole('region', { name: 'Step 1: Post a message' });
+  await userEvent.type(within(form).getByRole('textbox', { name: 'Text' }), 'Welcome!');
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  // Saved, the address is the workflow's own builder; its way back the tab.
+  await screen.findByRole('heading', { name: 'Greet', level: 1 });
+  await userEvent.click(screen.getByRole('link', { name: 'Workflows' }));
+  expect(
+    await within(await screen.findByRole('region', { name: 'Workflows' })).findByRole('button', {
+      name: /Greet/,
+    }),
+  ).toBeInTheDocument();
+});
+
+test('Edit opens the builder of the workflow, a page of its own', async () => {
+  const dialog = await openWorkflow(/Daily standup/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Daily standup', level: 1 }),
+  ).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'When' })).toBeInTheDocument();
 });
 
 test('a channel lists the workspace workflows its labels bring, each with its label, and their runs there alone', async () => {

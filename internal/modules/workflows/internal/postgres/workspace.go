@@ -98,6 +98,15 @@ func (s *Store) PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (
 	return s.q(ctx).PausedIn(ctx, gen.PausedInParams{WorkflowID: workflowID, ChannelID: channelID})
 }
 
+// ResumedIn implements workflows.Store.
+func (s *Store) ResumedIn(ctx context.Context, workflowID, channelID uuid.UUID) (time.Time, error) {
+	at, err := s.q(ctx).ResumedIn(ctx, gen.ResumedInParams{WorkflowID: workflowID, ChannelID: channelID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil // never resumed there
+	}
+	return at, err
+}
+
 // ResumeIn implements workflows.Store.
 func (s *Store) ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, at time.Time, ev workflows.Event) (bool, error) {
 	resumed := false

@@ -39,6 +39,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.wait(a), nil
 	case "condition":
 		return s.condition(a)
+	case "parallel":
+		return s.parallel(ctx, a)
 	case "post":
 		return s.post(ctx, a)
 	case "ask":
@@ -327,6 +329,10 @@ func (s *Service) resolver(a act) engine.Resolve {
 		prefix, ok := strings.CutSuffix(ref, ".text")
 		if !ok {
 			return "", false, nil
+		}
+		// An entry's text is its own, not its message's.
+		if text, named, err := s.entryText(a, prefix); named {
+			return text, text != "", err
 		}
 		id, err := uuid.Parse(a.r.Data[prefix+".message"])
 		if err != nil {

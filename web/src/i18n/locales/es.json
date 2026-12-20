@@ -5107,13 +5107,15 @@
       "schedule": "Según un horario",
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Con /{{command}}"
+      "command": "Con /{{command}}",
+      "recordChanged": "Cuando cambia el registro"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
-      "command": "Comando"
+      "command": "Comando",
+      "recordChanged": "Registro"
     },
     "kind": {
       "agent": "Preguntar a un agente",
@@ -5123,7 +5125,8 @@
       "wait": "Esperar",
       "condition": "Si … si no",
       "record": "Añadir al registro",
-      "remind": "Recordar a alguien"
+      "remind": "Recordar a alguien",
+      "parallel": "Ejecutar ramas en paralelo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5212,14 +5215,10 @@
     },
     "editor": {
       "newTitle": "Nuevo flujo de trabajo",
-      "newWorkspaceTitle": "Nuevo flujo de trabajo del espacio de trabajo",
-      "editTitle": "Editar {{name}}",
       "name": "Nombre",
       "when": "Cuando",
       "then": "Entonces",
       "trigger": "Empieza",
-      "create": "Crear flujo de trabajo",
-      "save": "Guardar",
       "stepTitle": "Paso {{n}}: {{kind}}",
       "branch": "Rama {{n}} de {{count}}: {{name}}",
       "moveUp": "Subir",
@@ -5340,7 +5339,12 @@
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
-      "agent": "Elija un agente habilitado que se ejecute en Aiyori."
+      "branch": "Una rama contiene una lista de pasos.",
+      "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
+      "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal.",
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas."
     },
     "field": {
       "id": "Id del paso",
@@ -5381,7 +5385,13 @@
       "wait": "Esperar una decisión",
       "personId": "Persona",
       "inMinutes": "En … minutos",
-      "agentId": "Agente"
+      "branches": "Ramas",
+      "join": "Continuar",
+      "n": "Ramas que esperar",
+      "agentId": "Agente",
+      "agentId": "Agente",
+      "change": "Cuando una entrada",
+      "overdueMinutes": "Vencida tras … minutos"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5399,7 +5409,9 @@
       "deadlineMinutes": "Vacío: 7 días.",
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
-      "votes": "Vacío: modificable hasta que se cierre la encuesta."
+      "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
+      "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona."
     },
     "choice": {
       "thread": {
@@ -5443,6 +5455,18 @@
         "fri": "Viernes",
         "sat": "Sábado",
         "sun": "Domingo"
+      },
+      "join": {
+        "all": "Cuando terminen todas las ramas",
+        "any": "Cuando termine una rama",
+        "n": "Cuando terminen tantas"
+      },
+      "change": {
+        "written": "se escribe",
+        "changed": "se modifica",
+        "confirmed": "se confirma",
+        "done": "se completa o se responde",
+        "overdue": "está vencida"
       }
     },
     "value": {
@@ -5464,7 +5488,12 @@
       "voters": "número de votantes",
       "winner": "opción ganadora",
       "tie": "empate",
-      "deleted": "eliminada"
+      "deleted": "eliminada",
+      "ended": "ramas que terminaron",
+      "endedCount": "número de ramas que terminaron",
+      "owner": "de quién es la entrada",
+      "entryKind": "tipo de entrada",
+      "due": "fecha límite"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5499,6 +5528,30 @@
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
     },
+    "builder": {
+      "title": "Flujo de trabajo",
+      "saveVersion": "Guardar versión",
+      "saved": "Versión {{version}} guardada.",
+      "draft": "Sus cambios son un borrador hasta que guarde una versión.",
+      "addAtEnd": "Añadir paso al final",
+      "addBefore": "Añadir paso antes del paso {{n}}",
+      "addTitle": "Añadir paso",
+      "addBranch": "Añadir rama",
+      "readOnly": "Puede leer este flujo de trabajo; solo quienes lo gestionan pueden guardar una versión.",
+      "branchAdded": "Rama {{n}} añadida",
+      "branchRemoved": "Rama {{n}} quitada con sus pasos",
+      "graph": "Gráfico del flujo de trabajo",
+      "removeBranch": "Quitar la rama {{n}}",
+      "branchOf": "Rama {{n}} de {{count}}",
+      "hasProblems": "Tiene problemas",
+      "moveToBranch": "Mover a una rama",
+      "moveTitle": "Mover {{kind}} a una rama",
+      "branch": "Rama",
+      "move": "Mover",
+      "movedTo": "Movido al final de {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Qué lo inicia"
+    },
     "kindLine": {
       "agent": "Un agente responde en un canal, con una instrucción de este paso.",
       "post": "Publica un texto en un canal, un hilo o solo para quien lo inició.",
@@ -5507,19 +5560,22 @@
       "wait": "Espera unos minutos o hasta una hora del día.",
       "condition": "Ejecuta unos pasos si se cumplen las comparaciones y otros si no.",
       "record": "Escribe una decisión, una pregunta abierta o una tarea en el registro del canal.",
-      "remind": "Crea un recordatorio para una persona."
+      "remind": "Crea un recordatorio para una persona.",
+      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado."
     },
     "triggerKind": {
       "schedule": "Según un horario",
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Cuando se inicia con un comando"
+      "command": "Cuando se inicia con un comando",
+      "recordChanged": "Cuando cambia el registro"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
-      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
+      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
     }
   }
 }

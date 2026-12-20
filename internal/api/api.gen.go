@@ -3176,6 +3176,7 @@ func (e ExportedRunTrigger) Valid() bool {
 const (
 	ExportedWorkflowRunAsAuthor  ExportedWorkflowRunAs = "author"
 	ExportedWorkflowRunAsMember  ExportedWorkflowRunAs = "member"
+	ExportedWorkflowRunAsOwner   ExportedWorkflowRunAs = "owner"
 	ExportedWorkflowRunAsStarter ExportedWorkflowRunAs = "starter"
 )
 
@@ -3186,6 +3187,8 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 		return true
 	case ExportedWorkflowRunAsMember:
 		return true
+	case ExportedWorkflowRunAsOwner:
+		return true
 	case ExportedWorkflowRunAsStarter:
 		return true
 	default:
@@ -3195,10 +3198,11 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 
 // Defines values for ExportedWorkflowRunTrigger.
 const (
-	ExportedWorkflowRunTriggerCommand  ExportedWorkflowRunTrigger = "command"
-	ExportedWorkflowRunTriggerMember   ExportedWorkflowRunTrigger = "member"
-	ExportedWorkflowRunTriggerMessage  ExportedWorkflowRunTrigger = "message"
-	ExportedWorkflowRunTriggerSchedule ExportedWorkflowRunTrigger = "schedule"
+	ExportedWorkflowRunTriggerCommand       ExportedWorkflowRunTrigger = "command"
+	ExportedWorkflowRunTriggerMember        ExportedWorkflowRunTrigger = "member"
+	ExportedWorkflowRunTriggerMessage       ExportedWorkflowRunTrigger = "message"
+	ExportedWorkflowRunTriggerRecordChanged ExportedWorkflowRunTrigger = "recordChanged"
+	ExportedWorkflowRunTriggerSchedule      ExportedWorkflowRunTrigger = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the ExportedWorkflowRunTrigger enum.
@@ -3209,6 +3213,8 @@ func (e ExportedWorkflowRunTrigger) Valid() bool {
 	case ExportedWorkflowRunTriggerMember:
 		return true
 	case ExportedWorkflowRunTriggerMessage:
+		return true
+	case ExportedWorkflowRunTriggerRecordChanged:
 		return true
 	case ExportedWorkflowRunTriggerSchedule:
 		return true
@@ -4842,6 +4848,7 @@ const (
 	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
+	WorkflowProblemCodeBranch               WorkflowProblemCode = "branch"
 	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
 	WorkflowProblemCodeCommand              WorkflowProblemCode = "command"
 	WorkflowProblemCodeCommandBuiltin       WorkflowProblemCode = "commandBuiltin"
@@ -4854,6 +4861,7 @@ const (
 	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
 	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
 	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
+	WorkflowProblemCodeJoinN                WorkflowProblemCode = "joinN"
 	WorkflowProblemCodeLabel                WorkflowProblemCode = "label"
 	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
 	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
@@ -4867,12 +4875,14 @@ const (
 	WorkflowProblemCodeOneOf                WorkflowProblemCode = "oneOf"
 	WorkflowProblemCodeOperandWithEmpty     WorkflowProblemCode = "operandWithEmpty"
 	WorkflowProblemCodeOptionComma          WorkflowProblemCode = "optionComma"
+	WorkflowProblemCodeOverdueMinutes       WorkflowProblemCode = "overdueMinutes"
 	WorkflowProblemCodePatternInvalid       WorkflowProblemCode = "patternInvalid"
 	WorkflowProblemCodePatternLength        WorkflowProblemCode = "patternLength"
 	WorkflowProblemCodePerson               WorkflowProblemCode = "person"
 	WorkflowProblemCodePlaceEncrypted       WorkflowProblemCode = "placeEncrypted"
 	WorkflowProblemCodePlaceUnreadable      WorkflowProblemCode = "placeUnreadable"
 	WorkflowProblemCodePlainText            WorkflowProblemCode = "plainText"
+	WorkflowProblemCodePolicyBranches       WorkflowProblemCode = "policyBranches"
 	WorkflowProblemCodePolicyInterval       WorkflowProblemCode = "policyInterval"
 	WorkflowProblemCodePolicySteps          WorkflowProblemCode = "policySteps"
 	WorkflowProblemCodePollsNotAllowed      WorkflowProblemCode = "pollsNotAllowed"
@@ -4917,6 +4927,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeBoolean:
 		return true
+	case WorkflowProblemCodeBranch:
+		return true
 	case WorkflowProblemCodeChannel:
 		return true
 	case WorkflowProblemCodeCommand:
@@ -4940,6 +4952,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeExampleValue:
 		return true
 	case WorkflowProblemCodeIntervalAlone:
+		return true
+	case WorkflowProblemCodeJoinN:
 		return true
 	case WorkflowProblemCodeLabel:
 		return true
@@ -4967,6 +4981,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeOptionComma:
 		return true
+	case WorkflowProblemCodeOverdueMinutes:
+		return true
 	case WorkflowProblemCodePatternInvalid:
 		return true
 	case WorkflowProblemCodePatternLength:
@@ -4978,6 +4994,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodePlaceUnreadable:
 		return true
 	case WorkflowProblemCodePlainText:
+		return true
+	case WorkflowProblemCodePolicyBranches:
 		return true
 	case WorkflowProblemCodePolicyInterval:
 		return true
@@ -9793,7 +9811,7 @@ type ExportedWorkflow struct {
 
 // ExportedWorkflowRun defines model for ExportedWorkflowRun.
 type ExportedWorkflowRun struct {
-	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner whose entry of the record started it.
 	As        []ExportedWorkflowRunAs `json:"as"`
 	CreatedAt time.Time               `json:"createdAt"`
 	Id        openapi_types.UUID      `json:"id"`
@@ -14249,7 +14267,7 @@ type WorkflowKindList struct {
 
 // WorkflowLimits defines model for WorkflowLimits.
 type WorkflowLimits struct {
-	// BranchesPerParallel Branches of a parallel step (5 by default), checked once that kind comes.
+	// BranchesPerParallel Branches of a parallel step (5 by default).
 	BranchesPerParallel int `json:"branchesPerParallel"`
 
 	// DataPerRun Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`.

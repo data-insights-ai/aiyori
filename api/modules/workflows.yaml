@@ -588,7 +588,7 @@ components:
           type: integer
           minimum: 2
           maximum: 100000
-          description: Branches of a parallel step (5 by default), checked once that kind comes.
+          description: Branches of a parallel step (5 by default).
         minIntervalMinutes:
           type: integer
           minimum: 1
@@ -980,6 +980,7 @@ components:
         - agent
         - autonomy
         - boolean
+        - branch
         - channel
         - command
         - commandBuiltin
@@ -992,6 +993,7 @@ components:
         - example
         - exampleValue
         - intervalAlone
+        - joinN
         - label
         - limitCeiling
         - limitFloor
@@ -1005,12 +1007,14 @@ components:
         - oneOf
         - operandWithEmpty
         - optionComma
+        - overdueMinutes
         - patternInvalid
         - patternLength
         - person
         - placeEncrypted
         - placeUnreadable
         - plainText
+        - policyBranches
         - policyInterval
         - policySteps
         - pollsNotAllowed
@@ -1370,13 +1374,13 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command]
+          enum: [schedule, message, member, command, recordChanged]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner whose entry of the record started it.
           items:
             type: string
-            enum: [starter, author, member]
+            enum: [starter, author, member, owner]
         text:
           type: string
           description: What the person wrote with the command, when they started it.

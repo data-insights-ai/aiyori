@@ -91,7 +91,7 @@ func (s *Service) followUp(ctx context.Context, r Rule) error {
 	if r.Kind == KindActionItem {
 		kind = memory.KindActionItem
 	}
-	due, err := s.entries.FollowUpsDue(ctx, r.ChannelID, kind, to.Add(-lookBack), to, entriesPerRule)
+	due, err := s.entries.FollowUpsDue(ctx, r.ChannelID, kind, to.Add(-lookBack), to, uuid.UUID{}, entriesPerRule)
 	if err != nil {
 		return err
 	}

@@ -73,7 +73,24 @@ var Triggers = []Kind{
 		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
 	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+	// An entry of a place's record (memory's channel-entries.changed), or
+	// one overdue (the round): once per entry and change, and per due time.
+	{Name: "recordChanged", Fields: []Field{
+		placeField,
+		{Name: "change", Type: FieldChoice, Required: true, Values: entryChanges,
+			Doc: "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, " +
+				"or overdue: still open overdueMinutes after its time"},
+		{Name: "entryKind", Type: FieldChoice, Values: []string{"decision", "question", "actionItem"}, Doc: "only entries of this kind; any when absent"},
+		{Name: "overdueMinutes", Type: FieldNumber, Min: 0, Max: 43200,
+			Doc: "with overdue: minutes past an action item's due date, or after a question took effect; only entries that name a person"},
+	}, Results: map[string]ValueType{
+		"entry": ValueEntry, "message": ValueMessage, "place": ValuePlace, "text": ValueText, "owner": ValuePerson,
+		"entryKind": ValueChoice, "inEffect": ValueYesNo, "due": ValueTime,
+	}, ResultValues: map[string][]string{"entryKind": {"decision", "question", "actionItem"}}, check: checkRecordChanged},
 }
+
+// entryChanges are what a recordChanged trigger fires on.
+var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue"}
 
 // Steps are the step kinds of this release whose owning module exists;
 // document follows with ADR 0038's documents.
@@ -125,6 +142,7 @@ var Steps = []Kind{
 		{Name: "then", Type: FieldSteps, Required: true},
 		{Name: "otherwise", Type: FieldSteps},
 	}},
+	parallelKind,
 	{Name: "record", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
@@ -267,5 +285,21 @@ func checkWait(n node, c *checker) {
 		c.add(n.path, CodeMinutesOrUntil, nil)
 	case until != zone:
 		c.add(n.path+"/timeZone", CodeZoneWithUntil, nil)
+	}
+}
+
+// checkRecordChanged needs overdueMinutes with change overdue, and only
+// there, and keeps decisions, which are never open, out of it.
+func checkRecordChanged(n node, c *checker) {
+	_, minutes := n.fields["overdueMinutes"]
+	overdue := n.fields["change"] == "overdue"
+	switch {
+	case overdue && !minutes:
+		c.add(n.path+"/overdueMinutes", CodeNeeded, nil)
+	case minutes && !overdue:
+		c.add(n.path+"/overdueMinutes", CodeOverdueMinutes, nil)
+	}
+	if overdue && n.fields["entryKind"] == "decision" {
+		c.add(n.path+"/entryKind", CodeOneOf, Params{"values": "question, actionItem"})
 	}
 }

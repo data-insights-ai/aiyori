@@ -133,7 +133,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if err := tellOwner(ctx, tx, p.UserID, e, memory.Entry{}); err != nil {
 			return err
 		}
-		events.Add(memory.EntryEvent(e))
+		events.Add(memory.EntryEvent(e, memory.ChangeRemoved))
 		if err := memory.TellDecided(ctx, tx, events, e, true, s.Now()); err != nil {
 			return err
 		}

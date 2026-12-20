@@ -844,6 +844,22 @@ func (q *Queries) ResumeInChannel(ctx context.Context, arg ResumeInChannelParams
 	return result.RowsAffected(), nil
 }
 
+const resumedIn = `-- name: ResumedIn :one
+SELECT resumed_at FROM workflows.channel_resumes WHERE workflow_id = $1 AND channel_id = $2
+`
+
+type ResumedInParams struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+}
+
+func (q *Queries) ResumedIn(ctx context.Context, arg ResumedInParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, resumedIn, arg.WorkflowID, arg.ChannelID)
+	var resumed_at time.Time
+	err := row.Scan(&resumed_at)
+	return resumed_at, err
+}
+
 const resumedSince = `-- name: ResumedSince :one
 SELECT coalesce(greatest(w.enabled_at, cr.resumed_at) >= $1::timestamptz, false)::boolean AS resumed
 FROM workflows.workflows w
