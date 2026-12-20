@@ -184,7 +184,14 @@ func (s *Store) ClaimStep(ctx context.Context, runID uuid.UUID, step workflows.S
 			return workflows.ErrNotFound
 		case err != nil:
 			return err
-		case r.State != string(workflows.RunRunning) || r.Position != step.Path:
+		case r.State != string(workflows.RunRunning):
+			return fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
+		}
+		run, err := toRun(r)
+		if err != nil {
+			return err
+		}
+		if !run.At(step.Path) {
 			return fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
 		}
 		had, err := q.RunStep(ctx, gen.RunStepParams{RunID: runID, Path: step.Path})

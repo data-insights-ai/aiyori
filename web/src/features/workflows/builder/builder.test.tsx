@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { workflowProblemCodeValues } from '../../../api/schema.gen';
@@ -14,10 +14,12 @@ import { allowWorkflowStepKindsMock } from '../mocks/policy';
 import { mockKinds } from '../mocks/validation';
 import { bumpWorkflowMock, resetWorkflowsMock, state } from '../mocks/workflowState';
 import type { Workflow } from '../queries';
-import type { Definition } from './draft';
-import { WorkflowEditor } from '.';
+import { Link } from '@tanstack/react-router';
 
-// The editor on the mocks, whose catalog is the server's (mocks/kinds.json)
+import type { Definition } from '../editor';
+import { Builder } from './Builder';
+
+// The builder on the mocks, whose catalog is the server's (mocks/kinds.json)
 // and whose validateWorkflow marks absent needed fields at any depth.
 
 function stored(definition: Definition): Workflow {
@@ -36,28 +38,50 @@ function stored(definition: Definition): Workflow {
   };
 }
 
-/** Opens the editor on a workflow with this definition. */
+/** The builder of `w`, as its page shows it. */
+const builder = (w: Workflow) => () => (
+  <Builder
+    channelId={general}
+    workflow={w}
+    back={<Link to="/" />}
+    backLabel="Workflows"
+    onSaved={() => undefined}
+  />
+);
+
+/** Opens the builder on a workflow with this definition; the trigger's
+ * form is the panel's. */
 async function edit(definition: Definition) {
   const w = stored(definition);
   resetWorkflowsMock([w]);
-  renderPage(() => <WorkflowEditor channelId={general} workflow={w} onClose={() => {}} />);
-  const dialog = await screen.findByRole('dialog', { name: /Edit Greeting/ });
-  await within(dialog).findByRole('heading', { name: 'When' });
-  return dialog;
+  renderPage(builder(w));
+  await screen.findByRole('heading', { name: 'Then' });
+  return document.body;
 }
 
 /** Saves the draft and returns the definition the server stored. */
 async function save(dialog: HTMLElement) {
   const before = state.workflows[0]?.version;
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save version' }));
   await waitFor(() => {
     expect(state.workflows[0]?.version).not.toBe(before);
   });
   return state.workflows[0]?.definition;
 }
 
-const step = (dialog: HTMLElement, n: number) =>
-  within(dialog).getByRole('group', { name: new RegExp(`^Step ${String(n)}:`) });
+/** The row of the n-th step in the list (of the first list that has one). */
+const row = (page: HTMLElement, n: number) =>
+  within(page).getAllByRole('group', { name: new RegExp(`^Step ${String(n)}:`) })[0] as HTMLElement;
+
+/** Selects the n-th step and returns its form, the panel beside the list. */
+function step(page: HTMLElement, n: number): HTMLElement {
+  const name = new RegExp(`^Step ${String(n)}:`);
+  const open = within(page).queryByRole('region', { name });
+  if (open) return open;
+  // The row's own button comes before those of the steps it holds.
+  fireEvent.click(within(row(page, n)).getAllByRole('button', { name })[0] as HTMLElement);
+  return within(page).getByRole('region', { name });
+}
 
 const member = { kind: 'member' };
 
@@ -171,16 +195,15 @@ test('a list a step needs is marked as needed, as every needed field is: labels 
       ...checking({ text: 'Nobody' }).steps,
     ],
   });
-  const card = (name: string) => within(dialog).getByRole('group', { name });
-  for (const [kind, name] of [
-    ['Step 1: Poll', 'Options'],
-    ['Step 2: Ask', 'Buttons'],
+  for (const [n, name] of [
+    [1, 'Options'],
+    [2, 'Buttons'],
   ] as const) {
-    const group = within(card(kind)).getByRole('group', { name });
+    const group = within(step(dialog, n)).getByRole('group', { name });
     expect(labelOf(group)).toHaveClass('is-required');
     for (const box of within(group).getAllByRole('textbox')) expect(box).toBeRequired();
   }
-  const comparisons = within(card('Step 3: Condition')).getByRole('group', { name: 'Comparisons' });
+  const comparisons = within(step(dialog, 3)).getByRole('group', { name: 'Comparisons' });
   expect(labelOf(comparisons)).toHaveClass('is-required');
   const first = within(comparisons).getByRole('group', { name: 'Comparison 1' });
   expect(within(first).getByRole('combobox', { name: 'Value' })).toBeRequired();
@@ -194,7 +217,7 @@ test('a condition: comparisons on earlier values, its steps indented under its b
   expect(
     within(dialog).getByRole('region', { name: 'Branch 2 of 2: Otherwise' }),
   ).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Add comparison' }));
+  await userEvent.click(within(step(dialog, 1)).getByRole('button', { name: 'Add comparison' }));
   const second = within(dialog).getByRole('group', { name: 'Comparison 2' });
   await userEvent.selectOptions(
     within(second).getByRole('combobox', { name: 'Value' }),
@@ -251,7 +274,7 @@ test('a kind, a field type and a field the editor does not know are shown as the
   expect(within(step(dialog, 2)).getByRole('region', { name: 'color' })).toHaveTextContent('blue');
   expect(within(step(dialog, 2)).getByRole('region', { name: 'size' })).toHaveTextContent('3');
   await userEvent.type(within(step(dialog, 2)).getByRole('textbox', { name: 'Text' }), '!');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save version' }));
   await waitFor(() => {
     expect(sent).toBeDefined();
   });
@@ -310,30 +333,31 @@ test("a command's name", async () => {
 test('a name another workflow of the channel has is marked on the name, and the draft stays', async () => {
   const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   resetWorkflowsMock([w, { ...stored(w.definition), name: 'Standup' }]);
-  renderPage(() => <WorkflowEditor channelId={general} workflow={w} onClose={() => {}} />);
-  const dialog = await screen.findByRole('dialog', { name: /Edit Greeting/ });
-  const name = await within(dialog).findByRole('textbox', { name: 'Name' });
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Text' }), '!');
+  renderPage(builder(w));
+  const page = document.body;
+  const name = await screen.findByRole('textbox', { name: 'Name' });
+  await userEvent.type(within(step(page, 1)).getByRole('textbox', { name: 'Text' }), '!');
   await userEvent.clear(name);
   await userEvent.type(name, 'Standup');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
   await waitFor(() => {
     expect(name).toHaveAccessibleDescription('Another workflow of this channel has this name.');
   });
-  expect(within(dialog).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
-  expect(within(dialog).getByRole('textbox', { name: 'Text' })).toHaveValue('Hi!');
+  expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+  expect(within(step(page, 1)).getByRole('textbox', { name: 'Text' })).toHaveValue('Hi!');
   await userEvent.type(name, ' daily');
-  const def = await save(dialog);
+  const def = await save(page);
   expect(def?.steps[0]).toMatchObject({ text: 'Hi!' });
 });
 
 test('a rename alone keeps the version and the owner; changed steps say saving takes it over', async () => {
-  const dialog = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   const takesOver = /Saving the changed steps makes you this workflow's owner/;
-  const name = within(dialog).getByRole('textbox', { name: 'Name' });
-  await userEvent.type(name, ' daily');
-  expect(within(dialog).queryByText(takesOver)).not.toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  const saveVersion = screen.getByRole('button', { name: 'Save version' });
+  expect(saveVersion).toBeDisabled();
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' daily');
+  expect(screen.queryByText(takesOver)).not.toBeInTheDocument();
+  await userEvent.click(saveVersion);
   await waitFor(() => {
     expect(state.workflows[0]?.name).toBe('Greeting daily');
   });
@@ -341,10 +365,15 @@ test('a rename alone keeps the version and the owner; changed steps say saving t
   expect(state.workflows[0]?.ownerId).toBeUndefined();
   cleanup();
   const again = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
-  await userEvent.type(within(again).getByRole('textbox', { name: 'Text' }), '!');
-  expect(within(again).getByText(takesOver)).toBeInTheDocument();
+  await userEvent.type(within(step(again, 1)).getByRole('textbox', { name: 'Text' }), '!');
+  expect(screen.getByText(takesOver)).toBeInTheDocument();
+  expect(
+    screen.getByText('Your changes are a draft until you save a version.'),
+  ).toBeInTheDocument();
   await save(again);
   expect(state.workflows[0]?.ownerId).toBeDefined();
+  expect(await screen.findByText('Version 2 saved.')).toHaveRole('status');
+  expect(page).toBe(again);
 });
 
 test('every problem code has a text in every language', () => {
@@ -356,7 +385,7 @@ test('every problem code has a text in every language', () => {
 });
 
 test('steps move with Move up and Move down, the focus staying on the moved step', async () => {
-  const dialog = await edit({
+  const page = await edit({
     trigger: member,
     steps: [
       { id: 'one', kind: 'post', text: '1' },
@@ -364,34 +393,41 @@ test('steps move with Move up and Move down, the focus staying on the moved step
       { id: 'three', kind: 'post', text: '3' },
     ],
   });
-  expect(within(step(dialog, 1)).getByRole('button', { name: 'Move up' })).toBeDisabled();
-  expect(within(step(dialog, 3)).getByRole('button', { name: 'Move down' })).toBeDisabled();
-  // A card is its step's: it moves with it, and what it holds goes along.
-  const first = step(dialog, 1);
+  expect(within(row(page, 1)).getByRole('button', { name: 'Move up' })).toBeDisabled();
+  expect(within(row(page, 3)).getByRole('button', { name: 'Move down' })).toBeDisabled();
+  // A row is its step's: it moves with it, and the selection goes along.
+  step(page, 1);
+  const first = row(page, 1);
   await userEvent.click(within(first).getByRole('button', { name: 'Move down' }));
-  expect(step(dialog, 2)).toBe(first);
-  expect(step(dialog, 2)).toHaveTextContent(/Step 2: Post/);
-  expect(within(step(dialog, 2)).getByRole('button', { name: 'Move down' })).toHaveFocus();
-  expect(within(dialog).getByText('Post moved to position 2.')).toHaveRole('status');
+  expect(row(page, 2)).toBe(first);
+  expect(row(page, 2)).toHaveTextContent(/Step 2: Post/);
+  expect(screen.getByRole('region', { name: 'Step 2: Post' })).toBeInTheDocument();
+  expect(within(row(page, 2)).getByRole('button', { name: 'Move down' })).toHaveFocus();
+  expect(screen.getByText('Post moved to position 2.')).toHaveRole('status');
   await userEvent.keyboard('{Enter}');
-  expect(within(step(dialog, 3)).getByRole('button', { name: 'Move up' })).toHaveFocus();
-  const def = await save(dialog);
+  expect(within(row(page, 3)).getByRole('button', { name: 'Move up' })).toHaveFocus();
+  const def = await save(page);
   expect(def?.steps.map((s) => s.id)).toEqual(['two', 'three', 'one']);
 });
 
-test('a problem of a nested step is marked on its field', async () => {
-  const dialog = await edit(checking({}));
-  const branch = within(dialog).getByRole('region', { name: 'Branch 1 of 2: If it holds' });
-  const text = within(branch).getByRole('textbox', { name: 'Text' });
-  await waitFor(() => {
-    expect(text).toHaveAccessibleDescription(/Needed\./);
+test('a problem of a nested step is marked on its row and on its field', async () => {
+  const page = await edit(checking({}));
+  const branch = screen.getByRole('region', { name: 'Branch 1 of 2: If it holds' });
+  const nested = within(branch).getByRole('group', { name: 'Step 1: Post' });
+  expect(await within(nested).findByText('Has problems')).toBeInTheDocument();
+  await userEvent.click(within(nested).getByRole('button', { name: 'Step 1: Post' }));
+  const text = within(screen.getByRole('region', { name: 'Step 1: Post' })).getByRole('textbox', {
+    name: 'Text',
   });
-  expect(within(dialog).getByText('1 problem is marked on its field.')).toHaveRole('status');
+  expect(text).toHaveAccessibleDescription(/Needed\./);
+  expect(within(page).getByText('1 problem is marked on its field.')).toHaveRole('status');
 });
 
-test('the policy limits the kinds a new step may have', async () => {
+test('"Add step" at a drop point offers the kinds the policy allows', async () => {
   allowWorkflowStepKindsMock(['post', 'wait']);
-  const dialog = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  await userEvent.click(screen.getByRole('button', { name: 'Add step before step 1' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add step' });
   const kind = within(dialog).getByRole('combobox', { name: 'Kind of the next step' });
   await waitFor(() => {
     expect(
@@ -402,34 +438,88 @@ test('the policy limits the kinds a new step may have', async () => {
   });
   await userEvent.selectOptions(kind, 'Wait');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Add step' }));
-  expect(step(dialog, 2)).toHaveTextContent('Step 2: Wait');
-  expect(within(step(dialog, 2)).getByRole('textbox', { name: 'Step id' })).toHaveValue('wait');
+  const form = screen.getByRole('region', { name: 'Step 1: Wait' });
+  expect(within(form).getByRole('textbox', { name: 'Step id' })).toHaveValue('wait');
+  expect(row(page, 2)).toHaveTextContent('Step 2: Post');
 });
 
-test('the draft stays when the editor is mounted anew, as a turned phone does', async () => {
+test('a step moves to a branch without dragging, and a parallel step gets its branches', async () => {
+  const page = await edit({
+    trigger: member,
+    steps: [
+      { id: 'hi', kind: 'post', text: 'Hi' },
+      { id: 'fork', kind: 'parallel', branches: [{ steps: [] }, { steps: [] }] },
+    ],
+  });
+  const fork = row(page, 2);
+  expect(within(fork).getByRole('region', { name: 'Branch 2 of 2' })).toBeInTheDocument();
+  // Its form adds a branch, which a status line says.
+  await userEvent.click(within(step(page, 2)).getByRole('button', { name: 'Add branch' }));
+  expect(within(fork).getByRole('region', { name: 'Branch 3 of 3' })).toBeInTheDocument();
+  expect(screen.getByText('Branch 3 added')).toBeInTheDocument();
+  await userEvent.click(within(row(page, 1)).getByRole('button', { name: 'Move to branch' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Move Post to a branch' });
+  await userEvent.selectOptions(
+    within(dialog).getByRole('combobox', { name: 'Branch' }),
+    'Parallel fork › Branch 2 of 3',
+  );
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+  expect(screen.getByRole('region', { name: 'Step 1: Post' })).toBeInTheDocument();
+  const second = within(row(page, 1)).getByRole('region', { name: 'Branch 2 of 3' });
+  expect(within(second).getByRole('group', { name: 'Step 1: Post' })).toBeInTheDocument();
+  const def = await save(page);
+  expect(def?.steps).toEqual([
+    {
+      id: 'fork',
+      kind: 'parallel',
+      branches: [{ steps: [] }, { steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] }, { steps: [] }],
+    },
+  ]);
+});
+
+test('the draft stays when the builder is mounted anew, as a turned phone does', async () => {
   const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   resetWorkflowsMock([w]);
-  const page = () => <WorkflowEditor channelId={general} workflow={w} onClose={() => {}} />;
-  renderPage(page);
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Text' }), ' there');
+  renderPage(builder(w));
+  await screen.findByRole('heading', { name: 'Then' });
+  await userEvent.type(
+    within(step(document.body, 1)).getByRole('textbox', { name: 'Text' }),
+    ' there',
+  );
   cleanup();
-  renderPage(page);
-  expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveValue('Hi there');
+  renderPage(builder(w));
+  await screen.findByRole('heading', { name: 'Then' });
+  expect(within(step(document.body, 1)).getByRole('textbox', { name: 'Text' })).toHaveValue(
+    'Hi there',
+  );
 });
 
 test('a version someone wrote meanwhile is a conflict, and Reload starts from it', async () => {
-  const dialog = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   bumpWorkflowMock('Greeting');
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Text' }), '!');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(
-    await within(dialog).findByText(/Someone changed this workflow meanwhile/),
-  ).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+  await userEvent.type(within(step(page, 1)).getByRole('textbox', { name: 'Text' }), '!');
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  expect(await screen.findByText(/Someone changed this workflow meanwhile/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
   await waitFor(() => {
-    expect(within(dialog).getByRole('textbox', { name: 'Text' })).toHaveValue('Hi');
+    expect(within(step(page, 1)).getByRole('textbox', { name: 'Text' })).toHaveValue('Hi');
   });
-  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Text' }), '?');
-  const def = await save(dialog);
+  await userEvent.type(within(step(page, 1)).getByRole('textbox', { name: 'Text' }), '?');
+  const def = await save(page);
   expect(def?.steps[0]).toMatchObject({ text: 'Hi?' });
+});
+
+test('the graph beside the list selects and adds as the list does', async () => {
+  // jsdom lays nothing out; the graph draws once it has a width.
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 800, 560));
+  const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  const graph = within(page).getByRole('group', { name: 'Graph of the workflow' });
+  await userEvent.click(within(graph).getByRole('button', { name: /^hi/ }));
+  expect(screen.getByRole('region', { name: 'Step 1: Post' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Add Wait at the end' }));
+  expect(within(page).getByRole('group', { name: 'Step 2: Wait' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Step 2: Wait' })).toBeInTheDocument();
+  rect.mockRestore();
 });

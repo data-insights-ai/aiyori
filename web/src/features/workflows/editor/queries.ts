@@ -86,8 +86,10 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (saved) =>
-      Promise.all([
+    onSuccess: (saved) => {
+      // The builder drops its draft at once and reads the saved version.
+      client.setQueryData(workflowKeys.workflow(saved.id), saved);
+      return Promise.all([
         // A workspace workflow is on the lists of every labelled channel.
         client.invalidateQueries({
           queryKey:
@@ -97,7 +99,8 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
         }),
         client.invalidateQueries({ queryKey: workflowKeys.workflow(saved.id) }),
         client.invalidateQueries({ queryKey: workflowKeys.overview }),
-      ]),
+      ]);
+    },
   });
 }
 

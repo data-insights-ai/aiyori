@@ -44,7 +44,7 @@ Over the API: `listWorkflows` without a channel gives the same overview;
 | **Shortest schedule interval (minutes)** | 5 |
 | **Data per run (bytes)** | 1 MiB |
 | **Keep run data (days)** | 0: as long as each channel's retention |
-| **Branches per parallel step** (kept for the parallel step of 0.6.0) | 5 |
+| **Branches per parallel step** | 5 |
 
 By default channel owners create workflows and every step kind is
 allowed. Your operator sets a ceiling for each limit

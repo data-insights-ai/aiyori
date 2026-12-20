@@ -8,6 +8,8 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { bumpWorkflowPolicyMock } from '../mocks/policy';
 import { mockLabelId, mockLabelOn } from '../../chat/mocks/labels';
 import { changed, current, mockWorkspaceWorkflow, state } from '../mocks/workflowState';
+import { NewWorkflowPage, WorkflowBuilderPage } from '../builder';
+import { builderSearch, newWorkflowSearch } from '../builderLink';
 import { WorkflowsOverview } from './WorkflowsOverview';
 
 // The admins' overview on the mocks, signed in as Ada, an admin: #general's
@@ -21,7 +23,15 @@ function Page() {
 }
 
 function renderOverview() {
-  renderChat('/admin/workflows', [{ path: '/admin/workflows', component: Page }]);
+  renderChat('/admin/workflows', [
+    { path: '/admin/workflows', component: Page },
+    { path: '/workflows/new', component: NewWorkflowPage, validateSearch: newWorkflowSearch },
+    {
+      path: '/workflows/$workflowId',
+      component: WorkflowBuilderPage,
+      validateSearch: builderSearch,
+    },
+  ]);
 }
 
 test('an admin sees every workflow with its channel, and opens one there', async () => {
@@ -91,18 +101,21 @@ test('an admin creates a workspace workflow whose place is a label, and its step
   renderOverview();
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   await userEvent.click(within(list).getByRole('button', { name: 'New workflow' }));
-  const editor = await screen.findByRole('dialog', { name: /New workspace workflow/ });
+  await screen.findByRole('heading', { name: 'New workflow', level: 1 });
+  const editor = document.body;
   await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Weekly report');
   await userEvent.selectOptions(
     await within(editor).findByRole('combobox', { name: 'Starts' }),
     'New member',
   );
+  await userEvent.click(within(editor).getByRole('button', { name: 'Add step at the end' }));
+  const add = await screen.findByRole('dialog', { name: 'Add step' });
   await userEvent.selectOptions(
-    within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
+    within(add).getByRole('combobox', { name: 'Kind of the next step' }),
     'Assistant',
   );
-  await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
-  const step = within(editor).getByRole('group', { name: /^Step 1:/ });
+  await userEvent.click(within(add).getByRole('button', { name: 'Add step' }));
+  const step = await screen.findByRole('region', { name: /^Step 1:/ });
   const place = within(step).getByRole('combobox', { name: 'Channel' });
   expect(within(place).getByRole('option', { name: "The run's channel" })).toBeInTheDocument();
   expect(within(place).queryByRole('option', { name: 'Another channel' })).not.toBeInTheDocument();
@@ -119,8 +132,11 @@ test('an admin creates a workspace workflow whose place is a label, and its step
     await within(editor).findByRole('option', { name: 'Release Helper' }),
   );
   await userEvent.type(within(editor).getByRole('textbox', { name: /Instruction/ }), 'Report.');
-  await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
-  expect(await within(list).findByRole('heading', { name: 'Weekly report' })).toBeInTheDocument();
+  await userEvent.click(within(editor).getByRole('button', { name: 'Save version' }));
+  await screen.findByRole('heading', { name: 'Weekly report', level: 1 });
+  await userEvent.click(screen.getByRole('link', { name: 'Workflows' }));
+  const back = await screen.findByRole('region', { name: 'Workspace workflows' });
+  expect(await within(back).findByRole('heading', { name: 'Weekly report' })).toBeInTheDocument();
   const made = state.workflows.find((w) => w.name === 'Weekly report');
   expect(made).toMatchObject({ scope: 'workspace', labelId: mockLabelId('customer') });
   expect(made?.channelId).toBeUndefined();

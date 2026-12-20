@@ -125,6 +125,7 @@ var Steps = []Kind{
 		{Name: "then", Type: FieldSteps, Required: true},
 		{Name: "otherwise", Type: FieldSteps},
 	}},
+	parallelKind,
 	{Name: "entry", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},

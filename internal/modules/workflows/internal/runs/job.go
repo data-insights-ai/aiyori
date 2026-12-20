@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"maps"
+	"time"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+)
+
+// job is one move of a run: the run as read and as it goes on, the steps
+// it recorded and what they did.
+type job struct {
+	w         workflows.Workflow
+	r, next   workflows.Run
+	prog      engine.Program
+	dataLimit int
+	records   []workflows.StepRun
+	acted     []audit.Entry
+	moved     bool
+	waitUntil time.Time
+}
+
+// ending is how a step ends its run: failed with code, pausing the
+// workflow when lost.
+type ending struct {
+	code string
+	lost bool
+}
+
+// apply takes what the step at one position did into the move. Results
+// that would take the run's data past the limit fail the step and its
+// run, whatever the step says, and are not kept; a failure the step does
+// not go on from ends the run.
+func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now time.Time) *ending {
+	record := claim
+	if out.acted != nil {
+		j.acted = append(j.acted, *out.acted)
+	}
+	if out.failed == "" && workflows.DataSize(withValues(j.next.Data, out.values)) > j.dataLimit {
+		record.State, record.Error, record.EndedAt = workflows.StepFailed, workflows.ErrorDataLimit, now
+		j.records = append(j.records, record)
+		return &ending{code: workflows.ErrorDataLimit}
+	}
+	j.records = append(j.records, out.ended...)
+	for _, key := range out.dropped {
+		delete(j.next.Data, key)
+	}
+	switch {
+	case out.failed != "":
+		record.State, record.Error, record.EndedAt = workflows.StepFailed, out.failed, now
+		return j.failed(step, record, out)
+	case out.hold || !out.waitUntil.IsZero():
+		// A step that waits may keep what it did so far (an ask's reminder).
+		maps.Copy(j.next.Data, out.values)
+		j.moved = j.moved || out.spawned
+		if !out.waitUntil.IsZero() && (j.waitUntil.IsZero() || out.waitUntil.Before(j.waitUntil)) {
+			j.waitUntil = out.waitUntil
+		}
+	default:
+		record.State, record.EndedAt = workflows.StepSucceeded, now
+		j.records = append(j.records, record)
+		maps.Copy(j.next.Data, out.values)
+		to := out.into
+		if to == "" {
+			to = j.prog.Next(step.Path)
+		}
+		j.goTo(step.Path, to)
+	}
+	return nil
+}
+
+// failed records a step that failed and goes on as it says: on with the
+// next step, into its recover steps, or, by default and when the owner
+// lost what it needs, to the run's end.
+func (j *job) failed(step engine.Step, record workflows.StepRun, out outcome) *ending {
+	j.records = append(j.records, record)
+	onFailure, _ := step.Fields["onFailure"].(string)
+	switch {
+	case out.lost:
+		return &ending{code: out.failed, lost: true}
+	case onFailure == "continue":
+		j.goTo(step.Path, j.prog.Next(step.Path))
+	case onFailure == "recover":
+		j.goTo(step.Path, j.prog.Into(step.Path, "recover"))
+	default:
+		return &ending{code: workflows.ErrorStepFailed}
+	}
+	return nil
+}
+
+// goTo moves the position at from to the step at to: the run's own, or
+// its branch's, which ends where to is "".
+func (j *job) goTo(from, to string) {
+	j.moved = true
+	if from == j.next.Position {
+		j.next.Position = to
+		return
+	}
+	if to == "" {
+		to = workflows.BranchEnded
+	}
+	j.next.Data[workflows.BranchKey(engine.BranchOf(from))] = to
+}
+
+// settle is the run as the move leaves it: ended after its last step,
+// running while a position moved, else waiting until the first time one
+// of its steps waits for (its deadline at the latest).
+func (j *job) settle(now time.Time) workflows.Run {
+	next := j.next
+	next.UpdatedAt, next.WaitUntil = now, time.Time{}
+	switch {
+	case next.Position == "":
+		next.State, next.EndedAt = workflows.RunSucceeded, now
+	case !j.moved:
+		next.State, next.WaitUntil = workflows.RunWaiting, j.waitUntil
+		if next.WaitUntil.IsZero() || next.WaitUntil.After(next.Deadline) {
+			next.WaitUntil = next.Deadline
+		}
+	}
+	return next
+}
+
+// finish ends the run as a step of the job ended it, with what the job's
+// steps did before.
+func (s *Service) finish(ctx context.Context, j *job, e ending) error {
+	if e.lost {
+		return s.lostAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
+	}
+	return s.endAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
+}

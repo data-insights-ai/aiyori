@@ -39,6 +39,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.wait(a), nil
 	case "condition":
 		return s.condition(a)
+	case "parallel":
+		return s.parallel(ctx, a)
 	case "post":
 		return s.post(ctx, a)
 	case "ask":

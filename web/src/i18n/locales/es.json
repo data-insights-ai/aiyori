@@ -5125,7 +5125,8 @@
       "wait": "Esperar",
       "condition": "Condición",
       "entry": "Entrada",
-      "remind": "Recordatorio"
+      "remind": "Recordatorio",
+      "parallel": "En paralelo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5214,14 +5215,10 @@
     },
     "editor": {
       "newTitle": "Nuevo flujo de trabajo",
-      "newWorkspaceTitle": "Nuevo flujo de trabajo del espacio de trabajo",
-      "editTitle": "Editar {{name}}",
       "name": "Nombre",
       "when": "Cuando",
       "then": "Entonces",
       "trigger": "Empieza",
-      "create": "Crear flujo de trabajo",
-      "save": "Guardar",
       "stepTitle": "Paso {{n}}: {{kind}}",
       "branch": "Rama {{n}} de {{count}}: {{name}}",
       "moveUp": "Subir",
@@ -5342,7 +5339,10 @@
       "unknownReference": "{{ref}} no lo da ni el desencadenante ni un paso anterior.",
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
-      "zoneWithUntil": "Una zona horaria solo va con «hasta»."
+      "zoneWithUntil": "Una zona horaria solo va con «hasta».",
+      "branch": "Una rama contiene una lista de pasos.",
+      "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
+      "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal."
     },
     "field": {
       "id": "Id del paso",
@@ -5383,7 +5383,10 @@
       "ownerId": "Para",
       "wait": "Esperar una decisión",
       "personId": "Persona",
-      "inMinutes": "En … minutos"
+      "inMinutes": "En … minutos",
+      "branches": "Ramas",
+      "join": "Continuar",
+      "n": "Ramas que esperar"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5401,7 +5404,8 @@
       "deadlineMinutes": "Vacío: 7 días.",
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
-      "votes": "Vacío: modificable hasta que se cierre la encuesta."
+      "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe."
     },
     "choice": {
       "thread": {
@@ -5445,6 +5449,11 @@
         "fri": "Viernes",
         "sat": "Sábado",
         "sun": "Domingo"
+      },
+      "join": {
+        "all": "Cuando terminen todas las ramas",
+        "any": "Cuando termine una rama",
+        "n": "Cuando terminen tantas"
       }
     },
     "value": {
@@ -5466,7 +5475,9 @@
       "voters": "número de votantes",
       "winner": "opción ganadora",
       "tie": "empate",
-      "deleted": "eliminada"
+      "deleted": "eliminada",
+      "ended": "ramas que terminaron",
+      "endedCount": "número de ramas que terminaron"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5500,6 +5511,29 @@
       "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
+    },
+    "builder": {
+      "title": "Flujo de trabajo",
+      "saveVersion": "Guardar versión",
+      "saved": "Versión {{version}} guardada.",
+      "draft": "Sus cambios son un borrador hasta que guarde una versión.",
+      "addAtEnd": "Añadir paso al final",
+      "addBefore": "Añadir paso antes del paso {{n}}",
+      "addTitle": "Añadir paso",
+      "addBranch": "Añadir rama",
+      "branchAdded": "Rama {{n}} añadida",
+      "branchRemoved": "Rama {{n}} quitada con sus pasos",
+      "graph": "Gráfico del flujo de trabajo",
+      "removeBranch": "Quitar la rama {{n}}",
+      "branchOf": "Rama {{n}} de {{count}}",
+      "hasProblems": "Tiene problemas",
+      "moveToBranch": "Mover a una rama",
+      "moveTitle": "Mover {{kind}} a una rama",
+      "branch": "Rama",
+      "move": "Mover",
+      "movedTo": "Movido al final de {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Qué lo inicia"
     }
   }
 }

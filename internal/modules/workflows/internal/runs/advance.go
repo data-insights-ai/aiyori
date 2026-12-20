@@ -15,13 +15,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
-// Advance moves a run one step, for the job workflows.advance. It reads
-// the run's version, rebuilds the workflow's owner as they are now and
-// checks that they still read the run's channel, claims the step (its
-// effect id), acts, and stores where the run goes on; that store enqueues
-// the next job. A job that runs twice finds the step claimed and acts
-// with the same effect id, so chat posts once. An error is returned only
-// for what may pass (the database, a service down), and River retries.
+// Advance moves a run one step at each of its positions (the run's own
+// and each open branch's), for the job workflows.advance. It reads the
+// run's version, rebuilds the workflow's owner as they are now and checks
+// that they still read the run's channel, claims each step (its effect
+// id), acts, and stores where the run goes on; that store enqueues the
+// next job while a position moved. A job that runs twice finds the steps
+// claimed and acts with the same effect ids, so chat posts once. An error
+// is returned only for what may pass (the database, a service down), and
+// River retries.
 func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	r, err := s.p.Store.Run(ctx, runID)
 	if errors.Is(err, workflows.ErrNotFound) {
@@ -41,7 +43,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if !now.Before(r.Deadline) {
 		return s.end(ctx, w, r, nil, workflows.ErrorTimedOut)
 	}
-	prog, step, err := s.stepOf(ctx, r)
+	prog, steps, err := s.stepsOf(ctx, r)
 	if err != nil {
 		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
 	}
@@ -49,24 +51,52 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if err != nil || lost != "" {
 		return s.cannotAct(ctx, w, r, lost, err)
 	}
-	pol, stop, err := s.beyondPolicy(ctx, w, r, step.Kind)
-	if stop {
-		return err
+	var pol workflows.Policy
+	for _, step := range steps {
+		var stop bool
+		if pol, stop, err = s.beyondPolicy(ctx, w, r, step.Kind); stop {
+			return err
+		}
 	}
-	claim, err := s.p.Store.ClaimStep(ctx, r.ID, workflows.StepRun{
+	j := &job{w: w, r: r, next: r, prog: prog, dataLimit: pol.Limits.DataPerRun}
+	j.next.Data = withValues(r.Data, nil)
+	for _, step := range steps {
+		done, err := s.actAt(ctx, j, owner, step, now)
+		if done || err != nil {
+			return err
+		}
+	}
+	next := j.settle(s.p.Now())
+	ev := workflows.RunEventOf(next)
+	ev.Acted = j.acted
+	return settled(s.move(ctx, next, r, j.records, ev))
+}
+
+// actAt acts at one position of the job's run. done says the job is over:
+// the run moved meanwhile, or the step ended it.
+func (s *Service) actAt(ctx context.Context, j *job, owner context.Context, step engine.Step, now time.Time) (bool, error) {
+	if !j.next.At(step.Path) {
+		// A join earlier in this job canceled its branch.
+		return false, nil
+	}
+	claim, err := s.p.Store.ClaimStep(ctx, j.r.ID, workflows.StepRun{
 		Path: step.Path, StepID: step.ID, Kind: step.Kind, State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: now,
 	})
 	if errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrNotFound) {
-		return nil
+		return true, nil
 	}
 	if err != nil {
-		return err
+		return true, err
 	}
-	out, err := s.act(ctx, act{owner: owner, w: w, r: r, prog: prog, step: step, claim: claim, now: now})
+	out, err := s.act(ctx, act{owner: owner, w: j.w, r: j.next, prog: j.prog, step: step, claim: claim, now: now})
 	if err != nil {
-		return err
+		return true, err
 	}
-	return s.settle(ctx, w, r, prog, step, claim, out, pol.Limits.DataPerRun)
+	j.w = s.withAccount(ctx, j.w)
+	if ended := j.apply(step, claim, out, s.p.Now()); ended != nil {
+		return true, s.finish(ctx, j, *ended)
+	}
+	return false, nil
 }
 
 // cannotAct ends a run nothing may act for (actor's code lost), or
@@ -86,18 +116,26 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 	return s.lost(ctx, w, r, nil, lost)
 }
 
-// stepOf reads the run's version and the step at its position.
-func (s *Service) stepOf(ctx context.Context, r workflows.Run) (engine.Program, engine.Step, error) {
+// stepsOf reads the run's version and the steps at its positions.
+func (s *Service) stepsOf(ctx context.Context, r workflows.Run) (engine.Program, []engine.Step, error) {
 	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
 	if err != nil {
-		return engine.Program{}, engine.Step{}, err
+		return engine.Program{}, nil, err
 	}
 	prog, err := engine.Parse(def)
 	if err != nil {
-		return engine.Program{}, engine.Step{}, err
+		return engine.Program{}, nil, err
 	}
-	step, err := prog.Step(r.Position)
-	return prog, step, err
+	positions := r.Positions()
+	steps := make([]engine.Step, 0, len(positions))
+	for _, at := range positions {
+		step, err := prog.Step(at)
+		if err != nil {
+			return engine.Program{}, nil, err
+		}
+		steps = append(steps, step)
+	}
+	return prog, steps, nil
 }
 
 // outcome is what a step did: the values it gives, where the run goes
@@ -110,63 +148,16 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// hold keeps the position at the step without a time: a parallel
+	// step whose branches have not joined. spawned says it started them,
+	// which moves the run on.
+	hold, spawned bool
+	// ended are the steps a join canceled, and dropped the names of the
+	// run's data it no longer needs.
+	ended   []workflows.StepRun
+	dropped []string
 	// acted is the step's effect's audit entry, recorded with the move.
 	acted *audit.Entry
-}
-
-// settle stores what a step did and where the run goes on. Results that
-// would take the run's data past dataLimit fail the step and its run,
-// whatever the step says, and are not kept; what the step did is audited.
-func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.Run, prog engine.Program,
-	step engine.Step, claim workflows.StepRun, out outcome, dataLimit int,
-) error {
-	now := s.p.Now()
-	next := r
-	next.UpdatedAt = now
-	record := claim
-	if out.failed == "" && workflows.DataSize(withValues(r.Data, out.values)) > dataLimit {
-		record.State, record.Error, record.EndedAt = workflows.StepFailed, workflows.ErrorDataLimit, now
-		var acted []audit.Entry
-		if out.acted != nil {
-			acted = append(acted, *out.acted)
-		}
-		return s.end(ctx, w, r, &record, workflows.ErrorDataLimit, acted...)
-	}
-	switch {
-	case out.failed != "":
-		record.State, record.Error, record.EndedAt = workflows.StepFailed, out.failed, now
-		onFailure, _ := step.Fields["onFailure"].(string)
-		switch {
-		case out.lost:
-			return s.lost(ctx, w, r, &record, out.failed)
-		case onFailure == "continue":
-			next.Position = prog.Next(step.Path)
-		case onFailure == "recover":
-			next.Position = prog.Into(step.Path, "recover")
-		default:
-			return s.end(ctx, w, r, &record, workflows.ErrorStepFailed)
-		}
-	case !out.waitUntil.IsZero():
-		// A step that waits may keep what it did so far (an ask's reminder).
-		next.State, next.WaitUntil, next.Data = workflows.RunWaiting, out.waitUntil, withValues(r.Data, out.values)
-		return settled(s.move(ctx, next, r, nil, workflows.RunEventOf(next)))
-	default:
-		record.State, record.EndedAt = workflows.StepSucceeded, now
-		next.Data = withValues(r.Data, out.values)
-		next.Position = out.into
-		if next.Position == "" {
-			next.Position = prog.Next(step.Path)
-		}
-	}
-	next.WaitUntil = time.Time{}
-	if next.Position == "" {
-		next.State, next.EndedAt = workflows.RunSucceeded, now
-	}
-	ev := workflows.RunEventOf(next)
-	if out.acted != nil {
-		ev.Acted = []audit.Entry{*out.acted}
-	}
-	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, ev))
 }
 
 // withValues is data with values added, a copy.
@@ -193,49 +184,63 @@ func settled(err error) error {
 // end fails the run at its position, and pauses the workflow after
 // the policy's failed runs in a row (ADR 0037, "Limits"). acted is the
 // audit entry of what the step did before it failed.
-func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string, acted ...audit.Entry) error {
+func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, records []workflows.StepRun, code string, acted ...audit.Entry) error {
+	return s.endAt(ctx, w, r, r, records, code, acted...)
+}
+
+// endAt is end of a run read as from that a job moved to at before a step
+// ended it: what the job's other steps did stays, so a retry does not
+// do it again.
+func (s *Service) endAt(ctx context.Context, w workflows.Workflow, from, at workflows.Run, records []workflows.StepRun,
+	code string, acted ...audit.Entry,
+) error {
 	// The failures are counted outside any lock: an admin who resumes the
 	// workflow in the channel from now on wins over the pause.
-	at := s.p.Now()
-	if err := s.fail(ctx, w, r, record, code, acted...); err != nil {
+	now := s.p.Now()
+	if err := s.fail(ctx, w, from, at, records, code, acted...); err != nil {
 		return err
 	}
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
 	if err != nil {
 		return err
 	}
-	n, err := s.p.Store.FailedInARow(ctx, w.ID, r.ChannelID, pol.Limits.FailuresBeforePause)
+	n, err := s.p.Store.FailedInARow(ctx, w.ID, from.ChannelID, pol.Limits.FailuresBeforePause)
 	if err != nil || n < pol.Limits.FailuresBeforePause {
 		return err
 	}
-	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures, at)
+	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures, now)
 }
 
 // lost fails the run and pauses the workflow: its owner may no longer do
 // what the step needs (ADR 0037, "Identity": a step whose place the owner
 // no longer reaches fails that run and pauses the workflow).
-func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
-	at := s.p.Now() // as end's
-	if err := s.fail(ctx, w, r, record, code); err != nil {
+func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, records []workflows.StepRun, code string) error {
+	return s.lostAt(ctx, w, r, r, records, code)
+}
+
+// lostAt is lost as endAt is end.
+func (s *Service) lostAt(ctx context.Context, w workflows.Workflow, from, at workflows.Run, records []workflows.StepRun,
+	code string, acted ...audit.Entry,
+) error {
+	now := s.p.Now() // as end's
+	if err := s.fail(ctx, w, from, at, records, code, acted...); err != nil {
 		return err
 	}
-	return s.p.Definitions.Pause(ctx, w, code, at)
+	return s.p.Definitions.Pause(ctx, w, code, now)
 }
 
 // fail ends the run as failed with code and tells the workflow's owner,
 // once per code and day.
-func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string, acted ...audit.Entry) error {
+func (s *Service) fail(ctx context.Context, w workflows.Workflow, from, at workflows.Run, records []workflows.StepRun,
+	code string, acted ...audit.Entry,
+) error {
 	now := s.p.Now()
-	next := r
+	next := at
 	next.State, next.Error, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunFailed, code, time.Time{}, now, now
-	var steps []workflows.StepRun
-	if record != nil {
-		steps = append(steps, *record)
-	}
 	ev := workflows.RunEventOf(next)
 	ev.Notices = workflows.RunFailedNotice(w, code, now)
 	ev.Acted = acted
-	if err := settled(s.move(ctx, next, r, steps, ev)); err != nil {
+	if err := settled(s.move(ctx, next, from, records, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
 	return nil
@@ -280,4 +285,16 @@ func (s *Service) beyondPolicy(ctx context.Context, w workflows.Workflow, r work
 		return pol, true, s.end(ctx, w, r, nil, workflows.ErrorDataLimit)
 	}
 	return pol, false, nil
+}
+
+// withAccount is w with the account a step of the job may have made for
+// it, so the job's next steps post as that one rather than make another.
+func (s *Service) withAccount(ctx context.Context, w workflows.Workflow) workflows.Workflow {
+	if w.AccountID != (uuid.UUID{}) {
+		return w
+	}
+	if fresh, err := s.p.Store.Workflow(ctx, w.ID); err == nil {
+		w.AccountID = fresh.AccountID
+	}
+	return w
 }

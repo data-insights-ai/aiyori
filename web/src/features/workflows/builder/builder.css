@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The workflow builder (ADR 0037, "Authoring"): at a desk the graph
+ * above the list and the selected step's panel beside both; on a phone
+ * the list alone, the panel a dialog. */
+.workflow-builder {
+  display: grid;
+  gap: var(--di-gap-24);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 721px) {
+  .workflow-builder {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+  }
+
+  /* The graph above the list, the panel beside both: a step chosen in
+   * either opens its form in view. */
+  .workflow-builder[data-graph] .workflow-builder-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* The panel stays in view while the list scrolls past it. */
+  .workflow-builder-panel {
+    position: sticky;
+    top: var(--di-space-12);
+  }
+}
+
+.workflow-builder-graph,
+.workflow-builder-outline,
+.workflow-builder-panel {
+  min-width: 0;
+}
+
+.workflow-builder-outline,
+.workflow-builder-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+.workflow-builder-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  min-width: 0;
+  background: var(--di-bg-surface);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+  padding: var(--di-space-8) var(--di-space-12);
+}
+
+/* The selected step: its border, and its title's weight, not colour alone. */
+.workflow-builder-step[data-selected] {
+  border-color: var(--di-focus-ring-color);
+  box-shadow: inset 3px 0 0 var(--di-focus-ring-color);
+}
+
+.workflow-builder-select {
+  text-align: start;
+  white-space: normal;
+}
+
+.workflow-builder-step[data-selected] > .workflow-editor-card-head .workflow-builder-select,
+.workflow-builder-step[data-selected] > .workflow-builder-select {
+  text-decoration: underline;
+}
+
+.workflow-builder-drop {
+  display: flex;
+  justify-content: center;
+}
+
+.workflow-builder-branches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  align-items: flex-start;
+}
+
+.workflow-builder-branches > .workflow-editor-branch {
+  align-self: stretch;
+}

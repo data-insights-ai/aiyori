@@ -5125,7 +5125,8 @@
       "wait": "Warten",
       "condition": "Bedingung",
       "entry": "Eintrag",
-      "remind": "Erinnerung"
+      "remind": "Erinnerung",
+      "parallel": "Parallel"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5214,14 +5215,10 @@
     },
     "editor": {
       "newTitle": "Neuer Workflow",
-      "newWorkspaceTitle": "Neuer Workflow des Arbeitsbereichs",
-      "editTitle": "{{name}} bearbeiten",
       "name": "Name",
       "when": "Wenn",
       "then": "Dann",
       "trigger": "Startet",
-      "create": "Workflow erstellen",
-      "save": "Speichern",
       "stepTitle": "Schritt {{n}}: {{kind}}",
       "branch": "Zweig {{n}} von {{count}}: {{name}}",
       "moveUp": "Nach oben",
@@ -5342,7 +5339,10 @@
       "unknownReference": "{{ref}} liefert weder der Auslöser noch ein früherer Schritt.",
       "weekdaysOrDay": "Entweder Wochentage oder ein Tag des Monats.",
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
-      "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“."
+      "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
+      "branch": "Ein Zweig enthält eine Liste von Schritten.",
+      "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
+      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5383,7 +5383,10 @@
       "ownerId": "Für",
       "wait": "Auf eine Entscheidung warten",
       "personId": "Person",
-      "inMinutes": "In … Minuten"
+      "inMinutes": "In … Minuten",
+      "branches": "Zweige",
+      "join": "Weiter",
+      "n": "Abzuwartende Zweige"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5401,7 +5404,8 @@
       "deadlineMinutes": "Leer: 7 Tage.",
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
-      "votes": "Leer: änderbar, bis die Umfrage endet."
+      "votes": "Leer: änderbar, bis die Umfrage endet.",
+      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht."
     },
     "choice": {
       "thread": {
@@ -5445,6 +5449,11 @@
         "fri": "Freitag",
         "sat": "Samstag",
         "sun": "Sonntag"
+      },
+      "join": {
+        "all": "Wenn alle Zweige beendet sind",
+        "any": "Wenn ein Zweig beendet ist",
+        "n": "Wenn so viele beendet sind"
       }
     },
     "value": {
@@ -5466,7 +5475,9 @@
       "voters": "Anzahl der Abstimmenden",
       "winner": "Option mit den meisten Stimmen",
       "tie": "Gleichstand",
-      "deleted": "gelöscht"
+      "deleted": "gelöscht",
+      "ended": "beendete Zweige",
+      "endedCount": "Anzahl beendeter Zweige"
     },
     "overview": {
       "title": "Workflows",
@@ -5500,6 +5511,29 @@
       "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
       "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
+    },
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Version speichern",
+      "saved": "Version {{version}} gespeichert.",
+      "draft": "Ihre Änderungen sind ein Entwurf, bis Sie eine Version speichern.",
+      "addAtEnd": "Schritt am Ende hinzufügen",
+      "addBefore": "Schritt vor Schritt {{n}} hinzufügen",
+      "addTitle": "Schritt hinzufügen",
+      "addBranch": "Zweig hinzufügen",
+      "branchAdded": "Zweig {{n}} hinzugefügt",
+      "branchRemoved": "Zweig {{n}} mit seinen Schritten entfernt",
+      "graph": "Graph des Workflows",
+      "removeBranch": "Zweig {{n}} entfernen",
+      "branchOf": "Zweig {{n}} von {{count}}",
+      "hasProblems": "Hat Probleme",
+      "moveToBranch": "In Zweig verschieben",
+      "moveTitle": "{{kind}} in einen Zweig verschieben",
+      "branch": "Zweig",
+      "move": "Verschieben",
+      "movedTo": "An das Ende von {{list}} verschoben.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Was ihn startet"
     }
   }
 }

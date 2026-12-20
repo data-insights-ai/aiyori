@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Stack } from '@data-insights-ai/ui';
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { usePhoneLayout } from '../../../ui/media';
+import { SideDialog } from '../../../ui/page/dialogs';
+import {
+  type WorkflowNode,
+  Heading,
+  StepForm,
+  TriggerForm,
+  at,
+  useEditing,
+  useKindLabel,
+} from '../editor';
+import { useSelection } from './selection';
+
+/** The title of what is selected: "When", or the step's "Step 2: Post". */
+function useSelectedTitle(): string | undefined {
+  const { t } = useTranslation();
+  const label = useKindLabel();
+  const { definition } = useEditing();
+  const { selected } = useSelection();
+  if (selected[0] === 'trigger') return t('workflows.builder.triggerTitle');
+  const node = at(definition, selected) as WorkflowNode | undefined;
+  if (!node) return undefined;
+  const n = Number(selected[selected.length - 1]) + 1;
+  return t('workflows.editor.stepTitle', { n, kind: label('step', node.kind) });
+}
+
+function SelectedForm() {
+  const { selected } = useSelection();
+  return selected[0] === 'trigger' ? <TriggerForm /> : <StepForm path={selected} role="step" />;
+}
+
+/**
+ * The selected step's form (ADR 0037, "Authoring"): at a desk a panel
+ * beside the list and the graph; on a phone, where the list stands
+ * alone, a dialog over it that `onClose` (Done, Escape) closes, back to
+ * the list. Its fields change the draft at once.
+ */
+export function StepPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const phone = usePhoneLayout();
+  const title = useSelectedTitle();
+  const headingId = useId();
+  if (title === undefined) return null;
+  if (phone) {
+    if (!open) return null;
+    return (
+      <SideDialog title={title} onClose={onClose}>
+        <SelectedForm />
+      </SideDialog>
+    );
+  }
+  return (
+    <section className="workflow-editor-card workflow-builder-panel" aria-labelledby={headingId}>
+      <Stack gap={16}>
+        <Heading level={2} id={headingId}>
+          {title}
+        </Heading>
+        <SelectedForm />
+      </Stack>
+    </section>
+  );
+}

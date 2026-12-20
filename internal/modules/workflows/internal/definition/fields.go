@@ -36,6 +36,7 @@ const (
 	FieldAssistant   FieldType = "assistant"
 	FieldComparisons FieldType = "comparisons"
 	FieldSteps       FieldType = "steps"
+	FieldBranches    FieldType = "branches"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -87,6 +88,8 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)
+	case FieldBranches:
+		c.branches(path, f, v, scope)
 	default:
 		c.checkList(path, f, v, scope)
 	}

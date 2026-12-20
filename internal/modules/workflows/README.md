@@ -11,7 +11,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`, `parallel.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -21,7 +21,7 @@ versions, checks them against the catalog of kinds, and runs them.
 - A definition is JSON: `trigger` and `steps`, each with a `kind` and
   the fields `listWorkflowKinds` gives for it, each field with its type
   (`x-field-type`) and its place in a form (`x-order`), from which the
-  web app's list editor builds its forms. A text field names a
+  web app's builder builds its forms. A text field names a
   value of the trigger or an earlier step between double braces; a
   field that names a place, a person or an assistant takes an id, or a
   whole-value reference to one the engine produced, never text.
@@ -29,7 +29,8 @@ versions, checks them against the catalog of kinds, and runs them.
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`; the steps `assistant`, `post`, `ask`, `poll`,
-  `wait`, `condition`, `entry`, `remind`, and the engine runs each; a
+  `wait`, `condition`, `parallel`, `entry`, `remind`, and the engine
+  runs each; a
   step of a kind this release does not know (a newer version's) fails
   its run as `stepUnavailable`. `document` follows with ADR 0038's
   documents.
@@ -85,8 +86,7 @@ versions, checks them against the catalog of kinds, and runs them.
   the workflow as `stepNotAllowed`. Its limits are the workflows per
   channel, the runs of one workflow per hour and at once, the failed
   runs in a row before a pause, the depth of what runs cause, the steps
-  per definition (nested ones included), the branches per `parallel`
-  (held until that kind comes in 0.6.0), the shortest interval of a
+  per definition (nested ones included), the branches per `parallel`, the shortest interval of a
   `schedule` (its `everyMinutes`, and the gap between its times, over
   midnight when it fires on two days in a row) and the bytes of data per
   run (`DataSize`: names and values); each counts as at most the
@@ -145,7 +145,15 @@ versions, checks them against the catalog of kinds, and runs them.
   order of their ids), before any row. Only a running or waiting
   run that ends starts the oldest queued one; a retry queues like a
   start.
-- The job `workflows.advance` does one step and is enqueued in the
+- A run has one position per open branch: `Position` is its own, and
+  each branch of a `parallel` step it started keeps its step's path in
+  the run's data under `run.branch.<path>` (`branches.go`), as the run
+  keeps its thread there; `WakeStep` and `RunAtStep` find a run by a
+  step at any of its positions. The join (`internal/runs/parallel.go`)
+  cancels the branches still open, closes their buttons and polls and
+  stops an assistant's answer, and drops their positions.
+- The job `workflows.advance` does one step at each position, the
+  innermost branches first (`job.go`), and is enqueued in the
   transaction that leaves the run running. It rebuilds the owner as
   they authenticate now, without the key that enabled the workflow, and
   checks they read the run's channel; then it claims the step, which
