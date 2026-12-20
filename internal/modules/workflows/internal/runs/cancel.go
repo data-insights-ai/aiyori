@@ -125,3 +125,25 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 	}
 	return nil
 }
+
+// refused closes what the job's steps opened when its move was refused
+// because the run ended meanwhile (a person's cancel, most often): the
+// cancel looked before the job posted, so the buttons, the poll or the
+// agent's answer the job opened would wait for nothing. A run another
+// job moved on still waits for them.
+func (s *Service) refused(ctx context.Context, j *job) {
+	r, err := s.p.Store.Run(ctx, j.r.ID)
+	if err != nil || !r.State.Ended() {
+		return
+	}
+	var errs []error
+	for _, st := range j.claims {
+		if slices.Contains(formKinds, st.Kind) {
+			errs = append(errs, s.closeForm(ctx, j.w, r.ID, st))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a job opened for an ended run could not be closed",
+			slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+}

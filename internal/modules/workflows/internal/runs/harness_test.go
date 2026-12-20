@@ -159,6 +159,9 @@ type fakeChat struct {
 	// there is,
 	// as an answer may close meanwhile.
 	reading func(messageID uuid.UUID)
+	// posting, when set, runs once right before the next post, as a
+	// person may cancel the run meanwhile.
+	posting func()
 }
 
 type post struct {
@@ -237,6 +240,13 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewM
 }
 
 func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	c.mu.Lock()
+	hook := c.posting
+	c.posting = nil
+	c.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	// A poll is checked before the post looks for its id, as chat's
 	// polls.Prepare is.
 	if err := c.preparePoll(ctx, in.Poll); err != nil {

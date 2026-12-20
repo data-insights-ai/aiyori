@@ -66,10 +66,20 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 			return err
 		}
 	}
+	return s.moveOn(ctx, j)
+}
+
+// moveOn stores where the job leaves the run. A move the run refuses
+// because it ended meanwhile closes what the job opened (refused).
+func (s *Service) moveOn(ctx context.Context, j *job) error {
 	next := j.settle(s.p.Now())
 	ev := workflows.RunEventOf(next)
 	ev.Acted = j.acted
-	return settled(s.move(ctx, next, r, j.records, ev))
+	err := s.move(ctx, next, j.r, j.records, ev)
+	if errors.Is(err, workflows.ErrConflict) {
+		s.refused(ctx, j)
+	}
+	return settled(err)
 }
 
 // actAt acts at one position of the job's run. done says the job is over:
@@ -92,6 +102,7 @@ func (s *Service) actAt(ctx context.Context, j *job, owner context.Context, step
 	if err != nil {
 		return true, err
 	}
+	j.claims = append(j.claims, claim)
 	j.w = s.withAccount(ctx, j.w)
 	if ended := j.apply(step, claim, out, s.p.Now()); ended != nil {
 		return true, s.finish(ctx, j, *ended)

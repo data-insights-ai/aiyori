@@ -269,3 +269,36 @@ func TestTheRoundClosesTheAskAndPollOfAnEndedRun(t *testing.T) {
 		}
 	}
 }
+
+// A cancel that looked before the job posted found nothing to close: the
+// job, whose move the ended run refuses, closes what it posted.
+func TestACancelBeforeThePostClosesWhatTheJobPosted(t *testing.T) {
+	for _, kind := range []string{"ask", "poll"} {
+		w := newWorld(t)
+		def := pollThen
+		if kind == "ask" {
+			def = askThen(quoted(w.member), "")
+		}
+		started, err := w.runs.Start(w.as(w.member), w.create(def).ID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.chat.posting = func() {
+			if _, err := w.runs.Cancel(w.as(w.owner), started.ID); err != nil {
+				t.Error(err)
+			}
+		}
+		w.work()
+		posts := w.chat.posted()
+		if d := w.run(started.ID); d.State != workflows.RunCanceled || len(posts) != 1 {
+			t.Fatalf("%s: run %s, posts %+v; want it canceled after the post", kind, d.State, posts)
+		}
+		closed := w.chat.askOf(posts[0].id).closed
+		if kind == "poll" {
+			closed = w.chat.pollOf(posts[0].id).closed != nil
+		}
+		if !closed {
+			t.Errorf("%s: what the job posted stays open", kind)
+		}
+	}
+}

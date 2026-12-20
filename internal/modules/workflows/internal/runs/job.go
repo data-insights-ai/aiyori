@@ -21,6 +21,8 @@ type job struct {
 	dataLimit int
 	records   []workflows.StepRun
 	acted     []audit.Entry
+	// claims are the steps this job acted at, with their effect ids.
+	claims    []workflows.StepRun
 	moved     bool
 	waitUntil time.Time
 }
