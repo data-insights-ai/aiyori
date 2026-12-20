@@ -161,11 +161,11 @@ check_images() {
 	printf '%s' "$out"
 }
 
-# valid_tag <tag>: exactly vX.Y.Z or a release candidate vX.Y.Z-rc.N (N
-# from 1), so the tag never reads as an option or a path. A candidate is
-# verified, deployed and rolled back as a release (deploy/OPERATIONS.md,
-# Release candidates). Matched as one string, not line by line, so a
-# value of several lines cannot pass on one good line.
+# valid_tag <tag>: exactly vX.Y.Z or a pre-release vX.Y.Z-beta.N or
+# vX.Y.Z-rc.N (N from 1), so the tag never reads as an option or a path. A
+# pre-release is verified, deployed and rolled back as a release
+# (deploy/OPERATIONS.md, Pre-releases). Matched as one string, not line
+# by line, so a value of several lines cannot pass on one good line.
 valid_tag() {
 	[[ ${1:-} =~ ^$release_pattern$ ]]
 }
