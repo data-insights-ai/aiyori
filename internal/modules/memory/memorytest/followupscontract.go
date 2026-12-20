@@ -32,13 +32,18 @@ func followUps(t *testing.T, s memory.Store) {
 	asked.Kind, asked.OwnerID, asked.CreatedAt = memory.KindQuestion, uuid.NewV7(), from
 	actingDone.ClosedAt = from
 	insert(t, s, second, question, due, early, late, done, unowned, elsewhere, proposed, acting, asked, actingDone)
-	if got, err := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 10); err != nil || !slices.Equal(ids(got), sortedIDs(due, second, acting)) {
+	got, err := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, uuid.UUID{}, 10)
+	if err != nil || !slices.Equal(ids(got), sortedIDs(due, second, acting)) {
 		t.Errorf("the action items due in the hour: %v, %v", ids(got), err)
 	}
-	if got, _ := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 1); !slices.Equal(ids(got), sortedIDs(due, second, acting)[:1]) {
+	if got, _ := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, uuid.UUID{}, 1); !slices.Equal(ids(got), sortedIDs(due, second, acting)[:1]) {
 		t.Errorf("the first due: %v", ids(got))
 	}
-	if got, _ := s.FollowUpsDue(ctx, general, memory.KindQuestion, from, to, 10); !slices.Equal(ids(got), sortedIDs(question, asked)) {
+	first := sortedIDs(due, second, acting)
+	if got, _ := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, first[0], 10); !slices.Equal(ids(got), first[1:]) {
+		t.Errorf("the due after the first: %v", ids(got))
+	}
+	if got, _ := s.FollowUpsDue(ctx, general, memory.KindQuestion, from, to, uuid.UUID{}, 10); !slices.Equal(ids(got), sortedIDs(question, asked)) {
 		t.Errorf("the questions confirmed or in effect in the hour: %v", ids(got))
 	}
 }

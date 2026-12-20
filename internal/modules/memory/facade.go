@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -69,16 +70,36 @@ func (s *Service) rejected(ctx context.Context, id, workflowRunID uuid.UUID) (De
 	return DecisionRejected, nil
 }
 
+// Entry is one entry for a caller who reads its channel; ErrNotFound for
+// anyone else, as for an entry that is gone. The workflows module reads
+// the entry of a channel-entries.changed it heard as the workflow's owner.
+func (s *Service) Entry(ctx context.Context, id uuid.UUID) (Entry, error) {
+	e, err := s.p.Store.Entry(ctx, id)
+	if err != nil {
+		return Entry{}, err
+	}
+	_, err = s.p.Chat.Channel(ctx, e.ChannelID)
+	switch {
+	case chat.Unreadable(err):
+		return Entry{}, ErrNotFound
+	case err != nil:
+		return Entry{}, err
+	}
+	return e, nil
+}
+
 // FollowUpsDue lists up to limit of a channel's confirmed, open entries
-// of kind that name a person, whose time came in [from, to): a question's
-// confirmation, an action item's due date. It checks no caller: the
-// event rules remind each such person of their own entries alone
-// (internal/modules/assistant/internal/rules), as the record keeps them.
-func (s *Service) FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, limit int) ([]Entry, error) {
+// of kind that name a person, whose time came in [from, to), by id after
+// the cursor: a question's confirmation, an action item's due date. It
+// checks no caller: the event rules remind each such person of their own entries alone
+// (internal/modules/assistant/internal/rules), and the workflows module's
+// recordChanged trigger starts a run per entry that is overdue, for an
+// owner it checked reads the channel.
+func (s *Service) FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, after uuid.UUID, limit int) ([]Entry, error) {
 	if kind != KindQuestion && kind != KindActionItem {
 		return nil, fmt.Errorf("%w: kind: question or actionItem", ErrInvalidInput)
 	}
-	return s.p.Store.FollowUpsDue(ctx, channelID, kind, from, to, limit)
+	return s.p.Store.FollowUpsDue(ctx, channelID, kind, from, to, after, limit)
 }
 
 // NotesFor are the notes an assistant's run reads for its owner: none

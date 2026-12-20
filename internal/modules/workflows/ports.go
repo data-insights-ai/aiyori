@@ -124,6 +124,11 @@ type RunStore interface {
 	// version's trigger is of kind and listens in channelID: the place
 	// it names, or the workflow's own channel when it names none.
 	Triggered(ctx context.Context, kind string, channelID uuid.UUID) ([]Workflow, error)
+	// TriggeredEverywhere returns up to limit enabled workflows that act
+	// (Workflow.Acts) whose current version's trigger is of kind, by id
+	// after the cursor, in every channel and label, each with when it was
+	// last enabled.
+	TriggeredEverywhere(ctx context.Context, kind string, after uuid.UUID, limit int) ([]Armed, error)
 	// InsertRun stores r under the workflow's lock: skipped when the
 	// workflow started l.PerHour runs in r's channel in the hour before
 	// r.CreatedAt, queued when l.AtOnce of its runs there are open,

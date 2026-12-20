@@ -40,12 +40,7 @@ func (s *Store) Triggered(_ context.Context, kind string, channelID uuid.UUID) (
 	defer s.mu.Unlock()
 	var out []workflows.Workflow
 	for _, w := range s.workflows {
-		var def struct {
-			Trigger struct {
-				Kind  string `json:"kind"`
-				Place string `json:"place"`
-			} `json:"trigger"`
-		}
+		var def trigger
 		if !w.Enabled || w.OwnerID == (uuid.UUID{}) || json.Unmarshal(w.Definition, &def) != nil {
 			continue
 		}
@@ -54,6 +49,33 @@ func (s *Store) Triggered(_ context.Context, kind string, channelID uuid.UUID) (
 		}
 	}
 	return out, nil
+}
+
+// trigger is the kind and place of a definition's trigger.
+type trigger struct {
+	Trigger struct {
+		Kind  string `json:"kind"`
+		Place string `json:"place"`
+	} `json:"trigger"`
+}
+
+// TriggeredEverywhere implements workflows.RunStore.
+func (s *Store) TriggeredEverywhere(_ context.Context, kind string, after uuid.UUID, limit int) ([]workflows.Armed, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Armed
+	for _, w := range s.workflows {
+		var def trigger
+		if w.Acts() && w.ID.Compare(after) > 0 && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == kind {
+			since, ok := s.enabledAt[w.ID]
+			if !ok {
+				since = w.CreatedAt
+			}
+			out = append(out, workflows.Armed{Workflow: clone(w), Since: since})
+		}
+	}
+	slices.SortFunc(out, func(a, b workflows.Armed) int { return a.ID.Compare(b.ID) })
+	return out[:min(limit, len(out))], nil
 }
 
 // InsertRun implements workflows.RunStore.

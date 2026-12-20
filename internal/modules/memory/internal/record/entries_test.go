@@ -5,6 +5,7 @@ package record_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -61,8 +62,14 @@ func TestOnlyConfirmedEntriesAreKeptWhereTheChannelProposes(t *testing.T) {
 	if remembered, _ := h.Record.Remembered(bot, general.ID); len(remembered) != 1 || remembered[0].Text != "We ship on Friday" {
 		t.Fatalf("remembered = %+v", remembered)
 	}
-	if len(h.Store.Events()) != 4 || h.Store.Events()[0].Topic() != chat.ChannelTopic(general.ID) {
-		t.Errorf("events = %+v, want one per change on the channel's topic", h.Store.Events())
+	events := h.Store.Events()
+	changes := make([]memory.EntryChange, len(events))
+	for i, e := range events {
+		changes[i] = e.Change
+	}
+	want := []memory.EntryChange{memory.ChangeWritten, memory.ChangeWritten, memory.ChangeConfirmed, memory.ChangeRemoved}
+	if !slices.Equal(changes, want) || events[0].Topic() != chat.ChannelTopic(general.ID) {
+		t.Errorf("events = %+v, want one per change on the channel's topic, naming it", events)
 	}
 }
 
