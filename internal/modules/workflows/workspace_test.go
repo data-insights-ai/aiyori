@@ -329,7 +329,7 @@ func TestAWorkspaceWorkflowNamesNoPlaceButALabel(t *testing.T) {
 		})
 	}
 	got, err := w.s.Validate(w.as(w.admin), w.workspace(`{"trigger":{"kind":"member"},"steps":[
-	  {"id":"hi","kind":"agent","assistantId":"`+w.bot.String()+`","instruction":"Welcome.","thread":"none"}]}`))
+	  {"id":"hi","kind":"agent","agentId":"`+w.bot.String()+`","instruction":"Welcome.","thread":"none"}]}`))
 	if err != nil || len(got.Problems) != 0 || len(got.Places) != 0 {
 		t.Fatalf("valid: %+v %v", got, err)
 	}

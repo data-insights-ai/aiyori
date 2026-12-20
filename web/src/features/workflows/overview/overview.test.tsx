@@ -115,7 +115,7 @@ test('an admin creates a workspace workflow whose place is a label, and its step
     await within(label).findByRole('option', { name: 'customer' }),
   );
   await userEvent.selectOptions(
-    within(editor).getByRole('combobox', { name: 'Assistant' }),
+    within(editor).getByRole('combobox', { name: 'Agent' }),
     await within(editor).findByRole('option', { name: 'Release Helper' }),
   );
   await userEvent.type(within(editor).getByRole('textbox', { name: /Instruction/ }), 'Report.');

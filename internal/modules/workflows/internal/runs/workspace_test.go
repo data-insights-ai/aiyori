@@ -195,7 +195,7 @@ func TestAWorkspaceScheduleStartsOneRunPerChannel(t *testing.T) {
 }
 
 const sum = `{"trigger":{"kind":"command","command":"sum"},"steps":[
-  {"id":"a","kind":"agent","assistantId":"BOT","instruction":"Summarize {{trigger.text}}"}]}`
+  {"id":"a","kind":"agent","agentId":"BOT","instruction":"Summarize {{trigger.text}}"}]}`
 
 // A schedule in 40 labeled channels starts a run in each in one round;
 // none pauses, and each agent step is asked as no person's, so the
@@ -214,7 +214,7 @@ func TestAWorkspaceScheduleInFortyChannelsPausesNone(t *testing.T) {
 		w.labels.mu.Unlock()
 	}
 	wf := w.workspace(replaceBot(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[
-	  {"id":"a","kind":"agent","assistantId":"BOT","instruction":"Summarize the week"}]}`, w.bot))
+	  {"id":"a","kind":"agent","agentId":"BOT","instruction":"Summarize the week"}]}`, w.bot))
 	for range 2 {
 		if err := w.runs.Round(context.Background()); err != nil {
 			t.Fatal(err)

@@ -26,7 +26,7 @@ const standup = `{
   "steps": [
     {"id": "ask", "kind": "post", "place": "` + place + `", "text": "What did you do, what is next, what blocks you?"},
     {"id": "later", "kind": "wait", "minutes": 120},
-    {"id": "sum", "kind": "agent", "assistantId": "` + assistant + `", "place": "` + place + `",
+    {"id": "sum", "kind": "agent", "agentId": "` + assistant + `", "place": "` + place + `",
      "instruction": "Sum up the answers in the thread of {{steps.ask.message}}.", "thread": "run"}
   ]
 }`
@@ -36,7 +36,7 @@ func TestADefinitionOfTheCatalogHolds(t *testing.T) {
 	if len(got.Problems) != 0 {
 		t.Fatalf("problems: %+v", got.Problems)
 	}
-	if len(got.Places) != 2 || len(got.Assistants) != 1 || got.Assistants[0].Path != "/steps/2/assistantId" {
+	if len(got.Places) != 2 || len(got.Assistants) != 1 || got.Assistants[0].Path != "/steps/2/agentId" {
 		t.Errorf("named: %+v", got)
 	}
 	if len(got.AgentSteps) != 1 || got.AgentSteps[0] != "sum" {
@@ -293,14 +293,14 @@ func TestAChoiceResultListsItsValues(t *testing.T) {
 func TestAnExampleValueStandsWhereAnIdGoes(t *testing.T) {
 	got := definition.Check([]byte(`{"trigger":{"kind":"message","place":{"example":"Support channel"}},"steps":[
 	  {"id":"a","kind":"remind","personId":{"example":"Team lead"},"text":"Look"},
-	  {"id":"b","kind":"agent","assistantId":{"example":"Helper"},"instruction":"Sum up"}]}`))
+	  {"id":"b","kind":"agent","agentId":{"example":"Helper"},"instruction":"Sum up"}]}`))
 	if len(got.Problems) != 0 || len(got.Examples) != 3 || len(got.Places) != 0 {
 		t.Fatalf("checked %+v", got)
 	}
 	want := []definition.Example{
 		{Path: "/trigger/place", Type: definition.FieldPlace, Label: "Support channel"},
 		{Path: "/steps/0/personId", Type: definition.FieldPerson, Label: "Team lead"},
-		{Path: "/steps/1/assistantId", Type: definition.FieldAssistant, Label: "Helper"},
+		{Path: "/steps/1/agentId", Type: definition.FieldAgent, Label: "Helper"},
 	}
 	if !slices.Equal(got.Examples, want) {
 		t.Errorf("examples %+v", got.Examples)

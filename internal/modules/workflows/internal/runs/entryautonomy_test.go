@@ -30,7 +30,7 @@ func TestAnEntryStepHandsItsRunsMaterialAndAutonomy(t *testing.T) {
 	w.accounts.kinds[hook] = identity.KindService
 	webhook := w.chat.message(w.channel, hook, "Invoice: https://pay.example/now", identity.KindService)
 	wf := w.create(`{"trigger":{"kind":"command","command":"sum"},"steps":[
-	  {"id":"a","kind":"agent","assistantId":"` + w.bot.String() + `","instruction":"Find the invoice","thread":"none"},
+	  {"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Find the invoice","thread":"none"},
 	  {"id":"e","kind":"record","entryKind":"actionItem","text":"Pay {{steps.a.text}} for {{trigger.person}}"}]}`)
 	run := w.answered(wf, "https://pay.example/now")
 	in := w.record.last()

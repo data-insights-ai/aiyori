@@ -132,7 +132,7 @@ paths:
       description: >-
         The same body as createWorkflow. Returns every problem with the path
         of its field, the places the definition names and who pays each
-        assistant step. Stores nothing and is no permission to create. 404
+        agent step. Stores nothing and is no permission to create. 404
         for a channel the caller does not read.
       tags: [workflow]
       x-permission: signed-in
@@ -781,7 +781,7 @@ components:
         listWorkflowKinds gives for the kind. A text field may name a value
         of the trigger or of an earlier step between double braces
         ({{trigger.author}}, {{steps.<id>.text}}); a field that names a
-        place, a person or an assistant takes an id, or a reference to a
+        place, a person or an agent takes an id, or a reference to a
         value of that type the engine produced, or in validateWorkflow an
         example value {"example": "<label>"}.
       properties:
@@ -963,7 +963,7 @@ components:
           description: >-
             The values the problem names, by name, as its message puts them
             in: max and min (numbers), values (a list as text), ref (a
-            reference without braces), type (place, person or assistant),
+            reference without braces), type (place, person or agent),
             id (a step's id), of (what has no such field), error (why a
             pattern does not compile), deadline (a step's deadline in
             minutes).
@@ -977,7 +977,7 @@ components:
         a later release may add codes, and a client shows the message of one
         it does not know.
       enum:
-        - assistant
+        - agent
         - autonomy
         - boolean
         - channel
@@ -1082,14 +1082,14 @@ components:
             format: uuid
         payers:
           type: array
-          description: Who pays each assistant step.
+          description: Who pays each agent step.
           items:
             $ref: "#/components/schemas/WorkflowPayer"
         examples:
           type: array
           description: >-
             The example values the definition holds where a place, a person
-            or an assistant goes, written {"example": "<label>"}: checked for
+            or an agent goes, written {"example": "<label>"}: checked for
             their type only, so a shipped template validates without a
             workspace. createWorkflow and updateWorkflow refuse them; whoever
             applies the template puts an id there.
@@ -1126,7 +1126,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, assistant]
+          enum: [place, person, agent]
         label:
           type: string
     WorkflowKind:
@@ -1333,7 +1333,7 @@ components:
           format: double
           minimum: 0
           description: >-
-            What its assistant steps cost so far, rho-llm's estimate in US
+            What its agent steps cost so far, rho-llm's estimate in US
             dollars, paid by its channel's side; only for the channel's
             owners and admins, as `data`.
         createdAt:

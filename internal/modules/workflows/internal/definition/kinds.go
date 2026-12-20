@@ -79,7 +79,7 @@ var Triggers = []Kind{
 // document follows with ADR 0038's documents.
 var Steps = []Kind{
 	{Name: "agent", Fields: []Field{
-		{Name: "assistantId", Type: FieldAssistant, Required: true, Doc: "the assistant that answers"},
+		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
 		placeField,
 		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
 		threadField,

@@ -7503,7 +7503,7 @@ export interface paths {
         put?: never;
         /**
          * Check a workflow without storing it.
-         * @description The same body as createWorkflow. Returns every problem with the path of its field, the places the definition names and who pays each assistant step. Stores nothing and is no permission to create. 404 for a channel the caller does not read.
+         * @description The same body as createWorkflow. Returns every problem with the path of its field, the places the definition names and who pays each agent step. Stores nothing and is no permission to create. 404 for a channel the caller does not read.
          */
         post: operations["validateWorkflow"];
         delete?: never;
@@ -15348,7 +15348,7 @@ export interface components {
          * @enum {string}
          */
         WorkflowScope: "channel" | "workspace";
-        /** @description A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an assistant takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}. */
+        /** @description A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an agent takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}. */
         WorkflowNode: {
             kind: string;
         } & {
@@ -15435,7 +15435,7 @@ export interface components {
             /** @description The field, as a JSON pointer into the request (/definition/steps/2/text). */
             path: string;
             code: components["schemas"]["WorkflowProblemCode"];
-            /** @description The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes). */
+            /** @description The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or agent), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes). */
             params?: {
                 [key: string]: unknown;
             };
@@ -15446,7 +15446,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "assistant" | "autonomy" | "boolean" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -15470,9 +15470,9 @@ export interface components {
             problems: components["schemas"]["WorkflowProblem"][];
             /** @description The channels the definition names, its own channel first; none for a workspace workflow. */
             places: string[];
-            /** @description Who pays each assistant step. */
+            /** @description Who pays each agent step. */
             payers: components["schemas"]["WorkflowPayer"][];
-            /** @description The example values the definition holds where a place, a person or an assistant goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
+            /** @description The example values the definition holds where a place, a person or an agent goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
             examples?: components["schemas"]["WorkflowExample"][];
             allowed: components["schemas"]["WorkflowAllowance"];
         };
@@ -15487,7 +15487,7 @@ export interface components {
             /** @description The field, as a JSON pointer into the request. */
             path: string;
             /** @enum {string} */
-            type: "place" | "person" | "assistant";
+            type: "place" | "person" | "agent";
             label: string;
         };
         WorkflowKind: {
@@ -15611,7 +15611,7 @@ export interface components {
             };
             /**
              * Format: double
-             * @description What its assistant steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
+             * @description What its agent steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
              */
             costUsd?: number;
             /** Format: date-time */
@@ -29165,9 +29165,9 @@ export const appliedAssistantTemplateRemovedPartOutcomeValues: ReadonlyArray<Fla
 export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["assistant", "autonomy", "boolean", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel"];
-export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "assistant"];
+export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];
 export const workflowRunStepStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunStep"]["state"]> = ["running", "succeeded", "failed", "skipped"];

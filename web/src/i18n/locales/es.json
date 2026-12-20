@@ -5241,7 +5241,6 @@
       "label": "Lugar: canales con la etiqueta",
       "labelHint": "El flujo de trabajo se ejecuta en cada canal con esta etiqueta, cada ejecución en uno de ellos. La etiqueta se mantiene una vez creado el flujo de trabajo.",
       "channelOf": "{{name}}: canal",
-      "unknownAssistant": "Un asistente que usted no ve",
       "showZones": "Mostrar zonas horarias",
       "noZone": "Ninguna zona horaria coincide.",
       "showValues": "Mostrar {{name}}",
@@ -5273,10 +5272,10 @@
       "nameTaken": "Otro flujo de trabajo de este canal tiene este nombre.",
       "channelFull": "Este canal tiene tantos flujos de trabajo como se permiten.",
       "takesOver": "Al guardar los pasos cambiados, usted pasa a ser el propietario de este flujo de trabajo: se ejecuta entonces con sus permisos.",
-      "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo."
+      "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo.",
+      "unknownAgent": "Un agente que usted no ve"
     },
     "problem": {
-      "assistant": "Elija un asistente activo.",
       "autonomy": "Actuar o proponer.",
       "boolean": "Sí o no.",
       "channel": "Un canal que no sea una conversación directa ni esté cifrado de extremo a extremo.",
@@ -5342,7 +5341,8 @@
       "unknownReference": "{{ref}} no lo da ni el desencadenante ni un paso anterior.",
       "weekdaysOrDay": "O bien días de la semana o bien un día del mes.",
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
-      "zoneWithUntil": "Una zona horaria solo va con «hasta»."
+      "zoneWithUntil": "Una zona horaria solo va con «hasta».",
+      "agent": "Elija un agente habilitado que se ejecute en Aiyori."
     },
     "field": {
       "id": "Id del paso",
@@ -5358,7 +5358,6 @@
       "withFile": "Solo mensajes con un archivo",
       "command": "Comando",
       "label": "Texto del botón",
-      "assistantId": "Asistente",
       "instruction": "Instrucción",
       "thread": "Hilo",
       "onFailure": "Si falla",
@@ -5383,7 +5382,8 @@
       "ownerId": "Para",
       "wait": "Esperar una decisión",
       "personId": "Persona",
-      "inMinutes": "En … minutos"
+      "inMinutes": "En … minutos",
+      "agentId": "Agente"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5395,7 +5395,7 @@
       "words": "Palabras completas; cualquiera de ellas lo inicia.",
       "pattern": "Un patrón RE2 que el mensaje debe cumplir.",
       "command": "Sin la barra, como standup.",
-      "instruction": "El único texto que da instrucciones al asistente.",
+      "instruction": "El único texto que da instrucciones al agente.",
       "until": "En lugar de minutos, con una zona horaria.",
       "wait": "Una entrada en vigor no espera.",
       "deadlineMinutes": "Vacío: 7 días.",

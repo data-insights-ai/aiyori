@@ -23,8 +23,9 @@ versions, checks them against the catalog of kinds, and runs them.
   (`x-field-type`) and its place in a form (`x-order`), from which the
   web app's list editor builds its forms. A text field names a
   value of the trigger or an earlier step between double braces; a
-  field that names a place, a person or an assistant takes an id, or a
-  whole-value reference to one the engine produced, never text.
+  field that names a place, a person or an agent (`agentId`, one that
+  runs in Aiyori) takes an id, or a whole-value reference to one the
+  engine produced, never text.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,

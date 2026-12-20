@@ -129,19 +129,19 @@ test("lists: times and weekdays typed or chosen, an ask's buttons one field each
 test('a place is this channel, one the trigger gave or another; an assistant is chosen by name', async () => {
   const dialog = await edit({
     trigger: member,
-    steps: [{ id: 'sum', kind: 'agent', assistantId: '', instruction: 'Welcome them.' }],
+    steps: [{ id: 'sum', kind: 'agent', agentId: '', instruction: 'Welcome them.' }],
   });
   const card = step(dialog, 1);
   const place = within(card).getByRole('combobox', { name: 'Channel' });
   expect(within(place).getByRole('option', { name: 'This channel' })).toBeInTheDocument();
   await userEvent.selectOptions(place, 'Trigger: channel');
   await userEvent.selectOptions(
-    within(card).getByRole('combobox', { name: 'Assistant' }),
+    within(card).getByRole('combobox', { name: 'Agent' }),
     await within(card).findByRole('option', { name: 'Release Helper' }),
   );
   const def = await save(dialog);
   expect(def?.steps[0]).toMatchObject({ place: '{{trigger.place}}' });
-  expect(def?.steps[0]?.assistantId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(def?.steps[0]?.agentId).toMatch(/^[0-9a-f-]{36}$/);
   await userEvent.selectOptions(place, 'Another channel');
   expect(within(card).getByRole('combobox', { name: 'Channel: channel' })).toBeInTheDocument();
 });

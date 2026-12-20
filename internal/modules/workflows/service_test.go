@@ -88,7 +88,7 @@ func (w world) request(def string) workflows.Request {
 
 func (w world) welcome() string {
 	return `{"trigger":{"kind":"member"},"steps":[
-	  {"id":"hi","kind":"agent","assistantId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
+	  {"id":"hi","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
 	  {"id":"tell","kind":"post","place":"` + w.other.String() + `","text":"{{trigger.member}} joined."}]}`
 }
 
@@ -121,7 +121,7 @@ func TestAWorkflowNamesOnlyPlacesAndAccountsItsOwnerMayUse(t *testing.T) {
 	cases := map[string]struct{ def, path string }{
 		"a place the owner does not read": {strings.ReplaceAll(w.welcome(), w.other.String(), uuid.NewV7().String()), "/definition/steps/1/place"},
 		"an encrypted place":              {strings.ReplaceAll(w.welcome(), w.other.String(), w.sealed.String()), "/definition/steps/1/place"},
-		"a person as the assistant":       {strings.ReplaceAll(w.welcome(), w.bot.String(), w.member.String()), "/definition/steps/0/assistantId"},
+		"a person as the assistant":       {strings.ReplaceAll(w.welcome(), w.bot.String(), w.member.String()), "/definition/steps/0/agentId"},
 		"a definition of no kind":         {`{"trigger":{"kind":"rain"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`, "/definition/trigger/kind"},
 	}
 	for name, c := range cases {
@@ -471,7 +471,7 @@ func TestANameIsCheckedAlone(t *testing.T) {
 func TestADefinitionIsCheckedWithoutAChannel(t *testing.T) {
 	w := newWorld(t)
 	def := []byte(`{"trigger":{"kind":"member","place":{"example":"Team"}},"steps":[
-	  {"id":"hi","kind":"agent","assistantId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
+	  {"id":"hi","kind":"agent","agentId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
 	problems, err := w.s.CheckDefinition(context.Background(), def)
 	if err != nil || len(problems) != 0 {
 		t.Fatalf("checked %+v %v", problems, err)

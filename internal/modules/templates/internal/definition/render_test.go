@@ -138,7 +138,7 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 			map[string]any{"kind": "assistant", "displayName": "Bot"},
 			map[string]any{"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Ask", "definition": map[string]any{
 				"trigger": map[string]any{"kind": "member"},
-				"steps":   []any{map[string]any{"id": "a", "kind": "agent", "assistantId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
+				"steps":   []any{map[string]any{"id": "a", "kind": "agent", "agentId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
 			}},
 		},
 	})
@@ -156,7 +156,7 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 	}
 	fields := definition.WithAssistant(parts[1], "a1", catalog())
 	steps := fields["definition"].(map[string]any)["steps"].([]any)
-	if got := steps[0].(map[string]any)["assistantId"]; got != "a1" || fields["channelId"] != c1 || fields["name"] != "Ask" {
+	if got := steps[0].(map[string]any)["agentId"]; got != "a1" || fields["channelId"] != c1 || fields["name"] != "Ask" {
 		t.Errorf("filled %+v", fields)
 	}
 	if got := definition.WithAssistant(parts[0], "a1", catalog()); got["displayName"] != "Bot" {

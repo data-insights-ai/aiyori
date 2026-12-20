@@ -88,7 +88,7 @@ func (w *world) assistantFlow(place, extra string) workflows.Workflow {
 	}
 	// No command's name: a test starts several in the channel.
 	return w.create(`{"trigger":{"kind":"command"},"steps":[
-	  {"id":"a","kind":"agent",` + place + `"assistantId":"` + w.bot.String() + `","instruction":"Summarize {{trigger.text}}"` + extra + `},
+	  {"id":"a","kind":"agent",` + place + `"agentId":"` + w.bot.String() + `","instruction":"Summarize {{trigger.text}}"` + extra + `},
 	  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"}]}`)
 }
 
@@ -155,7 +155,7 @@ func TestAnAssistantStepElsewhereIsBilledToItsWorkflow(t *testing.T) {
 	w.chat.join(w.second, w.bot)
 	w.create(`{"trigger":{"kind":"message","words":["plan"]},"steps":[
 	  {"id":"a","kind":"agent","place":"` + w.second.String() + `",` +
-		`"assistantId":"` + w.bot.String() + `","instruction":"Sum up {{trigger.text}} by {{trigger.author}}"}]}`)
+		`"agentId":"` + w.bot.String() + `","instruction":"Sum up {{trigger.text}} by {{trigger.author}}"}]}`)
 	msg := w.chat.message(w.channel, w.member, "the secret plan", identity.KindPerson)
 	if err := w.runs.MessagePosted(context.Background(), w.channel, msg); err != nil {
 		t.Fatal(err)
@@ -284,7 +284,7 @@ func TestAnAnswerThatClosesWhileTheStepActsIsNotLost(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
 	wf := w.create(`{"trigger":{"kind":"command","command":"sum"},"steps":[
-	  {"id":"a","kind":"agent","assistantId":"` + w.bot.String() + `","instruction":"Sum up."}]}`)
+	  {"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Sum up."}]}`)
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
 	if err != nil {
 		t.Fatal(err)

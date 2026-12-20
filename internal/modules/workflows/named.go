@@ -92,7 +92,7 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	}
 	for _, n := range c.Assistants {
 		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
-			out = append(out, problem("/definition"+n.Path, definition.CodeAssistant, nil))
+			out = append(out, problem("/definition"+n.Path, definition.CodeAgent, nil))
 		}
 	}
 	return out, nil

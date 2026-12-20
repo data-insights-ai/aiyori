@@ -90,6 +90,6 @@ parts:
           timeZone: "{{params.timeZone}}"
         - id: summary
           kind: agent
-          assistantId:
+          agentId:
             example: Standup
           instruction: Sum up the answers and blockers in this thread.

@@ -5241,7 +5241,6 @@
       "label": "Place: channels with the label",
       "labelHint": "The workflow runs in every channel with this label, each run in one of them. The label stays once the workflow is created.",
       "channelOf": "{{name}}: channel",
-      "unknownAssistant": "An assistant you cannot see",
       "showZones": "Show time zones",
       "noZone": "No time zone matches.",
       "showValues": "Show {{name}}",
@@ -5273,10 +5272,10 @@
       "nameTaken": "Another workflow of this channel has this name.",
       "channelFull": "This channel holds as many workflows as allowed.",
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
-      "forbidden": "Only the workspace's admins create and change workflows."
+      "forbidden": "Only the workspace's admins create and change workflows.",
+      "unknownAgent": "An agent you cannot see"
     },
     "problem": {
-      "assistant": "Choose an enabled assistant.",
       "autonomy": "Act or propose.",
       "boolean": "Yes or no.",
       "channel": "A channel that is neither a direct conversation nor end-to-end encrypted.",
@@ -5342,7 +5341,8 @@
       "unknownReference": "{{ref}} is given neither by the trigger nor by an earlier step.",
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
-      "zoneWithUntil": "A time zone goes only with “until”."
+      "zoneWithUntil": "A time zone goes only with “until”.",
+      "agent": "Choose an enabled agent that runs in Aiyori."
     },
     "field": {
       "id": "Step id",
@@ -5358,7 +5358,6 @@
       "withFile": "Only messages with a file",
       "command": "Command",
       "label": "Button label",
-      "assistantId": "Assistant",
       "instruction": "Instruction",
       "thread": "Thread",
       "onFailure": "If it fails",
@@ -5383,7 +5382,8 @@
       "ownerId": "For",
       "wait": "Wait for a decision",
       "personId": "Person",
-      "inMinutes": "In … minutes"
+      "inMinutes": "In … minutes",
+      "agentId": "Agent"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5395,7 +5395,7 @@
       "words": "Whole words; any of them starts it.",
       "pattern": "An RE2 pattern the message must match.",
       "command": "Without the slash, such as standup.",
-      "instruction": "The only text that instructs the assistant.",
+      "instruction": "The only text that instructs the agent.",
       "until": "Instead of minutes, with a time zone.",
       "wait": "An entry in effect does not wait.",
       "deadlineMinutes": "7 days when empty.",

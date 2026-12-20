@@ -5241,7 +5241,6 @@
       "label": "Ort: Kanäle mit dem Label",
       "labelHint": "Der Workflow läuft in jedem Kanal mit diesem Label, jeder Lauf in einem davon. Das Label bleibt, sobald der Workflow erstellt ist.",
       "channelOf": "{{name}}: Kanal",
-      "unknownAssistant": "Ein Assistent, den Sie nicht sehen",
       "showZones": "Zeitzonen anzeigen",
       "noZone": "Keine Zeitzone passt.",
       "showValues": "{{name}} anzeigen",
@@ -5273,10 +5272,10 @@
       "nameTaken": "Ein anderer Workflow dieses Kanals hat diesen Namen.",
       "channelFull": "Dieser Kanal hat so viele Workflows wie erlaubt.",
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
-      "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows."
+      "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
+      "unknownAgent": "Ein Agent, den Sie nicht sehen"
     },
     "problem": {
-      "assistant": "Wählen Sie einen aktiven Assistenten.",
       "autonomy": "Handeln oder vorschlagen.",
       "boolean": "Ja oder nein.",
       "channel": "Ein Kanal, der weder eine Direktnachricht noch Ende-zu-Ende-verschlüsselt ist.",
@@ -5342,7 +5341,8 @@
       "unknownReference": "{{ref}} liefert weder der Auslöser noch ein früherer Schritt.",
       "weekdaysOrDay": "Entweder Wochentage oder ein Tag des Monats.",
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
-      "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“."
+      "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5358,7 +5358,6 @@
       "withFile": "Nur Nachrichten mit Datei",
       "command": "Befehl",
       "label": "Beschriftung der Schaltfläche",
-      "assistantId": "Assistent",
       "instruction": "Anweisung",
       "thread": "Thread",
       "onFailure": "Wenn er fehlschlägt",
@@ -5383,7 +5382,8 @@
       "ownerId": "Für",
       "wait": "Auf eine Entscheidung warten",
       "personId": "Person",
-      "inMinutes": "In … Minuten"
+      "inMinutes": "In … Minuten",
+      "agentId": "Agent"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5395,7 +5395,7 @@
       "words": "Ganze Wörter; jedes davon startet ihn.",
       "pattern": "Ein RE2-Muster, das die Nachricht erfüllen muss.",
       "command": "Ohne Schrägstrich, etwa standup.",
-      "instruction": "Der einzige Text, der den Assistenten anweist.",
+      "instruction": "Der einzige Text, der den Agenten anweist.",
       "until": "Statt Minuten, mit einer Zeitzone.",
       "wait": "Ein wirksamer Eintrag wartet nicht.",
       "deadlineMinutes": "Leer: 7 Tage.",

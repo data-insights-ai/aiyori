@@ -92,7 +92,7 @@ func (s *Service) askAssistant(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	assistantID, err := targetOf(a, "assistantId")
+	assistantID, err := targetOf(a, "agentId")
 	if err != nil {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // an assistant the run does not hold fails the step
 	}
@@ -217,7 +217,7 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if root == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = reply.String()
 	}
-	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "assistantId": assistantID.String()})}, nil
+	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "agentId": assistantID.String()})}, nil
 }
 
 // unanswered is how a closed answer without an answer fails its step:

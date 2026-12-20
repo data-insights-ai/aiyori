@@ -77,7 +77,7 @@ func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
 		c.Places = append(c.Places, n)
 	case FieldPerson:
 		c.People = append(c.People, n)
-	case FieldAssistant:
+	case FieldAgent:
 		c.Assistants = append(c.Assistants, n)
 	}
 }

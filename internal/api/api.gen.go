@@ -4827,15 +4827,15 @@ func (e WorkflowCreators) Valid() bool {
 
 // Defines values for WorkflowExampleType.
 const (
-	WorkflowExampleTypeAssistant WorkflowExampleType = "assistant"
-	WorkflowExampleTypePerson    WorkflowExampleType = "person"
-	WorkflowExampleTypePlace     WorkflowExampleType = "place"
+	WorkflowExampleTypeAgent  WorkflowExampleType = "agent"
+	WorkflowExampleTypePerson WorkflowExampleType = "person"
+	WorkflowExampleTypePlace  WorkflowExampleType = "place"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowExampleType enum.
 func (e WorkflowExampleType) Valid() bool {
 	switch e {
-	case WorkflowExampleTypeAssistant:
+	case WorkflowExampleTypeAgent:
 		return true
 	case WorkflowExampleTypePerson:
 		return true
@@ -4881,7 +4881,7 @@ func (e WorkflowPayerSide) Valid() bool {
 
 // Defines values for WorkflowProblemCode.
 const (
-	WorkflowProblemCodeAssistant            WorkflowProblemCode = "assistant"
+	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
 	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
@@ -4953,7 +4953,7 @@ const (
 // Valid indicates whether the value is a known member of the WorkflowProblemCode enum.
 func (e WorkflowProblemCode) Valid() bool {
 	switch e {
-	case WorkflowProblemCodeAssistant:
+	case WorkflowProblemCodeAgent:
 		return true
 	case WorkflowProblemCodeAutonomy:
 		return true
@@ -14195,7 +14195,7 @@ type WorkflowCreators string
 type WorkflowDefinition struct {
 	Steps []WorkflowNode `json:"steps"`
 
-	// Trigger A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an assistant takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}.
+	// Trigger A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an agent takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}.
 	Trigger WorkflowNode `json:"trigger"`
 }
 
@@ -14274,7 +14274,7 @@ type WorkflowList struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// WorkflowNode A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an assistant takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}.
+// WorkflowNode A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an agent takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}.
 type WorkflowNode struct {
 	Kind                 string                 `json:"kind"`
 	AdditionalProperties map[string]interface{} `json:"-"`
@@ -14351,7 +14351,7 @@ type WorkflowProblem struct {
 	// Message The problem in English, with its params put in.
 	Message string `json:"message"`
 
-	// Params The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes).
+	// Params The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or agent), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes).
 	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Path The field, as a JSON pointer into the request (/definition/steps/2/text).
@@ -14389,7 +14389,7 @@ type WorkflowRun struct {
 	// ChannelId The run's channel, whose side pays.
 	ChannelId openapi_types.UUID `json:"channelId"`
 
-	// CostUsd What its assistant steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
+	// CostUsd What its agent steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
 	CostUsd   *float64  `json:"costUsd,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -14471,10 +14471,10 @@ type WorkflowValidation struct {
 	// Allowed What the workspace's policy allows whoever writes a workflow, as it applies now, with the limits as they apply in the workflow's channel (getWorkflowPolicy is the admins', getChannelWorkflowLimits the channel's).
 	Allowed WorkflowAllowance `json:"allowed"`
 
-	// Examples The example values the definition holds where a place, a person or an assistant goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
+	// Examples The example values the definition holds where a place, a person or an agent goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
 	Examples *[]WorkflowExample `json:"examples,omitempty"`
 
-	// Payers Who pays each assistant step.
+	// Payers Who pays each agent step.
 	Payers []WorkflowPayer `json:"payers"`
 
 	// Places The channels the definition names, its own channel first; none for a workspace workflow.
