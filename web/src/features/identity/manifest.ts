@@ -58,7 +58,7 @@ const workspaceRoute = createRoute({
   component: lazyRouteComponent(() => import('./accounts/AdminPage'), 'WorkspaceAdminPage'),
 });
 
-const serviceAccounts = () => import('./serviceaccounts');
+const serviceAccounts = () => import('./externalagents');
 
 const signOnRoute = createRoute({
   getParentRoute: () => adminRoute,

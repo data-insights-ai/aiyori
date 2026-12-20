@@ -198,7 +198,8 @@ func TestAnExternalAgentIsDisabledAsBefore(t *testing.T) {
 			t.Errorf("%+v, %v", got, err)
 		}
 	}
-	want := []string{"disableMyServiceAccount", "disableUser", "enableUser"}
+	// Each change looks the agent up as one the caller manages, by the write scope.
+	want := []string{"managed", "disableMyServiceAccount", "managed", "disableUser", "managed", "enableUser"}
 	if !slices.Equal(w.called, want) {
 		t.Errorf("called %v, want %v", w.called, want)
 	}
@@ -228,4 +229,10 @@ func TestAnExternalAgentsCapabilities(t *testing.T) {
 	if err != nil || got.External == nil || got.External.Posts != nil {
 		t.Errorf("anyone else: %+v, %v", got, err)
 	}
+}
+
+// Managed implements agents.Roster: as Get, for a change.
+func (w *world) Managed(ctx context.Context, id uuid.UUID) (roster.Agent, error) {
+	w.called = append(w.called, "managed")
+	return w.Get(ctx, id)
 }

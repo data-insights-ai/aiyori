@@ -19,7 +19,7 @@ import (
 // channel the channel's, and what its live keys let it post, for whoever
 // manages its keys. channel is the nil id for none.
 func (s *Service) Capabilities(ctx context.Context, id, channel uuid.UUID) (api.AgentCapabilities, error) {
-	p, a, err := s.seen(ctx, id)
+	p, a, err := s.seen(ctx, id, false)
 	if err != nil {
 		return api.AgentCapabilities{}, err
 	}

@@ -27,6 +27,7 @@ import (
 // service account as the list shows it.
 type Roster interface {
 	Get(ctx context.Context, id uuid.UUID) (roster.Agent, error)
+	Managed(ctx context.Context, id uuid.UUID) (roster.Agent, error)
 	External(ctx context.Context, u identity.User) (roster.Agent, error)
 }
 
@@ -127,7 +128,7 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Shown, error) {
 // (updateAgent); ErrWrongRuntime for an external agent's hosted
 // settings.
 func (s *Service) Change(ctx context.Context, id uuid.UUID, c api.AgentChange) (Shown, error) {
-	p, a, err := s.seen(ctx, id)
+	p, a, err := s.seen(ctx, id, true)
 	if err != nil {
 		return Shown{}, err
 	}
@@ -155,7 +156,7 @@ func (s *Service) Change(ctx context.Context, id uuid.UUID, c api.AgentChange) (
 // a hosted one by its module's rule; an external one its owner disables
 // as their own, an admin disables and enables as any account.
 func (s *Service) SetDisabled(ctx context.Context, id uuid.UUID, disabled bool) (Shown, error) {
-	p, a, err := s.seen(ctx, id)
+	p, a, err := s.seen(ctx, id, true)
 	if err != nil {
 		return Shown{}, err
 	}
@@ -189,14 +190,18 @@ func (s *Service) SetDisabled(ctx context.Context, id uuid.UUID, disabled bool) 
 	return s.external(ctx, u)
 }
 
-// seen is the caller and the agent id they see; ErrNotFound for any
-// other.
-func (s *Service) seen(ctx context.Context, id uuid.UUID) (identity.Principal, roster.Agent, error) {
+// seen is the caller and the agent id they see, looked up for a change
+// (Roster.Managed) or a read; ErrNotFound for any other.
+func (s *Service) seen(ctx context.Context, id uuid.UUID, change bool) (identity.Principal, roster.Agent, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return identity.Principal{}, roster.Agent{}, err
 	}
-	a, err := s.p.Roster.Get(ctx, id)
+	lookup := s.p.Roster.Get
+	if change {
+		lookup = s.p.Roster.Managed
+	}
+	a, err := lookup(ctx, id)
 	return p, a, err
 }
 

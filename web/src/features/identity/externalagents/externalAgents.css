@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
-/* A service account's dialog (ServiceAccounts, MyServiceAccounts) names
+/* A service account's dialog (ExternalAgents, MyExternalAgents) names
  * the account in its cards' titles and buttons: "New key for", "Set a
  * webhook for", "Disable". A name is up to 100 characters, spaces or
  * none, so none of them may assume it fits on a line. The design system

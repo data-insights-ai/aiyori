@@ -32,7 +32,7 @@ export function AccountNameField({
   return (
     <TextField
       id={`${id}-name`}
-      label={t('identity.service.name')}
+      label={t('identity.externalAgent.name')}
       value={value}
       onChange={(event) => {
         onChange(event.target.value);
@@ -65,11 +65,11 @@ export function AccountKeys({
   return (
     <>
       <Collection
-        title={t('identity.service.keys')}
+        title={t('identity.externalAgent.keys')}
         {...(note === undefined ? {} : { note })}
         {...(issue
           ? {
-              newLabel: t('identity.service.newKey', { name: account.displayName }),
+              newLabel: t('identity.externalAgent.newKey', { name: account.displayName }),
               onNew: () => {
                 create.reset();
                 setCreating(true);

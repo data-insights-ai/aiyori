@@ -62,7 +62,7 @@ func (s *sources) Visible(ctx context.Context) ([]module.HostedAgent, error) {
 
 // VisibleOne implements module.Agents.
 func (s *sources) VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAgent, bool, error) {
-	p, err := operation(ctx, identity.ScopeAssistantRead)
+	p, err := operation(ctx, identity.ScopeAssistantRead, identity.ScopeAssistantWrite)
 	if err != nil || s.off {
 		return module.HostedAgent{}, false, err
 	}
@@ -76,7 +76,7 @@ func (s *sources) VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAg
 }
 
 func (s *sources) own(ctx context.Context) ([]identity.User, error) {
-	p, err := operation(ctx, identity.ScopeIdentityRead)
+	p, err := operation(ctx, identity.ScopeIdentityRead, identity.ScopeIdentityWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func sees(p identity.Principal, h module.HostedAgent) bool {
 
 // anAdmin refuses all but an admin in identity's area, as listUsers.
 func anAdmin(ctx context.Context) error {
-	p, err := operation(ctx, identity.ScopeIdentityRead)
+	p, err := operation(ctx, identity.ScopeIdentityRead, identity.ScopeIdentityWrite)
 	if err != nil {
 		return err
 	}
@@ -146,15 +146,15 @@ func anAdmin(ctx context.Context) error {
 	return nil
 }
 
-// operation is the caller, refused without scope, as the old operation's
+// operation is the caller, refused without one of scopes, as the old operation's
 // scopes middleware would. Its admin rights are those of the area the
 // caller acts in (identity.Principal.ForOperation).
-func operation(ctx context.Context, scope string) (identity.Principal, error) {
+func operation(ctx context.Context, scopes ...string) (identity.Principal, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return p, err
 	}
-	if !p.Allows(scope) {
+	if !slices.ContainsFunc(scopes, p.Allows) {
 		return p, errors.New("called without the scope of its operation")
 	}
 	return p, nil
@@ -413,5 +413,48 @@ func TestAWorkflowsAccountIsNoAgent(t *testing.T) {
 	}
 	if _, err := newRoster(&sources{flows: true}).Get(as(admin, identity.RoleAdmin), nightly.ID); !errors.Is(err, invocations.ErrNotFound) {
 		t.Errorf("by id: %v", err)
+	}
+}
+
+// A change looks its agent up with the write scope of its runtime, as
+// updateAssistant and disableMyServiceAccount did: a key needs no read
+// scope beside it, and the read scope alone manages nothing.
+func TestAChangeFindsItsAgentByTheWriteScope(t *testing.T) {
+	for _, c := range []struct {
+		scope string
+		id    uuid.UUID
+	}{{identity.ScopeAssistantWrite, adas.ID}, {identity.ScopeIdentityWrite, adasTool.ID}} {
+		key := as(ada, identity.RoleMember, c.scope)
+		got, err := newRoster(&sources{}).Managed(key, c.id)
+		if err != nil || got.ID != c.id {
+			t.Errorf("with %s: %+v, %v", c.scope, got, err)
+		}
+		_, err = newRoster(&sources{}).Get(key, c.id)
+		if !errors.Is(err, invocations.ErrNotFound) {
+			t.Errorf("read with %s alone: %v", c.scope, err)
+		}
+	}
+	key := as(ada, identity.RoleMember, identity.ScopeAssistantRead, identity.ScopeIdentityRead)
+	if _, err := newRoster(&sources{}).Managed(key, adasTool.ID); !errors.Is(err, invocations.ErrNotFound) {
+		t.Errorf("a change with the read scopes: %v", err)
+	}
+}
+
+// Whether an admin's key reads an agent's log follows the log's own area,
+// agent, not the scope it listed the agents with.
+func TestTheLogIsVisibleByTheLogsArea(t *testing.T) {
+	for _, c := range []struct {
+		scopes []string
+		want   bool
+	}{
+		{[]string{identity.ScopeAssistantRead, identity.ScopeAssistantAdminRead}, false},
+		{[]string{identity.ScopeAssistantRead, identity.ScopeAgentAdminRead}, true},
+	} {
+		p := identity.Principal{UserID: admin, Role: identity.RoleAdmin, KeyID: uuid.NewV7(), Scopes: c.scopes}
+		ctx := identity.WithPrincipal(context.Background(), p.ForOperation(identity.ScopeAssistantRead))
+		got, err := newRoster(&sources{}).Get(ctx, orgs.ID)
+		if err != nil || got.LogVisible != c.want {
+			t.Errorf("%v: %+v, %v", c.scopes, got, err)
+		}
 	}
 }

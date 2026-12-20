@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/mcp"
@@ -54,5 +56,18 @@ func TestTheEndpointBuildsOnTheOperations(t *testing.T) {
 	}
 	if _, err := p.Endpoint.Serve(module.Calls{Operations: http.NotFoundHandler()}); err != nil {
 		t.Error(err)
+	}
+}
+
+// A tool on an agent of either runtime (x-runtime-scopes) is offered to a
+// key holding either runtime's scope, never to one with neither.
+func TestAnAgentToolIsOfferedForEitherRuntimesScope(t *testing.T) {
+	tool := httpapi.Tool{Scope: "assistant:read or identity:read", Scopes: []string{identity.ScopeAssistantRead, identity.ScopeIdentityRead}}
+	for scope, want := range map[string]bool{identity.ScopeAssistantRead: true, identity.ScopeIdentityRead: true, identity.ScopeAgentRead: false} {
+		ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), KeyID: uuid.NewV7(), Scopes: []string{scope}})
+		got := keyAllows(ctx, tool)
+		if got != want {
+			t.Errorf("a key with %s: offered %v", scope, got)
+		}
 	}
 }

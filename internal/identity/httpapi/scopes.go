@@ -110,19 +110,11 @@ func LoadScopes() (*Scopes, error) {
 	s := &Scopes{rules: map[string]rule{}}
 	for _, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
-			if len(op.Tags) != 1 {
-				return nil, fmt.Errorf("operation %s needs exactly one tag", op.OperationID)
-			}
-			also, err := alsoScopes(op.OperationID, op.Extensions["x-also-scopes"])
+			r, err := ruleOf(method, op)
 			if err != nil {
 				return nil, err
 			}
-			s.rules[op.OperationID] = rule{
-				scopes: api.Scopes(method, op), operation: api.OperationScope(method, op),
-				apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
-				guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
-				also: also,
-			}
+			s.rules[op.OperationID] = r
 		}
 	}
 	var admin []Scope
@@ -352,18 +344,22 @@ func (s *Scopes) Permits(ctx context.Context, operationID string) bool {
 	return err == nil
 }
 
-// checkRuntimeScopes refuses an operation whose x-runtime-scopes names an
-// area without a scope at its level, so no key could call it.
-func (s *Scopes) checkRuntimeScopes() error {
-	for id, r := range s.rules {
-		if len(r.scopes) < 2 { // only x-runtime-scopes names scopes by hand
-			continue
-		}
-		for _, scope := range r.scopes {
-			if !slices.ContainsFunc(s.list, func(sc Scope) bool { return sc.Name == scope }) {
-				return fmt.Errorf("operation %s: x-runtime-scopes names %q, no tag's scope", id, scope)
-			}
-		}
+// ruleOf is what a key needs to call op, read from its extensions.
+func ruleOf(method string, op *openapi3.Operation) (rule, error) {
+	if len(op.Tags) != 1 {
+		return rule{}, fmt.Errorf("operation %s needs exactly one tag", op.OperationID)
 	}
-	return nil
+	also, err := alsoScopes(op.OperationID, op.Extensions["x-also-scopes"])
+	if err != nil {
+		return rule{}, err
+	}
+	if err := runtimeAreas(op); err != nil {
+		return rule{}, err
+	}
+	return rule{
+		scopes: api.Scopes(method, op), operation: api.OperationScope(method, op),
+		apiKey: op.Extensions["x-api-key"] != false, channels: op.Extensions["x-channels"] == true,
+		guests: op.Extensions["x-guests"] == true, compliance: op.Extensions["x-permission"] == "compliance",
+		also: also,
+	}, nil
 }

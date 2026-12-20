@@ -26,9 +26,16 @@ export const researchAgent: User = {
 /** Each agent's opt-in to the invocation envelope. */
 export const envelopes = new Map<string, Envelope>();
 
-/** Starts with the seeded agent opted in and no other. */
+/** The host each agent's webhook sends to, which integrations' mock
+ * keeps as the server derives it from the webhook. */
+export const webhookHosts = new Map<string, string>();
+
+/** Starts with the seeded agent opted in and with its webhook, and no
+ * other. */
 export function resetEnvelopes() {
   envelopes.clear();
+  webhookHosts.clear();
+  webhookHosts.set(researchAgent.id, mockAgentHost);
   envelopes.set(researchAgent.id, {
     agentId: researchAgent.id,
     version: 1,
@@ -50,13 +57,13 @@ export function mockRuntimeChanged(agentId: string) {
 }
 
 /** An account's agent facts as the server derives them: an assistant's
- * runtime hosted; an outside agent's external, askable once its owner
- * opted in (the mock does not ask for its webhook), with the host its
- * webhook sends to; nothing for a person, a workflow's or a system
- * account. */
+ * runtime hosted; an outside agent's external, with the host its webhook
+ * sends to, askable with that webhook and its owner's opt-in; nothing
+ * for a person, a workflow's or a system account. */
 export function mockRuntimeOf(u: User): Pick<User, 'runtime' | 'askable' | 'host'> {
   if (u.kind !== 'agent') return {};
   if (u.runtime === 'hosted') return { runtime: 'hosted' };
-  const askable = envelopes.has(u.id);
-  return { runtime: 'external', askable, ...(askable ? { host: mockAgentHost } : {}) };
+  const host = webhookHosts.get(u.id);
+  const askable = host !== undefined && envelopes.has(u.id);
+  return { runtime: 'external', askable, ...(host === undefined ? {} : { host }) };
 }

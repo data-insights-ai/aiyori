@@ -50,6 +50,8 @@ func statusOf(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, chat.ErrInvalidInput), errors.Is(err, reminders.ErrInvalidInput):
 		return http.StatusUnprocessableEntity
+	case errors.Is(err, identity.ErrWrongRuntime): // the app's problem type
+		return http.StatusConflict
 	}
 	return http.StatusInternalServerError
 }
@@ -62,7 +64,7 @@ type client struct {
 	as      uuid.UUID
 }
 
-func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *client {
+func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts, runtimes ...identity.RuntimeTeller) *client {
 	known := chattest.Accounts{}
 	for id := range accounts.Enabled {
 		known[id] = true
@@ -74,7 +76,7 @@ func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *clien
 	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService, memory.WithClock(clock))
 	parts := memorytest.PartsOf(service)
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) { apitest.Error(w, err, statusOf(err)) }
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(parts.Record, parts.Notes, nil)}, nil,
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(parts.Record, parts.Notes, teller(runtimes))}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t, chats: chats, parts: chattest.WithParts(chats, chatStore)}
@@ -214,4 +216,36 @@ func (c *client) said(author, member uuid.UUID, markdown string) (chat.ChannelVi
 		c.t.Fatal(err)
 	}
 	return channel, message
+}
+
+// teller is the first of runtimes, nil for none.
+func teller(runtimes []identity.RuntimeTeller) identity.RuntimeTeller {
+	if len(runtimes) == 0 {
+		return nil
+	}
+	return runtimes[0]
+}
+
+// managedElsewhere manages one agent of the other runtime.
+type managedElsewhere struct{ id uuid.UUID }
+
+func (m managedElsewhere) WrongRuntime(_ context.Context, id uuid.UUID, _ identity.Runtime) error {
+	if id == m.id {
+		return identity.ErrWrongRuntime
+	}
+	return nil
+}
+
+// An external agent's notes answer wrongRuntime to whoever manages it,
+// and not found for every other id, as before (ADR 0040).
+func TestNotesOfTheOtherRuntimeAnswerWrongRuntime(t *testing.T) {
+	ada, outside := uuid.NewV7(), uuid.NewV7()
+	c := newClient(t, time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC), memorytest.NewAccounts(ada), managedElsewhere{outside})
+	c.as = ada
+	if rec := c.do(http.MethodGet, "/agents/"+outside.String()+"/notes", nil); rec.Code != http.StatusConflict {
+		t.Errorf("the manager: %d", rec.Code)
+	}
+	if rec := c.do(http.MethodGet, "/agents/"+uuid.NewV7().String()+"/notes", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("any other id: %d", rec.Code)
+	}
 }

@@ -2,20 +2,20 @@
 import { Button, Loading, Stack, Toolbar } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import './serviceAccounts.css';
+import './externalAgents.css';
 import type { components } from '../../../api/schema.gen';
 import { SideDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
 import { usePeople } from '../../people/directory';
 import { AccountKeys, AccountSlots } from './AccountParts';
-import { useServiceAccount, useSetAgentDisabled } from './queries';
+import { useExternalAgent, useSetAgentDisabled } from './queries';
 
 type User = components['schemas']['User'];
 
 /** An outside agent opened from its row on Administration → Agents: the
  * organization's, which act only through keys, and people's own for
  * their AI tools. */
-export function ServiceAccountRecord({
+export function ExternalAgentRecord({
   agentId,
   onClose,
 }: {
@@ -23,7 +23,7 @@ export function ServiceAccountRecord({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const found = useServiceAccount(agentId);
+  const found = useExternalAgent(agentId);
   const account = found.data;
   if (!account)
     return found.error ? <ErrorText error={found.error} /> : <Loading label={t('ui.loading')} />;
@@ -41,11 +41,11 @@ function AccountDialog({ account, onClose }: { account: User; onClose: () => voi
   const access = useSetAgentDisabled();
   return (
     <SideDialog
-      eyebrow={t('identity.service.eyebrow')}
+      eyebrow={t('identity.externalAgent.eyebrow')}
       title={account.displayName}
       lede={
         owner
-          ? t('identity.service.ownedBy', { name: people(owner).displayName })
+          ? t('identity.externalAgent.ownedBy', { name: people(owner).displayName })
           : t(`identity.role.${account.role}`)
       }
       onClose={onClose}
@@ -55,10 +55,10 @@ function AccountDialog({ account, onClose }: { account: User; onClose: () => voi
           <AccountKeys
             account={account}
             issue={!owner}
-            {...(owner ? { note: t('identity.service.ownersKeys') } : {})}
+            {...(owner ? { note: t('identity.externalAgent.ownersKeys') } : {})}
           />
           <AccountSlots account={account} set={!owner && !account.disabled} />
-          <p className="hint">{t('identity.service.disableHint')}</p>
+          <p className="hint">{t('identity.externalAgent.disableHint')}</p>
           <Toolbar align="end">
             <Button
               variant={account.disabled ? 'secondary' : 'danger'}

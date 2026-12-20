@@ -4,14 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
 import { fail } from '../../../api/problem';
-import { everyAgent, identityKeys, myServiceAccountKeys, useMe } from '..';
+import { everyAgent, identityKeys, myExternalAgentKeys, useMe } from '..';
 
 /** The signed-in person's own outside agents, disabled ones too: every
  * page of listAgents, which holds them beside the hosted ones. */
-export function useMyServiceAccounts() {
+export function useMyExternalAgents() {
   const me = useMe().data?.id;
   return useQuery({
-    queryKey: [...myServiceAccountKeys, me ?? ''],
+    queryKey: [...myExternalAgentKeys, me ?? ''],
     enabled: me !== undefined,
     queryFn: async () =>
       (await everyAgent()).filter((a) => a.runtime === 'external' && a.ownerId === me),
@@ -21,7 +21,7 @@ export function useMyServiceAccounts() {
 /** One outside agent as the admins' list of accounts has it (with its
  * role), read page by page until it is found; undefined for none. Under
  * the users' key, so every change of the accounts refreshes it. */
-export function useServiceAccount(userId: string) {
+export function useExternalAgent(userId: string) {
   return useQuery({
     queryKey: [...identityKeys.users, 'agent', userId],
     queryFn: async () => {
@@ -53,7 +53,7 @@ function useAgentsChanged() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: myServiceAccountKeys }),
+      queryClient.invalidateQueries({ queryKey: myExternalAgentKeys }),
       queryClient.invalidateQueries({ queryKey: identityKeys.users }),
     ]);
 }

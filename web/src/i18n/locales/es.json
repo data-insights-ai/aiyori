@@ -293,7 +293,7 @@
       "readsForOwner": "Lee por usted",
       "endReading": "Terminar"
     },
-    "service": {
+    "externalAgent": {
       "name": "Nombre del agente",
       "create": "Crear agente",
       "newKey": "Nueva clave para {{name}}",
@@ -4783,7 +4783,7 @@
     "team": "Equipo",
     "teamHint": "El equipo se convierte en esta organización, con sus canales, miembros y mensajes.",
     "bot": "Incorporar el bot {{name}}",
-    "botHint": "Se convierte en una cuenta de servicio; sin él, sus publicaciones se omiten.",
+    "botHint": "Se convierte en un agente externo; sin él, sus publicaciones se omiten.",
     "noMail": "La importación no envía ningún correo.",
     "run": "Importar",
     "next": "Siguiente: personas",

@@ -7,9 +7,9 @@ import { FormDialog } from '../../../ui/page/dialogs';
 import type { AgentPlace } from '../../slots';
 import { type Role, RoleSelect } from '../accounts';
 import { AccountNameField } from './AccountParts';
-import { MyServiceAccountRecord } from './MyServiceAccounts';
+import { MyExternalAgentRecord } from './MyExternalAgents';
 import { useCreateExternalAgent } from './queries';
-import { ServiceAccountRecord } from './ServiceAccounts';
+import { ExternalAgentRecord } from './ExternalAgents';
 
 // The agents that run outside on the Agents pages (slot agentKinds): the
 // page lists every agent and asks where a new one runs; these are what
@@ -35,10 +35,10 @@ export function NewExternalAgent({
   const mine = place === 'settings';
   return (
     <FormDialog
-      eyebrow={t('identity.service.eyebrow')}
-      title={t('identity.service.new')}
-      lede={mine ? t('identity.service.mine.newLede') : undefined}
-      submitLabel={t('identity.service.create')}
+      eyebrow={t('identity.externalAgent.eyebrow')}
+      title={t('identity.externalAgent.new')}
+      lede={mine ? t('identity.externalAgent.mine.newLede') : undefined}
+      submitLabel={t('identity.externalAgent.create')}
       pending={create.isPending}
       onClose={onClose}
       onSubmit={() => {
@@ -74,8 +74,8 @@ export function ExternalAgentDialog({
   onClose: () => void;
 }) {
   return place === 'settings' ? (
-    <MyServiceAccountRecord agentId={agentId} onClose={onClose} />
+    <MyExternalAgentRecord agentId={agentId} onClose={onClose} />
   ) : (
-    <ServiceAccountRecord agentId={agentId} onClose={onClose} />
+    <ExternalAgentRecord agentId={agentId} onClose={onClose} />
   );
 }

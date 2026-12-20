@@ -9,7 +9,7 @@ export {
   connectKeys,
   identityKeys,
   keyKeys,
-  myServiceAccountKeys,
+  myExternalAgentKeys,
   signOnKeys,
   maxUserSearch,
   meQuery,

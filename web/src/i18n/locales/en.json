@@ -293,7 +293,7 @@
       "readsForOwner": "Reads for you",
       "endReading": "End"
     },
-    "service": {
+    "externalAgent": {
       "name": "Name of the agent",
       "create": "Create agent",
       "newKey": "New key for {{name}}",
@@ -4783,7 +4783,7 @@
     "team": "Team",
     "teamHint": "The team becomes this organization, with its channels, members and messages.",
     "bot": "Bring in the bot {{name}}",
-    "botHint": "It becomes a service account; without it, its posts are skipped.",
+    "botHint": "It becomes an agent that runs outside; without it, its posts are skipped.",
     "noMail": "Nobody gets mail from the import.",
     "run": "Import",
     "next": "Next: people",

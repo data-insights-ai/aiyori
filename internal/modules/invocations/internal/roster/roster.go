@@ -144,11 +144,24 @@ func (s *Service) List(ctx context.Context, cursor string, limit int) ([]Agent, 
 // Get is one agent List shows the caller, looked up by id in its source;
 // invocations.ErrNotFound for any other.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Agent, error) {
+	return s.get(ctx, id, identity.ScopeAssistantRead, identity.ScopeIdentityRead)
+}
+
+// Managed is Get for an operation that changes the agent: looked up with
+// the write scope of its runtime, as the operation it replaced was, so a
+// key needs no read scope beside it.
+func (s *Service) Managed(ctx context.Context, id uuid.UUID) (Agent, error) {
+	return s.get(ctx, id, identity.ScopeAssistantWrite, identity.ScopeIdentityWrite)
+}
+
+// get is one agent by id, the hosted one asked with hosted's scope, the
+// external one with external's.
+func (s *Service) get(ctx context.Context, id uuid.UUID, hosted, external string) (Agent, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Agent{}, err
 	}
-	if as, err := p.Doing(identity.ScopeAssistantRead); err == nil && s.src.Assistants != nil {
+	if as, err := p.Doing(hosted); err == nil && s.src.Assistants != nil {
 		h, ok, err := s.src.Assistants.VisibleOne(identity.WithPrincipal(ctx, as), id)
 		switch {
 		case err != nil:
@@ -157,7 +170,7 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Agent, error) {
 			return Hosted(p, h), nil
 		}
 	}
-	as, err := p.Doing(identity.ScopeIdentityRead)
+	as, err := p.Doing(external)
 	if err != nil {
 		return Agent{}, invocations.ErrNotFound
 	}
@@ -331,7 +344,9 @@ func agent(p identity.Principal, a Agent) Agent {
 	if g, ok := grants.Default(call); ok {
 		a.Grant = &g
 	}
-	a.LogVisible = p.ActsAsAdmin() || a.Owner != invocations.Nobody && a.Owner == p.UserID
+	// As listAgentInvocations decides (agent:read): a key's admin rights
+	// there are its agent area's, whichever scope it called this with.
+	a.LogVisible = p.ForOperation(identity.ScopeAgentRead).ActsAsAdmin() || a.Owner != invocations.Nobody && a.Owner == p.UserID
 	return a
 }
 

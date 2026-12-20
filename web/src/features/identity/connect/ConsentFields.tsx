@@ -10,7 +10,7 @@ import { slot } from '../../slots';
 import { ChannelPicker } from '../../chat/channels';
 import { useMe } from '..';
 import { AreaChoice, areasOf, useScopes, useScopeWords } from '../keys';
-import { useMyServiceAccounts } from '../serviceaccounts';
+import { useMyExternalAgents } from '../externalagents';
 
 type OAuthRequest = components['schemas']['OAuthRequest'];
 type Agent = components['schemas']['Agent'];
@@ -62,7 +62,7 @@ export function AccountField({
   onName: (name: string) => void;
 }) {
   const { t } = useTranslation();
-  const accounts = (useMyServiceAccounts().data ?? []).filter((a) => !a.disabled);
+  const accounts = (useMyExternalAgents().data ?? []).filter((a) => !a.disabled);
   const chosen = accounts.find((a) => a.id === account);
   return (
     <>

@@ -9,7 +9,7 @@ import { problem, signInAgain } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { resetIdentityMock } from '../mocks/identity';
 import { openNew, openRecord } from '../../../test/dialogs';
-import { createServiceAccount } from '../serviceaccounts/testing';
+import { createExternalAgent } from '../externalagents/testing';
 import { renderPage as renderAgentsPage } from '../../chat/testing';
 import { AgentsAdminPage } from '../../invocations/admin';
 import { ConfirmItsYouDialog } from '../confirm/ConfirmItsYouDialog';
@@ -74,7 +74,7 @@ test('a key is created with chosen scopes, its token shown once, and revoked', a
 
 test('an admin creates a service account and a key for it', async () => {
   renderAgentsPage(AgentsAdminPage);
-  const account = await createServiceAccount('Nightly job');
+  const account = await createExternalAgent('Nightly job');
   await userEvent.click(account.getByRole('button', { name: 'New key for Nightly job' }));
   const form = within(await screen.findByRole('dialog', { name: 'New key' }));
   await userEvent.type(form.getByLabelText('Name of the key'), 'prod');
@@ -109,7 +109,7 @@ test('a key limited to a public channel one is not in finds it on the server and
 
 test("a service account's key offers only channels the account can use", async () => {
   renderAgentsPage(AgentsAdminPage);
-  const account = await createServiceAccount('Robot');
+  const account = await createExternalAgent('Robot');
   await userEvent.click(account.getByRole('button', { name: 'New key for Robot' }));
   const form = within(await screen.findByRole('dialog', { name: 'New key' }));
   const picker = form.getByRole('combobox', { name: 'Only these channels' });
@@ -124,7 +124,7 @@ test("a service account's key offers only channels the account can use", async (
 
 test('an admin disables a service account and enables it again', async () => {
   renderAgentsPage(AgentsAdminPage);
-  const account = await createServiceAccount('Old bot');
+  const account = await createExternalAgent('Old bot');
   await userEvent.click(account.getByRole('button', { name: 'Disable Old bot' }));
   expect(await account.findByRole('button', { name: 'Enable Old bot' })).toBeInTheDocument();
   await userEvent.click(account.getByRole('button', { name: 'Enable Old bot' }));

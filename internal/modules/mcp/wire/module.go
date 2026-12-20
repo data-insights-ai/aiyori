@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -123,5 +124,5 @@ func keyAllows(ctx context.Context, t httpapi.Tool) bool {
 	if err != nil || p.Limited() && !t.Channels || p.Guest() && !t.Guests {
 		return false
 	}
-	return p.Allows(t.Scope)
+	return slices.ContainsFunc(t.Scopes, p.Allows)
 }

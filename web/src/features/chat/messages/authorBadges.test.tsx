@@ -9,10 +9,10 @@ import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { resetIdentityMock } from '../../identity/mocks/identity';
 import { seededAccount } from '../../integrations/mocks/integrationAccounts';
 import {
-  envelopes,
   mockAgentHost,
   mockRuntimeChanged,
   researchAgent,
+  webhookHosts,
 } from '../../invocations/mocks/agents';
 import { me } from '../mocks/chatState';
 import { renderPage } from '../testing';
@@ -31,15 +31,15 @@ test("a person's own agent outside reads as theirs, without a host until it can 
   expect(await screen.findByText('Agent of Ada Admin · outside')).toBeInTheDocument();
 });
 
-test("an outside agent's badge names its webhook's host and follows the owner's opt-out live", async () => {
+test("an outside agent's badge names its webhook's host and follows its removal live", async () => {
   renderPage(
     () => <KindBadge kind="agent" authorId={researchAgent.id} />,
     <SignedInTopics me={me()} />,
   );
   expect(await screen.findByText(`Agent · outside · ${mockAgentHost}`)).toBeInTheDocument();
-  // The owner opts out elsewhere; the server tells the directory.
+  // Its webhook is removed elsewhere; the server tells the directory.
   act(() => {
-    envelopes.delete(researchAgent.id);
+    webhookHosts.delete(researchAgent.id);
     mockRuntimeChanged(researchAgent.id);
   });
   expect(await screen.findByText('Agent · outside')).toBeInTheDocument();

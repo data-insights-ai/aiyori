@@ -5,7 +5,7 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { serviceAccounts } from '../../identity/mocks/apiKeys';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockRuntimeChanged } from '../../invocations/mocks/agents';
+import { mockRuntimeChanged, webhookHosts } from '../../invocations/mocks/agents';
 import { deliveryPage } from './webhooks';
 import { integrations, logDelivery, secret } from './integrationState';
 import { bearerAfter } from './bearer';
@@ -91,6 +91,7 @@ export const accountWebhookHandlers = [
     if (existing) {
       const hook = { ...existing, url, privileged, bearerTokenSet: bearer };
       hooks().set(params.agentId, hook);
+      webhookHosts.set(params.agentId, new URL(url).host);
       changed(params.agentId);
       return response(200).json(hook);
     }
@@ -104,6 +105,7 @@ export const accountWebhookHandlers = [
       createdAt: new Date().toISOString(),
     };
     hooks().set(params.agentId, hook);
+    webhookHosts.set(params.agentId, new URL(url).host);
     changed(params.agentId);
     mockRuntimeChanged(params.agentId);
     return response(201).json({ ...hook, secret: secret() });
@@ -114,6 +116,7 @@ export const accountWebhookHandlers = [
       return response('default').json(problem(may.status), { status: may.status });
     if (!hooks().delete(params.agentId))
       return response('default').json(problem(404), { status: 404 });
+    webhookHosts.delete(params.agentId);
     changed(params.agentId);
     mockRuntimeChanged(params.agentId);
     return response(204).empty();

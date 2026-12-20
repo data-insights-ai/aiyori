@@ -9,7 +9,7 @@ import { AgentsAdminPage } from '../../invocations/admin';
 import { AgentsSettingsPage } from '../../invocations/settings';
 import { resetWorkspaceMock } from '../../workspace/mocks/workspace';
 import { mockMeAs } from '../mocks/identity';
-import { createServiceAccount } from './testing';
+import { createExternalAgent } from './testing';
 
 // The agents that run outside on the Agents pages, which list every
 // agent (listAgents) and open its runtime's dialog. renderPage signs
@@ -22,7 +22,7 @@ beforeEach(() => {
 test('a member creates their own agent that runs outside, a chat-only key for it, and disables it', async () => {
   renderPage(AgentsSettingsPage);
   mockMeAs('member');
-  const account = await createServiceAccount('Grok');
+  const account = await createExternalAgent('Grok');
   await userEvent.click(account.getByRole('button', { name: 'New key for Grok' }));
   const form = within(await screen.findByRole('dialog', { name: 'New key' }));
   // Its keys start at the conversations, nothing else.
@@ -74,7 +74,7 @@ test('the admins see whose an outside agent is and take no key for it', async ()
     { path: '/admin/agents', component: AgentsAdminPage },
   ]);
   // Ada's own, made in her settings.
-  await createServiceAccount('Claude');
+  await createExternalAgent('Claude');
   await userEvent.click(screen.getByRole('button', { name: 'Close' }));
   await router.navigate({ to: '/admin/agents' });
   await userEvent.click(await screen.findByRole('tab', { name: "People's" }));
