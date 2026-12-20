@@ -250,15 +250,6 @@ type Core struct {
 // calls chat.
 type ChatParts = chatparts.Parts
 
-// SignIns is the session cookie and user agent of identity's HTTP
-// adapter, which a module's adapter may not import.
-type SignIns interface {
-	// UserAgent is the request's user agent, which a new session records.
-	UserAgent(ctx context.Context) string
-	// SignedIn answers a sign-in with the account and its session cookie.
-	SignedIn(s identity.SignedIn) api.SignedInJSONResponse
-}
-
 // Provides is everything a module fills; a slot it does not use stays zero.
 type Provides struct {
 	// API answers the operations of the module's contract fragment.
