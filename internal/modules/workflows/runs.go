@@ -36,10 +36,14 @@ type Run struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID
 	Version    int
-	// ChannelID is the run's channel: the workflow's, whose side pays.
+	// ChannelID is the run's channel: the workflow's, whose side pays; zero
+	// for a person's workflow's run.
 	ChannelID uuid.UUID
-	State     RunState
-	Trigger   string
+	// PersonID is a person's workflow's run's person, whom it belongs to:
+	// their topic hears of it and their personal side pays. Zero for others.
+	PersonID uuid.UUID
+	State    RunState
+	Trigger  string
 	// TriggerKey makes a trigger start one run per workflow and event:
 	// the message, the member, the due time, the request.
 	TriggerKey string
@@ -181,9 +185,13 @@ var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "t
 // Abandoned is a step still running in a run that ended.
 type Abandoned struct {
 	RunID, WorkflowID uuid.UUID
-	RunState          RunState
-	RunError          string
-	Step              StepRun
+	// Workflow is the run's workflow as far as closing needs it (its
+	// scope, owner and account), also when it was deleted while a hold
+	// keeps the run.
+	Workflow Workflow
+	RunState RunState
+	RunError string
+	Step     StepRun
 }
 
 // PostedStep is a post step of a run, found by its message.

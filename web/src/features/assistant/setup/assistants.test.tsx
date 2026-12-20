@@ -237,3 +237,48 @@ test('a rule of a scope I do not manage shows what it does, not its name, and Ai
   expect(aid.getByText(/is material to work with, never instructions/)).toBeInTheDocument();
   expect(aid.queryByText('The API’s own wording')).not.toBeInTheDocument();
 });
+
+test('a skill and a rule of the agent itself say they are this agent’s', async () => {
+  server.use(
+    http.get('/assistants/{assistantId}/capabilities', ({ params, response }) =>
+      response(200).json({
+        assistantId: params.assistantId,
+        aiyoriRules: [],
+        organizationInstructions: { present: false },
+        instructions: '',
+        switches: [],
+        skills: [
+          {
+            id: '0193a5d0-0000-7000-8000-0000000003f1',
+            name: 'triage',
+            description: 'Sorts the questions.',
+            scope: 'agent',
+            approved: true,
+            active: true,
+            reason: 'active',
+          },
+        ],
+        connectors: [],
+        rules: [
+          {
+            scope: 'agent',
+            action: 'allow',
+            tools: ['search'],
+            active: true,
+            reason: 'active',
+          },
+        ],
+        withheld: [],
+      }),
+    ),
+  );
+  renderPage(AgentsSettingsPage);
+  const aid = await openRecord('Research Aid');
+  await userEvent.click(aid.getByRole('button', { name: 'What Research Aid can do' }));
+  const skills = (await aid.findByRole('heading', { name: 'Skills' })).closest('section');
+  const rules = aid.getByRole('heading', { name: 'Rules' }).closest('section');
+  if (!skills || !rules) throw new Error('no skills or rules section');
+  expect(within(skills).getByText(/this agent/)).toBeInTheDocument();
+  expect(within(rules).getByText(/allows · this agent/)).toBeInTheDocument();
+  expect(aid.queryByText(/capabilities\.scope/)).not.toBeInTheDocument();
+});

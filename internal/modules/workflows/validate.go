@@ -43,8 +43,8 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	}
 	v.Problems = append(v.Problems, more...)
 	// A channel's workflow under its channel's limits, which checkScope
-	// confirmed the caller reads; a workspace workflow under the
-	// workspace's, whatever channel the request names.
+	// confirmed the caller reads; a workspace or a person's workflow under
+	// the workspace's, whatever channel the request names.
 	limitsOf := r.ChannelID
 	if r.Scope != ScopeChannel {
 		limitsOf = uuid.UUID{}
@@ -63,6 +63,12 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		v.Places, v.Payers = []uuid.UUID{}, labelPayers
 		return v, nil
 	}
+	if r.Scope == ScopePerson {
+		// No channel of its own: its places are those it names, and its
+		// person's personal side pays.
+		v.Places, v.Payers = places(uuid.UUID{}, checked), personalPayers(checked)
+		return v, nil
+	}
 	v.Places = places(r.ChannelID, checked)
 	v.Payers = payers(r.ChannelID, checked)
 	return v, nil
@@ -75,6 +81,9 @@ func (s *Service) checkScope(ctx context.Context, r Request, checked definition.
 	switch {
 	case r.Scope == ScopeChannel:
 		more, err := s.checkChannel(ctx, r)
+		return more, nil, err
+	case r.Scope == ScopePerson:
+		more, err := s.checkPerson(ctx, r, checked)
 		return more, nil, err
 	case r.Scope == ScopeWorkspace && s.p.Workspaces != nil:
 		// Only admins write one, so only they check one.

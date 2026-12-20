@@ -52,10 +52,11 @@ type CallURL struct {
 }
 
 // Privileged reports whether w may reach a host admins listed as
-// internal: a workspace workflow, or one an admin owns (ADR 0037, "Who it
-// acts for"). owner is the owner as they authenticate now.
+// internal: a workspace workflow, or a channel's an admin owns (ADR 0037,
+// "Who it acts for"); a person's own never, as it acts as the person
+// alone. owner is the owner as they authenticate now.
 func Privileged(w Workflow, owner identity.Principal) bool {
-	return w.Workspace() || owner.ActsAsAdmin()
+	return w.Workspace() || !w.Personal() && owner.ActsAsAdmin()
 }
 
 // checkURLs checks the hosts of the URLs a definition calls, as the
@@ -68,7 +69,7 @@ func (s *Service) checkURLs(ctx context.Context, r Request, checked definition.C
 	if err != nil {
 		return nil, err
 	}
-	privileged := r.Scope == ScopeWorkspace || p.ActsAsAdmin()
+	privileged := Privileged(Workflow{Scope: r.Scope}, p)
 	var out []Problem
 	for _, u := range checked.URLs {
 		err := s.p.Integrations.CheckTarget(ctx, u.Path, u.URL, privileged)
@@ -244,7 +245,7 @@ func (s *Service) Confirmed(ctx context.Context, w Workflow, version int) (bool,
 // PrivilegedNow reports whether the workflow id may reach a host admins
 // listed as internal as it stands now (integrations asks on each
 // attempt of a call): a workspace workflow, or one whose owner is still
-// an admin. A workflow that is gone may not.
+// an admin. A person's own workflow, or one that is gone, may not.
 func (s *Service) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error) {
 	w, err := s.p.Store.Workflow(ctx, id)
 	switch {
@@ -254,7 +255,7 @@ func (s *Service) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error)
 		return false, err
 	case w.Workspace():
 		return true, nil
-	case w.OwnerID == (uuid.UUID{}):
+	case w.Personal() || w.OwnerID == (uuid.UUID{}):
 		return false, nil
 	}
 	return s.actsAsAdmin(ctx, w.OwnerID)
@@ -278,3 +279,57 @@ func (s *Service) recordPart(ctx context.Context, p identity.Principal, w Workfl
 		Details: map[string]string{"part": part, "version": strconv.Itoa(w.Version)},
 	})
 }
+
+// record audits a workflow's change by identifiers only, never its texts.
+func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
+	details := map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)}
+	if w.Workspace() {
+		details = map[string]string{"labelId": w.LabelID.String(), "version": strconv.Itoa(w.Version)}
+	}
+	if w.Personal() {
+		details = map[string]string{"scope": string(ScopePerson), "version": strconv.Itoa(w.Version)}
+	}
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
+		Details: details,
+	})
+}
+
+// recordChange audits a new version or name, and a change of state.
+func (s *Service) recordChange(ctx context.Context, p identity.Principal, before, after Workflow) {
+	if before.Version != after.Version || before.Name != after.Name || before.Autonomy != after.Autonomy {
+		s.record(ctx, p, audit.WorkflowChanged, after)
+	}
+	switch {
+	case !before.Enabled && after.Enabled:
+		s.record(ctx, p, audit.WorkflowEnabled, after)
+	case before.Enabled && !after.Enabled:
+		s.record(ctx, p, audit.WorkflowPaused, after)
+	}
+}
+
+// noIntegrations is Integrations without the module, in tests that need
+// none: a workflow holds nothing there, and a call is refused.
+type noIntegrations struct{}
+
+func (noIntegrations) CheckTarget(context.Context, string, string, bool) error {
+	return ErrConflict
+}
+
+func (noIntegrations) IssueWorkflowToken(context.Context, uuid.UUID) (integrations.WorkflowHook, error) {
+	return integrations.WorkflowHook{}, ErrConflict
+}
+
+func (noIntegrations) RotateWorkflowSecret(context.Context, uuid.UUID) (string, error) {
+	return "", ErrConflict
+}
+
+func (noIntegrations) SetWorkflowBearer(context.Context, uuid.UUID, string, string) (integrations.BearerOutcome, error) {
+	return integrations.BearerKept, ErrConflict
+}
+
+func (noIntegrations) WorkflowEndpointsOf(context.Context, uuid.UUID) (integrations.WorkflowEndpoints, error) {
+	return integrations.WorkflowEndpoints{}, nil
+}
+
+func (noIntegrations) RemoveWorkflow(context.Context, uuid.UUID) error { return nil }

@@ -33,15 +33,25 @@ export function rowsOf(messages: Message[], timeZone: string): Row[] {
   return rows;
 }
 
+/** Whether two messages show the same name beside their author: the other
+ * side's author, the webhook's name and emoji, the author's workflow. */
+function sameByline(a: Message, b: Message): boolean {
+  return (
+    a.origin?.authorName === b.origin?.authorName &&
+    a.persona?.name === b.persona?.name &&
+    a.persona?.emoji === b.persona?.emoji &&
+    a.automation?.workflowName === b.automation?.workflowName
+  );
+}
+
 /** Whether m continues previous's group: the same author under the same
- * name, the other side's author or webhook name and emoji, after a
+ * name, the other side's author or webhook name and emoji, the same
+ * workflow of theirs or none, after a
  * message that is neither deleted nor a system line, and none itself. */
 function sameSender(previous: Message, m: Message): boolean {
   return (
     previous.authorId === m.authorId &&
-    previous.origin?.authorName === m.origin?.authorName &&
-    previous.persona?.name === m.persona?.name &&
-    previous.persona?.emoji === m.persona?.emoji &&
+    sameByline(previous, m) &&
     !previous.deleted &&
     !previous.system &&
     !m.system

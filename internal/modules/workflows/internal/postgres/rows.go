@@ -31,12 +31,17 @@ func toRun(r gen.WorkflowsRun) (workflows.Run, error) {
 	if err := json.Unmarshal(r.Data, &data); err != nil {
 		return workflows.Run{}, fmt.Errorf("a run's data: %w", err)
 	}
-	return workflows.Run{
+	run := workflows.Run{
 		ID: r.ID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, State: workflows.RunState(r.State),
 		Trigger: r.Trigger, TriggerKey: r.TriggerKey, StartedBy: orZero(r.StartedBy), Depth: int(r.Depth), Data: data,
 		Position: r.Position, WaitUntil: orZeroTime(r.WaitUntil), Deadline: r.Deadline, Error: orEmpty(r.Error),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: orZeroTime(r.EndedAt),
-	}, nil
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: orZeroTime(r.EndedAt), PersonID: orZero(r.PersonID),
+	}
+	if run.PersonID != (uuid.UUID{}) {
+		// Its person stands in channel_id (runChannel); it has no channel.
+		run.ChannelID = uuid.UUID{}
+	}
+	return run, nil
 }
 
 func toStep(r gen.WorkflowsRunStep) workflows.StepRun {

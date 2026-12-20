@@ -1,12 +1,13 @@
 columns workflows.channel_limits: UPDATE (branches_per_parallel, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.channel_resumes: UPDATE (resumed_at)
 columns workflows.enablers: UPDATE (enabled_at, enabled_by)
-columns workflows.policy: UPDATE (branches_per_parallel, creators, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
+columns workflows.policy: UPDATE (branches_per_parallel, creators, data_per_run, failures_before_pause, min_interval_minutes, person_workflows, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, steps_per_definition, updated_at, updated_by, version, workflows_per_channel, workflows_per_person)
 columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, state)
 columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
 columns workflows.schedules: UPDATE (due_at, version)
 columns workflows.versions: UPDATE (created_by)
-columns workflows.workflows: UPDATE (account_id, autonomy, enabled, enabled_at, name, owner_id, paused_reason, updated_at, version)
+columns workflows.workflows: UPDATE (account_id, autonomy, deleted_at, enabled, enabled_at, name, owner_id, paused_reason, updated_at, version)
+function workflows.run_held(r workflows.runs, held_channels uuid[], custodians uuid[]): EXECUTE
 schema workflows: USAGE
 table workflows.account_places: DELETE, INSERT, SELECT
 table workflows.asks: DELETE, INSERT, SELECT
@@ -17,7 +18,7 @@ table workflows.confirmations: DELETE, INSERT, SELECT
 table workflows.enablers: DELETE, INSERT, SELECT
 table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
-table workflows.runs: INSERT, SELECT
+table workflows.runs: DELETE, INSERT, SELECT
 table workflows.schedules: INSERT, SELECT
 table workflows.unconfirmed: DELETE, INSERT, SELECT
 table workflows.versions: INSERT, SELECT

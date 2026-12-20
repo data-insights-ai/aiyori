@@ -31,6 +31,7 @@ type Opened = { add: { list: Path; index: number } } | { move: Path } | null;
  */
 export function Builder({
   channelId,
+  personal = false,
   workflow,
   back,
   backLabel,
@@ -38,6 +39,8 @@ export function Builder({
 }: {
   /** The channel the workflow is of; undefined for the workspace's. */
   channelId: string | undefined;
+  /** A person's own workflow, which has neither channel nor label. */
+  personal?: boolean;
   /** The workflow to change; none creates one. */
   workflow?: Workflow | undefined;
   /** The link back to the list that opened it, and where it goes. */
@@ -46,7 +49,7 @@ export function Builder({
   onSaved: (saved: Workflow) => void;
 }) {
   const { t } = useTranslation();
-  const draft = useDraft(channelId, workflow);
+  const draft = useDraft(channelId, workflow, personal);
   const { save, submit, saved, nameTaken } = useSaveVersion(draft, onSaved);
   // Who reads a workflow but may not manage it (the record hides Edit,
   // the address does not) sees it as it is and saves nothing.

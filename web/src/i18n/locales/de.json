@@ -740,7 +740,9 @@
       "appOf": "App von {{name}}",
       "outsideAgent": "Externer Agent",
       "outsideAgentOf": "Externer Agent von {{name}}",
-      "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert."
+      "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert.",
+      "byWorkflow": "durch Workflow {{name}}",
+      "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}"
     },
     "day": {
       "today": "Heute",
@@ -1762,7 +1764,7 @@
         "organization": "Organisation",
         "channel": "Channel",
         "person": "Ihre",
-        "assistant": "dieser Assistent"
+        "agent": "dieser Agent"
       },
       "action": {
         "allow": "erlaubt",
@@ -5269,6 +5271,7 @@
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
       "unknownAgent": "Ein Agent, den Sie nicht sehen",
+      "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
       "fieldValue": "Wert von Feld {{n}}"
     },
@@ -5344,13 +5347,15 @@
       "branch": "Ein Zweig enthält eine Liste von Schritten.",
       "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
       "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
+      "personPlace": "Wählen Sie einen Kanal oder eine {{open}}Referenz{{close}}: Ein eigener Workflow hat keinen eigenen Kanal.",
+      "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal.",
       "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
       "eventTrigger": "Das Ereignis des Auslösers wird nur bei einem Nachrichten- oder Befehlsauslöser gesendet.",
       "fieldName": "Ein Feldname aus Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen.",
       "fields": "1 bis {{max}} Felder.",
       "fieldsWithEvent": "Nur bei einem Inhalt aus Feldern, nicht beim Ereignis des Auslösers.",
       "https": "https; http nur zu einem Host, den Administratoren als intern eingetragen haben.",
-      "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf.",
+      "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow eines Kanals, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf, Ihre eigenen Workflows nie.",
       "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
       "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
       "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet."
@@ -5553,7 +5558,12 @@
       "between": "Von {{lo}} bis {{hi}}.",
       "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
-      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
+      "personWorkflows": "Eigene Workflows der Personen",
+      "personWorkflowsHint": "Jede Person hält unter Einstellungen → Workflows eigene Workflows, die als sie handeln. Aus wird keiner angelegt, bekommt neue Schritte, wird eingeschaltet oder läuft; Personen lesen, benennen um, schalten aus und löschen ihre weiterhin.",
+      "personOn": "An",
+      "personOff": "Aus",
+      "workflowsPerPerson": "Workflows pro Person"
     },
     "asks": {
       "title": "{{name}} fragt Sie in {{place}}",
@@ -5585,6 +5595,15 @@
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
       "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
     },
+    "own": {
+      "title": "Workflows",
+      "intro": "Ihre eigenen Workflows. Nur Sie sehen sie, auch Admins nicht. Sie handeln als Sie, wo immer Sie schreiben dürfen, und jede Nachricht, die sie schreiben, zeigt neben Ihrem Namen „durch Workflow“. Ihre eigenen KI-Mittel bezahlen ihre Agenten-Schritte.",
+      "none": "Noch keine eigenen Workflows",
+      "noneBody": "Ein eigener Workflow schreibt, fragt oder erinnert für Sie nach Zeitplan, bei einer Nachricht oder wenn Sie ihn starten.",
+      "off": "Ihre Admins haben eigene Workflows ausgeschaltet. Sie können Ihre lesen, umbenennen, ausschalten und löschen, aber keinen anlegen, seine Schritte ändern, einschalten oder starten.",
+      "full": "Sie haben so viele eigene Workflows, wie erlaubt sind."
+    },
+    "ownWorkflow": "Sie (Ihr eigener Workflow)",
     "builder": {
       "title": "Workflow",
       "saveVersion": "Version speichern",

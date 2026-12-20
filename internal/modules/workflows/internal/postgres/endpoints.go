@@ -75,3 +75,33 @@ func (s *Store) EnablerOf(ctx context.Context, workflowID uuid.UUID, version int
 	}
 	return by, err
 }
+
+// dropConfirmations takes what a removed workflow's versions held for
+// their calls: who confirmed and enabled them, and whom they waited for.
+func dropConfirmations(ctx context.Context, q *gen.Queries, id uuid.UUID) error {
+	if err := q.DeleteConfirmations(ctx, id); err != nil {
+		return err
+	}
+	if err := q.DeleteEnablers(ctx, id); err != nil {
+		return err
+	}
+	return q.DeleteUnconfirmedOf(ctx, id)
+}
+
+// saveVersion stores a new version of w and who wrote or enabled it, in
+// the update's transaction.
+func saveVersion(ctx context.Context, q *gen.Queries, w workflows.Workflow, newVersion bool, by uuid.UUID, enables bool) error {
+	if newVersion {
+		err := q.InsertVersion(ctx, gen.InsertVersionParams{
+			WorkflowID: w.ID, Version: version32(w.Version), Definition: w.Definition,
+			CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if !enables {
+		return nil
+	}
+	return setEnabler(ctx, q, w, by, w.UpdatedAt)
+}

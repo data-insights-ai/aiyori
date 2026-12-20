@@ -72,6 +72,20 @@ var lostLine = notify.Line{
 	"es": "Una ejecución de un flujo de trabajo suyo falló: ya no puede acceder a su canal",
 }
 
+// The push texts of a person's own workflow, which has no channel to name.
+var (
+	ownPausedLine = notify.Line{
+		"en": "One of your workflows paused",
+		"de": "Einer Ihrer Workflows wurde pausiert",
+		"es": "Uno de sus flujos de trabajo se pausó",
+	}
+	ownFailedLine = notify.Line{
+		"en": "A run of one of your workflows failed",
+		"de": "Ein Lauf eines Ihrer Workflows ist fehlgeschlagen",
+		"es": "Una ejecución de uno de sus flujos de trabajo falló",
+	}
+)
+
 // PausedNotice tells w's owner that the engine paused w for reason at;
 // none when w has no owner. The same workflow, reason and day make the
 // same request, which reaches the owner once.
@@ -79,6 +93,9 @@ func PausedNotice(w Workflow, reason string, at time.Time) []notify.Request {
 	line, ok := pausedLines[reason]
 	if !ok {
 		line = pausedLines[PauseFailures]
+	}
+	if w.Personal() {
+		line = ownPausedLine
 	}
 	return notice(w, SourceWorkflowPaused, reason, "workflowPaused "+reason, line, at)
 }
@@ -90,6 +107,9 @@ func RunFailedNotice(w Workflow, code string, at time.Time) []notify.Request {
 	if code == ErrorOwnerLost {
 		line = lostLine
 	}
+	if w.Personal() {
+		line = ownFailedLine
+	}
 	return notice(w, SourceWorkflowRunFailed, code, "workflowRunFailed "+code, line, at)
 }
 
@@ -98,7 +118,8 @@ func RunFailedNotice(w Workflow, code string, at time.Time) []notify.Request {
 // notify tells a person of a conversation only while they may read it,
 // so one in the channel would never arrive. It names neither the channel
 // nor the workflow, whose name its channel's managers may have changed
-// since the owner last saw it.
+// since the owner last saw it. A person's own workflow is of no
+// conversation either: it has none.
 func notice(w Workflow, source notify.Source, cause, purpose string, line notify.Line, at time.Time) []notify.Request {
 	if w.OwnerID == (uuid.UUID{}) {
 		return nil

@@ -129,7 +129,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	as, failed, err := s.account(ctx, a, place)
+	as, failed, err := s.poster(ctx, a, place, &msg)
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
@@ -178,7 +178,7 @@ func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.
 
 // ownerPosts is the step's place and a message there of text, once the
 // owner may post it: the place is neither a direct conversation, of any
-// size, nor encrypted, and chat lets the owner post there. Failed as
+// size (but for a person's own workflow), nor encrypted, and chat lets the owner post there. Failed as
 // placeLost when the owner may not, with the place, which the workflow's
 // account then leaves. Every step that acts in a place checks it so.
 func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, chat.NewMessage, *outcome, error) {
@@ -188,7 +188,10 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 		return uuid.UUID{}, chat.NewMessage{}, &outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a place the engine cannot read fails the step
 	}
 	c, err := s.p.Chat.Channel(a.owner, place)
-	if refused(err) || err == nil && (c.Encrypted || c.Kind == chat.KindDirect) {
+	// A person's own workflow posts in their direct conversations too, as
+	// they may (ADR 0037: an encrypted one alone is never a place).
+	direct := err == nil && c.Kind == chat.KindDirect && !a.w.Personal()
+	if refused(err) || err == nil && (c.Encrypted || direct) {
 		return place, chat.NewMessage{}, lost, nil
 	}
 	if err != nil {
@@ -233,9 +236,13 @@ func acted(a act, place uuid.UUID, effect map[string]string) *audit.Entry {
 }
 
 // place is the step's place: an id written in the definition, a place the
-// engine produced ({{trigger.place}}), or the run's channel.
+// engine produced ({{trigger.place}}), or the run's channel, which a
+// person's workflow's run does not have.
 func (s *Service) place(a act) (uuid.UUID, error) {
 	if v, _ := a.step.Fields["place"].(string); v == "" {
+		if a.r.ChannelID == (uuid.UUID{}) {
+			return uuid.UUID{}, errNoPlace
+		}
 		return a.r.ChannelID, nil
 	}
 	return targetOf(a, "place")

@@ -98,10 +98,13 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	return out, nil
 }
 
-// places are the workflow's channel and the places the definition
+// places are the workflow's channel, if it has one, and the places the definition
 // writes, each once.
 func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
-	out := []uuid.UUID{channelID}
+	out := []uuid.UUID{}
+	if channelID != (uuid.UUID{}) {
+		out = append(out, channelID)
+	}
 	for _, n := range c.Places {
 		if !slices.Contains(out, n.ID) {
 			out = append(out, n.ID)

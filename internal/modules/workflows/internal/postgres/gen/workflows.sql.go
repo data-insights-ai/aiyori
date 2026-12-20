@@ -15,10 +15,10 @@ import (
 
 const allWorkflows = `-- name: AllWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id > $1::uuid
+WHERE w.id > $1::uuid AND w.scope <> 'person' AND w.deleted_at IS NULL
 ORDER BY w.id
 LIMIT $2
 `
@@ -43,9 +43,11 @@ type AllWorkflowsRow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
 }
 
-// The workspace's workflows for its admins, by id after a cursor.
+// The workspace's workflows for its admins, by id after a cursor; never a person's,
+// which only that person sees.
 func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]AllWorkflowsRow, error) {
 	rows, err := q.db.Query(ctx, allWorkflows, arg.After, arg.MaxWorkflows)
 	if err != nil {
@@ -70,6 +72,7 @@ func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]A
 			&i.Autonomy,
 			&i.PausedReason,
 			&i.LabelID,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -184,10 +187,10 @@ func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.channel_id = $1
+WHERE w.channel_id = $1 AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id
 `
 
@@ -206,6 +209,7 @@ type ChannelWorkflowsRow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -232,6 +236,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.Autonomy,
 			&i.PausedReason,
 			&i.LabelID,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -245,10 +250,10 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 
 const commandedWorkflows = `-- name: CommandedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = $1::text
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = $1::text AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id
 `
 
@@ -267,6 +272,7 @@ type CommandedWorkflowsRow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
 }
 
 // The enabled workflows whose current trigger is the command, of every
@@ -295,6 +301,7 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 			&i.Autonomy,
 			&i.PausedReason,
 			&i.LabelID,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -307,11 +314,27 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 }
 
 const countChannelWorkflows = `-- name: CountChannelWorkflows :one
-SELECT count(*) FROM workflows.workflows WHERE channel_id = $1
+SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AND deleted_at IS NULL
 `
 
-func (q *Queries) CountChannelWorkflows(ctx context.Context, channelID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countChannelWorkflows, channelID)
+type CountChannelWorkflowsParams struct {
+	ChannelID uuid.UUID
+	Scope     string
+}
+
+func (q *Queries) CountChannelWorkflows(ctx context.Context, arg CountChannelWorkflowsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countChannelWorkflows, arg.ChannelID, arg.Scope)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPersonWorkflows = `-- name: CountPersonWorkflows :one
+SELECT count(*) FROM workflows.workflows WHERE person_id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) CountPersonWorkflows(ctx context.Context, personID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countPersonWorkflows, personID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -384,8 +407,8 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 const insertPolicy = `-- name: InsertPolicy :execrows
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
-    retention_days, updated_by, updated_at)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+    retention_days, updated_by, updated_at, person_workflows, workflows_per_person)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -405,6 +428,8 @@ type InsertPolicyParams struct {
 	RetentionDays       int32
 	UpdatedBy           *uuid.UUID
 	UpdatedAt           time.Time
+	PersonWorkflows     bool
+	WorkflowsPerPerson  int32
 }
 
 // The first policy an admin sets, from the defaults (version 0); of two
@@ -426,6 +451,8 @@ func (q *Queries) InsertPolicy(ctx context.Context, arg InsertPolicyParams) (int
 		arg.RetentionDays,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.PersonWorkflows,
+		arg.WorkflowsPerPerson,
 	)
 	if err != nil {
 		return 0, err
@@ -458,8 +485,8 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) er
 }
 
 const insertWorkflow = `-- name: InsertWorkflow :exec
-INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertWorkflowParams struct {
@@ -474,6 +501,7 @@ type InsertWorkflowParams struct {
 	UpdatedAt time.Time
 	LabelID   *uuid.UUID
 	AccountID *uuid.UUID
+	PersonID  *uuid.UUID
 }
 
 func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) error {
@@ -489,6 +517,7 @@ func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) 
 		arg.UpdatedAt,
 		arg.LabelID,
 		arg.AccountID,
+		arg.PersonID,
 	)
 	return err
 }
@@ -500,7 +529,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = $1::uuid
-WHERE w.scope = 'workspace' AND w.label_id = ANY($2::uuid[])
+WHERE w.scope = 'workspace' AND w.label_id = ANY($2::uuid[]) AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id
 `
 
@@ -613,10 +642,10 @@ func (q *Queries) MarkResumedIn(ctx context.Context, arg MarkResumedInParams) er
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.owner_id = $1
+WHERE (w.owner_id = $1::uuid OR w.person_id = $1::uuid) AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id
 `
 
@@ -635,10 +664,12 @@ type OwnedWorkflowsRow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
 }
 
-func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]OwnedWorkflowsRow, error) {
-	rows, err := q.db.Query(ctx, ownedWorkflows, ownerID)
+// The workflows a person owns: the channels' they own, and their own.
+func (q *Queries) OwnedWorkflows(ctx context.Context, userID uuid.UUID) ([]OwnedWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, ownedWorkflows, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -661,6 +692,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 			&i.Autonomy,
 			&i.PausedReason,
 			&i.LabelID,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -759,8 +791,72 @@ func (q *Queries) PausedIn(ctx context.Context, arg PausedInParams) (bool, error
 	return exists, err
 }
 
+const personWorkflows = `-- name: PersonWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id, w.person_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.person_id = $1 AND w.deleted_at IS NULL
+ORDER BY w.created_at, w.id
+`
+
+type PersonWorkflowsRow struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
+}
+
+// A person's own workflows.
+func (q *Queries) PersonWorkflows(ctx context.Context, personID *uuid.UUID) ([]PersonWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, personWorkflows, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PersonWorkflowsRow{}
+	for rows.Next() {
+		var i PersonWorkflowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ChannelID,
+			&i.OwnerID,
+			&i.Name,
+			&i.Enabled,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Definition,
+			&i.AccountID,
+			&i.Autonomy,
+			&i.PausedReason,
+			&i.LabelID,
+			&i.PersonID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const policy = `-- name: Policy :many
-SELECT id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, retention_days, updated_by, updated_at, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run FROM workflows.policy
+SELECT id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, retention_days, updated_by, updated_at, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run, person_workflows, workflows_per_person FROM workflows.policy
 `
 
 // The workspace's policy: no row while the defaults hold.
@@ -790,6 +886,8 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 			&i.BranchesPerParallel,
 			&i.MinIntervalMinutes,
 			&i.DataPerRun,
+			&i.PersonWorkflows,
+			&i.WorkflowsPerPerson,
 		); err != nil {
 			return nil, err
 		}
@@ -975,8 +1073,9 @@ UPDATE workflows.policy SET version = $1, creators = $2, step_kinds = $3,
     run_depth = $8, steps_per_definition = $9,
     branches_per_parallel = $10, min_interval_minutes = $11,
     data_per_run = $12, retention_days = $13, updated_by = $14,
-    updated_at = $15
-WHERE version = $16
+    updated_at = $15, person_workflows = $16,
+    workflows_per_person = $17
+WHERE version = $18
 `
 
 type UpdatePolicyParams struct {
@@ -995,6 +1094,8 @@ type UpdatePolicyParams struct {
 	RetentionDays       int32
 	UpdatedBy           *uuid.UUID
 	UpdatedAt           time.Time
+	PersonWorkflows     bool
+	WorkflowsPerPerson  int32
 	FromVersion         int32
 }
 
@@ -1018,6 +1119,8 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 		arg.RetentionDays,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.PersonWorkflows,
+		arg.WorkflowsPerPerson,
 		arg.FromVersion,
 	)
 	if err != nil {
@@ -1139,10 +1242,10 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 
 const workflow = `-- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id = $1
+WHERE w.id = $1 AND w.deleted_at IS NULL
 `
 
 type WorkflowRow struct {
@@ -1160,6 +1263,7 @@ type WorkflowRow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -1180,12 +1284,13 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.Autonomy,
 		&i.PausedReason,
 		&i.LabelID,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const workflowForUpdate = `-- name: WorkflowForUpdate :one
-SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 FOR UPDATE
+SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
 type WorkflowForUpdateRow struct {

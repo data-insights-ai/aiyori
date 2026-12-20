@@ -220,6 +220,9 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 	if !m.Deleted() { // a deleted message shows nothing of its words
 		out.Cards = api.CardsOf(m.Cards)
 	}
+	if a := m.Automation; a != nil {
+		out.Automation = &api.MessageAutomation{WorkflowName: a.Name}
+	}
 	if p := m.Persona; p != nil {
 		out.Persona = &api.MessagePersona{Name: p.Name}
 		if p.Emoji != "" {

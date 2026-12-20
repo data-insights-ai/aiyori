@@ -66,7 +66,7 @@ func enabled(t *testing.T, s workflows.Store, w workflows.Workflow, owner, _ uui
 	if err != nil || got != writer {
 		t.Errorf("version 2 enabled by %v, %v", got, err)
 	}
-	if _, err := s.ErasePerson(t.Context(), writer, at); err != nil {
+	if _, _, err := s.ErasePerson(t.Context(), writer, at, NoHolds); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.EnablerOf(t.Context(), w.ID, 2)
@@ -78,14 +78,14 @@ func enabled(t *testing.T, s workflows.Store, w workflows.Workflow, owner, _ uui
 // unconfirmed: erasing a person takes their confirmations, deleting the
 // workflow all of them.
 func unconfirmed(t *testing.T, s workflows.Store, w workflows.Workflow, owner, admin uuid.UUID, at time.Time) {
-	if _, err := s.ErasePerson(t.Context(), owner, at); err != nil {
+	if _, _, err := s.ErasePerson(t.Context(), owner, at, NoHolds); err != nil {
 		t.Fatal(err)
 	}
 	by, err := s.ConfirmedBy(t.Context(), w.ID, 1)
 	if err != nil || !slices.Equal(by, []uuid.UUID{admin}) {
 		t.Errorf("after the owner's erasure %v, %v", by, err)
 	}
-	if err := s.Delete(t.Context(), w.ID, workflows.Event{}); err != nil {
+	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	by, err = s.ConfirmedBy(t.Context(), w.ID, 1)
@@ -154,7 +154,7 @@ func confirmedThenErased(
 		t.Fatal(err)
 	}
 	waiting := wait(woken, runAt.Add(time.Minute))
-	if _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
+	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute), NoHolds); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {

@@ -227,6 +227,11 @@ func (s *Service) startFromWebhook(ctx context.Context, workflowID, receivedID u
 		return nil //nolint:nilerr // a disabled workflow, or one whose trigger changed, takes the body and starts nothing
 	}
 	st := workflows.Started{Trigger: "webhook", TriggerKey: "webhook:" + receivedID.String(), Data: definition.OpenValues("trigger.body", body)}
+	if w.Personal() {
+		// No channel: its person's run, each step checking its place.
+		_, err := s.start(ctx, w, st)
+		return err
+	}
 	if !w.Workspace() {
 		if _, ok, err := s.placeOfOwner(ctx, w, w.ChannelID); err != nil || !ok {
 			return err
@@ -303,7 +308,8 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 		}
 		privileged = workflows.Privileged(w, owner)
 	}
-	as, failed, err := s.principal(ctx, w.AccountID)
+	// Read as who posted the message: the account, or a person's own.
+	as, failed, err := s.principal(ctx, posterID(w))
 	if err != nil || failed != nil {
 		return err
 	}
@@ -348,7 +354,7 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 	}
 	url, _ := step.Fields["actionUrl"].(string)
 	// A paused or disabled workflow sends nothing out, as its calls do not.
-	if url == "" || w.AccountID == (uuid.UUID{}) || !w.Acts() {
+	if url == "" || posterID(w) == (uuid.UUID{}) || !w.Acts() {
 		return w, "", nil
 	}
 	confirmed, err := s.p.Definitions.Confirmed(ctx, w, ps.Version)
@@ -359,8 +365,8 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 }
 
 // answerBody builds the answer's payload as an incoming webhook's action
-// URL receives it, reading message and answer as the workflow's account
-// (in ctx), which posted the message; nil when the answer is gone.
+// URL receives it, reading message and answer as who posted the message
+// (in ctx): the workflow's account, or a person's own workflow's person; nil when the answer is gone.
 func (s *Service) answerBody(ctx context.Context, ps workflows.PostedStep, messageID, userID uuid.UUID) (func(uuid.UUID) ([]byte, error), error) {
 	m, err := s.p.Chat.Message(ctx, messageID)
 	if refused(err) {

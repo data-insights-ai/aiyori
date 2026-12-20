@@ -86,6 +86,8 @@ const (
 	CodeLabel             Code = "label"
 	CodeScopeField        Code = "scopeField"
 	CodeWorkspacePlace    Code = "workspacePlace"
+	CodePersonPlace       Code = "personPlace"
+	CodePersonCommand     Code = "personCommand"
 	CodeAutonomy          Code = "autonomy"
 	CodeExampleValue      Code = "exampleValue"
 	CodeCreators          Code = "creators"
@@ -112,7 +114,8 @@ const (
 	CodeTextOrWebhook     Code = "textOrWebhook"
 	CodeActionWithWebhook Code = "actionWithWebhook"
 	// CodeInternalHost: a host admins listed as internal, which only a
-	// workflow an admin owns or a workspace workflow reaches.
+	// workflow an admin owns or a workspace workflow reaches, never a
+	// person's own.
 	CodeInternalHost Code = "internalHost"
 	// CodeHTTPS: http to a host no admin listed.
 	CodeHTTPS Code = "https"
@@ -167,12 +170,14 @@ var texts = map[Code]string{
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
 	CodeOverdueMinutes:       "goes with change overdue, and only with it",
-	CodeScope:                "channel or workspace",
+	CodeScope:                "channel, workspace or person",
 	CodeName:                 "a name of 1 to {max} characters",
 	CodeChannel:              "a channel that is not direct or end-to-end encrypted",
 	CodeLabel:                "a label of the workspace",
 	CodeScopeField:           "goes with scope {scope} alone",
 	CodeWorkspacePlace:       "empty or a {{reference}}: a workspace workflow acts in the channel of each run",
+	CodePersonPlace:          "a channel or a {{reference}}: a person's workflow has no channel of its own",
+	CodePersonCommand:        "none: a person's workflow starts from its button or startWorkflowRun, a slash command is a channel's",
 	CodeAutonomy:             "act or propose",
 	CodeExampleValue:         "an example value; put the id of a {type} here",
 	CodeCreators:             "managers or admins",

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Where the workflow builder opens (ADR 0037, "Authoring": a page of its
 // own, never the channel's side panel): a workflow by its id, or a new
-// one of a channel or, without one, of the workspace. `from` says the
-// admins' overview opened it, which its way back leads to.
+// one of a channel, of the caller's own (`own`) or, without either, of
+// the workspace. `from` says the admins' overview opened it, which its
+// way back leads to.
 
 export interface BuilderSearch {
   from?: 'admin' | undefined;
@@ -13,11 +14,13 @@ export const builderSearch = (s: Record<string, unknown>): BuilderSearch =>
 
 export interface NewWorkflowSearch {
   channel?: string | undefined;
+  own?: true | undefined;
   from?: 'admin' | undefined;
 }
 
 export const newWorkflowSearch = (s: Record<string, unknown>): NewWorkflowSearch => ({
   ...(typeof s.channel === 'string' ? { channel: s.channel } : {}),
+  ...(s.own === true ? { own: true as const } : {}),
   ...builderSearch(s),
 });
 
@@ -28,8 +31,13 @@ export const builderLink = (workflowId: string, from?: 'admin') => ({
   search: from ? { from } : {},
 });
 
-/** The builder of a new workflow of a channel, or of the workspace. */
-export const newWorkflowLink = (channelId: string | undefined) => ({
+/** The builder of a new workflow of a channel, of the caller's own, or
+ * of the workspace. */
+export const newWorkflowLink = (channelId: string | undefined, own = false) => ({
   to: '/workflows/new' as const,
-  search: channelId === undefined ? { from: 'admin' as const } : { channel: channelId },
+  search: own
+    ? { own: true as const }
+    : channelId === undefined
+      ? { from: 'admin' as const }
+      : { channel: channelId },
 });

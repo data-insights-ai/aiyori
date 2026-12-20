@@ -33,13 +33,14 @@ export function addAsk(a: { accountId: string; channelId: string; messageId: str
 }
 
 /** A workflow's version whose calls wait for the person to confirm them;
- * a workspace workflow's has no channel. */
+ * a workspace workflow's and a person's own have no channel. */
 export function addCallConfirm(c: {
   accountId: string;
   workflowId: string;
   name: string;
   version: number;
   channelId?: string;
+  scope?: 'channel' | 'workspace' | 'person';
 }) {
   const id = `confirm-${c.workflowId}`;
   confirms.push({
@@ -51,7 +52,7 @@ export function addCallConfirm(c: {
     decidable: false,
     details: {
       workflowId: c.workflowId,
-      scope: c.channelId ? 'channel' : 'workspace',
+      scope: c.scope ?? (c.channelId ? 'channel' : 'workspace'),
       name: c.name,
       version: c.version,
     },

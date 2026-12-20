@@ -101,3 +101,23 @@ test('calls that wait for the owner are in Waiting for you, which leads to the w
   await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
   expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
 });
+
+test('the calls of one’s own workflow lead to Settings → Workflows', async () => {
+  renderChat(`/channels/${general}`, chatPages, () => <WaitingForYou />);
+  act(() => {
+    addCallConfirm({
+      accountId: mockAccounts()[0]?.id ?? '',
+      workflowId: 'own-1',
+      name: 'Mine',
+      version: 2,
+      scope: 'person',
+    });
+  });
+  const item = await screen.findByRole('region', {
+    name: 'Mine waits for you to confirm its calls',
+  });
+  expect(within(item).getByRole('link', { name: 'Open the workflow to confirm' })).toHaveAttribute(
+    'href',
+    '/settings/workflows?workflow=own-1',
+  );
+});

@@ -1,7 +1,7 @@
 -- A version whose steps send data out of Aiyori (call) acts without
 -- asking only once the person whose rights act confirmed it in a browser
 -- session (docs/adr/0037-workflows.md, "Autonomy"): a channel workflow's
--- owner; for a workspace workflow the admin who enabled the version
+-- owner, a person's own workflow's person; for a workspace workflow the admin who enabled the version
 -- (enablers), while they are an admin. Writing or enabling it in a
 -- session confirms it; with an API key it waits until they confirm it
 -- there, which it finds among what waits for it (unconfirmed). Erasing

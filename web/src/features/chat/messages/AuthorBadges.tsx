@@ -47,3 +47,17 @@ export function OriginBadge({ accountId }: { accountId: string }) {
     </>
   );
 }
+
+/** Beside a person's message that their own workflow posted for them
+ * (ADR 0037, "Identity"): "for Ann, by workflow X", as automation. */
+export function AutomationBadge({ automation }: { automation: Message['automation'] }) {
+  const { t } = useTranslation();
+  if (!automation) return null;
+  return (
+    <>
+      <Badge tone="quiet" track="prose">
+        {t('chat.message.byWorkflow', { name: automation.workflowName })}
+      </Badge>{' '}
+    </>
+  );
+}

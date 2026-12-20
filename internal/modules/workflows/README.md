@@ -41,6 +41,28 @@ versions, checks them against the catalog of kinds, and runs them.
   sees and starts only workflows whose every place is one of them.
 - Every new definition is a new version; an update names the version it
   read (409 otherwise). A channel holds the policy's workflows at most.
+- A person's own workflow (scope `person`, `person.go`) is theirs alone:
+  only they list (`ListOwn`, `listWorkflows?scope=person`), read and
+  change it, admins neither, and a key limited to channels reaches none;
+  only an account of kind person that is no guest creates one. Its row
+  has its person in `person_id` and, as no channel has that id, in
+  `channel_id` too (its runs alike), so the release before, which asks
+  chat for a row's channel first, never sees it; no owner; names are unique per person and the
+  count holds against the policy's `WorkflowsPerPerson`; in Go `OwnerID`
+  is the person and `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
+  writing, enabling and starting one (`ErrPersonWorkflowsOff`), and no
+  trigger or schedule starts one. It acts as its person, as they
+  may act then (`runs/accounts.go`), with no account of its own: every
+  message it posts carries `chat.Automation`, which readers see and which
+  starts no message trigger. Every trigger and step names its place
+  (`personPlace`), it has no slash command (`personCommand`), and a
+  direct conversation is a place. Its runs have the zero channel and
+  `person_id` (the API leaves their `channelId` out); their events go
+  to `user:<id>`, the workspace default retention applies, a hold on
+  the person or on a channel the run acted in (a place its version
+  names, a channel its data holds) keeps their data, and its agent steps are paid by the personal side
+  (`wakes.Wake.Personal`) within the person's hour. The erasure deletes
+  it with its runs; the export holds its steps and runs.
 - A workspace workflow (scope `workspace`, `internal/workspace/`) is the
   admins' alone (`workflow:admin-read`/`admin-write`): its place is a
   label of chat's (`label_id`; `channel_id` is the zero id and it has no
@@ -376,8 +398,8 @@ versions, checks them against the catalog of kinds, and runs them.
   bearer token sealed to that URL (`setWorkflowBearerToken`); its
   delivery id is the step's effect id and `call.settled` wakes the run,
   whose answer's fields are `steps.<id>.answer.<field>`. A host admins
-  listed as internal is only for a workspace workflow or one an admin
-  owns (`Privileged`, checked at save and at sending). A version written
+  listed as internal is only for a workspace workflow or a channel's one
+  an admin owns, never a person's own (`Privileged`, checked at save and at sending). A version written
   or enabled in a browser session is confirmed by it; one an API key
   wrote waits at its first call until its owner (for a workspace
   workflow the admin who last wrote or enabled the version,
@@ -418,9 +440,20 @@ versions, checks them against the catalog of kinds, and runs them.
   channel's own), the policy's `retentionDays` and the channel owners'
   period for workflows (`ChannelRetentions`), a batch
   at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
-  times and steps stay. A legal hold on the channel, or on a custodian
-  who started the run or whom its data names, keeps the data; without
-  chat's reading of the holds nothing expires.
+  times and steps stay. A legal hold keeps a run (ADR 0023, the SQL
+  function `workflows.run_held`): one on its channel, on a custodian who
+  started it, owns it or whom its data names, and for a person's own
+  workflow's run one on a channel it acted in. Every removal of runs
+  (the expiry, `Delete`, `ErasePerson`) takes chat.holds shared, reads
+  the holds in its transaction and removes only the rest; without
+  chat's reading of the holds nothing goes (`ErrNoHolds`). A workflow
+  deleted while a hold keeps some of its runs stays as a row no reader
+  sees and that never triggers (`deleted_at`), its name free, its open
+  runs ended as canceled; its account's retirement first closes what
+  their steps left open, this workflow's alone (`cancelAbandoned`, which
+  takes the workflow from `Abandoned`), and disables it even when a
+  close fails, which the job then retries. The sweep's `PurgeDeleted` pages through
+  them by id and deletes each once no hold keeps its runs.
   A failed run whose data went is not retried (`ErrDataExpired`), also
   when the sweep empties it during the retry.
 

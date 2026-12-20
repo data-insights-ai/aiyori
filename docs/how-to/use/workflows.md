@@ -5,7 +5,8 @@ people, runs a poll, writes to the channel's record or sets a reminder.
 It has one trigger (**When**) and a list of steps (**Then**). Why
 workflows work the way they do: [ADR 0037](../../adr/0037-workflows.md).
 
-Open the channel's **Details → Workflows**. Everyone in the channel sees
+Open the channel's **Details → Workflows**, or **Settings → Workflows**
+for your own ([below](#your-own-workflows)). Everyone in the channel sees
 its workflows, their steps and the state of their runs. The channel's
 owners and the workspace's admins create and change them. Direct
 conversations and end-to-end encrypted channels have no workflows.
@@ -130,7 +131,8 @@ channel, a person, an agent or a URL.
 
 A **Call an outside system** step sends to the **URL** written in the
 step, never one a value names: https, or http to a host admins listed as
-internal, which only a workspace workflow or one an admin owns may call.
+internal, which only a workspace workflow or a channel's one an admin
+owns may call; your own workflows never do.
 Its **Fields** are texts that may hold values, such as
 `{{trigger.body.ticket}}`; its answer gives `{{steps.<id>.status}}` and
 each JSON field as `{{steps.<id>.answer.<field>}}`. Each request is
@@ -143,7 +145,9 @@ only to that URL.
 A call sends data out of Aiyori, so saving or turning on a workflow in
 the browser confirms its calls. A version saved with an API key waits at
 its first call until its owner chooses **Confirm calls** in the browser;
-they get a notification once per version. For a workspace workflow, the
+they get a notification once per version, and it waits for them in
+**Waiting for you** on the Activity page. Your own workflow waits for
+you alone. For a workspace workflow, the
 admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a
 workflow that calls an internal host is no longer an admin, its calls
@@ -307,10 +311,40 @@ admins change it or act on its runs. It runs in this channel with this
 channel's limits, autonomy and retention, and the channel side pays for
 its agent steps.
 
+## Your own workflows
+
+Under **Settings → Workflows** you keep workflows of your own, for
+example a digest each morning or a reminder when someone posts a word.
+Only you see them; admins do not. Guests have none. Choose **New workflow**; the editor is
+the same as a channel's.
+
+- **They act as you.** A workflow of your own posts, asks and runs polls
+  as you, wherever you may post, your direct conversations too (not an
+  end-to-end encrypted one). Every message it posts shows **by workflow
+  \<name\>** next to your name, so people see that it was automation.
+  Such a message starts no workflow. A reminder it sets for someone else
+  shows you as who set it.
+- **They name each place.** They have no channel of their own, so the
+  trigger of a `message` or `member` workflow and every step that posts
+  name their channel. They start on a schedule, on a message or a new
+  member in a channel you read, or when you choose **Start**; a slash
+  command belongs to a channel, so they have none.
+- **You pay.** Their **Ask an agent** steps are paid by your personal AI
+  budget and count toward your own runs per hour.
+- **Limits and retention.** You keep at most 50 unless your admins set
+  another number, and admins may turn people's own workflows off: then
+  none is created, gets new steps, is turned on or runs, and you can
+  still read, rename, turn off and delete yours. Their runs count with the
+  workspace's limits, and their data follows the workspace's default
+  retention.
+- If you can no longer reach a channel a step posts in, or your account
+  is disabled, the workflow pauses and you are told.
+
 ## Your data
 
-Your export holds the workflows that act for you, the versions you wrote
-and every run that
-names you: runs you started, runs your message started, and runs of a
-`member` trigger for you. When your account is erased, the workflows you
-owned pause, and your id and what quotes you leave their runs.
+Your export holds your own workflows with their steps, the workflows
+that act for you, the versions you wrote and every run that names you:
+runs you started, runs your message started, and runs of a `member`
+trigger for you. When your account is erased, your own workflows and
+their runs are deleted, the channels' workflows you owned pause, and your
+id and what quotes you leave their runs.

@@ -2,28 +2,28 @@
 SELECT definition FROM workflows.versions WHERE workflow_id = $1 AND version = $2;
 
 -- name: Triggered :many
--- The enabled workflows with an owner whose current trigger is of a kind
--- and listens in a channel: the place it names, else its own channel.
+-- The enabled workflows with an owner (or a person's own) whose current trigger is of a kind and listens in a
+-- channel: the place it names, else its own channel.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND w.owner_id IS NOT NULL
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope = 'person')
   AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = sqlc.arg(channel_id)::uuid::text
 ORDER BY w.created_at, w.id;
 
 -- name: TriggeredEverywhere :many
--- The enabled workflows that act (a channel's with an owner, and the
--- workspace's) whose current trigger is of a kind, by id after a cursor:
+-- The enabled workflows that act (a channel's with an owner, the
+-- workspace's and a person's own) whose current trigger is of a kind, by id after a cursor:
 -- the round looks for what their triggers wait for (an overdue entry).
 -- since is when each was last enabled (else created) or got its current
 -- version, whichever is later.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
+    w.paused_reason, w.label_id, w.person_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace')
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
   AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
   AND w.id > sqlc.arg(after)::uuid
 ORDER BY w.id
@@ -58,8 +58,8 @@ SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND channel_id = $2 A
 
 -- name: InsertRun :exec
 INSERT INTO workflows.runs (id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data,
-    position, wait_until, deadline, error, created_at, updated_at, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
+    position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, sqlc.narg(person_id));
 
 -- name: Run :one
 SELECT * FROM workflows.runs WHERE id = $1;
@@ -76,9 +76,10 @@ LIMIT $2;
 
 -- name: RunsOf :many
 -- The runs that name a person: started by them, or whose trigger names
--- them as who asked, who wrote, who joined or whose entry it is.
+-- them as who asked, who wrote, who joined or whose entry it is, and the
+-- runs of their own workflows.
 SELECT * FROM workflows.runs
-WHERE started_by = sqlc.arg(user_id)::uuid
+WHERE started_by = sqlc.arg(user_id)::uuid OR person_id = sqlc.arg(user_id)::uuid
    OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
@@ -87,17 +88,19 @@ ORDER BY id;
 
 -- name: EraseRunsOf :exec
 -- Takes a person out of the runs that name them: who started them, and
--- every trigger value that names or quotes them. updated_at moves, so a
--- job that read the run before writes nothing back over it.
-UPDATE workflows.runs
-SET started_by = CASE WHEN started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE started_by END,
-    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
+-- every trigger value that names or quotes them, but in the runs a legal
+-- hold keeps (ADR 0023). updated_at moves, so a job that read the run
+-- before writes nothing back over it.
+UPDATE workflows.runs r
+SET started_by = CASE WHEN r.started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE r.started_by END,
+    data = r.data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
     updated_at = sqlc.arg(at)
-WHERE started_by = sqlc.arg(user_id)::uuid
-   OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
-   OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
-   OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
-   OR data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text);
+WHERE (r.started_by = sqlc.arg(user_id)::uuid
+   OR r.data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text))
+    AND NOT workflows.run_held(r, sqlc.arg(held_channels)::uuid[], sqlc.arg(custodians)::uuid[]);
 
 -- name: UpdateRun :exec
 UPDATE workflows.runs
@@ -137,7 +140,7 @@ RETURNING r.id, r.workflow_id, r.channel_id, old.state AS was;
 
 -- name: WorkflowState :one
 -- The workflow as a retry needs it, read under the workflow's lock.
-SELECT version, enabled, owner_id, scope FROM workflows.workflows WHERE id = $1;
+SELECT version, enabled, owner_id, scope, person_id FROM workflows.workflows WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: RunSteps :many
 SELECT * FROM workflows.run_steps WHERE run_id = $1 ORDER BY started_at, path;
@@ -185,10 +188,11 @@ LIMIT sqlc.arg(max_runs);
 -- name: LastEnded :many
 -- The last runs that ended, of those that ended since the workflow was
 -- last enabled or resumed, as a whole or in that channel (channel_resumes),
--- in one channel: a run from before that was retried since counts.
+-- in one channel (a person's own workflow's runs have none: all of them):
+-- a run from before that was retried since counts.
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = r.workflow_id AND cr.channel_id = r.channel_id
-WHERE r.workflow_id = sqlc.arg(workflow_id) AND r.channel_id = sqlc.arg(channel_id) AND r.ended_at IS NOT NULL
+WHERE r.workflow_id = sqlc.arg(workflow_id) AND (r.channel_id = sqlc.arg(channel_id) OR r.person_id IS NOT NULL) AND r.ended_at IS NOT NULL
     AND r.state <> 'skipped' AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
 ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 
@@ -200,7 +204,7 @@ SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
@@ -209,11 +213,11 @@ LIMIT sqlc.arg(max_workflows);
 -- One candidate of DueSchedules, read again under the workflow's lock,
 -- if it is still due.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, w.label_id, w.person_id, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = sqlc.arg(id) AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = sqlc.arg(id) AND w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 FOR UPDATE OF w;
 
@@ -255,9 +259,10 @@ SELECT count(*) FROM workflows.runs
 WHERE workflow_id = $1 AND channel_id = $2 AND state IN ('queued', 'running', 'waiting');
 
 -- name: WorkflowsOfPerson :many
--- The workflows an erasure of a person changes: those they own and those
--- with a run that names them, in the order their locks are taken.
-SELECT w.id FROM workflows.workflows w WHERE w.owner_id = sqlc.arg(user_id)::uuid
+-- The workflows an erasure of a person changes: those they own, their
+-- own ones, and those with a run that names them, in the order their locks are taken.
+SELECT w.id FROM workflows.workflows w
+WHERE w.owner_id = sqlc.arg(user_id)::uuid OR w.person_id = sqlc.arg(user_id)::uuid
 UNION
 SELECT r.workflow_id FROM workflows.runs r
 WHERE r.started_by = sqlc.arg(user_id)::uuid
@@ -283,20 +288,15 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
 -- name: ExpireRunData :execrows
 -- As chat expires messages: empties the data of up to max_runs runs of
 -- one channel (or of every channel, channel zero) that ended before,
--- oldest first, but those a legal hold keeps (on the channel, or a
--- custodian who started the run or whom its data names). The outer
--- conditions are checked again on a run a retry moved meanwhile.
+-- oldest first, but those a legal hold keeps (workflows.run_held). The
+-- outer conditions are checked again on a run a retry moved meanwhile.
 UPDATE workflows.runs SET data = '{}'::jsonb
 WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
     AND id IN (
         SELECT r.id FROM workflows.runs r
         WHERE r.ended_at < sqlc.arg(before)::timestamptz AND r.data <> '{}'::jsonb
             AND (r.channel_id = sqlc.arg(channel_id)::uuid OR sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000')
-            AND NOT (r.channel_id = ANY(sqlc.arg(held_channels)::uuid[]))
-            AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY(sqlc.arg(custodians)::uuid[]))
-            AND NOT EXISTS (
-                SELECT 1 FROM jsonb_each_text(r.data) d
-                WHERE d.value = ANY(sqlc.arg(custodian_ids)::text[]))
+            AND NOT workflows.run_held(r, sqlc.arg(held_channels)::uuid[], sqlc.arg(custodians)::uuid[])
         ORDER BY r.ended_at
         LIMIT sqlc.arg(max_runs));
 
@@ -327,10 +327,14 @@ WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN (
 
 -- name: AbandonedSteps :many
 -- Steps of a kind still running in a run that ended: what they asked for
--- waits on nothing any more.
-SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error
-FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+-- waits on nothing any more. With the workflow's owner and account, also of one
+-- deleted while a hold keeps the run, which closes what it opened. Of one
+-- workflow, or of all with the zero id.
+SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error,
+    w.scope, w.owner_id, w.person_id, w.account_id
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE s.state = 'running' AND s.kind = sqlc.arg(kind) AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
+    AND (sqlc.arg(workflow_id)::uuid = '00000000-0000-0000-0000-000000000000' OR r.workflow_id = sqlc.arg(workflow_id)::uuid)
 ORDER BY s.started_at
 LIMIT sqlc.arg(max_steps);
 
@@ -340,15 +344,53 @@ LIMIT sqlc.arg(max_steps);
 UPDATE workflows.run_steps SET state = sqlc.arg(state), error = sqlc.narg(error), ended_at = sqlc.arg(ended_at)
 WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running' AND effect_id = sqlc.arg(effect_id);
 
+-- name: DeleteUnheldRuns :execrows
+-- Deletes the runs of the workflows that no legal hold keeps
+-- (workflows.run_held), with their steps, for a workflow's deletion, a
+-- person's erasure and the purge of a deleted workflow. The caller holds
+-- chat.holds shared and read the holds in its transaction.
+DELETE FROM workflows.runs r
+WHERE r.workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[])
+    AND NOT workflows.run_held(r, sqlc.arg(held_channels)::uuid[], sqlc.arg(custodians)::uuid[]);
+
+-- name: KeptWorkflows :many
+-- Of the workflows, those that still have runs: a legal hold keeps them.
+SELECT DISTINCT workflow_id FROM workflows.runs WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[]) ORDER BY workflow_id;
+
+-- name: SetDeleted :many
+-- A workflow deleted while a hold keeps some of its runs: no reader sees
+-- it, it runs no more, and the purge deletes it once no hold keeps them.
+UPDATE workflows.workflows SET deleted_at = now(), enabled = false WHERE id = ANY(sqlc.arg(ids)::uuid[])
+RETURNING account_id;
+
+-- name: DeletedWorkflows :many
+-- The deleted workflows a hold kept, a page after the cursor, for the
+-- purge.
+SELECT id FROM workflows.workflows WHERE deleted_at IS NOT NULL AND id > sqlc.arg(after)::uuid ORDER BY id LIMIT sqlc.arg(lim);
+
+-- name: DeleteUnkept :execrows
+-- Deletes the deleted workflows of ids that no run keeps any more.
+DELETE FROM workflows.workflows w
+WHERE w.id = ANY(sqlc.arg(ids)::uuid[]) AND w.deleted_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = w.id);
 -- name: BusiestWorkflows :many
 -- The workflows with the most runs started since a time in one channel,
 -- as CountRunsSince counts them, with their open runs as CountOpenRuns
--- counts them.
+-- counts them. A person's own workflow's runs, which have no
+-- channel and no admin sees, are not among them.
 SELECT r.workflow_id, w.name, r.channel_id,
     count(*) FILTER (WHERE r.created_at > sqlc.arg(since) AND r.state <> 'skipped')::integer AS last_hour,
     count(*) FILTER (WHERE r.state IN ('running', 'waiting'))::integer AS open
 FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
-WHERE (r.created_at > sqlc.arg(since) AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting'))
+WHERE r.person_id IS NULL
+    AND ((r.created_at > sqlc.arg(since) AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting')))
 GROUP BY r.workflow_id, w.name, r.channel_id
 ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
 LIMIT sqlc.arg(max);
+
+-- name: CancelOpenRuns :exec
+-- Ends the open runs of workflows deleted while a hold keeps them as
+-- canceled, as a person's cancel does: nothing runs or waits for a
+-- workflow no one sees, and the round closes what their steps left open.
+UPDATE workflows.runs SET state = 'canceled', wait_until = NULL, updated_at = now(), ended_at = now()
+WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[]) AND ended_at IS NULL;

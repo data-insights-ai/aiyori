@@ -138,6 +138,12 @@ type Policy struct {
 	// StepKinds are the step kinds workflows may use; nil, every kind.
 	StepKinds []string
 	Limits    Limits
+	// PersonWorkflows lets every person keep workflows of their own (scope
+	// person); off, none is created, changed into a new version, enabled
+	// or run, and the ones there stay for their persons to read and delete.
+	PersonWorkflows bool
+	// WorkflowsPerPerson is how many workflows of their own a person keeps.
+	WorkflowsPerPerson int
 	// RetentionDays is how long a run's data is kept after the run ended,
 	// when shorter than its channel's retention; 0 leaves the channel's.
 	RetentionDays int
@@ -149,8 +155,15 @@ type Policy struct {
 
 // DefaultPolicy holds until an admin sets one.
 func DefaultPolicy() Policy {
-	return Policy{Creators: CreatorsManagers, Limits: DefaultLimits}
+	return Policy{Creators: CreatorsManagers, Limits: DefaultLimits, PersonWorkflows: true, WorkflowsPerPerson: DefaultWorkflowsPerPerson}
 }
+
+// DefaultWorkflowsPerPerson and MaxWorkflowsPerPerson bound the workflows
+// of a person's own: the default, and the most a policy allows.
+const (
+	DefaultWorkflowsPerPerson = 50
+	MaxWorkflowsPerPerson     = 1000
+)
 
 // MaxRetentionDays is the longest retention a policy names.
 const MaxRetentionDays = 36500
@@ -191,6 +204,9 @@ func (p Policy) check(c Limits) []Problem {
 		if v < lo || v > hi {
 			out = append(out, problem("/limits/"+l.name, bound, definition.Params{"min": lo, "max": hi}))
 		}
+	}
+	if p.WorkflowsPerPerson < 1 || p.WorkflowsPerPerson > MaxWorkflowsPerPerson {
+		out = append(out, problem("/workflowsPerPerson", definition.CodeLimitCeiling, definition.Params{"min": 1, "max": MaxWorkflowsPerPerson}))
 	}
 	if p.RetentionDays < 0 || p.RetentionDays > MaxRetentionDays {
 		out = append(out, problem("/retentionDays", definition.CodeRetention, definition.Params{"max": MaxRetentionDays}))
@@ -246,6 +262,7 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 	}
 	details := map[string]string{
 		"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds, "retentionDays": strconv.Itoa(in.RetentionDays),
+		"personWorkflows": strconv.FormatBool(in.PersonWorkflows), "workflowsPerPerson": strconv.Itoa(in.WorkflowsPerPerson),
 	}
 	for _, l := range limitFields {
 		details[l.name] = strconv.Itoa(*l.of(&in.Limits))

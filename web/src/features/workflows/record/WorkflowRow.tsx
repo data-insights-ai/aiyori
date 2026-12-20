@@ -2,7 +2,8 @@
 import { RecordDetail, RecordStatus } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import { RecordRow } from '../../../ui/lists/collection';
+import { ErrorText } from '../../../ui/ErrorText';
+import { Collection, RecordRow } from '../../../ui/lists/collection';
 import type { Workflow } from '../queries';
 import {
   WorkflowState,
@@ -12,6 +13,8 @@ import {
   useOwner,
   useTrigger,
 } from './describe';
+import { useOpenedWorkflow } from './link';
+import { WorkflowRecord } from './WorkflowRecord';
 
 /** A workflow as a row: its channel where the page does not name it, or
  * the label that brings a workspace workflow, what starts it, whom it
@@ -45,5 +48,53 @@ export function WorkflowRow({
         <WorkflowState workflow={workflow} />
       </RecordStatus>
     </RecordRow>
+  );
+}
+
+/** A page's workflows as a collection of rows, each opening its record
+ * (`?workflow=`), with that record: a channel's or the caller's own. */
+export function WorkflowCollection({
+  workflows,
+  pending,
+  error,
+  title,
+  note,
+  newLabel,
+  onNew,
+  empty,
+}: {
+  workflows: readonly Workflow[] | undefined;
+  pending: boolean;
+  error: Error | null;
+  title: string;
+  note: string;
+  newLabel: string;
+  onNew: (() => void) | undefined;
+  empty: { title: string; body: string };
+}) {
+  const opened = useOpenedWorkflow();
+  return (
+    <>
+      <Collection
+        title={title}
+        note={note}
+        newLabel={newLabel}
+        onNew={onNew}
+        pending={pending}
+        error={<ErrorText error={error} />}
+        empty={workflows?.length === 0 && empty}
+      >
+        {workflows?.map((w) => (
+          <WorkflowRow
+            key={w.id}
+            workflow={w}
+            onOpen={() => {
+              opened.open(w.id);
+            }}
+          />
+        ))}
+      </Collection>
+      <WorkflowRecord workflows={workflows} />
+    </>
   );
 }

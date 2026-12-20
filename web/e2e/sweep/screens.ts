@@ -32,6 +32,7 @@ const settings = [
   'ai/providers',
   'ai/templates',
   'connectors',
+  'workflows',
   'groups',
   'privacy',
   'encryption',

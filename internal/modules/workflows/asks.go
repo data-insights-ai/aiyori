@@ -27,7 +27,8 @@ type Asked struct {
 	RunID        uuid.UUID
 	ChannelID    uuid.UUID
 	ThreadRootID uuid.UUID
-	// AccountID is the workflow's account, which asked.
+	// AccountID is who asked: the workflow's account, or a person's own
+	// workflow's person, who posts its steps (the column keeps the name).
 	AccountID uuid.UUID
 	CreatedAt time.Time
 	// ExpiresAt is the step's deadline.
