@@ -111,15 +111,15 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 var formKinds = []string{"agent", "ask", "poll"}
 
 // closeForm closes what a step that nothing waits for any more left
-// open, as the workflow's account, which posted it: an agent's answer is
-// canceled, an ask's buttons and a poll close. One the account may no
+// open, as who posted it (posterID): an agent's answer is canceled, an
+// ask's buttons and a poll close. One the account may no
 // longer close is left.
 func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
 	switch st.Kind {
 	case "agent":
 		return s.cancelAsked(ctx, w, runID, st)
 	case "ask", "poll":
-		p, failed, err := s.principal(ctx, w.AccountID)
+		p, failed, err := s.principal(ctx, posterID(w))
 		if err != nil || failed != nil {
 			return err
 		}

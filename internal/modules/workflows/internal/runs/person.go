@@ -46,6 +46,17 @@ func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.
 	return a.owner, nil, nil
 }
 
+// posterID is who posted a step's messages (poster), so who closes their
+// buttons and polls and whom Activity names as asking: a person's
+// workflow's person, any other workflow's own account. actorID differs
+// for a channel's workflow, whose owner decides but whose account posts.
+func posterID(w workflows.Workflow) uuid.UUID {
+	if w.Personal() {
+		return w.OwnerID
+	}
+	return w.AccountID
+}
+
 // errNoPlace is a step without a place in a run without a channel: a
 // person's workflow names every place (validateWorkflow's personPlace),
 // so only a definition stored past that check has one, and the step fails.

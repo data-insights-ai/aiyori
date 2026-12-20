@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
 
 // own stores an enabled workflow of the owner's own (scope person).
@@ -126,5 +128,53 @@ func TestAPersonsWorkflowRunsNotWhileThePolicyTurnsThemOff(t *testing.T) {
 	w.work()
 	if runs, _, _ := w.runs.List(w.as(w.owner), heard.ID, uuid.UUID{}, 10); len(runs) != 0 {
 		t.Errorf("a message started %d runs while off", len(runs))
+	}
+}
+
+// startOwn starts the owner's own workflow with def and works its jobs:
+// the run waits, and its message is the last post.
+func (w *world) startOwn(def string) (runs.Detail, uuid.UUID) {
+	w.t.Helper()
+	wf, err := w.defs.Create(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: uuid.NewV7().String()[24:], Definition: []byte(def)})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	started, err := w.runs.Start(w.as(w.owner), wf.ID, "")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.work()
+	posts := w.chat.posted()
+	if d := w.run(started.ID); d.State != workflows.RunWaiting || len(posts) == 0 {
+		w.t.Fatalf("run %s %s, posts %+v; want it waiting", d.State, d.Error, posts)
+	}
+	return started, posts[len(posts)-1].id
+}
+
+// A person's own workflow posts its asks and polls as its person, who
+// has no account: a cancel closes them as the person, and Activity names
+// the person as the one who asks.
+func TestAPersonsAskAndPollCloseOnCancel(t *testing.T) {
+	w := newWorld(t)
+	place := w.channel.String()
+	run, ask := w.startOwn(`{"trigger":{"kind":"command"},"steps":[{"id":"q","kind":"ask","place":"` + place +
+		`","people":["` + w.member.String() + `"],"question":"Ship it?","actions":["Yes","No"]}]}`)
+	asked, err := w.store.AskedOf(context.Background(), w.member, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(asked) != 1 || asked[0].AccountID != w.owner {
+		t.Errorf("asked %+v %v; want the person as the one who asks", asked, err)
+	}
+	if _, err := w.runs.Cancel(w.as(w.owner), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !w.chat.askOf(ask).closed {
+		t.Error("the ask's buttons stay open")
+	}
+	run, poll := w.startOwn(`{"trigger":{"kind":"command"},"steps":[{"id":"p","kind":"poll","place":"` + place +
+		`","question":"Where?","options":["Pizza","Sushi"]}]}`)
+	if _, err := w.runs.Cancel(w.as(w.owner), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if w.chat.pollOf(poll).closed == nil {
+		t.Error("the poll stays open")
 	}
 }

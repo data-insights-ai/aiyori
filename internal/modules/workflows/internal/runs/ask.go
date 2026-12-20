@@ -77,7 +77,7 @@ func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
 	}
 	// Whom it waits for find it among what waits for them (listProposals).
 	asked := workflows.Asked{
-		MessageID: p.m.ID, RunID: a.r.ID, ChannelID: p.place, ThreadRootID: p.m.ThreadRootID, AccountID: a.w.AccountID,
+		MessageID: p.m.ID, RunID: a.r.ID, ChannelID: p.place, ThreadRootID: p.m.ThreadRootID, AccountID: posterID(a.w),
 		CreatedAt: a.claim.StartedAt, ExpiresAt: deadline,
 	}
 	if err := s.p.Store.SetAsked(ctx, asked, waiting); err != nil {
