@@ -5109,13 +5109,15 @@
       "schedule": "Nach Zeitplan",
       "message": "Bei einer Nachricht",
       "member": "Wenn jemand beitritt",
-      "command": "Mit /{{command}}"
+      "command": "Mit /{{command}}",
+      "recordChanged": "Wenn sich das Protokoll ändert"
     },
     "runTrigger": {
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
-      "command": "Befehl"
+      "command": "Befehl",
+      "recordChanged": "Protokoll"
     },
     "kind": {
       "agent": "Einen Agenten fragen",
@@ -5342,7 +5344,9 @@
       "branch": "Ein Zweig enthält eine Liste von Schritten.",
       "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
       "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
-      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft."
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
+      "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5386,7 +5390,10 @@
       "branches": "Zweige",
       "join": "Weiter",
       "n": "Abzuwartende Zweige",
-      "agentId": "Agent"
+      "agentId": "Agent",
+      "agentId": "Agent",
+      "change": "Wenn ein Eintrag",
+      "overdueMinutes": "Überfällig nach … Minuten"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5405,7 +5412,8 @@
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
       "votes": "Leer: änderbar, bis die Umfrage endet.",
-      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht."
+      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht.",
+      "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen."
     },
     "choice": {
       "thread": {
@@ -5454,6 +5462,13 @@
         "all": "Wenn alle Zweige beendet sind",
         "any": "Wenn ein Zweig beendet ist",
         "n": "Wenn so viele beendet sind"
+      },
+      "change": {
+        "written": "geschrieben wird",
+        "changed": "geändert wird",
+        "confirmed": "bestätigt wird",
+        "done": "erledigt oder beantwortet wird",
+        "overdue": "überfällig ist"
       }
     },
     "value": {
@@ -5477,7 +5492,10 @@
       "tie": "Gleichstand",
       "deleted": "gelöscht",
       "ended": "beendete Zweige",
-      "endedCount": "Anzahl beendeter Zweige"
+      "endedCount": "Anzahl beendeter Zweige",
+      "owner": "wessen Eintrag",
+      "entryKind": "Art des Eintrags",
+      "due": "Fälligkeitsdatum"
     },
     "overview": {
       "title": "Workflows",
@@ -5551,13 +5569,15 @@
       "schedule": "Nach Zeitplan",
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
-      "command": "Wenn mit einem Befehl gestartet"
+      "command": "Wenn mit einem Befehl gestartet",
+      "recordChanged": "Wenn sich das Protokoll ändert"
     },
     "triggerLine": {
       "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
-      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
+      "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
+      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
     }
   }
 }

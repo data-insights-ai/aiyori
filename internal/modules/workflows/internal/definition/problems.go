@@ -77,29 +77,32 @@ const (
 	CodeRemindBeforeDeadline Code = "remindBeforeDeadline"
 	CodeMinutesOrUntil       Code = "minutesOrUntil"
 	CodeZoneWithUntil        Code = "zoneWithUntil"
-	CodeScope                Code = "scope"
-	CodeName                 Code = "name"
-	CodeChannel              Code = "channel"
-	CodeLabel                Code = "label"
-	CodeScopeField           Code = "scopeField"
-	CodeWorkspacePlace       Code = "workspacePlace"
-	CodeAutonomy             Code = "autonomy"
-	CodeExampleValue         Code = "exampleValue"
-	CodeCreators             Code = "creators"
-	CodeLimitCeiling         Code = "limitCeiling"
-	CodeLimitFloor           Code = "limitFloor"
-	CodeLimitWorkspace       Code = "limitWorkspace"
-	CodeRetention            Code = "retention"
-	CodeRetentionWithin      Code = "retentionWithin"
-	CodePolicySteps          Code = "policySteps"
-	CodePolicyInterval       Code = "policyInterval"
-	CodePolicyBranches       Code = "policyBranches"
-	CodeStepNotAllowed       Code = "stepNotAllowed"
-	CodePollsNotAllowed      Code = "pollsNotAllowed"
-	CodePlaceUnreadable      Code = "placeUnreadable"
-	CodePlaceEncrypted       Code = "placeEncrypted"
-	CodePerson               Code = "person"
-	CodeAgent                Code = "agent"
+	// CodeOverdueMinutes: overdueMinutes of a recordChanged trigger that
+	// does not fire on overdue entries.
+	CodeOverdueMinutes  Code = "overdueMinutes"
+	CodeScope           Code = "scope"
+	CodeName            Code = "name"
+	CodeChannel         Code = "channel"
+	CodeLabel           Code = "label"
+	CodeScopeField      Code = "scopeField"
+	CodeWorkspacePlace  Code = "workspacePlace"
+	CodeAutonomy        Code = "autonomy"
+	CodeExampleValue    Code = "exampleValue"
+	CodeCreators        Code = "creators"
+	CodeLimitCeiling    Code = "limitCeiling"
+	CodeLimitFloor      Code = "limitFloor"
+	CodeLimitWorkspace  Code = "limitWorkspace"
+	CodeRetention       Code = "retention"
+	CodeRetentionWithin Code = "retentionWithin"
+	CodePolicySteps     Code = "policySteps"
+	CodePolicyInterval  Code = "policyInterval"
+	CodePolicyBranches  Code = "policyBranches"
+	CodeStepNotAllowed  Code = "stepNotAllowed"
+	CodePollsNotAllowed Code = "pollsNotAllowed"
+	CodePlaceUnreadable Code = "placeUnreadable"
+	CodePlaceEncrypted  Code = "placeEncrypted"
+	CodePerson          Code = "person"
+	CodeAgent           Code = "agent"
 )
 
 var texts = map[Code]string{
@@ -150,6 +153,7 @@ var texts = map[Code]string{
 	CodeRemindBeforeDeadline: "fewer minutes than the deadline's {deadline}",
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
+	CodeOverdueMinutes:       "goes with change overdue, and only with it",
 	CodeScope:                "channel or workspace",
 	CodeName:                 "a name of 1 to {max} characters",
 	CodeChannel:              "a channel that is not direct or end-to-end encrypted",

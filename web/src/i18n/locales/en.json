@@ -5109,13 +5109,15 @@
       "schedule": "On a schedule",
       "message": "On a message",
       "member": "When someone joins",
-      "command": "With /{{command}}"
+      "command": "With /{{command}}",
+      "recordChanged": "When the record changes"
     },
     "runTrigger": {
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
-      "command": "Command"
+      "command": "Command",
+      "recordChanged": "Record"
     },
     "kind": {
       "agent": "Ask an agent",
@@ -5342,7 +5344,9 @@
       "branch": "A branch holds a list of steps.",
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
       "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
-      "agent": "Choose an enabled agent that runs in Aiyori."
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "overdueMinutes": "Only when the trigger fires on overdue entries."
     },
     "field": {
       "id": "Step id",
@@ -5386,7 +5390,10 @@
       "branches": "Branches",
       "join": "Go on",
       "n": "Branches to wait for",
-      "agentId": "Agent"
+      "agentId": "Agent",
+      "agentId": "Agent",
+      "change": "When an entry is",
+      "overdueMinutes": "Overdue after … minutes"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5405,7 +5412,8 @@
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
       "votes": "Changeable until the poll closes when empty.",
-      "n": "With “When this many ended”: how many branches end before the run goes on."
+      "n": "With “When this many ended”: how many branches end before the run goes on.",
+      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person."
     },
     "choice": {
       "thread": {
@@ -5454,6 +5462,13 @@
         "all": "When all branches ended",
         "any": "When any branch ended",
         "n": "When this many ended"
+      },
+      "change": {
+        "written": "Written",
+        "changed": "Changed",
+        "confirmed": "Confirmed",
+        "done": "Done or answered",
+        "overdue": "Overdue"
       }
     },
     "value": {
@@ -5477,7 +5492,10 @@
       "tie": "tie",
       "deleted": "deleted",
       "ended": "branches that ended",
-      "endedCount": "number of branches that ended"
+      "endedCount": "number of branches that ended",
+      "owner": "whose entry",
+      "entryKind": "kind of entry",
+      "due": "due date"
     },
     "overview": {
       "title": "Workflows",
@@ -5551,13 +5569,15 @@
       "schedule": "On a schedule",
       "message": "When a message is posted",
       "member": "When someone joins",
-      "command": "When started with a command"
+      "command": "When started with a command",
+      "recordChanged": "When the record changes"
     },
     "triggerLine": {
       "schedule": "At times of day, on a day of the month, or every few minutes.",
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
-      "command": "A slash command, the Start button or the API, in this channel."
+      "command": "A slash command, the Start button or the API, in this channel.",
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
     }
   }
 }

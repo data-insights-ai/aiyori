@@ -13,6 +13,22 @@ WHERE w.enabled AND w.owner_id IS NOT NULL
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = sqlc.arg(channel_id)::uuid::text
 ORDER BY w.created_at, w.id;
 
+-- name: TriggeredEverywhere :many
+-- The enabled workflows that act (a channel's with an owner, and the
+-- workspace's) whose current trigger is of a kind, by id after a cursor:
+-- the round looks for what their triggers wait for (an overdue entry).
+-- since is when each was last enabled (else created) or got its current
+-- version, whichever is later.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace')
+  AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
+  AND w.id > sqlc.arg(after)::uuid
+ORDER BY w.id
+LIMIT sqlc.arg(lim);
+
 -- name: LockWorkflowRuns :exec
 -- Serializes what changes a workflow's runs, on every replica, until the
 -- transaction ends: starting, moving, ending and retrying a run, firing
@@ -60,12 +76,13 @@ LIMIT $2;
 
 -- name: RunsOf :many
 -- The runs that name a person: started by them, or whose trigger names
--- them as who asked, who wrote or who joined.
+-- them as who asked, who wrote, who joined or whose entry it is.
 SELECT * FROM workflows.runs
 WHERE started_by = sqlc.arg(user_id)::uuid
    OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text)
 ORDER BY id;
 
 -- name: EraseRunsOf :exec
@@ -74,12 +91,13 @@ ORDER BY id;
 -- job that read the run before writes nothing back over it.
 UPDATE workflows.runs
 SET started_by = CASE WHEN started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE started_by END,
-    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member']::text[],
+    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
     updated_at = sqlc.arg(at)
 WHERE started_by = sqlc.arg(user_id)::uuid
    OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
-   OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text);
+   OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text);
 
 -- name: UpdateRun :exec
 UPDATE workflows.runs
@@ -246,6 +264,7 @@ WHERE r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text)
 ORDER BY 1;
 
 -- name: OpenRunCounts :many

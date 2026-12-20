@@ -137,8 +137,12 @@ func (s *Store) Remembered(ctx context.Context, channelID uuid.UUID, limit int) 
 }
 
 // FollowUpsDue implements memory.Store.
-func (s *Store) FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, limit int) ([]memory.Entry, error) {
-	rows, err := s.q(ctx).FollowUpsDue(ctx, gen.FollowUpsDueParams{ChannelID: channelID, Kind: string(kind), FromAt: from, ToAt: to, Lim: limit32(limit)})
+func (s *Store) FollowUpsDue(
+	ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int,
+) ([]memory.Entry, error) {
+	rows, err := s.q(ctx).FollowUpsDue(ctx, gen.FollowUpsDueParams{
+		ChannelID: channelID, Kind: string(kind), FromAt: from, ToAt: to, After: after, Lim: limit32(limit),
+	})
 	return entriesOf(rows), err
 }
 

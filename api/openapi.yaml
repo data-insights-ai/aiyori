@@ -26785,6 +26785,7 @@ components:
         - oneOf
         - operandWithEmpty
         - optionComma
+        - overdueMinutes
         - patternInvalid
         - patternLength
         - person
@@ -27121,13 +27122,13 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command]
+          enum: [schedule, message, member, command, recordChanged]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner whose entry of the record started it.
           items:
             type: string
-            enum: [starter, author, member]
+            enum: [starter, author, member, owner]
         text:
           type: string
           description: What the person wrote with the command, when they started it.
