@@ -7,7 +7,7 @@ import type { Notification } from './queries';
 import { useNames } from '../people/directory';
 
 /** Where a notification leads: its conversation, with the thread open for
- * a reply; a skill proposal, to the proposals that wait for the person;
+ * a reply; a skill proposal, to Waiting for you in Activity;
  * stored files the malware scanner blocked, to its settings; a workflow's
  * notice, to the workflow on its channel's Workflows tab, or of no
  * conversation to the activity; a reminder of a text, which
@@ -16,7 +16,7 @@ export function placeOf(
   n: Pick<Notification, 'channelId' | 'threadRootId'> &
     Partial<Pick<Notification, 'source' | 'subject'>>,
 ) {
-  if (n.source === 'skillProposal') return { to: '/settings/ai/skill-proposals' as const };
+  if (n.source === 'skillProposal') return { to: '/activity' as const };
   if (n.source === 'storedFilesBlocked') return { to: '/admin/scanning' as const };
   if (n.channelId === undefined && isWorkflowNotice(n.source)) return { to: '/activity' as const };
   if (isWorkflowNotice(n.source) && n.subject?.kind === 'workflow') {

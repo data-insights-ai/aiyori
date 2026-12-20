@@ -3024,6 +3024,11 @@
       "channel": "Canal",
       "membership": "Pertenencia a un canal",
       "reaction": "Reacción"
+    },
+    "waiting": {
+      "title": "Esperándole",
+      "count_one": "{{count}} elemento",
+      "count_other": "{{count}} elementos"
     }
   },
   "billing": {
@@ -3318,8 +3323,9 @@
       "edit": "Editar",
       "undoEdit": "Mantener el original",
       "discard": "Descartar",
-      "more_one": "{{count}} propuesta más espera",
-      "more_other": "{{count}} propuestas más esperan"
+      "waiting_one": "{{count}} mensaje de sus agentes le espera",
+      "waiting_other": "{{count}} mensajes de sus agentes le esperan",
+      "review": "Revisarlos en Actividad"
     }
   },
   "sidebar": {
@@ -3511,10 +3517,6 @@
     "deleteTitle": "Eliminar la habilidad",
     "deleteBody": "Los asistentes dejan de usarla de inmediato. No se puede deshacer.",
     "proposals": {
-      "title": "Propuestas de habilidades",
-      "intro": "Tras una tarea, un asistente puede proponer cambiar una de sus habilidades o añadir una nueva. Nada cambia hasta que usted acepte. El texto procede de la ejecución del asistente, que puede haber leído texto escrito para dirigirlo: lea cada cambio antes de aceptar.",
-      "none": "No hay propuestas",
-      "noneBody": "Cuando un asistente proponga una habilidad que usted puede cambiar, aparecerá aquí y en su bandeja de entrada.",
       "by": "Propuesta de {{assistant}}",
       "change": "Cambio",
       "new": "Habilidad nueva",
@@ -3556,7 +3558,8 @@
       "loading": "Cargando la propuesta",
       "waiting_one": "Una propuesta de habilidad de un asistente le espera.",
       "waiting_other": "{{count}} propuestas de habilidades de asistentes le esperan.",
-      "review": "Revisar las propuestas"
+      "review": "Revisarlas en Actividad",
+      "open": "Revisar {{name}}"
     }
   },
   "connectors": {
@@ -3861,7 +3864,9 @@
         "addSheet": "Añadir la hoja «{{title}}»",
         "setText": "Poner como texto de la forma {{objectId}}:",
         "addSlide": "Añadir al final una diapositiva titulada «{{title}}» con este texto:"
-      }
+      },
+      "waiting": "{{name}} le espera en {{place}}",
+      "openAnswer": "Abrir la respuesta en {{place}}"
     },
     "noneBody": "Sin reglas, los asistentes llaman a sus herramientas según lo permitan sus permisos.",
     "eyebrow": "Regla de IA",
@@ -3969,6 +3974,9 @@
       "remove": "Quitar nota",
       "text": "Nota",
       "emptyBody": "Lo que el asistente debe recordar aparece aquí."
+    },
+    "waiting": {
+      "in": "Registro de {{place}}"
     }
   },
   "sections": {
@@ -3977,7 +3985,6 @@
     "aiBilling": "Claves y uso",
     "aiHooks": "Reglas",
     "skills": "Habilidades",
-    "skillProposals": "Propuestas de habilidades",
     "templates": "Plantillas",
     "connectors": "Conectores",
     "settings": {
@@ -5500,6 +5507,10 @@
       "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
+    },
+    "asks": {
+      "title": "{{name}} le pregunta en {{place}}",
+      "answer": "Responder en el mensaje"
     }
   }
 }

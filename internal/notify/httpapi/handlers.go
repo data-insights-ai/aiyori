@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify/availability"
 	"github.com/data-insights-ai/aiyori/internal/notify/inbox"
 	"github.com/data-insights-ai/aiyori/internal/notify/preferences"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // Handlers implements the notifications part of api.StrictServerInterface.
@@ -30,6 +31,7 @@ type Parts struct {
 	Inbox        *inbox.Service
 	Preferences  *preferences.Service
 	Availability *availability.Service
+	Waiting      *waiting.Service
 }
 
 // NewHandlers returns the handlers on notify's parts.
@@ -44,6 +46,8 @@ func Status(err error) (int, bool) {
 		return http.StatusNotFound, true
 	case errors.Is(err, notify.ErrInvalidInput):
 		return http.StatusUnprocessableEntity, true
+	case errors.Is(err, notify.ErrConflict):
+		return http.StatusConflict, true
 	}
 	return 0, false
 }
@@ -51,7 +55,7 @@ func Status(err error) (int, bool) {
 // Detail reports whether err's text may go to the client: it names a
 // field.
 func Detail(err error) bool {
-	return errors.Is(err, notify.ErrInvalidInput)
+	return errors.Is(err, notify.ErrInvalidInput) || errors.Is(err, notify.ErrConflict)
 }
 
 func optional(id uuid.UUID) *types.UUID {

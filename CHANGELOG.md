@@ -11,6 +11,48 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Added
+
+- **Activity → Waiting for you** lists, oldest first and counted, what
+  waits for your yes: messages your agents propose, skills assistants
+  propose, tool calls and questions an answer waits for, entries
+  proposed for a conversation's record, and a workflow's question to
+  you, which links to its message. Each is decided in place; the other
+  places say how many wait and link there. The page of skill proposals
+  under **Settings → AI** is gone.
+
+### Breaking
+
+For clients of the REST API and of MCP's `call_api`: one collection,
+`/proposals` (`listProposals`, `getProposal`, `acceptProposal`,
+`rejectProposal`, scopes `proposals:read` and `proposals:write`), holds
+what waits for a person, each with its `kind` (`message`, `skill`,
+`toolCall`, `recordEntry`, `ask`), who proposed it, where and since
+when. A client ignores a kind it does not know. These operations are
+gone:
+
+- `listMessageProposals` and `sendMessageProposal`: use
+  `listProposals?kind=message` and `acceptProposal` with the edits
+  `{"markdown": …}`.
+- `listSkillProposals`, `getSkillProposal`, `acceptSkillProposal` and
+  `rejectSkillProposal`: use `listProposals?kind=skill`, `getProposal`
+  (its `details` hold the files compared), `acceptProposal` with the
+  edits `{"skillDigest": …, "files": […]}`, and `rejectProposal`.
+- `listAssistantConfirmations` and `decideAssistantConfirmation`: use
+  `listProposals?kind=toolCall`, `acceptProposal` with the edits
+  `{"callHash": …, "readChannel"?, "always"?, "answer"?}`, and
+  `rejectProposal` in place of `confirm: false`.
+- `confirmChannelEntry`: use `acceptProposal` with the edits of
+  `ChannelEntryConfirmation`; it also confirms an entry automation put
+  in effect.
+- The events `message-proposals.changed`, `skill_proposal.updated` and
+  `assistant.confirmation.updated` are one, `proposals.changed`, with
+  `proposalId`, on your own topic, and on the channel's for a record
+  entry.
+
+A refused edit answers 422 with `reason` and `where`, an `ask` (answered
+on its message) 409.
+
 ### Changed
 
 - A chain of agents stops at 3 hops, for members and every other agent

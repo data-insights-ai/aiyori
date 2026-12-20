@@ -34,7 +34,6 @@ test('an assistant’s hosted section links to the AI pages it runs with', async
   const links = within(hosted).getAllByRole('link');
   expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
     ['Skills', '/settings/ai/skills'],
-    ['Skill proposals', '/settings/ai/skill-proposals'],
     ['Rules', '/settings/ai/rules'],
     ['Keys and usage', '/settings/ai/keys'],
     ['Connectors', '/settings/connectors'],

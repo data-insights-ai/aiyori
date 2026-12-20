@@ -29,7 +29,6 @@ const settings = [
   'api-keys',
   'agents',
   'ai/skills',
-  'ai/skill-proposals',
   'ai/rules',
   'ai/keys',
   'ai/templates',
@@ -139,9 +138,9 @@ export const screens: Screen[] = [
   },
   {
     name: 'dialog-skill-proposal',
-    path: () => '/settings/ai/skill-proposals',
+    path: () => '/activity',
     open: async (page) => {
-      await page.getByRole('button', { name: 'release-notes' }).click();
+      await page.getByRole('button', { name: 'Review release-notes' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },

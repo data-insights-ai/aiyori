@@ -274,18 +274,18 @@ function steppedBack(heading: HTMLElement) {
   return heading.closest('section:has(.collection.is-part) .section-title') !== null;
 }
 
-test.each([
-  ['/settings/ai/skills', 'Skills'],
-  ['/settings/ai/skill-proposals', 'Skill proposals'],
-])('Settings → AI shows its heading and its pages on %s', async (path, page) => {
-  renderApp(path);
-  const ai = await screen.findByRole('region', { name: 'AI' });
-  // The page's list has loaded, so the rule could match.
-  await waitFor(() => {
-    expect(ai.querySelector('.collection')).not.toBeNull();
-  });
-  const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
-  expect(steppedBack(heading)).toBe(false);
-  const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
-  expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
-});
+test.each([['/settings/ai/skills', 'Skills']])(
+  'Settings → AI shows its heading and its pages on %s',
+  async (path, page) => {
+    renderApp(path);
+    const ai = await screen.findByRole('region', { name: 'AI' });
+    // The page's list has loaded, so the rule could match.
+    await waitFor(() => {
+      expect(ai.querySelector('.collection')).not.toBeNull();
+    });
+    const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
+    expect(steppedBack(heading)).toBe(false);
+    const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
+    expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
+  },
+);

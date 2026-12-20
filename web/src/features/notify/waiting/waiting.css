@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Waiting for you: a heading with its count over the items. */
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+.waiting-title {
+  margin: 0;
+  font-size: var(--di-font-size-300);
+  font-weight: var(--di-weight-semibold);
+}
+
+.waiting-count {
+  color: var(--di-text-muted);
+  font-weight: normal;
+}

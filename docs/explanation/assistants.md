@@ -403,8 +403,9 @@ open a script run.
 `propose_skill` stores a pending proposal, never used, from a run a
 person asked for with a key that has `skill:write`. It asks first when
 someone it tells does not read the conversation, or after any tool
-result. Whoever may write the skill accepts (through `replaceSkillFiles`
-or `createSkill`, as them) or rejects it; either deletes the proposal.
+result. Whoever may write the skill accepts it (`acceptProposal`, which
+writes it as `replaceSkillFiles` or `createSkill` would, as them) or
+rejects it (`rejectProposal`); either deletes the proposal.
 Proposals are personal data of both people (export `skillProposals`).
 
 ## Sandbox

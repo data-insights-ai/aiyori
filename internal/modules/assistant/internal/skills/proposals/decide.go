@@ -25,6 +25,9 @@ func (s *Service) List(ctx context.Context) ([]Proposal, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !caller.Allows(identity.ScopeSkillRead) {
+		return []Proposal{}, nil
+	}
 	all, err := s.Store.ProposalsFor(ctx, caller.UserID, caller.ActsAsAdmin(), maxListed)
 	if err != nil {
 		return nil, err
@@ -135,6 +138,9 @@ type Acceptance struct {
 // caller compared is assistant.ErrConflict; files the format refuses are
 // *skills.Invalid, and the proposal waits on.
 func (s *Service) Accept(ctx context.Context, id uuid.UUID, a Acceptance) (skills.View, error) {
+	if err := deciding(ctx); err != nil {
+		return skills.View{}, err
+	}
 	p, err := s.decided(ctx, id)
 	if err != nil {
 		return skills.View{}, err
@@ -177,6 +183,9 @@ func (s *Service) write(ctx context.Context, p Proposal, digest string, files []
 
 // Reject deletes a proposal the caller decides, with its files.
 func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
+	if err := deciding(ctx); err != nil {
+		return err
+	}
 	p, err := s.decided(ctx, id)
 	if err != nil {
 		return err
@@ -187,6 +196,13 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 // decided loads a proposal the caller decides; any other is
 // assistant.ErrNotFound, so ids reveal nothing.
 func (s *Service) decided(ctx context.Context, id uuid.UUID) (Proposal, error) {
+	caller, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Proposal{}, err
+	}
+	if !caller.Allows(identity.ScopeSkillRead) {
+		return Proposal{}, assistant.ErrNotFound
+	}
 	p, err := s.Store.Proposal(ctx, id)
 	if err != nil {
 		return Proposal{}, err
@@ -223,4 +239,14 @@ func (s *Service) end(ctx context.Context, p Proposal, action audit.Action, more
 	maps.Copy(details, more)
 	s.Audit.Record(ctx, audit.Entry{Action: action, Target: "skill_proposals/" + p.ID.String(), Actor: caller.UserID, KeyID: caller.KeyID, Details: details})
 	return nil
+}
+
+// deciding refuses a key without skill:write: a decision writes or drops
+// a skill's proposal.
+func deciding(ctx context.Context) error {
+	caller, err := identity.PrincipalFrom(ctx)
+	if err == nil {
+		_, err = caller.Doing(identity.ScopeSkillWrite)
+	}
+	return err
 }

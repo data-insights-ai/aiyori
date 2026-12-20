@@ -238,13 +238,6 @@
 		request_body @replaceSkillFiles {
 			max_size 2861740
 		}
-		@acceptSkillProposal {
-			path /api/v1/skill-proposals/*/acceptance
-			method POST
-		}
-		request_body @acceptSkillProposal {
-			max_size 2861740
-		}
 		@transcribeAudio {
 			path /api/v1/transcriptions
 			method POST
@@ -341,13 +334,6 @@
 			method POST
 		}
 		request_body @proposeMessage {
-			max_size 262144
-		}
-		@sendMessageProposal {
-			path /api/v1/message-proposals/*/send
-			method POST
-		}
-		request_body @sendMessageProposal {
 			max_size 262144
 		}
 		@createScimUser {
@@ -474,10 +460,6 @@
 				method PUT
 			}
 			not {
-				path /api/v1/skill-proposals/*/acceptance
-				method POST
-			}
-			not {
 				path /api/v1/transcriptions
 				method POST
 			}
@@ -531,10 +513,6 @@
 			}
 			not {
 				path /api/v1/message-proposals
-				method POST
-			}
-			not {
-				path /api/v1/message-proposals/*/send
 				method POST
 			}
 			not {

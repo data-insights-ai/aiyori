@@ -102,7 +102,6 @@ const updates: Record<string, QueryKey[]> = {
   ],
   'assistant-notes.changed': [['memory', 'notes', 'a1']],
   'assistant-tasks.changed': [['schedule', 'assistant-tasks']],
-  'assistant.confirmation.updated': [['assistant', 'confirmations']],
   'assistant_instructions.changed': [
     ['assistant', 'instructions'],
     ['assistant', 'capabilities'],
@@ -253,7 +252,6 @@ const updates: Record<string, QueryKey[]> = {
   'member.added': membership,
   'member.removed': membership,
   'mention.added': [['chat', 'positions', 'c1']],
-  'message-proposals.changed': [['schedule', 'message-proposals']],
   'message.acknowledged': onTheMessage,
   'message.deleted': [
     ['chat', 'messages', 'c1'],
@@ -307,6 +305,7 @@ const updates: Record<string, QueryKey[]> = {
     ['identity', 'sessions'],
   ],
   'preferences.changed': [['identity', 'preferences']],
+  'proposals.changed': [['notify', 'proposals']],
   // Only the lists that show the person (holdingKey), and their profile.
   'profile.updated': [
     ['~holding', 'u1', 'identity', 'users'],
@@ -351,10 +350,9 @@ const updates: Record<string, QueryKey[]> = {
   'skill.updated': [
     ['skills', 'list'],
     ['skills', 'one', 's1'],
-    ['skill-proposals'],
+    ['notify', 'proposals'],
     ['assistant', 'capabilities'],
   ],
-  'skill_proposal.updated': [['skill-proposals']],
   'statistics.changed': [['workspace', 'statistics']],
   'thread.advanced': [['chat', 'positions']],
   'thread.followed': following,

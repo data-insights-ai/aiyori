@@ -54,6 +54,14 @@ func TestAnEntryInEffectCountsAsAConfirmedOne(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].ID != item.ID {
 		t.Errorf("due items %+v, %v", items, err)
 	}
+	// It waits for nobody, yet whoever keeps it confirms it among the
+	// proposals.
+	if waiting, err := h.Record.Waiting(ada, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(waiting) != 0 {
+		t.Errorf("waits for Ada: %+v, %v", waiting, err)
+	}
+	if confirmed, err := h.Record.Accept(ada, item.ID, memory.Change{}); err != nil || confirmed.State != memory.StateConfirmed {
+		t.Errorf("confirm among the proposals: %+v, %v", confirmed, err)
+	}
 	closed := true
 	if _, err := h.Record.Update(bob, question.ID, memory.Change{Closed: &closed}); err != nil {
 		t.Errorf("close the question: %v", err)

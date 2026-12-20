@@ -3024,6 +3024,11 @@
       "channel": "Kanal",
       "membership": "Kanalmitgliedschaft",
       "reaction": "Reaktion"
+    },
+    "waiting": {
+      "title": "Wartet auf Sie",
+      "count_one": "{{count}} Eintrag",
+      "count_other": "{{count}} Einträge"
     }
   },
   "billing": {
@@ -3318,8 +3323,9 @@
       "edit": "Bearbeiten",
       "undoEdit": "Original behalten",
       "discard": "Verwerfen",
-      "more_one": "{{count}} weiterer Vorschlag wartet",
-      "more_other": "{{count}} weitere Vorschläge warten"
+      "waiting_one": "{{count}} Nachricht Ihrer Agenten wartet auf Sie",
+      "waiting_other": "{{count}} Nachrichten Ihrer Agenten warten auf Sie",
+      "review": "In der Aktivität prüfen"
     }
   },
   "sidebar": {
@@ -3511,10 +3517,6 @@
     "deleteTitle": "Skill löschen",
     "deleteBody": "Assistenten verwenden ihn sofort nicht mehr. Das lässt sich nicht rückgängig machen.",
     "proposals": {
-      "title": "Skill-Vorschläge",
-      "intro": "Nach einer Aufgabe kann ein Assistent vorschlagen, einen Ihrer Skills zu ändern oder einen neuen hinzuzufügen. Nichts ändert sich, bevor Sie annehmen. Der Text stammt aus dem Lauf des Assistenten, der Text gelesen haben kann, der ihn lenken soll: Lesen Sie jede Änderung, bevor Sie annehmen.",
-      "none": "Keine Vorschläge",
-      "noneBody": "Wenn ein Assistent einen Skill vorschlägt, den Sie ändern dürfen, erscheint er hier und in Ihrem Posteingang.",
       "by": "Vorgeschlagen von {{assistant}}",
       "change": "Änderung",
       "new": "Neuer Skill",
@@ -3556,7 +3558,8 @@
       "loading": "Der Vorschlag wird geladen",
       "waiting_one": "Ein Skill-Vorschlag eines Assistenten wartet auf Sie.",
       "waiting_other": "{{count}} Skill-Vorschläge von Assistenten warten auf Sie.",
-      "review": "Vorschläge prüfen"
+      "review": "In der Aktivität prüfen",
+      "open": "{{name}} prüfen"
     }
   },
   "connectors": {
@@ -3861,7 +3864,9 @@
         "addSheet": "Das Blatt „{{title}}“ hinzufügen",
         "setText": "Den Text der Form {{objectId}} setzen auf:",
         "addSlide": "Am Ende eine Folie mit dem Titel „{{title}}“ und diesem Text hinzufügen:"
-      }
+      },
+      "waiting": "{{name}} wartet in {{place}} auf Sie",
+      "openAnswer": "Antwort in {{place}} öffnen"
     },
     "noneBody": "Ohne Regeln rufen Assistenten ihre Werkzeuge so auf, wie ihre Berechtigungen es erlauben.",
     "eyebrow": "KI-Regel",
@@ -3969,6 +3974,9 @@
       "remove": "Notiz entfernen",
       "text": "Notiz",
       "emptyBody": "Was sich der Assistent merken soll, erscheint hier."
+    },
+    "waiting": {
+      "in": "Protokoll von {{place}}"
     }
   },
   "sections": {
@@ -3977,7 +3985,6 @@
     "aiBilling": "Schlüssel und Nutzung",
     "aiHooks": "Regeln",
     "skills": "Skills",
-    "skillProposals": "Skill-Vorschläge",
     "templates": "Vorlagen",
     "connectors": "Konnektoren",
     "settings": {
@@ -5500,6 +5507,10 @@
       "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
       "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
+    },
+    "asks": {
+      "title": "{{name}} fragt Sie in {{place}}",
+      "answer": "In der Nachricht antworten"
     }
   }
 }

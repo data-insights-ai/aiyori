@@ -19,6 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/capabilities"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/handbook"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/httpapi/moduletools"
@@ -126,15 +127,10 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	core.Background("run-key-sweep", module.Cleanup(sweepRunKeys(core.Logger, core.Accounts())))
 	files := s.workspace.workspaces(core, st)
 	core.Background("assistant-workspaces", module.Cleanup(module.Round(core.Logger, "assistant workspaces expiry", workspaceSweepEvery, files.Sweep)))
+	handlers := p.handlers(core, st, connectorService, guide)
 	return module.Provides{
-		API: api.AssistantPart{AssistantOperations: httpapi.NewHandlers(p.assistants, httpapi.Parts{
-			Billing: p.billing, Skills: skillsService, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
-			Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
-			Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
-			Capabilities: capabilities.NewService(capabilities.Ports{
-				Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: skillsService, Hooks: p.rules, Connectors: connectorService,
-			}),
-		})},
+		API:           api.AssistantPart{AssistantOperations: handlers},
+		Proposals:     handlers.Proposals(),
 		Status:        httpapi.Status,
 		Detail:        httpapi.Detail,
 		Personal:      personalPart(core, st, p, skillsService, files),
@@ -297,4 +293,17 @@ func followUps(logger *slog.Logger, events *rules.Service, every time.Duration) 
 			}
 		})
 	}
+}
+
+// handlers answer the module's operations on its parts, and its
+// proposals (Provides.Proposals).
+func (p apiParts) handlers(core module.Core, st APIStores, connectorService *connectors.Service, guide *handbook.Service) *httpapi.Handlers {
+	return httpapi.NewHandlers(p.assistants, httpapi.Parts{
+		Billing: p.billing, Skills: p.skills, Proposals: p.proposals, Hooks: p.rules, Feedback: p.feedback, Events: p.events,
+		Summaries: summaries.NewService(st.Summaries, core.Audit), Tasks: p.tasks, Handbook: guide,
+		Review: review.NewService(st.Previews, core.Chat, core.ChatParts.Answers, core.Audit),
+		Capabilities: capabilities.NewService(capabilities.Ports{
+			Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: p.skills, Hooks: p.rules, Connectors: connectorService,
+		}),
+	})
 }

@@ -15,11 +15,9 @@ const assistantAgent = () => import('./setup/AssistantAgent');
 const billingPage = () => import('./billing/BillingPage');
 const hooksPage = () => import('./aihooks/HooksPage');
 const skillsPage = () => import('./skills/SkillsPage');
-const proposalsPage = () => import('./skills/proposals');
 const answerParts = () => import('./answerParts');
 
-/** Settings → AI: the caller's skills, the proposals of skills that wait
- * for the caller, rules and keys, after Agents in the account's group;
+/** Settings → AI: the caller's skills, rules and keys, after Agents in the account's group;
  * the assistants are on the Agents page (agentKinds). */
 const settings = [
   {
@@ -36,19 +34,8 @@ const settings = [
   {
     group: 'account',
     under: 'sections.ai',
-    label: 'sections.skillProposals',
-    after: 'sections.skills',
-    route: createRoute({
-      getParentRoute: () => settingsRoute,
-      path: 'ai/skill-proposals',
-      component: lazyRouteComponent(proposalsPage, 'SkillProposalsPage'),
-    }),
-  },
-  {
-    group: 'account',
-    under: 'sections.ai',
     label: 'sections.aiHooks',
-    after: 'sections.skillProposals',
+    after: 'sections.skills',
     route: createRoute({
       getParentRoute: () => settingsRoute,
       path: 'ai/rules',
@@ -166,6 +153,18 @@ export const assistant = {
     {
       place: 'text',
       Part: lazyRouteComponent(() => import('./translation'), 'TranslateItems'),
+    },
+  ],
+  // The proposals of skills and the tool calls that wait for the person,
+  // in Waiting for you.
+  proposals: [
+    {
+      kind: 'skill',
+      Part: lazyRouteComponent(() => import('./skills/proposals'), 'SkillProposalItem'),
+    },
+    {
+      kind: 'toolCall',
+      Part: lazyRouteComponent(() => import('./aihooks/ToolCallItem'), 'ToolCallItem'),
     },
   ],
   composerActions: [() => import('./drafthelp/composerAction').then((m) => m.draftHelpAction)],

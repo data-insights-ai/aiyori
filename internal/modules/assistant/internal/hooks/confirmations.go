@@ -28,6 +28,26 @@ func (s *Service) Confirmations(ctx context.Context) ([]runs.Confirmation, error
 	return s.store.PendingConfirmations(ctx, p.UserID, s.now())
 }
 
+// Pending is a call that waits for the caller to decide it; any other,
+// and one that waits no more, is assistant.ErrNotFound.
+func (s *Service) Pending(ctx context.Context, id uuid.UUID) (runs.Confirmation, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return runs.Confirmation{}, err
+	}
+	c, err := s.store.Confirmation(ctx, id)
+	if err != nil {
+		return runs.Confirmation{}, err
+	}
+	if err := s.decides(ctx, p, c); err != nil {
+		return runs.Confirmation{}, err
+	}
+	if c.State != runs.ConfirmationPending || !s.now().Before(c.ExpiresAt) {
+		return runs.Confirmation{}, assistant.ErrNotFound
+	}
+	return c, nil
+}
+
 // decides checks that p decides c: the person who asked, still in its
 // conversation; anyone else, and a wait for a sandbox, which its run
 // decides, is assistant.ErrNotFound.
@@ -157,6 +177,9 @@ func checkDecision(p identity.Principal, c runs.Confirmation, confirm, readChann
 	// Approving a call lets the assistant do it: a key approves only with
 	// the scope the person grants it knowingly (ADR 0031). An answer or a
 	// refusal adds nothing the assistant may do, so assistant:write does.
+	if !p.Allows(identity.ScopeAssistantWrite) {
+		return fmt.Errorf("%w: deciding a call with an API key needs the scope %s", assistant.ErrForbidden, identity.ScopeAssistantWrite)
+	}
 	if confirm && reply == "" && !p.Allows(identity.ScopeAssistantConfirmationWrite) {
 		return fmt.Errorf("%w: approving a call with an API key needs the scope %s", assistant.ErrForbidden, identity.ScopeAssistantConfirmationWrite)
 	}

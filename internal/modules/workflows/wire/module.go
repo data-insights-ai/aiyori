@@ -102,13 +102,15 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			return 0, r.Round(ctx)
 		}))
 	}
+	handlers := httpapi.NewHandlers(s, r)
 	return module.Provides{
-		API:      api.WorkflowsPart{WorkflowsOperations: httpapi.NewHandlers(s, r)},
-		Status:   httpapi.Status,
-		Detail:   httpapi.Detail,
-		Types:    httpapi.Types,
-		Type:     httpapi.Type,
-		Personal: httpapi.Personal(s, r),
+		API:       api.WorkflowsPart{WorkflowsOperations: handlers},
+		Proposals: handlers.Proposals(),
+		Status:    httpapi.Status,
+		Detail:    httpapi.Detail,
+		Types:     httpapi.Types,
+		Type:      httpapi.Type,
+		Personal:  httpapi.Personal(s, r),
 		// The templates module checks its workflow parts with the catalog.
 		Offers: s,
 		Jobs: []module.Jobs{{

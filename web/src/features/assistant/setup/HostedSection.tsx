@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 const settingsPages = [
   { label: 'sections.skills', to: '/settings/ai/skills' },
-  { label: 'sections.skillProposals', to: '/settings/ai/skill-proposals' },
   { label: 'sections.aiHooks', to: '/settings/ai/rules' },
   { label: 'sections.aiBilling', to: '/settings/ai/keys' },
   { label: 'sections.connectors', to: '/settings/connectors' },
@@ -21,7 +20,7 @@ const adminPages = [
 
 /**
  * What only an agent that runs in Aiyori has (ADR 0040, "Inside and
- * outside differ"): its skills, the proposals of skills, rules,
+ * outside differ"): its skills, rules,
  * keys, connectors and, for admins, the organization's instructions.
  * They keep their own pages; the section links there, the settings' for
  * a person, the administration's for an admin on Administration → Agents.

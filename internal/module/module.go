@@ -35,6 +35,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -302,6 +303,9 @@ type Provides struct {
 	// Skills are the skills (assistant module), which Core.Skills hands
 	// the connectors module.
 	Skills Skills
+	// Proposals are what the module keeps waiting for a person's yes,
+	// which notify lists and hands the decisions back (listProposals).
+	Proposals waiting.Source
 	// Builtins are its built-in connectors (google module), which
 	// Core.Builtins hands the connectors module.
 	Builtins []Builtin

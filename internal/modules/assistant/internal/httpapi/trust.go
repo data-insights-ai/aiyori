@@ -91,7 +91,7 @@ func withTrust(out *api.AssistantHook, t hooks.Trust) {
 }
 
 // alwaysOf is the level a decision chooses besides its yes; nil for none.
-func alwaysOf(b *api.AssistantConfirmationDecision) *hooks.Always {
+func alwaysOf(b api.AssistantConfirmationAcceptance) *hooks.Always {
 	if b.Always == nil {
 		return nil
 	}

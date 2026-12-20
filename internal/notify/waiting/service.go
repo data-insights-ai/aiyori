@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package waiting
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify"
+	"github.com/data-insights-ai/aiyori/internal/paging"
+)
+
+// Service lists what waits for the caller from every source and hands a
+// decision to the source that keeps the proposal.
+type Service struct {
+	sources func() []Source
+}
+
+// New returns the part without sources; SetSources gives them.
+func New() *Service {
+	return &Service{sources: func() []Source { return nil }}
+}
+
+// SetSources sets the modules' sources, asked each time: the api binds
+// them once every module is built, and leaves out the modules that are
+// switched off.
+func (s *Service) SetSources(sources func() []Source) { s.sources = sources }
+
+// Filter narrows the list to one kind and one conversation; zero values
+// match every one.
+type Filter struct {
+	Kind      Kind
+	ChannelID uuid.UUID
+}
+
+// Page is a page of proposals and the cursor of the next, empty after the
+// last.
+type Page struct {
+	Items []Proposal
+	Next  string
+}
+
+// List is a page of the caller's proposals, oldest first, behind cursor
+// (empty for the first page), of every source that keeps f's kind.
+func (s *Service) List(ctx context.Context, f Filter, cursor string, limit int) (Page, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Page{}, err
+	}
+	limit = paging.Limit(limit)
+	after, err := decodeCursor(cursor)
+	if err != nil {
+		return Page{}, err
+	}
+	var all []Proposal
+	for _, src := range s.sources() {
+		for _, kind := range src.Kinds() {
+			if f.Kind != "" && f.Kind != kind {
+				continue
+			}
+			items, err := src.Waiting(ctx, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
+			if err != nil {
+				return Page{}, fmt.Errorf("list proposals of kind %s: %w", kind, err)
+			}
+			all = append(all, reachable(p, items)...)
+		}
+	}
+	slices.SortFunc(all, func(a, b Proposal) int {
+		ka, kb := KeyOf(a), KeyOf(b)
+		switch {
+		case ka.Before(kb):
+			return -1
+		case kb.Before(ka):
+			return 1
+		}
+		return 0
+	})
+	if len(all) <= limit {
+		return Page{Items: orEmpty(all)}, nil
+	}
+	return Page{Items: all[:limit], Next: encodeCursor(KeyOf(all[limit-1]))}, nil
+}
+
+// reachable are the items a key limited to channels reaches: a proposal
+// in no conversation (a skill) reaches none.
+func reachable(p identity.Principal, items []Proposal) []Proposal {
+	if !p.Limited() {
+		return items
+	}
+	return slices.DeleteFunc(items, func(it Proposal) bool { return !reaches(p, it) })
+}
+
+func reaches(p identity.Principal, it Proposal) bool {
+	return !p.Limited() || it.ChannelID != (uuid.UUID{}) && p.Reaches(it.ChannelID)
+}
+
+func orEmpty(items []Proposal) []Proposal {
+	if items == nil {
+		return []Proposal{}
+	}
+	return items
+}
+
+// find is the proposal of id the caller decides, with its source;
+// notify.ErrNotFound when no source keeps one.
+func (s *Service) find(ctx context.Context, id uuid.UUID) (Proposal, Source, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Proposal{}, nil, err
+	}
+	for _, src := range s.sources() {
+		it, ok, err := src.Proposal(ctx, id)
+		if err != nil {
+			return Proposal{}, nil, err
+		}
+		if ok && reaches(p, it) {
+			return it, src, nil
+		}
+	}
+	return Proposal{}, nil, notify.ErrNotFound
+}
+
+// Get is one proposal the caller decides, with everything to decide it.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (Proposal, error) {
+	it, _, err := s.find(ctx, id)
+	return it, err
+}
+
+// Accept hands the caller's yes, with the kind's edits as JSON (nil for
+// none), to the module that keeps the proposal, and returns its kind and
+// what the module made.
+func (s *Service) Accept(ctx context.Context, id uuid.UUID, edits []byte) (Kind, any, error) {
+	it, src, err := s.decidable(ctx, id)
+	if err != nil {
+		return "", nil, err
+	}
+	made, err := src.Accept(ctx, it, edits)
+	return it.Kind, made, err
+}
+
+// Reject hands the caller's no to the module that keeps the proposal.
+func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
+	it, src, err := s.decidable(ctx, id)
+	if err != nil {
+		return err
+	}
+	return src.Reject(ctx, it)
+}
+
+func (s *Service) decidable(ctx context.Context, id uuid.UUID) (Proposal, Source, error) {
+	it, src, err := s.find(ctx, id)
+	if err == nil && !it.Decidable {
+		err = fmt.Errorf("%w: a %s is answered at its message", notify.ErrConflict, it.Kind)
+	}
+	return it, src, err
+}
+
+// The cursor is the last item's Key, base64 of "proposals.<nanos>.<id>",
+// so a cursor of another list is refused.
+const cursorList = "proposals"
+
+func encodeCursor(k Key) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(cursorList + "." + strconv.FormatInt(k.At.UnixNano(), 10) + "." + k.ID.String()))
+}
+
+func decodeCursor(cursor string) (*Key, error) {
+	if cursor == "" {
+		return nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	parts := strings.Split(string(raw), ".")
+	if err != nil || len(parts) != 3 || parts[0] != cursorList {
+		return nil, paging.InvalidCursor(notify.ErrInvalidInput)
+	}
+	nanos, nErr := strconv.ParseInt(parts[1], 10, 64)
+	id, idErr := uuid.Parse(parts[2])
+	if nErr != nil || idErr != nil {
+		return nil, paging.InvalidCursor(notify.ErrInvalidInput)
+	}
+	return &Key{At: time.Unix(0, nanos).UTC(), ID: id}, nil
+}

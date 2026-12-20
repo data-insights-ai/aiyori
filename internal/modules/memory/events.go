@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // EventType names what changed, in the past tense.
@@ -26,6 +27,10 @@ const (
 	// NotesChanged: one of a person's notes for an assistant changed; it
 	// goes to the person alone.
 	NotesChanged EventType = "assistant-notes.changed"
+	// ProposalsChanged: what waits in a channel may have changed, beside
+	// each EntriesChanged: notify's one event of what waits for a person
+	// (listProposals), on the channel's topic, whose posters decide.
+	ProposalsChanged EventType = waiting.EventChanged
 )
 
 // EntryDecided is the module event of a workflow's proposal not in
@@ -88,8 +93,16 @@ type Emitter struct {
 func (e *Emitter) Add(ev Event) { e.events = append(e.events, ev) }
 
 func (e *Emitter) flush(ctx context.Context) error {
+	told := map[uuid.UUID]bool{}
 	for _, ev := range e.events {
 		if err := e.tx.Emit(ctx, ev); err != nil {
+			return err
+		}
+		if ev.Type != EntriesChanged || told[ev.ChannelID] {
+			continue
+		}
+		told[ev.ChannelID] = true
+		if err := e.tx.Emit(ctx, Event{Type: ProposalsChanged, ChannelID: ev.ChannelID}); err != nil {
 			return err
 		}
 	}

@@ -195,7 +195,7 @@ func notFound(err error) error {
 
 // NotifyHandlers are notify's handlers on its parts.
 func NotifyHandlers(parts module.NotifyParts) *notifyhttp.Handlers {
-	return notifyhttp.NewHandlers(notifyhttp.Parts{Inbox: parts.Inbox, Preferences: parts.Preferences, Availability: parts.Availability})
+	return notifyhttp.NewHandlers(notifyhttp.Parts{Inbox: parts.Inbox, Preferences: parts.Preferences, Availability: parts.Availability, Waiting: parts.Waiting})
 }
 
 // Notify builds the notify core on store, which answers its questions

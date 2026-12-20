@@ -3024,6 +3024,11 @@
       "channel": "Channel",
       "membership": "Channel membership",
       "reaction": "Reaction"
+    },
+    "waiting": {
+      "title": "Waiting for you",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items"
     }
   },
   "billing": {
@@ -3318,8 +3323,9 @@
       "edit": "Edit",
       "undoEdit": "Keep original",
       "discard": "Discard",
-      "more_one": "{{count}} more proposal waits",
-      "more_other": "{{count}} more proposals wait"
+      "waiting_one": "{{count}} message of your agents waits for you",
+      "waiting_other": "{{count}} messages of your agents wait for you",
+      "review": "Review them in Activity"
     }
   },
   "sidebar": {
@@ -3511,10 +3517,6 @@
     "deleteTitle": "Delete the skill",
     "deleteBody": "Assistants stop using it at once. This cannot be undone.",
     "proposals": {
-      "title": "Skill proposals",
-      "intro": "After a task, an assistant may propose to change one of your skills or to add a new one. Nothing changes until you accept. The text comes from the assistant's run, which may have read text written to steer it: read every change before you accept.",
-      "none": "No proposals",
-      "noneBody": "When an assistant proposes a skill you may change, it shows here and in your inbox.",
       "by": "Proposed by {{assistant}}",
       "change": "Change",
       "new": "New skill",
@@ -3556,7 +3558,8 @@
       "loading": "Loading the proposal",
       "waiting_one": "One skill proposal from an assistant waits for you.",
       "waiting_other": "{{count}} skill proposals from assistants wait for you.",
-      "review": "Review the proposals"
+      "review": "Review them in Activity",
+      "open": "Review {{name}}"
     }
   },
   "connectors": {
@@ -3861,7 +3864,9 @@
         "addSheet": "Add the sheet “{{title}}”",
         "setText": "Set the text of the shape {{objectId}} to:",
         "addSlide": "Add a slide titled “{{title}}” at the end, with this text:"
-      }
+      },
+      "waiting": "{{name}} waits for you in {{place}}",
+      "openAnswer": "Open the answer in {{place}}"
     },
     "noneBody": "Without rules, assistants call their tools as their permissions allow.",
     "eyebrow": "AI rule",
@@ -3969,6 +3974,9 @@
       "remove": "Remove note",
       "text": "Note",
       "emptyBody": "What the assistant should remember shows here."
+    },
+    "waiting": {
+      "in": "Record of {{place}}"
     }
   },
   "sections": {
@@ -3977,7 +3985,6 @@
     "aiBilling": "Keys and usage",
     "aiHooks": "Rules",
     "skills": "Skills",
-    "skillProposals": "Skill proposals",
     "templates": "Templates",
     "connectors": "Connectors",
     "settings": {
@@ -5500,6 +5507,10 @@
       "retentionHint": "0 keeps run data as long as each channel's retention.",
       "invalid": "A value lies outside the operator's limits.",
       "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
+    },
+    "asks": {
+      "title": "{{name}} asks you in {{place}}",
+      "answer": "Answer on the message"
     }
   }
 }

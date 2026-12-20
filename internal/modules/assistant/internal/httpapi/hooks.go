@@ -4,14 +4,12 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"uuid"
 
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
@@ -70,44 +68,6 @@ func (h *Handlers) DeleteAssistantHook(ctx context.Context, r api.DeleteAssistan
 		return nil, err
 	}
 	return api.DeleteAssistantHook204Response{}, nil
-}
-
-// ListAssistantConfirmations implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantConfirmations(
-	ctx context.Context, _ api.ListAssistantConfirmationsRequestObject,
-) (api.ListAssistantConfirmationsResponseObject, error) {
-	list, err := h.hooks.Confirmations(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]api.AssistantConfirmation, len(list))
-	for i, c := range list {
-		items[i] = toConfirmation(c)
-	}
-	return api.ListAssistantConfirmations200JSONResponse{Items: items}, nil
-}
-
-// DecideAssistantConfirmation implements api.StrictServerInterface.
-func (h *Handlers) DecideAssistantConfirmation(
-	ctx context.Context, r api.DecideAssistantConfirmationRequestObject,
-) (api.DecideAssistantConfirmationResponseObject, error) {
-	id := uuid.UUID(r.ConfirmationId)
-	var c runs.Confirmation
-	var err error
-	switch {
-	case r.Body.Answer != nil && !r.Body.Confirm:
-		err = fmt.Errorf("%w: answer: only with confirm true", assistant.ErrInvalidInput)
-	case r.Body.Answer != nil && r.Body.ReadChannel != nil && *r.Body.ReadChannel:
-		err = fmt.Errorf("%w: readChannel: not with an answer", assistant.ErrInvalidInput)
-	case r.Body.Answer != nil:
-		c, err = h.hooks.Answer(ctx, id, r.Body.CallHash, *r.Body.Answer)
-	default:
-		c, err = h.hooks.Decide(ctx, id, r.Body.CallHash, r.Body.Confirm, r.Body.ReadChannel != nil && *r.Body.ReadChannel, alwaysOf(r.Body))
-	}
-	if err != nil {
-		return nil, err
-	}
-	return api.DecideAssistantConfirmation200JSONResponse(toConfirmation(c)), nil
 }
 
 func toHook(k hooks.Hook) api.AssistantHook {

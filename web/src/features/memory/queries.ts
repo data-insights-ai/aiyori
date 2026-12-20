@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components, operations } from '../../api/schema.gen';
 import { plainOnly } from '../chat';
+import { acceptProposal, waitingKeys } from '../notify';
 
 export type ChannelEntry = components['schemas']['ChannelEntry'];
 export type ChannelEntryChange = components['schemas']['ChannelEntryChange'];
@@ -70,7 +71,8 @@ export function useAutomationEntries(channelId: string, enabled: boolean) {
   });
 }
 
-/** Confirms a proposal with the person's edits, or changes an entry. */
+/** Confirms a proposal with the person's edits (acceptProposal of a
+ * recordEntry), or changes an entry. */
 export function useSaveEntry(channelId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -86,13 +88,21 @@ export function useSaveEntry(channelId: string) {
       // The entry is the channel's text: never plain into an encrypted one
       // (docs/explanation/encryption.md, "In the browser").
       await plainOnly(queryClient, channelId);
-      const params = { path: { entryId: id } };
-      const { error, response } = confirm
-        ? await api.POST('/channel-entries/{entryId}/confirmation', { params, body: change })
-        : await api.PATCH('/channel-entries/{entryId}', { params, body: change });
+      if (confirm) {
+        await acceptProposal(id, change);
+        return;
+      }
+      const { error, response } = await api.PATCH('/channel-entries/{entryId}', {
+        params: { path: { entryId: id } },
+        body: change,
+      });
       if (error) fail(error, response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
+        queryClient.invalidateQueries({ queryKey: waitingKeys.all }),
+      ]),
   });
 }
 
@@ -106,7 +116,11 @@ export function useDeleteEntry(channelId: string) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
+        queryClient.invalidateQueries({ queryKey: waitingKeys.all }),
+      ]),
   });
 }
 
