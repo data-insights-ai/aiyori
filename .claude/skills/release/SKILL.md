@@ -86,38 +86,51 @@ agent never starts one on its own.
 6. **Verify.** The health endpoints report the new version and no alert
    fires (OPERATIONS.md, "Monitoring"). Otherwise "Roll back".
 
-## Release candidate
+## Pre-release: beta or candidate
 
-A candidate `vX.Y.Z-rc.N` (N from 1) tries the release `vX.Y.Z` on our
-own Compose instance first (OPERATIONS.md, "Release candidates"). The
-maintainer decides when, as for a release; an agent never starts one on
-its own.
+A pre-release tries the release `vX.Y.Z` on our own Compose instance
+first (OPERATIONS.md, "Pre-releases"). The maintainer decides when, as
+for a release; an agent never starts one on its own. Which one:
+
+- a **beta** `vX.Y.Z-beta.N` while the version's features still land
+  (an entry in `dev/unfinished.txt` blocks it as it blocks a release,
+  so a beta ships what is merged complete, not the whole version);
+- a **release candidate** `vX.Y.Z-rc.N` once the version is complete:
+  it promises that only fixes follow before the release. After the
+  first candidate the version takes no beta; `dev/release.sh` refuses
+  one.
+
+Semver orders `-beta.N` before `-rc.N`, so hosts order them the same
+way. Betas start with 0.6.0 (OPERATIONS.md, "Pre-releases").
 
 1. **Choose** as for the release it comes before (step 1): the API
    check, `FROM`, `STOP` and `CLUSTER` judge it as `vX.Y.Z` against the
-   last release, and `upgrade.env` names `vX.Y.Z`, never the candidate.
-   The first candidate of a release is `-rc.1`; each next one counts up.
-2. **Gate and notes**: `make release-notes VERSION=vX.Y.Z-rc.N`, the
-   same gate as a release on merged `main`. It writes the notes into
-   `build/release/notes-vX.Y.Z-rc.N.md`, not `CHANGELOG.md`; edit them
-   as step 3 says.
-3. **Tag**: `make release-tag VERSION=vX.Y.Z-rc.N` tags the gated head of
+   last release, and `upgrade.env` names `vX.Y.Z`, never a pre-release.
+   The first beta is `-beta.1`, the first candidate `-rc.1`; each next
+   one of its kind counts up.
+2. **Gate and notes**: `make release-notes VERSION=vX.Y.Z-beta.N` (or
+   `-rc.N`), the same gate as a release on merged `main`. It writes the
+   notes into `build/release/notes-<version>.md`, not `CHANGELOG.md`;
+   edit them as step 3 says.
+3. **Tag**: `make release-tag VERSION=<version>` tags the gated head of
    `main` with the notes as the annotated tag's message, without a
    release commit or a docs build, pushes the tag alone and follows the
    release workflow, which publishes a pre-release that is never
-   "latest". `dev/release.sh push vX.Y.Z-rc.N` pushes the tag again
-   after a failed push.
+   "latest". `dev/release.sh push <version>` pushes the tag again after
+   a failed push.
 4. **Deploy and verify** on our Compose instance as step 5 and 6:
-   `deploy/compose/deploy.sh release vX.Y.Z-rc.N`. Kubernetes takes no
-   candidate.
-5. **Replace** it with the next candidate (a fix merged on `main`, then
-   steps 2 to 4 with `-rc.N+1`) or with the release (the steps above
-   with `vX.Y.Z`, which writes its `CHANGELOG.md` section from every
-   commit since the last release, the candidates' included).
+   `deploy/compose/deploy.sh release <version>`. Kubernetes takes no
+   pre-release.
+5. **Replace** it with the next beta while features land, the first
+   candidate once the version is complete, the next candidate after a
+   fix (each: merged on `main`, then steps 2 to 4), or with the release
+   (the steps above with `vX.Y.Z`, which writes its `CHANGELOG.md`
+   section from every commit since the last release, the pre-releases'
+   included).
 
 ## Hotfix
 
-A hotfix is a release, never a candidate. Only the latest release gets fixes (ADR 0033, SECURITY.md). When `main`
+A hotfix is a release, never a pre-release. Only the latest release gets fixes (ADR 0033, SECURITY.md). When `main`
 can ship as the next patch (nothing since the tag breaks the API or is
 unfit to release), fix it there with `fix-bug` and release it as above.
 Otherwise patch from the release tag:

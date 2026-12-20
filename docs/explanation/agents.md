@@ -80,8 +80,9 @@ a kind of its own.
   `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
   operations take the agent's name (`createAgentApiKey`,
   `listAgentVersions`, …) and so do their MCP tools.
-- **A user's `kind`** is `person`, `agent`, `workflow` or `system` (the account a
-  workflow posts as, shown with the workflow's name); an agent's
+- **A user's `kind`** is `person`, `agent`, `workflow` (the account a
+  workflow posts as, shown with the workflow's name) or `system` (a
+  connection's, above); an agent's
   `runtime` says how it runs, in the API, the webhook payloads and the
   A2A card alike.
 - **The badge names the exception.** A hosted agent's badge says

@@ -82,13 +82,15 @@ crashed; nothing compared the contract between releases.
   minor upgrades only from the latest release of the minor before
   (`FROM` in `deploy/upgrade.env`), and a rollback goes back one
   release.
-- **Release candidates** `vX.Y.Z-rc.N` (N from 1, no other
-  pre-release form) try a release on our own Compose instance first.
-  Each is checked as its release `vX.Y.Z` against the last release, so a
-  candidate of a patch may not break and one of a new minor may; it is
-  ordered by semver before its release, gets no section of the
-  changelog and no fixes, and is never the base of a check
-  (deploy/OPERATIONS.md, Release candidates).
+- **Pre-releases** try a release on our own Compose instance first: betas
+  `vX.Y.Z-beta.N` while the version's features land, then release
+  candidates `vX.Y.Z-rc.N` once it is complete (N from 1, no other
+  pre-release form, no beta after the first candidate). Each is checked
+  as its release `vX.Y.Z` against the last release, so a pre-release of
+  a patch may not break and one of a new minor may; it is ordered by
+  semver before its release, gets no section of the changelog and no
+  fixes, and is never the base of a check (deploy/OPERATIONS.md,
+  Pre-releases).
 - **The database schema** stays expand-only regardless of the version
   (AGENTS.md, `add-migration`); a breaking API release does not loosen
   it.

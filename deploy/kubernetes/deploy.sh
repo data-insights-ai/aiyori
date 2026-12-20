@@ -57,9 +57,9 @@ recorded=$(mktemp)
 trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"' EXIT
 # shellcheck source=../upgrade.sh
 . "$here/../upgrade.sh"
-# A release only: a release candidate deploys to a Compose host
-# (deploy/OPERATIONS.md, Release candidates), since CLUSTER names the
-# release, which a cluster's part at its candidate would not satisfy.
+# A release only: a pre-release deploys to a Compose host
+# (deploy/OPERATIONS.md, Pre-releases), since CLUSTER names the release,
+# which a cluster's part at its pre-release would not satisfy.
 [ -z "$version" ] || is_version "$version" || { echo "usage: deploy.sh <overlay> [vX.Y.Z]" >&2; exit 2; }
 # The Jobs of the sequence, each labeled aiyori.io/job with its name.
 jobs="backup migrate rekey close-anonymous-polls audit-verify first-admin restore-check restore"
