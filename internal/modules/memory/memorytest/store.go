@@ -185,7 +185,7 @@ func (s *Store) Remembered(_ context.Context, channelID uuid.UUID, limit int) ([
 }
 
 // FollowUpsDue implements memory.Store.
-func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, limit int) ([]memory.Entry, error) {
+func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error) {
 	defer s.lock()()
 	out := s.sorted(func(e memory.Entry) bool {
 		at := e.DueAt
@@ -193,7 +193,7 @@ func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory
 			at = cmp.Or(e.ConfirmedAt, e.CreatedAt)
 		}
 		return e.ChannelID == channelID && e.Kind == kind && e.InEffect() && !e.Closed() &&
-			e.OwnerID != (uuid.UUID{}) && !at.IsZero() && !at.Before(from) && at.Before(to)
+			e.OwnerID != (uuid.UUID{}) && !at.IsZero() && !at.Before(from) && at.Before(to) && e.ID.Compare(after) > 0
 	})
 	return out[:min(limit, len(out))], nil
 }

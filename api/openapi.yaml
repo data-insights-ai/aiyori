@@ -12201,9 +12201,9 @@ paths:
       x-body-limit: 294912
       summary: Change, enable or disable a workflow of a channel the caller manages.
       description: >-
-        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. The caller's own workflow (scope person) only they change, and it stays theirs. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
+        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. The caller's own workflow (scope person) only they change, and it stays theirs; sending a definition or enabling it is 403 while the policy's personWorkflows is off. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin; a person's own workflow its person alone
       x-channels: true
       requestBody:
         required: true
@@ -12226,7 +12226,7 @@ paths:
       operationId: deleteWorkflow
       summary: Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin; a person's own workflow its person alone
       x-channels: true
       responses:
         "204":
@@ -12324,9 +12324,9 @@ paths:
       x-idempotent: get getWorkflowRun
       summary: Start a run of an enabled workflow whose trigger is a command.
       description: >-
-        The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. The caller's own workflow (scope person) only they start; it acts as them, and its run belongs to them, not to a channel. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
+        The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. The caller's own workflow (scope person) only they start; it acts as them, and its run belongs to them, not to a channel; 403 while the policy's personWorkflows is off. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
       tags: [workflow]
-      x-permission: a member of the workflow's channel who may post there
+      x-permission: a member of the workflow's channel who may post there; a person's own workflow its person alone
       x-channels: true
       requestBody:
         required: true
@@ -12384,7 +12384,7 @@ paths:
       description: >-
         It stops before its next step; what its steps did stays. 409 for a run that ended.
       tags: [workflow]
-      x-permission: an owner of the workflow's channel, or an admin
+      x-permission: an owner of the workflow's channel, or an admin; a person's own workflow's run its person alone
       x-channels: true
       responses:
         "200":
@@ -12404,9 +12404,9 @@ paths:
       operationId: retryWorkflowRun
       summary: Go on with a failed workflow run from the step that failed.
       description: >-
-        The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, of a workflow that is disabled or has no owner, or whose data its channel's retention emptied: such a run is started anew, not retried.
+        The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. A run of a person's own workflow is 403 while the policy's personWorkflows is off. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, of a workflow that is disabled or has no owner, or whose data its channel's retention emptied: such a run is started anew, not retried.
       tags: [workflow]
-      x-permission: an owner of the workflow's channel, or an admin
+      x-permission: an owner of the workflow's channel, or an admin; a person's own workflow's run its person alone
       x-channels: true
       responses:
         "200":
@@ -26812,6 +26812,7 @@ components:
         - oneOf
         - operandWithEmpty
         - optionComma
+        - overdueMinutes
         - patternInvalid
         - patternLength
         - person
@@ -27151,10 +27152,10 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command]
+          enum: [schedule, message, member, command, recordChanged]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow.
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started.
           items:
             type: string
             enum: [starter, author, member, owner]

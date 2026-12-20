@@ -45,6 +45,7 @@ deleted.
 | `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
+| `recordChanged` | **When the record changes** | when an entry of the **Channel**'s record (a decision, an open question, an action item) is **Written** (proposed or written in effect), **Changed** (its text, owner or due date, or reopened), **Confirmed** by a person, or **Done or answered**; or, with **Overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -52,6 +53,21 @@ time. A time that passed while the workflow was off fires nothing.
 
 Messages of a workflow, an assistant or an integration start no
 `message` trigger, and only people start a `member` trigger.
+
+A `recordChanged` trigger starts one run per entry and change: once
+when it is written, confirmed or overdue (per due date), once each time
+it is done or changed. An entry that was already overdue when the
+workflow was turned on starts nothing. It reads the entry as the
+workflow's owner (a workspace workflow as its own account), so it hears
+only channels they read. The run keeps the entry's id, not its text: a
+step that names `{{trigger.text}}` reads the text when it acts, so an
+edited entry shows its new text and a removed one none. An **Ask an
+agent** step gets the entry's id, not its text, and reads the channel's
+record itself. An entry a workflow wrote, or an assistant answering for
+one, starts the next workflow one level deeper, and past the policy's
+depth nothing starts. To remind people of overdue action items, as an
+event rule of kind `actionItem` did, use **Overdue** with a **Remind
+someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 
 ## Steps
 
@@ -260,8 +276,8 @@ the same as a channel's.
   budget and count toward your own runs per hour.
 - **Limits and retention.** You keep at most 50 unless your admins set
   another number, and admins may turn people's own workflows off: then
-  none is created, changed, turned on or run, and you can still read and
-  delete yours. Their runs count with the
+  none is created, gets new steps, is turned on or runs, and you can
+  still read, rename, turn off and delete yours. Their runs count with the
   workspace's limits, and their data follows the workspace's default
   retention.
 - If you can no longer reach a channel a step posts in, or your account

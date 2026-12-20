@@ -213,6 +213,78 @@
     "fields": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["kind", "change"],
+      "properties": {
+        "kind": {
+          "const": "recordChanged"
+        },
+        "place": {
+          "x-field-type": "place",
+          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
+          "type": "string",
+          "x-order": 1
+        },
+        "change": {
+          "type": "string",
+          "enum": ["written", "changed", "confirmed", "done", "overdue"],
+          "x-order": 2,
+          "x-field-type": "choice",
+          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, or overdue: still open overdueMinutes after its time"
+        },
+        "entryKind": {
+          "x-field-type": "choice",
+          "description": "only entries of this kind; any when absent",
+          "type": "string",
+          "enum": ["decision", "question", "actionItem"],
+          "x-order": 3
+        },
+        "overdueMinutes": {
+          "x-field-type": "number",
+          "description": "with overdue: minutes past an action item's due date, or after a question took effect; only entries that name a person",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 43200,
+          "x-order": 4
+        }
+      }
+    },
+    "kind": "recordChanged",
+    "results": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "x-value-type": "person"
+        },
+        "entryKind": {
+          "x-value-type": "choice",
+          "enum": ["decision", "question", "actionItem"]
+        },
+        "inEffect": {
+          "x-value-type": "yesNo"
+        },
+        "due": {
+          "x-value-type": "time"
+        },
+        "entry": {
+          "x-value-type": "entry"
+        },
+        "message": {
+          "x-value-type": "message"
+        },
+        "place": {
+          "x-value-type": "place"
+        },
+        "text": {
+          "x-value-type": "text"
+        }
+      }
+    },
+    "role": "trigger"
+  },
+  {
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["kind", "id", "agentId", "instruction"],
       "properties": {
         "id": {

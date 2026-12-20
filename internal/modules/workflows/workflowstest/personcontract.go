@@ -5,6 +5,7 @@ package workflowstest
 import (
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -110,5 +111,32 @@ func personalRun(t *testing.T, s workflows.Store, mine workflows.Workflow) uuid.
 	if of, err := s.RunsOf(t.Context(), ann); err != nil || len(of) != 1 || of[0].ID != r.ID {
 		t.Errorf("the runs of Ann's own, for her export: %+v %v", of, err)
 	}
+	personalRetry(t, s, stored)
 	return r.ID
+}
+
+// personalRetry: a failed run of Ann's own, turned on again, goes on, as
+// she owns it though her row keeps her apart from owner_id.
+func personalRetry(t *testing.T, s workflows.Store, r workflows.Run) {
+	read, err := s.Workflow(t.Context(), r.WorkflowID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := read
+	on.Enabled = true
+	if err := s.Update(t.Context(), on, read, false, read.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	failed := r
+	failed.Data = map[string]string{"trigger.text": "again"}
+	failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, r.CreatedAt, r.CreatedAt.Add(time.Second)
+	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
+		t.Fatal(err)
+	}
+	next := failed
+	next.Error, next.EndedAt, next.UpdatedAt = "", time.Time{}, r.CreatedAt.Add(time.Minute)
+	got, err := s.RetryRun(t.Context(), next, failed, workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil || got.State == workflows.RunFailed {
+		t.Errorf("a retry of Ann's own: %+v %v", got, err)
+	}
 }

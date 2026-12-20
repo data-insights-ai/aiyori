@@ -370,12 +370,13 @@ func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) (int64, error)
 const eraseRunsOf = `-- name: EraseRunsOf :exec
 UPDATE workflows.runs
 SET started_by = CASE WHEN started_by = $1::uuid THEN NULL ELSE started_by END,
-    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member']::text[],
+    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
     updated_at = $2
 WHERE started_by = $1::uuid
    OR data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.owner', $1::uuid::text)
 `
 
 type EraseRunsOfParams struct {
@@ -1032,12 +1033,13 @@ WHERE started_by = $1::uuid OR person_id = $1::uuid
    OR data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.owner', $1::uuid::text)
 ORDER BY id
 `
 
 // The runs that name a person: started by them, or whose trigger names
-// them as who asked, who wrote or who joined, and the runs of
-// their own workflows.
+// them as who asked, who wrote, who joined or whose entry it is, and the
+// runs of their own workflows.
 func (q *Queries) RunsOf(ctx context.Context, userID uuid.UUID) ([]WorkflowsRun, error) {
 	rows, err := q.db.Query(ctx, runsOf, userID)
 	if err != nil {
@@ -1231,6 +1233,83 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 	return items, nil
 }
 
+const triggeredEverywhere = `-- name: TriggeredEverywhere :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace')
+  AND v.definition -> 'trigger' ->> 'kind' = $1::text
+  AND w.id > $2::uuid
+ORDER BY w.id
+LIMIT $3
+`
+
+type TriggeredEverywhereParams struct {
+	Kind  string
+	After uuid.UUID
+	Lim   int32
+}
+
+type TriggeredEverywhereRow struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+	LabelID      *uuid.UUID
+	Since        time.Time
+}
+
+// The enabled workflows that act (a channel's with an owner, and the
+// workspace's) whose current trigger is of a kind, by id after a cursor:
+// the round looks for what their triggers wait for (an overdue entry).
+// since is when each was last enabled (else created) or got its current
+// version, whichever is later.
+func (q *Queries) TriggeredEverywhere(ctx context.Context, arg TriggeredEverywhereParams) ([]TriggeredEverywhereRow, error) {
+	rows, err := q.db.Query(ctx, triggeredEverywhere, arg.Kind, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TriggeredEverywhereRow{}
+	for rows.Next() {
+		var i TriggeredEverywhereRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ChannelID,
+			&i.OwnerID,
+			&i.Name,
+			&i.Enabled,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Definition,
+			&i.AccountID,
+			&i.Autonomy,
+			&i.PausedReason,
+			&i.LabelID,
+			&i.Since,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateRun = `-- name: UpdateRun :exec
 UPDATE workflows.runs
 SET state = $2, data = $3, position = $4, wait_until = $5, error = $6, updated_at = $7, ended_at = $8
@@ -1380,14 +1459,15 @@ func (q *Queries) WakeStep(ctx context.Context, arg WakeStepParams) (uuid.UUID, 
 }
 
 const workflowState = `-- name: WorkflowState :one
-SELECT version, enabled, owner_id, scope FROM workflows.workflows WHERE id = $1
+SELECT version, enabled, owner_id, scope, channel_id FROM workflows.workflows WHERE id = $1
 `
 
 type WorkflowStateRow struct {
-	Version int32
-	Enabled bool
-	OwnerID *uuid.UUID
-	Scope   string
+	Version   int32
+	Enabled   bool
+	OwnerID   *uuid.UUID
+	Scope     string
+	ChannelID uuid.UUID
 }
 
 // The workflow as a retry needs it, read under the workflow's lock.
@@ -1399,6 +1479,7 @@ func (q *Queries) WorkflowState(ctx context.Context, id uuid.UUID) (WorkflowStat
 		&i.Enabled,
 		&i.OwnerID,
 		&i.Scope,
+		&i.ChannelID,
 	)
 	return i, err
 }
@@ -1412,6 +1493,7 @@ WHERE r.started_by = $1::uuid
    OR r.data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', $1::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.owner', $1::uuid::text)
 ORDER BY 1
 `
 

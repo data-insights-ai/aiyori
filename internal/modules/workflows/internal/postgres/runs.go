@@ -38,6 +38,21 @@ func (s *Store) Triggered(ctx context.Context, kind string, channelID uuid.UUID)
 	return out, err
 }
 
+// TriggeredEverywhere implements workflows.RunStore.
+func (s *Store) TriggeredEverywhere(ctx context.Context, kind string, after uuid.UUID, limit int) ([]workflows.Armed, error) {
+	rows, err := s.q(ctx).TriggeredEverywhere(ctx, gen.TriggeredEverywhereParams{Kind: kind, After: after, Lim: safecast.IntToInt32(limit)})
+	out := make([]workflows.Armed, len(rows))
+	for i, r := range rows {
+		w := toWorkflow(gen.WorkflowRow{
+			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled, Version: r.Version,
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID, Autonomy: r.Autonomy,
+			PausedReason: r.PausedReason, LabelID: r.LabelID,
+		})
+		out[i] = workflows.Armed{Workflow: w, Since: r.Since}
+	}
+	return out, err
+}
+
 // InsertRun implements workflows.RunStore: it counts and adds under the
 // workflow's lock, so two triggers at once cannot pass its limits.
 func (s *Store) InsertRun(ctx context.Context, r workflows.Run, l workflows.RunLimits) (workflows.Run, bool, error) {
@@ -285,7 +300,7 @@ func (s *Store) RetryRun(ctx context.Context, next, from workflows.Run, l workfl
 			return workflows.ErrNotFound
 		case err != nil:
 			return err
-		case !(workflows.Workflow{Scope: workflows.Scope(w.Scope), Enabled: w.Enabled, OwnerID: orZero(w.OwnerID)}).Acts() ||
+		case !stateOf(w).Acts() ||
 			int(w.Version) != from.Version:
 			return fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
 		}
@@ -345,4 +360,14 @@ func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID, cha
 		return err
 	}
 	return s.after(ctx, r)
+}
+
+// stateOf is the workflow a retry reads: a person's own row keeps its
+// person in channel_id, not in owner_id (rowPlace).
+func stateOf(w gen.WorkflowStateRow) workflows.Workflow {
+	out := workflows.Workflow{Scope: workflows.Scope(w.Scope), Enabled: w.Enabled, OwnerID: orZero(w.OwnerID)}
+	if out.Personal() {
+		out.OwnerID = w.ChannelID
+	}
+	return out
 }

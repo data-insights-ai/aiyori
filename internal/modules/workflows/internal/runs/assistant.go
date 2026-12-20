@@ -254,10 +254,10 @@ func limited(p chat.AnswerProblem) bool {
 }
 
 // material is what the instruction's references name, by name: the
-// values the run holds, and each message whose text a reference names
+// values the run holds and each message whose text a reference names
 // ({{trigger.text}}) by its id, never its text, which the assistant's run
-// reads as the owner when it starts. A reference without a value is left
-// out.
+// reads as the owner when it starts. A reference without a value, and an
+// entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
 	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
@@ -265,10 +265,19 @@ func (s *Service) material(a act, instruction string) (map[string]string, map[st
 			values[ref] = v
 			return v, true, nil
 		}
-		if prefix, ok := strings.CutSuffix(ref, ".text"); ok {
-			if id, err := uuid.Parse(a.r.Data[prefix+".message"]); err == nil {
-				messages[ref] = id
-			}
+		prefix, ok := strings.CutSuffix(ref, ".text")
+		if !ok {
+			return "", false, nil
+		}
+		// An entry's text goes to no job: the wake's job carries no text
+		// (chat's wakes), and an entry is no message its run could read.
+		// The assistant gets the entry's id ({{trigger.entry}}) and reads
+		// the channel's record itself.
+		if _, named := a.r.Data[prefix+".entry"]; named {
+			return "", false, nil
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".message"]); err == nil {
+			messages[ref] = id
 		}
 		return "", false, nil
 	})

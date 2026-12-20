@@ -200,7 +200,7 @@ func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Cont
 
 // Round wakes the runs whose wait ended, ends the runs past their
 // deadline, gives a running run whose job is gone a new one, and fires
-// the schedules that are due; every api replica runs it, and each claims
+// the schedules that are due and the triggers on overdue entries; every api replica runs it, and each claims
 // different rows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
@@ -213,7 +213,7 @@ func (s *Service) Round(ctx context.Context) error {
 	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
-	err := errors.Join(s.fireDue(ctx, now), s.cancelAbandoned(ctx, now))
+	err := errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, now))
 	s.measure(ctx, now)
 	return err
 }

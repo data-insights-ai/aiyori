@@ -86,7 +86,7 @@ func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	if r.Data["trigger.member"] == id {
 		out.As = append(out.As, "member")
 	}
-	if r.PersonID == me {
+	if r.PersonID == me || r.Data["trigger.owner"] == id {
 		out.As = append(out.As, "owner")
 	}
 	return out

@@ -104,7 +104,7 @@ func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposa
 			if err := tellOwner(ctx, tx, actor, memory.Entry{}, entries[i]); err != nil {
 				return err
 			}
-			events.Add(memory.EntryEvent(entries[i]))
+			events.Add(memory.EntryEvent(entries[i], memory.ChangeWritten))
 		}
 		inserted = fresh
 		return nil

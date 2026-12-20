@@ -335,6 +335,10 @@ func (s *Service) resolver(a act) engine.Resolve {
 		if !ok {
 			return "", false, nil
 		}
+		// An entry's text is its own, not its message's.
+		if text, named, err := s.entryText(a, prefix); named {
+			return text, text != "", err
+		}
 		id, err := uuid.Parse(a.r.Data[prefix+".message"])
 		if err != nil {
 			return "", false, nil //nolint:nilerr // no message, no text

@@ -22,6 +22,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a waiting run wakes at its time", func(t *testing.T) { s, q := open(t); waking(t, s, q) })
 	t.Run("a schedule fires once per time", func(t *testing.T) { s, _ := open(t); schedules(t, s) })
 	t.Run("triggers find their workflows", func(t *testing.T) { s, _ := open(t); triggered(t, s) })
+	t.Run("the round finds every workflow of a trigger", func(t *testing.T) { s, _ := open(t); triggeredEverywhere(t, s) })
 	t.Run("a person's runs name them until they are erased", func(t *testing.T) { s, _ := open(t); people(t, s) })
 	t.Run("an account's places outlive its workflow", func(t *testing.T) { s, _ := open(t); places(t, s) })
 	t.Run("a workflow's account is stored until the workflow goes", func(t *testing.T) { s, _ := open(t); storedAccounts(t, s) })
@@ -44,6 +45,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a workspace workflow pauses in one channel", func(t *testing.T) { s, _ := open(t); workspacePauses(t, s) })
 	t.Run("a workspace workflow resumes in every channel", func(t *testing.T) { s, _ := open(t); workspaceResume(t, s) })
 	t.Run("a workspace workflow resumes in one channel", func(t *testing.T) { s, _ := open(t); workspaceResumeIn(t, s) })
+	t.Run("a workspace workflow knows when it resumed in a channel", func(t *testing.T) { s, _ := open(t); workspaceResumedIn(t, s) })
 	t.Run("a pause from before a resume comes too late", func(t *testing.T) { s, _ := open(t); workspaceLatePause(t, s) })
 	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
 }
@@ -325,6 +327,32 @@ func nothingDue(t *testing.T, s workflows.Store, now time.Time, fire workflows.F
 	claimed, _, err := s.DueSchedule(t.Context(), now, fire)
 	if err != nil || claimed {
 		t.Errorf("%s: %v %v", when, claimed, err)
+	}
+}
+
+// triggeredEverywhere pages through the enabled workflows of a trigger
+// kind in every channel, by id.
+func triggeredEverywhere(t *testing.T, s workflows.Store) {
+	here := enabledWorkflow(t, s, memberDef)
+	there := enabledWorkflow(t, s, memberDef)
+	off := enabledWorkflow(t, s, memberDef)
+	disabled := off
+	disabled.Enabled, disabled.UpdatedAt = false, runAt
+	if err := s.Update(t.Context(), disabled, off, false, off.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	everywhere, err := s.TriggeredEverywhere(t.Context(), "member", uuid.UUID{}, 1000)
+	ids := make([]uuid.UUID, len(everywhere))
+	for i, w := range everywhere {
+		ids[i] = w.ID
+	}
+	if err != nil || !slices.Contains(ids, here.ID) || !slices.Contains(ids, there.ID) || slices.Contains(ids, off.ID) ||
+		!slices.IsSortedFunc(ids, uuid.UUID.Compare) {
+		t.Errorf("everywhere: %v %v", ids, err)
+	}
+	page, err := s.TriggeredEverywhere(t.Context(), "member", ids[0], 1)
+	if err != nil || len(page) != 1 || page[0].ID != ids[1] {
+		t.Errorf("the page after %v: %+v %v", ids[0], page, err)
 	}
 }
 

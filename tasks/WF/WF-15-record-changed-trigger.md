@@ -1,22 +1,20 @@
 ---
 id: WF-15
-title: The recordChanged trigger
+title: The recordChanged trigger hears documents
 status: open
-depends: [WF-11]
+depends: [ADR 0038 documents]
 ---
 
-ADR 0037, "Triggers" (`recordChanged`). Event rules of kind `question`
-and `actionItem` become `recordChanged` → `remind` (WF-16), so the
-trigger comes first.
+ADR 0037, "Triggers" (`recordChanged`): "or a document of the place got
+an update". The record's part ships (memory's `channel-entries.changed`,
+the overdue round); no `documents` module exists yet to emit
+`document.changed`.
 
 Done when:
 
-- `memory` emits `channel-entries.changed` and `documents` emits
-  `document.changed` as events modules hear (ADR 0038); `workflows`
-  hears them and imports neither back.
-- Trigger `recordChanged`: an entry of the record was written, changed,
-  confirmed or done, or is overdue by N minutes; or a document of the
-  place got an update. The overdue case fires from the module's round,
-  once per entry and due time.
+- `documents` emits `document.changed` as an event modules hear;
+  `workflows` hears it and imports nothing back.
+- Trigger `recordChanged` gets a change `documentUpdated`: a document of
+  the place got an update, once per document version.
 - The catalog, the editor (en/de/es), the mocks and the handbook
   follow; `make lint test` passes.

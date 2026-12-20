@@ -5111,13 +5111,15 @@
       "schedule": "Según un horario",
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Con /{{command}}"
+      "command": "Con /{{command}}",
+      "recordChanged": "Cuando cambia el registro"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
-      "command": "Comando"
+      "command": "Comando",
+      "recordChanged": "Registro"
     },
     "kind": {
       "agent": "Preguntar a un agente",
@@ -5346,6 +5348,7 @@
       "zoneWithTimes": "Las horas necesitan una zona horaria.",
       "zoneWithUntil": "Una zona horaria solo va con «hasta».",
       "agent": "Elija un agente habilitado que se ejecute en Aiyori.",
+      "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "personPlace": "Elija un canal o una {{open}}referencia{{close}}: un flujo de trabajo propio no tiene canal propio.",
       "personCommand": "Déjelo vacío: un flujo de trabajo propio se inicia con su botón; un comando de barra pertenece a un canal."
     },
@@ -5388,7 +5391,9 @@
       "wait": "Esperar una decisión",
       "personId": "Persona",
       "inMinutes": "En … minutos",
-      "agentId": "Agente"
+      "agentId": "Agente",
+      "change": "Cuando una entrada",
+      "overdueMinutes": "Vencida tras … minutos"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5406,7 +5411,8 @@
       "deadlineMinutes": "Vacío: 7 días.",
       "inMinutes": "Vacío: de inmediato.",
       "options": "De 2 a 20, cada una una vez.",
-      "votes": "Vacío: modificable hasta que se cierre la encuesta."
+      "votes": "Vacío: modificable hasta que se cierre la encuesta.",
+      "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona."
     },
     "choice": {
       "thread": {
@@ -5450,6 +5456,13 @@
         "fri": "Viernes",
         "sat": "Sábado",
         "sun": "Domingo"
+      },
+      "change": {
+        "written": "se escribe",
+        "changed": "se modifica",
+        "confirmed": "se confirma",
+        "done": "se completa o se responde",
+        "overdue": "está vencida"
       }
     },
     "value": {
@@ -5471,7 +5484,10 @@
       "voters": "número de votantes",
       "winner": "opción ganadora",
       "tie": "empate",
-      "deleted": "eliminada"
+      "deleted": "eliminada",
+      "owner": "de quién es la entrada",
+      "entryKind": "tipo de entrada",
+      "due": "fecha límite"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5506,7 +5522,7 @@
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo.",
       "personWorkflows": "Flujos de trabajo propios de las personas",
-      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Ajustes → Flujos de trabajo, que actúan como ella. Desactivado, no se crea, cambia, activa ni ejecuta ninguno; las personas siguen leyendo y eliminando los suyos.",
+      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Ajustes → Flujos de trabajo, que actúan como ella. Desactivado, no se crea ninguno, no recibe pasos nuevos, no se activa ni se ejecuta; las personas siguen leyendo, renombrando, desactivando y eliminando los suyos.",
       "personOn": "Activado",
       "personOff": "Desactivado",
       "workflowsPerPerson": "Flujos de trabajo por persona"
@@ -5525,20 +5541,22 @@
       "schedule": "Según un horario",
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
-      "command": "Cuando se inicia con un comando"
+      "command": "Cuando se inicia con un comando",
+      "recordChanged": "Cuando cambia el registro"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
-      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal."
+      "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
     },
     "own": {
       "title": "Flujos de trabajo",
       "intro": "Sus propios flujos de trabajo. Solo usted los ve, tampoco los administradores. Actúan como usted dondequiera que pueda publicar, y cada mensaje que publican muestra «por flujo de trabajo» junto a su nombre. Su presupuesto personal de IA paga sus pasos de agente.",
       "none": "Aún no tiene flujos de trabajo propios",
       "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia.",
-      "off": "Sus administradores desactivaron los flujos de trabajo propios. Puede leer y eliminar los suyos, pero no crear, cambiar, activar ni iniciar ninguno.",
+      "off": "Sus administradores desactivaron los flujos de trabajo propios. Puede leer, renombrar, desactivar y eliminar los suyos, pero no crear uno, cambiar sus pasos, activarlo ni iniciarlo.",
       "full": "Ya tiene tantos flujos de trabajo propios como se permiten."
     },
     "ownWorkflow": "usted (su propio flujo de trabajo)"
