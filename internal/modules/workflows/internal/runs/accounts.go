@@ -135,6 +135,12 @@ func (s *Service) Retire(ctx context.Context, accountID, workflowID uuid.UUID) e
 	if err != nil || stored {
 		return err
 	}
+	// A workflow deleted while a hold keeps its runs ended them as
+	// canceled; what their steps left open closes as its account before
+	// the account is disabled and could no longer close it.
+	if err := s.cancelAbandoned(ctx, s.p.Now()); err != nil {
+		return err
+	}
 	places, err := s.p.Store.AccountPlaces(ctx, accountID)
 	if err != nil {
 		return err

@@ -8,7 +8,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'person')
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope = 'person')
   AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = sqlc.arg(channel_id)::uuid::text
 ORDER BY w.created_at, w.id;
@@ -23,7 +23,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id, w.person_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
   AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
   AND w.id > sqlc.arg(after)::uuid
 ORDER BY w.id
@@ -204,7 +204,7 @@ SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
@@ -217,7 +217,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = sqlc.arg(id) AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = sqlc.arg(id) AND w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 FOR UPDATE OF w;
 
@@ -327,9 +327,11 @@ WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN (
 
 -- name: AbandonedSteps :many
 -- Steps of a kind still running in a run that ended: what they asked for
--- waits on nothing any more.
-SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error
-FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+-- waits on nothing any more. With the workflow's owner and account, also of one
+-- deleted while a hold keeps the run, which closes what it opened.
+SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error,
+    w.scope, w.owner_id, w.person_id, w.account_id
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE s.state = 'running' AND s.kind = sqlc.arg(kind) AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
 ORDER BY s.started_at
 LIMIT sqlc.arg(max_steps);
@@ -383,3 +385,10 @@ WHERE r.person_id IS NULL
 GROUP BY r.workflow_id, w.name, r.channel_id
 ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
 LIMIT sqlc.arg(max);
+
+-- name: CancelOpenRuns :exec
+-- Ends the open runs of workflows deleted while a hold keeps them as
+-- canceled, as a person's cancel does: nothing runs or waits for a
+-- workflow no one sees, and the round closes what their steps left open.
+UPDATE workflows.runs SET state = 'canceled', wait_until = NULL, updated_at = now(), ended_at = now()
+WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[]) AND ended_at IS NULL;

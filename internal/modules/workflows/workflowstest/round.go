@@ -237,7 +237,9 @@ func (s *Store) AbandonedSteps(_ context.Context, kind string, limit int) ([]wor
 		}
 		for _, st := range s.steps[r.ID] {
 			if st.State == workflows.StepRunning && st.Kind == kind && len(out) < limit {
-				out = append(out, workflows.Abandoned{RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st})
+				out = append(out, workflows.Abandoned{
+					RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st, Workflow: s.anyWorkflow(r.WorkflowID),
+				})
 			}
 		}
 	}

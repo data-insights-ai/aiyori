@@ -314,11 +314,16 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 }
 
 const countChannelWorkflows = `-- name: CountChannelWorkflows :one
-SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND person_id IS NULL AND deleted_at IS NULL
+SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AND deleted_at IS NULL
 `
 
-func (q *Queries) CountChannelWorkflows(ctx context.Context, channelID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countChannelWorkflows, channelID)
+type CountChannelWorkflowsParams struct {
+	ChannelID uuid.UUID
+	Scope     string
+}
+
+func (q *Queries) CountChannelWorkflows(ctx context.Context, arg CountChannelWorkflowsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countChannelWorkflows, arg.ChannelID, arg.Scope)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

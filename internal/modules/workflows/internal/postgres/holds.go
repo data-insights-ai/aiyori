@@ -40,7 +40,9 @@ func holdsIn(ctx context.Context, q *gen.Queries, held workflows.Holds) (records
 
 // removeWorkflows deletes the runs of ids that no hold keeps, then the
 // workflows: for good where no run is left, as deleted where a hold
-// keeps some. It returns the accounts of the workflows that had one.
+// keeps some, whose open runs end as canceled: they would otherwise wait
+// for ever, and the round closes what their steps left open. It returns
+// the accounts of the workflows that had one.
 func removeWorkflows(ctx context.Context, q *gen.Queries, ids []uuid.UUID, h records.HeldScope) ([]uuid.UUID, error) {
 	unheld := gen.DeleteUnheldRunsParams{WorkflowIds: ids, HeldChannels: h.Channels, Custodians: h.Custodians}
 	if _, err := q.DeleteUnheldRuns(ctx, unheld); err != nil {
@@ -54,6 +56,9 @@ func removeWorkflows(ctx context.Context, q *gen.Queries, ids []uuid.UUID, h rec
 	if len(kept) > 0 {
 		held, err := q.SetDeleted(ctx, kept)
 		if err != nil {
+			return nil, err
+		}
+		if err := q.CancelOpenRuns(ctx, kept); err != nil {
 			return nil, err
 		}
 		accounts = append(accounts, nonNilIDs(held)...)

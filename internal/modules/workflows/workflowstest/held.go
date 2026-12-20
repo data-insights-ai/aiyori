@@ -85,7 +85,8 @@ func holdsOf(ctx context.Context, held workflows.Holds) (records.HeldScope, erro
 }
 
 // remove takes the workflow at i out of the store: its runs no hold in h
-// keeps go, and so does it, or into deleted with the runs a hold keeps.
+// keeps go, and so does it, or into deleted with the runs a hold keeps,
+// which end as canceled if open.
 // The caller holds s.mu.
 func (s *Store) remove(i int, h records.HeldScope) workflows.Workflow {
 	w := s.workflows[i]
@@ -96,6 +97,13 @@ func (s *Store) remove(i int, h records.HeldScope) workflows.Workflow {
 			s.deleted = map[uuid.UUID]workflows.Workflow{}
 		}
 		s.deleted[w.ID] = w
+		now := time.Now()
+		for i, r := range s.runs {
+			if r.WorkflowID == w.ID && !r.State.Ended() {
+				r.State, r.WaitUntil, r.UpdatedAt, r.EndedAt = workflows.RunCanceled, time.Time{}, now, now
+				s.runs[i] = r
+			}
+		}
 		return w
 	}
 	delete(s.versions, w.ID)
@@ -157,4 +165,13 @@ func (s *Store) unnameRuns(userID uuid.UUID, at time.Time, h records.HeldScope) 
 		r.UpdatedAt = at
 		s.runs[i] = r
 	}
+}
+
+// anyWorkflow is the workflow by id, also one deleted while a hold
+// keeps its runs; zero when gone. The caller holds s.mu.
+func (s *Store) anyWorkflow(id uuid.UUID) workflows.Workflow {
+	if i := s.index(id); i >= 0 {
+		return clone(s.workflows[i])
+	}
+	return s.deleted[id]
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -41,6 +42,8 @@ type world struct {
 	// admin writes workspace workflows; customer is a label on channel
 	// and second.
 	admin, customer uuid.UUID
+	// held are the legal holds in force, which a test sets.
+	held records.HeldScope
 }
 
 func newWorld(t *testing.T) *world {
@@ -64,7 +67,7 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Held:       workflowstest.NoHolds,
+		Held:       func(context.Context) (records.HeldScope, error) { return w.held, nil },
 		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = runs.NewService(runs.Ports{

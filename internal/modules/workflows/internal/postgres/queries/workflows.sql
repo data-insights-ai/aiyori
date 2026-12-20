@@ -61,7 +61,7 @@ WHERE w.scope = 'workspace' AND w.label_id = ANY(sqlc.arg(label_ids)::uuid[]) AN
 ORDER BY w.created_at, w.id;
 
 -- name: CountChannelWorkflows :one
-SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND person_id IS NULL AND deleted_at IS NULL;
+SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AND deleted_at IS NULL;
 
 -- name: CountPersonWorkflows :one
 SELECT count(*) FROM workflows.workflows WHERE person_id = $1 AND deleted_at IS NULL;

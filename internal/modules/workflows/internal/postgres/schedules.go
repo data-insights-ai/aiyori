@@ -251,8 +251,15 @@ func (s *Store) AbandonedSteps(ctx context.Context, kind string, limit int) ([]w
 	}
 	out := make([]workflows.Abandoned, 0, len(rows))
 	for _, r := range rows {
+		owner := orZero(r.OwnerID)
+		if r.PersonID != nil {
+			owner = *r.PersonID
+		}
 		out = append(out, workflows.Abandoned{
 			RunID: r.RunID, WorkflowID: r.WorkflowID, RunState: workflows.RunState(r.RunState), RunError: orEmpty(r.RunError),
+			Workflow: workflows.Workflow{
+				ID: r.WorkflowID, Scope: workflows.Scope(r.Scope), OwnerID: owner, AccountID: orZero(r.AccountID),
+			},
 			Step: workflows.StepRun{
 				Path: r.Path, StepID: r.StepID, Kind: r.Kind, State: workflows.StepRunning, EffectID: r.EffectID, StartedAt: r.StartedAt,
 			},

@@ -185,9 +185,13 @@ var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "t
 // Abandoned is a step still running in a run that ended.
 type Abandoned struct {
 	RunID, WorkflowID uuid.UUID
-	RunState          RunState
-	RunError          string
-	Step              StepRun
+	// Workflow is the run's workflow as far as closing needs it (its
+	// scope, owner and account), also when it was deleted while a hold
+	// keeps the run.
+	Workflow Workflow
+	RunState RunState
+	RunError string
+	Step     StepRun
 }
 
 // Armed is an enabled workflow and since when it is: last enabled, else

@@ -185,3 +185,32 @@ func TestAnAskOfEveryoneGoesOnWithTheFirstAnswer(t *testing.T) {
 		t.Errorf("text %q, want %q", posts[1].text, want)
 	}
 }
+
+// A workflow deleted while a hold keeps its waiting run ends the run as
+// canceled, and its retirement closes the ask's buttons before it
+// disables the account that posted them.
+func TestADeletedWorkflowsHeldAskCloses(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startAsk(askThen(`"{{trigger.person}}"`, ""))
+	r, err := w.store.Run(context.Background(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.held.Channels = []uuid.UUID{w.channel}
+	if err := w.defs.Delete(w.as(w.owner), r.WorkflowID); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := w.store.Run(context.Background(), run); err != nil || r.State != workflows.RunCanceled {
+		t.Fatalf("the held run: %+v %v", r, err)
+	}
+	retired := w.store.Retired()
+	if len(retired) != 1 {
+		t.Fatalf("retired %v", retired)
+	}
+	if err := w.runs.Retire(context.Background(), retired[0].AccountID, retired[0].WorkflowID); err != nil {
+		t.Fatal(err)
+	}
+	if !w.chat.askOf(msg).closed || !w.accounts.isDisabled(retired[0].AccountID) {
+		t.Errorf("closed %v, account disabled %v", w.chat.askOf(msg).closed, w.accounts.isDisabled(retired[0].AccountID))
+	}
+}

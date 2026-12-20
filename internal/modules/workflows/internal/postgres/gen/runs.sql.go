@@ -14,8 +14,9 @@ import (
 )
 
 const abandonedSteps = `-- name: AbandonedSteps :many
-SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error
-FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error,
+    w.scope, w.owner_id, w.person_id, w.account_id
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE s.state = 'running' AND s.kind = $1 AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
 ORDER BY s.started_at
 LIMIT $2
@@ -36,10 +37,15 @@ type AbandonedStepsRow struct {
 	WorkflowID uuid.UUID
 	RunState   string
 	RunError   *string
+	Scope      string
+	OwnerID    *uuid.UUID
+	PersonID   *uuid.UUID
+	AccountID  *uuid.UUID
 }
 
 // Steps of a kind still running in a run that ended: what they asked for
-// waits on nothing any more.
+// waits on nothing any more. With the workflow's owner and account, also of one
+// deleted while a hold keeps the run, which closes what it opened.
 func (q *Queries) AbandonedSteps(ctx context.Context, arg AbandonedStepsParams) ([]AbandonedStepsRow, error) {
 	rows, err := q.db.Query(ctx, abandonedSteps, arg.Kind, arg.MaxSteps)
 	if err != nil {
@@ -59,6 +65,10 @@ func (q *Queries) AbandonedSteps(ctx context.Context, arg AbandonedStepsParams) 
 			&i.WorkflowID,
 			&i.RunState,
 			&i.RunError,
+			&i.Scope,
+			&i.OwnerID,
+			&i.PersonID,
+			&i.AccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -160,6 +170,19 @@ func (q *Queries) BusiestWorkflows(ctx context.Context, arg BusiestWorkflowsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const cancelOpenRuns = `-- name: CancelOpenRuns :exec
+UPDATE workflows.runs SET state = 'canceled', wait_until = NULL, updated_at = now(), ended_at = now()
+WHERE workflow_id = ANY($1::uuid[]) AND ended_at IS NULL
+`
+
+// Ends the open runs of workflows deleted while a hold keeps them as
+// canceled, as a person's cancel does: nothing runs or waits for a
+// workflow no one sees, and the round closes what their steps left open.
+func (q *Queries) CancelOpenRuns(ctx context.Context, workflowIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelOpenRuns, workflowIds)
+	return err
 }
 
 const countOpenRuns = `-- name: CountOpenRuns :one
@@ -305,7 +328,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = $1 AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = $1 AND w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $2)
 FOR UPDATE OF w
 `
@@ -367,7 +390,7 @@ SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $1)
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT $2
@@ -1343,7 +1366,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'person')
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope = 'person')
   AND v.definition -> 'trigger' ->> 'kind' = $1::text
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = $2::uuid::text
 ORDER BY w.created_at, w.id
@@ -1415,7 +1438,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id, w.person_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
+WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
   AND v.definition -> 'trigger' ->> 'kind' = $1::text
   AND w.id > $2::uuid
 ORDER BY w.id

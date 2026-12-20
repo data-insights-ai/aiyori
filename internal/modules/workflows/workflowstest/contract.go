@@ -41,6 +41,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 		personal(t, open(t), newWorkflow)
 	})
 	t.Run("a legal hold keeps the runs of a deleted workflow", func(t *testing.T) { deletedUnderHold(t, open(t)) })
+	t.Run("a deleted workflow's held open runs end as canceled", func(t *testing.T) { openHeldRunsEnd(t, open(t)) })
 	t.Run("held deleted workflows never stop the purge of those behind", func(t *testing.T) { purgedBehindHeld(t, open(t)) })
 	t.Run("a legal hold keeps the runs of an erased person's own workflow", func(t *testing.T) { erasedUnderHold(t, open(t)) })
 	t.Run("a person's own workflow's trigger is armed everywhere", func(t *testing.T) { personArmed(t, open(t)) })

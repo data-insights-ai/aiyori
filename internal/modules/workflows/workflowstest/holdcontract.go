@@ -177,3 +177,30 @@ func personNotBusiest(t *testing.T, s workflows.Store) {
 		t.Errorf("busiest: %+v %v", busiest, err)
 	}
 }
+
+// openHeldRunsEnd: a workflow deleted while a hold keeps an open run
+// ends that run as canceled, so it neither waits for ever nor fills the
+// overdue runs, and its waiting step is found with the workflow's owner,
+// for the round to close what it asked.
+func openHeldRunsEnd(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	scope := records.HeldScope{Channels: []uuid.UUID{w.ChannelID}}
+	open, st := asking(t, s, w, "member:1")
+	if err := s.Delete(t.Context(), w.ID, holding(&scope), workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Run(t.Context(), open.ID)
+	if err != nil || r.State != workflows.RunCanceled || r.EndedAt.IsZero() {
+		t.Fatalf("the held open run: %+v %v", r, err)
+	}
+	overdue, err := s.OverdueRuns(t.Context(), open.Deadline.Add(time.Hour), 1000)
+	if err != nil || slices.ContainsFunc(overdue, func(o workflows.Run) bool { return o.ID == open.ID }) {
+		t.Errorf("overdue: %v", err)
+	}
+	found, err := s.AbandonedSteps(t.Context(), "agent", 1000)
+	at := slices.IndexFunc(found, func(a workflows.Abandoned) bool { return a.RunID == open.ID })
+	if err != nil || at < 0 || found[at].Step.EffectID != st.EffectID || found[at].Workflow.OwnerID != w.OwnerID ||
+		found[at].Workflow.Scope != w.Scope {
+		t.Errorf("its waiting step: %+v %v", found, err)
+	}
+}

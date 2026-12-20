@@ -87,7 +87,12 @@ func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 // reuses the step and its answer, which stay.
 func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.Time) error {
 	w, err := s.p.Store.Workflow(ctx, ab.WorkflowID)
-	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+	switch {
+	case errors.Is(err, workflows.ErrNotFound):
+		// Deleted while a hold keeps the run: what it opened closes as
+		// the workflow's account or owner, as before.
+		w = ab.Workflow
+	case err != nil:
 		return err
 	}
 	end := ab.Step

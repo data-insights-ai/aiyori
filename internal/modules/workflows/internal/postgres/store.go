@@ -180,7 +180,7 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 			return fmt.Errorf("%w: a channel or a person holds at most %d workflows", workflows.ErrConflict, limit)
 		}
 		err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
-			ID: w.ID, Scope: string(w.Scope), ChannelID: w.ChannelID, OwnerID: ownerID, PersonID: personID, Name: w.Name,
+			ID: w.ID, Scope: string(w.Scope), ChannelID: rowChannel(w), OwnerID: ownerID, PersonID: personID, Name: w.Name,
 			Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 			LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID),
 		})
@@ -290,8 +290,9 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 		LabelID: orZero(r.LabelID),
 	})
 	if w.Personal() {
-		// A person's workflow has its person in person_id, not owner_id.
-		w.OwnerID = orZero(r.PersonID)
+		// A person's workflow has its person in person_id, not owner_id,
+		// and no channel.
+		w.OwnerID, w.ChannelID = orZero(r.PersonID), uuid.UUID{}
 	}
 	return w
 }
@@ -363,5 +364,19 @@ func countHeld(ctx context.Context, q *gen.Queries, w workflows.Workflow) (int64
 	if w.Personal() {
 		return q.CountPersonWorkflows(ctx, &holder)
 	}
-	return q.CountChannelWorkflows(ctx, holder)
+	return q.CountChannelWorkflows(ctx, gen.CountChannelWorkflowsParams{ChannelID: holder, Scope: string(w.Scope)})
+}
+
+// personsChannel is the channel_id of every person's own workflow: a
+// channel that does not exist, as the column is never NULL. Not the zero
+// uuid, the workspace workflows', which the release before counts
+// against the workspace's workflows (migration 00020).
+var personsChannel = uuid.MustParse("00000000-0000-0000-0000-000000000001")
+
+// rowChannel is w's channel_id as the row holds it.
+func rowChannel(w workflows.Workflow) uuid.UUID {
+	if w.Personal() {
+		return personsChannel
+	}
+	return w.ChannelID
 }
