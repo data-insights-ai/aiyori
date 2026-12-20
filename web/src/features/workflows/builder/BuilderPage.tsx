@@ -13,9 +13,11 @@ import { Builder } from './Builder';
 const existing = getRouteApi('/signed-in/workflows/$workflowId');
 const fresh = getRouteApi('/signed-in/workflows/new');
 
-/** The list a builder goes back to: the admins' overview when it opened
- * it or for a workspace workflow, else the channel's Workflows tab. */
-function backLink(channelId: string | undefined, admin: boolean) {
+/** The list a builder goes back to: Settings → Workflows for the
+ * caller's own, the admins' overview when it opened it or for a
+ * workspace workflow, else the channel's Workflows tab. */
+function backLink(channelId: string | undefined, admin: boolean, own = false) {
+  if (own) return <Link to="/settings/workflows" />;
   if (admin || channelId === undefined) return <Link to="/admin/workflows" />;
   return <Link to="/channels/$channelId/details/$tab" params={{ channelId, tab: 'workflows' }} />;
 }
@@ -34,8 +36,13 @@ export function WorkflowBuilderPage() {
         <Builder
           key={w.id}
           channelId={w.scope === 'channel' ? w.channelId : undefined}
+          personal={w.scope === 'person'}
           workflow={w}
-          back={backLink(w.channelId, from === 'admin' || w.scope === 'workspace')}
+          back={backLink(
+            w.channelId,
+            from === 'admin' || w.scope === 'workspace',
+            w.scope === 'person',
+          )}
           backLabel={t('workflows.tab')}
           onSaved={() => undefined}
         />
@@ -49,19 +56,21 @@ export function WorkflowBuilderPage() {
 }
 
 /** /workflows/new: the builder of a new workflow of the channel the
- * address names, or of the workspace without one; once saved, the
+ * address names, the caller's own (`own`), or of the workspace without
+ * either; once saved, the
  * address is the workflow's own. */
 export function NewWorkflowPage() {
   const { t } = useTranslation();
-  const { channel, from } = fresh.useSearch();
+  const { channel, own, from } = fresh.useSearch();
   const navigate = fresh.useNavigate();
   usePageTitle(t('workflows.editor.newTitle'));
   return (
     <Page width="full">
       <Builder
-        key={channel ?? 'workspace'}
-        channelId={channel}
-        back={backLink(channel, from === 'admin')}
+        key={own ? 'own' : (channel ?? 'workspace')}
+        channelId={own ? undefined : channel}
+        personal={own === true}
+        back={backLink(channel, from === 'admin', own)}
         backLabel={t('workflows.tab')}
         onSaved={(saved: Workflow) => {
           void navigate({ ...builderLink(saved.id, from), replace: true });

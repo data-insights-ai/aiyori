@@ -115,7 +115,11 @@ opens such a wake only for a service account asking without a key. The
 answer's run rebuilds the account held to the channel that pays
 (`runs.AskerOf`, a keyed caller limited to that channel): its tools,
 search, citations and the material it reads reach that channel alone,
-though the account is a member of every channel with the label. The step's instruction is the only text that
+though the account is a member of every channel with the label. A
+person's own workflow's step (`Wake.Personal`) has no channel to pay
+it: its person's personal side pays (`billing.ResolvePayer` with
+`Call.Personal`), and it counts in that person's runs of the hour alone,
+not in any channel's event-rule runs. The step's instruction is the only text that
 instructs: the values it names come as material, and a message as its
 id, whose text the run reads as the owner when it starts.
 

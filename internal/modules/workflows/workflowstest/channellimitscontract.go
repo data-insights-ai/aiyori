@@ -48,7 +48,7 @@ func channelLimits(t *testing.T, s workflows.Store, at time.Time) {
 			storedLimits(t, s, c.name, c.l)
 		}
 	}
-	_, err = s.ErasePerson(t.Context(), owner, at.Add(time.Hour))
+	_, _, err = s.ErasePerson(t.Context(), owner, at.Add(time.Hour), NoHolds)
 	if err != nil {
 		t.Fatal(err)
 	}

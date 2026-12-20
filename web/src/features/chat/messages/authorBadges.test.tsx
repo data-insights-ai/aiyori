@@ -16,7 +16,7 @@ import {
 } from '../../invocations/mocks/agents';
 import { me } from '../mocks/chatState';
 import { renderPage } from '../testing';
-import { KindBadge } from './AuthorBadges';
+import { AutomationBadge, KindBadge } from './AuthorBadges';
 
 test("a person's own agent outside reads as theirs, without a host until it can be asked", async () => {
   resetIdentityMock(true);
@@ -56,4 +56,14 @@ test('a hosted agent reads as an agent and says its calls are logged; a workflow
   expect(await screen.findByText('Agent')).toBeInTheDocument();
   expect(screen.getByText('Workflow')).toBeInTheDocument();
   expect(screen.getAllByText('Every call of an agent is logged.')).toHaveLength(1);
+});
+
+test("a person's message their own workflow posted names the workflow", async () => {
+  renderPage(() => (
+    <>
+      <AutomationBadge automation={{ workflowName: 'Morning digest' }} />
+      <AutomationBadge automation={undefined} />
+    </>
+  ));
+  expect(await screen.findByText('by workflow Morning digest')).toBeInTheDocument();
 });

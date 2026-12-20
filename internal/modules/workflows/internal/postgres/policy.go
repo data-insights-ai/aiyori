@@ -26,6 +26,7 @@ func (s *Store) Policy(ctx context.Context) (workflows.Policy, error) {
 			BranchesPerParallel: int(r.BranchesPerParallel), MinIntervalMinutes: int(r.MinIntervalMinutes), DataPerRun: int(r.DataPerRun),
 		},
 		RetentionDays: int(r.RetentionDays), UpdatedBy: orZero(r.UpdatedBy), UpdatedAt: r.UpdatedAt,
+		PersonWorkflows: r.PersonWorkflows, WorkflowsPerPerson: int(r.WorkflowsPerPerson),
 	}, nil
 }
 
@@ -41,6 +42,7 @@ func (s *Store) SetPolicy(ctx context.Context, p workflows.Policy, from int) err
 		BranchesPerParallel: safecast.IntToInt32(p.Limits.BranchesPerParallel), MinIntervalMinutes: safecast.IntToInt32(p.Limits.MinIntervalMinutes),
 		DataPerRun: safecast.IntToInt32(p.Limits.DataPerRun), RetentionDays: safecast.IntToInt32(p.RetentionDays),
 		UpdatedBy: nullable(p.UpdatedBy), UpdatedAt: p.UpdatedAt,
+		PersonWorkflows: p.PersonWorkflows, WorkflowsPerPerson: safecast.IntToInt32(p.WorkflowsPerPerson),
 	}
 	var n int64
 	var err error
@@ -52,6 +54,7 @@ func (s *Store) SetPolicy(ctx context.Context, p workflows.Policy, from int) err
 			RunsPerHour: in.RunsPerHour, RunsAtOnce: in.RunsAtOnce, FailuresBeforePause: in.FailuresBeforePause, RunDepth: in.RunDepth,
 			StepsPerDefinition: in.StepsPerDefinition, BranchesPerParallel: in.BranchesPerParallel, MinIntervalMinutes: in.MinIntervalMinutes,
 			DataPerRun: in.DataPerRun, RetentionDays: in.RetentionDays, UpdatedBy: in.UpdatedBy, UpdatedAt: in.UpdatedAt, FromVersion: safecast.IntToInt32(from),
+			PersonWorkflows: in.PersonWorkflows, WorkflowsPerPerson: in.WorkflowsPerPerson,
 		})
 	}
 	if err == nil && n == 0 {

@@ -115,9 +115,16 @@ export function ownedByCaller(): { ownerId?: string } {
 }
 
 /** A workflow changed: its channel, or each channel a workspace
- * workflow's label is on, hears of it with its ids, the admin (the mock's
+ * workflow's label is on, hears of it with its ids, its person alone of
+ * their own, the admin (the mock's
  * caller) without any, as the server tells every admin. */
 export function changed(w: Workflow) {
+  if (w.scope === 'person') {
+    // A person's own: only its person hears of it, without a channel.
+    if (w.ownerId)
+      mockRealtime.emit(`user:${w.ownerId}`, { type: 'workflow.changed', workflowId: w.id });
+    return;
+  }
   const channels = w.channelId
     ? [w.channelId]
     : chat.channels.filter((c) => w.labelId && channelHasLabel(c.id, w.labelId)).map((c) => c.id);
@@ -131,11 +138,18 @@ export function changed(w: Workflow) {
   if (admin) mockRealtime.emit(`user:${admin}`, { type: 'workflow_overview.changed' });
 }
 
+/** A run moved: on its channel, or for a person's own workflow on its
+ * person's topic, without a channel. */
 export function runChanged(r: WorkflowRun) {
-  mockRealtime.emit(`channel:${r.channelId}`, {
-    type: 'workflow_run.changed',
-    channelId: r.channelId,
-    workflowId: r.workflowId,
-    runId: r.id,
-  });
+  const ids = { workflowId: r.workflowId, runId: r.id };
+  if (r.channelId) {
+    mockRealtime.emit(`channel:${r.channelId}`, {
+      type: 'workflow_run.changed',
+      channelId: r.channelId,
+      ...ids,
+    });
+    return;
+  }
+  const owner = state.workflows.find((w) => w.id === r.workflowId)?.ownerId;
+  if (owner) mockRealtime.emit(`user:${owner}`, { type: 'workflow_run.changed', ...ids });
 }

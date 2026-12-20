@@ -121,8 +121,8 @@ func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int)
 }
 
 // Create stores a channel's workflow at version 1, owned by the caller,
-// or a workspace workflow for an admin, which has no owner and is
-// written by them.
+// a workspace workflow for an admin, which has no owner and is written
+// by them, or a person's own workflow, owned by them.
 func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	p, pol, err := s.creator(ctx, r)
 	if err != nil {
@@ -147,7 +147,11 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err := s.clash(ctx, w); err != nil {
 		return Workflow{}, err
 	}
-	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
+	limit := pol.Limits.WorkflowsPerChannel
+	if w.Personal() {
+		limit = pol.WorkflowsPerPerson
+	}
+	w, err = s.insert(ctx, w, limit)
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -157,8 +161,22 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 
 // creator is the caller who may create r and the policy that holds: a
 // channel's owner or an admin where the policy lets them write, and for
-// a workspace workflow an admin, under the workspace's policy.
+// a workspace workflow an admin, under the workspace's policy; a
+// person's workflow its person, under the workspace's limits.
 func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
+	if r.Scope == ScopePerson {
+		// Every person keeps their own while the policy lets them, whatever
+		// it says of who creates a channel's; its limits are the workspace's.
+		p, err := s.person(ctx)
+		if err != nil {
+			return p, Policy{}, err
+		}
+		if p.Limited() {
+			return p, Policy{}, fmt.Errorf("%w: a key limited to channels reaches no workflow without a channel", ErrForbidden)
+		}
+		pol, err := s.personPolicy(ctx)
+		return p, pol, err
+	}
 	if r.Scope == ScopeWorkspace {
 		p, err := admin(ctx)
 		if err != nil {
@@ -230,9 +248,15 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 // definition is a new version.
 func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, ch Change) (Workflow, error) {
 	takes := takesOver(w, ch)
-	owns := takes && !w.Workspace()
+	// A person's workflow stays its person's, the only one who changes it.
+	owns := takes && !w.Workspace() && !w.Personal()
 	if owns {
 		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
+			return Workflow{}, err
+		}
+	}
+	if w.Personal() && (ch.Definition != nil || ch.Enabled != nil && *ch.Enabled) {
+		if _, err := s.personPolicy(ctx); err != nil {
 			return Workflow{}, err
 		}
 	}
@@ -327,7 +351,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, ev); err != nil {
+	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
@@ -339,6 +363,9 @@ func (s *Service) record(ctx context.Context, p identity.Principal, action audit
 	details := map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)}
 	if w.Workspace() {
 		details = map[string]string{"labelId": w.LabelID.String(), "version": strconv.Itoa(w.Version)}
+	}
+	if w.Personal() {
+		details = map[string]string{"scope": string(ScopePerson), "version": strconv.Itoa(w.Version)}
 	}
 	s.p.Audit.Record(ctx, audit.Entry{
 		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,

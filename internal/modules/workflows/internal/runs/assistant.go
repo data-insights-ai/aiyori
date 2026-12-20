@@ -145,6 +145,11 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 			BilledChannelID: a.r.ChannelID,
 		},
 	}
+	if a.w.Personal() {
+		// A person's own workflow has no channel: its person's personal side
+		// pays, within their own runs of the hour (ADR 0037, "Billing").
+		req.Wake.Personal = true
+	}
 	if a.w.Workspace() {
 		// A workspace workflow's run is for its own account, no person:
 		// only the channel's limits count (ADR 0037, "Billing"). Chat

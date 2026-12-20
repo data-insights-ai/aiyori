@@ -723,6 +723,8 @@
       "sealed": "Verschlüsselte Nachricht. Dieser Browser kann sie nicht öffnen.",
       "sealedElsewhere": "Ende-zu-Ende-verschlüsselt: Die Nachricht öffnet sich in der Unterhaltung.",
       "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert.",
+      "byWorkflow": "durch Workflow {{name}}",
+      "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}",
       "agent": "Agent",
       "agentOf": "Agent von {{name}}",
       "outside": "extern",
@@ -4973,7 +4975,8 @@
       "channelFull": "Dieser Kanal hat so viele Workflows wie erlaubt.",
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
-      "unknownAgent": "Ein Agent, den Sie nicht sehen"
+      "unknownAgent": "Ein Agent, den Sie nicht sehen",
+      "newOwnTitle": "Neuer eigener Workflow"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5046,7 +5049,9 @@
       "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet.",
       "branch": "Ein Zweig enthält eine Liste von Schritten.",
       "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
-      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben."
+      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
+      "personPlace": "Wählen Sie einen Kanal oder eine {{open}}Referenz{{close}}: Ein eigener Workflow hat keinen eigenen Kanal.",
+      "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5227,7 +5232,12 @@
       "between": "Von {{lo}} bis {{hi}}.",
       "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
-      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
+      "personWorkflows": "Eigene Workflows der Personen",
+      "personWorkflowsHint": "Jede Person hält unter Einstellungen → Workflows eigene Workflows, die als sie handeln. Aus wird keiner angelegt, bekommt neue Schritte, wird eingeschaltet oder läuft; Personen lesen, benennen um, schalten aus und löschen ihre weiterhin.",
+      "personOn": "An",
+      "personOff": "Aus",
+      "workflowsPerPerson": "Workflows pro Person"
     },
     "asks": {
       "title": "{{name}} fragt Sie in {{place}}",
@@ -5258,6 +5268,15 @@
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
       "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
     },
+    "own": {
+      "title": "Workflows",
+      "intro": "Ihre eigenen Workflows. Nur Sie sehen sie, auch Admins nicht. Sie handeln als Sie, wo immer Sie schreiben dürfen, und jede Nachricht, die sie schreiben, zeigt neben Ihrem Namen „durch Workflow“. Ihre eigenen KI-Mittel bezahlen ihre Agenten-Schritte.",
+      "none": "Noch keine eigenen Workflows",
+      "noneBody": "Ein eigener Workflow schreibt, fragt oder erinnert für Sie nach Zeitplan, bei einer Nachricht oder wenn Sie ihn starten.",
+      "off": "Ihre Admins haben eigene Workflows ausgeschaltet. Sie können Ihre lesen, umbenennen, ausschalten und löschen, aber keinen anlegen, seine Schritte ändern, einschalten oder starten.",
+      "full": "Sie haben so viele eigene Workflows, wie erlaubt sind."
+    },
+    "ownWorkflow": "Sie (Ihr eigener Workflow)",
     "builder": {
       "title": "Workflow",
       "saveVersion": "Version speichern",

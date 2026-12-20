@@ -174,10 +174,16 @@ func nullable(id uuid.UUID) *uuid.UUID {
 }
 
 // observing says r is a run counted per channel: one of observe mode, an
-// event rule's or a workflow's step's.
+// event rule's or a workflow's step's that a channel pays.
 func observing(r runs.Run) bool {
-	return r.Trigger == runs.TriggerObserve || r.Trigger == runs.TriggerObserveReply || r.Trigger == runs.TriggerEventRule ||
-		r.Trigger == runs.TriggerWorkflow
+	return r.Trigger == runs.TriggerObserve || r.Trigger == runs.TriggerObserveReply || channelHour(r)
+}
+
+// channelHour says r counts in its channel's hour of event rules: an
+// event rule's run, or a workflow's step a channel pays. A person's own
+// workflow's step, paid by the personal side, counts in its person's.
+func channelHour(r runs.Run) bool {
+	return r.Trigger == runs.TriggerEventRule || r.Trigger == runs.TriggerWorkflow && r.Payer != runs.PayerPersonal
 }
 
 // hourOf are the triggers whose runs share r's channel's hour: a
@@ -234,7 +240,7 @@ func withinHour(ctx context.Context, q *gen.Queries, r runs.Run, perHour int) (b
 // through the API, or the person's runs.
 func runsInHour(ctx context.Context, q *gen.Queries, r runs.Run) (int64, error) {
 	since := r.StartedAt.Add(-time.Hour)
-	if r.Trigger == runs.TriggerEventRule || r.Trigger == runs.TriggerWorkflow {
+	if channelHour(r) {
 		// The channel's rules and the steps of the workflows it pays for
 		// share its hour (ADR 0037, "Billing").
 		channel := hourChannel(r)

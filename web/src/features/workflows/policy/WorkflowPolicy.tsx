@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { ChoiceGroup, Fact, FactList, Panel, Stack } from '@data-insights-ai/ui';
+import { Checkbox, ChoiceGroup, Fact, FactList, Panel, Stack } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -36,6 +36,8 @@ interface Draft {
   stepKinds: string[] | undefined;
   limits: Record<WorkflowLimitName, string>;
   retentionDays: string;
+  personWorkflows: boolean;
+  workflowsPerPerson: string;
 }
 
 function draftOf(p: Policy): Draft {
@@ -46,6 +48,8 @@ function draftOf(p: Policy): Draft {
     stepKinds: p.stepKinds && [...p.stepKinds],
     limits,
     retentionDays: String(p.retentionDays),
+    personWorkflows: p.personWorkflows,
+    workflowsPerPerson: String(p.workflowsPerPerson),
   };
 }
 
@@ -73,6 +77,8 @@ function changeOf(stored: Policy) {
       ...(d.stepKinds ? { stepKinds: d.stepKinds } : {}),
       limits,
       retentionDays: Number(d.retentionDays || '0'),
+      personWorkflows: d.personWorkflows,
+      workflowsPerPerson: Number(d.workflowsPerPerson),
     };
   };
 }
@@ -107,7 +113,9 @@ function PolicyForm({
   const { t } = useTranslation();
   const save = useSetWorkflowPolicy();
   const { draft, set, section } = useSettingsDraft(stored, draftOf, changeOf(stored), save);
-  const invalid = limitNames.some((n) => outside(stored, n, draft.limits[n]));
+  const invalid =
+    limitNames.some((n) => outside(stored, n, draft.limits[n])) ||
+    perPersonOutside(draft.workflowsPerPerson) !== undefined;
   return (
     <SettingsSection
       title={t('workflows.policy.title')}
@@ -159,6 +167,10 @@ function PolicyFacts({ policy }: { policy: Policy }) {
           ? days(policy.retentionDays)
           : t('workflows.limits.channelRetention')}
       </Fact>
+      <Fact label={t('workflows.policy.personWorkflows')}>
+        {t(policy.personWorkflows ? 'workflows.policy.personOn' : 'workflows.policy.personOff')}
+      </Fact>
+      <Fact label={t('workflows.policy.workflowsPerPerson')}>{policy.workflowsPerPerson}</Fact>
     </FactList>
   );
 }
@@ -217,7 +229,58 @@ function PolicyFields({
           set({ retentionDays: v });
         }}
       />
+      <PersonFields id={id} draft={draft} set={set} />
     </Stack>
+  );
+}
+
+/** The bounds of the workflows a person keeps. */
+const perPerson = { lo: 1, hi: 1000 };
+
+function perPersonOutside(raw: string) {
+  const v = Number(raw);
+  return raw.trim() === '' || !Number.isInteger(v) || v < perPerson.lo || v > perPerson.hi
+    ? perPerson
+    : undefined;
+}
+
+/** Whether people keep workflows of their own (Settings → Workflows), and
+ * how many each. */
+function PersonFields({
+  id,
+  draft,
+  set,
+}: {
+  id: string;
+  draft: Draft;
+  set: (patch: Partial<Draft>) => void;
+}) {
+  const { t } = useTranslation();
+  const wrong = perPersonOutside(draft.workflowsPerPerson);
+  return (
+    <>
+      <Checkbox
+        id={`${id}-person`}
+        label={t('workflows.policy.personWorkflows')}
+        description={t('workflows.policy.personWorkflowsHint')}
+        checked={draft.personWorkflows}
+        onChange={(event) => {
+          set({ personWorkflows: event.target.checked });
+        }}
+      />
+      <NumberField
+        id={`${id}-per-person`}
+        label={t('workflows.policy.workflowsPerPerson')}
+        hint={t('workflows.policy.between', perPerson)}
+        error={wrong && t('workflows.policy.between', wrong)}
+        value={draft.workflowsPerPerson}
+        min={perPerson.lo}
+        max={perPerson.hi}
+        onChange={(v) => {
+          set({ workflowsPerPerson: v });
+        }}
+      />
+    </>
   );
 }
 

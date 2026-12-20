@@ -152,7 +152,7 @@ func (s *Store) RunsOf(_ context.Context, userID uuid.UUID) ([]workflows.Run, er
 	defer s.mu.Unlock()
 	var out []workflows.Run
 	for _, r := range s.sorted() {
-		if names(r, userID) {
+		if names(r, userID) || r.PersonID == userID {
 			out = append(out, cloneRun(r))
 		}
 	}

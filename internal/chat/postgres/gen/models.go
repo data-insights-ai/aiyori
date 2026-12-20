@@ -277,6 +277,7 @@ type ChatMessage struct {
 	AnswerWorkflowRun  *uuid.UUID
 	ReadGrant          *string
 	ReadGrantDocuments pgtype.Bool
+	Automation         []byte
 }
 
 type ChatMessageEmbedding struct {

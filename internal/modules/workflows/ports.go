@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -80,22 +81,31 @@ type Store interface {
 	Update(ctx context.Context, w, read Workflow, newVersion bool, by uuid.UUID, ev Event) error
 	// Delete removes a workflow with its versions and runs and, in the same
 	// transaction, enqueues the job that retires its service account: it
-	// leaves its places and is disabled.
-	Delete(ctx context.Context, id uuid.UUID, ev Event) error
+	// leaves its places and is disabled. Under chat's holds lock, with the
+	// holds held reads, the runs a legal hold keeps stay (ADR 0023), and
+	// so does the workflow, deleted for every reader, until PurgeDeleted.
+	Delete(ctx context.Context, id uuid.UUID, held Holds, ev Event) error
 	// Versions returns up to limit versions below before, the newest first.
 	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
-	// OwnedBy returns the workflows a person owns, oldest first.
+	// PersonWorkflows returns a person's own workflows (scope person),
+	// oldest first.
+	PersonWorkflows(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
+	// OwnedBy returns the workflows a person owns, oldest first, their own
+	// (scope person) among them.
 	OwnedBy(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
 	// VersionsBy returns the versions a person wrote, oldest first.
 	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
-	// ErasePerson pauses the workflows the person owns and makes them, the
+	// ErasePerson deletes the person's own workflows (scope person), with
+	// their runs, as Delete does under the holds held reads, and returns
+	// them in deleted; it pauses the channels'
+	// workflows the person owns and makes them, the
 	// versions they wrote and every run that names them (RunsOf) name them
 	// no more, as changed at at: a run loses who started it and each
 	// trigger value that names or quotes them, and no ask waits for them.
 	// Every workflow that lost
 	// its owner gets its event, and it returns the ones it paused, those
-	// that were enabled.
-	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
+	// that were enabled. A run a legal hold keeps keeps naming them.
+	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held Holds) (paused, deleted []Workflow, err error)
 	// Policy returns the workspace's policy; DefaultPolicy while none was set.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p if the stored policy is still at version from,
@@ -180,8 +190,9 @@ type RunStore interface {
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
 	// AbandonedSteps returns up to limit steps of kind still running in runs
 	// that ended, oldest first: a cancel, a timeout or a new owner ended
-	// the run while the step waited.
-	AbandonedSteps(ctx context.Context, kind string, limit int) ([]Abandoned, error)
+	// the run while the step waited. Of workflowID's runs, or of every
+	// workflow's with the zero id.
+	AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]Abandoned, error)
 	// SettleAbandoned ends such a step as end says, under the locks a
 	// retry takes (the workflow's runs and the run's row), if the run is
 	// still ended and the step still runs with the effect ab found, and
@@ -201,12 +212,19 @@ type RunStore interface {
 	// but those the holds held reads keep; it returns how many. The store
 	// reads the holds under chat's holds lock, in its transaction.
 	ExpireRunData(ctx context.Context, e records.Expiry, held Holds, limit int) (int, error)
+	// PurgeDeleted reads up to limit workflows deleted while a legal hold
+	// kept some of their runs, by id after the cursor, deletes the runs the
+	// holds held reads no longer keep and each workflow left without runs;
+	// it returns how many workflows went and the cursor of the next page,
+	// zero after the last. A page of held workflows never stops the purge
+	// of those behind it.
+	PurgeDeleted(ctx context.Context, held Holds, after uuid.UUID, limit int) (purged int, next uuid.UUID, err error)
 	// OpenRuns counts the runs not ended by state, and returns when the
 	// oldest running one last moved; zero when none runs.
 	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)
 	// BusiestWorkflows are the workflows with the most runs started since
 	// in one channel, skipped ones not counted, with their runs running or
-	// waiting, most first, at most n.
+	// waiting, most first, at most n; a person's own are not among them.
 	BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]RunUse, error)
 	// FailedInARow counts how many of the workflow's last ended runs in a
 	// channel, up to n, failed, since it was last enabled or resumed.
@@ -320,6 +338,9 @@ type Ports struct {
 	// before the workflows' (every other source's module.SlashCommands
 	// Names), which a workflow's command may not take; nil: none.
 	OtherCommands func(ctx context.Context) ([]string, error)
+	// Held reads the legal holds for a deletion or an erasure, which keep
+	// what they cover; nil refuses both (ErrNoHolds).
+	Held Holds
 }
 
 // Sealer seals a value bound to its use, so the caller can neither read
@@ -344,3 +365,7 @@ type Start struct {
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.
 type Holds func(ctx context.Context) (records.HeldScope, error)
+
+// ErrNoHolds refuses a removal when the holds cannot be read: what a
+// hold keeps must never go.
+var ErrNoHolds = errors.New("workflows: the legal holds are not wired; nothing is removed")

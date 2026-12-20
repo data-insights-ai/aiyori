@@ -15,9 +15,10 @@ import (
 )
 
 // Personal is the module's part of the personal data (ADR 0016): the
-// workflows a person owns, the versions they wrote and the runs that
-// name them in their export; on erasure the workflows stay with their
-// channels, paused and without owner, and they, the versions and the
+// workflows a person owns (their own with their steps), the versions they
+// wrote and the runs that name them or are their own workflows' in their
+// export; on erasure their own workflows go with their runs, the
+// channels' stay with their channels, paused and without owner, and they, the versions and the
 // runs name the person no more; the data of ended runs follows their
 // channel's retention. It is StageActing: a workflow acts in its
 // owner's name, so it stops before chat erases them.
@@ -31,9 +32,15 @@ func Personal(s *workflows.Service, r *runs.Service) module.Personal {
 			if err != nil {
 				return nil, err
 			}
+			owned := make([]api.ExportedWorkflow, len(data.Workflows))
+			for i, wf := range data.Workflows {
+				if owned[i], err = exportedWorkflow(wf); err != nil {
+					return nil, err
+				}
+			}
 			named, err := r.Of(ctx, me)
 			return func(w module.ExportWriter) {
-				w.Items("workflows", module.All(data.Workflows, exportedWorkflow))
+				w.Items("workflows", module.All(owned, func(e api.ExportedWorkflow) api.ExportedWorkflow { return e }))
 				w.Items("workflowVersions", module.All(data.Versions, exportedVersion))
 				w.Items("workflowRuns", module.All(named, func(run workflows.Run) api.ExportedWorkflowRun { return exportedRun(run, me) }))
 			}, err
@@ -45,12 +52,21 @@ func exportedVersion(v workflows.WrittenVersion) api.ExportedWorkflowVersion {
 	return api.ExportedWorkflowVersion{WorkflowId: types.UUID(v.WorkflowID), Version: v.Number, CreatedAt: v.CreatedAt}
 }
 
-func exportedWorkflow(w workflows.Workflow) api.ExportedWorkflow {
-	return api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: types.UUID(w.ChannelID), Name: w.Name, CreatedAt: w.CreatedAt}
+// exportedWorkflow is a workflow the person owns; their own (scope person)
+// with its trigger and steps, which are theirs.
+func exportedWorkflow(w workflows.Workflow) (api.ExportedWorkflow, error) {
+	scope := api.WorkflowScope(w.Scope)
+	out := api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: optionalID(w.ChannelID), Scope: &scope, Name: w.Name, CreatedAt: w.CreatedAt}
+	if !w.Personal() {
+		return out, nil
+	}
+	def, err := toDefinition(w.Definition)
+	out.Definition = &def
+	return out, err
 }
 
 // exportedRun is a run as it names me: how, and what I wrote with a
-// command I started.
+// command I started; a run of my own workflow as its owner.
 func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	out := api.ExportedWorkflowRun{
 		Id: types.UUID(r.ID), WorkflowId: types.UUID(r.WorkflowID), Trigger: api.ExportedWorkflowRunTrigger(r.Trigger),
@@ -70,7 +86,7 @@ func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	if r.Data["trigger.member"] == id {
 		out.As = append(out.As, "member")
 	}
-	if r.Data["trigger.owner"] == id {
+	if r.PersonID == me || r.Data["trigger.owner"] == id {
 		out.As = append(out.As, "owner")
 	}
 	return out

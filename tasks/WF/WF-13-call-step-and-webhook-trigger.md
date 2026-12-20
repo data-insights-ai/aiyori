@@ -25,6 +25,9 @@ Done when:
   workflow an admin owns or a workspace workflow. Retries as deliveries
   do; the step waits for the delivery without a process. Its standing
   yes is given in a browser session.
+- A person's own workflow (scope person, WF-14) calls only endpoints the
+  person registered, and a later `connector` step uses only the
+  person's own connections (ADR 0037, "Autonomy").
 - `post` for the person who started the run alone (a private command's
   answer), and with the message a `webhook` trigger's body describes in
   today's incoming webhook payload; the answers to its buttons and form

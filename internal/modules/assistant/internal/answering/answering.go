@@ -292,6 +292,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 	charge, problem, err := a.spend.Billing.Charge(ctx, runs.Bill{
 		Trigger: runs.BilledAs(run), ChannelID: cmp.Or(run.BilledChannelID, run.ChannelID), Direct: direct,
 		PersonID: run.RequestedBy, Provider: settings.Provider, Priced: model.Priced, At: run.StartedAt,
+		Personal: run.Trigger == runs.TriggerWorkflow && run.Payer == runs.PayerPersonal,
 	})
 	if err != nil {
 		return Failed(chat.ProblemFailed)
@@ -352,6 +353,11 @@ func (a *Answerer) limitsOf(j chat.AnswerJob, run *runs.Run) (uuid.UUID, int) {
 		// A step no person asked (a workspace workflow's, as its own
 		// account in each channel) counts in no person's hour.
 		run.WorkflowRunID, run.BilledChannelID = j.Wake.ItemID, j.Wake.BilledChannelID
+		if j.Wake.Personal {
+			// A person's own workflow's step has no channel: it counts in
+			// its person's own runs of the hour, as their direct question.
+			return j.RequestedBy, a.limits.PerPersonPerHour
+		}
 		if !j.Wake.Unowned {
 			run.PersonPerHour = a.limits.PerPersonPerHour
 		}

@@ -128,3 +128,23 @@ func TestAWorkflowsAnswerIsCanceledByItsModule(t *testing.T) {
 		t.Errorf("a person's answer: %v", err)
 	}
 }
+
+// A person's own workflow's wake names no channel that pays: its owner's
+// personal side does. It names none, and is its owner's, never unowned.
+func TestAPersonsOwnWorkflowsWakeIsPaidByThem(t *testing.T) {
+	a := assistants.NewAnswers(t)
+	own := wakes.Wake{Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: "x", Personal: true}
+	req := func(w wakes.Wake) wake.Request {
+		return wake.Request{ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, ChannelID: a.General, Asked: chat.AskedByWorkflow, Wake: w}
+	}
+	if err := a.Wakes.WakeAssistant(t.Context(), req(own)); err != nil {
+		t.Fatalf("a person's own: %v", err)
+	}
+	billed, unowned := own, own
+	billed.BilledChannelID, unowned.Unowned = a.General, true
+	for _, bad := range []wakes.Wake{billed, unowned} {
+		if err := a.Wakes.WakeAssistant(t.Context(), req(bad)); !errors.Is(err, chat.ErrInvalidInput) {
+			t.Errorf("%+v: %v, want ErrInvalidInput", bad, err)
+		}
+	}
+}

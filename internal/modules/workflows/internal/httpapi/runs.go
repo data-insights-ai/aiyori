@@ -83,7 +83,7 @@ func (h *Handlers) RetryWorkflowRun(ctx context.Context, r api.RetryWorkflowRunR
 
 func toRun(d runs.Detail) api.WorkflowRun {
 	out := api.WorkflowRun{
-		Id: types.UUID(d.ID), WorkflowId: types.UUID(d.WorkflowID), Version: d.Version, ChannelId: types.UUID(d.ChannelID),
+		Id: types.UUID(d.ID), WorkflowId: types.UUID(d.WorkflowID), Version: d.Version, ChannelId: optionalID(d.ChannelID),
 		State: api.WorkflowRunState(d.State), Trigger: d.Trigger, StartedBy: optionalID(d.StartedBy), Error: optionalText(d.Error),
 		WaitUntil: optionalTime(d.WaitUntil), Steps: make([]api.WorkflowRunStep, len(d.Steps)),
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, EndedAt: optionalTime(d.EndedAt),

@@ -74,6 +74,8 @@ type WorkflowsPolicy struct {
 	BranchesPerParallel int32
 	MinIntervalMinutes  int32
 	DataPerRun          int32
+	PersonWorkflows     bool
+	WorkflowsPerPerson  int32
 }
 
 type WorkflowsRun struct {
@@ -94,6 +96,7 @@ type WorkflowsRun struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	EndedAt    *time.Time
+	PersonID   *uuid.UUID
 }
 
 type WorkflowsRunStep struct {
@@ -137,4 +140,6 @@ type WorkflowsWorkflow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
+	DeletedAt    *time.Time
 }

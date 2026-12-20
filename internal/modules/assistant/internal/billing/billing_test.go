@@ -204,6 +204,11 @@ func TestResolvePayerFollowsTheDocumentedTable(t *testing.T) {
 	if got, problem := billing.ResolvePayer(evaluation, all); got.ID != own.ID || problem != "" || billing.SideOf(evaluation) != runs.PayerPersonal {
 		t.Errorf("a person's evaluation: %s %s", got.ID, problem)
 	}
+	// A person's own workflow's step is theirs to pay, like a task.
+	workflow := billing.Call{Policy: billing.PolicyChannelAndUser, Trigger: runs.TriggerWorkflow, Personal: true, PersonID: person, Provider: "anthropic"}
+	if got, problem := billing.ResolvePayer(workflow, all); got.ID != own.ID || problem != "" || billing.SideOf(workflow) != runs.PayerPersonal {
+		t.Errorf("a person's own workflow: %s %s", got.ID, problem)
+	}
 	evaluation.Organization = true
 	if got, problem := billing.ResolvePayer(evaluation, all); got.ID != org.ID || problem != "" || billing.SideOf(evaluation) != runs.PayerOrganization {
 		t.Errorf("the organization's evaluation: %s %s", got.ID, problem)

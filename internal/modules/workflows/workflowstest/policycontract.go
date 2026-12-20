@@ -17,7 +17,8 @@ import (
 // kinds apart from every kind; erasing the admin who set it unnames it.
 func policy(t *testing.T, s workflows.Store) {
 	got, err := s.Policy(t.Context())
-	if err != nil || got.Version != 0 || got.Creators != workflows.CreatorsManagers || got.StepKinds != nil || got.Limits != workflows.DefaultLimits {
+	if err != nil || got.Version != 0 || got.Creators != workflows.CreatorsManagers || got.StepKinds != nil || got.Limits != workflows.DefaultLimits ||
+		!got.PersonWorkflows || got.WorkflowsPerPerson != workflows.DefaultWorkflowsPerPerson {
 		t.Fatalf("default %+v, %v", got, err)
 	}
 	admin := uuid.NewV7()
@@ -26,10 +27,11 @@ func policy(t *testing.T, s workflows.Store) {
 		Version: 1, Creators: workflows.CreatorsAdmins, StepKinds: []string{"post", "wait"},
 		Limits: workflows.Limits{WorkflowsPerChannel: 7, RunsPerHour: 60, RunsAtOnce: 2, FailuresBeforePause: 3, RunDepth: 0,
 			StepsPerDefinition: 40, BranchesPerParallel: 3, MinIntervalMinutes: 15, DataPerRun: 4096},
-		RetentionDays: 30, UpdatedBy: admin, UpdatedAt: at,
+		RetentionDays: 30, UpdatedBy: admin, UpdatedAt: at, PersonWorkflows: false, WorkflowsPerPerson: 7,
 	}
 	second := first
 	second.Version, second.StepKinds, second.Creators, second.UpdatedAt = 2, nil, workflows.CreatorsManagers, at.Add(time.Hour)
+	second.PersonWorkflows, second.WorkflowsPerPerson = true, 12
 	none := second
 	none.Version, none.StepKinds = 3, []string{}
 	for _, c := range []struct {
@@ -62,7 +64,7 @@ func policy(t *testing.T, s workflows.Store) {
 
 // unnamed: erasing the admin who set the policy takes their id off it.
 func unnamed(t *testing.T, s workflows.Store, admin uuid.UUID, stored workflows.Policy) {
-	_, err := s.ErasePerson(t.Context(), admin, stored.UpdatedAt.Add(time.Hour))
+	_, _, err := s.ErasePerson(t.Context(), admin, stored.UpdatedAt.Add(time.Hour), NoHolds)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,5 +78,6 @@ func unnamed(t *testing.T, s workflows.Store, admin uuid.UUID, stored workflows.
 func samePolicy(a, b workflows.Policy) bool {
 	return a.Version == b.Version && a.Creators == b.Creators && slices.Equal(a.StepKinds, b.StepKinds) &&
 		(a.StepKinds == nil) == (b.StepKinds == nil) && a.Limits == b.Limits && a.RetentionDays == b.RetentionDays &&
-		a.UpdatedBy == b.UpdatedBy && a.UpdatedAt.Equal(b.UpdatedAt)
+		a.UpdatedBy == b.UpdatedBy && a.UpdatedAt.Equal(b.UpdatedAt) && a.PersonWorkflows == b.PersonWorkflows &&
+		a.WorkflowsPerPerson == b.WorkflowsPerPerson
 }

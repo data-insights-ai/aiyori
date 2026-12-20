@@ -45,11 +45,11 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 // cancelAbandoned closes what the steps whose run ended while they
 // waited left open (formKinds): the run timed out, the workflow's new
 // owner ended it (ownerChanged), or a person's cancel (canceled) could
-// not.
-func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
+// not. Of workflowID's runs, or of every workflow's with the zero id.
+func (s *Service) cancelAbandoned(ctx context.Context, workflowID uuid.UUID, now time.Time) error {
 	var errs []error
 	for _, kind := range formKinds {
-		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, maxPerRound)
+		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, workflowID, maxPerRound)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -87,7 +87,12 @@ func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 // reuses the step and its answer, which stay.
 func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.Time) error {
 	w, err := s.p.Store.Workflow(ctx, ab.WorkflowID)
-	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+	switch {
+	case errors.Is(err, workflows.ErrNotFound):
+		// Deleted while a hold keeps the run: what it opened closes as
+		// the workflow's account or owner, as before.
+		w = ab.Workflow
+	case err != nil:
 		return err
 	}
 	end := ab.Step
@@ -106,15 +111,15 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 var formKinds = []string{"agent", "ask", "poll"}
 
 // closeForm closes what a step that nothing waits for any more left
-// open, as the workflow's account, which posted it: an agent's answer is
-// canceled, an ask's buttons and a poll close. One the account may no
+// open, as who posted it (posterID): an agent's answer is canceled, an
+// ask's buttons and a poll close. One the account may no
 // longer close is left.
 func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
 	switch st.Kind {
 	case "agent":
 		return s.cancelAsked(ctx, w, runID, st)
 	case "ask", "poll":
-		p, failed, err := s.principal(ctx, w.AccountID)
+		p, failed, err := s.principal(ctx, posterID(w))
 		if err != nil || failed != nil {
 			return err
 		}

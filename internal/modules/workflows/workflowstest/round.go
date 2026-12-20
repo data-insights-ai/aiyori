@@ -208,7 +208,7 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	defer s.mu.Unlock()
 	order := make([]int, 0, len(s.runs))
 	for i, r := range s.runs {
-		if expires(r, e, h) {
+		if expires(r, e) && !s.heldRun(r, h) {
 			order = append(order, i)
 		}
 	}
@@ -220,34 +220,26 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	return n, nil
 }
 
-// expires reports whether r's data goes by e, unless h keeps it.
-func expires(r workflows.Run, e records.Expiry, h records.HeldScope) bool {
-	switch {
-	case !r.State.Ended() || !r.EndedAt.Before(e.Before) || len(r.Data) == 0:
-		return false
-	case e.Channel != (uuid.UUID{}) && r.ChannelID != e.Channel, slices.Contains(h.Channels, r.ChannelID), slices.Contains(h.Custodians, r.StartedBy):
-		return false
-	}
-	for _, v := range r.Data {
-		if slices.ContainsFunc(h.Custodians, func(c uuid.UUID) bool { return c.String() == v }) {
-			return false
-		}
-	}
-	return true
+// expires reports whether r's data goes by e, unless a hold keeps it.
+func expires(r workflows.Run, e records.Expiry) bool {
+	return r.State.Ended() && r.EndedAt.Before(e.Before) && len(r.Data) > 0 &&
+		(e.Channel == (uuid.UUID{}) || r.ChannelID == e.Channel)
 }
 
 // AbandonedSteps implements workflows.RunStore.
-func (s *Store) AbandonedSteps(_ context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
+func (s *Store) AbandonedSteps(_ context.Context, kind string, workflowID uuid.UUID, limit int) ([]workflows.Abandoned, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []workflows.Abandoned
 	for _, r := range s.runs {
-		if !r.State.Ended() {
+		if !r.State.Ended() || workflowID != (uuid.UUID{}) && r.WorkflowID != workflowID {
 			continue
 		}
 		for _, st := range s.steps[r.ID] {
 			if st.State == workflows.StepRunning && st.Kind == kind && len(out) < limit {
-				out = append(out, workflows.Abandoned{RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st})
+				out = append(out, workflows.Abandoned{
+					RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st, Workflow: s.anyWorkflow(r.WorkflowID),
+				})
 			}
 		}
 	}
@@ -285,7 +277,7 @@ func (s *Store) BusiestWorkflows(_ context.Context, since time.Time, n int) ([]w
 	for _, r := range s.runs {
 		recent := r.CreatedAt.After(since) && r.State != workflows.RunSkipped
 		open := r.State == workflows.RunRunning || r.State == workflows.RunWaiting
-		if !recent && !open {
+		if !recent && !open || r.PersonID != (uuid.UUID{}) {
 			continue
 		}
 		k := key{r.WorkflowID, r.ChannelID}

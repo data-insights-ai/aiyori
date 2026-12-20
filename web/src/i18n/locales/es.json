@@ -723,6 +723,8 @@
       "sealed": "Mensaje cifrado. Este navegador no puede abrirlo.",
       "sealedElsewhere": "Cifrado de extremo a extremo: el mensaje se abre en la conversación.",
       "agentLogged": "Cada llamada a un agente queda registrada.",
+      "byWorkflow": "por el flujo de trabajo {{name}}",
+      "automationLabel": "{{name}}, por el flujo de trabajo {{workflow}}, a las {{time}}",
       "agent": "Agente",
       "agentOf": "Agente de {{name}}",
       "outside": "externo",
@@ -4973,7 +4975,8 @@
       "channelFull": "Este canal tiene tantos flujos de trabajo como se permiten.",
       "takesOver": "Al guardar los pasos cambiados, usted pasa a ser el propietario de este flujo de trabajo: se ejecuta entonces con sus permisos.",
       "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo.",
-      "unknownAgent": "Un agente que usted no ve"
+      "unknownAgent": "Un agente que usted no ve",
+      "newOwnTitle": "Nuevo flujo de trabajo propio"
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5046,7 +5049,9 @@
       "overdueMinutes": "Solo cuando el disparador reacciona a entradas vencidas.",
       "branch": "Una rama contiene una lista de pasos.",
       "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
-      "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal."
+      "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal.",
+      "personPlace": "Elija un canal o una {{open}}referencia{{close}}: un flujo de trabajo propio no tiene canal propio.",
+      "personCommand": "Déjelo vacío: un flujo de trabajo propio se inicia con su botón; un comando de barra pertenece a un canal."
     },
     "field": {
       "id": "Id del paso",
@@ -5227,7 +5232,12 @@
       "between": "De {{lo}} a {{hi}}.",
       "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
       "invalid": "Un valor está fuera de los límites del operador.",
-      "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
+      "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo.",
+      "personWorkflows": "Flujos de trabajo propios de las personas",
+      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Ajustes → Flujos de trabajo, que actúan como ella. Desactivado, no se crea ninguno, no recibe pasos nuevos, no se activa ni se ejecuta; las personas siguen leyendo, renombrando, desactivando y eliminando los suyos.",
+      "personOn": "Activado",
+      "personOff": "Desactivado",
+      "workflowsPerPerson": "Flujos de trabajo por persona"
     },
     "asks": {
       "title": "{{name}} le pregunta en {{place}}",
@@ -5258,6 +5268,15 @@
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
       "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
     },
+    "own": {
+      "title": "Flujos de trabajo",
+      "intro": "Sus propios flujos de trabajo. Solo usted los ve, tampoco los administradores. Actúan como usted dondequiera que pueda publicar, y cada mensaje que publican muestra «por flujo de trabajo» junto a su nombre. Su presupuesto personal de IA paga sus pasos de agente.",
+      "none": "Aún no tiene flujos de trabajo propios",
+      "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia.",
+      "off": "Sus administradores desactivaron los flujos de trabajo propios. Puede leer, renombrar, desactivar y eliminar los suyos, pero no crear uno, cambiar sus pasos, activarlo ni iniciarlo.",
+      "full": "Ya tiene tantos flujos de trabajo propios como se permiten."
+    },
+    "ownWorkflow": "usted (su propio flujo de trabajo)",
     "builder": {
       "title": "Flujo de trabajo",
       "saveVersion": "Guardar versión",

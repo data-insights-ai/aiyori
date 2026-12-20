@@ -4,7 +4,6 @@ package runs
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"uuid"
@@ -12,15 +11,12 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
 // expireBatch is how many runs one transaction empties, so the sweep
 // holds no lock long.
 const expireBatch = 500
-
-// errNoHolds refuses an expiry when the holds cannot be read: what a
-// hold keeps must never go.
-var errNoHolds = errors.New("workflows: the legal holds are not wired; run data stays")
 
 // Retain empties the data of runs that ended before their channel's
 // retention, for the compliance sweep (ADR 0037, "Retention"): a run's
@@ -47,11 +43,21 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 	for _, channelID := range slices.SortedFunc(maps.Keys(own), func(a, b uuid.UUID) int { return a.Compare(b) }) {
 		expiries = append(expiries, records.Expiry{Channel: channelID, Before: r.Now.AddDate(0, 0, -own[channelID])})
 	}
-	if len(expiries) == 0 {
-		return out, nil
-	}
 	if s.p.Held == nil {
-		return out, errNoHolds
+		return out, workflows.ErrNoHolds
+	}
+	// The workflows deleted while a hold kept some of their runs go once
+	// no hold keeps any (ADR 0023).
+	for after := (uuid.UUID{}); ; {
+		n, next, err := s.p.Store.PurgeDeleted(ctx, s.p.Held, after, expireBatch)
+		out["deletedWorkflows"] += n
+		if err != nil {
+			return out, err
+		}
+		if next == (uuid.UUID{}) {
+			break
+		}
+		after = next
 	}
 	for _, e := range expiries {
 		for {

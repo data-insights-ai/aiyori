@@ -119,13 +119,16 @@ func (r Request) check() error {
 }
 
 // checkWorkflow refuses a workflow's request that is not asked as one
-// for its owner and billed to a channel, or names a message.
+// for its owner and billed to a channel or, a person's own, to their
+// personal side, or names a message.
 func (r Request) checkWorkflow() error {
 	switch {
 	case r.Wake.Kind != wakes.WakeWorkflow || r.Asked != chat.AskedByWorkflow:
 		return fmt.Errorf("%w: a workflow's wake is asked as one, and only it", chat.ErrInvalidInput)
-	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}) || r.Wake.BilledChannelID == (uuid.UUID{}):
-		return fmt.Errorf("%w: a workflow's wake is for its owner, names the channel that pays and no message", chat.ErrInvalidInput)
+	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}) || (r.Wake.BilledChannelID == (uuid.UUID{})) != r.Wake.Personal:
+		return fmt.Errorf("%w: a workflow's wake is for its owner, names the channel that pays (none for a person's own) and no message", chat.ErrInvalidInput)
+	case r.Wake.Personal && r.Wake.Unowned:
+		return fmt.Errorf("%w: a person's own workflow's wake is that person's", chat.ErrInvalidInput)
 	}
 	return nil
 }

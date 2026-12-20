@@ -9,12 +9,12 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"sync"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -52,6 +52,9 @@ type Store struct {
 	// resumedAt is when a workspace workflow was last resumed in one
 	// channel, by workflow and channel.
 	resumedAt map[[2]uuid.UUID]time.Time
+	// deleted are the workflows deleted while a legal hold kept some of
+	// their runs, which no reader sees, until PurgeDeleted.
+	deleted map[uuid.UUID]workflows.Workflow
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -79,7 +82,7 @@ func (s *Store) All(_ context.Context, after uuid.UUID, limit int) ([]workflows.
 	sorted := slices.SortedFunc(slices.Values(s.workflows), func(a, b workflows.Workflow) int { return a.ID.Compare(b.ID) })
 	var out []workflows.Workflow
 	for _, w := range sorted {
-		if w.ID.Compare(after) > 0 && len(out) < limit {
+		if w.ID.Compare(after) > 0 && len(out) < limit && !w.Personal() {
 			out = append(out, clone(w))
 		}
 	}
@@ -103,7 +106,7 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	defer s.mu.Unlock()
 	count := 0
 	for _, o := range s.workflows {
-		if o.ChannelID == w.ChannelID {
+		if holder(o) == holder(w) {
 			count++
 			if o.Name == w.Name {
 				return workflows.ErrNameTaken
@@ -123,6 +126,15 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	}}
 	s.events = append(s.events, ev)
 	return nil
+}
+
+// holder is whose workflows w counts among, as postgres' channel_id
+// holds it: its channel, or a person's own workflow's person.
+func holder(w workflows.Workflow) uuid.UUID {
+	if w.Personal() {
+		return w.OwnerID
+	}
+	return w.ChannelID
 }
 
 // changedSince reports whether at differs from read in a field a change
@@ -193,7 +205,11 @@ func (s *Store) endOtherVersions(w workflows.Workflow) {
 }
 
 // Delete implements workflows.Store.
-func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, held workflows.Holds, ev workflows.Event) error {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
@@ -203,9 +219,7 @@ func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) erro
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
 		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
 	}
-	s.workflows = slices.Delete(s.workflows, i, i+1)
-	delete(s.versions, id)
-	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id })
+	s.remove(i, h)
 	s.events = append(s.events, ev)
 	return nil
 }
@@ -247,6 +261,19 @@ func (s *Store) OwnedBy(_ context.Context, userID uuid.UUID) ([]workflows.Workfl
 	return out, nil
 }
 
+// PersonWorkflows implements workflows.Store.
+func (s *Store) PersonWorkflows(_ context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if w.Personal() && w.OwnerID == userID {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
 // VersionsBy implements workflows.Store.
 func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.WrittenVersion, error) {
 	s.mu.Lock()
@@ -264,26 +291,17 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 }
 
 // ErasePerson implements workflows.Store.
-func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds) (paused, deleted []workflows.Workflow, err error) {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return nil, nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	deleted = s.deleteOwn(userID, h)
 	s.asks = slices.DeleteFunc(s.asks, func(row askRow) bool { return row.person == userID })
 	s.unnameLimits(userID)
-	for i, r := range s.runs {
-		if !names(r, userID) {
-			continue
-		}
-		if r.StartedBy == userID {
-			r.StartedBy = uuid.UUID{}
-		}
-		r.Data = maps.Clone(r.Data)
-		for _, k := range workflows.PersonKeys {
-			delete(r.Data, k)
-		}
-		r.UpdatedAt = at
-		s.runs[i] = r
-	}
-	var paused []workflows.Workflow
+	s.unnameRuns(userID, at, h)
 	for i, w := range s.workflows {
 		if w.OwnerID != userID {
 			continue
@@ -306,7 +324,7 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) (
 			}
 		}
 	}
-	return paused, nil
+	return paused, deleted, nil
 }
 
 // Events are the events the store would have written, in order.
@@ -343,5 +361,18 @@ func (s *Store) Notices() []notify.Request {
 			out = append(out, n)
 		}
 	}
+	return out
+}
+
+// deleteOwn deletes a person's own workflows with their versions and
+// the runs no hold in h keeps, under s.mu, and returns them.
+func (s *Store) deleteOwn(userID uuid.UUID, h records.HeldScope) []workflows.Workflow {
+	var out []workflows.Workflow
+	for i, w := range slices.Backward(s.workflows) {
+		if w.Personal() && w.OwnerID == userID {
+			out = append(out, clone(s.remove(i, h)))
+		}
+	}
+	slices.Reverse(out)
 	return out
 }

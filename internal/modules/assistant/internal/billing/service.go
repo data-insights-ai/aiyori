@@ -172,6 +172,7 @@ func (s *Service) check(ctx context.Context, b runs.Bill) (Key, runs.Charge, cha
 	}
 	call := Call{
 		Policy: policy, Trigger: b.Trigger, Direct: b.Direct, ChannelID: b.ChannelID, PersonID: b.PersonID, Provider: b.Provider, Organization: b.Organization,
+		Personal: b.Personal,
 	}
 	keys, err := s.candidates(ctx, call)
 	if err != nil {

@@ -723,6 +723,8 @@
       "sealed": "Encrypted message. This browser can’t open it.",
       "sealedElsewhere": "End-to-end encrypted: it opens in the conversation.",
       "agentLogged": "Every call of an agent is logged.",
+      "byWorkflow": "by workflow {{name}}",
+      "automationLabel": "{{name}}, by workflow {{workflow}}, at {{time}}",
       "agent": "Agent",
       "agentOf": "Agent of {{name}}",
       "outside": "outside",
@@ -4973,7 +4975,8 @@
       "channelFull": "This channel holds as many workflows as allowed.",
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
       "forbidden": "Only the workspace's admins create and change workflows.",
-      "unknownAgent": "An agent you cannot see"
+      "unknownAgent": "An agent you cannot see",
+      "newOwnTitle": "New workflow of your own"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5046,7 +5049,9 @@
       "overdueMinutes": "Only when the trigger fires on overdue entries.",
       "branch": "A branch holds a list of steps.",
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
-      "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow."
+      "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
+      "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
+      "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel."
     },
     "field": {
       "id": "Step id",
@@ -5227,7 +5232,12 @@
       "between": "From {{lo}} to {{hi}}.",
       "retentionHint": "0 keeps run data as long as each channel's retention.",
       "invalid": "A value lies outside the operator's limits.",
-      "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
+      "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again.",
+      "personWorkflows": "People's own workflows",
+      "personWorkflowsHint": "Every person keeps workflows of their own under Settings → Workflows, which act as them. Off, none is created, gets new steps, is turned on or runs; people still read, rename, turn off and delete theirs.",
+      "personOn": "On",
+      "personOff": "Off",
+      "workflowsPerPerson": "Workflows per person"
     },
     "asks": {
       "title": "{{name}} asks you in {{place}}",
@@ -5258,6 +5268,15 @@
       "command": "A slash command, the Start button or the API, in this channel.",
       "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
     },
+    "own": {
+      "title": "Workflows",
+      "intro": "Your own workflows. Only you see them, admins neither. They act as you wherever you may post, and every message they post shows \"by workflow\" next to your name. Your personal AI budget pays for their agent steps.",
+      "none": "No workflows of your own yet",
+      "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it.",
+      "off": "Your admins turned people's own workflows off. You can read, rename, turn off and delete yours, but not create one, change its steps, turn one on or start one.",
+      "full": "You keep as many workflows of your own as allowed."
+    },
+    "ownWorkflow": "you (your own workflow)",
     "builder": {
       "title": "Workflow",
       "saveVersion": "Save version",

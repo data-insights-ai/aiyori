@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import type { Ids, Screen } from './screen';
 import { german as de, germanPattern } from './texts';
+import { agentScreens } from './agentScreens';
 import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
@@ -32,6 +33,7 @@ const settings = [
   'ai/providers',
   'ai/templates',
   'connectors',
+  'workflows',
   'groups',
   'privacy',
   'encryption',
@@ -128,43 +130,6 @@ export const screens: Screen[] = [
     },
   },
   {
-    // An assistant's record, with what only hosted agents have.
-    name: 'dialog-assistant',
-    path: () => '/settings/agents',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Research Aid' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-    },
-  },
-  {
-    name: 'dialog-new-agent',
-    path: () => '/settings/agents',
-    open: async (page) => {
-      await page.getByRole('button', { name: de('New agent') }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-    },
-  },
-  {
-    // An agent's rules for agents, opened in its record.
-    name: 'dialog-assistant-rules',
-    path: () => '/settings/agents',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Research Aid' }).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: 'Regeln für Research Aid' }).click();
-      await expect(dialog.getByRole('note').first()).toBeVisible();
-    },
-    // A phone's layout mounts the page again, which closes the record.
-    shown: async (page) => {
-      if (await page.getByRole('dialog').isVisible()) return;
-      await page.getByRole('button', { name: 'Research Aid' }).click();
-      await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Regeln für Research Aid' })
-        .click();
-    },
-  },
-  {
     name: 'dialog-skill-proposal',
     path: () => '/activity',
     open: async (page) => {
@@ -189,6 +154,7 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
+  ...agentScreens,
   ...workflowScreens,
   ...templateScreens,
   { name: 'details-integrations', path: detailsTab('integrations') },
