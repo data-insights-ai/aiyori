@@ -51,6 +51,9 @@ type Store interface {
 	ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, at time.Time, ev Event) (bool, error)
 	// PausedIn reports whether a workspace workflow is paused in a channel.
 	PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error)
+	// ResumedIn is when a workspace workflow was last resumed in a channel,
+	// zero when never.
+	ResumedIn(ctx context.Context, workflowID, channelID uuid.UUID) (time.Time, error)
 	// Pauses are the pauses of each workspace workflow given, by channel,
 	// the oldest first; one paused in none is left out.
 	Pauses(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID][]ChannelPause, error)
@@ -124,6 +127,11 @@ type RunStore interface {
 	// version's trigger is of kind and listens in channelID: the place
 	// it names, or the workflow's own channel when it names none.
 	Triggered(ctx context.Context, kind string, channelID uuid.UUID) ([]Workflow, error)
+	// TriggeredEverywhere returns up to limit enabled workflows that act
+	// (Workflow.Acts) whose current version's trigger is of kind, by id
+	// after the cursor, in every channel and label, each with when it was
+	// last enabled.
+	TriggeredEverywhere(ctx context.Context, kind string, after uuid.UUID, limit int) ([]Armed, error)
 	// InsertRun stores r under the workflow's lock: skipped when the
 	// workflow started l.PerHour runs in r's channel in the hour before
 	// r.CreatedAt, queued when l.AtOnce of its runs there are open,
