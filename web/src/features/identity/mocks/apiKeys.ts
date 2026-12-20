@@ -226,7 +226,7 @@ export function connectTool(
       id: uuid(),
       kind: 'agent',
       runtime: 'external',
-      displayName: approval.newServiceAccount ?? client.name,
+      displayName: approval.newAgent ?? client.name,
       role: 'member',
       createdAt: '2026-11-27T09:00:00Z',
       disabled: false,

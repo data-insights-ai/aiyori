@@ -2817,7 +2817,7 @@ export interface paths {
         put?: never;
         /**
          * Let the client act as one of the caller's own service accounts.
-         * @description Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). serviceAccountId names an enabled service account of the caller's own, or newServiceAccount creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
+         * @description Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again). serviceAccountId names an enabled external agent of the caller's own, or newAgent creates one (5 enabled at most). The grant carries the scopes ticked that the client asked for (all of the preset when it asked for none), never an admin scope or assistant-confirmation:write (422). Consenting again for the same client and account adds the scopes to that grant. The caller gets a mail of the new grant or of the scopes added, as of a new API key. Answers where the browser goes: back to the client with the code.
          */
         post: operations["approveOAuthRequest"];
         delete?: never;
@@ -10317,14 +10317,14 @@ export interface components {
         OAuthApproval: {
             /**
              * Format: uuid
-             * @description One of the caller's own enabled service accounts; or give newServiceAccount.
+             * @description One of the caller's own enabled external agents; or give newAgent.
              */
             serviceAccountId?: string;
-            /** @description The display name of a service account of the caller's own to create for the client. */
-            newServiceAccount?: string;
+            /** @description The display name of an external agent of the caller's own to create for the client. */
+            newAgent?: string;
             /** @description The scopes the person ticked, each one the client asked for (or of the preset when it asked for none). */
             scopes: string[];
-            /** @description Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newServiceAccount, which reads no channel yet, and when the account has a grant for the client, which keeps its own. */
+            /** @description Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newAgent, which reads no channel yet, and when the account has a grant for the client, which keeps its own. */
             channels?: string[];
             /**
              * Format: date-time

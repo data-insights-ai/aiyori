@@ -149,9 +149,7 @@ function approvalOf(
   widening: boolean,
 ): OAuthApproval {
   const account =
-    d.account === newAccount
-      ? { newServiceAccount: d.name.trim() }
-      : { serviceAccountId: d.account };
+    d.account === newAccount ? { newAgent: d.name.trim() } : { serviceAccountId: d.account };
   if (widening) return { scopes, ...account, messageIsYes: d.messageIsYes };
   return {
     scopes,

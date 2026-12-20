@@ -33,6 +33,7 @@ first release they are the whole section.
   | `listEvaluationSets`, `createEvaluationSet`, `updateEvaluationSet`, `deleteEvaluationSet`, `listEvaluations`, `startEvaluation`, `getEvaluation`, `deleteEvaluation` | the same paths as `listAgentEvaluationSets`, `createAgentEvaluationSet`, `updateAgentEvaluationSet`, `deleteAgentEvaluationSet`, `listAgentEvaluations`, `startAgentEvaluation`, `getAgentEvaluation`, `deleteAgentEvaluation` (and their MCP tools) |
   | A2A `/a2a/assistants/{assistantId}` and its `agent-card.json`, AG-UI `/ag-ui/assistants/{assistantId}` | `/a2a/agents/{agentId}`, `/a2a/agents/{agentId}/agent-card.json`, `/ag-ui/agents/{agentId}`; the card's `url` follows |
   | the export's `serviceAccounts` | `agents` |
+  | `approveOAuthRequest`'s `newServiceAccount` | `newAgent` |
   | the A2A card's name and texts "An assistant" | "An agent" |
   | a channel entry's `by.kind` `assistant` | `agent` |
 

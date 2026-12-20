@@ -11908,7 +11908,7 @@ type NotificationsReadRequest struct {
 
 // OAuthApproval defines model for OAuthApproval.
 type OAuthApproval struct {
-	// Channels Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newServiceAccount, which reads no channel yet, and when the account has a grant for the client, which keeps its own.
+	// Channels Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newAgent, which reads no channel yet, and when the account has a grant for the client, which keeps its own.
 	Channels *[]openapi_types.UUID `json:"channels,omitempty"`
 
 	// ExpiresAt At most one year ahead; 90 days when left out. Only for a new grant; refused when the account has a grant for the client, which keeps its own.
@@ -11917,13 +11917,13 @@ type OAuthApproval struct {
 	// MessageIsYes The caller's own message to the tool is their yes: a request the tool makes with that message's handle is granted at once, until the tool answers or 15 minutes passed. Left out, a new grant asks each time and a grant there is keeps its choice; turning it on mails the person.
 	MessageIsYes *bool `json:"messageIsYes,omitempty"`
 
-	// NewServiceAccount The display name of a service account of the caller's own to create for the client.
-	NewServiceAccount *string `json:"newServiceAccount,omitempty"`
+	// NewAgent The display name of an external agent of the caller's own to create for the client.
+	NewAgent *string `json:"newAgent,omitempty"`
 
 	// Scopes The scopes the person ticked, each one the client asked for (or of the preset when it asked for none).
 	Scopes []string `json:"scopes"`
 
-	// ServiceAccountId One of the caller's own enabled service accounts; or give newServiceAccount.
+	// ServiceAccountId One of the caller's own enabled external agents; or give newAgent.
 	ServiceAccountId *openapi_types.UUID `json:"serviceAccountId,omitempty"`
 }
 

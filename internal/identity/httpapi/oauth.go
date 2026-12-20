@@ -68,7 +68,7 @@ func toConsent(c oauth.Consent) api.OAuthRequest {
 func (h *Handlers) ApproveOAuthRequest(ctx context.Context, r api.ApproveOAuthRequestRequestObject) (api.ApproveOAuthRequestResponseObject, error) {
 	b := r.Body
 	a := oauth.Approval{
-		NewServiceAccount: maybe.Value(b.NewServiceAccount), Scopes: b.Scopes, Channels: optionalUUIDs(b.Channels), ExpiresAt: b.ExpiresAt,
+		NewServiceAccount: maybe.Value(b.NewAgent), Scopes: b.Scopes, Channels: optionalUUIDs(b.Channels), ExpiresAt: b.ExpiresAt,
 		MessageIsYes: b.MessageIsYes,
 	}
 	if b.ServiceAccountId != nil {

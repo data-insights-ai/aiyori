@@ -84,7 +84,7 @@ async function openRequest() {
 test('asking for more widens the grant there is, which keeps its limits and the message as the yes', async () => {
   await api.POST('/oauth-requests/{requestId}/approval', {
     params: { path: { requestId: mockOAuthRequestId } },
-    body: { scopes: ['chat:read'], newServiceAccount: 'Desk', messageIsYes: true },
+    body: { scopes: ['chat:read'], newAgent: 'Desk', messageIsYes: true },
   });
   renderConnect(`/connect/${(await openRequest()).id}`);
   expect(await screen.findByText('Already granted: Read.')).toBeInTheDocument();
@@ -105,7 +105,7 @@ test('asking for more widens the grant there is, which keeps its limits and the 
 test('what is granted already is marked only for the account the tool would act as', async () => {
   await api.POST('/oauth-requests/{requestId}/approval', {
     params: { path: { requestId: mockOAuthRequestId } },
-    body: { scopes: ['chat:read'], newServiceAccount: 'Desk' },
+    body: { scopes: ['chat:read'], newAgent: 'Desk' },
   });
   await api.POST('/agents', { body: { runtime: 'external', displayName: 'Notes', owner: 'me' } });
   renderConnect(`/connect/${(await openRequest()).id}`);
