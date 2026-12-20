@@ -366,8 +366,11 @@ Annex A 8.9, 8.20, 8.21, 8.22, 8.24, 8.26. Held by
   signature names the release workflow and tag ([ADR 0028](../adr/0028-release-trust.md)).
 - **Browser requests**: the session cookie is `__Host-`, Secure,
   HttpOnly, SameSite=Strict, and every change must carry Aiyori's own
-  Origin. Routes without a session (incoming webhooks, provider logout,
-  Zoom events, shared channels) each need their own signed credential.
+  Origin. Routes without a session (incoming webhooks, a workflow's webhook,
+  provider logout, Zoom events, shared channels) each need their own
+  signed credential; a workflow's webhook token is kept as SHA-256, its
+  posts are rate limited per workflow and their body (at most 256 KiB, a
+  JSON object) is sealed at rest until the runs started.
 - **Response headers** (`deploy/web/Caddyfile`): HSTS, `nosniff`, a
   strict Content-Security-Policy, `Cross-Origin-Opener-Policy`,
   `Cross-Origin-Resource-Policy: same-origin`, and `Cache-Control:
@@ -412,6 +415,7 @@ redirect; private, link-local and cloud metadata addresses are refused.
 |---|---|
 | AI provider | its fixed `https` host |
 | Webhooks, slash commands | public https; an admin may allow named internal hosts for admins' integrations. An optional bearer token goes with each request as for a service account's webhook (below), set by who may set the URL (of a webhook an admin set up only by an admin). Outgoing webhooks send each message's text, author and channel. |
+| A workflow's call and action URL | the URL written in the step (never one a run's data names): public https; a named internal host only for a workspace workflow or a channel's one an admin owns, never a person's own workflow, checked at save, when the call is queued and again on each attempt. Signed with the workflow's secret, derived from `INTEGRATION_KEY`, its id and a generation that rotating counts up; an optional bearer token per URL, sealed under `SECRETS_KEK` bound to the endpoint and its URL. The body (fields filled with the run's values, or the trigger's event as outgoing webhooks send it) and the answer are sealed at rest under `SECRETS_KEK`. A version written with an API key sends nothing until its owner (a person's own workflow its person alone; for a workspace workflow the admin who last wrote or enabled it, while still an admin) confirms it in a browser session; they are notified once per version. Token, secret and bearer token are never answered, logged or audited. |
 | A service account's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `serviceAccountCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
 | Link previews | one cookieless GET to public https, bounded in redirects, time and size; keeps title, description, site name. Links that look like tokens and links in assistants' answers are not fetched. Admins, channel owners and each person can turn previews off ([ADR 0017](../adr/0017-shared-channels-and-link-previews.md)). |
 | Another Aiyori (shared channel) | one-time code, then signed events; only that channel's messages leave |

@@ -17,6 +17,17 @@ interface Schema {
   properties?: Record<string, { 'x-field-type'?: string }>;
 }
 
+/** A post needs its text unless it posts the webhook's message. */
+const postWithoutText = (n: WorkflowNode) =>
+  n.kind === 'post' && n.message !== 'webhook' && (n.text === undefined || n.text === '');
+
+/** The fields a node needs and lacks. */
+function needed(n: WorkflowNode, schema: Schema, role: WorkflowKind['role']): string[] {
+  const out = (schema.required ?? []).filter((name) => n[name] === undefined || n[name] === '');
+  if (role === 'step' && postWithoutText(n)) out.push('text');
+  return out;
+}
+
 const schemaOf = (kind: string, role: WorkflowKind['role']) =>
   mockKinds.find((k) => k.kind === kind && k.role === role)?.fields as Schema | undefined;
 
@@ -47,10 +58,8 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
         code: 'stepNotAllowed',
         message: "a step kind the workspace's policy allows",
       });
-    for (const name of schema.required ?? []) {
-      if (n[name] === undefined || n[name] === '')
-        problems.push({ path: `${path}/${name}`, code: 'needed', message: 'is needed' });
-    }
+    for (const name of needed(n, schema, role))
+      problems.push({ path: `${path}/${name}`, code: 'needed', message: 'is needed' });
     for (const [name, field] of Object.entries(schema.properties ?? {})) {
       const value = n[name];
       if (field['x-field-type'] === 'steps' && Array.isArray(value))

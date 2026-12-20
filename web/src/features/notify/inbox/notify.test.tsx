@@ -497,6 +497,7 @@ test('a linked group that took the person out names the group, under Channels', 
 test.each([
   ['workflowPaused', /A workflow you own paused/],
   ['workflowRunFailed', /A run of a workflow you own failed/],
+  ['workflowConfirm', /A workflow waits for you to confirm its calls/],
 ] as const)(
   'a %s notice without a channel names Workflows and leads to the activity',
   async (source, title) => {
@@ -514,6 +515,7 @@ test.each([
 test.each([
   ['workflowPaused', /A workflow you own paused/],
   ['workflowRunFailed', /A run of a workflow you own failed/],
+  ['workflowConfirm', /A workflow waits for you to confirm its calls/],
 ] as const)(
   'a %s notice of a channel leads to the workflow on its Workflows tab',
   async (source, title) => {

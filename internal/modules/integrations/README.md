@@ -6,15 +6,16 @@ like, and hear the answers at their action URL; outgoing webhooks send a
 channel's messages to a URL and may answer; a service account's webhook
 sends what reaches the account (a direct message, a mention, a reply in
 a thread it follows) to its tool; slash commands call a URL from the
-composer (`docs/adr/0013-egress.md` for the way out).
+composer; a workflow hears its own webhook and calls URLs through it
+(`docs/adr/0013-egress.md` for the way out).
 
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`), an account's webhook as invocations derives its runtime from it (`invocations.go`, `WebhooksOf`, handed to invocations by `wire`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
-| `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`) and the core events it hears (`hears.go`) |
+| `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`), a workflow's calls (`calls.go`, guarded by `callguard.go` in the root: sealing and the internal hosts checked on each attempt) and the core events it hears (`hears.go`) |
 | `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`; the registered ones are the module's `Provides.SlashCommands` too, for the other modules' names), and the registered commands (`slashcommands.go`), whose name no other source may have (`module.SlashCommands.Names`) |
 | `internal/postgres/` | `Store` on the schema `integrations`; migrations, sqlc queries, generated `gen/`, `rights.txt` |
-| `internal/httpapi/` | the operations of `api/modules/integrations.yaml`, the incoming webhook's endpoint (`Endpoint`: `VerifyToken` in its `Verify`) and the part of a person's data |
+| `internal/httpapi/` | the operations of `api/modules/integrations.yaml`, the endpoint of incoming webhooks and workflows' webhooks (`Endpoint`: `VerifyToken` or `VerifyWorkflowToken` in its `Verify`) and the part of a person's data |
 | `wire/` | the module's composition root; `wiretest/` builds it on `integrationstest` |
 | `integrationstest/` | in-memory fakes of `Store` and `Fetcher`, `Harness`, the module with both parts on the fakes for its tests, and `RoundTrip`, which checks a payload against the contract (`egresstest.Sender` sends, `identitytest.IntegrationAccounts` creates the accounts); tests take a real `chat.Service` on `chattest` |
 
@@ -75,6 +76,24 @@ composer (`docs/adr/0013-egress.md` for the way out).
   message still there (`stillAsked`). Removing the webhook closes the
   agent's open calls as agentUnreachable (`Invocations.Unreachable`). A delivery that ends for good closes its
   invocation; an envelope that never arrives as agentUnreachable.
+- A workflow (ADR 0037) keeps two kinds of rows here, made when first
+  needed (`workflows.go`): `workflow`, one per workflow with its webhook
+  token's hash and its signing generation, and `endpoint`, one per URL it
+  calls with that URL's bearer token. Both name the workflow
+  (`workflow_id`), no channel or account; their `created_by` is the
+  workflow's id, so no person's list or erasure shows them. The signing
+  secret is derived from `INTEGRATION_KEY` with `WorkflowSalt(id,
+  generation)`, stored nowhere. A post to `/hooks/workflows/{id}` keeps
+  its body, sealed under `SECRETS_KEK` and bound to its row as a call's
+  body and answer are, in `integrations.received` and emits `webhook.received`; the
+  workflows module reads it and forgets it once its runs started
+  (`ReceivedBody`, `ForgetReceived`; the worker drops what is older than
+  the deliveries' log). A call (`Call`) is a delivery of its endpoint
+  with the body built for it, checked against the internal hosts at
+  sending as at save, signed and retried as every delivery; its answer
+  (at most 64 KiB) is kept on the delivery, and `call.settled` tells the
+  workflows module when it ended. Deleting the workflow takes its rows
+  (`RemoveWorkflow`).
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without

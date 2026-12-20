@@ -44,6 +44,11 @@ func holdsIn(ctx context.Context, q *gen.Queries, held workflows.Holds) (records
 // for ever, and the round closes what their steps left open. It returns
 // the accounts of the workflows that had one.
 func removeWorkflows(ctx context.Context, q *gen.Queries, ids []uuid.UUID, h records.HeldScope) ([]uuid.UUID, error) {
+	for _, id := range ids {
+		if err := dropConfirmations(ctx, q, id); err != nil {
+			return nil, err
+		}
+	}
 	unheld := gen.DeleteUnheldRunsParams{WorkflowIds: ids, HeldChannels: h.Channels, Custodians: h.Custodians}
 	if _, err := q.DeleteUnheldRuns(ctx, unheld); err != nil {
 		return nil, err

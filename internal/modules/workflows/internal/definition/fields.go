@@ -36,6 +36,8 @@ const (
 	FieldAgent       FieldType = "agent"
 	FieldComparisons FieldType = "comparisons"
 	FieldSteps       FieldType = "steps"
+	FieldURL         FieldType = "url"
+	FieldFields      FieldType = "fields"
 	FieldBranches    FieldType = "branches"
 )
 
@@ -88,6 +90,10 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)
+	case FieldURL:
+		c.url(path, v)
+	case FieldFields:
+		c.pairs(path, v, f.Max, scope)
 	case FieldBranches:
 		c.branches(path, f, v, scope)
 	default:

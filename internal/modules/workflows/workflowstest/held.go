@@ -91,6 +91,7 @@ func holdsOf(ctx context.Context, held workflows.Holds) (records.HeldScope, erro
 func (s *Store) remove(i int, h records.HeldScope) workflows.Workflow {
 	w := s.workflows[i]
 	s.workflows = slices.Delete(s.workflows, i, i+1)
+	s.unconfirm(func(c confirmation) bool { return c.workflowID == w.ID })
 	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == w.ID && !s.heldRun(r, h) })
 	if slices.ContainsFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == w.ID }) {
 		if s.deleted == nil {

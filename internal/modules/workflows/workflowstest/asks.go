@@ -84,3 +84,69 @@ func (s *Store) waits(a workflows.Asked) bool {
 	}
 	return false
 }
+
+// keepUnconfirmed keeps the versions whose calls now wait, telling each
+// person the first time; the caller holds the lock.
+func (s *Store) keepUnconfirmed(list []workflows.Unconfirmed) {
+	for _, u := range list {
+		if !slices.ContainsFunc(s.unconfirmed, func(o workflows.Unconfirmed) bool {
+			return o.WorkflowID == u.WorkflowID && o.Version == u.Version && o.PersonID == u.PersonID
+		}) {
+			s.unconfirmed = append(s.unconfirmed, u)
+			s.Told = append(s.Told, u.PersonID)
+		}
+	}
+}
+
+// dropUnconfirmed takes the waits drop names, telling each person when
+// tell; the caller holds the lock.
+func (s *Store) dropUnconfirmed(drop func(confirmation) bool, tell bool) {
+	s.unconfirmed = slices.DeleteFunc(s.unconfirmed, func(u workflows.Unconfirmed) bool {
+		gone := drop(confirmation{workflowID: u.WorkflowID, version: u.Version, by: u.PersonID})
+		if gone && tell {
+			s.Told = append(s.Told, u.PersonID)
+		}
+		return gone
+	})
+}
+
+// UnconfirmedOf implements workflows.AskStore.
+func (s *Store) UnconfirmedOf(
+	_ context.Context, person, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int,
+) ([]workflows.Unconfirmed, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Unconfirmed
+	for _, u := range s.unconfirmed {
+		behind := u.CreatedAt.After(afterAt) || u.CreatedAt.Equal(afterAt) && u.ID.Compare(afterID) > 0
+		if u.PersonID == person && behind && (channelID == (uuid.UUID{}) || u.ChannelID == channelID) && s.openOf(u) {
+			out = append(out, u)
+		}
+	}
+	slices.SortFunc(out, func(a, b workflows.Unconfirmed) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return a.ID.Compare(b.ID)
+	})
+	return out[:min(limit, len(out))], nil
+}
+
+// UnconfirmedOne implements workflows.AskStore.
+func (s *Store) UnconfirmedOne(_ context.Context, person, id uuid.UUID) (workflows.Unconfirmed, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.unconfirmed {
+		if u.PersonID == person && u.ID == id && s.openOf(u) {
+			return u, nil
+		}
+	}
+	return workflows.Unconfirmed{}, workflows.ErrNotFound
+}
+
+// openOf reports whether a run of u's version is open.
+func (s *Store) openOf(u workflows.Unconfirmed) bool {
+	return slices.ContainsFunc(s.runs, func(r workflows.Run) bool {
+		return r.WorkflowID == u.WorkflowID && r.Version == u.Version && r.EndedAt.IsZero()
+	})
+}

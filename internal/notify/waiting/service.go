@@ -3,6 +3,7 @@
 package waiting
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -180,7 +181,7 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 func (s *Service) decidable(ctx context.Context, id uuid.UUID) (Proposal, Source, error) {
 	it, src, err := s.find(context.WithValue(ctx, decidingKey{}, true), id)
 	if err == nil && !it.Decidable {
-		err = fmt.Errorf("%w: a %s is answered at its message", notify.ErrConflict, it.Kind)
+		err = fmt.Errorf("%w: a %s is decided %s", notify.ErrConflict, it.Kind, cmp.Or(it.DecidedWhere, "where it waits"))
 	}
 	return it, src, err
 }

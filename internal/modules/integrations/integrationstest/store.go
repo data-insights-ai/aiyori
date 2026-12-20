@@ -26,13 +26,16 @@ import (
 type data struct {
 	integrations map[uuid.UUID]integrations.Integration
 	deliveries   map[uuid.UUID]integrations.Delivery
+	received     map[uuid.UUID]integrations.Received
 	events       []integrations.Event
 	notified     []notify.Message
 	failPause    map[uuid.UUID]error // FailPause
 }
 
 func (d data) clone() data {
-	return data{maps.Clone(d.integrations), maps.Clone(d.deliveries), slices.Clone(d.events), slices.Clone(d.notified), d.failPause}
+	return data{
+		maps.Clone(d.integrations), maps.Clone(d.deliveries), maps.Clone(d.received), slices.Clone(d.events), slices.Clone(d.notified), d.failPause,
+	}
 }
 
 // FailPause fails every pause of webhook id with err, as a database that
@@ -58,6 +61,7 @@ func NewStore() *Store {
 	return &Store{mu: &sync.Mutex{}, d: &data{
 		integrations: map[uuid.UUID]integrations.Integration{},
 		deliveries:   map[uuid.UUID]integrations.Delivery{},
+		received:     map[uuid.UUID]integrations.Received{},
 	}}
 }
 
@@ -313,6 +317,9 @@ func (s *Store) FinishDelivery(_ context.Context, d integrations.Delivery, lease
 		return batchworker.ErrLeaseLost
 	}
 	cur.Attempt, cur.UpdatedAt = d.Attempt, d.UpdatedAt
+	if d.Answer != nil {
+		cur.Answer = slices.Clone(d.Answer)
+	}
 	s.d.deliveries[d.ID] = cur
 	return nil
 }
@@ -343,7 +350,7 @@ func (s *Store) DeleteDeliveriesBefore(_ context.Context, t time.Time) (int64, e
 // WebhooksCreatedBy implements integrations.Store.
 func (s *Store) WebhooksCreatedBy(_ context.Context, creatorID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
-		return i.CreatedBy == creatorID && i.Kind != integrations.KindCommand
+		return i.CreatedBy == creatorID && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing || i.Kind == integrations.KindAccount)
 	}, byID), nil
 }
 

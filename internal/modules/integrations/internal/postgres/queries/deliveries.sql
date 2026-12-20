@@ -28,7 +28,9 @@ UPDATE integrations.deliveries
 -- attempts is the outcome's: a delivery a receiver's pause held back
 -- gives back the attempt its claim counted (egress.Outcome).
 SET status = sqlc.arg(status), attempts = sqlc.arg(attempts), status_code = sqlc.arg(status_code), error = sqlc.arg(error),
-    next_attempt_at = sqlc.narg(next_attempt_at), updated_at = sqlc.arg(updated_at)
+    next_attempt_at = sqlc.narg(next_attempt_at), updated_at = sqlc.arg(updated_at),
+    -- A call keeps the answer it got, for the step that waits on it.
+    answer = coalesce(sqlc.narg(answer), answer)
 WHERE id = sqlc.arg(id) AND status = 'pending' AND next_attempt_at = sqlc.arg(lease);
 
 -- name: PendingDeliveries :one

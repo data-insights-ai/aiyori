@@ -24,7 +24,10 @@ import (
 type Store struct {
 	mu   sync.Mutex
 	asks []askRow
-	// Told are the people SetAsked told their questions changed.
+	// unconfirmed are the versions whose calls wait for a person.
+	unconfirmed []workflows.Unconfirmed
+	// Told are the people told what waits for them changed (SetAsked,
+	// MoveRun's Unconfirmed, Confirm).
 	Told      []uuid.UUID
 	workflows []workflows.Workflow
 	versions  map[uuid.UUID][]workflows.Version
@@ -52,6 +55,10 @@ type Store struct {
 	// resumedAt is when a workspace workflow was last resumed in one
 	// channel, by workflow and channel.
 	resumedAt map[[2]uuid.UUID]time.Time
+	// confirmations are who confirmed which version's calls.
+	confirmations []confirmation
+	// enablers are who last wrote or enabled each version.
+	enablers []confirmation
 	// deleted are the workflows deleted while a legal hold kept some of
 	// their runs, which no reader sees, until PurgeDeleted.
 	deleted map[uuid.UUID]workflows.Workflow
@@ -124,6 +131,7 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	s.versions[w.ID] = []workflows.Version{{
 		Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: cmp.Or(w.WrittenBy, w.OwnerID), CreatedAt: w.CreatedAt,
 	}}
+	s.setEnabler(w.ID, 1, cmp.Or(w.WrittenBy, w.OwnerID))
 	s.events = append(s.events, ev)
 	return nil
 }
@@ -176,6 +184,9 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
 			Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: by, CreatedAt: w.UpdatedAt,
 		})
+	}
+	if ev.Enables {
+		s.setEnabler(w.ID, w.Version, by)
 	}
 	s.events = append(s.events, ev)
 	if w.OwnerID != read.OwnerID {
@@ -300,6 +311,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 	defer s.mu.Unlock()
 	deleted = s.deleteOwn(userID, h)
 	s.asks = slices.DeleteFunc(s.asks, func(row askRow) bool { return row.person == userID })
+	s.unconfirm(func(c confirmation) bool { return c.by == userID })
 	s.unnameLimits(userID)
 	s.unnameRuns(userID, at, h)
 	for i, w := range s.workflows {

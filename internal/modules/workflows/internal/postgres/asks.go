@@ -54,13 +54,14 @@ func (s *Store) SetAsked(ctx context.Context, a workflows.Asked, people []uuid.U
 			}
 			changed = append(changed, person)
 		}
-		return s.tellAsked(ctx, a.MessageID, changed)
+		return s.tellChanged(ctx, a.MessageID, changed)
 	})
 }
 
-// tellAsked writes waiting.EventChanged to each person whose questions
-// changed, with the question's id.
-func (s *Store) tellAsked(ctx context.Context, messageID uuid.UUID, people []uuid.UUID) error {
+// tellChanged writes waiting.EventChanged to each person for whom what
+// waits changed, with the proposal's id (an ask's message, a version's
+// Unconfirmed).
+func (s *Store) tellChanged(ctx context.Context, messageID uuid.UUID, people []uuid.UUID) error {
 	payload, err := json.Marshal(map[string]string{"type": waiting.EventChanged, "proposalId": messageID.String()}, json.Deterministic(true))
 	if err != nil {
 		return err

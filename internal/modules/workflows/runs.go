@@ -194,6 +194,15 @@ type Abandoned struct {
 	Step     StepRun
 }
 
+// PostedStep is a post step of a run, found by its message.
+type PostedStep struct {
+	RunID      uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int
+	ChannelID  uuid.UUID
+	Path       string
+}
+
 // Armed is an enabled workflow and since when it is: last enabled, else
 // created. What happened before (an entry overdue while it was off)
 // fires nothing.

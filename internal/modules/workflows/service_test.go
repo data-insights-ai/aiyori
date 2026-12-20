@@ -558,3 +558,9 @@ func (a *auditLog) last() audit.Entry {
 func (a *auditLog) count(action audit.Action) int {
 	return len(slices.DeleteFunc(a.actions(), func(got audit.Action) bool { return got != action }))
 }
+
+// PrincipalOf is every account as a member: no test here asks for an
+// admin's privilege.
+func (a accounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}

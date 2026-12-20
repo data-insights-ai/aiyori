@@ -7,14 +7,14 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `limits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them, and `RunUse`, the busiest workflows beside the limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `limits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them, and `RunUse`, the busiest workflows beside the limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`, `Integrations`); `endpoints.go`: `EndpointsOf`, `IssueWebhookToken`, `RotateSigningSecret`, `SetBearerToken`, `Confirm`, types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits, schedules and overdue entries; `recordchanged.go`: `EntryChanged` on memory's `channel-entries.changed`, and the round's overdue entries through the port `Entries`; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`, `parallel.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
-| `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), the asks that wait for a person as kind `ask` of notify's `/proposals` (`asks.go`; the root's `Asking`, on the table `asks` the ask step keeps) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
+| `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), what waits for a person in notify's `/proposals` (`asks.go`): the asks as kind `ask` (the root's `Asking`, on the table `asks` the ask step keeps) and the versions whose calls wait as kind `callConfirm` (the root's `Unconfirming`, on the table `unconfirmed` a run's move keeps and `Confirm` empties) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store`, its `StoreContract` and `RunStoreContract`, and `Queue`, which records the jobs a postgres store enqueues |
 | `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; `wire/wiretest` builds it on `workflowstest` |
 
@@ -29,12 +29,11 @@ versions, checks them against the catalog of kinds, and runs them.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
-  `member`, `command`, `recordChanged`; the steps `agent`, `post`,
-  `ask`, `poll`, `wait`, `condition`, `parallel`, `record`, `remind`,
-  and the engine runs each; a
-  step of a kind this release does not know (a newer version's) fails
-  its run as `stepUnavailable`. `document` follows with ADR 0038's
-  documents.
+  `member`, `command`, `recordChanged`, `webhook`; the steps `agent`,
+  `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `record`,
+  `remind`, `call`, and the engine runs each; a step of a kind this
+  release does not know (a newer version's) fails its run as
+  `stepUnavailable`. `document` follows with ADR 0038's documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
   Whoever writes a version must read every place it names, and every
@@ -53,7 +52,7 @@ versions, checks them against the catalog of kinds, and runs them.
   is the person and `ChannelID` zero. The policy's `PersonWorkflows` off refuses creating,
   writing, enabling and starting one (`ErrPersonWorkflowsOff`), and no
   trigger or schedule starts one. It acts as its person, as they
-  may act then (`runs/person.go`), with no account of its own: every
+  may act then (`runs/accounts.go`), with no account of its own: every
   message it posts carries `chat.Automation`, which readers see and which
   starts no message trigger. Every trigger and step names its place
   (`personPlace`), it has no slash command (`personCommand`), and a
@@ -386,6 +385,33 @@ versions, checks them against the catalog of kinds, and runs them.
   admins, and a refusal tells no admin of a private channel's workflow.
   A channel's workflow whose command an integration took later says so
   (`CommandShadowed`, in a channel's list and a read).
+- A `webhook` trigger and a `call` step go through the integrations
+  module (`endpoints.go`, `runs/outside.go`), which keeps the secrets, signs, guards the way
+  out and retries (ADR 0037, Consequences). The webhook's URL carries a
+  token stored as SHA-256 and shown once (`rotateWorkflowWebhookToken`);
+  integrations keeps the body until the runs started
+  (`webhook.received`), and its JSON fields are values of the run as text
+  (`trigger.body.<field>`, `definition/open.go`), never a target. A
+  `call` sends to the URL written in its step, never one a value names,
+  signed with the workflow's secret (derived from `INTEGRATION_KEY`,
+  its id and a generation `rotateWorkflowSigningSecret` counts up) and a
+  bearer token sealed to that URL (`setWorkflowBearerToken`); its
+  delivery id is the step's effect id and `call.settled` wakes the run,
+  whose answer's fields are `steps.<id>.answer.<field>`. A host admins
+  listed as internal is only for a workspace workflow or a channel's one
+  an admin owns, never a person's own (`Privileged`, checked at save and at sending). A version written
+  or enabled in a browser session is confirmed by it; one an API key
+  wrote waits at its first call until its owner (for a workspace
+  workflow the admin who last wrote or enabled the version,
+  `workflows.enablers`, while still an admin) confirms it in a session
+  (`confirmWorkflow`, `workflows.confirmations`), and asks them once per
+  version (notify source `workflowConfirm`). Each attempt of a call to an
+  internal host asks again whether the workflow may reach it
+  (`PrivilegedNow`, which integrations asks); a retry after the owner
+  lost admin fails. A `post` with `message: webhook` posts the
+  message the webhook's body describes in the incoming webhook payload,
+  mentions escaped; the answers to its buttons and form go to its
+  `actionUrl` as a call sends (`AnsweredAction`).
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start
@@ -431,5 +457,6 @@ versions, checks them against the catalog of kinds, and runs them.
   A failed run whose data went is not retried (`ErrDataExpired`), also
   when the sweep empties it during the retry.
 
-`Accounts` is answered by identity and `Chat` by the chat service and
-its messages and channels parts; the module reads no other schema.
+`Accounts` is answered by identity, `Chat` by the chat service and
+its messages and channels parts, `Integrations` and `runs.Calls` by the
+integrations module; the module reads no other schema.

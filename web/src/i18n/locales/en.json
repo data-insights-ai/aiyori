@@ -2775,7 +2775,8 @@
       "workflowRunFailed": "A run of a workflow you own failed",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
       "storedFilesBlocked": "The malware scanner blocked files stored before they were checked",
-      "reaction": "{{name}} reacted to your message"
+      "reaction": "{{name}} reacted to your message",
+      "workflowConfirm": "A workflow waits for you to confirm its calls"
     },
     "bell": {
       "toDo": "to do",
@@ -5124,7 +5125,8 @@
       "remind": "Remind someone",
       "agent": "Ask an agent",
       "record": "Add to the record",
-      "parallel": "Run branches side by side"
+      "parallel": "Run branches side by side",
+      "call": "Call an outside system"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5269,7 +5271,9 @@
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
       "forbidden": "Only the workspace's admins create and change workflows.",
       "unknownAgent": "An agent you cannot see",
-      "newOwnTitle": "New workflow of your own"
+      "newOwnTitle": "New workflow of your own",
+      "fieldName": "Name of field {{n}}",
+      "fieldValue": "Value of field {{n}}"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5343,9 +5347,18 @@
       "branch": "A branch holds a list of steps.",
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
       "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
-      "overdueMinutes": "Only when the trigger fires on overdue entries.",
       "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
-      "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel."
+      "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel.",
+      "actionWithWebhook": "Only with the webhook’s message, whose buttons and form it answers.",
+      "eventTrigger": "The trigger’s event is sent only for a message or command trigger.",
+      "fieldName": "A field name of letters, digits, _ and -, at most 64 characters.",
+      "fields": "1 to {{max}} fields.",
+      "fieldsWithEvent": "Only with a body of fields, not with the trigger’s event.",
+      "https": "https; http only to a host admins listed as internal.",
+      "internalHost": "Admins listed this host as internal: only a channel’s workflow an admin owns, or a workspace workflow, calls it; your own workflows never do.",
+      "textOrWebhook": "Either a text or the webhook’s message.",
+      "url": "An http or https URL of at most {{max}} characters, with a host, without a user and without {{open}}.",
+      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger."
     },
     "field": {
       "id": "Step id",
@@ -5391,7 +5404,12 @@
       "overdueMinutes": "Overdue after … minutes",
       "branches": "Branches",
       "join": "Go on",
-      "n": "Branches to wait for"
+      "n": "Branches to wait for",
+      "url": "URL",
+      "body": "Body",
+      "fields": "Fields",
+      "message": "Message",
+      "actionUrl": "Action URL"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5411,7 +5429,10 @@
       "options": "2 to 20, each once.",
       "votes": "Changeable until the poll closes when empty.",
       "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person.",
-      "n": "With “When this many ended”: how many branches end before the run goes on."
+      "n": "With “When this many ended”: how many branches end before the run goes on.",
+      "url": "Written here, never taken from a value: https, or http to a host admins listed as internal.",
+      "fields": "Each field a text; values of the trigger and earlier steps go between double braces.",
+      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call."
     },
     "choice": {
       "thread": {
@@ -5467,6 +5488,14 @@
         "all": "When all branches ended",
         "any": "When any branch ended",
         "n": "When this many ended"
+      },
+      "body": {
+        "fields": "The fields below",
+        "event": "The trigger’s message or command, as outgoing webhooks send it"
+      },
+      "message": {
+        "text": "The text below",
+        "webhook": "The message the webhook’s body describes"
       }
     },
     "value": {
@@ -5493,7 +5522,10 @@
       "entryKind": "kind of entry",
       "due": "due date",
       "ended": "branches that ended",
-      "endedCount": "number of branches that ended"
+      "endedCount": "number of branches that ended",
+      "body": "body",
+      "status": "status",
+      "answer": "answer"
     },
     "overview": {
       "title": "Workflows",
@@ -5553,7 +5585,8 @@
       "message": "When a message is posted",
       "member": "When someone joins",
       "command": "When started with a command",
-      "recordChanged": "When the record changes"
+      "recordChanged": "When the record changes",
+      "webhook": "When an outside system posts to it"
     },
     "triggerLine": {
       "schedule": "At times of day, on a day of the month, or every few minutes.",
@@ -5594,6 +5627,21 @@
       "movedTo": "Moved to the end of {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
       "triggerTitle": "What starts it"
+    },
+    "endpoints": {
+      "title": "Webhook and calls",
+      "webhookUrl": "Webhook URL",
+      "noWebhookUrl": "No URL yet. Create one to let an outside system start this workflow.",
+      "newToken": "Create a new URL",
+      "newSecret": "Show a new signing secret",
+      "confirmed": "Its calls send without asking.",
+      "unconfirmed": "Its calls wait: this version was saved with an API key. Confirm it to let its runs call out.",
+      "confirm": "Confirm calls",
+      "onlyOwner": "Only the workflow’s owner confirms its calls.",
+      "callUrl": "Calls",
+      "saveBearer": "Save the token for {{url}}",
+      "waiting": "{{name}} waits for you to confirm its calls",
+      "open": "Open the workflow to confirm"
     }
   },
   "agentRules": {

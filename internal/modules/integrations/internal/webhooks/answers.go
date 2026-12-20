@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -58,26 +57,6 @@ func (s *Service) InteractionAnswered(ctx context.Context, channelID, messageID,
 	return nil
 }
 
-// answerPayload is what an incoming webhook's action URL receives.
-type answerPayload struct {
-	Type         string          `json:"type"`
-	DeliveryID   uuid.UUID       `json:"deliveryId"`
-	WebhookID    uuid.UUID       `json:"webhookId"`
-	ChannelID    uuid.UUID       `json:"channelId"`
-	MessageID    uuid.UUID       `json:"messageId"`
-	ThreadRootID uuid.UUID       `json:"threadRootId,omitzero"`
-	Answer       deliveredAnswer `json:"answer"`
-}
-
-// deliveredAnswer is one person's answer: who, the Button's action and the
-// fields' values.
-type deliveredAnswer struct {
-	UserID     uuid.UUID                  `json:"userId"`
-	Action     string                     `json:"action"`
-	Values     map[string]rich.FieldValue `json:"values"`
-	AnsweredAt time.Time                  `json:"answeredAt"`
-}
-
 // answerReply is what an action URL may answer: text to post in the
 // message's thread, a new UI for the message, or closing it.
 type answerReply struct {
@@ -98,18 +77,12 @@ func (s *Service) answerBody(ctx context.Context, h integrations.Integration, d 
 	if err != nil {
 		return nil, chat.MessageView{}, err
 	}
-	body, err := json.Marshal(answerPayload{
+	body, err := json.Marshal(integrations.AnswerPayload{
 		Type: "interaction.answered", DeliveryID: d.ID, WebhookID: h.ID, ChannelID: h.ChannelID, MessageID: m.ID,
-		ThreadRootID: m.ThreadRootID, Answer: deliveredAnswer{UserID: a.UserID, Action: a.Action, Values: valuesOf(a.Values), AnsweredAt: a.AnsweredAt},
+		ThreadRootID: m.ThreadRootID,
+		Answer:       integrations.DeliveredAnswer{UserID: a.UserID, Action: a.Action, Values: integrations.ValuesOf(a.Values), AnsweredAt: a.AnsweredAt},
 	})
 	return body, m, err
-}
-
-func valuesOf(v map[string]rich.FieldValue) map[string]rich.FieldValue {
-	if v == nil {
-		return map[string]rich.FieldValue{}
-	}
-	return v
 }
 
 // applyAnswerReply does what the action URL answered, as the webhook's

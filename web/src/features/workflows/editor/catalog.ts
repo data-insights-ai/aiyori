@@ -27,6 +27,8 @@ export type Control =
   | 'agent'
   | 'comparisons'
   | 'steps'
+  | 'url'
+  | 'fields'
   | 'branches'
   | 'unknown';
 
@@ -49,6 +51,8 @@ const controls = new Set<string>([
   'agent',
   'comparisons',
   'steps',
+  'url',
+  'fields',
   'branches',
 ]);
 
@@ -60,6 +64,8 @@ export interface FieldSchema {
   maximum?: number;
   maxLength?: number;
   maxItems?: number;
+  maxProperties?: number;
+  additionalProperties?: FieldSchema | boolean;
   description?: string;
   items?: FieldSchema;
   properties?: Record<string, FieldSchema>;

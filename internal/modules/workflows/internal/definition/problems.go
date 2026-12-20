@@ -79,32 +79,46 @@ const (
 	CodeZoneWithUntil        Code = "zoneWithUntil"
 	// CodeOverdueMinutes: overdueMinutes of a recordChanged trigger that
 	// does not fire on overdue entries.
-	CodeOverdueMinutes  Code = "overdueMinutes"
-	CodeScope           Code = "scope"
-	CodeName            Code = "name"
-	CodeChannel         Code = "channel"
-	CodeLabel           Code = "label"
-	CodeScopeField      Code = "scopeField"
-	CodeWorkspacePlace  Code = "workspacePlace"
-	CodePersonPlace     Code = "personPlace"
-	CodePersonCommand   Code = "personCommand"
-	CodeAutonomy        Code = "autonomy"
-	CodeExampleValue    Code = "exampleValue"
-	CodeCreators        Code = "creators"
-	CodeLimitCeiling    Code = "limitCeiling"
-	CodeLimitFloor      Code = "limitFloor"
-	CodeLimitWorkspace  Code = "limitWorkspace"
-	CodeRetention       Code = "retention"
-	CodeRetentionWithin Code = "retentionWithin"
-	CodePolicySteps     Code = "policySteps"
-	CodePolicyInterval  Code = "policyInterval"
-	CodePolicyBranches  Code = "policyBranches"
-	CodeStepNotAllowed  Code = "stepNotAllowed"
-	CodePollsNotAllowed Code = "pollsNotAllowed"
-	CodePlaceUnreadable Code = "placeUnreadable"
-	CodePlaceEncrypted  Code = "placeEncrypted"
-	CodePerson          Code = "person"
-	CodeAgent           Code = "agent"
+	CodeOverdueMinutes    Code = "overdueMinutes"
+	CodeScope             Code = "scope"
+	CodeName              Code = "name"
+	CodeChannel           Code = "channel"
+	CodeLabel             Code = "label"
+	CodeScopeField        Code = "scopeField"
+	CodeWorkspacePlace    Code = "workspacePlace"
+	CodePersonPlace       Code = "personPlace"
+	CodePersonCommand     Code = "personCommand"
+	CodeAutonomy          Code = "autonomy"
+	CodeExampleValue      Code = "exampleValue"
+	CodeCreators          Code = "creators"
+	CodeLimitCeiling      Code = "limitCeiling"
+	CodeLimitFloor        Code = "limitFloor"
+	CodeLimitWorkspace    Code = "limitWorkspace"
+	CodeRetention         Code = "retention"
+	CodeRetentionWithin   Code = "retentionWithin"
+	CodePolicySteps       Code = "policySteps"
+	CodePolicyInterval    Code = "policyInterval"
+	CodePolicyBranches    Code = "policyBranches"
+	CodeStepNotAllowed    Code = "stepNotAllowed"
+	CodePollsNotAllowed   Code = "pollsNotAllowed"
+	CodePlaceUnreadable   Code = "placeUnreadable"
+	CodePlaceEncrypted    Code = "placeEncrypted"
+	CodePerson            Code = "person"
+	CodeAgent             Code = "agent"
+	CodeURL               Code = "url"
+	CodeFields            Code = "fields"
+	CodeFieldName         Code = "fieldName"
+	CodeFieldsWithEvent   Code = "fieldsWithEvent"
+	CodeEventTrigger      Code = "eventTrigger"
+	CodeWebhookTrigger    Code = "webhookTrigger"
+	CodeTextOrWebhook     Code = "textOrWebhook"
+	CodeActionWithWebhook Code = "actionWithWebhook"
+	// CodeInternalHost: a host admins listed as internal, which only a
+	// workflow an admin owns or a workspace workflow reaches, never a
+	// person's own.
+	CodeInternalHost Code = "internalHost"
+	// CodeHTTPS: http to a host no admin listed.
+	CodeHTTPS Code = "https"
 )
 
 var texts = map[Code]string{
@@ -181,6 +195,16 @@ var texts = map[Code]string{
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",
 	CodeAgent:                "an enabled agent that runs in Aiyori",
+	CodeURL:                  "an http or https URL of at most {max} characters, with a host, without user information and without {{",
+	CodeFields:               "an object of 1 to {max} fields",
+	CodeFieldName:            "a field name of letters, digits, _ and -, at most 64 characters",
+	CodeFieldsWithEvent:      "goes with a body of fields, not the trigger's event",
+	CodeEventTrigger:         "the trigger's event is sent only for a message or command trigger",
+	CodeWebhookTrigger:       "the webhook's message is posted only with a webhook trigger",
+	CodeTextOrWebhook:        "either text or the webhook's message",
+	CodeActionWithWebhook:    "goes with the webhook's message, whose buttons and form it answers",
+	CodeInternalHost:         "a host admins listed as internal, which only a workflow an admin owns or a workspace workflow calls",
+	CodeHTTPS:                "https; http only to a host admins listed as internal",
 }
 
 // Codes are every code, in a fixed order: the contract's enum holds them.

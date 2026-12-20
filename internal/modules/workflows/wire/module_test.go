@@ -13,6 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
@@ -27,10 +29,24 @@ import (
 func core(t *testing.T) module.Core {
 	c := moduletest.Core(t)
 	c.Needed = map[string]any{
-		memory.ModuleName:    memory.NewService(memorytest.NewStore(), nil, nil, nil),
-		reminders.ModuleName: reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
+		memory.ModuleName:       memory.NewService(memorytest.NewStore(), nil, nil, nil),
+		reminders.ModuleName:    reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
+		integrations.ModuleName: integrationsOf(t),
 	}
 	return c
+}
+
+// integrationsOf is the integrations module's service on its fakes.
+func integrationsOf(t *testing.T) *integrations.Service {
+	t.Helper()
+	s, err := integrations.NewService(integrations.Deps{
+		Store: integrationstest.NewStore(), Hosts: integrationstest.Hosts{}, Sealer: integrationstest.NewSealer(),
+		SecretOf: func([]byte) string { return "secret" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 // The module answers its operations and its workflows' slash commands,

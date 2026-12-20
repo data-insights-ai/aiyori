@@ -25,7 +25,11 @@ and with how many, everything an agent or a workflow left for your yes:
 - an **entry** an assistant proposes for a conversation's record:
   **Accept** or **Reject** it;
 - a **question of a workflow** that asks you: **Answer on the message**
-  leads to its message, where its buttons answer it.
+  leads to its message, where its buttons answer it;
+- a **workflow whose calls wait** for you to confirm them (a version
+  saved with an API key): **Open the workflow to confirm** leads to it,
+  where **Confirm calls** lets its runs call out. You confirm only there,
+  signed in in the browser, never with an API key.
 
 The list follows changes live. The places these come from (the
 conversation, the record, **Settings → AI → Skills**) say how many wait

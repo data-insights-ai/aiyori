@@ -26,9 +26,10 @@ type Store interface {
 	// above after, by id.
 	All(ctx context.Context, after uuid.UUID, limit int) ([]Workflow, error)
 	// Insert stores w at version 1, written by w.WrittenBy (else
-	// w.OwnerID); ErrConflict when its channel has a workflow of that name
-	// or limit workflows already, counted with the insert. The workspace
-	// workflows, which have no channel, count together.
+	// w.OwnerID), who enables it; ErrConflict when its channel has a
+	// workflow of that name or limit workflows already, counted with the
+	// insert. The workspace workflows, which have no channel, count
+	// together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
@@ -185,6 +186,17 @@ type RunStore interface {
 	// its move refused, and the new job acts with what woke the run. False
 	// when no open run's current step has that effect.
 	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
+	// Confirm stores that by confirmed a version's calls in a browser
+	// session and wakes the version's waiting runs, as WakeStep wakes one.
+	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	// ConfirmedBy lists who confirmed a version, by id.
+	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
+	// EnablerOf is who last wrote or enabled a version (Insert, and Update
+	// with Event.Enables), ErrNotFound when nobody did or they were erased.
+	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
+	// PostOf is the post step whose message is messageID, ErrNotFound for
+	// any other message.
+	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
@@ -287,6 +299,9 @@ type Chat interface {
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	// PrincipalOf is the account as it would authenticate now: whether a
+	// workspace workflow's enabler is still an admin, an owner still one.
+	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 }
 
 // Workspaces are the workspace workflows' own part (internal/workspace):
@@ -338,6 +353,9 @@ type Ports struct {
 	// before the workflows' (every other source's module.SlashCommands
 	// Names), which a workflow's command may not take; nil: none.
 	OtherCommands func(ctx context.Context) ([]string, error)
+	// Integrations keeps the webhook tokens, signing secrets and bearer
+	// tokens of the workflows' webhook triggers and calls.
+	Integrations Integrations
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
