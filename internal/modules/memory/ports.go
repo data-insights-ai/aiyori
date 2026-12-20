@@ -53,8 +53,9 @@ type Store interface {
 	Remembered(ctx context.Context, channelID uuid.UUID, limit int) ([]Entry, error)
 	// FollowUpsDue lists up to limit of a channel's confirmed, open entries
 	// of kind that name a person (OwnerID), whose time (a question's
-	// confirmation, an action item's due date) is in [from, to), by id.
-	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, limit int) ([]Entry, error)
+	// confirmation, an action item's due date) is in [from, to), by id
+	// after the cursor.
+	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, after uuid.UUID, limit int) ([]Entry, error)
 
 	InsertNote(ctx context.Context, n Note) error
 	// Note reads one of the person's notes; ErrNotFound for anyone else's.

@@ -38,6 +38,21 @@ func (s *Store) Triggered(ctx context.Context, kind string, channelID uuid.UUID)
 	return out, err
 }
 
+// TriggeredEverywhere implements workflows.RunStore.
+func (s *Store) TriggeredEverywhere(ctx context.Context, kind string, after uuid.UUID, limit int) ([]workflows.Armed, error) {
+	rows, err := s.q(ctx).TriggeredEverywhere(ctx, gen.TriggeredEverywhereParams{Kind: kind, After: after, Lim: safecast.IntToInt32(limit)})
+	out := make([]workflows.Armed, len(rows))
+	for i, r := range rows {
+		w := toWorkflow(gen.WorkflowRow{
+			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled, Version: r.Version,
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID, Autonomy: r.Autonomy,
+			PausedReason: r.PausedReason, LabelID: r.LabelID,
+		})
+		out[i] = workflows.Armed{Workflow: w, Since: r.Since}
+	}
+	return out, err
+}
+
 // InsertRun implements workflows.RunStore: it counts and adds under the
 // workflow's lock, so two triggers at once cannot pass its limits.
 func (s *Store) InsertRun(ctx context.Context, r workflows.Run, l workflows.RunLimits) (workflows.Run, bool, error) {

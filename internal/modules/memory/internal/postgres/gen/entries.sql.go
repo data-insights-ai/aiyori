@@ -532,7 +532,8 @@ FROM memory.entries
 WHERE channel_id = $1 AND kind = $2 AND (state = 'confirmed' OR acting) AND closed_at IS NULL AND owner_id IS NOT NULL
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END >= $3::timestamptz
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END < $4::timestamptz
-ORDER BY id LIMIT $5
+    AND id > $5::uuid
+ORDER BY id LIMIT $6
 `
 
 type FollowUpsDueParams struct {
@@ -540,6 +541,7 @@ type FollowUpsDueParams struct {
 	Kind      string
 	FromAt    time.Time
 	ToAt      time.Time
+	After     uuid.UUID
 	Lim       int32
 }
 
@@ -553,6 +555,7 @@ func (q *Queries) FollowUpsDue(ctx context.Context, arg FollowUpsDueParams) ([]M
 		arg.Kind,
 		arg.FromAt,
 		arg.ToAt,
+		arg.After,
 		arg.Lim,
 	)
 	if err != nil {

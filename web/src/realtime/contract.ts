@@ -35,8 +35,10 @@ export interface RealtimeEvent {
   reminderId?: string;
   /** The assistant's follow-up, task or long job that changed (assistant-tasks.changed). */
   assistantTaskId?: string;
-  /** The channel entry that changed (channel-entries.changed). */
+  /** The channel entry that changed (channel-entries.changed), and what happened
+   * to it: written, confirmed, done, changed or removed. */
   entryId?: string;
+  change?: string;
   /** The assistant whose notes changed, and the note (assistant-notes.changed);
    * or whose results changed (assistant_results.updated). */
   assistantId?: string;
@@ -121,6 +123,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   appliedId: 'string',
   labelId: 'string',
   entryId: 'string',
+  change: 'string',
   assistantId: 'string',
   noteId: 'string',
   webhookId: 'string',

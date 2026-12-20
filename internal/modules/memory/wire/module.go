@@ -71,8 +71,11 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		Personal:  httpapi.Personal(p.Service, core.Logger, identityOf(core)),
 		Hears:     hears(p, core.Logger),
 		// The workflows module wakes an entry step that waits on a
-		// proposal when a person decides it.
-		Emits:  map[module.CoreEvent]string{memory.EntryDecided: identity.ServerTopic},
+		// proposal when a person decides it, and starts the runs of its
+		// recordChanged trigger on an entry's change.
+		Emits: map[module.CoreEvent]string{
+			memory.EntryDecided: identity.ServerTopic, module.CoreEvent(memory.EntriesChanged): "channel",
+		},
 		Offers: p.Service,
 	}, nil
 }

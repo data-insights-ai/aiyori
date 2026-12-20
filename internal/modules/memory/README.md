@@ -9,7 +9,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `Entry`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
 | `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
@@ -37,7 +37,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   channel's readers may see it: a message of the channel by its id,
   every other text by its kind alone. An entry in
   effect counts as a confirmed one does: its owner is told and reminded
-  from the start, it comes due for the event rules (`FollowUpsDue`, a
+  from the start, it comes due for the event rules and workflows (`FollowUpsDue`, a
   question from its creation), whoever may post closes it, and a deleted
   message unlinks it. A run reads the entries in effect (`Remembered`),
   each marked whether a person confirmed it or automation wrote it
@@ -69,7 +69,12 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   (`notify.Request`, `reminders.Service.RemindOf`).
 - Every change sends an event with identifiers only:
   `channel-entries.changed` to the channel, `assistant-notes.changed` to
-  the person.
+  the person. `channel-entries.changed` names what happened to the entry
+  (`EntryChange`: written, confirmed, done, changed, removed; none when
+  it went with its message, an erasure or retention), and modules hear
+  it (`module.Provides.Emits`): the workflows module's `recordChanged`
+  trigger reads the entry with `Entry`, as the workflow's owner, and its
+  overdue entries with `FollowUpsDue`.
 - A workflow's proposal that is not in effect writes
   `channel-entry.decided`, with its message, for the modules alone
   (`identity.ServerTopic`, `module.Provides.Emits`) when a person

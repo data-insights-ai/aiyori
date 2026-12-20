@@ -22,7 +22,8 @@ type EventType string
 const (
 	// EntriesChanged: an entry of a channel was proposed, confirmed,
 	// changed or deleted; it goes to the channel's topic, whose readers
-	// see its record.
+	// see its record, and modules hear it (module.Provides.Emits): the
+	// workflows module's recordChanged trigger, by its Change.
 	EntriesChanged EventType = "channel-entries.changed"
 	// NotesChanged: one of a person's notes for an assistant changed; it
 	// goes to the person alone.
@@ -43,6 +44,25 @@ const (
 // learn of the change from channel-entries.changed beside it.
 const EntryDecided = "channel-entry.decided"
 
+// EntryChange is what happened to the entry of a channel-entries.changed, for
+// the modules that hear it; empty when an entry went with its message, a
+// person's erasure or retention, which nothing is told of.
+type EntryChange string
+
+// The changes an entry's event names.
+const (
+	// ChangeWritten: proposed or written in effect.
+	ChangeWritten EntryChange = "written"
+	// ChangeConfirmed: a person confirmed a proposal.
+	ChangeConfirmed EntryChange = "confirmed"
+	// ChangeDone: a question was answered, an action item done.
+	ChangeDone EntryChange = "done"
+	// ChangeChanged: its text, owner or due date changed, or it reopened.
+	ChangeChanged EntryChange = "changed"
+	// ChangeRemoved: a person removed or rejected it.
+	ChangeRemoved EntryChange = "removed"
+)
+
 // Event is a change for other screens. It carries identifiers only,
 // never text; zero ids are left out of the message.
 type Event struct {
@@ -55,6 +75,8 @@ type Event struct {
 	NoteID      uuid.UUID
 	// MessageID is the message of a decided proposal (EntryDecided).
 	MessageID uuid.UUID
+	// Change is what happened to EntryID (EntriesChanged).
+	Change EntryChange
 }
 
 // Topic is the realtime channel the event goes to: the channel's for an
@@ -70,7 +92,7 @@ func (e Event) Topic() string {
 }
 
 // Payload is the event as the browser receives it:
-// {"type":"channel-entries.changed","channelId":"…","entryId":"…"}.
+// {"type":"channel-entries.changed","channelId":"…","entryId":"…","change":"written"}.
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
 	for key, id := range map[string]uuid.UUID{
@@ -79,6 +101,9 @@ func (e Event) Payload() ([]byte, error) {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
 		}
+	}
+	if e.Change != "" {
+		out["change"] = string(e.Change)
 	}
 	return json.Marshal(out, json.Deterministic(true))
 }
@@ -109,10 +134,10 @@ func (e *Emitter) flush(ctx context.Context) error {
 	return nil
 }
 
-// EntryEvent is the event that e's channel's entries changed; it carries
-// only ids, and the clients refetch.
-func EntryEvent(e Entry) Event {
-	return Event{Type: EntriesChanged, ChannelID: e.ChannelID, EntryID: e.ID}
+// EntryEvent is the event that e's channel's entries changed by c; it
+// carries only ids and the change, and the clients refetch.
+func EntryEvent(e Entry, c EntryChange) Event {
+	return Event{Type: EntriesChanged, ChannelID: e.ChannelID, EntryID: e.ID, Change: c}
 }
 
 // TellDecided writes EntryDecided in tx for a workflow's proposal before

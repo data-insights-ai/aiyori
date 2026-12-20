@@ -64,6 +64,7 @@ FROM memory.entries
 WHERE channel_id = @channel_id AND kind = @kind AND (state = 'confirmed' OR acting) AND closed_at IS NULL AND owner_id IS NOT NULL
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END >= @from_at::timestamptz
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END < @to_at::timestamptz
+    AND id > @after::uuid
 ORDER BY id LIMIT @lim;
 
 -- name: EntriesOfPerson :many

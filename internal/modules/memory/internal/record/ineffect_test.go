@@ -46,11 +46,11 @@ func TestAnEntryInEffectCountsAsAConfirmedOne(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || !page.Items[0].RemindAt.Equal(due) {
 		t.Errorf("Bob's reminders %+v, %v", page.Items, err)
 	}
-	questions, err := h.Record.FollowUpsDue(t.Context(), general.ID, memory.KindQuestion, h.Now.Add(-time.Hour), h.Now.Add(time.Minute), 10)
+	questions, err := h.Record.FollowUpsDue(t.Context(), general.ID, memory.KindQuestion, h.Now.Add(-time.Hour), h.Now.Add(time.Minute), uuid.UUID{}, 10)
 	if err != nil || len(questions) != 1 || questions[0].ID != question.ID {
 		t.Errorf("due questions %+v, %v", questions, err)
 	}
-	items, err := h.Record.FollowUpsDue(t.Context(), general.ID, memory.KindActionItem, due.Add(-time.Minute), due.Add(time.Minute), 10)
+	items, err := h.Record.FollowUpsDue(t.Context(), general.ID, memory.KindActionItem, due.Add(-time.Minute), due.Add(time.Minute), uuid.UUID{}, 10)
 	if err != nil || len(items) != 1 || items[0].ID != item.ID {
 		t.Errorf("due items %+v, %v", items, err)
 	}

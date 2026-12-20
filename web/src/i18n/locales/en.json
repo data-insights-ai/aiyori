@@ -5116,13 +5116,15 @@
       "schedule": "On a schedule",
       "message": "On a message",
       "member": "When someone joins",
-      "command": "With /{{command}}"
+      "command": "With /{{command}}",
+      "recordChanged": "When the record changes"
     },
     "runTrigger": {
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
-      "command": "Command"
+      "command": "Command",
+      "recordChanged": "Record"
     },
     "kind": {
       "post": "Post a message",
@@ -5349,7 +5351,8 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
-      "agent": "Choose an enabled agent that runs in Aiyori."
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "overdueMinutes": "Only when the trigger fires on overdue entries."
     },
     "field": {
       "id": "Step id",
@@ -5390,7 +5393,9 @@
       "wait": "Wait for a decision",
       "personId": "Person",
       "inMinutes": "In … minutes",
-      "agentId": "Agent"
+      "agentId": "Agent",
+      "change": "When an entry is",
+      "overdueMinutes": "Overdue after … minutes"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5408,7 +5413,8 @@
       "deadlineMinutes": "7 days when empty.",
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
-      "votes": "Changeable until the poll closes when empty."
+      "votes": "Changeable until the poll closes when empty.",
+      "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person."
     },
     "choice": {
       "thread": {
@@ -5452,6 +5458,13 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      },
+      "change": {
+        "written": "Written",
+        "changed": "Changed",
+        "confirmed": "Confirmed",
+        "done": "Done or answered",
+        "overdue": "Overdue"
       }
     },
     "value": {
@@ -5473,7 +5486,10 @@
       "voters": "number of voters",
       "winner": "winning option",
       "tie": "tie",
-      "deleted": "deleted"
+      "deleted": "deleted",
+      "owner": "whose entry",
+      "entryKind": "kind of entry",
+      "due": "due date"
     },
     "overview": {
       "title": "Workflows",
@@ -5526,13 +5542,15 @@
       "schedule": "On a schedule",
       "message": "When a message is posted",
       "member": "When someone joins",
-      "command": "When started with a command"
+      "command": "When started with a command",
+      "recordChanged": "When the record changes"
     },
     "triggerLine": {
       "schedule": "At times of day, on a day of the month, or every few minutes.",
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
-      "command": "A slash command, the Start button or the API, in this channel."
+      "command": "A slash command, the Start button or the API, in this channel.",
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
     }
   }
 }
