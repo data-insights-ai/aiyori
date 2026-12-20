@@ -262,7 +262,7 @@ Notifications, their preferences, do not disturb and the inbox.
 
 ## API: proposals
 
-What waits for the caller's yes: messages, skills and tool calls agents propose, entries of a channel's record that agents and workflows propose, and workflows' questions.
+What waits for the caller's yes: messages, skills and tool calls agents propose, entries of a channel's record that agents and workflows propose, and workflows' questions. Writing decides a proposal as it was proposed; one accepted with the caller's own edits needs the owning module's write scope as well.
 
 - `acceptProposal` (POST /api/v1/proposals/{proposalId}/acceptance, proposals:write): Accept a proposal, as proposed or with the caller's edits.
 - `getProposal` (GET /api/v1/proposals/{proposalId}, proposals:read): Get a proposal that waits for the caller, with everything to decide it.

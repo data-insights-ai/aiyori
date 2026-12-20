@@ -65,7 +65,7 @@ func (s *Service) List(ctx context.Context, f Filter, cursor string, limit int) 
 			if f.Kind != "" && f.Kind != kind {
 				continue
 			}
-			items, err := fill(covered(ctx, src, false), p, src, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
+			items, err := fill(covered(ctx, src, false, false), p, src, Listing{Kind: kind, ChannelID: f.ChannelID, After: after, Limit: limit + 1})
 			if err != nil {
 				return Page{}, fmt.Errorf("list proposals of kind %s: %w", kind, err)
 			}
@@ -136,7 +136,7 @@ func (s *Service) find(ctx context.Context, id uuid.UUID) (Proposal, Source, err
 	}
 	decide, _ := ctx.Value(decidingKey{}).(bool)
 	for _, src := range s.sources() {
-		it, ok, err := src.Proposal(covered(ctx, src, decide), id)
+		it, ok, err := src.Proposal(covered(ctx, src, decide, false), id)
 		if err != nil {
 			return Proposal{}, nil, err
 		}
@@ -161,7 +161,10 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID, edits []byte) (Kind,
 	if err != nil {
 		return "", nil, err
 	}
-	made, err := src.Accept(covered(ctx, src, true), it, edits)
+	// Edits are the caller's own content (a message's text, a skill's
+	// files): proposals:write does not stand in for the module's write
+	// scope that writes them.
+	made, err := src.Accept(covered(ctx, src, true, edits != nil), it, edits)
 	return it.Kind, made, err
 }
 
@@ -171,7 +174,7 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return src.Reject(covered(ctx, src, true), it)
+	return src.Reject(covered(ctx, src, true, false), it)
 }
 
 func (s *Service) decidable(ctx context.Context, id uuid.UUID) (Proposal, Source, error) {
@@ -213,10 +216,12 @@ type decidingKey struct{}
 
 // covered is ctx with the API key's proposals scopes standing in for
 // src's own: proposals:read for what it reads, and to decide
-// proposals:write for what it reads and writes. A key holding a module's
+// proposals:write for what it reads and writes, but for the edits of
+// an acceptance, the caller's own content, which need the module's own
+// write scope. A key holding a module's
 // own scope reaches that module's kinds, and one that may decide them
 // finds them; a session is unchanged.
-func covered(ctx context.Context, src Source, decide bool) context.Context {
+func covered(ctx context.Context, src Source, decide, edited bool) context.Context {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil || !p.ViaKey() {
 		return ctx
@@ -229,7 +234,7 @@ func covered(ctx context.Context, src Source, decide bool) context.Context {
 	if p.Allows(identity.ScopeProposalsRead) || decides {
 		add = append(add, sc.Read...)
 	}
-	if decide && p.Allows(identity.ScopeProposalsWrite) {
+	if decide && p.Allows(identity.ScopeProposalsWrite) && !edited {
 		add = append(add, sc.Write...)
 	}
 	if len(add) == 0 {

@@ -226,4 +226,15 @@ func TestTheProposalsScopesCoverEveryKindAndAModulesScopeItsOwn(t *testing.T) {
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("accept with proposals:read alone: %v, want forbidden", err)
 	}
+	// Edits are the caller's own content: they need the module's own
+	// write scope, which proposals:write does not stand in for.
+	edits := []byte(`{"files":[]}`)
+	_, _, err = s.Accept(key(t, identity.ScopeProposalsWrite), skill.ID, edits)
+	if !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("accept with edits and proposals:write alone: %v, want forbidden", err)
+	}
+	_, _, err = s.Accept(key(t, identity.ScopeProposalsWrite, "skill:write"), skill.ID, edits)
+	if err != nil {
+		t.Errorf("accept with edits and the skill's write scope: %v", err)
+	}
 }

@@ -45,7 +45,9 @@ tags:
     description: >-
       What waits for the caller's yes: messages, skills and tool calls
       agents propose, entries of a channel's record that agents and
-      workflows propose, and workflows' questions.
+      workflows propose, and workflows' questions. Writing decides a
+      proposal as it was proposed; one accepted with the caller's own
+      edits needs the owning module's write scope as well.
     x-scope-group: conversations
   - name: audit
     description: The audit log of security-relevant actions.
@@ -4501,11 +4503,14 @@ paths:
         channel's record counts, with the caller's edits; an action item
         needs an owner who reads the channel and a due date within a year.
         A workflow's question (ask) is 409: it is answered at its message.
-        A key with proposals:write decides every kind; one with a
-        module's write scope instead (schedule:write, skill:write,
-        assistant:write, memory:write) decides that module's kinds. To
-        approve a call a key needs assistant-confirmation:write as well,
-        403 without it.
+        A key with proposals:write decides every kind as proposed; one
+        with a module's write scope instead (schedule:write,
+        skill:write, assistant:write, memory:write) decides that
+        module's kinds. Edits are the caller's own content: they need
+        the module's write scope (chat:write and schedule:write for a
+        message, skill:write, assistant:write, memory:write), and so does
+        a call, whose edits name it. To approve a call a key needs
+        assistant-confirmation:write as well; 403 without them.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it

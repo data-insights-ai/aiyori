@@ -52,8 +52,10 @@ gone:
 - Keys keep working with no step: a key with a module's scope (such as
   `assistant:read` and `assistant:write`, as an agent uses over A2A or
   AG-UI) reaches that module's kinds on `/proposals`, and
-  `proposals:read` and `proposals:write` cover every kind. Approving a
-  call still needs `assistant-confirmation:write` as well.
+  `proposals:read` and `proposals:write` cover every kind. Accepting
+  with your own edits (a message's text, a skill's files, an entry's
+  fields, an answer) and approving a call still need the module's write
+  scope, and approving a call `assistant-confirmation:write` as well.
 
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.
