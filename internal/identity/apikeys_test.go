@@ -11,8 +11,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 func (h *harness) member() identity.SignedIn {
@@ -128,19 +128,19 @@ func TestAdminsRunServiceAccountsThroughKeys(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
 	bob := h.member()
-	bot, err := h.serviceAccounts.CreateServiceAccount(h.as(admin.Token), serviceaccounts.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
+	bot, err := h.serviceAccounts.CreateServiceAccount(h.as(admin.Token), externalagents.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bot.Kind != identity.KindService || bot.Email != "" {
 		t.Errorf("service account %+v", bot)
 	}
-	_, err = h.serviceAccounts.CreateServiceAccount(h.as(bob.Token), serviceaccounts.NewServiceAccount{DisplayName: "Ours", Personal: new(false)})
+	_, err = h.serviceAccounts.CreateServiceAccount(h.as(bob.Token), externalagents.NewServiceAccount{DisplayName: "Ours", Personal: new(false)})
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("a member creates the workspace's service account: %v", err)
 	}
 	for _, role := range []identity.Role{identity.RoleGuest, identity.RoleCompliance} {
-		_, err := h.serviceAccounts.CreateServiceAccount(h.as(admin.Token), serviceaccounts.NewServiceAccount{DisplayName: "Robot " + string(role), Role: role})
+		_, err := h.serviceAccounts.CreateServiceAccount(h.as(admin.Token), externalagents.NewServiceAccount{DisplayName: "Robot " + string(role), Role: role})
 		if !errors.Is(err, identity.ErrInvalidInput) {
 			t.Errorf("a service account of role %s: %v", role, err)
 		}

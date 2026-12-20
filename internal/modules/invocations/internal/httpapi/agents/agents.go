@@ -17,7 +17,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/refusals"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
@@ -35,7 +35,7 @@ type Roster interface {
 // external agents (createServiceAccount, disableMyServiceAccount, their
 // keys), and its rename.
 type Accounts interface {
-	CreateServiceAccount(ctx context.Context, req serviceaccounts.NewServiceAccount) (identity.User, error)
+	CreateServiceAccount(ctx context.Context, req externalagents.NewServiceAccount) (identity.User, error)
 	RenameServiceAccount(ctx context.Context, id uuid.UUID, displayName string) (identity.User, error)
 	DisableMyServiceAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
 	ServiceAccountKeys(ctx context.Context, id uuid.UUID) ([]identity.APIKey, error)
@@ -107,7 +107,7 @@ func (s *Service) Create(ctx context.Context, req api.AgentRequest) (Shown, erro
 		return Shown{}, err
 	}
 	personal := req.Owner == api.AgentOwnerMe
-	account := serviceaccounts.NewServiceAccount{DisplayName: req.DisplayName, Personal: &personal}
+	account := externalagents.NewServiceAccount{DisplayName: req.DisplayName, Personal: &personal}
 	if req.Role != nil {
 		account.Role = identity.Role(*req.Role)
 	}

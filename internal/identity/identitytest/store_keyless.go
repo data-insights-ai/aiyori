@@ -21,7 +21,7 @@ func (s *Store) Keyless(_ context.Context, userID uuid.UUID) (bool, error) {
 	return s.data.keyless[userID], nil
 }
 
-// KeylessAmong implements serviceaccounts.Store.
+// KeylessAmong implements externalagents.Store.
 func (s *Store) KeylessAmong(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	defer s.lock()()
 	var out []uuid.UUID

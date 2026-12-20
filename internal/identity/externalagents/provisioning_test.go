@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"errors"
@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 )
 
@@ -30,13 +30,13 @@ func TestAProvisioningAccountTakesNoKeyOfItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = h.accounts.CreateServiceAccountKey(admin, c.AccountID, identity.NewAPIKey{Name: "extra", Scopes: []string{identity.ScopeScimWrite}})
-	if !errors.Is(err, serviceaccounts.ErrProvisioningAccount) || !errors.Is(err, identity.ErrConflict) {
+	if !errors.Is(err, externalagents.ErrProvisioningAccount) || !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("an extra key: %v", err)
 	}
-	if _, err := h.accounts.ServiceAccountKeys(admin, c.AccountID); !errors.Is(err, serviceaccounts.ErrProvisioningAccount) {
+	if _, err := h.accounts.ServiceAccountKeys(admin, c.AccountID); !errors.Is(err, externalagents.ErrProvisioningAccount) {
 		t.Errorf("its keys listed: %v", err)
 	}
-	other, err := h.accounts.CreateServiceAccount(admin, serviceaccounts.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
+	other, err := h.accounts.CreateServiceAccount(admin, externalagents.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

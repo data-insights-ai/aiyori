@@ -89,7 +89,7 @@ type User struct {
 	TitleManaged bool
 	// Provisions is the sign-on provider whose provisioning connection
 	// this service account calls for (ADR 0020), its keys the
-	// connection's; the admins' list and serviceaccounts' ServiceAccount
+	// connection's; the admins' list and externalagents' ServiceAccount
 	// set it, nil elsewhere and for others.
 	Provisions *ProviderRef
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // What a webhook sends for an account is what its keys may read: a live
@@ -19,7 +19,7 @@ import (
 func TestAServiceAccountsKeysDecideWhatItReads(t *testing.T) {
 	h := newHarness(t)
 	ada := h.As(h.Member().Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	ops, dm := uuid.NewV7(), uuid.NewV7()
 	key := func(scope string, channels []uuid.UUID, expires time.Time) {
 		t.Helper()

@@ -34,9 +34,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
@@ -167,7 +167,7 @@ func testIdentity(t *testing.T, pool *pgxbackend.Pool, accountsOnly bool) module
 	if err != nil {
 		t.Fatal(err)
 	}
-	return module.NewAccounts(ids, module.IdentityParts{ServiceAccounts: serviceaccounts.New(ids, store), People: people.New(ids, store)})
+	return module.NewAccounts(ids, module.IdentityParts{ServiceAccounts: externalagents.New(ids, store), People: people.New(ids, store)})
 }
 
 func (s *answerStack) person(name string) context.Context {
@@ -189,7 +189,7 @@ func (s *answerStack) assistant(name string) uuid.UUID {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if _, err := s.ids.CreateAssistantAccount(s.t.Context(), serviceaccounts.NewAssistantAccount{ID: id, DisplayName: name, CreatedBy: s.adaID()}); err != nil {
+	if _, err := s.ids.CreateAssistantAccount(s.t.Context(), externalagents.NewAssistantAccount{ID: id, DisplayName: name, CreatedBy: s.adaID()}); err != nil {
 		s.t.Fatal(err)
 	}
 	return id

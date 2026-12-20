@@ -19,9 +19,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
@@ -69,7 +69,7 @@ func newHandlers(t *testing.T) (http.Handler, *httpapi.Handlers) {
 		t.Fatal(err)
 	}
 	people := module.NewAccounts(identities, module.IdentityParts{
-		ServiceAccounts: serviceaccounts.New(identities, accounts), People: people.New(identities, accounts),
+		ServiceAccounts: externalagents.New(identities, accounts), People: people.New(identities, accounts),
 	})
 	// A fixed clock: usage without a month is this one's.
 	month := func() time.Time { return time.Date(2031, 3, 9, 0, 0, 0, 0, time.UTC) }

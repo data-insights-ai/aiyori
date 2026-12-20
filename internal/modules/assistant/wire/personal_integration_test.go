@@ -19,7 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/wire"
@@ -62,7 +62,7 @@ func (s *answerStack) personal(t *testing.T) module.Personal {
 	}
 	core := moduletest.Core(t)
 	core.Pool, core.Events, core.Identity, core.Chat, core.Audit = s.pool, outbox.NewWriter(outbox.Table(s.pool), nil), s.ids.Core(), s.chats, audits
-	core.IdentityParts = module.IdentityParts{ServiceAccounts: serviceaccounts.New(s.ids.Core(), testdb.IdentityStore(s.pool, false))}
+	core.IdentityParts = module.IdentityParts{ServiceAccounts: externalagents.New(s.ids.Core(), testdb.IdentityStore(s.pool, false))}
 	core.ChatParts = module.ChatParts{Records: records.New(s.chats, testdb.ChatStore(s.pool))}
 	built, err := module.BuildAll(module.WithNeeds(features.List(), wire.Name), &module.Env{}, core)
 	if err != nil {

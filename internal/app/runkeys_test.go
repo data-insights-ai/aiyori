@@ -12,7 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // A script's run key reads its channel through MCP and is refused another
@@ -26,7 +26,7 @@ func TestARunKeyReadsItsChannelThroughMCPAndNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := uuid.NewV7()
-	issued, err := w.app.parts.ServiceAccounts.IssueRunKey(t.Context(), serviceaccounts.RunKey{
+	issued, err := w.app.parts.ServiceAccounts.IssueRunKey(t.Context(), externalagents.RunKey{
 		RunID: run, PersonID: w.owner, ChannelID: w.allowed, ExpiresAt: time.Now().Add(5 * time.Minute),
 	})
 	if err != nil {

@@ -72,7 +72,7 @@ type Sources struct {
 	// or while it is switched off (module.Core.Agents).
 	Assistants Assistants
 	// Own are the caller's own service accounts (listMyServiceAccounts),
-	// a few at most (serviceaccounts.MaxOwned).
+	// a few at most (externalagents.MaxOwned).
 	Own func(ctx context.Context) ([]identity.User, error)
 	// Every is a page of at most limit service accounts after cursor, by
 	// name, and the next cursor, empty after the last (listUsers with

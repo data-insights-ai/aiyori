@@ -11,7 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
@@ -62,7 +62,7 @@ func (w *world) ChangeHosted(ctx context.Context, _ uuid.UUID, c api.AssistantCh
 	return api.Assistant{DisplayName: *c.DisplayName}, nil
 }
 
-func (w *world) CreateServiceAccount(ctx context.Context, req serviceaccounts.NewServiceAccount) (identity.User, error) {
+func (w *world) CreateServiceAccount(ctx context.Context, req externalagents.NewServiceAccount) (identity.User, error) {
 	w.record(ctx, "createServiceAccount")
 	if req.Personal == nil || !*req.Personal {
 		return identity.User{}, errors.New("not the owner's")

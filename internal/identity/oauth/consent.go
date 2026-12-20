@@ -17,8 +17,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
@@ -279,7 +279,7 @@ func (s *Service) account(ctx context.Context, p identity.Principal, a Approval,
 		name = c.Name
 	}
 	personal := true
-	u, err := s.accounts.CreateServiceAccount(ctx, serviceaccounts.NewServiceAccount{DisplayName: name, Personal: &personal})
+	u, err := s.accounts.CreateServiceAccount(ctx, externalagents.NewServiceAccount{DisplayName: name, Personal: &personal})
 	return u, err == nil, err
 }
 

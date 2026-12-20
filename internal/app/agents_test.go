@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // a2aWorld is the key world with the organization's assistant, a member
@@ -24,7 +24,7 @@ func a2aWorld(t *testing.T) (keyWorld, uuid.UUID) {
 	// The organization's assistant is an account of kind assistant; its
 	// model and instructions are the assistant module's, which A2A does not
 	// read.
-	helperAccount := serviceaccounts.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Helper", CreatedBy: w.owner}
+	helperAccount := externalagents.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Helper", CreatedBy: w.owner}
 	a, err := w.app.parts.ServiceAccounts.CreateAssistantAccount(admin, helperAccount)
 	if err != nil {
 		t.Fatal(err)

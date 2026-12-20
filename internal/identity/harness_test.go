@@ -11,12 +11,12 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 )
 
@@ -24,7 +24,7 @@ import (
 type harness struct {
 	t               *testing.T
 	service         *identity.Service
-	serviceAccounts *serviceaccounts.Service
+	serviceAccounts *externalagents.Service
 	people          *people.Service
 	records         *records.Service
 	invitations     *invitations.Service
@@ -50,7 +50,7 @@ func newHarness(t *testing.T, opts ...identity.Option) *harness {
 	}
 	service.SetAccountMail(h.mail)
 	h.service = service
-	h.serviceAccounts = serviceaccounts.New(service, h.store)
+	h.serviceAccounts = externalagents.New(service, h.store)
 	h.people = people.New(service, h.store)
 	h.records = records.New(service, h.store)
 	h.invitations = invitations.New(service, h.store)

@@ -14,9 +14,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	idpeople "github.com/data-insights-ai/aiyori/internal/identity/people"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
@@ -58,7 +58,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h.identities = module.NewAccounts(identities, module.IdentityParts{
-		ServiceAccounts: serviceaccounts.New(identities, h.accounts), People: idpeople.New(identities, h.accounts),
+		ServiceAccounts: externalagents.New(identities, h.accounts), People: idpeople.New(identities, h.accounts),
 	})
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	h.store = assistanttest.NewStore()

@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/guests"
 	"github.com/data-insights-ai/aiyori/internal/identity/hosts"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -29,7 +30,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/identity/pictures"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -52,7 +52,7 @@ type Handlers struct {
 type Parts struct {
 	SignOn          *signon.Service
 	Pictures        *pictures.Service
-	ServiceAccounts *serviceaccounts.Service
+	ServiceAccounts *externalagents.Service
 	People          *people.Service
 	Records         *records.Service
 	Accounts        *accounts.Service

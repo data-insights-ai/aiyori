@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"context"
@@ -10,14 +10,14 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 func TestAnAssistantAccountIsInTheDirectoryWithItsInitials(t *testing.T) {
 	h := newHarness(t)
 	admin := h.Admin()
 	ctx := h.As(admin.Token)
-	created, err := h.accounts.CreateAssistantAccount(ctx, serviceaccounts.NewAssistantAccount{
+	created, err := h.accounts.CreateAssistantAccount(ctx, externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "  release helper ", CreatedBy: admin.User.ID,
 	})
 	if err != nil || created.Kind != identity.KindAssistant || created.Initials != "RH" || created.DisplayName != "release helper" ||
@@ -41,26 +41,26 @@ func TestAssistantInitialsAreOneOrTwoLettersOrDigits(t *testing.T) {
 	h := newHarness(t)
 	admin := h.Admin()
 	ctx := h.As(admin.Token)
-	a, err := h.accounts.CreateAssistantAccount(ctx, serviceaccounts.NewAssistantAccount{
+	a, err := h.accounts.CreateAssistantAccount(ctx, externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Ünal", Initials: "ü", CreatedBy: admin.User.ID,
 	})
 	if err != nil || a.Initials != "Ü" {
 		t.Fatalf("created %+v, %v", a, err)
 	}
 	for _, initials := range []string{"ABC", "A!", "--"} {
-		_, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, serviceaccounts.AssistantProfile{DisplayName: "x", Initials: initials})
+		_, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, externalagents.AssistantProfile{DisplayName: "x", Initials: initials})
 		if !errors.Is(err, identity.ErrInvalidInput) {
 			t.Errorf("initials %q: %v", initials, err)
 		}
 	}
-	if _, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, serviceaccounts.AssistantProfile{DisplayName: "!!!"}); !errors.Is(err, identity.ErrInvalidInput) {
+	if _, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, externalagents.AssistantProfile{DisplayName: "!!!"}); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("a name without letters gives no initials: %v", err)
 	}
-	changed, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, serviceaccounts.AssistantProfile{DisplayName: "Support", Initials: "s2"})
+	changed, err := h.accounts.UpdateAssistantAccount(ctx, a.ID, externalagents.AssistantProfile{DisplayName: "Support", Initials: "s2"})
 	if err != nil || changed.DisplayName != "Support" || changed.Initials != "S2" {
 		t.Errorf("changed %+v, %v", changed, err)
 	}
-	_, err = h.accounts.UpdateAssistantAccount(ctx, admin.User.ID, serviceaccounts.AssistantProfile{DisplayName: "Ada"})
+	_, err = h.accounts.UpdateAssistantAccount(ctx, admin.User.ID, externalagents.AssistantProfile{DisplayName: "Ada"})
 	if !errors.Is(err, identity.ErrNotFound) {
 		t.Errorf("renamed a person: %v", err)
 	}
@@ -73,10 +73,10 @@ func TestDisablingAPersonDisablesTheirAssistants(t *testing.T) {
 	invite, _ := h.Invitations.Invite(h.As(admin.Token), "bob@example.org", identity.RoleMember)
 	bob, _ := h.Register(invite.Link, "Bob")
 	ctx := h.As(admin.Token)
-	mine, _ := h.accounts.CreateAssistantAccount(ctx, serviceaccounts.NewAssistantAccount{
+	mine, _ := h.accounts.CreateAssistantAccount(ctx, externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Bob's helper", OwnerID: &bob.User.ID, CreatedBy: bob.User.ID,
 	})
-	org, _ := h.accounts.CreateAssistantAccount(ctx, serviceaccounts.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Org helper", CreatedBy: admin.User.ID})
+	org, _ := h.accounts.CreateAssistantAccount(ctx, externalagents.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Org helper", CreatedBy: admin.User.ID})
 
 	if _, err := h.Accounts.DisableUser(ctx, bob.User.ID); err != nil {
 		t.Fatal(err)
@@ -107,10 +107,10 @@ func TestEveryoneSeesAPersonsAssistantButOnlyTheOwnerAndAdminsAddIt(t *testing.T
 	bob, _ := h.Register(invite.Link, "Bob")
 	invite, _ = h.Invitations.Invite(h.As(admin.Token), "carla@example.org", identity.RoleMember)
 	carla, _ := h.Register(invite.Link, "Carla")
-	mine, _ := h.accounts.CreateAssistantAccount(h.As(bob.Token), serviceaccounts.NewAssistantAccount{
+	mine, _ := h.accounts.CreateAssistantAccount(h.As(bob.Token), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Bob's helper", OwnerID: &bob.User.ID, CreatedBy: bob.User.ID,
 	})
-	org, _ := h.accounts.CreateAssistantAccount(h.As(admin.Token), serviceaccounts.NewAssistantAccount{
+	org, _ := h.accounts.CreateAssistantAccount(h.As(admin.Token), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Org helper", CreatedBy: admin.User.ID,
 	})
 
@@ -183,7 +183,7 @@ func TestAnAssistantsProfileShowsItsOwnerAndInitials(t *testing.T) {
 	admin := h.Admin()
 	bob := h.Member()
 	asBob := h.As(bob.Token)
-	mine, err := h.accounts.CreateAssistantAccount(asBob, serviceaccounts.NewAssistantAccount{
+	mine, err := h.accounts.CreateAssistantAccount(asBob, externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Notes", OwnerID: new(bob.User.ID), CreatedBy: bob.User.ID,
 	})
 	if err != nil {
@@ -196,7 +196,7 @@ func TestAnAssistantsProfileShowsItsOwnerAndInitials(t *testing.T) {
 	if !seen.Addable {
 		t.Error("an admin cannot add a member's assistant")
 	}
-	if _, err := h.accounts.UpdateAssistantAccount(asBob, mine.ID, serviceaccounts.AssistantProfile{DisplayName: "Notebook"}); err != nil {
+	if _, err := h.accounts.UpdateAssistantAccount(asBob, mine.ID, externalagents.AssistantProfile{DisplayName: "Notebook"}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(h.Store.Events(), identity.ProfileEvent(mine.ID)) {
@@ -212,7 +212,7 @@ func TestDisablingAnOwnerAnnouncesItsAssistantsAsDisabled(t *testing.T) {
 	h := newHarness(t)
 	admin := h.Admin()
 	bob := h.Member()
-	mine, err := h.accounts.CreateAssistantAccount(h.As(bob.Token), serviceaccounts.NewAssistantAccount{
+	mine, err := h.accounts.CreateAssistantAccount(h.As(bob.Token), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Notes", OwnerID: new(bob.User.ID), CreatedBy: bob.User.ID,
 	})
 	if err != nil {

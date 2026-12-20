@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"errors"

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package serviceaccounts is identity's accounts that are not people: the
+// Package externalagents is identity's accounts that are not people: the
 // service accounts of scripts and integrations with their keys, the
 // assistants' accounts, and the keys of a script's run (ADR 0010). It is
 // a part of identity's core on its Kernel; the accounts and keys are the
 // root's, which disables and erases them.
-package serviceaccounts
+package externalagents
 
 import (
 	"context"

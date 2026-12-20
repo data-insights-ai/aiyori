@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"errors"
@@ -14,8 +14,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // A run's key is the person's, reads only, reaches only the run's
@@ -27,7 +27,7 @@ func TestARunKeyReadsOnlyTheRunsChannelUntilTheRunEnds(t *testing.T) {
 	h := newHarness(t, identity.WithChannels(reads), identity.WithAudit(&log))
 	bob := h.Member()
 	reads[channel] = []uuid.UUID{bob.User.ID}
-	issued, err := h.accounts.IssueRunKey(t.Context(), serviceaccounts.RunKey{
+	issued, err := h.accounts.IssueRunKey(t.Context(), externalagents.RunKey{
 		RunID: run, PersonID: bob.User.ID, ChannelID: channel, ExpiresAt: h.Now.Add(10 * time.Minute),
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestARunKeyNeedsAnEnabledPersonWhoReadsTheChannel(t *testing.T) {
 	reads := identitytest.Readable{}
 	h := newHarness(t, identity.WithChannels(reads))
 	bob := h.Member()
-	in := serviceaccounts.RunKey{RunID: uuid.NewV7(), PersonID: bob.User.ID, ChannelID: channel, ExpiresAt: h.Now.Add(time.Minute)}
+	in := externalagents.RunKey{RunID: uuid.NewV7(), PersonID: bob.User.ID, ChannelID: channel, ExpiresAt: h.Now.Add(time.Minute)}
 	if _, err := h.accounts.IssueRunKey(t.Context(), in); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("a channel bob does not read: %v, want identity.ErrInvalidInput", err)
 	}
@@ -92,7 +92,7 @@ func TestARunKeyReadsNoMoreThanTheKeyThatAsked(t *testing.T) {
 		}
 		return key.ID
 	}
-	in := serviceaccounts.RunKey{RunID: uuid.NewV7(), PersonID: bob.User.ID, AskerKeyID: asker(), ChannelID: channel, ExpiresAt: h.Now.Add(time.Minute)}
+	in := externalagents.RunKey{RunID: uuid.NewV7(), PersonID: bob.User.ID, AskerKeyID: asker(), ChannelID: channel, ExpiresAt: h.Now.Add(time.Minute)}
 	issued, err := h.accounts.IssueRunKey(t.Context(), in)
 	if err != nil || !slices.Equal(issued.Key.Scopes, []string{identity.ScopeIdentityRead}) {
 		t.Fatalf("the key %+v, %v; want the asker's read scopes only", issued.Key, err)
@@ -121,7 +121,7 @@ func TestARunKeyIsDeletedAtTheRunsEndOrByTheSweep(t *testing.T) {
 	bob := h.Member()
 	reads[channel] = []uuid.UUID{bob.User.ID}
 	issue := func(d time.Duration) identity.IssuedAPIKey {
-		issued, err := h.accounts.IssueRunKey(t.Context(), serviceaccounts.RunKey{
+		issued, err := h.accounts.IssueRunKey(t.Context(), externalagents.RunKey{
 			RunID: uuid.NewV7(), PersonID: bob.User.ID, ChannelID: channel, ExpiresAt: h.Now.Add(d),
 		})
 		if err != nil {

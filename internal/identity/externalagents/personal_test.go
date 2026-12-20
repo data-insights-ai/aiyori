@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package serviceaccounts_test
+package externalagents_test
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 )
 
@@ -29,7 +29,7 @@ func TestAPersonCreatesTheirOwnServiceAccount(t *testing.T) {
 	ada := h.As(h.Member().Token)
 	adaID := must(h.Service.Me(ada))(t).ID
 
-	bot, err := h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"})
+	bot, err := h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,28 +40,28 @@ func TestAPersonCreatesTheirOwnServiceAccount(t *testing.T) {
 	if e.Action != audit.ServiceAccountCreated || e.Details["owner"] != adaID.String() {
 		t.Errorf("audited %+v", e)
 	}
-	_, err = h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Ops", Personal: new(false)})
+	_, err = h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Ops", Personal: new(false)})
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("a member creates the workspace's: %v", err)
 	}
-	_, err = h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Root", Role: identity.RoleAdmin})
+	_, err = h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Root", Role: identity.RoleAdmin})
 	if !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("a personal admin: %v", err)
 	}
 	channel := uuid.NewV7()
 	readable[channel] = []uuid.UUID{admin.User.ID}
 	guest := h.As(h.Guest(admin.Token, 30, channel).Token)
-	_, err = h.accounts.CreateServiceAccount(guest, serviceaccounts.NewServiceAccount{DisplayName: "Guest bot"})
+	_, err = h.accounts.CreateServiceAccount(guest, externalagents.NewServiceAccount{DisplayName: "Guest bot"})
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("a guest's: %v", err)
 	}
 
 	asAdmin := h.As(admin.Token)
-	ops, err := h.accounts.CreateServiceAccount(asAdmin, serviceaccounts.NewServiceAccount{DisplayName: "Ops"})
+	ops, err := h.accounts.CreateServiceAccount(asAdmin, externalagents.NewServiceAccount{DisplayName: "Ops"})
 	if err != nil || ops.OwnerID != nil {
 		t.Errorf("an admin's is the workspace's: %+v, %v", ops, err)
 	}
-	mine, err := h.accounts.CreateServiceAccount(asAdmin, serviceaccounts.NewServiceAccount{DisplayName: "Claude", Personal: new(true)})
+	mine, err := h.accounts.CreateServiceAccount(asAdmin, externalagents.NewServiceAccount{DisplayName: "Claude", Personal: new(true)})
 	if err != nil || mine.OwnerID == nil || *mine.OwnerID != admin.User.ID {
 		t.Errorf("an admin's own: %+v, %v", mine, err)
 	}
@@ -78,7 +78,7 @@ func TestTheWorkspaceDecidesWhoCreatesServiceAccounts(t *testing.T) {
 	h := newHarness(t)
 	admin := h.As(h.Admin().Token)
 	ada := h.As(h.Member().Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	if err := h.accounts.MayUseOwn(ada, bot.ID); err != nil {
 		t.Errorf("the owner uses their own: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestTheWorkspaceDecidesWhoCreatesServiceAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Gemini"})
+	_, err = h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Gemini"})
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("created while only admins may: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestTheWorkspaceDecidesWhoCreatesServiceAccounts(t *testing.T) {
 	if !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("used while only admins may: %v", err)
 	}
-	_, err = h.accounts.CreateServiceAccount(admin, serviceaccounts.NewServiceAccount{DisplayName: "Claude", Personal: new(true)})
+	_, err = h.accounts.CreateServiceAccount(admin, externalagents.NewServiceAccount{DisplayName: "Claude", Personal: new(true)})
 	if err != nil {
 		t.Errorf("an admin's own: %v", err)
 	}
@@ -116,21 +116,21 @@ func TestAPersonOwnsAFewServiceAccounts(t *testing.T) {
 	h := newHarness(t)
 	ada := h.As(h.Member().Token)
 	var first identity.User
-	for i := range serviceaccounts.MaxPersonal {
-		u := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: fmt.Sprintf("Bot %d", i)}))(t)
+	for i := range externalagents.MaxPersonal {
+		u := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: fmt.Sprintf("Bot %d", i)}))(t)
 		if i == 0 {
 			first = u
 		}
 	}
-	_, err := h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "One more"})
-	if !errors.Is(err, serviceaccounts.ErrTooManyPersonal) || !errors.Is(err, identity.ErrConflict) {
+	_, err := h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "One more"})
+	if !errors.Is(err, externalagents.ErrTooManyPersonal) || !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("one beyond the limit: %v", err)
 	}
 	_, err = h.accounts.DisableMyServiceAccount(ada, first.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "One more"})
+	_, err = h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "One more"})
 	if err != nil {
 		t.Errorf("after disabling one: %v", err)
 	}
@@ -141,8 +141,8 @@ func TestAPersonOwnsAFewServiceAccounts(t *testing.T) {
 func TestCreatingAndDisablingStopsAtTheTotal(t *testing.T) {
 	h := newHarness(t)
 	ada := h.As(h.Member().Token)
-	for i := range serviceaccounts.MaxOwned {
-		u, err := h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: fmt.Sprintf("Bot %d", i)})
+	for i := range externalagents.MaxOwned {
+		u, err := h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: fmt.Sprintf("Bot %d", i)})
 		if err != nil {
 			t.Fatalf("account %d: %v", i, err)
 		}
@@ -151,8 +151,8 @@ func TestCreatingAndDisablingStopsAtTheTotal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err := h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "One more"})
-	if !errors.Is(err, serviceaccounts.ErrTooManyOwned) || !errors.Is(err, identity.ErrConflict) {
+	_, err := h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "One more"})
+	if !errors.Is(err, externalagents.ErrTooManyOwned) || !errors.Is(err, identity.ErrConflict) {
 		t.Errorf("one beyond the total: %v", err)
 	}
 }
@@ -165,7 +165,7 @@ func TestOnlyTheOwnerIssuesAPersonalAccountsKey(t *testing.T) {
 	admin := h.As(h.Admin().Token)
 	ada := h.As(h.Member().Token)
 	bob := h.As(h.MailedMember(admin, "carol@example.org", "Carol").Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	key := identity.NewAPIKey{Name: "grok", Scopes: []string{identity.ScopeIdentityRead}}
 
 	_, err := h.accounts.CreateServiceAccountKey(admin, bot.ID, key)
@@ -214,7 +214,7 @@ func TestAnOwnerDisablesTheirServiceAccount(t *testing.T) {
 	admin := h.As(h.Admin().Token)
 	ada := h.As(h.Member().Token)
 	bob := h.As(h.MailedMember(admin, "carol@example.org", "Carol").Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	issued := must(h.accounts.CreateServiceAccountKey(ada, bot.ID, identity.NewAPIKey{Name: "grok", Scopes: []string{identity.ScopeIdentityRead}}))(t)
 
 	_, err := h.accounts.DisableMyServiceAccount(bob, bot.ID)
@@ -247,7 +247,7 @@ func TestAPersonalAccountEndsWithItsOwner(t *testing.T) {
 	admin := h.As(h.Admin().Token)
 	member := h.Member()
 	ada := h.As(member.Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	issued := must(h.accounts.CreateServiceAccountKey(ada, bot.ID, identity.NewAPIKey{Name: "grok", Scopes: []string{identity.ScopeIdentityRead}}))(t)
 
 	_, err := h.Accounts.DisableUser(admin, member.User.ID)
@@ -297,7 +297,7 @@ func TestTheDirectoryOffersAPersonalAccountToWriteToNotToAdd(t *testing.T) {
 	h := newHarness(t)
 	admin := h.As(h.Admin().Token)
 	ada := h.As(h.Member().Token)
-	bot := must(h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Grok"}))(t)
+	bot := must(h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Grok"}))(t)
 	for _, c := range []struct {
 		name       string
 		as         context.Context
@@ -333,7 +333,7 @@ func TestCreatingOnesOwnLocksTheOwnerFirst(t *testing.T) {
 	ada := h.As(h.Member().Token)
 	var locks []string
 	h.Store.TraceLocks(func(call string) { locks = append(locks, call) })
-	_, err := h.accounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "Bot"})
+	_, err := h.accounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "Bot"})
 	if err != nil || !slices.Equal(locks, []string{"LockUser"}) {
 		t.Errorf("locks: %v, %v", locks, err)
 	}

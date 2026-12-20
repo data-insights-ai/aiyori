@@ -4,10 +4,10 @@ package module
 
 import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	identityparts "github.com/data-insights-ai/aiyori/internal/identity/parts"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/visitors"
 )
 
@@ -29,7 +29,7 @@ type Accounts struct {
 // services, whose types share the name Service.
 type (
 	identityCore    = identity.Service
-	serviceAccounts = serviceaccounts.Service
+	serviceAccounts = externalagents.Service
 	peopleService   = people.Service
 	recordsService  = records.Service
 	visitorsService = visitors.Service

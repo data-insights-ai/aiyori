@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // agentWorld is the key world with Bob's own service account and the
@@ -30,11 +30,11 @@ func newAgentWorld(t *testing.T) agentWorld {
 		return identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7(), SignedInAt: time.Now()}
 	}
 	ada, bob := identity.WithPrincipal(t.Context(), session(w.owner, identity.RoleAdmin)), identity.WithPrincipal(t.Context(), session(w.bob, identity.RoleMember))
-	org, err := w.app.parts.ServiceAccounts.CreateServiceAccount(ada, serviceaccounts.NewServiceAccount{DisplayName: "CI"})
+	org, err := w.app.parts.ServiceAccounts.CreateServiceAccount(ada, externalagents.NewServiceAccount{DisplayName: "CI"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	own, err := w.app.parts.ServiceAccounts.CreateServiceAccount(bob, serviceaccounts.NewServiceAccount{DisplayName: "Bob's tool"})
+	own, err := w.app.parts.ServiceAccounts.CreateServiceAccount(bob, externalagents.NewServiceAccount{DisplayName: "Bob's tool"})
 	if err != nil {
 		t.Fatal(err)
 	}

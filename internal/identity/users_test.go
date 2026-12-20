@@ -11,9 +11,9 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 func TestDisablingAnAccountTakesEveryAccessAway(t *testing.T) {
@@ -81,7 +81,7 @@ func TestAnAdminKeyCannotDisableAdmins(t *testing.T) {
 	ada := h.admin()
 	invite, _ := h.invitations.Invite(h.as(ada.Token), "grace@example.org", identity.RoleAdmin)
 	grace, _ := h.register(invite.Link, "Grace")
-	bot, _ := h.serviceAccounts.CreateServiceAccount(h.as(ada.Token), serviceaccounts.NewServiceAccount{DisplayName: "Ops bot", Role: identity.RoleAdmin})
+	bot, _ := h.serviceAccounts.CreateServiceAccount(h.as(ada.Token), externalagents.NewServiceAccount{DisplayName: "Ops bot", Role: identity.RoleAdmin})
 	key, _ := h.serviceAccounts.CreateServiceAccountKey(h.as(ada.Token), bot.ID, identity.NewAPIKey{Name: "k", Scopes: []string{identity.ScopeIdentityAdminWrite}})
 	asBot, _ := h.asKeyIn(key.Token, identity.ScopeIdentityWrite)
 
@@ -216,7 +216,7 @@ func TestPeopleOfKeepsEnabledPeopleOnly(t *testing.T) {
 	if _, err := h.accounts.DisableUser(h.as(ada.Token), bob.User.ID); err != nil {
 		t.Fatal(err)
 	}
-	helper, err := h.serviceAccounts.CreateAssistantAccount(h.as(ada.Token), serviceaccounts.NewAssistantAccount{
+	helper, err := h.serviceAccounts.CreateAssistantAccount(h.as(ada.Token), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Helper", CreatedBy: ada.User.ID,
 	})
 	if err != nil {
