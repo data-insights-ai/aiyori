@@ -95,7 +95,9 @@ func (s *server) startRun(ctx context.Context, assistant api.DirectoryEntry, in 
 		return api.Message{}, "", err
 	}
 	var reply api.Message
-	for _, c := range list.Items {
+	waiting := map[string]api.AssistantConfirmation{}
+	for _, c := range list {
+		waiting[c.Id.String()] = c
 		if c.Id.String() == in.Resume[0].InterruptID {
 			if reply, err = s.reply(ctx, assistant.Id.String(), c.ReplyId.String()); err != nil {
 				return api.Message{}, "", err
@@ -106,7 +108,11 @@ func (s *server) startRun(ctx context.Context, assistant api.DirectoryEntry, in 
 		return api.Message{}, "", errors.New("the interrupt waits no more: decided, expired or replaced")
 	}
 	for _, res := range in.Resume {
-		if _, err := s.ops.decide(ctx, res.InterruptID, res.Status == "resolved" && approved(res.Payload)); err != nil {
+		c, ok := waiting[res.InterruptID]
+		if !ok {
+			return api.Message{}, "", errors.New("the interrupt waits no more: decided, expired or replaced")
+		}
+		if err := s.ops.decide(ctx, c, res.Status == "resolved" && approved(res.Payload)); err != nil {
 			return api.Message{}, "", err
 		}
 	}

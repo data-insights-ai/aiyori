@@ -9,6 +9,37 @@ import { server } from '../../../mocks/server';
 import { ConfirmCall } from './ConfirmCall';
 import type { AssistantConfirmation, Decision } from './hookQueries';
 
+/** The calls among the person's proposals; each decision is noted as
+ * the person made it (an acceptance's edits with confirm true). */
+function serve(items: AssistantConfirmation[], decided: Decision[] = []) {
+  server.use(
+    http.get('/proposals', ({ response }) =>
+      response(200).json({
+        items: items.map((c) => ({
+          id: c.id,
+          kind: 'toolCall',
+          proposedBy: c.assistantId,
+          channelId: c.channelId,
+          messageId: c.replyId,
+          createdAt: c.createdAt,
+          decidable: true,
+          details: c,
+        })),
+      }),
+    ),
+    http.post('/proposals/{proposalId}/acceptance', async ({ params, request, response }) => {
+      const edits = (await request.json())?.edits;
+      decided.push({ confirm: true, ...(edits as Omit<Decision, 'confirm'>) });
+      const c = items.find((x) => x.id === params.proposalId);
+      return response(200).json({ kind: 'toolCall', details: { ...c, state: 'confirmed' } });
+    }),
+    http.post('/proposals/{proposalId}/rejection', ({ response }) => {
+      decided.push({ confirm: false });
+      return response(204).empty();
+    }),
+  );
+}
+
 const reading: AssistantConfirmation = {
   id: '01900000-0000-7000-8000-000000000001',
   assistantId: '01900000-0000-7000-8000-000000000002',
@@ -27,23 +58,7 @@ const reading: AssistantConfirmation = {
 
 test('a script that asks to read the conversation is confirmed with or without reading', async () => {
   const decided: Decision[] = [];
-  server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [reading] }),
-    ),
-    http.put(
-      '/assistant-confirmations/{confirmationId}/decision',
-      async ({ request, response }) => {
-        const body = await request.json();
-        decided.push(body);
-        return response(200).json({
-          ...reading,
-          state: 'confirmed',
-          readGranted: body.readChannel === true,
-        });
-      },
-    ),
-  );
+  serve([reading], decided);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ConfirmCall replyId={reading.replyId} author="Helper" />
@@ -77,11 +92,7 @@ test('a command with internet and a web page show what the person confirms, in f
     input: { url: 'https://news.example.com/?q=secret' },
     readsChannel: false,
   };
-  server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [command, page] }),
-    ),
-  );
+  serve([command, page]);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ConfirmCall replyId={command.replyId} author="Helper" />
@@ -99,11 +110,7 @@ test('a command with internet and a web page show what the person confirms, in f
 
 test('a command without internet that a rule asks to confirm says it has no network', async () => {
   const offline = { ...reading, tool: 'run', input: { command: 'make test' }, readsChannel: false };
-  server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [offline] }),
-    ),
-  );
+  serve([offline]);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ConfirmCall replyId={offline.replyId} author="Helper" />
@@ -124,11 +131,7 @@ test('a mail an assistant would send shows its recipients and text in full befor
     target: '',
     readsChannel: false,
   };
-  server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [sending] }),
-    ),
-  );
+  serve([sending]);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ConfirmCall replyId={sending.replyId} author="Helper" />
@@ -160,18 +163,7 @@ const mail: AssistantConfirmation = {
 };
 
 function decides(confirmation: AssistantConfirmation, decided: Decision[]) {
-  server.use(
-    http.get('/assistant-confirmations', ({ response }) =>
-      response(200).json({ items: [confirmation] }),
-    ),
-    http.put(
-      '/assistant-confirmations/{confirmationId}/decision',
-      async ({ request, response }) => {
-        decided.push(await request.json());
-        return response(200).json({ ...confirmation, state: 'confirmed' });
-      },
-    ),
-  );
+  serve([confirmation], decided);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ConfirmCall replyId={confirmation.replyId} author="Helper" />
@@ -212,7 +204,7 @@ test('allowing every outbound tool warns first, and a refusal allows nothing', a
   expect(screen.getByText('Acts without asking you')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Refuse' }));
   await waitFor(() => {
-    expect(decided).toEqual([{ confirm: false, callHash: 'a'.repeat(64) }]);
+    expect(decided).toEqual([{ confirm: false }]);
   });
 });
 

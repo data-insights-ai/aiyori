@@ -471,7 +471,7 @@ test('the Activity tab counts what the page lists under All', async () => {
   expect(screen.getByText(`Activity badge: ${count ?? ''}`)).toBeInTheDocument();
 });
 
-test('a skill proposal names the assistant that proposed it and leads to the proposals', async () => {
+test('a skill proposal names the assistant that proposed it and leads to Waiting for you', async () => {
   notifyMe('skillProposal', { actorId: mockReleaseHelper()?.id ?? '' });
   renderAt('/');
   await userEvent.click(await screen.findByRole('tab', { name: /^Reminders and tasks/ }));
@@ -480,7 +480,7 @@ test('a skill proposal names the assistant that proposed it and leads to the pro
     await within(list).findByRole('link', {
       name: /Release Helper proposes a skill for you to review/,
     }),
-  ).toHaveAttribute('href', '/settings/ai/skill-proposals');
+  ).toHaveAttribute('href', '/activity');
 });
 
 test('a linked group that took the person out names the group, under Channels', async () => {

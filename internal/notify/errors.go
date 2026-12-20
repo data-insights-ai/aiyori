@@ -11,4 +11,7 @@ var (
 	ErrNotFound = errors.New("notify: not found")
 	// ErrInvalidInput: a field is malformed.
 	ErrInvalidInput = errors.New("notify: invalid input")
+	// ErrConflict: the proposal is not decided here (a workflow's question
+	// is answered at its message).
+	ErrConflict = errors.New("notify: conflict")
 )

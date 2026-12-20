@@ -2,6 +2,7 @@
 // The workflows' part of the mock server: a channel's workflows and the
 // catalog of kinds, their runs, the workspace's policy and a channel's
 // own limits.
+import { resetAsksMock } from './asks';
 import { channelLimitsHandlers, resetChannelLimitsMock } from './limits';
 import { resetWorkflowPolicyMock, workflowPolicyHandlers } from './policy';
 import { workflowRunsHandlers, workflowRunUseHandlers } from './runs';
@@ -21,4 +22,7 @@ export function reset() {
   resetWorkflowsMock();
   resetWorkflowPolicyMock();
   resetChannelLimitsMock();
+  resetAsksMock();
 }
+
+export { addAsk } from './asks';

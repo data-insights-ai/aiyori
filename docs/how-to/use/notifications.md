@@ -11,6 +11,26 @@ shown stays. Direct
 messages and thread replies are not notifications: their conversations
 and threads are in Activity until you read them.
 
+## Decide what waits for you
+
+At the top of the Activity page, **Waiting for you** lists, oldest first
+and with how many, everything an agent or a workflow left for your yes:
+
+- a **message** one of your agents proposes: **Send**, **Edit** or
+  **Discard** it;
+- a **skill** an assistant proposes to add or change: **Review** opens
+  it to compare every file, then accept, edit and accept, or reject it;
+- a **tool call** an assistant's answer waits for, or a question it asks
+  you: confirm or refuse it, or answer it, as under the answer;
+- an **entry** an assistant proposes for a conversation's record:
+  **Accept** or **Reject** it;
+- a **question of a workflow** that asks you: **Answer on the message**
+  leads to its message, where its buttons answer it.
+
+The list follows changes live. The places these come from (the
+conversation, the record, **Settings → AI → Skills**) say how many wait
+and lead here. Through the API they are one collection, `/proposals`.
+
 ## Get push notifications
 
 A push notification reaches your phone or computer even when Aiyori is

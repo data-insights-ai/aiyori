@@ -62,9 +62,12 @@ func TestTheOwnerSendsAProposalAsTheirTool(t *testing.T) {
 	if got := p.Messages(p.ada, p.channelID); slices.Contains(got, "Draft: we ship Friday") {
 		t.Fatalf("posted before the owner sent it: %v", got)
 	}
-	page, err := p.Service.Proposals(p.ada, "", 0)
-	if err != nil || len(page.Items) != 1 || page.Items[0].ID != m.ID {
-		t.Fatalf("the owner's list: %+v, %v", page, err)
+	waiting, err := p.Service.Waiting(p.ada, uuid.UUID{}, nil, 10)
+	if err != nil || len(waiting) != 1 || waiting[0].ID != m.ID {
+		t.Fatalf("the owner's list: %+v, %v", waiting, err)
+	}
+	if other, err := p.Service.Waiting(p.ada, uuid.NewV7(), nil, 10); err != nil || len(other) != 0 {
+		t.Errorf("another channel's list: %+v, %v", other, err)
 	}
 	if events := p.EventsOf(scheduledmessages.ProposalChanged); len(events) != 1 || events[0].UserID != p.adaID || events[0].MessageProposalID != m.ID {
 		t.Errorf("events: %+v", events)
@@ -106,8 +109,11 @@ func TestOnlyTheOwnerDecidesOnAProposal(t *testing.T) {
 			t.Errorf("another person's %s: %v", name, err)
 		}
 	}
-	if page, _ := p.Service.Proposals(bob, "", 0); len(page.Items) != 0 {
-		t.Errorf("another person's list: %+v", page.Items)
+	if list, _ := p.Service.Waiting(bob, uuid.UUID{}, nil, 10); len(list) != 0 {
+		t.Errorf("another person's list: %+v", list)
+	}
+	if _, err := p.Service.Decides(p.tool, m.ID); !errors.Is(err, scheduledmessages.ErrNotFound) {
+		t.Errorf("the tool decides its own: %v", err)
 	}
 	if _, err := p.Service.MessageProposal(p.tool, m.ID); err != nil {
 		t.Errorf("the tool reads its own: %v", err)

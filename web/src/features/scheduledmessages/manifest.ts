@@ -18,8 +18,15 @@ const scheduledRoute = createRoute({
 export const scheduledmessages = {
   routes: [scheduledRoute],
   sidebar: [ScheduledItem],
-  // What the person's AI tools propose, for them alone to send or discard.
+  // What the person's agents propose, for them alone to send or discard,
+  // in Waiting for you, and the notice that leads there.
   notices: [lazyRouteComponent(() => import('./proposals'), 'ProposalNotices')],
+  proposals: [
+    {
+      kind: 'message',
+      Part: lazyRouteComponent(() => import('./proposals'), 'MessageProposalItem'),
+    },
+  ],
   realtime: { keys: scheduledEventKeys },
   composerActions: [() => import('./composerAction').then((m) => m.scheduleAction)],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),

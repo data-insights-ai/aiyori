@@ -26,12 +26,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders/reminderstest"
+	"github.com/data-insights-ai/aiyori/internal/notify/notifytest"
 )
 
 // all is a full server from this module's handlers; the rest is a nil
 // interface one level deeper.
 type all struct {
 	*httpapi.Handlers
+	*notifytest.ProposalsAPI
 	others
 }
 
@@ -43,10 +45,13 @@ func statusOf(err error) int {
 	if status, ok := httpapi.Status(err); ok {
 		return status
 	}
+	if status, ok := notifytest.ProposalStatus(err); ok {
+		return status
+	}
 	switch {
 	case errors.Is(err, chat.ErrNotFound), errors.Is(err, reminders.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, chat.ErrForbidden), errors.Is(err, reminders.ErrForbidden):
+	case errors.Is(err, chat.ErrForbidden), errors.Is(err, reminders.ErrForbidden), errors.Is(err, identity.ErrForbidden):
 		return http.StatusForbidden
 	case errors.Is(err, chat.ErrInvalidInput), errors.Is(err, reminders.ErrInvalidInput):
 		return http.StatusUnprocessableEntity
@@ -74,7 +79,8 @@ func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *clien
 	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService, memory.WithClock(clock))
 	parts := memorytest.PartsOf(service)
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) { apitest.Error(w, err, statusOf(err)) }
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(parts.Record, parts.Notes)}, nil,
+	h := httpapi.NewHandlers(parts.Record, parts.Notes)
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: h, ProposalsAPI: notifytest.ProposalHandlers(h.Proposals())}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t, chats: chats, parts: chattest.WithParts(chats, chatStore)}
@@ -127,18 +133,8 @@ func TestTheEntryOperations(t *testing.T) {
 		t.Fatalf("propose: %d %s", proposed.Code, proposed.Body)
 	}
 	entry := decode[api.ChannelEntryList](t, proposed).Items[0]
-	if rec := c.do(http.MethodPost, "/channel-entries/"+entry.Id.String()+"/confirmation", map[string]any{}); rec.Code != http.StatusForbidden {
-		t.Errorf("the assistant confirms: %d", rec.Code)
-	}
-
 	c.as = ada
-	if rec := c.do(http.MethodPost, "/channel-entries/"+entry.Id.String()+"/confirmation", map[string]any{}); rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("confirmed without a date: %d", rec.Code)
-	}
-	confirmed := c.do(http.MethodPost, "/channel-entries/"+entry.Id.String()+"/confirmation", map[string]any{"dueAt": now.Add(72 * time.Hour)})
-	if confirmed.Code != http.StatusOK || decode[api.ChannelEntry](t, confirmed).State != api.ChannelEntryStateConfirmed {
-		t.Fatalf("confirm: %d %s", confirmed.Code, confirmed.Body)
-	}
+	c.acceptThroughTheProposals(t, entry, channel.ID, bot, now)
 	list := decode[api.ChannelEntryList](t, c.do(http.MethodGet, "/channels/"+channel.ID.String()+"/entries?state=confirmed&kind=actionItem", nil))
 	if len(list.Items) != 1 || list.Items[0].OwnerId == nil || uuid.UUID(*list.Items[0].OwnerId) != ada {
 		t.Fatalf("list: %+v", list.Items)
@@ -214,4 +210,36 @@ func (c *client) said(author, member uuid.UUID, markdown string) (chat.ChannelVi
 		c.t.Fatal(err)
 	}
 	return channel, message
+}
+
+// acceptThroughTheProposals has the assistant find nothing to decide and
+// the person in c accept the proposed action item among their proposals,
+// with its due date; it is gone from them after.
+func (c *client) acceptThroughTheProposals(t *testing.T, entry api.ChannelEntry, channelID, bot uuid.UUID, now time.Time) {
+	t.Helper()
+	ada := c.as
+	acceptance := "/proposals/" + entry.Id.String() + "/acceptance"
+	c.as = bot
+	if rec := c.do(http.MethodPost, acceptance, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("the assistant accepts: %d", rec.Code)
+	}
+	if list := decode[api.ProposalList](t, c.do(http.MethodGet, "/proposals", nil)); len(list.Items) != 0 {
+		t.Errorf("the assistant's proposals: %+v", list.Items)
+	}
+	c.as = ada
+	waiting := decode[api.ProposalList](t, c.do(http.MethodGet, "/proposals?kind=recordEntry&channelId="+channelID.String(), nil))
+	if len(waiting.Items) != 1 || waiting.Items[0].Id != entry.Id || waiting.Items[0].ProposedBy.String() != bot.String() ||
+		waiting.Items[0].Details["text"] != "Ship it" {
+		t.Fatalf("ada's proposals: %+v", waiting.Items)
+	}
+	if rec := c.do(http.MethodPost, acceptance, nil); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("accepted without a date: %d %s", rec.Code, rec.Body)
+	}
+	confirmed := c.do(http.MethodPost, acceptance, map[string]any{"edits": map[string]any{"dueAt": now.Add(72 * time.Hour)}})
+	if confirmed.Code != http.StatusOK || decode[api.ProposalOutcome](t, confirmed).Details["state"] != "confirmed" {
+		t.Fatalf("accept: %d %s", confirmed.Code, confirmed.Body)
+	}
+	if list := decode[api.ProposalList](t, c.do(http.MethodGet, "/proposals", nil)); len(list.Items) != 0 {
+		t.Errorf("after the acceptance: %+v", list.Items)
+	}
 }
