@@ -129,8 +129,9 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 // closeOrphans closes what the job's steps opened and still wait on
 // (claimed, not ended by the job) once their run ended other than by the
 // job: a cancel that looked before the job posted found nothing to
-// close, and the step it skipped is no longer the round's. Closing twice
-// does nothing.
+// close, and the step it skipped is no longer the round's. A step the
+// store still shows running is the round's, which closes and settles it
+// at once. Closing twice does nothing.
 func (s *Service) closeOrphans(ctx context.Context, j *job) {
 	if len(j.claims) == 0 {
 		return
@@ -139,9 +140,13 @@ func (s *Service) closeOrphans(ctx context.Context, j *job) {
 	if err != nil || !r.State.Ended() {
 		return
 	}
+	stored, err := s.p.Store.RunSteps(ctx, r.ID)
+	if err != nil {
+		return
+	}
 	var errs []error
 	for _, st := range j.claims {
-		if slices.Contains(formKinds, st.Kind) && !recorded(j.records, st.Path) {
+		if slices.Contains(formKinds, st.Kind) && !recorded(j.records, st.Path) && !running(stored, st.Path) {
 			errs = append(errs, s.closeForm(ctx, j.w, r.ID, st))
 		}
 	}
@@ -149,4 +154,10 @@ func (s *Service) closeOrphans(ctx context.Context, j *job) {
 		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a job opened for an ended run could not be closed",
 			slog.String("run", r.ID.String()), slog.Any("error", err))
 	}
+}
+
+func running(steps []workflows.StepRun, path string) bool {
+	return slices.ContainsFunc(steps, func(st workflows.StepRun) bool {
+		return st.Path == path && st.State == workflows.StepRunning
+	})
 }

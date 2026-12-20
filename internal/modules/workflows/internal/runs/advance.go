@@ -62,7 +62,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	j.next.Data = withValues(r.Data, nil)
 	// However the job stops, what it opened for a run that ended
 	// meanwhile is closed.
-	defer s.closeOrphans(ctx, j)
+	defer s.closeOrphans(context.WithoutCancel(ctx), j)
 	for _, step := range steps {
 		done, err := s.actAt(ctx, j, owner, step, now)
 		if done || err != nil {
