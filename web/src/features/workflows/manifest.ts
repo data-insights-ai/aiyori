@@ -2,7 +2,8 @@
 // Workflows (docs/adr/0037-workflows.md): a channel's Workflows tab with
 // its workflows, their runs and the channel's own limits; the admins'
 // overview of every workflow with the workspace's policy; the builder of
-// one workflow; the catalog of kinds and the events.
+// one workflow; the runs on the Limits page; the catalog of kinds and the
+// events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, signedInRoute } from '../../app/baseRoutes';
@@ -44,6 +45,8 @@ export const workflows = {
       Tab: lazyRouteComponent(() => import('./channel'), 'ChannelWorkflows'),
     },
   ],
+  // The workflows' runs on the Limits page.
+  limits: [lazyRouteComponent(() => import('./policy'), 'RunLimits')],
   realtime: { keys: workflowEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

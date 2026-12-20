@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/calllog"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/envelopes"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/notices"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/optins"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personaldata"
@@ -37,6 +38,7 @@ type Store interface {
 	admission.Store
 	envelopes.Store
 	personaldata.Store
+	limits.UseStore
 }
 
 // Holds reads what legal holds keep by conversation and person (chat's

@@ -3,4 +3,4 @@
 export { SkillPanel } from './SkillPanel';
 export { SkillRefusal } from './SkillUpload';
 export { base64, refusedOr, SkillRefused } from './skillQueries';
-export type { Skill, SkillScope } from './skillQueries';
+export type { Skill, AgentScope } from './skillQueries';

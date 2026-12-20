@@ -15,6 +15,8 @@ export const workflowKeys = {
   channels: ['workflows', 'channel'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
   overview: ['workflows', 'overview'] as const,
+  /** The workflows' runs of the last hour (Limits). */
+  runUse: ['workflows', 'run-use'] as const,
   policy: ['workflows', 'policy'] as const,
   limits: (channelId: string) => ['workflows', 'limits', channelId] as const,
   /** Every workflow read alone. */

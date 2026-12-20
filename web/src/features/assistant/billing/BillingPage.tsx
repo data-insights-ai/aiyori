@@ -3,13 +3,11 @@ import { Panel, Select, Stack } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ScopeTabs } from '../../../ui/lists/ScopeTabs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type AiBillingPolicy, useAiBilling, useSetAiBilling } from './billingQueries';
 import { ChannelsNote, type UsageGrouping, useChannelChoices } from '..';
-import { KeyPanel } from './KeyPanel';
-import { PersonLimitsPanel } from './PersonLimitsPanel';
+import { ProviderPanel } from './ProviderPanel';
 import { SearchPanel } from './SearchPanel';
 import { UsagePanel } from './UsagePanel';
 import { useNames } from '../../people/directory';
@@ -24,7 +22,7 @@ function useNamer(channels: { get: (id: string) => string | undefined }) {
     by === 'person' ? person(id) : channels.get(id) || t('billing.usage.otherConversation');
 }
 
-/** /settings/ai/keys: who pays, the caller's own keys and their usage;
+/** /settings/ai/providers: who pays, the caller's own keys and their usage;
  * a channel's keys are on its Agents tab. */
 export function MyAiBillingPage() {
   const { t } = useTranslation();
@@ -33,7 +31,11 @@ export function MyAiBillingPage() {
   return (
     <Stack gap={32}>
       <PolicyPanel />
-      <KeyPanel label={t('billing.keys.mine')} note={t('billing.keys.mineIntro')} scope="person" />
+      <ProviderPanel
+        label={t('billing.keys.mine')}
+        note={t('billing.keys.mineIntro')}
+        scope="person"
+      />
       <UsagePanel
         title={t('billing.usage.mine')}
         intro={t('billing.usage.mineIntro')}
@@ -45,38 +47,28 @@ export function MyAiBillingPage() {
   );
 }
 
-/** /admin/ai/keys: the organization with the policy, its keys, the
- * workspace search's model and everyone's usage; then the people's own
- * limits. A channel's keys are on its Agents tab. */
+/** /admin/ai/providers: the policy, the organization's AI providers, the
+ * workspace search's model and everyone's usage. A channel's AI providers
+ * are on its Agents tab, the limits per person on the Limits page. */
 export function OrganizationAiBillingPage() {
   const { t } = useTranslation();
   const { names } = useChannelChoices(true);
   const name = useNamer(names);
   return (
-    <Stack>
-      <ScopeTabs scopes={['organization', 'people']}>
-        {(scope) =>
-          scope === 'organization' ? (
-            <Stack gap={32}>
-              <PolicySection />
-              <KeyPanel
-                label={t('billing.keys.organization')}
-                note={t('billing.keys.organizationIntro')}
-                scope="organization"
-              />
-              <SearchPanel />
-              <UsagePanel
-                title={t('billing.usage.all')}
-                intro={t('billing.usage.allIntro')}
-                groupings={['person', 'channel', 'model']}
-                name={name}
-              />
-            </Stack>
-          ) : (
-            <PersonLimitsPanel />
-          )
-        }
-      </ScopeTabs>
+    <Stack gap={32}>
+      <PolicySection />
+      <ProviderPanel
+        label={t('billing.keys.organization')}
+        note={t('billing.keys.organizationIntro')}
+        scope="organization"
+      />
+      <SearchPanel />
+      <UsagePanel
+        title={t('billing.usage.all')}
+        intro={t('billing.usage.allIntro')}
+        groupings={['person', 'channel', 'model']}
+        name={name}
+      />
       <ChannelsNote admin />
     </Stack>
   );

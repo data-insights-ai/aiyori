@@ -18,7 +18,7 @@ import (
 
 // ListAssistantHooks implements api.StrictServerInterface.
 func (h *Handlers) ListAssistantHooks(ctx context.Context, r api.ListAssistantHooksRequestObject) (api.ListAssistantHooksResponseObject, error) {
-	f := hooks.Filter{Scope: hooks.Scope(r.Params.Scope)}
+	f := hooks.Filter{Scope: hooks.Scope(r.Params.Scope.Stored())}
 	if r.Params.OwnerId != nil {
 		f.OwnerID = uuid.UUID(*r.Params.OwnerId)
 	}
@@ -35,7 +35,7 @@ func (h *Handlers) ListAssistantHooks(ctx context.Context, r api.ListAssistantHo
 
 // ListAssistantHookOwners implements api.StrictServerInterface.
 func (h *Handlers) ListAssistantHookOwners(ctx context.Context, r api.ListAssistantHookOwnersRequestObject) (api.ListAssistantHookOwnersResponseObject, error) {
-	list, err := h.hooks.Owners(ctx, hooks.Scope(r.Params.Scope))
+	list, err := h.hooks.Owners(ctx, hooks.Scope(r.Params.Scope.Stored()))
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func (h *Handlers) ListAssistantHookOwners(ctx context.Context, r api.ListAssist
 func (h *Handlers) CreateAssistantHook(ctx context.Context, r api.CreateAssistantHookRequestObject) (api.CreateAssistantHookResponseObject, error) {
 	b := r.Body
 	in := hooks.Hook{
-		Scope: hooks.Scope(b.Scope), Name: b.Name, Action: hooks.Action(b.Action), Tools: maybe.Value(b.Tools), Targets: maybe.Value(b.Targets),
+		Scope: hooks.Scope(b.Scope.Stored()), Name: b.Name, Action: hooks.Action(b.Action), Tools: maybe.Value(b.Tools), Targets: maybe.Value(b.Targets),
 		Pattern: maybe.Value(b.Pattern), MaxChars: maybe.Value(b.MaxChars), Priority: maybe.Value(b.Priority), Mode: hooks.Mode(maybe.Value(b.Mode)),
 	}
 	if b.OwnerId != nil {
@@ -112,7 +112,7 @@ func (h *Handlers) DecideAssistantConfirmation(
 
 func toHook(k hooks.Hook) api.AssistantHook {
 	out := api.AssistantHook{
-		Id: types.UUID(k.ID), Scope: api.AssistantHookScope(k.Scope), Name: k.Name, Action: api.AssistantHookAction(k.Action),
+		Id: types.UUID(k.ID), Scope: api.AgentScopeOf(k.Scope), Name: k.Name, Action: api.AssistantHookAction(k.Action),
 		Type: api.AssistantHookType(k.Type()), Phase: api.AssistantHookPhase(k.Phase()), Events: []api.AssistantHookEvents{hooks.EventToolsCall},
 		Tools: orEmpty(k.Tools), Targets: orEmpty(k.Targets), Priority: k.Priority, Mode: api.AssistantHookMode(k.Mode),
 		CreatedBy: types.UUID(k.CreatedBy), CreatedAt: k.CreatedAt,

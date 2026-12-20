@@ -218,6 +218,7 @@ func newBilling(
 		Sealer: envelope.NewBox(kek, keySealPurpose), Channels: chats, Pauses: chats,
 		Embeddings: chats, Admins: told.billingAdmins(), Models: cfg.provider, Audit: audits,
 		Fallback: cfg.fallback, Announced: announced(redis, cfg), Logger: logger, Demo: told.demo(),
+		RunsPerHour: cfg.limits.PerPersonPerHour,
 	})
 }
 

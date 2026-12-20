@@ -11,6 +11,43 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Breaking
+
+- AI keys are AI providers: `/ai-keys` is `/ai-providers`, its
+  operations and MCP tools are `listAiProviders`, `createAiProvider`,
+  `deleteAiProvider`, `replaceAiProviderSecret` and
+  `setAiProviderLimits`, the path parameter is `aiProviderId`, and a
+  person's export holds `aiProviders` in place of `aiKeys`. The web app
+  says "AI providers and usage" under `/settings/ai/providers` and
+  `/admin/ai/providers`.
+- Rules, skills, skill proposals and connectors name their scope with
+  one schema, `AgentScope` (`organization`, `channel`, `person`,
+  `agent`), in place of `AssistantHookScope`, `SkillScope`,
+  `ConnectorScope` and the scope of a capability's rule. A client sends
+  and reads `agent` where it used `assistant`, for example
+  `listSkills?scope=agent&ownerId=…`.
+
+### Added
+
+- Admins read what the hourly limits used in the last hour:
+  `getAgentInvocationUse` names the askers and conversations with the
+  most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`
+  and `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, `getAiRunUse` the people
+  with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
+  `getWorkflowRunUse` the workflows with the most runs, each in its
+  channel, with their open runs.
+- **Administration → Limits** shows every limit on what agents use, each
+  beside what the busiest used of it: agent invocations per person and
+  conversation, runs per person, money per person on the AI providers,
+  and workflow runs. The caps left **Administration → Agents** and the
+  personal spending limits left **AI providers and usage** for it.
+- One **Rules for agents** page per scope holds its instructions, rules,
+  skills and connectors and says what comes before it: **Administration
+  → AI → Rules for agents** for the workspace, **Settings → AI → Rules
+  for agents** for oneself, a channel's **Details → Agents**, and an
+  agent's dialog. It replaces the pages Instructions, Skills and Rules;
+  their old addresses lead to it.
+
 ### Changed
 
 - A chain of agents stops at 3 hops, for members and every other agent

@@ -17,11 +17,11 @@ import { SettingsSection } from '../../../ui/page/settings';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
 import { AssistantNotes } from '../../memory';
+import { ScopeRules } from '../agentrules';
 import { AssistantTasks } from '../tasks';
 import { AssistantEvaluations, AssistantResults } from '../feedback';
 import { AssistantFieldset, useAssistantFields } from './AssistantForm';
 import { Capabilities } from './Capabilities';
-import { HostedSection } from './HostedSection';
 import { sameLimit, useLimitText } from './ConnectorLimit';
 import { type Assistant, useSetAssistantDisabled, useUpdateAssistant } from '..';
 import '../assistant.css';
@@ -38,17 +38,16 @@ export function modelLabel(assistant: Assistant, models: Model[]) {
 
 /**
  * One assistant, opened from its row: its state, its settings (changed
- * with Edit by whoever manages it), and for them the links to the AI
- * pages it runs with (hosted only, ADR 0040), marking it the default,
- * disabling it, its results per version, its comparisons, its tasks and,
- * on one's own, its notes, each read once opened.
+ * with Edit by whoever manages it), and for them marking it the default,
+ * disabling it, its rules for agents (hosted only, ADR 0040), what it can
+ * do, its results per version, its comparisons, its tasks and, on one's
+ * own, its notes, each read once opened.
  */
 export function AssistantDialog({
   assistant,
   models,
   owner,
   manage,
-  admin,
   onClose,
 }: {
   assistant: Assistant;
@@ -56,9 +55,6 @@ export function AssistantDialog({
   /** Whom it belongs to, in words; absent where the scope says it. */
   owner?: string;
   manage: boolean;
-  /** Opened on Administration → Agents: its hosted section links to the
-   * administration's AI pages. */
-  admin: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -79,7 +75,6 @@ export function AssistantDialog({
         )}
         {manage && <Actions assistant={assistant} />}
         <Settings assistant={assistant} models={models} manage={manage} />
-        {manage && <HostedSection admin={admin} />}
         {manage && <Insights assistant={assistant} models={models} />}
       </Stack>
     </SideDialog>
@@ -214,7 +209,7 @@ function Settings({
   );
 }
 
-/** What the assistant can do, what it did and how it did, each read once
+/** Its rules for agents, what it can do, what it did and how it did, each read once
  * opened. */
 function Insights({ assistant, models }: { assistant: Assistant; models: Model[] }) {
   const { t } = useTranslation();
@@ -224,6 +219,9 @@ function Insights({ assistant, models }: { assistant: Assistant; models: Model[]
   const name = assistant.displayName;
   return (
     <Stack gap={12}>
+      <Opened title={t('agentRules.of', { name })}>
+        {() => <ScopeRules scope="agent" ownerId={assistant.id} name={name} />}
+      </Opened>
       <Opened title={t('assistants.capabilities.of', { name })}>
         {() => <Capabilities assistantId={assistant.id} />}
       </Opened>

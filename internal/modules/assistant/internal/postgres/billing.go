@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -275,4 +276,14 @@ func (b *Billing) SetSearchModel(ctx context.Context, m embeddings.SearchModel, 
 	return b.changes.inTx(ctx, ch, func(q *gen.Queries) error {
 		return q.SetSearchModel(ctx, p)
 	})
+}
+
+// BusiestRequesters implements billing.Store.
+func (b *Billing) BusiestRequesters(ctx context.Context, since time.Time, n int) ([]billing.Requested, error) {
+	rows, err := b.q(ctx).BusiestRequesters(ctx, gen.BusiestRequestersParams{Since: since, Max: safecast.IntToInt32(n)})
+	out := make([]billing.Requested, len(rows))
+	for i, r := range rows {
+		out[i] = billing.Requested{PersonID: r.ID, Runs: int(r.Used)}
+	}
+	return out, err
 }
