@@ -104,11 +104,12 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
   });
 }
 
-/** The workflow as stored now, for a draft that met a conflict. */
-export function useStoredWorkflow(workflowId: string | undefined) {
+/** A workflow as stored: the builder's, and the one a draft that met a
+ * conflict reloads (`enabled: false`, fetched when asked). */
+export function useStoredWorkflow(workflowId: string | undefined, enabled = false) {
   return useQuery({
     queryKey: workflowKeys.workflow(workflowId ?? ''),
-    enabled: false,
+    enabled,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/workflows/{workflowId}', {
         params: { path: { workflowId: workflowId ?? '' } },

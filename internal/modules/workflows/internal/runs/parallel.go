@@ -4,6 +4,7 @@ package runs
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -103,4 +104,33 @@ func (s *Service) closeForm(ctx context.Context, a act, st workflows.StepRun) er
 		}
 	}
 	return nil
+}
+
+// closeBranches closes the forms of the steps still open in other
+// branches when a step ends the whole run, as a join would, and records
+// them skipped; a run without open branches has none.
+func (s *Service) closeBranches(ctx context.Context, j *job) error {
+	if len(j.r.Positions()) < 2 {
+		return nil
+	}
+	steps, err := s.p.Store.RunSteps(ctx, j.r.ID)
+	if err != nil {
+		return err
+	}
+	now := s.p.Now()
+	for _, st := range steps {
+		if st.State != workflows.StepRunning || !j.r.At(st.Path) || recorded(j.records, st.Path) {
+			continue
+		}
+		if err := s.closeForm(ctx, act{w: j.w, r: j.r, now: now}, st); err != nil {
+			return err
+		}
+		st.State, st.EndedAt = workflows.StepSkipped, now
+		j.records = append(j.records, st)
+	}
+	return nil
+}
+
+func recorded(records []workflows.StepRun, path string) bool {
+	return slices.ContainsFunc(records, func(r workflows.StepRun) bool { return r.Path == path })
 }

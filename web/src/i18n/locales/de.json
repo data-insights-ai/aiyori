@@ -5521,6 +5521,7 @@
       "addBefore": "Schritt vor Schritt {{n}} hinzufügen",
       "addTitle": "Schritt hinzufügen",
       "addBranch": "Zweig hinzufügen",
+      "readOnly": "Sie können diesen Workflow lesen; nur wer ihn verwaltet, kann eine Version speichern.",
       "branchAdded": "Zweig {{n}} hinzugefügt",
       "branchRemoved": "Zweig {{n}} mit seinen Schritten entfernt",
       "graph": "Graph des Workflows",

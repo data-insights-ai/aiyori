@@ -5521,6 +5521,7 @@
       "addBefore": "Añadir paso antes del paso {{n}}",
       "addTitle": "Añadir paso",
       "addBranch": "Añadir rama",
+      "readOnly": "Puede leer este flujo de trabajo; solo quienes lo gestionan pueden guardar una versión.",
       "branchAdded": "Rama {{n}} añadida",
       "branchRemoved": "Rama {{n}} quitada con sus pasos",
       "graph": "Gráfico del flujo de trabajo",

@@ -526,3 +526,15 @@ test('the graph beside the list selects and adds as the list does', async () => 
   expect(screen.getByRole('region', { name: 'Step 2: Wait' })).toBeInTheDocument();
   rect.mockRestore();
 });
+
+test('who may not manage the workflow reads it and saves nothing', async () => {
+  const w = {
+    ...stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] }),
+    manageable: false,
+  };
+  resetWorkflowsMock([w]);
+  renderPage(builder(w));
+  expect(await screen.findByText(/only the people who manage it can save/)).toBeInTheDocument();
+  await userEvent.type(within(step(document.body, 1)).getByRole('textbox', { name: 'Text' }), '!');
+  expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+});

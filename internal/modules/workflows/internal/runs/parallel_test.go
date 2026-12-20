@@ -182,3 +182,24 @@ func TestAJoinCancelsAnAnswerAndClosesAPoll(t *testing.T) {
 		t.Errorf("%d polls closed; want the branch's", closed)
 	}
 }
+
+// A step that fails the run in one branch closes the buttons another
+// branch still waits on, and leaves that step skipped.
+func TestAFailingBranchClosesTheOtherBranchesForms(t *testing.T) {
+	w := newWorld(t)
+	bad := `{"id":"bad","kind":"ask","people":[` + quoted(w.other) + `],"question":"?","actions":["Yes"]}`
+	run := w.startFork(forkOf(``, asking("q"), bad))
+	d := w.run(run)
+	posts := w.chat.posted()
+	if d.State != workflows.RunFailed || len(posts) != 1 {
+		t.Fatalf("run %s %s, posts %+v; want it failed after the ask", d.State, d.Error, posts)
+	}
+	if !w.chat.askOf(posts[0].id).closed {
+		t.Error("the other branch's buttons stay open")
+	}
+	for _, st := range d.Steps {
+		if st.StepID == "q" && st.State != workflows.StepSkipped {
+			t.Errorf("the open ask is %s; want skipped", st.State)
+		}
+	}
+}

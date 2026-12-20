@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Loading, Page } from '@data-insights-ai/ui';
-import { useQuery } from '@tanstack/react-query';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-import { api } from '../../../api/client';
-import { fail } from '../../../api/problem';
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
 import { builderLink } from '../builderLink';
-import { type Workflow, workflowKeys } from '../queries';
+import { useStoredWorkflow } from '../editor';
+import type { Workflow } from '../queries';
 import { Builder } from './Builder';
 
 const existing = getRouteApi('/signed-in/workflows/$workflowId');
@@ -22,26 +20,12 @@ function backLink(channelId: string | undefined, admin: boolean) {
   return <Link to="/channels/$channelId/details/$tab" params={{ channelId, tab: 'workflows' }} />;
 }
 
-/** A workflow as stored, for its builder. */
-function useWorkflow(workflowId: string) {
-  return useQuery({
-    queryKey: workflowKeys.workflow(workflowId),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/workflows/{workflowId}', {
-        params: { path: { workflowId } },
-      });
-      if (error) fail(error, response);
-      return data;
-    },
-  });
-}
-
 /** /workflows/$workflowId: the builder of one workflow. */
 export function WorkflowBuilderPage() {
   const { t } = useTranslation();
   const { workflowId } = existing.useParams();
   const { from } = existing.useSearch();
-  const workflow = useWorkflow(workflowId);
+  const workflow = useStoredWorkflow(workflowId, true);
   usePageTitle(workflow.data?.name ?? t('workflows.builder.title'));
   const w = workflow.data;
   return (

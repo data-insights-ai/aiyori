@@ -126,8 +126,11 @@ func (j *job) settle(now time.Time) workflows.Run {
 }
 
 // finish ends the run as a step of the job ended it, with what the job's
-// steps did before.
+// steps did before and the steps of other branches it leaves skipped.
 func (s *Service) finish(ctx context.Context, j *job, e ending) error {
+	if err := s.closeBranches(ctx, j); err != nil {
+		return err
+	}
 	if e.lost {
 		return s.lostAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
 	}

@@ -5521,6 +5521,7 @@
       "addBefore": "Add step before step {{n}}",
       "addTitle": "Add step",
       "addBranch": "Add branch",
+      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
       "branchAdded": "Branch {{n}} added",
       "branchRemoved": "Branch {{n}} removed with its steps",
       "graph": "Graph of the workflow",

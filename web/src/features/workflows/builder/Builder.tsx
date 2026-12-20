@@ -48,6 +48,9 @@ export function Builder({
   const { t } = useTranslation();
   const draft = useDraft(channelId, workflow);
   const { save, submit, saved, nameTaken } = useSaveVersion(draft, onSaved);
+  // Who reads a workflow but may not manage it (the record hides Edit,
+  // the address does not) sees it as it is and saves nothing.
+  const readOnly = workflow !== undefined && !workflow.manageable;
   const head = (
     <BuilderHead
       title={workflow?.name ?? t('workflows.editor.newTitle')}
@@ -56,7 +59,9 @@ export function Builder({
       action={
         <Button
           loading={save.isPending}
-          disabled={!draft.changed || draft.request === undefined || draft.name.trim() === ''}
+          disabled={
+            readOnly || !draft.changed || draft.request === undefined || draft.name.trim() === ''
+          }
           onClick={submit}
         >
           {t('workflows.builder.saveVersion')}
@@ -80,6 +85,7 @@ export function Builder({
     <EditingContext value={draft.editing}>
       <Stack gap={24}>
         {head}
+        {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
         <NameFields
           draft={draft}
           nameTaken={nameTaken}
