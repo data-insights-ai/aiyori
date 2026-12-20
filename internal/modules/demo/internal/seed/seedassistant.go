@@ -66,7 +66,7 @@ func (s *seeder) skill(ctx context.Context) error {
 	if slices.ContainsFunc(list.Items, func(sk api.Skill) bool { return sk.Name == skillName }) {
 		return nil
 	}
-	upload := api.SkillUpload{Scope: api.SkillScopeOrganization, Files: &[]api.SkillFile{{Path: "SKILL.md", Content: []byte(s.text.Skill)}}}
+	upload := api.SkillUpload{Scope: api.AgentScopeOrganization, Files: &[]api.SkillFile{{Path: "SKILL.md", Content: []byte(s.text.Skill)}}}
 	var created api.Skill
 	if err := s.do(ctx, call{method: http.MethodPost, path: "/skills", body: upload, out: &created, as: admin}); err != nil {
 		return err
@@ -79,7 +79,7 @@ func (s *seeder) skill(ctx context.Context) error {
 // hook asks the person before the assistant reacts, once.
 func (s *seeder) hook(ctx context.Context) error {
 	admin := s.admin().key
-	query := url.Values{"scope": {string(api.AssistantHookScopeAssistant)}, "ownerId": {s.assistant}}
+	query := url.Values{"scope": {string(api.AgentScopeAgent)}, "ownerId": {s.assistant}}
 	var list api.AssistantHookList
 	if err := s.do(ctx, call{method: http.MethodGet, path: "/assistant-hooks?" + query.Encode(), out: &list, as: admin}); err != nil {
 		return err
@@ -92,7 +92,7 @@ func (s *seeder) hook(ctx context.Context) error {
 		return err
 	}
 	req := api.AssistantHookRequest{
-		Scope: api.AssistantHookScopeAssistant, OwnerId: &owner, Name: s.text.Hook,
+		Scope: api.AgentScopeAgent, OwnerId: &owner, Name: s.text.Hook,
 		Action: api.AssistantHookActionConfirm, Tools: &[]string{"react"},
 	}
 	err = s.do(ctx, call{method: http.MethodPost, path: "/assistant-hooks", body: req, as: admin})

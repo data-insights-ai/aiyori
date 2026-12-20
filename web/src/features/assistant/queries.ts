@@ -11,8 +11,8 @@ export type AssistantRequest = components['schemas']['AssistantRequest'];
 export type AssistantChange = components['schemas']['AssistantChange'];
 export type StreamedAnswer = components['schemas']['CommandAnswer'];
 export type UsageGrouping = 'person' | 'channel' | 'model';
-type AiKeyScope = components['schemas']['AiKeyScope'];
-type SkillScope = components['schemas']['SkillScope'];
+type AiProviderScope = components['schemas']['AiProviderScope'];
+type AgentScope = components['schemas']['AgentScope'];
 
 export const assistantKeys = {
   all: ['assistant'] as const,
@@ -54,7 +54,7 @@ export const modelsKey = assistantKeys.models;
 export const skillKeys = {
   all: ['skills'] as const,
   lists: ['skills', 'list'] as const,
-  list: (scope: SkillScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
+  list: (scope: AgentScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
   one: (id: string) => ['skills', 'one', id] as const,
 };
 
@@ -72,13 +72,15 @@ export const billingKeys = {
   all: ['billing'] as const,
   policy: ['billing', 'policy'] as const,
   allKeys: ['billing', 'keys'] as const,
-  keys: (scope: AiKeyScope, channelId?: string) =>
+  keys: (scope: AiProviderScope, channelId?: string) =>
     ['billing', 'keys', scope, channelId ?? ''] as const,
   personLimits: ['billing', 'person-limits'] as const,
   search: ['billing', 'search'] as const,
   /** Every month's usage (ai_usage.changed). */
   allUsage: ['billing', 'usage'] as const,
   usage: (month: string, by: UsageGrouping) => ['billing', 'usage', month, by] as const,
+  /** The runs per person with their use in the last hour (Limits). */
+  runUse: ['billing', 'run-use'] as const,
 };
 
 /** The assistants the caller sees: the organization's, their own, and for

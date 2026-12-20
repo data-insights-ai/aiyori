@@ -13,6 +13,44 @@ import (
 	"uuid"
 )
 
+const busiestRequesters = `-- name: BusiestRequesters :many
+SELECT requested_by AS id, count(*)::integer AS used FROM assistant.runs
+WHERE started_at >= $1 AND trigger NOT IN ('evaluation', 'embed', 'search')
+GROUP BY requested_by ORDER BY used DESC, requested_by LIMIT $2
+`
+
+type BusiestRequestersParams struct {
+	Since time.Time
+	Max   int32
+}
+
+type BusiestRequestersRow struct {
+	ID   uuid.UUID
+	Used int32
+}
+
+// The people who started the most runs since a time, as RunsSince counts
+// them for AI_RUNS_PER_PERSON_PER_HOUR.
+func (q *Queries) BusiestRequesters(ctx context.Context, arg BusiestRequestersParams) ([]BusiestRequestersRow, error) {
+	rows, err := q.db.Query(ctx, busiestRequesters, arg.Since, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BusiestRequestersRow{}
+	for rows.Next() {
+		var i BusiestRequestersRow
+		if err := rows.Scan(&i.ID, &i.Used); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteKey = `-- name: DeleteKey :execrows
 DELETE FROM assistant.keys WHERE id = $1
 `

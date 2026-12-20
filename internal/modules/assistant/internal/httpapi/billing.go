@@ -36,21 +36,21 @@ func (h *Handlers) SetAiBilling(ctx context.Context, r api.SetAiBillingRequestOb
 	return api.SetAiBilling200JSONResponse{Policy: api.AiBillingPolicy(p)}, nil
 }
 
-// ListAiKeys implements api.StrictServerInterface.
-func (h *Handlers) ListAiKeys(ctx context.Context, r api.ListAiKeysRequestObject) (api.ListAiKeysResponseObject, error) {
+// ListAiProviders implements api.StrictServerInterface.
+func (h *Handlers) ListAiProviders(ctx context.Context, r api.ListAiProvidersRequestObject) (api.ListAiProvidersResponseObject, error) {
 	keys, err := h.billing.Keys(ctx, billing.KeyFilter{Scope: runs.KeyScope(r.Params.Scope), ChannelID: (*uuid.UUID)(r.Params.ChannelId)})
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AiKey, len(keys))
+	items := make([]api.AiProvider, len(keys))
 	for i, k := range keys {
 		items[i] = toKey(k)
 	}
-	return api.ListAiKeys200JSONResponse{Items: items}, nil
+	return api.ListAiProviders200JSONResponse{Items: items}, nil
 }
 
-// CreateAiKey implements api.StrictServerInterface.
-func (h *Handlers) CreateAiKey(ctx context.Context, r api.CreateAiKeyRequestObject) (api.CreateAiKeyResponseObject, error) {
+// CreateAiProvider implements api.StrictServerInterface.
+func (h *Handlers) CreateAiProvider(ctx context.Context, r api.CreateAiProviderRequestObject) (api.CreateAiProviderResponseObject, error) {
 	b := r.Body
 	monthly, person, err := limits(b.MonthlyLimitUsd, b.PersonLimitUsd)
 	if err != nil {
@@ -66,37 +66,37 @@ func (h *Handlers) CreateAiKey(ctx context.Context, r api.CreateAiKeyRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateAiKey201JSONResponse(toKey(k)), nil
+	return api.CreateAiProvider201JSONResponse(toKey(k)), nil
 }
 
-// DeleteAiKey implements api.StrictServerInterface.
-func (h *Handlers) DeleteAiKey(ctx context.Context, r api.DeleteAiKeyRequestObject) (api.DeleteAiKeyResponseObject, error) {
-	if err := h.billing.DeleteKey(ctx, uuid.UUID(r.AiKeyId)); err != nil {
+// DeleteAiProvider implements api.StrictServerInterface.
+func (h *Handlers) DeleteAiProvider(ctx context.Context, r api.DeleteAiProviderRequestObject) (api.DeleteAiProviderResponseObject, error) {
+	if err := h.billing.DeleteKey(ctx, uuid.UUID(r.AiProviderId)); err != nil {
 		return nil, err
 	}
-	return api.DeleteAiKey204Response{}, nil
+	return api.DeleteAiProvider204Response{}, nil
 }
 
-// ReplaceAiKeySecret implements api.StrictServerInterface.
-func (h *Handlers) ReplaceAiKeySecret(ctx context.Context, r api.ReplaceAiKeySecretRequestObject) (api.ReplaceAiKeySecretResponseObject, error) {
-	k, err := h.billing.ReplaceSecret(ctx, uuid.UUID(r.AiKeyId), runs.Secret(maybe.Value(r.Body.Key)))
+// ReplaceAiProviderSecret implements api.StrictServerInterface.
+func (h *Handlers) ReplaceAiProviderSecret(ctx context.Context, r api.ReplaceAiProviderSecretRequestObject) (api.ReplaceAiProviderSecretResponseObject, error) {
+	k, err := h.billing.ReplaceSecret(ctx, uuid.UUID(r.AiProviderId), runs.Secret(maybe.Value(r.Body.Key)))
 	if err != nil {
 		return nil, err
 	}
-	return api.ReplaceAiKeySecret200JSONResponse(toKey(k)), nil
+	return api.ReplaceAiProviderSecret200JSONResponse(toKey(k)), nil
 }
 
-// SetAiKeyLimits implements api.StrictServerInterface.
-func (h *Handlers) SetAiKeyLimits(ctx context.Context, r api.SetAiKeyLimitsRequestObject) (api.SetAiKeyLimitsResponseObject, error) {
+// SetAiProviderLimits implements api.StrictServerInterface.
+func (h *Handlers) SetAiProviderLimits(ctx context.Context, r api.SetAiProviderLimitsRequestObject) (api.SetAiProviderLimitsResponseObject, error) {
 	monthly, person, err := limits(r.Body.MonthlyLimitUsd, r.Body.PersonLimitUsd)
 	if err != nil {
 		return nil, err
 	}
-	k, err := h.billing.SetLimits(ctx, uuid.UUID(r.AiKeyId), monthly, person)
+	k, err := h.billing.SetLimits(ctx, uuid.UUID(r.AiProviderId), monthly, person)
 	if err != nil {
 		return nil, err
 	}
-	return api.SetAiKeyLimits200JSONResponse(toKey(k)), nil
+	return api.SetAiProviderLimits200JSONResponse(toKey(k)), nil
 }
 
 // ListAiPersonLimits implements api.StrictServerInterface.
@@ -176,9 +176,9 @@ func usd(v *float64) (*billing.Micros, error) {
 	return &m, err
 }
 
-func toKey(k billing.KeyView) api.AiKey {
-	out := api.AiKey{
-		Id: types.UUID(k.ID), Scope: api.AiKeyScope(k.Scope), Provider: k.Provider, Last4: k.Last4,
+func toKey(k billing.KeyView) api.AiProvider {
+	out := api.AiProvider{
+		Id: types.UUID(k.ID), Scope: api.AiProviderScope(k.Scope), Provider: k.Provider, Last4: k.Last4,
 		SpentThisMonthUsd: k.SpentThisMonth.USD(), CreatedAt: k.CreatedAt, UpdatedAt: k.UpdatedAt,
 		MonthlyLimitUsd: dollars(k.MonthlyLimit), PersonLimitUsd: dollars(k.PersonLimit),
 	}
@@ -226,4 +226,17 @@ func toAiSearch(m embeddings.SearchModel) api.AiSearch {
 		return api.AiSearch{}
 	}
 	return api.AiSearch{Model: &api.AiSearchModel{Provider: m.Provider, Id: m.Model}}
+}
+
+// GetAiRunUse implements api.StrictServerInterface.
+func (h *Handlers) GetAiRunUse(ctx context.Context, _ api.GetAiRunUseRequestObject) (api.GetAiRunUseResponseObject, error) {
+	u, err := h.billing.RunUse(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetAiRunUse200JSONResponse{RunsPerPersonPerHour: u.PerPersonPerHour, People: make([]api.HourlyUse, len(u.People))}
+	for i, p := range u.People {
+		out.People[i] = api.HourlyUse{Id: types.UUID(p.PersonID), Used: p.Runs}
+	}
+	return out, nil
 }

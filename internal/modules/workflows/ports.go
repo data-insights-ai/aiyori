@@ -215,6 +215,10 @@ type RunStore interface {
 	// OpenRuns counts the runs not ended by state, and returns when the
 	// oldest running one last moved; zero when none runs.
 	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)
+	// BusiestWorkflows are the workflows with the most runs started since
+	// in one channel, skipped ones not counted, with their runs running or
+	// waiting, most first, at most n.
+	BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]RunUse, error)
 	// FailedInARow counts how many of the workflow's last ended runs in a
 	// channel, up to n, failed, since it was last enabled or resumed.
 	FailedInARow(ctx context.Context, workflowID, channelID uuid.UUID, n int) (int, error)

@@ -33,6 +33,8 @@ export const invocationKeys = {
   access: (channelId: string) => ['invocations', 'access', channelId] as const,
   notice: (agentId: string) => ['invocations', 'notice', agentId] as const,
   envelope: (agentId: string) => ['invocations', 'envelope', agentId] as const,
+  /** The caps with their use in the last hour (Limits). */
+  use: ['invocations', 'use'] as const,
   /** Every log: the admins' and each owner's. */
   logs: ['invocations', 'log'] as const,
   log: (agentId: string | undefined) => ['invocations', 'log', agentId ?? 'all'] as const,

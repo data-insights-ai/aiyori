@@ -19,7 +19,7 @@ import { ErrorText } from '../../ui/ErrorText';
 import { ConnectorError } from './ConnectorError';
 import {
   type Connector,
-  type ConnectorScope,
+  type AgentScope,
   type ConnectorServer,
   useConnectorServers,
   useConnectors,
@@ -40,7 +40,7 @@ export function ConnectorPanel({
 }: {
   label: string;
   note: string;
-  scope: ConnectorScope;
+  scope: AgentScope;
   ownerId?: string;
   /** The channel or assistant picker, in the toolbar. */
   picker?: ReactNode;
@@ -176,7 +176,7 @@ function Bind({
   servers,
   onClose,
 }: {
-  scope: ConnectorScope;
+  scope: AgentScope;
   ownerId: string | undefined;
   servers: ConnectorServer[];
   onClose: () => void;

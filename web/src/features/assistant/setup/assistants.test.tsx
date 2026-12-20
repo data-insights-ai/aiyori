@@ -16,7 +16,7 @@ import { AgentsSettingsPage } from '../../invocations/settings';
 /** Renders a section of assistants, signed in as Ada, an admin. */
 test('the settings show my own assistants, then the organization’s read-only', async () => {
   renderPage(AgentsSettingsPage);
-  expect(await screen.findByText('No AI key is in place')).toBeInTheDocument();
+  expect(await screen.findByText('No AI provider is in place')).toBeInTheDocument();
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Research Aid' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Release Helper' })).not.toBeInTheDocument();
@@ -27,21 +27,24 @@ test('the settings show my own assistants, then the organization’s read-only',
   expect(helper.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 });
 
-test('an assistant’s hosted section links to the AI pages it runs with', async () => {
+test('an assistant’s dialog holds its rules for agents, below the workspace’s', async () => {
   renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
-  const hosted = aid.getByRole('region', { name: 'Runs in Aiyori' });
-  const links = within(hosted).getAllByRole('link');
-  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-    ['Skills', '/settings/ai/skills'],
-    ['Skill proposals', '/settings/ai/skill-proposals'],
-    ['Rules', '/settings/ai/rules'],
-    ['Keys and usage', '/settings/ai/keys'],
-    ['Connectors', '/settings/connectors'],
-  ]);
+  await userEvent.click(aid.getByRole('button', { name: 'Rules for Research Aid' }));
+  expect(
+    await aid.findByText(/this agent’s own follow|this agent's own follow/),
+  ).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Rules of Research Aid' })).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Skills of Research Aid' })).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Connectors of Research Aid' })).toBeInTheDocument();
+  // Ada is an admin: the workspace's rules are one link away.
+  expect(aid.getByRole('link', { name: "Open the workspace's rules for agents" })).toHaveAttribute(
+    'href',
+    '/admin/ai/rules',
+  );
 });
 
-test('a member opening an organization assistant sees no hosted section, as they manage none of it', async () => {
+test('a member opening an organization assistant sees none of its rules, as they manage none of them', async () => {
   const bob = mockAccounts()[1];
   if (!bob) throw new Error('the mock has Bob');
   server.use(http.get('/me', ({ response }) => response(200).json(bob)));
@@ -49,21 +52,9 @@ test('a member opening an organization assistant sees no hosted section, as they
   await userEvent.click(await screen.findByRole('tab', { name: 'Organization' }));
   const helper = await openRecord('Release Helper');
   expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
-  expect(helper.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
-});
-
-test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
-  renderPage(AgentsAdminPage);
-  const helper = await openRecord('Release Helper');
-  const hosted = helper.getByRole('region', { name: 'Runs in Aiyori' });
-  const links = within(hosted).getAllByRole('link');
-  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-    ['Instructions', '/admin/ai/instructions'],
-    ['Skills', '/admin/ai/skills'],
-    ['Rules', '/admin/ai/rules'],
-    ['Keys and usage', '/admin/ai/keys'],
-    ['Connectors', '/admin/ai/connectors'],
-  ]);
+  expect(
+    helper.queryByRole('button', { name: 'Rules for Release Helper' }),
+  ).not.toBeInTheDocument();
 });
 
 test('the administration shows the organization’s and other people’s assistants', async () => {

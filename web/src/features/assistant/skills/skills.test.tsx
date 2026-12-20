@@ -8,7 +8,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { approveSkillElsewhere, resetSkillMock } from '../mocks/skills';
 import { resetSkillProposalMock } from '../mocks/skillProposals';
 import { useTopic } from '../../../realtime/useTopic';
-import { MySkillsPage, OrganizationSkillsPage } from './SkillsPage';
+import { MyAgentRulesPage, OrganizationAgentRulesPage } from '../agentrules';
 
 /** The caller's own topic, which the shell follows. */
 function MyTopic() {
@@ -39,7 +39,7 @@ async function chooseFolder(file: File) {
 }
 
 test('an admin reviews and approves a skill with scripts, which waited for an admin, but replaces none of a person', async () => {
-  renderPage(OrganizationSkillsPage);
+  renderPage(OrganizationAgentRulesPage);
   // An admin replaces the organization's skills.
   let notes = await openRecord('release-notes');
   expect(notes.getByText('Approved')).toBeInTheDocument();
@@ -65,7 +65,7 @@ test('an admin reviews and approves a skill with scripts, which waited for an ad
 });
 
 test('a person adds a skill from a folder, and a folder of another name is refused with the reason', async () => {
-  renderPage(MySkillsPage);
+  renderPage(MyAgentRulesPage);
   expect(await screen.findByText('No skills yet')).toBeInTheDocument();
   const form = await openNew('Add a skill');
   await chooseFolder(folder('notes', skill('weekly-summary')));
@@ -82,7 +82,7 @@ test('a person adds a skill from a folder, and a folder of another name is refus
 });
 
 test('a skill another admin approved shows approved without reload', async () => {
-  renderPage(OrganizationSkillsPage);
+  renderPage(OrganizationAgentRulesPage);
   await userEvent.click(await screen.findByRole('tab', { name: "People's" }));
   const people = screen.getByRole('tabpanel', { name: "People's" });
   expect(await within(people).findByText('Waiting for approval')).toBeInTheDocument();
@@ -92,7 +92,7 @@ test('a skill another admin approved shows approved without reload', async () =>
 
 test('the skills say how many proposals of assistants wait, with the way to them', async () => {
   resetSkillProposalMock();
-  renderPage(OrganizationSkillsPage);
+  renderPage(OrganizationAgentRulesPage);
   expect(
     await screen.findByText('2 skill proposals from assistants wait for you.'),
   ).toBeInTheDocument();

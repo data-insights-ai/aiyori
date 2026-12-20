@@ -71,7 +71,7 @@ func newWorld(t *testing.T, fallback *billing.Fallback) *world {
 			kinds:  map[uuid.UUID]chat.Kind{w.general: chat.KindPublic, w.direct: chat.KindDirect, w.secret: chat.KindPrivate},
 			owners: map[uuid.UUID]uuid.UUID{w.general: w.adaID},
 		},
-		Admins: admins{w.adminID}, Now: func() time.Time { return w.now },
+		Admins: admins{w.adminID}, Now: func() time.Time { return w.now }, RunsPerHour: 30,
 	})
 	w.admin = as(t, w.adminID, identity.RoleAdmin)
 	w.ada, w.bob = as(t, w.adaID, identity.RoleMember), as(t, w.bobID, identity.RoleMember)

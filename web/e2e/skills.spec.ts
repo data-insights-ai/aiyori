@@ -8,7 +8,7 @@ import { expectAccessible, join } from './passkeys';
 
 test('an admin reviews a skill with scripts and approves it', async ({ page }) => {
   await join(page, 'Ada');
-  await openTab(page, 'Administration', 'AI', 'Skills');
+  await openTab(page, 'Administration', 'AI', 'Rules for agents');
   await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
   await page.getByRole('tab', { name: "People's" }).click();
   const skill = await openRecord(page, 'standup-summary');
@@ -21,7 +21,7 @@ test('an admin reviews a skill with scripts and approves it', async ({ page }) =
 
 test('a person adds a skill from a folder, which waits for approval', async ({ page }) => {
   await join(page, 'Ada');
-  await openTab(page, 'Settings', 'AI', 'Skills');
+  await openTab(page, 'Settings', 'AI', 'Rules for agents');
   const add = await openNew(page, 'Add a skill');
   await add
     .locator('input[webkitdirectory]')
