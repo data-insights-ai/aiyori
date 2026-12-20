@@ -188,10 +188,14 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 		if err != nil {
 			return nameTaken(err)
 		}
-		return q.InsertVersion(ctx, gen.InsertVersionParams{
+		err = q.InsertVersion(ctx, gen.InsertVersionParams{
 			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
 			CreatedBy: nullable(cmp.Or(w.WrittenBy, w.OwnerID)), CreatedAt: w.CreatedAt,
 		})
+		if err != nil {
+			return err
+		}
+		return setEnabler(ctx, q, w, cmp.Or(w.WrittenBy, w.OwnerID), w.CreatedAt)
 	}, ev)
 }
 
@@ -225,14 +229,8 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 			if err != nil {
 				return nameTaken(err)
 			}
-			if newVersion {
-				err = q.InsertVersion(ctx, gen.InsertVersionParams{
-					WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
-					CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
-				})
-				if err != nil {
-					return err
-				}
+			if err := saveVersion(ctx, q, w, newVersion, by, ev.Enables); err != nil {
+				return err
 			}
 			if w.OwnerID == read.OwnerID {
 				return nil
@@ -348,4 +346,22 @@ func orZero(id *uuid.UUID) uuid.UUID {
 		return uuid.UUID{}
 	}
 	return *id
+}
+
+// saveVersion stores a new version of w and who wrote or enabled it, in
+// the update's transaction.
+func saveVersion(ctx context.Context, q *gen.Queries, w workflows.Workflow, newVersion bool, by uuid.UUID, enables bool) error {
+	if newVersion {
+		err := q.InsertVersion(ctx, gen.InsertVersionParams{
+			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
+			CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if !enables {
+		return nil
+	}
+	return setEnabler(ctx, q, w, by, w.UpdatedAt)
 }

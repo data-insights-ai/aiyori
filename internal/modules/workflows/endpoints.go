@@ -201,19 +201,16 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
 	return w, nil
 }
 
-// enabledBy records that p wrote or enabled w's version, whose yes
-// then counts for a workspace workflow, and confirms it when p did so
-// from a browser session: writing it there is the confirmation (ADR
-// 0037, "Autonomy").
-func (s *Service) enabledBy(ctx context.Context, p identity.Principal, w Workflow) error {
-	now := s.p.Now()
-	if err := s.p.Store.SetEnabler(ctx, w.ID, w.Version, p.UserID, now); err != nil {
-		return err
-	}
+// confirmIn confirms a version p wrote or enabled from a browser
+// session: writing it there is the confirmation (ADR 0037, "Autonomy").
+// The save recorded p as its enabler (Store.Insert, Event.Enables), so a
+// confirmation that fails to be written leaves the runs waiting with p
+// asked, never silent.
+func (s *Service) confirmIn(ctx context.Context, p identity.Principal, w Workflow) error {
 	if p.ViaKey() || len(definition.Check(w.Definition).URLs) == 0 {
 		return nil
 	}
-	return s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, now)
+	return s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, s.p.Now())
 }
 
 // Confirmer is who confirms version's calls: a channel workflow's

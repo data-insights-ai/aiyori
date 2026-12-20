@@ -61,13 +61,14 @@ func (s *Store) unconfirm(drop func(confirmation) bool) {
 	s.enablers = slices.DeleteFunc(s.enablers, drop)
 }
 
-// SetEnabler implements workflows.Store: one per version, the latest.
-func (s *Store) SetEnabler(_ context.Context, workflowID uuid.UUID, version int, by uuid.UUID, _ time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// setEnabler records who wrote or enabled a version, the latest; the
+// caller holds the lock and calls it only once the save holds.
+func (s *Store) setEnabler(workflowID uuid.UUID, version int, by uuid.UUID) {
+	if by == (uuid.UUID{}) {
+		return
+	}
 	s.enablers = slices.DeleteFunc(s.enablers, func(c confirmation) bool { return c.workflowID == workflowID && c.version == version })
 	s.enablers = append(s.enablers, confirmation{workflowID: workflowID, version: version, by: by})
-	return nil
 }
 
 // EnablerOf implements workflows.Store.

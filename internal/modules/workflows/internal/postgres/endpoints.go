@@ -58,10 +58,15 @@ func (s *Store) PostOf(ctx context.Context, messageID uuid.UUID) (workflows.Post
 	return workflows.PostedStep{RunID: r.RunID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, Path: r.Path}, nil
 }
 
-// SetEnabler implements workflows.Store.
-func (s *Store) SetEnabler(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error {
-	return s.q(ctx).SetEnabler(ctx, gen.SetEnablerParams{
-		WorkflowID: workflowID, Version: safecast.IntToInt32(min(version, 1<<30)), EnabledBy: by, EnabledAt: at,
+// setEnabler records, in the save's transaction, who wrote or enabled
+// w's version: a version is never saved without the one whose yes
+// counts for its calls.
+func setEnabler(ctx context.Context, q *gen.Queries, w workflows.Workflow, by uuid.UUID, at time.Time) error {
+	if by == (uuid.UUID{}) {
+		return nil
+	}
+	return q.SetEnabler(ctx, gen.SetEnablerParams{
+		WorkflowID: w.ID, Version: safecast.IntToInt32(min(w.Version, 1<<30)), EnabledBy: by, EnabledAt: at,
 	})
 }
 

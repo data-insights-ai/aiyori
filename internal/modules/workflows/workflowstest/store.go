@@ -122,6 +122,7 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	s.versions[w.ID] = []workflows.Version{{
 		Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: cmp.Or(w.WrittenBy, w.OwnerID), CreatedAt: w.CreatedAt,
 	}}
+	s.setEnabler(w.ID, 1, cmp.Or(w.WrittenBy, w.OwnerID))
 	s.events = append(s.events, ev)
 	return nil
 }
@@ -165,6 +166,9 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
 			Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: by, CreatedAt: w.UpdatedAt,
 		})
+	}
+	if ev.Enables {
+		s.setEnabler(w.ID, w.Version, by)
 	}
 	s.events = append(s.events, ev)
 	if w.OwnerID != read.OwnerID {

@@ -90,3 +90,37 @@ func TestOnlyTheEnablingAdminConfirmsAWorkspaceWorkflow(t *testing.T) {
 		t.Errorf("a former admin's yes still counts: %v, %v", confirmed, err)
 	}
 }
+
+// Enabling a workspace workflow again makes that admin its enabler,
+// recorded with the change: from then on only their yes counts.
+func TestAnotherAdminWhoEnablesAWorkspaceWorkflowConfirmsIt(t *testing.T) {
+	w := newWorld(t)
+	other := uuid.NewV7()
+	w.accounts.admins = map[uuid.UUID]bool{w.admin: true, other: true}
+	session := func(id uuid.UUID) context.Context {
+		return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: identity.RoleAdmin})
+	}
+	wf, err := w.defs.Create(session(w.admin), workflows.Request{
+		Scope: workflows.ScopeWorkspace, LabelID: w.customer, Name: "Tickets", Definition: []byte(ticketFlow),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	wf, err = w.defs.Update(session(other), wf.ID, workflows.Change{Version: wf.Version, Enabled: &on})
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmer, err := w.defs.Confirmer(context.Background(), wf, wf.Version)
+	if err != nil || confirmer != other {
+		t.Fatalf("confirmer %v, %v", confirmer, err)
+	}
+	_, err = w.defs.Confirm(session(w.admin), wf.ID)
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("the admin who no longer enabled it confirmed: %v", err)
+	}
+	confirmed, err := w.defs.Confirmed(context.Background(), wf, wf.Version)
+	if err != nil || !confirmed {
+		t.Errorf("the enabling admin's session confirmed it: %v, %v", confirmed, err)
+	}
+}

@@ -39,6 +39,9 @@ type Event struct {
 	Labeled []uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Enables: the change writes or enables the workflow's version, so the
+	// Update's writer becomes its enabler (Store.EnablerOf), stored with it.
+	Enables bool
 	// Commands: the change may change the composers' slash commands (a
 	// workflow with a command), so module.SlashCommandsChanged goes out
 	// with it, to everyone, without ids.

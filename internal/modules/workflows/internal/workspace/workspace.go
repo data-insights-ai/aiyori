@@ -167,6 +167,7 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 		return err
 	}
 	ev.Commands = workflows.HasCommand(read, next)
+	ev.Enables = newVersion || resume
 	if err := w.p.Store.Update(ctx, next, read, newVersion, by, ev); err != nil {
 		return err
 	}

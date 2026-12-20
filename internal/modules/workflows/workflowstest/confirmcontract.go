@@ -39,32 +39,39 @@ func confirmed(t *testing.T, s workflows.Store, newWorkflow maker) {
 	unconfirmed(t, s, w, owner, admin, at)
 }
 
-// enabled: a version keeps who last wrote or enabled it, which erasing
-// them takes.
-func enabled(t *testing.T, s workflows.Store, w workflows.Workflow, owner, admin uuid.UUID, at time.Time) {
-	_, err := s.EnablerOf(t.Context(), w.ID, 1)
-	if !errors.Is(err, workflows.ErrNotFound) {
-		t.Errorf("nobody enabled it yet: %v", err)
-	}
-	for _, by := range []uuid.UUID{admin, owner} {
-		if err := s.SetEnabler(t.Context(), w.ID, 1, by, at); err != nil {
-			t.Fatal(err)
-		}
-	}
+// enabled: a version keeps who wrote or enabled it, stored with the save
+// alone: a save that fails records nobody. Erasing them takes it.
+func enabled(t *testing.T, s workflows.Store, w workflows.Workflow, owner, _ uuid.UUID, at time.Time) {
 	got, err := s.EnablerOf(t.Context(), w.ID, 1)
 	if err != nil || got != owner {
-		t.Errorf("enabled by %v, %v", got, err)
+		t.Errorf("version 1 enabled by %v, %v", got, err)
 	}
-	former := uuid.NewV7()
-	if err := s.SetEnabler(t.Context(), w.ID, 2, former, at); err != nil {
+	writer := uuid.NewV7()
+	next := w
+	next.Version, next.UpdatedAt = 2, at
+	stale := w
+	stale.Enabled = !w.Enabled
+	err = s.Update(t.Context(), next, stale, true, writer, workflows.Event{WorkflowID: w.ID, Enables: true})
+	if !errors.Is(err, workflows.ErrStale) {
+		t.Fatalf("a stale save: %v", err)
+	}
+	_, err = s.EnablerOf(t.Context(), w.ID, 2)
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a failed save recorded an enabler: %v", err)
+	}
+	if err := s.Update(t.Context(), next, w, true, writer, workflows.Event{WorkflowID: w.ID, Enables: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ErasePerson(t.Context(), former, at); err != nil {
+	got, err = s.EnablerOf(t.Context(), w.ID, 2)
+	if err != nil || got != writer {
+		t.Errorf("version 2 enabled by %v, %v", got, err)
+	}
+	if _, err := s.ErasePerson(t.Context(), writer, at); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.EnablerOf(t.Context(), w.ID, 2)
 	if !errors.Is(err, workflows.ErrNotFound) {
-		t.Errorf("an erased admin still enabled version 2: %v", err)
+		t.Errorf("an erased writer still enabled version 2: %v", err)
 	}
 }
 

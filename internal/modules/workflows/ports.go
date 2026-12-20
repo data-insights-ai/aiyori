@@ -26,9 +26,10 @@ type Store interface {
 	// above after, by id.
 	All(ctx context.Context, after uuid.UUID, limit int) ([]Workflow, error)
 	// Insert stores w at version 1, written by w.WrittenBy (else
-	// w.OwnerID); ErrConflict when its channel has a workflow of that name
-	// or limit workflows already, counted with the insert. The workspace
-	// workflows, which have no channel, count together.
+	// w.OwnerID), who enables it; ErrConflict when its channel has a
+	// workflow of that name or limit workflows already, counted with the
+	// insert. The workspace workflows, which have no channel, count
+	// together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
@@ -179,9 +180,8 @@ type RunStore interface {
 	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
 	// ConfirmedBy lists who confirmed a version, by id.
 	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
-	// SetEnabler stores who last wrote or enabled a version; EnablerOf
-	// reads it, ErrNotFound when nobody did (or they were erased).
-	SetEnabler(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	// EnablerOf is who last wrote or enabled a version (Insert, and Update
+	// with Event.Enables), ErrNotFound when nobody did or they were erased.
 	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
 	// PostOf is the post step whose message is messageID, ErrNotFound for
 	// any other message.
