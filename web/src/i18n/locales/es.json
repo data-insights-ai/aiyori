@@ -1764,7 +1764,7 @@
         "organization": "organización",
         "channel": "canal",
         "person": "suyo",
-        "assistant": "este asistente"
+        "agent": "este agente"
       },
       "action": {
         "allow": "permite",

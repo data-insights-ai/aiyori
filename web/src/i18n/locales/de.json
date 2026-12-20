@@ -1764,7 +1764,7 @@
         "organization": "Organisation",
         "channel": "Channel",
         "person": "Ihre",
-        "assistant": "dieser Assistent"
+        "agent": "dieser Agent"
       },
       "action": {
         "allow": "erlaubt",
