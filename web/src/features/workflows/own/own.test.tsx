@@ -16,7 +16,7 @@ test('a person lists their own workflows alone and opens one', async () => {
   expect(within(list).queryByRole('button', { name: /Daily standup/ })).not.toBeInTheDocument();
   await userEvent.click(within(list).getByRole('button', { name: /Morning digest/ }));
   const dialog = await screen.findByRole('dialog', { name: /Morning digest/ });
-  expect(within(dialog).getByText('You (your own workflow)')).toBeInTheDocument();
+  expect(within(dialog).getByText('you (your own workflow)')).toBeInTheDocument();
 });
 
 test("a new workflow of one's own asks for the place of each step", async () => {

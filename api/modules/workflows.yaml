@@ -53,7 +53,7 @@ paths:
         person's own workflow. With scope person and without channelId,
         every person lists their own workflows (one page, at most the
         policy's workflowsPerChannel), which nobody else sees; a key
-        limited to channels gets none.         for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none,
+        limited to channels gets none. A page may hold fewer items than limit, or none,
         while nextCursor is set; the cursor is opaque and opens only for
         the admin it was given to.
         A key limited to channels gets, with channelId, only the workflows
@@ -168,7 +168,7 @@ paths:
       - $ref: "#/components/parameters/WorkflowId"
     get:
       operationId: getWorkflow
-      summary: Get a workflow of a channel the caller reads, or a workspace workflow for admins.
+      summary: Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
@@ -196,7 +196,8 @@ paths:
         owner, and the definition is checked against their rights;
         renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling
         is 403 for a channel's owner when the policy lets admins alone
-        create workflows. A workspace workflow is the admins' and keeps
+        create workflows. The caller's own workflow (scope person) only
+        they change, and it stays theirs. A workspace workflow is the admins' and keeps
         no owner; enabling it, also while it is enabled, resumes it in
         every channel it paused in.
       tags: [workflow]
@@ -219,7 +220,7 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteWorkflow
-      summary: Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
+      summary: Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin; a workspace workflow an admin
       x-channels: true
@@ -294,7 +295,9 @@ paths:
       description: >-
         Every member of the workflow's channel sees each run's trigger,
         state, steps and times; `data`, the values its trigger and steps
-        gave, only the channel's owners and admins (getWorkflowRun). A
+        gave, only the channel's owners and admins (getWorkflowRun). The
+        runs of the caller's own workflow (scope person) only they read,
+        `data` included. A
         workspace workflow's runs in one channel (`channelId`), also
         after its label came off it, are read so by that channel's
         people, its owners too; `data` only admins see, and only they
@@ -336,6 +339,8 @@ paths:
         rights, as the command's slash command and button do. `text` is
         the command's input ({{trigger.text}}). A workspace workflow's run
         starts in `channelId`, a channel its label is on, as its account.
+        The caller's own workflow (scope person) only they start; it acts
+        as them, and its run belongs to them, not to a channel.
         409 for a disabled workflow, one without owner, one paused in that
         channel, or one whose trigger is no command; a run past the
         runs per hour of its channel is returned as skipped.

@@ -7477,7 +7477,7 @@ export interface paths {
         };
         /**
          * List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
-         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too; it never holds a person's own workflow. With scope person and without channelId, every person lists their own workflows (one page, at most the policy's workflowsPerChannel), which nobody else sees; a key limited to channels gets none.         for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
+         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too; it never holds a person's own workflow. With scope person and without channelId, every person lists their own workflows (one page, at most the policy's workflowsPerChannel), which nobody else sees; a key limited to channels gets none. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
          */
         get: operations["listWorkflows"];
         put?: never;
@@ -7521,17 +7521,17 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get a workflow of a channel the caller reads, or a workspace workflow for admins. */
+        /** Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
-        /** Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions. */
+        /** Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions. */
         delete: operations["deleteWorkflow"];
         options?: never;
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. The caller's own workflow (scope person) only they change, and it stays theirs. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -7591,13 +7591,13 @@ export interface paths {
         };
         /**
          * List a workflow's runs, the newest first.
-         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). A workspace workflow's runs in one channel (`channelId`), also after its label came off it, are read so by that channel's people, its owners too; `data` only admins see, and only they cancel or retry its runs. Without `channelId` admins read its runs in every channel they read. A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
+         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). The runs of the caller's own workflow (scope person) only they read, `data` included. A workspace workflow's runs in one channel (`channelId`), also after its label came off it, are read so by that channel's people, its owners too; `data` only admins see, and only they cancel or retry its runs. Without `channelId` admins read its runs in every channel they read. A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
          */
         get: operations["listWorkflowRuns"];
         put?: never;
         /**
          * Start a run of an enabled workflow whose trigger is a command.
-         * @description The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
+         * @description The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. The caller's own workflow (scope person) only they start; it acts as them, and its run belongs to them, not to a channel. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
          */
         post: operations["startWorkflowRun"];
         delete?: never;

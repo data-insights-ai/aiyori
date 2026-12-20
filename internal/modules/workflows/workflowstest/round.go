@@ -224,7 +224,8 @@ func expires(r workflows.Run, e records.Expiry, h records.HeldScope) bool {
 	switch {
 	case !r.State.Ended() || !r.EndedAt.Before(e.Before) || len(r.Data) == 0:
 		return false
-	case e.Channel != (uuid.UUID{}) && r.ChannelID != e.Channel, slices.Contains(h.Channels, r.ChannelID), slices.Contains(h.Custodians, r.StartedBy):
+	case e.Channel != (uuid.UUID{}) && r.ChannelID != e.Channel, slices.Contains(h.Channels, r.ChannelID), slices.Contains(h.Custodians, r.StartedBy),
+		r.PersonID != (uuid.UUID{}) && slices.Contains(h.Custodians, r.PersonID):
 		return false
 	}
 	for _, v := range r.Data {

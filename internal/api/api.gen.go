@@ -18392,10 +18392,10 @@ type ServerInterface interface {
 	// CreateWorkflow Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(w http.ResponseWriter, r *http.Request, params CreateWorkflowParams)
-	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
+	// DeleteWorkflow Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
 	// (DELETE /workflows/{workflowId})
 	DeleteWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
-	// GetWorkflow Get a workflow of a channel the caller reads, or a workspace workflow for admins.
+	// GetWorkflow Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
 	// (GET /workflows/{workflowId})
 	GetWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.
@@ -69436,10 +69436,10 @@ type StrictServerInterface interface {
 	// CreateWorkflow Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
-	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
+	// DeleteWorkflow Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
 	// (DELETE /workflows/{workflowId})
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
-	// GetWorkflow Get a workflow of a channel the caller reads, or a workspace workflow for admins.
+	// GetWorkflow Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
 	// (GET /workflows/{workflowId})
 	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.

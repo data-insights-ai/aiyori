@@ -5534,6 +5534,6 @@
       "none": "No workflows of your own yet",
       "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it."
     },
-    "ownWorkflow": "You (your own workflow)"
+    "ownWorkflow": "you (your own workflow)"
   }
 }

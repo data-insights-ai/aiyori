@@ -269,7 +269,8 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
 -- As chat expires messages: empties the data of up to max_runs runs of
 -- one channel (or of every channel, channel zero) that ended before,
 -- oldest first, but those a legal hold keeps (on the channel, or a
--- custodian who started the run or whom its data names). The outer
+-- custodian who started the run, whose own workflow ran it or whom its
+-- data names). The outer
 -- conditions are checked again on a run a retry moved meanwhile.
 UPDATE workflows.runs SET data = '{}'::jsonb
 WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
@@ -279,6 +280,7 @@ WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
             AND (r.channel_id = sqlc.arg(channel_id)::uuid OR sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000')
             AND NOT (r.channel_id = ANY(sqlc.arg(held_channels)::uuid[]))
             AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY(sqlc.arg(custodians)::uuid[]))
+            AND NOT (coalesce(r.person_id, '00000000-0000-0000-0000-000000000000') = ANY(sqlc.arg(custodians)::uuid[]))
             AND NOT EXISTS (
                 SELECT 1 FROM jsonb_each_text(r.data) d
                 WHERE d.value = ANY(sqlc.arg(custodian_ids)::text[]))

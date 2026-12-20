@@ -400,6 +400,7 @@ WHERE ended_at < $1::timestamptz AND data <> '{}'::jsonb
             AND (r.channel_id = $2::uuid OR $2::uuid = '00000000-0000-0000-0000-000000000000')
             AND NOT (r.channel_id = ANY($3::uuid[]))
             AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY($4::uuid[]))
+            AND NOT (coalesce(r.person_id, '00000000-0000-0000-0000-000000000000') = ANY($4::uuid[]))
             AND NOT EXISTS (
                 SELECT 1 FROM jsonb_each_text(r.data) d
                 WHERE d.value = ANY($5::text[]))
@@ -419,7 +420,8 @@ type ExpireRunDataParams struct {
 // As chat expires messages: empties the data of up to max_runs runs of
 // one channel (or of every channel, channel zero) that ended before,
 // oldest first, but those a legal hold keeps (on the channel, or a
-// custodian who started the run or whom its data names). The outer
+// custodian who started the run, whose own workflow ran it or whom its
+// data names). The outer
 // conditions are checked again on a run a retry moved meanwhile.
 func (q *Queries) ExpireRunData(ctx context.Context, arg ExpireRunDataParams) (int64, error) {
 	result, err := q.db.Exec(ctx, expireRunData,

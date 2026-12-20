@@ -5534,6 +5534,6 @@
       "none": "Aún no tiene flujos de trabajo propios",
       "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia."
     },
-    "ownWorkflow": "Usted (su propio flujo de trabajo)"
+    "ownWorkflow": "usted (su propio flujo de trabajo)"
   }
 }
