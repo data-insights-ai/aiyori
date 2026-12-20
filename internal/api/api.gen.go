@@ -3173,6 +3173,7 @@ func (e ExportedRunTrigger) Valid() bool {
 const (
 	ExportedWorkflowRunAsAuthor  ExportedWorkflowRunAs = "author"
 	ExportedWorkflowRunAsMember  ExportedWorkflowRunAs = "member"
+	ExportedWorkflowRunAsOwner   ExportedWorkflowRunAs = "owner"
 	ExportedWorkflowRunAsStarter ExportedWorkflowRunAs = "starter"
 )
 
@@ -3183,6 +3184,8 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 		return true
 	case ExportedWorkflowRunAsMember:
 		return true
+	case ExportedWorkflowRunAsOwner:
+		return true
 	case ExportedWorkflowRunAsStarter:
 		return true
 	default:
@@ -3192,10 +3195,11 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 
 // Defines values for ExportedWorkflowRunTrigger.
 const (
-	ExportedWorkflowRunTriggerCommand  ExportedWorkflowRunTrigger = "command"
-	ExportedWorkflowRunTriggerMember   ExportedWorkflowRunTrigger = "member"
-	ExportedWorkflowRunTriggerMessage  ExportedWorkflowRunTrigger = "message"
-	ExportedWorkflowRunTriggerSchedule ExportedWorkflowRunTrigger = "schedule"
+	ExportedWorkflowRunTriggerCommand       ExportedWorkflowRunTrigger = "command"
+	ExportedWorkflowRunTriggerMember        ExportedWorkflowRunTrigger = "member"
+	ExportedWorkflowRunTriggerMessage       ExportedWorkflowRunTrigger = "message"
+	ExportedWorkflowRunTriggerRecordChanged ExportedWorkflowRunTrigger = "recordChanged"
+	ExportedWorkflowRunTriggerSchedule      ExportedWorkflowRunTrigger = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the ExportedWorkflowRunTrigger enum.
@@ -3206,6 +3210,8 @@ func (e ExportedWorkflowRunTrigger) Valid() bool {
 	case ExportedWorkflowRunTriggerMember:
 		return true
 	case ExportedWorkflowRunTriggerMessage:
+		return true
+	case ExportedWorkflowRunTriggerRecordChanged:
 		return true
 	case ExportedWorkflowRunTriggerSchedule:
 		return true
@@ -4837,6 +4843,7 @@ const (
 	WorkflowProblemCodeOneOf                WorkflowProblemCode = "oneOf"
 	WorkflowProblemCodeOperandWithEmpty     WorkflowProblemCode = "operandWithEmpty"
 	WorkflowProblemCodeOptionComma          WorkflowProblemCode = "optionComma"
+	WorkflowProblemCodeOverdueMinutes       WorkflowProblemCode = "overdueMinutes"
 	WorkflowProblemCodePatternInvalid       WorkflowProblemCode = "patternInvalid"
 	WorkflowProblemCodePatternLength        WorkflowProblemCode = "patternLength"
 	WorkflowProblemCodePerson               WorkflowProblemCode = "person"
@@ -4936,6 +4943,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeOperandWithEmpty:
 		return true
 	case WorkflowProblemCodeOptionComma:
+		return true
+	case WorkflowProblemCodeOverdueMinutes:
 		return true
 	case WorkflowProblemCodePatternInvalid:
 		return true
@@ -9769,7 +9778,7 @@ type ExportedWorkflow struct {
 
 // ExportedWorkflowRun defines model for ExportedWorkflowRun.
 type ExportedWorkflowRun struct {
-	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner whose entry of the record started it.
 	As        []ExportedWorkflowRunAs `json:"as"`
 	CreatedAt time.Time               `json:"createdAt"`
 	Id        openapi_types.UUID      `json:"id"`

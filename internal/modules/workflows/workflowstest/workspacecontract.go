@@ -335,7 +335,8 @@ func busiest(t *testing.T, s workflows.Store) {
 	insert := inChannel(t, s, w, l)
 	insert(one, "member:a")
 	insert(one, "member:b")
-	if skipped := insert(one, "member:c"); skipped.State != workflows.RunSkipped {
+	skipped := insert(one, "member:c")
+	if skipped.State != workflows.RunSkipped {
 		t.Fatalf("past the hour's runs: %s", skipped.State)
 	}
 	insert(two, "member:d")
@@ -350,5 +351,29 @@ func busiest(t *testing.T, s workflows.Store) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("busiest = %+v, want %+v", got, want)
+	}
+}
+
+// workspaceResumedIn: when a workspace workflow was resumed in one
+// channel; zero where it never was.
+func workspaceResumedIn(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	here := uuid.NewV7()
+	never, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !never.IsZero() {
+		t.Errorf("before a resume: %v %v", never, err)
+	}
+	_, err = s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt, workflows.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := runAt.Add(time.Hour)
+	_, err = s.ResumeIn(t.Context(), w.ID, here, at, workflows.Event{WorkflowID: w.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !got.Equal(at) {
+		t.Errorf("resumed at %v, want %v: %v", got, at, err)
 	}
 }
