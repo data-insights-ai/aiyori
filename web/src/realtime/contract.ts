@@ -33,14 +33,14 @@ export interface RealtimeEvent {
   lastMetaSeq?: number;
   scheduledMessageId?: string;
   reminderId?: string;
-  /** The assistant's follow-up, task or long job that changed (assistant-tasks.changed). */
+  /** The assistant's follow-up, task or long job that changed (agent-tasks.changed). */
   agentTaskId?: string;
   /** The channel entry that changed (channel-entries.changed), and what happened
    * to it: written, confirmed, done, changed or removed. */
   entryId?: string;
   change?: string;
-  /** The assistant whose notes changed, and the note (assistant-notes.changed);
-   * or whose results changed (assistant_results.updated). */
+  /** The assistant whose notes changed, and the note (agent-notes.changed);
+   * or whose results changed (agent_results.updated). */
   agentId?: string;
   noteId?: string;
   /** The webhook whose delivery changed. */
@@ -58,7 +58,7 @@ export interface RealtimeEvent {
   /** The caller's command answer that changed (command.answer.updated), or
    * the answer they rated (answer.rated). */
   answerId?: string;
-  /** The caller's confirmation that changed (assistant.confirmation.updated). */
+  /** The caller's confirmation that changed (agent.confirmation.updated). */
   confirmationId?: string;
   /** The workflow that changed (workflow.changed; absent when the
    * channel's own limits changed), or whose run did
@@ -66,7 +66,7 @@ export interface RealtimeEvent {
   workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
-  /** The applied template that changed (applied-assistant-template.changed). */
+  /** The applied template that changed (applied-agent-template.changed). */
   appliedId?: string;
   /** The skill proposal that came or went (skill_proposal.updated). */
   proposalId?: string;

@@ -32,12 +32,12 @@ type Agents interface {
 	// CreateHosted, ChangeHosted and SetHostedDisabled are createAgent,
 	// updateAgent, disableAgent and enableAgent of a hosted agent, by the
 	// rules the assistant operations had.
-	CreateHosted(ctx context.Context, name string, owner api.AgentOwner, settings api.HostedAgentSettings) (api.Assistant, error)
-	ChangeHosted(ctx context.Context, id uuid.UUID, change api.AssistantChange) (api.Assistant, error)
-	SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.Assistant, error)
+	CreateHosted(ctx context.Context, name string, owner api.AgentOwner, settings api.HostedAgentSettings) (api.HostedAgent, error)
+	ChangeHosted(ctx context.Context, id uuid.UUID, change api.HostedAgentChange) (api.HostedAgent, error)
+	SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error)
 	// HostedCapabilities is what one can do asked by the caller, as
 	// mentioned in channel unless it is the nil id.
-	HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.AssistantCapabilities, error)
+	HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error)
 }
 
 // HostedAgent is an assistant as Agents give it: Owner is the nil id for
@@ -48,7 +48,7 @@ type HostedAgent struct {
 	DisplayName, Initials string
 	Owner                 uuid.UUID
 	Disabled              bool
-	Settings              *api.Assistant
+	Settings              *api.HostedAgent
 }
 
 // Webhooks tell the accounts' webhooks (the integrations module's

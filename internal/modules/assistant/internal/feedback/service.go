@@ -156,7 +156,7 @@ func (s *Service) reads(ctx context.Context, p identity.Principal, run RatedRun)
 }
 
 // rated are the events of a changed rating: answer.rated, naming the
-// answer, to the rater alone; assistant_results.updated, naming only the
+// answer, to the rater alone; agent_results.updated, naming only the
 // assistant, to whoever manages it, so they learn that its results
 // changed and not which answer was rated.
 func (s *Service) rated(ctx context.Context, run RatedRun, rater uuid.UUID) ([]assistant.Event, error) {

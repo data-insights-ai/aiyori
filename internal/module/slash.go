@@ -24,7 +24,7 @@ type SlashSource string
 const (
 	SlashBuiltin     SlashSource = "builtin"
 	SlashIntegration SlashSource = "integration"
-	SlashAssistant   SlashSource = "assistant"
+	SlashAgent       SlashSource = "agent"
 	// SlashWorkflow is a channel's workflow whose trigger is a command.
 	SlashWorkflow SlashSource = "workflow"
 )

@@ -20,7 +20,7 @@ import { problem } from '../../../mocks/problem';
 
 type Message = components['schemas']['Message'];
 type Answer = NonNullable<Message['answer']>;
-type NotAsked = components['schemas']['NotAskedAssistant'];
+type NotAsked = components['schemas']['NotAskedAgent'];
 
 // Assistants answering mentions, as the server's fake model does: a
 // message that mentions an assistant member (`<@id>`) opens its queued
@@ -371,7 +371,7 @@ type Channel = components['schemas']['Channel'];
  * mode but mention in an encrypted channel. Returns the refusal's status. */
 export function setAssistantMode(
   c: Channel,
-  set: components['schemas']['ChannelAssistant'],
+  set: components['schemas']['ChannelAgent'],
 ): 403 | 409 | 422 | undefined {
   if (mockAccounts()[0]?.role !== 'admin') return 403;
   if ((set.mode === 'observe') !== (set.observerId !== undefined)) return 422;

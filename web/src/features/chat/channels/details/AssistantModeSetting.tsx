@@ -152,7 +152,7 @@ function useObserverOptions(channel: Channel) {
   });
   const observer = channel.observerId;
   if (observer === undefined || listed.some((a) => a.id === observer)) return listed;
-  return [...listed, { id: observer, name: t('chat.agentMode.someAssistant') }];
+  return [...listed, { id: observer, name: t('chat.agentMode.someAgent') }];
 }
 
 /** Shows in the header that an assistant reads every new message here,
@@ -165,7 +165,7 @@ export function ObserverMark({ channel }: { channel: Channel }) {
   const clock = useClock();
   const lookup = usePersonLookup();
   const observer = channel.observerId ? lookup(channel.observerId) : undefined;
-  const name = observer?.displayName ?? t('chat.agentMode.someAssistant');
+  const name = observer?.displayName ?? t('chat.agentMode.someAgent');
   const paused = usePausedUntil(channel.observePausedUntil);
   if (channel.agentMode !== 'observe') return null;
   const time = paused?.toLocaleTimeString(i18n.language, {

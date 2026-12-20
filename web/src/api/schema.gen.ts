@@ -2469,7 +2469,7 @@ export interface paths {
         };
         /**
          * Get a token for the realtime WebSocket.
-         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
          */
         get: operations["getRealtimeToken"];
         put?: never;
@@ -2993,7 +2993,7 @@ export interface paths {
         get?: never;
         /**
          * Rate an assistant's answer as helpful or not, with an optional reason.
-         * @description The answer is a message's answer the caller reads, or the private answer of their own slash command; rating again replaces the rating. 404 for an answer the caller cannot read, 409 for one not done; assistants get 403. The rating belongs to the version that answered and is the caller's personal data; the assistant's owner sees only sums, without names. The caller hears answer.rated with the answer's id; whoever manages the assistant hears assistant_results.updated.
+         * @description The answer is a message's answer the caller reads, or the private answer of their own slash command; rating again replaces the rating. 404 for an answer the caller cannot read, 409 for one not done; assistants get 403. The rating belongs to the version that answered and is the caller's personal data; the assistant's owner sees only sums, without names. The caller hears answer.rated with the answer's id; whoever manages the assistant hears agent_results.updated.
          */
         put: operations["rateAnswer"];
         post?: never;
@@ -3036,7 +3036,7 @@ export interface paths {
         };
         /**
          * List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
-         * @description A version is saved when the provider, model, instructions, browser, workspace or web change; a new name or initials save none. Answers count the runs of the version that answered, without evaluations and observers' decisions; ratings are sums, without who gave them. A rating reaches whoever manages the assistant as assistant_results.updated. To switch back to a version, call updateAssistant with its provider, model, instructions, browser, workspace and web.
+         * @description A version is saved when the provider, model, instructions, browser, workspace or web change; a new name or initials save none. Answers count the runs of the version that answered, without evaluations and observers' decisions; ratings are sums, without who gave them. A rating reaches whoever manages the assistant as agent_results.updated. To switch back to a version, call updateAgent with its provider, model, instructions, browser, workspace and web.
          */
         get: operations["listAgentVersions"];
         put?: never;
@@ -3201,7 +3201,7 @@ export interface paths {
         };
         /**
          * Get the organization's caps on what people let assistants do without asking.
-         * @description The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is assistant_trust_policy.changed to everyone.
+         * @description The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is agent_trust_policy.changed to everyone.
          */
         get: operations["getAgentTrustPolicy"];
         /**
@@ -3311,7 +3311,7 @@ export interface paths {
         };
         /**
          * List the assistants' tool calls that wait for the caller to confirm them, oldest first.
-         * @description A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is assistant.confirmation.updated on the caller's user:<id>.
+         * @description A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is agent.confirmation.updated on the caller's user:<id>.
          */
         get: operations["listAgentConfirmations"];
         put?: never;
@@ -3489,7 +3489,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the organization's billing policy for assistants, which keys pay the channel side and the personal side. */
+        /** Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side. */
         get: operations["getAiBilling"];
         /** Change the billing policy. */
         put: operations["setAiBilling"];
@@ -3524,7 +3524,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys": {
+    "/ai-providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -3532,28 +3532,28 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the provider keys of one scope the caller manages.
-         * @description A key is never shown, only its provider and last four characters.
+         * List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+         * @description A provider's key is never shown, only its last four characters.
          */
-        get: operations["listAiKeys"];
+        get: operations["listAiProviders"];
         put?: never;
         /**
-         * Store a provider key for the organization, a channel or the caller.
-         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner holds one key per provider (409 for a second).
+         * Add an AI provider for the organization, a channel or the caller.
+         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner adds each provider once (409 for a second).
          */
-        post: operations["createAiKey"];
+        post: operations["createAiProvider"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}": {
+    "/ai-providers/{aiProviderId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -3561,27 +3561,27 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a provider key.
+         * Remove an AI provider.
          * @description Its runs keep their usage.
          */
-        delete: operations["deleteAiKey"];
+        delete: operations["deleteAiProvider"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/secret": {
+    "/ai-providers/{aiProviderId}/secret": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's secret after rotating it at the provider. */
-        put: operations["replaceAiKeySecret"];
+        /** Replace an AI provider's key after rotating it at the provider. */
+        put: operations["replaceAiProviderSecret"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3589,18 +3589,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/limits": {
+    "/ai-providers/{aiProviderId}/limits": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's limits. */
-        put: operations["setAiKeyLimits"];
+        /** Replace an AI provider's limits. */
+        put: operations["setAiProviderLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3777,6 +3777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the runs each person may start in an hour, with the people who started most in the last hour.
+         * @description For admins. The ten people who started the most runs that AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most first: their mentions, direct conversations, commands and tasks, not comparisons, embeddings or workspace searches.
+         */
+        get: operations["getAiRunUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai-person-limits": {
         parameters: {
             query?: never;
@@ -3784,7 +3804,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the people with a monthly limit of their own on the organization's keys. */
+        /** List the people with a monthly limit of their own on the organization's AI providers. */
         get: operations["listAiPersonLimits"];
         put?: never;
         post?: never;
@@ -3804,10 +3824,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give a person their own monthly limit on each organization key, in place of the keys' default. */
+        /** Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person. */
         put: operations["setAiPersonLimit"];
         post?: never;
-        /** Remove a person's own limit, so the organization keys' default holds again. */
+        /** Remove a person's own limit, so the default of the organization's AI providers holds again. */
         delete: operations["deleteAiPersonLimit"];
         options?: never;
         head?: never;
@@ -3847,7 +3867,7 @@ export interface paths {
         put?: never;
         /**
          * Translate a message, or its thread, for the caller alone.
-         * @description The caller's default assistant, else the organization's, translates; the personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. The translation streams as a command answer (getCommandAnswer) marked with `translation`, which only the caller reads, and is never stored with the message. A message of an end-to-end encrypted channel is 409. `problem` says why there is none: noAssistant, off (the channel's assistant mode), empty, or a billing refusal; leftOut marks a done translation that left older replies or the end of a long message out. With getCommandAnswer it takes assistant:write and assistant:read.
+         * @description The caller's default assistant, else the organization's, translates; the personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. The translation streams as a command answer (getCommandAnswer) marked with `translation`, which only the caller reads, and is never stored with the message. A message of an end-to-end encrypted channel is 409. `problem` says why there is none: noAgent, off (the channel's assistant mode), empty, or a billing refusal; leftOut marks a done translation that left older replies or the end of a long message out. With getCommandAnswer it takes assistant:write and assistant:read.
          */
         post: operations["translateMessage"];
         delete?: never;
@@ -3869,7 +3889,7 @@ export interface paths {
         put?: never;
         /**
          * Have the caller's assistant revise a draft for them alone.
-         * @description The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
+         * @description The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAgent, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
          */
         post: operations["reviseDraft"];
         delete?: never;
@@ -3939,13 +3959,13 @@ export interface paths {
         };
         /**
          * List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
-         * @description Changes reach the caller as assistant-tasks.changed. Reminders an assistant set are listed by listReminders.
+         * @description Changes reach the caller as agent-tasks.changed. Reminders an assistant set are listed by listReminders.
          */
         get: operations["listAgentTasks"];
         put?: never;
         /**
          * Create a recurring task for one of the caller's own assistants.
-         * @description It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as assistant-tasks.changed.
+         * @description It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as agent-tasks.changed.
          */
         post: operations["createAgentTask"];
         delete?: never;
@@ -3959,7 +3979,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                agentTaskId: components["parameters"]["AssistantTaskId"];
+                agentTaskId: components["parameters"]["AgentTaskId"];
             };
             cookie?: never;
         };
@@ -6219,6 +6239,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-invocation-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+         * @description For admins. The ten askers and the ten conversations with the most invocations the caps count in the hour before now, most first; a delivery to a member, an outgoing webhook's firing and a slash command are not counted, nor a wake no person asked among the askers.
+         */
+        get: operations["getAgentInvocationUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-invocations": {
         parameters: {
             query?: never;
@@ -6282,7 +6322,7 @@ export interface paths {
         head?: never;
         /**
          * Rename an agent, or change a hosted agent's settings.
-         * @description `displayName` for every agent; `hosted` only for a hosted agent (409 wrongRuntime otherwise): its initials, model, instructions, switches or the connectors it may use, by the rules of AssistantChange. An admin changes the organization's, the owner or an admin a person's; an external agent's name only from a browser session.
+         * @description `displayName` for every agent; `hosted` only for a hosted agent (409 wrongRuntime otherwise): its initials, model, instructions, switches or the connectors it may use, by the rules of HostedAgentChange. An admin changes the organization's, the owner or an admin a person's; an external agent's name only from a browser session.
          */
         patch: operations["updateAgent"];
         trace?: never;
@@ -6780,7 +6820,7 @@ export interface paths {
         head?: never;
         /**
          * Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
-         * @description Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+         * @description Agents get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
          */
         patch: operations["updateChannelEntry"];
         trace?: never;
@@ -6798,7 +6838,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a proposal, with edits.
-         * @description Assistants and service accounts get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
+         * @description Agents get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
          */
         post: operations["confirmChannelEntry"];
         delete?: never;
@@ -6819,7 +6859,7 @@ export interface paths {
         };
         /**
          * List the caller's notes for one of their own hosted agents, oldest first.
-         * @description Preferences and context the assistant reads in the caller's own runs (their direct conversation with it, its tasks, their slash commands). Only the caller sees them, admins included; another person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as assistant-notes.changed.
+         * @description Preferences and context the assistant reads in the caller's own runs (their direct conversation with it, its tasks, their slash commands). Only the caller sees them, admins included; another person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as agent-notes.changed.
          */
         get: operations["listAgentNotes"];
         put?: never;
@@ -7319,7 +7359,7 @@ export interface paths {
         put?: never;
         /**
          * Show what applying a template would create, without creating it.
-         * @description Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAssistant, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
+         * @description Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAgent, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
          */
         post: operations["previewAgentTemplate"];
         delete?: never;
@@ -7370,7 +7410,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an applied template, taking back what it created.
-         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAssistant; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
+         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAgent; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
          */
         delete: operations["removeAppliedAgentTemplate"];
         options?: never;
@@ -7616,6 +7656,26 @@ export interface paths {
          * @description 409 of type version-stale when the policy is no longer at `version`; 422 for a limit above its ceiling (the shortest interval below its floor) or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel, steps per definition, the shortest interval), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds, data per run) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
          */
         put: operations["setWorkflowPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+         * @description For admins, beside the limits of getWorkflowPolicy: the ten workflows with the most runs started in the hour before now in one channel, most first, which `runsPerHour` limits, and their runs not ended, which `runsAtOnce` limits. A skipped run is not counted.
+         */
+        get: operations["getWorkflowRunUse"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8065,25 +8125,25 @@ export interface components {
             reactions: components["schemas"]["ExportedReaction"][];
             notifications: components["schemas"]["ExportedNotification"][];
             auditEvents: components["schemas"]["ExportedAuditEvent"][];
-            assistantRuns: components["schemas"]["ExportedRun"][];
+            agentRuns: components["schemas"]["ExportedRun"][];
             /** @description The person's ratings of assistants' answers. */
             answerRatings: components["schemas"]["AnswerRating"][];
             /** @description Every saved version of the person's own assistants. */
-            assistantVersions: components["schemas"]["ExportedAssistantVersion"][];
+            agentVersions: components["schemas"]["ExportedAgentVersion"][];
             /** @description The sets of example questions of the person's own assistants. */
             evaluationSets: components["schemas"]["EvaluationSet"][];
             /** @description The evaluations of the person's own assistants, with their sides and answers. */
             evaluations: components["schemas"]["Evaluation"][];
             /** @description When the person started the evaluations that still count for their hourly limit; a start is deleted once it counts no more. */
             evaluationStarts: string[];
-            /** @description The person's own AI keys, never their secret. */
-            aiKeys: components["schemas"]["ExportedAiKey"][];
+            /** @description The AI providers the person added, never their key. */
+            aiProviders: components["schemas"]["ExportedAiProvider"][];
             /** @description The rules the person set for assistants, those that allow calls without asking among them (ADR 0031). */
             aiRules: components["schemas"]["ExportedAiRule"][];
             /** @description The event rules of channels the person created, or that name them as the sender they fire on. */
             aiEventRules: components["schemas"]["ExportedAiEventRule"][];
             /** @description The tool calls the person was asked to confirm, kept 30 days once decided. */
-            aiConfirmations: components["schemas"]["AssistantConfirmation"][];
+            aiConfirmations: components["schemas"]["AgentConfirmation"][];
             /** @description The summaries assistants keep of the person's direct conversations with them. */
             aiSummaries: components["schemas"]["ConversationSummary"][];
             /** @description The person's own skills, with the body of their SKILL.md and their files by path and size. */
@@ -8134,7 +8194,7 @@ export interface components {
             /** @description The calls the person started in a channel whose transcripts still come into it. */
             followedCalls: components["schemas"]["ExportedFollowedCall"][];
             /** @description The notes the person gave their own assistants. */
-            assistantNotes: components["schemas"]["AssistantNote"][];
+            agentNotes: components["schemas"]["AgentNote"][];
             /** @description The channels' entries that name the person as owner, proposer, the one an assistant proposed for, or who confirmed. */
             channelEntries: components["schemas"]["ChannelEntry"][];
             reminders: components["schemas"]["ExportedReminder"][];
@@ -8142,7 +8202,7 @@ export interface components {
             /** @description The proposals of the person's service accounts that wait for them. */
             messageProposals: components["schemas"]["ExportedMessageProposal"][];
             /** @description The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it. */
-            appliedTemplates: components["schemas"]["ExportedAppliedAssistantTemplate"][];
+            appliedTemplates: components["schemas"]["ExportedAppliedAgentTemplate"][];
             /** @description The workflow runs that name the person, with the text of a command they started; started with a command, by a message they wrote, or by their joining a channel. When the account is deleted the runs stay and lose who started them and every trigger value that names or quotes the person. */
             workflowRuns: components["schemas"]["ExportedWorkflowRun"][];
             /** @description The workflows the person owns; they are their channels' and stay, paused and without owner, when the account is deleted. */
@@ -8438,7 +8498,7 @@ export interface components {
             autonomy?: components["schemas"]["Autonomy"];
             /** @description The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer. */
             mayPost?: boolean;
-            agentMode: components["schemas"]["AssistantMode"];
+            agentMode: components["schemas"]["AgentMode"];
             /**
              * Format: uuid
              * @description The assistant that reads every new message; only in observe mode. The web app shows it in the channel's header.
@@ -8544,7 +8604,7 @@ export interface components {
             kind?: components["schemas"]["ChannelKind"];
             /** @description Admins only, public channels only; a channel made private is no default any more. */
             isDefault?: boolean;
-            agent?: components["schemas"]["ChannelAssistant"];
+            agent?: components["schemas"]["ChannelAgent"];
             postingMode?: components["schemas"]["ChannelPostingMode"];
             readerReactions?: boolean;
             readerReplies?: boolean;
@@ -8557,8 +8617,8 @@ export interface components {
             autonomy?: "act" | "propose" | "workspace";
         };
         /** @description What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself. */
-        ChannelAssistant: {
-            mode: components["schemas"]["AssistantMode"];
+        ChannelAgent: {
+            mode: components["schemas"]["AgentMode"];
             /**
              * Format: uuid
              * @description In observe mode, and only then, the assistant that reads every new message: an enabled assistant that is a member of the channel (409 otherwise). Removing it from the channel sets the mode back to mention.
@@ -8569,7 +8629,7 @@ export interface components {
          * @description off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
          * @enum {string}
          */
-        AssistantMode: "off" | "mention" | "observe";
+        AgentMode: "off" | "mention" | "observe";
         DirectChannelRequest: {
             /** @description The others; the caller is always a member. Only the caller's own id opens their notes to self, a conversation of one. */
             userIds: string[];
@@ -8740,7 +8800,7 @@ export interface components {
             /** @description Present when the message is a poll of an end-to-end encrypted channel; absent when deleted. */
             sealedPoll?: components["schemas"]["SealedPoll"];
             /** @description Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAgent asks one once it is a member. */
-            notAsked?: components["schemas"]["NotAskedAssistant"][];
+            notAsked?: components["schemas"]["NotAskedAgent"][];
         };
         /**
          * @description The buttons and form of a message, in A2UI's component model (the
@@ -8977,7 +9037,7 @@ export interface components {
             /** @description The author's name in the other workspace; empty once that workspace removed the author. */
             authorName: string;
         };
-        NotAskedAssistant: {
+        NotAskedAgent: {
             /** Format: uuid */
             agentId: string;
             /**
@@ -9637,6 +9697,20 @@ export interface components {
             joinLeave?: boolean;
             /** @description Fetch previews of the links this person posts from now on, as far as the workspace and the channel allow; on by default. Off, their new links get none; previews there are stay. It hides no preview: that is linkPreviews. */
             previewMyLinks?: boolean;
+        };
+        /**
+         * @description Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+         * @enum {string}
+         */
+        AgentScope: "organization" | "channel" | "person" | "agent";
+        /** @description What one person, conversation or workflow used of an hourly limit in the hour before now. */
+        HourlyUse: {
+            /**
+             * Format: uuid
+             * @description The person, conversation or workflow.
+             */
+            id: string;
+            used: number;
         };
         /**
          * @description What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
@@ -10600,11 +10674,11 @@ export interface components {
             id: string;
         };
         /**
-         * @description Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+         * @description Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
          * @enum {string}
          */
-        CommandProblem: "disabled" | "noOrganizationKey" | "noChannelKey" | "noPersonalKey" | "wrongProvider" | "organizationLimit" | "channelLimit" | "personalLimit" | "personLimit" | "unpriced" | "keyRejected" | "unavailable" | "timedOut" | "cutOff" | "noAccess" | "rateLimited" | "failed" | "empty" | "off" | "noAssistant" | "leftOut";
-        AssistantTask: {
+        CommandProblem: "disabled" | "noOrganizationKey" | "noChannelKey" | "noPersonalKey" | "wrongProvider" | "organizationLimit" | "channelLimit" | "personalLimit" | "personLimit" | "unpriced" | "keyRejected" | "unavailable" | "timedOut" | "cutOff" | "noAccess" | "rateLimited" | "failed" | "empty" | "off" | "noAgent" | "leftOut";
+        AgentTask: {
             /** Format: uuid */
             id: string;
             /**
@@ -10648,12 +10722,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        AssistantTaskList: {
-            items: components["schemas"]["AssistantTask"][];
+        AgentTaskList: {
+            items: components["schemas"]["AgentTask"][];
             /** @description Leads to the next page; absent after the last. */
             nextCursor?: string;
         };
-        AssistantTaskRequest: {
+        AgentTaskRequest: {
             /**
              * Format: uuid
              * @description One of the caller's own assistants.
@@ -10700,7 +10774,7 @@ export interface components {
             /** Format: double */
             costUsd: number;
         };
-        ExportedAssistantVersion: {
+        ExportedAgentVersion: {
             /** Format: uuid */
             agentId: string;
             version: number;
@@ -10753,7 +10827,7 @@ export interface components {
         };
         ExportedAiRule: {
             name: string;
-            action: components["schemas"]["AssistantHookAction"];
+            action: components["schemas"]["AgentHookAction"];
             tools: string[];
             targets: string[];
             pattern?: string;
@@ -10761,7 +10835,7 @@ export interface components {
             priority: number;
             /** @enum {string} */
             mode: "active" | "audit";
-            level?: components["schemas"]["AssistantTrustLevel"];
+            level?: components["schemas"]["AgentTrustLevel"];
             /** Format: uuid */
             channelId?: string;
             unattended?: boolean;
@@ -10779,7 +10853,7 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             name: string;
-            kind: components["schemas"]["AssistantEventRuleKind"];
+            kind: components["schemas"]["AgentEventRuleKind"];
             words: string[];
             pattern?: string;
             instruction?: string;
@@ -10809,7 +10883,7 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             name: string;
             reason: string;
             digest: string;
@@ -10818,7 +10892,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ExportedAiKey: {
+        ExportedAiProvider: {
             provider: string;
             last4: string;
             /** Format: double */
@@ -10827,34 +10901,29 @@ export interface components {
             createdAt: string;
         };
         /**
-         * @description organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-         * @enum {string}
-         */
-        AssistantHookScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
          * @enum {string}
          */
-        AssistantHookAction: "allow" | "deny" | "confirm" | "trust" | "redact" | "cap";
+        AgentHookAction: "allow" | "deny" | "confirm" | "trust" | "redact" | "cap";
         /**
          * @description How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
          * @enum {string}
          */
-        AssistantTrustLevel: "conversation" | "target" | "tool" | "all";
+        AgentTrustLevel: "conversation" | "target" | "tool" | "all";
         /**
          * @description An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
          * @enum {string}
          */
-        AssistantGuard: "credentials" | "publicShare" | "permanentDelete" | "payment" | "fetchingFormulas";
-        AssistantHookRequest: {
-            scope: components["schemas"]["AssistantHookScope"];
+        AgentGuard: "credentials" | "publicShare" | "permanentDelete" | "payment" | "fetchingFormulas";
+        AgentHookRequest: {
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; left out for the organization and the caller.
+             * @description The channel or agent; left out for the organization and the caller.
              */
             ownerId?: string;
             name: string;
-            action: components["schemas"]["AssistantHookAction"];
+            action: components["schemas"]["AgentHookAction"];
             /** @description The tools it is about (react, read_thread); a trailing * matches a prefix; left out, every tool. */
             tools?: string[];
             /** @description What the calls act on (messages/<id>); a trailing * matches a prefix; left out, every target. */
@@ -10870,7 +10939,7 @@ export interface components {
              * @enum {string}
              */
             mode?: "active" | "audit";
-            level?: components["schemas"]["AssistantTrustLevel"];
+            level?: components["schemas"]["AgentTrustLevel"];
             /**
              * Format: uuid
              * @description For trust of level conversation, the conversation.
@@ -10879,7 +10948,7 @@ export interface components {
             /** @description For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it. */
             unattended?: boolean;
             /** @description For the organization's trust, the guarded actions it lets its tools take without asking. */
-            guards?: components["schemas"]["AssistantGuard"][];
+            guards?: components["schemas"]["AgentGuard"][];
             /** @description For trust, the calls it lets run an hour; 0 or left out, the organization's default. */
             callsPerHour?: number;
             /** @description For trust, the mail recipients outside the organization an hour; 0 or left out, the organization's default. */
@@ -10890,17 +10959,17 @@ export interface components {
              */
             expiresAt?: string;
         };
-        AssistantHook: {
+        AgentHook: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AssistantHookScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization.
+             * @description The channel, person or agent; absent for the organization.
              */
             ownerId?: string;
             name: string;
-            action: components["schemas"]["AssistantHookAction"];
+            action: components["schemas"]["AgentHookAction"];
             /**
              * @description As the MCP interceptors proposal (SEP-2624) names it.
              * @enum {string}
@@ -10916,11 +10985,11 @@ export interface components {
             priority: number;
             /** @enum {string} */
             mode: "active" | "audit";
-            level?: components["schemas"]["AssistantTrustLevel"];
+            level?: components["schemas"]["AgentTrustLevel"];
             /** Format: uuid */
             channelId?: string;
             unattended?: boolean;
-            guards?: components["schemas"]["AssistantGuard"][];
+            guards?: components["schemas"]["AgentGuard"][];
             callsPerHour?: number;
             externalPerHour?: number;
             /** Format: date-time */
@@ -10930,20 +10999,20 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        AssistantHookList: {
-            items: components["schemas"]["AssistantHook"][];
+        AgentHookList: {
+            items: components["schemas"]["AgentHook"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantHookOwnerList: {
-            items: components["schemas"]["AssistantHookOwner"][];
+        AgentHookOwnerList: {
+            items: components["schemas"]["AgentHookOwner"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantHookOwner: {
+        AgentHookOwner: {
             /**
              * Format: uuid
-             * @description The channel or assistant.
+             * @description The channel or agent.
              */
             ownerId: string;
             /** @description How many rule hooks it holds. */
@@ -10953,8 +11022,8 @@ export interface components {
          * @description What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
          * @enum {string}
          */
-        AssistantEventRuleKind: "message" | "file" | "member" | "question" | "actionItem";
-        AssistantEventRuleRequest: {
+        AgentEventRuleKind: "message" | "file" | "member" | "question" | "actionItem";
+        AgentEventRuleRequest: {
             /** Format: uuid */
             channelId: string;
             /**
@@ -10963,7 +11032,7 @@ export interface components {
              */
             agentId: string;
             name: string;
-            kind: components["schemas"]["AssistantEventRuleKind"];
+            kind: components["schemas"]["AgentEventRuleKind"];
             /** @description For message: any of these words, whole and in any case. */
             words?: string[];
             /** @description For message: an RE2 pattern the text must match. */
@@ -10980,7 +11049,7 @@ export interface components {
             /** @description Created paused; false when left out. */
             paused?: boolean;
         };
-        AssistantEventRuleChange: {
+        AgentEventRuleChange: {
             /**
              * Format: date-time
              * @description The rule's updatedAt as read.
@@ -10994,7 +11063,7 @@ export interface components {
             afterMinutes?: number;
             paused?: boolean;
         };
-        AssistantEventRule: {
+        AgentEventRule: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -11002,7 +11071,7 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             name: string;
-            kind: components["schemas"]["AssistantEventRuleKind"];
+            kind: components["schemas"]["AgentEventRuleKind"];
             words: string[];
             pattern?: string;
             /** Format: uuid */
@@ -11025,13 +11094,13 @@ export interface components {
              */
             updatedAt: string;
         };
-        AssistantEventRuleList: {
-            items: components["schemas"]["AssistantEventRule"][];
+        AgentEventRuleList: {
+            items: components["schemas"]["AgentEventRule"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        /** @description A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it. */
-        AssistantConfirmation: {
+        /** @description A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AgentConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it. */
+        AgentConfirmation: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -11059,23 +11128,23 @@ export interface components {
             expiresAt: string;
             /** @description The person's answer to a question (tool ask_person), once they gave it; absent otherwise. */
             answer?: string;
-            ask?: components["schemas"]["AssistantConfirmationAsk"];
+            ask?: components["schemas"]["AgentConfirmationAsk"];
         };
         /** @description Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new. */
-        AssistantConfirmationAsk: {
+        AgentConfirmationAsk: {
             /**
              * @description default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
              * @enum {string}
              */
             reason: "default" | "afterResult" | "rule" | "always" | "guard" | "judge" | "judgeStreak" | "rate";
             judgeReason?: string;
-            guard?: components["schemas"]["AssistantGuard"];
+            guard?: components["schemas"]["AgentGuard"];
             /** @description The tool group the organization's caps name. */
             group?: string;
-            levels: components["schemas"]["AssistantTrustLevel"][];
-            destinations: components["schemas"]["AssistantDestination"][];
+            levels: components["schemas"]["AgentTrustLevel"][];
+            destinations: components["schemas"]["AgentDestination"][];
         };
-        AssistantDestination: {
+        AgentDestination: {
             /**
              * @description thread, a reply's thread, and event, a changed event: their recipients are not listed; form, text typed into a page of the host value, whose form may send it anywhere. These are never known, and no rule for a target names them.
              * @enum {string}
@@ -11084,7 +11153,7 @@ export interface components {
             value: string;
             known: boolean;
         };
-        AssistantTrustPolicy: {
+        AgentTrustPolicy: {
             /** @description The highest level a person may choose per tool group (calendar, drive, documents, mail, web, browser, sandbox, connectors, skills); ask allows none, a group left out allows all, a tool without a group the lowest level set. */
             maxLevels: {
                 [key: string]: "ask" | "conversation" | "target" | "tool" | "all";
@@ -11101,12 +11170,12 @@ export interface components {
             /** @description A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps). */
             unattended: boolean;
         };
-        AssistantConfirmationList: {
-            items: components["schemas"]["AssistantConfirmation"][];
+        AgentConfirmationList: {
+            items: components["schemas"]["AgentConfirmation"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantConfirmationDecision: {
+        AgentConfirmationDecision: {
             /**
              * @description The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
              * @example 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
@@ -11120,12 +11189,12 @@ export interface components {
             answer?: string;
             /** @description With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key). */
             always?: {
-                level: components["schemas"]["AssistantTrustLevel"];
+                level: components["schemas"]["AgentTrustLevel"];
                 targets?: string[];
                 unattended?: boolean;
             };
         };
-        AssistantAnswerPreview: {
+        AgentAnswerPreview: {
             /** Format: uuid */
             answerId: string;
             /** Format: uuid */
@@ -11146,7 +11215,7 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
         };
-        AssistantAnswerReview: {
+        AgentAnswerReview: {
             /** @description true posts the text to the conversation, false keeps it the caller's. */
             post: boolean;
             /**
@@ -11156,7 +11225,7 @@ export interface components {
             textHash: string;
         };
         /** @description The state of an answer someone took over: the text its assistant wrote, the steps its run went through, oldest first, and the files it attached (a script's results, a browser's screenshots), which getAttachmentContent serves. */
-        AssistantHandover: {
+        AgentHandover: {
             /** Format: uuid */
             answerId: string;
             /** Format: uuid */
@@ -11167,9 +11236,9 @@ export interface components {
             threadRootId?: string;
             markdown: string;
             steps: components["schemas"]["AnswerStep"][];
-            files: components["schemas"]["AssistantHandoverFile"][];
+            files: components["schemas"]["AgentHandoverFile"][];
         };
-        AssistantHandoverFile: {
+        AgentHandoverFile: {
             /** Format: uuid */
             id: string;
             name: string;
@@ -11185,11 +11254,11 @@ export interface components {
             id: string;
         };
         /** @description One or two letters or digits for its avatar, shown in capitals. */
-        AssistantInitials: string;
+        AgentInitials: string;
         /** @description What a hosted agent runs with (createAgent's `hosted`). */
         HostedAgentSettings: {
             /** @description Absent for the initials of the display name. */
-            initials?: components["schemas"]["AssistantInitials"];
+            initials?: components["schemas"]["AgentInitials"];
             /** @description The provider of the model; its key pays (ADR 0005). */
             provider: string;
             /** @description An id from listAgentModels. */
@@ -11203,15 +11272,15 @@ export interface components {
             /** @description Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent. */
             web?: boolean;
             /** @description The connectors it may use; absent for every one its asker connected. */
-            connectorLimit?: components["schemas"]["AssistantConnectorLimit"];
+            connectorLimit?: components["schemas"]["AgentConnectorLimit"];
         };
         /** @description Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`. */
-        AssistantConnectorLimit: {
+        AgentConnectorLimit: {
             limited: boolean;
             /** @description The catalog ids of the connectors it may use while limited; empty when not limited. */
             connectors: string[];
         };
-        AssistantChange: {
+        HostedAgentChange: {
             /** @description The version the change was made on; when the assistant changed since, the change is refused with 409. Absent to change whatever is current. */
             version?: number;
             displayName?: string;
@@ -11230,9 +11299,9 @@ export interface components {
             /** @description Let it fetch web pages and search the web, or no longer. */
             web?: boolean;
             /** @description Limit the connectors it may use, or lift the limit (`limited` false). */
-            connectorLimit?: components["schemas"]["AssistantConnectorLimit"];
+            connectorLimit?: components["schemas"]["AgentConnectorLimit"];
         };
-        Assistant: {
+        HostedAgent: {
             /**
              * Format: uuid
              * @description Its user id, as in the directory and in channel members.
@@ -11263,14 +11332,14 @@ export interface components {
             workspace: boolean;
             /** @description It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions. */
             web: boolean;
-            connectorLimit: components["schemas"]["AssistantConnectorLimit"];
+            connectorLimit: components["schemas"]["AgentConnectorLimit"];
         };
         /**
          * @description Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
          * @enum {string}
          */
         CapabilityReason: "active" | "turnedOff" | "waitingForApproval" | "shadowed" | "directOnly" | "disabled" | "notBound" | "restricted" | "notConnected" | "keyLacksScope";
-        AssistantCapabilities: {
+        HostedAgentCapabilities: {
             /** Format: uuid */
             agentId: string;
             /**
@@ -11310,7 +11379,7 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** @description Its current form is approved. */
             approved: boolean;
             active: boolean;
@@ -11337,11 +11406,10 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
-            /** @enum {string} */
-            scope: "organization" | "channel" | "person" | "assistant";
+            scope: components["schemas"]["AgentScope"];
             /** @enum {string} */
             action: "allow" | "deny" | "confirm" | "trust" | "redact" | "cap";
-            level?: components["schemas"]["AssistantTrustLevel"];
+            level?: components["schemas"]["AgentTrustLevel"];
             /** @description The tools it applies to; empty for every tool. */
             tools: string[];
             active: boolean;
@@ -11373,7 +11441,7 @@ export interface components {
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantVersion: {
+        AgentVersion: {
             version: number;
             provider: string;
             model: string;
@@ -11406,8 +11474,8 @@ export interface components {
                 other: number;
             };
         };
-        AssistantVersionList: {
-            items: components["schemas"]["AssistantVersion"][];
+        AgentVersionList: {
+            items: components["schemas"]["AgentVersion"][];
             nextCursor?: string;
         };
         EvaluationSetRequest: {
@@ -11507,7 +11575,7 @@ export interface components {
             items: components["schemas"]["Evaluation"][];
             nextCursor?: string;
         };
-        AssistantModel: {
+        AgentModel: {
             provider: string;
             id: string;
             label: string;
@@ -11531,17 +11599,17 @@ export interface components {
             /** @description The section in Markdown, its links to other pages as paths on this instance. */
             text: string;
         };
-        AssistantModelList: {
-            items: components["schemas"]["AssistantModel"][];
+        AgentModelList: {
+            items: components["schemas"]["AgentModel"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantInstructions: {
+        AgentInstructions: {
             /** @description The organization's instructions for every assistant; empty for none. */
             instructions: string;
         };
         /**
-         * @description Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+         * @description Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
          * @enum {string}
          */
         AiBillingPolicy: "organization" | "channel_and_user" | "mixed";
@@ -11552,24 +11620,24 @@ export interface components {
          * @description organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
          * @enum {string}
          */
-        AiKeyScope: "organization" | "channel" | "person";
-        AiKeyLimits: {
+        AiProviderScope: "organization" | "channel" | "person";
+        AiProviderLimits: {
             /**
              * Format: double
-             * @description What the key pays at most in a calendar month (UTC); absent for no limit.
+             * @description What the AI provider pays at most in a calendar month (UTC); absent for no limit.
              */
             monthlyLimitUsd?: number;
             /**
              * Format: double
-             * @description Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+             * @description Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
              */
             personLimitUsd?: number;
         };
-        AiKeyRequest: {
-            scope: components["schemas"]["AiKeyScope"];
+        AiProviderRequest: {
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
-             * @description The channel of a channel's key.
+             * @description The channel of a channel's AI provider.
              */
             channelId?: string;
             /** @description A provider of listAgentModels. */
@@ -11580,13 +11648,13 @@ export interface components {
             /** Format: double */
             personLimitUsd?: number;
         };
-        AiKeySecret: {
+        AiProviderSecret: {
             key: string;
         };
-        AiKey: {
+        AiProvider: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AiKeyScope"];
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
              * @description The channel or person; absent for the organization's.
@@ -11601,7 +11669,7 @@ export interface components {
             personLimitUsd?: number;
             /**
              * Format: double
-             * @description What the key paid this calendar month (UTC).
+             * @description What the AI provider paid this calendar month (UTC).
              */
             spentThisMonthUsd: number;
             /** Format: date-time */
@@ -11609,8 +11677,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        AiKeyList: {
-            items: components["schemas"]["AiKey"][];
+        AiProviderList: {
+            items: components["schemas"]["AiProvider"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
@@ -11625,6 +11693,11 @@ export interface components {
             monthlyLimitUsd: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        AiRunUse: {
+            /** @description AI_RUNS_PER_PERSON_PER_HOUR. */
+            runsPerPersonPerHour: number;
+            people: components["schemas"]["HourlyUse"][];
         };
         AiPersonLimitList: {
             items: components["schemas"]["AiPersonLimit"][];
@@ -11652,17 +11725,12 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-         * @enum {string}
-         */
-        SkillScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
          * @enum {string}
          */
         SkillNetwork: "offline" | "internet";
         /**
-         * @description What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AssistantConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
+         * @description What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AgentConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
          * @enum {string}
          */
         SkillApi: "read";
@@ -11676,10 +11744,10 @@ export interface components {
         Skill: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             name: string;
@@ -11766,7 +11834,7 @@ export interface components {
             archive?: string;
         };
         /**
-         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
          * @example {
          *       "scope": "person",
          *       "files": [
@@ -11778,7 +11846,7 @@ export interface components {
          *     }
          */
         SkillUpload: {
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** Format: uuid */
             ownerId?: string;
             files?: components["schemas"]["SkillFile"][];
@@ -11797,10 +11865,10 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** @description The skill's name as the proposal's SKILL.md gives it. */
@@ -11880,7 +11948,7 @@ export interface components {
         TranslationResult: {
             /**
              * Format: uuid
-             * @description The assistant that translates; absent for `noAssistant`.
+             * @description The assistant that translates; absent for `noAgent`.
              */
             agentId?: string;
             /**
@@ -11918,7 +11986,7 @@ export interface components {
         DraftRevisionResult: {
             /**
              * Format: uuid
-             * @description The assistant that revises; absent for `noAssistant`.
+             * @description The assistant that revises; absent for `noAgent`.
              */
             agentId?: string;
             /**
@@ -12054,11 +12122,6 @@ export interface components {
             createdAt: string;
         };
         /**
-         * @description What a connector is bound to; runs in that scope may use it.
-         * @enum {string}
-         */
-        ConnectorScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description oauth signs in as MCP's authorization asks (protected resource metadata, PKCE, resource indicators; MCP only); token takes a credential each side enters once (connectConnectorWithToken), sent as a bearer token to the URL's host alone; none sends no credentials.
          * @enum {string}
          */
@@ -12103,10 +12166,10 @@ export interface components {
             id: string;
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** Format: uuid */
@@ -12129,10 +12192,10 @@ export interface components {
         ConnectorRequest: {
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; none for the organization's or the caller's own.
+             * @description The channel or agent; none for the organization's or the caller's own.
              */
             ownerId?: string;
         };
@@ -13610,7 +13673,7 @@ export interface components {
          * @description Where a command comes from; a later release may add sources, and a client shows a command of one it does not know by its description.
          * @enum {string}
          */
-        CommandSource: "builtin" | "integration" | "assistant" | "workflow";
+        CommandSource: "builtin" | "integration" | "agent" | "workflow";
         /**
          * @description public posts the answer in the channel; private shows it only to the caller.
          * @enum {string}
@@ -13925,7 +13988,7 @@ export interface components {
             /** @description The caller reads its invocations: an admin every agent's (listAgentInvocations), an owner their own's (listMyAgentInvocations). Every agent's invocations are logged, whoever reads them. */
             logVisible: boolean;
             /** @description A hosted agent's settings, in every read and answer; absent for an external agent. */
-            hosted?: components["schemas"]["Assistant"];
+            hosted?: components["schemas"]["HostedAgent"];
         };
         /**
          * @description Who an agent belongs to; "me" is the caller.
@@ -13944,12 +14007,12 @@ export interface components {
         AgentChange: {
             displayName?: string;
             /** @description A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422). */
-            hosted?: components["schemas"]["AssistantChange"];
+            hosted?: components["schemas"]["HostedAgentChange"];
         };
         AgentCapabilities: {
             runtime: components["schemas"]["AgentRuntime"];
             /** @description What a hosted agent's run can do; absent for an external agent. */
-            hosted?: components["schemas"]["AssistantCapabilities"];
+            hosted?: components["schemas"]["HostedAgentCapabilities"];
             /** @description What an external agent reads and may post; absent for a hosted agent. */
             external?: components["schemas"]["ExternalAgentCapabilities"];
         };
@@ -13977,6 +14040,14 @@ export interface components {
             invocationsPerAskerPerHour: number;
             /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
             invocationsPerChannelPerHour: number;
+        };
+        AgentInvocationUse: {
+            /** @description AGENT_INVOCATIONS_PER_ASKER_PER_HOUR. */
+            invocationsPerAskerPerHour: number;
+            /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
+            invocationsPerChannelPerHour: number;
+            askers: components["schemas"]["HourlyUse"][];
+            channels: components["schemas"]["HourlyUse"][];
         };
         AgentInvocationList: {
             items: components["schemas"]["ExportedInvocation"][];
@@ -14505,7 +14576,7 @@ export interface components {
             /** @description Close or reopen a question or action item in effect; reopening an action item needs a due date after now. */
             closed?: boolean;
         };
-        AssistantNote: {
+        AgentNote: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -14516,12 +14587,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        AssistantNoteList: {
-            items: components["schemas"]["AssistantNote"][];
+        AgentNoteList: {
+            items: components["schemas"]["AgentNote"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        AssistantNoteRequest: {
+        AgentNoteRequest: {
             text: string;
         };
         Reminder: {
@@ -14945,8 +15016,8 @@ export interface components {
          * @description shipped by the release; written templates follow.
          * @enum {string}
          */
-        AssistantTemplateSource: "shipped";
-        AssistantTemplateTexts: {
+        AgentTemplateSource: "shipped";
+        AgentTemplateTexts: {
             title: string;
             summary: string;
             /** @description Each parameter's label, by its name. */
@@ -14955,13 +15026,13 @@ export interface components {
             };
         };
         /** @description The texts by language; a shipped template has all three. */
-        AssistantTemplateTextsByLanguage: {
-            en?: components["schemas"]["AssistantTemplateTexts"];
-            de?: components["schemas"]["AssistantTemplateTexts"];
-            es?: components["schemas"]["AssistantTemplateTexts"];
+        AgentTemplateTextsByLanguage: {
+            en?: components["schemas"]["AgentTemplateTexts"];
+            de?: components["schemas"]["AgentTemplateTexts"];
+            es?: components["schemas"]["AgentTemplateTexts"];
         };
         /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
-        AssistantTemplateParameter: {
+        AgentTemplateParameter: {
             name: string;
             /** @enum {string} */
             type: "channel" | "channels" | "person" | "people" | "addresses" | "text" | "words" | "timeOfDay" | "weekdays" | "timeZone" | "choice";
@@ -14973,8 +15044,8 @@ export interface components {
             example: unknown;
         };
         /** @description One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter. */
-        AssistantTemplatePart: {
-            kind: components["schemas"]["AssistantTemplatePartKind"];
+        AgentTemplatePart: {
+            kind: components["schemas"]["AgentTemplatePartKind"];
             displayName?: string;
             instructions?: string;
             channelId?: string;
@@ -14982,51 +15053,51 @@ export interface components {
             scope?: "channel";
             name?: string;
             definition?: components["schemas"]["WorkflowDefinition"];
-            files?: components["schemas"]["AssistantTemplateFile"][];
+            files?: components["schemas"]["AgentTemplateFile"][];
         };
-        AssistantTemplateFile: {
+        AgentTemplateFile: {
             path: string;
             content: string;
         };
         /** @description A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part. */
-        AssistantTemplateDefinition: {
+        AgentTemplateDefinition: {
             id: string;
             /** @description A whole number that rises with every change. */
             version: number;
-            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
-            parameters?: components["schemas"]["AssistantTemplateParameter"][];
-            parts: components["schemas"]["AssistantTemplatePart"][];
+            texts: components["schemas"]["AgentTemplateTextsByLanguage"];
+            parameters?: components["schemas"]["AgentTemplateParameter"][];
+            parts: components["schemas"]["AgentTemplatePart"][];
         };
-        AssistantTemplateSummary: {
+        AgentTemplateSummary: {
             id: string;
             version: number;
-            source: components["schemas"]["AssistantTemplateSource"];
-            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
+            source: components["schemas"]["AgentTemplateSource"];
+            texts: components["schemas"]["AgentTemplateTextsByLanguage"];
         };
-        AssistantTemplateList: {
-            items: components["schemas"]["AssistantTemplateSummary"][];
+        AgentTemplateList: {
+            items: components["schemas"]["AgentTemplateSummary"][];
             /** @description Absent after the last page; the shipped templates are one page. */
             nextCursor?: string;
         };
-        AssistantTemplate: {
+        AgentTemplate: {
             id: string;
             version: number;
-            source: components["schemas"]["AssistantTemplateSource"];
-            definition: components["schemas"]["AssistantTemplateDefinition"];
+            source: components["schemas"]["AgentTemplateSource"];
+            definition: components["schemas"]["AgentTemplateDefinition"];
         };
-        AssistantTemplateValidationRequest: {
-            /** @description An AssistantTemplateDefinition; what does not hold is a problem of the answer. */
+        AgentTemplateValidationRequest: {
+            /** @description An AgentTemplateDefinition; what does not hold is a problem of the answer. */
             definition: Record<string, never>;
         };
-        AssistantTemplateValidation: {
+        AgentTemplateValidation: {
             valid: boolean;
-            problems: components["schemas"]["AssistantTemplateProblem"][];
+            problems: components["schemas"]["AgentTemplateProblem"][];
         };
-        AssistantTemplateProblem: {
+        AgentTemplateProblem: {
             /** @description The field, as a JSON pointer into the request (/definition/parts/2/name). */
             path: string;
             /** @description A template's own code, or a workflow's for a field's value and for a workflow part's definition. */
-            code: components["schemas"]["AssistantTemplateProblemCode"] | components["schemas"]["WorkflowProblemCode"];
+            code: components["schemas"]["AgentTemplateProblemCode"] | components["schemas"]["WorkflowProblemCode"];
             /** @description The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only). */
             params?: {
                 [key: string]: unknown;
@@ -15035,7 +15106,7 @@ export interface components {
             message: string;
         };
         /** @description What to apply a template with, for the preview and for applying. */
-        AssistantTemplateApplication: {
+        AgentTemplateApplication: {
             templateId: string;
             /** @description The version the preview showed; applying needs it, the preview ignores it. */
             templateVersion?: number;
@@ -15043,12 +15114,12 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
-            assistant: components["schemas"]["AssistantTemplateAssistantChoice"];
+            agent: components["schemas"]["AgentTemplateAgentChoice"];
             /** @description The digest the preview showed of each skill part; applying a template with a skill part needs it. */
-            skillDigests?: components["schemas"]["AssistantTemplateSkillDigest"][];
+            skillDigests?: components["schemas"]["AgentTemplateSkillDigest"][];
         };
-        /** @description The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant). */
-        AssistantTemplateAssistantChoice: {
+        /** @description The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAgent). */
+        AgentTemplateAgentChoice: {
             /** Format: uuid */
             agentId?: string;
             /** @enum {string} */
@@ -15056,27 +15127,27 @@ export interface components {
             provider?: string;
             model?: string;
         };
-        AssistantTemplateSkillDigest: {
+        AgentTemplateSkillDigest: {
             /** @description The skill part's index in the definition's parts. */
             part: number;
             digest: string;
         };
-        AssistantTemplatePreview: {
+        AgentTemplatePreview: {
             templateId: string;
             /** @description The version applying names. */
             templateVersion: number;
             /** @description True when no value has a problem and no part is refused. */
             applicable: boolean;
-            /** @description The values' problems, at /values/<name>, or /assistant for the assistant's choice; with any, parts is empty. */
-            problems: components["schemas"]["AssistantTemplateProblem"][];
+            /** @description The values' problems, at /values/<name>, or /agent for the agent's choice; with any, parts is empty. */
+            problems: components["schemas"]["AgentTemplateProblem"][];
             /** @description What applying creates, in the order it does; a workflow part once per channel of a channels parameter. */
-            parts: components["schemas"]["AssistantTemplatePreviewPart"][];
+            parts: components["schemas"]["AgentTemplatePreviewPart"][];
         };
-        AssistantTemplatePreviewPart: {
+        AgentTemplatePreviewPart: {
             /** @description The part's index in the definition's parts. */
             part: number;
-            kind: components["schemas"]["AssistantTemplatePartKind"];
-            assistant?: components["schemas"]["AssistantTemplatePreviewAssistant"];
+            kind: components["schemas"]["AgentTemplatePartKind"];
+            agent?: components["schemas"]["AgentTemplatePreviewAgent"];
             /**
              * Format: uuid
              * @description A membership's or a workflow's channel.
@@ -15084,13 +15155,13 @@ export interface components {
             channelId?: string;
             /** @description A membership whose assistant is in the channel already, which applying leaves as it is. */
             alreadyMember?: boolean;
-            workflow?: components["schemas"]["AssistantTemplatePreviewWorkflow"];
-            skill?: components["schemas"]["AssistantTemplatePreviewSkill"];
-            refusal?: components["schemas"]["AssistantTemplateRefusal"];
+            workflow?: components["schemas"]["AgentTemplatePreviewWorkflow"];
+            skill?: components["schemas"]["AgentTemplatePreviewSkill"];
+            refusal?: components["schemas"]["AgentTemplateRefusal"];
         };
         /** @enum {string} */
-        AssistantTemplatePartKind: "assistant" | "membership" | "workflow" | "skill";
-        AssistantTemplatePreviewAssistant: {
+        AgentTemplatePartKind: "agent" | "membership" | "workflow" | "skill";
+        AgentTemplatePreviewAgent: {
             /**
              * Format: uuid
              * @description The existing assistant; absent for a new one.
@@ -15106,21 +15177,21 @@ export interface components {
             /** @description Whether a key of the provider is in place for the caller (listAgentModels). */
             keyed: boolean;
         };
-        AssistantTemplatePreviewWorkflow: {
+        AgentTemplatePreviewWorkflow: {
             name: string;
             definition: components["schemas"]["WorkflowDefinition"];
             /** @description Who pays each assistant step, as validateWorkflow says. */
             payers: components["schemas"]["WorkflowPayer"][];
         };
-        AssistantTemplatePreviewSkill: {
-            files: components["schemas"]["AssistantTemplateFile"][];
+        AgentTemplatePreviewSkill: {
+            files: components["schemas"]["AgentTemplateFile"][];
             /** @description The digest applying names in skillDigests. */
             digest: string;
             /** @description Whether applying approves the skill, as the caller could by hand (approveSkill); otherwise it waits for approval. */
             approves: boolean;
         };
         /** @description Why the part's operation would refuse the caller. */
-        AssistantTemplateRefusal: {
+        AgentTemplateRefusal: {
             /**
              * @description forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
              * @enum {string}
@@ -15129,13 +15200,13 @@ export interface components {
             /** @description The refusal in English. */
             message: string;
             /** @description For invalid, a workflow's problems as validateWorkflow lists them. */
-            problems?: components["schemas"]["AssistantTemplateProblem"][];
+            problems?: components["schemas"]["AgentTemplateProblem"][];
         };
-        AppliedAssistantTemplate: {
+        AppliedAgentTemplate: {
             /** Format: uuid */
             id: string;
             templateId: string;
-            source: components["schemas"]["AssistantTemplateSource"];
+            source: components["schemas"]["AgentTemplateSource"];
             templateVersion: number;
             /** @description The parameters' values it was applied with. */
             values: {
@@ -15153,12 +15224,12 @@ export interface components {
             ownerId?: string;
             /** Format: date-time */
             appliedAt: string;
-            parts: components["schemas"]["AppliedAssistantTemplatePart"][];
+            parts: components["schemas"]["AppliedAgentTemplatePart"][];
         };
-        AppliedAssistantTemplatePart: {
+        AppliedAgentTemplatePart: {
             /** @description The part's index in the definition's parts. */
             part: number;
-            kind: components["schemas"]["AssistantTemplatePartKind"];
+            kind: components["schemas"]["AgentTemplatePartKind"];
             /**
              * Format: uuid
              * @description The assistant, the channel of a membership, the workflow or the skill.
@@ -15169,30 +15240,30 @@ export interface components {
             /** @description For a skill, whether applying approved it. */
             approved?: boolean;
         };
-        AppliedAssistantTemplateRemoval: {
+        AppliedAgentTemplateRemoval: {
             /** Format: uuid */
             appliedId: string;
             /** @description Each part of the applied template, in its order. */
-            parts: components["schemas"]["AppliedAssistantTemplateRemovedPart"][];
+            parts: components["schemas"]["AppliedAgentTemplateRemovedPart"][];
         };
-        AppliedAssistantTemplateRemovedPart: {
+        AppliedAgentTemplateRemovedPart: {
             /** @description The part's index in the definition's parts. */
             part: number;
-            kind: components["schemas"]["AssistantTemplatePartKind"];
+            kind: components["schemas"]["AgentTemplatePartKind"];
             /** Format: uuid */
             id: string;
             /**
-             * @description removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAssistant, or a membership the template did not create or someone else's add.
+             * @description removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
              * @enum {string}
              */
             outcome: "removed" | "disabled" | "gone" | "kept";
         };
-        AppliedAssistantTemplateList: {
-            items: components["schemas"]["AppliedAssistantTemplate"][];
+        AppliedAgentTemplateList: {
+            items: components["schemas"]["AppliedAgentTemplate"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
-        ExportedAppliedAssistantTemplate: {
+        ExportedAppliedAgentTemplate: {
             /** Format: uuid */
             id: string;
             templateId: string;
@@ -15202,13 +15273,13 @@ export interface components {
             };
             /** Format: date-time */
             appliedAt: string;
-            parts: components["schemas"]["AppliedAssistantTemplatePart"][];
+            parts: components["schemas"]["AppliedAgentTemplatePart"][];
         };
         /**
          * @description What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        AssistantTemplateProblemCode: "address" | "assistantPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAssistant" | "templateId" | "unknownParameter" | "unusedParameter";
+        AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownParameter" | "unusedParameter";
         /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
@@ -15243,6 +15314,21 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone. */
             retentionDays: number;
+        };
+        WorkflowRunUse: {
+            workflows: components["schemas"]["WorkflowRunUseItem"][];
+        };
+        /** @description One workflow's runs in one channel. */
+        WorkflowRunUseItem: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+            /** Format: uuid */
+            channelId: string;
+            /** @description Runs started in the hour before now, skipped ones not counted. */
+            runsLastHour: number;
+            /** @description Runs running or waiting now. */
+            runsOpen: number;
         };
         WorkflowPolicy: {
             /** @description Sent back with a change; 0 while no admin set one. */
@@ -15769,11 +15855,11 @@ export interface components {
         AgentId: string;
         PasskeyId: string;
         UserId: string;
-        AssistantTaskId: string;
+        AgentTaskId: string;
         HookId: string;
         EventRuleId: string;
         ConfirmationId: string;
-        AiKeyId: string;
+        AiProviderId: string;
         SkillId: string;
         SkillProposalId: string;
         AnswerId: string;
@@ -20745,7 +20831,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantVersionList"];
+                    "application/json": components["schemas"]["AgentVersionList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -20986,7 +21072,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantModelList"];
+                    "application/json": components["schemas"]["AgentModelList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21008,7 +21094,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantInstructions"];
+                    "application/json": components["schemas"]["AgentInstructions"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21024,7 +21110,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantInstructions"];
+                "application/json": components["schemas"]["AgentInstructions"];
             };
         };
         responses: {
@@ -21034,7 +21120,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantInstructions"];
+                    "application/json": components["schemas"]["AgentInstructions"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21056,7 +21142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTrustPolicy"];
+                    "application/json": components["schemas"]["AgentTrustPolicy"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21072,7 +21158,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantTrustPolicy"];
+                "application/json": components["schemas"]["AgentTrustPolicy"];
             };
         };
         responses: {
@@ -21082,7 +21168,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTrustPolicy"];
+                    "application/json": components["schemas"]["AgentTrustPolicy"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21119,8 +21205,8 @@ export interface operations {
     listAgentHooks: {
         parameters: {
             query: {
-                scope: components["schemas"]["AssistantHookScope"];
-                /** @description The channel or assistant; left out for the organization and the caller. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel or agent; left out for the organization and the caller. */
                 ownerId?: string;
             };
             header?: never;
@@ -21135,7 +21221,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantHookList"];
+                    "application/json": components["schemas"]["AgentHookList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21151,7 +21237,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantHookRequest"];
+                "application/json": components["schemas"]["AgentHookRequest"];
             };
         };
         responses: {
@@ -21161,7 +21247,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantHook"];
+                    "application/json": components["schemas"]["AgentHook"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21171,8 +21257,8 @@ export interface operations {
     listAgentHookOwners: {
         parameters: {
             query: {
-                /** @description channel or assistant. */
-                scope: components["schemas"]["AssistantHookScope"];
+                /** @description channel or agent. */
+                scope: components["schemas"]["AgentScope"];
             };
             header?: never;
             path?: never;
@@ -21186,7 +21272,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantHookOwnerList"];
+                    "application/json": components["schemas"]["AgentHookOwnerList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21230,7 +21316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantConfirmationList"];
+                    "application/json": components["schemas"]["AgentConfirmationList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21248,7 +21334,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantConfirmationDecision"];
+                "application/json": components["schemas"]["AgentConfirmationDecision"];
             };
         };
         responses: {
@@ -21258,7 +21344,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantConfirmation"];
+                    "application/json": components["schemas"]["AgentConfirmation"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21282,7 +21368,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantEventRuleList"];
+                    "application/json": components["schemas"]["AgentEventRuleList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21298,7 +21384,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantEventRuleRequest"];
+                "application/json": components["schemas"]["AgentEventRuleRequest"];
             };
         };
         responses: {
@@ -21308,7 +21394,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantEventRule"];
+                    "application/json": components["schemas"]["AgentEventRule"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21348,7 +21434,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantEventRuleChange"];
+                "application/json": components["schemas"]["AgentEventRuleChange"];
             };
         };
         responses: {
@@ -21358,7 +21444,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantEventRule"];
+                    "application/json": components["schemas"]["AgentEventRule"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21409,7 +21495,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantHandover"];
+                    "application/json": components["schemas"]["AgentHandover"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21433,7 +21519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantAnswerPreview"];
+                    "application/json": components["schemas"]["AgentAnswerPreview"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21451,7 +21537,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantAnswerReview"];
+                "application/json": components["schemas"]["AgentAnswerReview"];
             };
         };
         responses: {
@@ -21461,7 +21547,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantAnswerPreview"];
+                    "application/json": components["schemas"]["AgentAnswerPreview"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21564,10 +21650,10 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAiKeys: {
+    listAiProviders: {
         parameters: {
             query: {
-                scope: components["schemas"]["AiKeyScope"];
+                scope: components["schemas"]["AiProviderScope"];
                 channelId?: string;
             };
             header?: never;
@@ -21576,20 +21662,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys, oldest first. */
+            /** @description The AI providers, oldest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKeyList"];
+                    "application/json": components["schemas"]["AiProviderList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    createAiKey: {
+    createAiProvider: {
         parameters: {
             query?: never;
             header?: never;
@@ -21598,29 +21684,29 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyRequest"];
+                "application/json": components["schemas"]["AiProviderRequest"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    deleteAiKey: {
+    deleteAiProvider: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -21637,56 +21723,56 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    replaceAiKeySecret: {
+    replaceAiProviderSecret: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeySecret"];
+                "application/json": components["schemas"]["AiProviderSecret"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    setAiKeyLimits: {
+    setAiProviderLimits: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyLimits"];
+                "application/json": components["schemas"]["AiProviderLimits"];
             };
         };
         responses: {
-            /** @description The key with its limits. */
+            /** @description The AI provider with its limits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -21696,8 +21782,8 @@ export interface operations {
     listSkills: {
         parameters: {
             query: {
-                scope: components["schemas"]["SkillScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -21974,6 +22060,28 @@ export interface operations {
             };
             409: components["responses"]["IdempotencyKeyInFlight"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAiRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limit and its use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunUse"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
@@ -22255,7 +22363,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTaskList"];
+                    "application/json": components["schemas"]["AgentTaskList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -22271,7 +22379,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantTaskRequest"];
+                "application/json": components["schemas"]["AgentTaskRequest"];
             };
         };
         responses: {
@@ -22281,7 +22389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTask"];
+                    "application/json": components["schemas"]["AgentTask"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -22293,7 +22401,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                agentTaskId: components["parameters"]["AssistantTaskId"];
+                agentTaskId: components["parameters"]["AgentTaskId"];
             };
             cookie?: never;
         };
@@ -22485,8 +22593,8 @@ export interface operations {
     listConnectors: {
         parameters: {
             query: {
-                scope: components["schemas"]["ConnectorScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -26144,6 +26252,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getAgentInvocationUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caps and their use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listAgentInvocations: {
         parameters: {
             query?: {
@@ -27173,7 +27303,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantNoteList"];
+                    "application/json": components["schemas"]["AgentNoteList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -27192,7 +27322,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantNoteRequest"];
+                "application/json": components["schemas"]["AgentNoteRequest"];
             };
         };
         responses: {
@@ -27202,7 +27332,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantNote"];
+                    "application/json": components["schemas"]["AgentNote"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -27242,7 +27372,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantNoteRequest"];
+                "application/json": components["schemas"]["AgentNoteRequest"];
             };
         };
         responses: {
@@ -27252,7 +27382,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantNote"];
+                    "application/json": components["schemas"]["AgentNote"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28017,7 +28147,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTemplateList"];
+                    "application/json": components["schemas"]["AgentTemplateList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28041,7 +28171,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTemplate"];
+                    "application/json": components["schemas"]["AgentTemplate"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28057,7 +28187,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantTemplateValidationRequest"];
+                "application/json": components["schemas"]["AgentTemplateValidationRequest"];
             };
         };
         responses: {
@@ -28067,7 +28197,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTemplateValidation"];
+                    "application/json": components["schemas"]["AgentTemplateValidation"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28083,7 +28213,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantTemplateApplication"];
+                "application/json": components["schemas"]["AgentTemplateApplication"];
             };
         };
         responses: {
@@ -28093,7 +28223,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantTemplatePreview"];
+                    "application/json": components["schemas"]["AgentTemplatePreview"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28119,7 +28249,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppliedAssistantTemplateList"];
+                    "application/json": components["schemas"]["AppliedAgentTemplateList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28138,7 +28268,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssistantTemplateApplication"];
+                "application/json": components["schemas"]["AgentTemplateApplication"];
             };
         };
         responses: {
@@ -28148,7 +28278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppliedAssistantTemplate"];
+                    "application/json": components["schemas"]["AppliedAgentTemplate"];
                 };
             };
             403: components["responses"]["CreatedUnreadable"];
@@ -28176,7 +28306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppliedAssistantTemplate"];
+                    "application/json": components["schemas"]["AppliedAgentTemplate"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28187,7 +28317,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Keep an assistant the template created enabled. */
-                keepAssistant?: boolean;
+                keepAgent?: boolean;
             };
             header?: never;
             path: {
@@ -28203,7 +28333,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppliedAssistantTemplateRemoval"];
+                    "application/json": components["schemas"]["AppliedAgentTemplateRemoval"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -28636,6 +28766,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getWorkflowRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflows' use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getChannelWorkflowLimits: {
         parameters: {
             query?: never;
@@ -28891,13 +29043,13 @@ export const channelRequestKindValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const channelPostingModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPostingMode"]> = ["everyone", "announcement"];
 export const channelPosterKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPoster"]["kind"]> = ["account", "group"];
 export const channelChangeAutonomyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelChange"]["autonomy"]> = ["act", "propose", "workspace"];
-export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantMode"]> = ["off", "mention", "observe"];
+export const agentModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentMode"]> = ["off", "mention", "observe"];
 export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
 export const interactiveComponentVariantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["variant"]> = ["body", "caption", "heading", "primary", "secondary", "danger"];
 export const pollVotesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollVotes"]> = ["changeable", "final"];
 export const pollBallotValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollBallot"]> = ["open", "anonymous"];
-export const notAskedAssistantReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotAskedAssistant"]["reason"]> = ["notMember", "disabled", "limit", "off", "notPoster"];
+export const notAskedAgentReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotAskedAgent"]["reason"]> = ["notMember", "disabled", "limit", "off", "notPoster"];
 export const answerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["state"]> = ["queued", "writing", "waiting", "done", "failed"];
 export const answerWaitingForValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["waitingFor"]> = ["confirmation", "sandbox", "review"];
 export const answerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["problem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "notConfirmed", "canceled", "takenOver", "keptPrivate", "agentUnreachable", "failed"];
@@ -28918,6 +29070,7 @@ export const densityValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const languageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Language"]> = ["auto", "en", "de", "es"];
 export const timeFormatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TimeFormat"]> = ["auto", "h12", "h24"];
 export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SendKey"]> = ["enter", "modEnter"];
+export const agentScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentScope"]> = ["organization", "channel", "person", "agent"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "agent", "workflow", "system"];
 export const agentRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentRuntime"]> = ["hosted", "external"];
 export const profileAvatarSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["avatarSource"]> = ["upload", "signOn"];
@@ -28938,48 +29091,44 @@ export const mcpOAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["sc
 export const inviteMailStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Invite"]["mailState"]> = ["sending", "sent", "failed"];
 export const healthStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Health"]["status"]> = ["ok"];
 export const clientErrorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ClientError"]["kind"]> = ["error", "rejection", "boundary"];
-export const commandProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandProblem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "failed", "empty", "off", "noAssistant", "leftOut"];
-export const assistantTaskKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTask"]["kind"]> = ["followUp", "recurring", "connector"];
-export const assistantTaskRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTask"]["repeat"]> = ["daily", "weekdays", "weekly"];
-export const assistantTaskRequestRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTaskRequest"]["repeat"]> = ["daily", "weekdays", "weekly"];
+export const commandProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandProblem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "failed", "empty", "off", "noAgent", "leftOut"];
+export const agentTaskKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTask"]["kind"]> = ["followUp", "recurring", "connector"];
+export const agentTaskRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTask"]["repeat"]> = ["daily", "weekdays", "weekly"];
+export const agentTaskRequestRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTaskRequest"]["repeat"]> = ["daily", "weekdays", "weekly"];
 export const exportedRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedRun"]["trigger"]> = ["mention", "direct", "command", "observe", "observeReply", "followUp", "task", "evaluation", "eventRule", "meeting", "workflow"];
 export const exportedAiRuleModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAiRule"]["mode"]> = ["active", "audit"];
-export const assistantHookScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookScope"]> = ["organization", "channel", "person", "assistant"];
-export const assistantHookActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookAction"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
-export const assistantTrustLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTrustLevel"]> = ["conversation", "target", "tool", "all"];
-export const assistantGuardValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantGuard"]> = ["credentials", "publicShare", "permanentDelete", "payment", "fetchingFormulas"];
-export const assistantHookRequestModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookRequest"]["mode"]> = ["active", "audit"];
-export const assistantHookTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHook"]["type"]> = ["validation", "mutation"];
-export const assistantHookPhaseValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHook"]["phase"]> = ["request", "response"];
-export const assistantHookEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHook"]["events"]> = ["tools/call"];
-export const assistantHookModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHook"]["mode"]> = ["active", "audit"];
-export const assistantEventRuleKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantEventRuleKind"]> = ["message", "file", "member", "question", "actionItem"];
-export const assistantConfirmationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantConfirmation"]["state"]> = ["pending", "confirmed", "refused", "expired"];
-export const assistantConfirmationAskReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantConfirmationAsk"]["reason"]> = ["default", "afterResult", "rule", "always", "guard", "judge", "judgeStreak", "rate"];
-export const assistantDestinationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantDestination"]["kind"]> = ["mail", "host", "folder", "file", "thread", "event", "form", "query"];
-export const assistantTrustPolicyMaxLevelsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTrustPolicy"]["maxLevels"][string]> = ["ask", "conversation", "target", "tool", "all"];
-export const assistantAnswerPreviewDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantAnswerPreview"]["decision"]> = ["posted", "private"];
+export const agentHookActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHookAction"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
+export const agentTrustLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTrustLevel"]> = ["conversation", "target", "tool", "all"];
+export const agentGuardValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentGuard"]> = ["credentials", "publicShare", "permanentDelete", "payment", "fetchingFormulas"];
+export const agentHookRequestModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHookRequest"]["mode"]> = ["active", "audit"];
+export const agentHookTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHook"]["type"]> = ["validation", "mutation"];
+export const agentHookPhaseValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHook"]["phase"]> = ["request", "response"];
+export const agentHookEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHook"]["events"]> = ["tools/call"];
+export const agentHookModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentHook"]["mode"]> = ["active", "audit"];
+export const agentEventRuleKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentEventRuleKind"]> = ["message", "file", "member", "question", "actionItem"];
+export const agentConfirmationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentConfirmation"]["state"]> = ["pending", "confirmed", "refused", "expired"];
+export const agentConfirmationAskReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentConfirmationAsk"]["reason"]> = ["default", "afterResult", "rule", "always", "guard", "judge", "judgeStreak", "rate"];
+export const agentDestinationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentDestination"]["kind"]> = ["mail", "host", "folder", "file", "thread", "event", "form", "query"];
+export const agentTrustPolicyMaxLevelsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTrustPolicy"]["maxLevels"][string]> = ["ask", "conversation", "target", "tool", "all"];
+export const agentAnswerPreviewDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentAnswerPreview"]["decision"]> = ["posted", "private"];
 export const capabilityReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityReason"]> = ["active", "turnedOff", "waitingForApproval", "shadowed", "directOnly", "disabled", "notBound", "restricted", "notConnected", "keyLacksScope"];
-export const assistantCapabilitiesWithheldValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantCapabilities"]["withheld"]> = ["skills", "accounts"];
+export const hostedAgentCapabilitiesWithheldValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HostedAgentCapabilities"]["withheld"]> = ["skills", "accounts"];
 export const aiyoriRuleIdValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiyoriRule"]["id"]> = ["material", "confirmWrites", "holdPersonalReads", "membersOnly", "organizationFirst"];
 export const capabilitySwitchNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilitySwitch"]["name"]> = ["workspace", "web", "browser"];
 export const capabilityConnectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityConnector"]["kind"]> = ["mcp", "a2a", "builtin"];
-export const capabilityRuleScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["scope"]> = ["organization", "channel", "person", "assistant"];
 export const capabilityRuleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["action"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
 export const answerRatingReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AnswerRatingReason"]> = ["wrong", "incomplete", "unclear", "offTopic", "other"];
 export const evaluationAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["state"]> = ["done", "failed"];
 export const evaluationAnswerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["problem"]> = ["disabled", "noOrganizationKey", "noPersonalKey", "wrongProvider", "organizationLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "failed"];
 export const evaluationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Evaluation"]["state"]> = ["running", "done", "failed"];
 export const aiBillingPolicyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiBillingPolicy"]> = ["organization", "channel_and_user", "mixed"];
-export const aiKeyScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiKeyScope"]> = ["organization", "channel", "person"];
-export const skillScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillScope"]> = ["organization", "channel", "person", "assistant"];
+export const aiProviderScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiProviderScope"]> = ["organization", "channel", "person"];
 export const skillNetworkValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillNetwork"]> = ["offline", "internet"];
 export const skillApiValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillApi"]> = ["read"];
 export const skillProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillProblemReason"]> = ["archive", "empty", "tooLarge", "path", "noSkillFile", "frontmatter", "unknownField", "name", "nameMismatch", "description", "compatibility", "license", "metadata", "allowedTools", "network", "resources", "api"];
 export const draftRevisionRequestPresetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["preset"]> = ["improve", "fixSpelling", "shorter", "formal", "friendly", "markdown", "translate"];
 export const draftRevisionRequestContextValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["context"]> = ["conversation", "calendar"];
 export const commandAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandAnswer"]["state"]> = ["writing", "done", "failed"];
-export const connectorScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorScope"]> = ["organization", "channel", "person", "assistant"];
 export const connectorAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorAuth"]> = ["oauth", "token", "none"];
 export const connectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorKind"]> = ["mcp", "a2a", "builtin"];
 export const connectorImportStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Connector"]["importState"]> = ["queued", "done", "failed"];
@@ -29008,7 +29157,7 @@ export const importPersonMatchByValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const accountReachedReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountReachedReason"]> = ["direct_message", "mention", "thread_reply"];
 export const invocationEnvelopeTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["type"]> = ["invocation"];
 export const invocationEnvelopeGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["grant"]> = ["ids", "message", "thread", "conversation"];
-export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandSource"]> = ["builtin", "integration", "assistant", "workflow"];
+export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandSource"]> = ["builtin", "integration", "agent", "workflow"];
 export const commandVisibilityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandVisibility"]> = ["public", "private"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed", "skipped"];
 export const webhookKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookKind"]> = ["incoming", "outgoing"];
@@ -29031,14 +29180,14 @@ export const scanningUnreachableValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const scheduledMessageStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageState"]> = ["scheduled", "failed"];
 export const scheduledMessageFailureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageFailure"]> = ["access_lost", "account_disabled", "channel_archived", "thread_unavailable", "notify_all_refused", "not_poster", "recipient_deactivated", "files_unavailable"];
 export const channelShareStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelShare"]["state"]> = ["invited", "active"];
-export const assistantTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateSource"]> = ["shipped"];
-export const assistantTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
-export const assistantTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePart"]["scope"]> = ["channel"];
-export const assistantTemplateAssistantChoiceOwnerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateAssistantChoice"]["owner"]> = ["organization", "me"];
-export const assistantTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePartKind"]> = ["assistant", "membership", "workflow", "skill"];
-export const assistantTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
-export const appliedAssistantTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAssistantTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "gone", "kept"];
-export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
+export const agentTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateSource"]> = ["shipped"];
+export const agentTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
+export const agentTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePart"]["scope"]> = ["channel"];
+export const agentTemplateAgentChoiceOwnerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateAgentChoice"]["owner"]> = ["organization", "me"];
+export const agentTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePartKind"]> = ["agent", "membership", "workflow", "skill"];
+export const agentTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
+export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "gone", "kept"];
+export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace"];
 export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];

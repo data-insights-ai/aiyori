@@ -51,7 +51,7 @@ func (c *Commands) Revise(ctx context.Context, req assistant.DraftRevisionReques
 	}
 	who, ok, err := c.reviser(ctx, p.UserID, req.AssistantID)
 	if err != nil || !ok {
-		return assistant.DraftRevision{Problem: problemNoAssistant}, err
+		return assistant.DraftRevision{Problem: problemNoAgent}, err
 	}
 	if err := c.contextReadable(ctx, p, who.ID, view.ID, ask.Context); err != nil {
 		return assistant.DraftRevision{}, err

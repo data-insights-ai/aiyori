@@ -96,3 +96,16 @@ export const adminRoute = createRoute({
   },
   component: lazyRouteComponent(() => import('./shell/sectionPages'), 'AdminLayout'),
 });
+
+/** An address a page moved from, which leads to where it is now (a
+ * bookmark, a link in a mail or the handbook of an older release). */
+export function movedRoute(from: string, to: NonNullable<Parameters<typeof redirect>[0]['to']>) {
+  return createRoute({
+    getParentRoute: () => signedInRoute,
+    path: from,
+    beforeLoad: () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect is thrown
+      throw redirect({ to, replace: true });
+    },
+  });
+}

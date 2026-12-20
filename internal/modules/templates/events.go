@@ -14,7 +14,7 @@ import (
 // without owner, and to the one who applied it, with its id only; the
 // web app refetches (listAppliedAgentTemplates,
 // getAppliedAgentTemplate).
-const EventAppliedChanged = "applied-assistant-template.changed"
+const EventAppliedChanged = "applied-agent-template.changed"
 
 // AppliedEvent is an applied template's change for other screens.
 type AppliedEvent struct {

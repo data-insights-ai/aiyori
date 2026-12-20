@@ -134,5 +134,5 @@ export function NotAskedStatus({ ids }: { ids: string[] }) {
 function useAssistantName() {
   const { t } = useTranslation();
   const lookup = useNameLookup();
-  return (id: string) => lookup(id) ?? t('chat.notAsked.someAssistant');
+  return (id: string) => lookup(id) ?? t('chat.notAsked.someAgent');
 }

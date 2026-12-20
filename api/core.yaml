@@ -4198,7 +4198,7 @@ paths:
         was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed,
         command.answer.updated (answerId), attachment.scanned (channelId,
         attachmentId: the malware scanner is done with an upload of yours
-        that no message holds yet), applied-assistant-template.changed
+        that no message holds yet), applied-agent-template.changed
         (appliedId: an applied template of yours or one you applied, and
         for an admin one of the organization's: listAppliedAgentTemplates,
         getAppliedAgentTemplate), and for an admin scanning.changed (the
@@ -6413,7 +6413,7 @@ components:
             admin or a poster; only in getChannel. The web app shows readers
             a note instead of the composer.
         agentMode:
-          $ref: "#/components/schemas/AssistantMode"
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
@@ -6617,7 +6617,7 @@ components:
           type: boolean
           description: Admins only, public channels only; a channel made private is no default any more.
         agent:
-          $ref: "#/components/schemas/ChannelAssistant"
+          $ref: "#/components/schemas/ChannelAgent"
         postingMode:
           $ref: "#/components/schemas/ChannelPostingMode"
         readerReactions:
@@ -6631,7 +6631,7 @@ components:
           type: string
           enum: [act, propose, workspace]
           description: The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
-    ChannelAssistant:
+    ChannelAgent:
       type: object
       additionalProperties: false
       required: [mode]
@@ -6645,7 +6645,7 @@ components:
         pay ends a pause for billing by itself.
       properties:
         mode:
-          $ref: "#/components/schemas/AssistantMode"
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
@@ -6654,7 +6654,7 @@ components:
             message: an enabled assistant that is a member of the channel
             (409 otherwise). Removing it from the channel sets the mode back
             to mention.
-    AssistantMode:
+    AgentMode:
       type: string
       enum: ["off", mention, observe]
       description: >-
@@ -7038,7 +7038,7 @@ components:
             out like an unknown id. The web app shows it as a notice only the
             author sees; askAgent asks one once it is a member.
           items:
-            $ref: "#/components/schemas/NotAskedAssistant"
+            $ref: "#/components/schemas/NotAskedAgent"
     InteractiveUI:
       type: object
       additionalProperties: false
@@ -7522,7 +7522,7 @@ components:
           type: string
           maxLength: 80
           description: The author's name in the other workspace; empty once that workspace removed the author.
-    NotAskedAssistant:
+    NotAskedAgent:
       type: object
       additionalProperties: false
       required: [agentId, reason, addable]
@@ -8718,6 +8718,31 @@ components:
             as the workspace and the channel allow; on by default. Off, their
             new links get none; previews there are stay. It hides no preview:
             that is linkPreviews.
+    AgentScope:
+      type: string
+      enum: [organization, channel, person, agent]
+      description: >-
+        Where the rules for agents hold (instructions, rules, skills,
+        connectors), each with `ownerId` but the organization's.
+        organization, for admins; channel, one channel's for its owners
+        and admins, not in direct or end-to-end encrypted conversations,
+        or every channel's for admins; person, the caller's own, which hold
+        in their direct conversations with agents, or a person's or
+        everyone's for admins where an operation says so; agent, one
+        agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
       enum: [person, agent, workflow, system]
@@ -10486,14 +10511,14 @@ components:
               description: What the first request created.
     CommandProblem:
       type: string
-      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAssistant, leftOut]
+      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAgent, leftOut]
       description: >-
         Why the assistant of a command or a translation did not answer, as
         for an Answer, or `cutOff` on an answer that reached its token limit;
         `empty` when the channel, thread or message held nothing for it to
         read; `off` when the channel's assistant mode is off, which keeps it
         away from AI providers entirely, before anything is read;
-        `noAssistant` when no assistant answers the caller's translation;
+        `noAgent` when no assistant answers the caller's translation;
         `leftOut` on a done translation that left the oldest messages, or the
         end of a long one, out, since they did not fit what it reads.
   responses:

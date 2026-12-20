@@ -33,7 +33,7 @@ export function AssistantChoiceFields({
     <>
       <ModeChoice
         name={`${id}-mode`}
-        legend={t('templates.form.assistant')}
+        legend={t('templates.form.agent')}
         label={(m) => t(`templates.form.mode.${m}`)}
         hint={(m) => t(`templates.form.modeHint.${m}`)}
         modes={modes}

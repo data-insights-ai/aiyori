@@ -22,15 +22,15 @@ export function RateAnswer({ answerId, author }: { answerId: string; author: str
     <div
       className="answer-rating"
       role="group"
-      aria-label={t('assistants.rating.label', { name: author })}
+      aria-label={t('agents.rating.label', { name: author })}
     >
       <Button
         variant="ghost"
         size="sm"
         iconOnly
         aria-pressed={rating?.helpful === true}
-        aria-label={t('assistants.rating.helpful')}
-        title={t('assistants.rating.helpful')}
+        aria-label={t('agents.rating.helpful')}
+        title={t('agents.rating.helpful')}
         disabled={rate.isPending}
         onClick={() => {
           choose(true);
@@ -43,8 +43,8 @@ export function RateAnswer({ answerId, author }: { answerId: string; author: str
         size="sm"
         iconOnly
         aria-pressed={rating?.helpful === false}
-        aria-label={t('assistants.rating.unhelpful')}
-        title={t('assistants.rating.unhelpful')}
+        aria-label={t('agents.rating.unhelpful')}
+        title={t('agents.rating.unhelpful')}
         disabled={rate.isPending}
         onClick={() => {
           choose(false);
@@ -54,7 +54,7 @@ export function RateAnswer({ answerId, author }: { answerId: string; author: str
       </Button>
       {rating?.helpful === false && (
         <label className="answer-rating-reason">
-          <span className="sr-only">{t('assistants.rating.reason')}</span>
+          <span className="sr-only">{t('agents.rating.reason')}</span>
           <select
             value={rating.reason ?? ''}
             disabled={rate.isPending}
@@ -63,10 +63,10 @@ export function RateAnswer({ answerId, author }: { answerId: string; author: str
               rate.mutate(reason === '' ? { helpful: false } : { helpful: false, reason });
             }}
           >
-            <option value="">{t('assistants.rating.noReason')}</option>
+            <option value="">{t('agents.rating.noReason')}</option>
             {ratingReasons.map((r) => (
               <option key={r} value={r}>
-                {t(`assistants.rating.reasons.${r}`)}
+                {t(`agents.rating.reasons.${r}`)}
               </option>
             ))}
           </select>

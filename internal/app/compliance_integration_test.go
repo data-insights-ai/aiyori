@@ -80,7 +80,7 @@ func TestRetentionExportAndDeletionInPostgreSQL(t *testing.T) {
 	for _, write := range export.Parts {
 		write(parts)
 	}
-	if messages := counted(t, export.Messages); messages != 1 || counted(t, export.Audit) == 0 || parts["assistantRuns"] != 0 {
+	if messages := counted(t, export.Messages); messages != 1 || counted(t, export.Audit) == 0 || parts["agentRuns"] != 0 {
 		t.Errorf("export: %d messages, parts %v; want Ada's message and her audit entries", messages, parts)
 	}
 

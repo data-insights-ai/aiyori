@@ -28,7 +28,7 @@ type fakeAPI struct {
 	groups     []api.Group
 	assistants []api.Agent
 	skills     []api.Skill
-	hooks      []api.AssistantHook
+	hooks      []api.AgentHook
 	workspace  string
 }
 
@@ -105,7 +105,7 @@ func TestTheSeedCreatesTheWorkspaceOnceThroughTheAPI(t *testing.T) {
 	if product := f.messages[f.channels[1].Id.String()]; len(product[0].Attachments) != 1 {
 		t.Errorf("the roadmap is not attached: %+v", product[0])
 	}
-	if h := f.hooks[0]; h.Action != api.AssistantHookActionConfirm || len(h.Tools) != 1 || h.Tools[0] != "react" {
+	if h := f.hooks[0]; h.Action != api.AgentHookActionConfirm || len(h.Tools) != 1 || h.Tools[0] != "react" {
 		t.Errorf("hook %+v", h)
 	}
 	if !f.skills[0].Approved {

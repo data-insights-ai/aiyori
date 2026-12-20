@@ -77,26 +77,26 @@ const personal: Command[] = [
     name: 'catchup',
     description: 'Catch up on what you have not read here, privately.',
     argumentHint: '',
-    source: 'assistant',
+    source: 'agent',
   },
   {
     name: 'summarize',
     description: 'Summarize a period here, privately.',
     argumentHint: '<today|12h|7d>',
-    source: 'assistant',
+    source: 'agent',
   },
   {
     name: 'decisions',
     description:
       "Propose the decisions, open questions and action items here for the channel's record.",
     argumentHint: '',
-    source: 'assistant',
+    source: 'agent',
   },
   {
     name: 'ask',
     description: 'Ask about the last 30 days here and the rest of the workspace, privately.',
     argumentHint: '<question>',
-    source: 'assistant',
+    source: 'agent',
   },
 ];
 
@@ -252,7 +252,7 @@ const runHandler = http.post(
     const source = commandsIn(channelId).find((c) => c.name === body.name)?.source;
     const registered = integrations.commands.find((c) => c.name === body.name);
     const result: CommandResult | undefined =
-      source === 'assistant'
+      source === 'agent'
         ? runPersonal(body.name, args)
         : source === 'workflow'
           ? mockRunWorkflowCommand(channelId, body.name, args)

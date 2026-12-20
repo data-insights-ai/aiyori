@@ -50,7 +50,7 @@ function useStreamed(shown: ShownTranslation) {
   const answer = useCommandAnswer(shown.answerId).data;
   const name = shown.agentId === undefined ? '' : names(shown.agentId);
   const problem = shown.problem ?? answer?.problem;
-  const own = problem === 'noAssistant' || problem === 'empty' || problem === 'leftOut';
+  const own = problem === 'noAgent' || problem === 'empty' || problem === 'leftOut';
   return {
     name,
     translates: shown.answerId !== undefined,
@@ -61,7 +61,7 @@ function useStreamed(shown: ShownTranslation) {
     problem:
       problem === undefined
         ? undefined
-        : t(own ? `assistants.translation.${problem}` : `chat.answer.problem.${problem}`, { name }),
+        : t(own ? `agents.translation.${problem}` : `chat.answer.problem.${problem}`, { name }),
   };
 }
 
@@ -69,9 +69,7 @@ function TranslationNotice({ messageId, shown }: { messageId: string; shown: Sho
   const { t } = useTranslation();
   const hide = useHideTranslation(messageId);
   const streamed = useStreamed(shown);
-  const title = shown.thread
-    ? 'assistants.translation.threadTitle'
-    : 'assistants.translation.title';
+  const title = shown.thread ? 'agents.translation.threadTitle' : 'agents.translation.title';
   return (
     // A banner holds a title with text under it and Hide beside them; the
     // line variant is a single line.
@@ -83,17 +81,15 @@ function TranslationNotice({ messageId, shown }: { messageId: string; shown: Sho
         <NoticeTitle>
           {streamed.translates
             ? t(title, { name: streamed.name })
-            : t('assistants.translation.notTranslated')}
+            : t('agents.translation.notTranslated')}
         </NoticeTitle>
         <NoticeBody>
           <div aria-busy={streamed.writing}>
             {streamed.markdown !== '' && (
               <Markdown id={`${messageId}-translation`} text={streamed.markdown} />
             )}
-            {streamed.writing && (
-              <p>{t('assistants.translation.writing', { name: streamed.name })}</p>
-            )}
-            {streamed.gone && <p>{t('assistants.translation.gone')}</p>}
+            {streamed.writing && <p>{t('agents.translation.writing', { name: streamed.name })}</p>}
+            {streamed.gone && <p>{t('agents.translation.gone')}</p>}
             {streamed.problem !== undefined && (
               <p className="msg-answer-problem">
                 <CircleExclamationPoint aria-hidden size={16} />
@@ -111,7 +107,7 @@ function TranslationNotice({ messageId, shown }: { messageId: string; shown: Sho
             hide(shown.answerId);
           }}
         >
-          {t('assistants.translation.hide')}
+          {t('agents.translation.hide')}
         </Button>
       </NoticeAction>
     </Notice>
@@ -126,6 +122,6 @@ function Announcement({ shown }: { shown: ShownTranslation }) {
   const streamed = useStreamed(shown);
   if (streamed.writing) return null;
   if (streamed.problem !== undefined) return streamed.problem;
-  if (streamed.gone) return t('assistants.translation.gone');
-  return streamed.done ? t('assistants.translation.arrived', { name: streamed.name }) : null;
+  if (streamed.gone) return t('agents.translation.gone');
+  return streamed.done ? t('agents.translation.arrived', { name: streamed.name }) : null;
 }

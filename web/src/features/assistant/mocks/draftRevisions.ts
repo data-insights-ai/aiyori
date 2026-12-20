@@ -36,7 +36,7 @@ export const draftRevisionHandlers = [
     if (channel.encrypted) return response('default').json(problem(409), { status: 409 });
     const assistant =
       body.agentId === undefined ? mockCommandAssistant(me()) : mockAssistant(body.agentId);
-    if (!assistant) return response(200).json({ problem: 'noAssistant' });
+    if (!assistant) return response(200).json({ problem: 'noAgent' });
     if (channel.agentMode === 'off')
       return response(200).json({ agentId: assistant.id, problem: 'off' });
     const calendar = body.context?.includes('calendar') ?? false;

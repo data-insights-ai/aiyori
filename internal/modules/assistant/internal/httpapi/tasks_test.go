@@ -35,11 +35,11 @@ func TestTheAssistantTaskOperations(t *testing.T) {
 		t.Fatalf("follow: %v", err)
 	}
 	h := as(ada)
-	list := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/agent-tasks", nil), http.StatusOK)
-	if len(list.Items) != 1 || list.Items[0].Kind != api.AssistantTaskKindConnector || list.Items[0].Tool == nil {
+	list := decode[api.AgentTaskList](t, do(t, h, http.MethodGet, "/agent-tasks", nil), http.StatusOK)
+	if len(list.Items) != 1 || list.Items[0].Kind != api.AgentTaskKindConnector || list.Items[0].Tool == nil {
 		t.Fatalf("list = %+v", list.Items)
 	}
-	if mine := decode[api.AssistantTaskList](t, do(t, h, http.MethodGet, "/agent-tasks?agentId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
+	if mine := decode[api.AgentTaskList](t, do(t, h, http.MethodGet, "/agent-tasks?agentId="+bot.String(), nil), http.StatusOK); len(mine.Items) != 1 {
 		t.Fatalf("the owner's list = %+v", mine.Items)
 	}
 	h = as(bob)

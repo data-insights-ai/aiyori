@@ -132,15 +132,15 @@ export function NewEventRule({ channelId, onClose }: { channelId: string; onClos
       </Select>
       <Select
         id={`${id}-assistant`}
-        label={t('eventRules.assistant')}
-        hint={t('eventRules.assistantHint')}
+        label={t('eventRules.agent')}
+        hint={t('eventRules.agentHint')}
         value={draft.agentId}
         required
         onChange={(event) => {
           set({ agentId: event.target.value });
         }}
       >
-        <option value="">{t('eventRules.chooseAssistant')}</option>
+        <option value="">{t('eventRules.chooseAgent')}</option>
         {assistants.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name}

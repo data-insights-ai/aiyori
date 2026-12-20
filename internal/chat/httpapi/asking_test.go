@@ -38,7 +38,7 @@ func TestAPostSaysWhichAssistantItDidNotAskAndAskAssistantAsksIt(t *testing.T) {
 	general := decode[api.Channel](t, c.do(http.MethodPost, "/channels", map[string]string{"name": "general", "kind": "public"}))
 	base := "/channels/" + general.Id.String()
 	posted := decode[api.Message](t, c.do(http.MethodPost, base+"/messages", map[string]string{"markdown": "<@" + bot.String() + "> hi"}))
-	want := api.NotAskedAssistant{AgentId: types.UUID(bot), Reason: api.NotAskedAssistantReasonNotMember, Addable: true}
+	want := api.NotAskedAgent{AgentId: types.UUID(bot), Reason: api.NotAskedAgentReasonNotMember, Addable: true}
 	if posted.NotAsked == nil || len(*posted.NotAsked) != 1 || (*posted.NotAsked)[0] != want {
 		t.Fatalf("notAsked %+v", posted.NotAsked)
 	}

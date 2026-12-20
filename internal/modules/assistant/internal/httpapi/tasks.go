@@ -29,7 +29,7 @@ func (h *Handlers) ListAgentTasks(ctx context.Context, r api.ListAgentTasksReque
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantTask, len(p.Items))
+	items := make([]api.AgentTask, len(p.Items))
 	for i, t := range p.Items {
 		items[i] = toAssistantTask(t)
 	}
@@ -62,15 +62,15 @@ func (h *Handlers) CreateAgentTask(ctx context.Context, r api.CreateAgentTaskReq
 	return api.CreateAgentTask201JSONResponse(toAssistantTask(t)), nil
 }
 
-func toAssistantTask(t tasks.AssistantTask) api.AssistantTask {
-	out := api.AssistantTask{
-		Id: types.UUID(t.ID), Kind: api.AssistantTaskKind(t.Kind), AgentId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
+func toAssistantTask(t tasks.AssistantTask) api.AgentTask {
+	out := api.AgentTask{
+		Id: types.UUID(t.ID), Kind: api.AgentTaskKind(t.Kind), AgentId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
 		ChannelId: taskID(t.ChannelID), ThreadRootId: taskID(t.ThreadRootID), Instruction: optional(t.Instruction),
 		RunAt: taskTime(t.RunAt), TimeZone: optional(t.TimeZone), Tool: optional(t.Tool), Status: optional(t.Status),
 		Canceled: t.Canceled, Withheld: t.Withheld, CreatedAt: t.CreatedAt,
 	}
 	if t.Repeat != "" {
-		out.Repeat = new(api.AssistantTaskRepeat(t.Repeat))
+		out.Repeat = new(api.AgentTaskRepeat(t.Repeat))
 	}
 	return out
 }

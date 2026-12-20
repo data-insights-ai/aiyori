@@ -15,7 +15,7 @@ import '../assistant.css';
 /** How each saved version of an assistant did: its answers, failures,
  * cost and ratings, without who rated, newest first and older ones on
  * demand; an older version can be made the current one again.
- * assistant_results.updated keeps it current. */
+ * agent_results.updated keeps it current. */
 export function AssistantResults({ assistant }: { assistant: Assistant }) {
   const { t } = useTranslation();
   const versions = useAssistantVersions(assistant.id);
@@ -23,7 +23,7 @@ export function AssistantResults({ assistant }: { assistant: Assistant }) {
   if (versions.isPending) return <Loading label={t('ui.loading')} />;
   if (versions.error) return <ErrorText error={versions.error} />;
   const all = versions.data.versions;
-  if (all.length === 0) return <EmptyState title={t('assistants.results.none')} />;
+  if (all.length === 0) return <EmptyState title={t('agents.results.none')} />;
   const use = (v: AssistantVersion) => {
     restore.mutate({
       version: assistant.version,
@@ -39,7 +39,7 @@ export function AssistantResults({ assistant }: { assistant: Assistant }) {
     <Stack gap={8}>
       <table className="version-results">
         <caption className="sr-only">
-          {t('assistants.results.caption', { name: assistant.displayName })}
+          {t('agents.results.caption', { name: assistant.displayName })}
         </caption>
         <thead>
           <tr>
@@ -56,7 +56,7 @@ export function AssistantResults({ assistant }: { assistant: Assistant }) {
               ] as const
             ).map((column) => (
               <th key={column} scope="col">
-                {t(`assistants.results.${column}`)}
+                {t(`agents.results.${column}`)}
               </th>
             ))}
           </tr>
@@ -68,15 +68,15 @@ export function AssistantResults({ assistant }: { assistant: Assistant }) {
         </tbody>
       </table>
       <AutoLoad list={versions} />
-      <ErrorText error={restore.error} conflict={t('assistants.conflict')} />
+      <ErrorText error={restore.error} conflict={t('agents.conflict')} />
       {all.map((v) => (
         <Disclosure
           key={v.version}
-          title={t('assistants.results.instructions', { version: v.version })}
+          title={t('agents.results.instructions', { version: v.version })}
           headingLevel={5}
         >
           <p className="assistant-instructions">
-            {v.instructions || t('assistants.results.noInstructions')}
+            {v.instructions || t('agents.results.noInstructions')}
           </p>
         </Disclosure>
       ))}
@@ -101,17 +101,17 @@ function VersionRow({
   return (
     <tr>
       <th scope="row">
-        {t('assistants.results.versionOf', {
+        {t('agents.results.versionOf', {
           version: v.version,
           date: date.format(new Date(v.createdAt)),
         })}
-        {v.current && ` · ${t('assistants.results.current')}`}
+        {v.current && ` · ${t('agents.results.current')}`}
       </th>
       <td>
         {v.model}
-        {v.browser && ` · ${t('assistants.results.browser')}`}
-        {v.workspace && ` · ${t('assistants.results.workspace')}`}
-        {v.web && ` · ${t('assistants.results.web')}`}
+        {v.browser && ` · ${t('agents.results.browser')}`}
+        {v.workspace && ` · ${t('agents.results.workspace')}`}
+        {v.web && ` · ${t('agents.results.web')}`}
       </td>
       <td>{v.answers}</td>
       <td>{v.failed}</td>
@@ -131,7 +131,7 @@ function VersionRow({
               onUse(v);
             }}
           >
-            {t('assistants.results.use', { version: v.version })}
+            {t('agents.results.use', { version: v.version })}
           </Button>
         )}
       </td>
@@ -145,7 +145,7 @@ function Reasons({ version }: { version: AssistantVersion }) {
   const given = ratingReasons.filter((r) => version.reasons[r] > 0);
   if (given.length === 0) return null;
   const text = given
-    .map((r) => `${t(`assistants.rating.reasons.${r}`)}: ${String(version.reasons[r])}`)
+    .map((r) => `${t(`agents.rating.reasons.${r}`)}: ${String(version.reasons[r])}`)
     .join(', ');
   return <span className="hint"> ({text})</span>;
 }

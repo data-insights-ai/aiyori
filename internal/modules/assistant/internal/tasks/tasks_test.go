@@ -161,7 +161,7 @@ func TestTheAssistantsOwnerListsAndCancelsItsTasks(t *testing.T) {
 		t.Fatalf("long job = %+v (%v), want canceled", got, err)
 	}
 	if len(h.Store.Events()) == 0 {
-		t.Fatal("no assistant-tasks.changed")
+		t.Fatal("no agent-tasks.changed")
 	}
 	if err := h.Service.EndLongJob(t.Context(), job.ID); err != nil {
 		t.Fatalf("end: %v", err)

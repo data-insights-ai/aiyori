@@ -60,7 +60,7 @@ const told = (event: RealtimeEvent) => {
  * same person) only that its results changed. */
 const rated = (answerId: string, agentId: string) => {
   told({ type: 'answer.rated', answerId, ownerId: agentId });
-  told({ type: 'assistant_results.updated', agentId });
+  told({ type: 'agent_results.updated', agentId });
 };
 
 /** A page of the contract's size: 50 unless the caller asks, at most 200. */

@@ -116,13 +116,13 @@ func (a asker) ask(ctx context.Context, assistant api.DirectoryEntry, c conversa
 }
 
 // pending is the confirmation an answer waits for, if any.
-func pending(ctx context.Context, o ops, reply api.Message) (*api.AssistantConfirmation, error) {
+func pending(ctx context.Context, o ops, reply api.Message) (*api.AgentConfirmation, error) {
 	list, err := o.confirmations(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, c := range list.Items {
-		if c.ReplyId == reply.Id && c.State == api.AssistantConfirmationStatePending {
+		if c.ReplyId == reply.Id && c.State == api.AgentConfirmationStatePending {
 			return &c, nil
 		}
 	}

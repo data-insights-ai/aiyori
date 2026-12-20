@@ -34,13 +34,13 @@ func (h *Handlers) DecideAgentAnswerPreview(
 	return api.DecideAgentAnswerPreview200JSONResponse(toPreview(pv)), nil
 }
 
-func toPreview(pv review.Preview) api.AssistantAnswerPreview {
-	out := api.AssistantAnswerPreview{
+func toPreview(pv review.Preview) api.AgentAnswerPreview {
+	out := api.AgentAnswerPreview{
 		AnswerId: types.UUID(pv.ReplyID), AgentId: types.UUID(pv.AssistantID), ChannelId: types.UUID(pv.ChannelID),
 		Text: pv.Text, TextHash: pv.TextHash(), CreatedAt: pv.CreatedAt,
 	}
 	if pv.Decision != "" {
-		out.Decision = new(api.AssistantAnswerPreviewDecision(pv.Decision))
+		out.Decision = new(api.AgentAnswerPreviewDecision(pv.Decision))
 		out.DecidedAt = new(pv.DecidedAt)
 	}
 	return out

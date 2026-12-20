@@ -201,18 +201,18 @@ func (p Ports) export(ctx context.Context, me uuid.UUID) (func(module.ExportWrit
 	}
 	runs := p.Runs.RunsBy(ctx, me)
 	return func(w module.ExportWriter) {
-		w.Items("assistantRuns", module.Each(runs, run))
+		w.Items("agentRuns", module.Each(runs, run))
 		m.write(w)
 	}, nil
 }
 
 func (m mine) write(w module.ExportWriter) {
 	w.Items("answerRatings", module.All(m.ratings, answerRating))
-	w.Items("assistantVersions", module.All(m.assistants.Versions, assistantVersion))
+	w.Items("agentVersions", module.All(m.assistants.Versions, assistantVersion))
 	w.Items("evaluationSets", module.All(m.assistants.Sets, evaluationSet))
 	w.Items("evaluations", module.All(m.assistants.Evaluations, evaluation))
 	w.Items("evaluationStarts", module.All(m.assistants.EvaluationStarts, evaluationStart))
-	w.Items("aiKeys", module.All(m.keys, aiKey))
+	w.Items("aiProviders", module.All(m.keys, aiKey))
 	w.Items("aiRules", module.All(m.rules, aiRule))
 	w.Items("aiEventRules", module.All(m.eventRules, aiEventRule))
 	w.Items("aiConfirmations", module.All(m.asked, aiConfirmation))

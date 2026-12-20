@@ -70,7 +70,7 @@ func (h *Handlers) DeleteConnectorServer(ctx context.Context, r api.DeleteConnec
 
 // ListConnectors implements api.StrictServerInterface.
 func (h *Handlers) ListConnectors(ctx context.Context, r api.ListConnectorsRequestObject) (api.ListConnectorsResponseObject, error) {
-	all, err := h.connectors.List(ctx, connectors.Filter{Scope: connectors.Scope(r.Params.Scope), OwnerID: (*uuid.UUID)(r.Params.OwnerId)})
+	all, err := h.connectors.List(ctx, connectors.Filter{Scope: connectors.Scope(r.Params.Scope.Stored()), OwnerID: (*uuid.UUID)(r.Params.OwnerId)})
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (h *Handlers) ListConnectors(ctx context.Context, r api.ListConnectorsReque
 
 // CreateConnector implements api.StrictServerInterface.
 func (h *Handlers) CreateConnector(ctx context.Context, r api.CreateConnectorRequestObject) (api.CreateConnectorResponseObject, error) {
-	in := connectors.NewConnector{ServerID: uuid.UUID(r.Body.ServerId), Scope: connectors.Scope(r.Body.Scope)}
+	in := connectors.NewConnector{ServerID: uuid.UUID(r.Body.ServerId), Scope: connectors.Scope(r.Body.Scope.Stored())}
 	if r.Body.OwnerId != nil {
 		in.OwnerID = uuid.UUID(*r.Body.OwnerId)
 	}
@@ -252,7 +252,7 @@ func (h *Handlers) toServer(s connectors.Server) api.ConnectorServer {
 
 func toConnector(c connectors.Connector) api.Connector {
 	out := api.Connector{
-		Id: types.UUID(c.ID), ServerId: types.UUID(c.ServerID), Scope: api.ConnectorScope(c.Scope), OwnerId: ownerOf(c.OwnerID),
+		Id: types.UUID(c.ID), ServerId: types.UUID(c.ServerID), Scope: api.AgentScopeOf(c.Scope), OwnerId: ownerOf(c.OwnerID),
 		CreatedBy: types.UUID(c.CreatedBy), CreatedAt: c.CreatedAt, ImportCount: c.Import.Count, ImportedAt: c.Import.At,
 	}
 	if c.Import.State != "" {

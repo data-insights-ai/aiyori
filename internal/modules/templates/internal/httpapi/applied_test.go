@@ -60,15 +60,15 @@ func (flows) Delete(context.Context, uuid.UUID) error { return nil }
 
 func (auditLog) Record(context.Context, audit.Entry) {}
 
-func standupBody() api.AssistantTemplateApplication {
-	owner, provider, model := api.AssistantTemplateAssistantChoiceOwner("me"), "anthropic", "claude-sonnet-5-5"
-	return api.AssistantTemplateApplication{
+func standupBody() api.AgentTemplateApplication {
+	owner, provider, model := api.AgentTemplateAgentChoiceOwner("me"), "anthropic", "claude-sonnet-5-5"
+	return api.AgentTemplateApplication{
 		TemplateId: "daily-standup", TemplateVersion: new(1),
 		Values: map[string]any{
 			"channel": uuid.NewV7().String(), "days": []any{"mon"}, "questionsAt": "09:00", "summaryAt": "11:00",
 			"timeZone": "Europe/Vienna", "questions": "What blocks you?",
 		},
-		Assistant: api.AssistantTemplateAssistantChoice{Owner: &owner, Provider: &provider, Model: &model},
+		Agent: api.AgentTemplateAgentChoice{Owner: &owner, Provider: &provider, Model: &model},
 	}
 }
 
@@ -106,14 +106,14 @@ func TestPreviewApplyAndReadAnswerAsTheContractSays(t *testing.T) {
 		t.Errorf("listed %+v", items)
 	}
 	removed, err := h.RemoveAppliedAgentTemplate(ctx, api.RemoveAppliedAgentTemplateRequestObject{
-		AppliedId: id, Params: api.RemoveAppliedAgentTemplateParams{KeepAssistant: new(true)},
+		AppliedId: id, Params: api.RemoveAppliedAgentTemplateParams{KeepAgent: new(true)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, removed)
 	r := removed.(api.RemoveAppliedAgentTemplate200JSONResponse)
-	if len(r.Parts) != 3 || r.Parts[0].Outcome != api.AppliedAssistantTemplateRemovedPartOutcomeKept {
+	if len(r.Parts) != 3 || r.Parts[0].Outcome != api.AppliedAgentTemplateRemovedPartOutcomeKept {
 		t.Errorf("removed %+v", r)
 	}
 }

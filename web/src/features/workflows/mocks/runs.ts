@@ -130,3 +130,34 @@ export function mockRunWorkflowCommand(channelId: string, name: string, text: st
   runChanged(r);
   return { visibility: 'public' as const, workflowRunId: r.id };
 }
+
+/** The workflows with the most runs started in the last hour, each in its
+ * channel, with their runs running or waiting, as the server counts them. */
+export const workflowRunUseHandlers = [
+  http.get('/workflow-run-use', ({ response }) => {
+    const since = Date.now() - 3_600_000;
+    const use = new Map<string, components['schemas']['WorkflowRunUseItem']>();
+    for (const r of current().runs) {
+      const recent = Date.parse(r.createdAt) > since && r.state !== 'skipped';
+      const open = r.state === 'running' || r.state === 'waiting';
+      if (!recent && !open) continue;
+      const key = `${r.workflowId} ${r.channelId}`;
+      const u = use.get(key) ?? {
+        workflowId: r.workflowId,
+        name: current().workflows.find((w) => w.id === r.workflowId)?.name ?? '',
+        channelId: r.channelId,
+        runsLastHour: 0,
+        runsOpen: 0,
+      };
+      use.set(key, {
+        ...u,
+        runsLastHour: u.runsLastHour + (recent ? 1 : 0),
+        runsOpen: u.runsOpen + (open ? 1 : 0),
+      });
+    }
+    const items = [...use.values()].sort(
+      (a, b) => b.runsLastHour - a.runsLastHour || b.runsOpen - a.runsOpen,
+    );
+    return response(200).json({ workflows: items.slice(0, 10) });
+  }),
+];

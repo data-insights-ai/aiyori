@@ -18,7 +18,7 @@ import (
 
 // ListAgentHooks implements api.StrictServerInterface.
 func (h *Handlers) ListAgentHooks(ctx context.Context, r api.ListAgentHooksRequestObject) (api.ListAgentHooksResponseObject, error) {
-	f := hooks.Filter{Scope: hooks.Scope(r.Params.Scope)}
+	f := hooks.Filter{Scope: hooks.Scope(r.Params.Scope.Stored())}
 	if r.Params.OwnerId != nil {
 		f.OwnerID = uuid.UUID(*r.Params.OwnerId)
 	}
@@ -26,7 +26,7 @@ func (h *Handlers) ListAgentHooks(ctx context.Context, r api.ListAgentHooksReque
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantHook, len(list))
+	items := make([]api.AgentHook, len(list))
 	for i, k := range list {
 		items[i] = toHook(k)
 	}
@@ -35,13 +35,13 @@ func (h *Handlers) ListAgentHooks(ctx context.Context, r api.ListAgentHooksReque
 
 // ListAgentHookOwners implements api.StrictServerInterface.
 func (h *Handlers) ListAgentHookOwners(ctx context.Context, r api.ListAgentHookOwnersRequestObject) (api.ListAgentHookOwnersResponseObject, error) {
-	list, err := h.hooks.Owners(ctx, hooks.Scope(r.Params.Scope))
+	list, err := h.hooks.Owners(ctx, hooks.Scope(r.Params.Scope.Stored()))
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantHookOwner, len(list))
+	items := make([]api.AgentHookOwner, len(list))
 	for i, o := range list {
-		items[i] = api.AssistantHookOwner{OwnerId: types.UUID(o.ID), Hooks: o.Hooks}
+		items[i] = api.AgentHookOwner{OwnerId: types.UUID(o.ID), Hooks: o.Hooks}
 	}
 	return api.ListAgentHookOwners200JSONResponse{Items: items}, nil
 }
@@ -50,7 +50,7 @@ func (h *Handlers) ListAgentHookOwners(ctx context.Context, r api.ListAgentHookO
 func (h *Handlers) CreateAgentHook(ctx context.Context, r api.CreateAgentHookRequestObject) (api.CreateAgentHookResponseObject, error) {
 	b := r.Body
 	in := hooks.Hook{
-		Scope: hooks.Scope(b.Scope), Name: b.Name, Action: hooks.Action(b.Action), Tools: maybe.Value(b.Tools), Targets: maybe.Value(b.Targets),
+		Scope: hooks.Scope(b.Scope.Stored()), Name: b.Name, Action: hooks.Action(b.Action), Tools: maybe.Value(b.Tools), Targets: maybe.Value(b.Targets),
 		Pattern: maybe.Value(b.Pattern), MaxChars: maybe.Value(b.MaxChars), Priority: maybe.Value(b.Priority), Mode: hooks.Mode(maybe.Value(b.Mode)),
 	}
 	if b.OwnerId != nil {
@@ -80,7 +80,7 @@ func (h *Handlers) ListAgentConfirmations(
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantConfirmation, len(list))
+	items := make([]api.AgentConfirmation, len(list))
 	for i, c := range list {
 		items[i] = toConfirmation(c)
 	}
@@ -110,11 +110,11 @@ func (h *Handlers) DecideAgentConfirmation(
 	return api.DecideAgentConfirmation200JSONResponse(toConfirmation(c)), nil
 }
 
-func toHook(k hooks.Hook) api.AssistantHook {
-	out := api.AssistantHook{
-		Id: types.UUID(k.ID), Scope: api.AssistantHookScope(k.Scope), Name: k.Name, Action: api.AssistantHookAction(k.Action),
-		Type: api.AssistantHookType(k.Type()), Phase: api.AssistantHookPhase(k.Phase()), Events: []api.AssistantHookEvents{hooks.EventToolsCall},
-		Tools: orEmpty(k.Tools), Targets: orEmpty(k.Targets), Priority: k.Priority, Mode: api.AssistantHookMode(k.Mode),
+func toHook(k hooks.Hook) api.AgentHook {
+	out := api.AgentHook{
+		Id: types.UUID(k.ID), Scope: api.AgentScopeOf(k.Scope), Name: k.Name, Action: api.AgentHookAction(k.Action),
+		Type: api.AgentHookType(k.Type()), Phase: api.AgentHookPhase(k.Phase()), Events: []api.AgentHookEvents{hooks.EventToolsCall},
+		Tools: orEmpty(k.Tools), Targets: orEmpty(k.Targets), Priority: k.Priority, Mode: api.AgentHookMode(k.Mode),
 		CreatedBy: types.UUID(k.CreatedBy), CreatedAt: k.CreatedAt,
 	}
 	if k.OwnerID != (uuid.UUID{}) {
@@ -130,10 +130,10 @@ func toHook(k hooks.Hook) api.AssistantHook {
 	return out
 }
 
-func toConfirmation(c runs.Confirmation) api.AssistantConfirmation {
-	out := api.AssistantConfirmation{
+func toConfirmation(c runs.Confirmation) api.AgentConfirmation {
+	out := api.AgentConfirmation{
 		Id: types.UUID(c.ID), AgentId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID), ReplyId: types.UUID(c.Job.ReplyID),
-		Tool: c.Call.Name, Input: c.Call.Input, CallHash: c.Call.Hash(), Target: c.Target, State: api.AssistantConfirmationState(c.State),
+		Tool: c.Call.Name, Input: c.Call.Input, CallHash: c.Call.Hash(), Target: c.Target, State: api.AgentConfirmationState(c.State),
 		CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt, ReadsChannel: c.ReadsChannel, ReadGranted: c.ReadGranted,
 	}
 	if out.Input == nil {

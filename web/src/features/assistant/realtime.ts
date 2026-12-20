@@ -23,10 +23,10 @@ export function assistantEventKeys(event: RealtimeEvent): QueryKey[] | undefined
  * instructions, the rules, the skills and the connectors with the
  * person's connections: a change of any makes it stale. */
 const capabilityEvents = new Set([
-  'assistants.changed',
-  'assistant_instructions.changed',
+  'agents.changed',
+  'agent_instructions.changed',
   'hook.changed',
-  'assistant_trust_policy.changed',
+  'agent_trust_policy.changed',
   'skill.updated',
   'connector_server.updated',
   'connector.updated',
@@ -40,7 +40,7 @@ const capabilityEvents = new Set([
  * the providers with a key; a channel's event rule that channel's rules. */
 function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
   switch (event.type) {
-    case 'assistant.confirmation.updated':
+    case 'agent.confirmation.updated':
       return [assistantKeys.confirmations];
     case 'command.answer.updated':
       return event.answerId ? [assistantKeys.commandAnswer(event.answerId)] : [];
@@ -50,7 +50,7 @@ function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
         : [skillKeys.all, skillProposalKeys.all];
     case 'skill_proposal.updated':
       return [skillProposalKeys.all];
-    case 'assistant-tasks.changed':
+    case 'agent-tasks.changed':
       return [assistantTaskKeys];
     case 'ai_key.updated':
       return [billingKeys.allKeys, modelsKey];
@@ -58,7 +58,7 @@ function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
       return [
         event.ownerId ? assistantKeys.eventRules(event.ownerId) : ['assistant', 'event-rules'],
       ];
-    // Left: the channel's event rules and its AI key are no longer heard of.
+    // Left: the channel's event rules and its AI providers are no longer heard of.
     case 'channel.stale':
       return event.channelId
         ? [assistantKeys.eventRules(event.channelId), billingKeys.allKeys, modelsKey]
@@ -76,7 +76,7 @@ function feedbackEvents(event: RealtimeEvent): QueryKey[] | undefined {
   switch (event.type) {
     case 'answer.rated':
       return [event.answerId ? assistantKeys.rating(event.answerId) : assistantKeys.ratings];
-    case 'assistant_results.updated':
+    case 'agent_results.updated':
       return [event.agentId ? assistantKeys.versions(event.agentId) : ['assistant', 'versions']];
     case 'evaluation.updated':
       return [owner ? assistantKeys.evaluations(owner) : ['assistant', 'evaluations']];
@@ -101,12 +101,12 @@ const connectorEvents: Partial<Record<string, QueryKey[]>> = {
  * people's limits and the search model, and the usage a finished run adds
  * to. */
 const settingsEvents: Partial<Record<string, QueryKey[]>> = {
-  'assistants.changed': [assistantKeys.list],
-  'assistant_instructions.changed': [assistantKeys.instructions],
-  'assistant_trust_policy.changed': [assistantKeys.trustPolicy],
+  'agents.changed': [assistantKeys.list],
+  'agent_instructions.changed': [assistantKeys.instructions],
+  'agent_trust_policy.changed': [assistantKeys.trustPolicy],
   'profile.updated': [assistantKeys.list],
   'account.created': [assistantKeys.list],
   'hook.changed': [assistantKeys.allHooks],
   'billing.changed': [billingKeys.policy, billingKeys.personLimits, billingKeys.search, modelsKey],
-  'ai_usage.changed': [billingKeys.allUsage],
+  'ai_usage.changed': [billingKeys.allUsage, billingKeys.runUse],
 };

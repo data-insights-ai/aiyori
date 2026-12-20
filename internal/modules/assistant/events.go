@@ -20,7 +20,7 @@ const (
 	AnswerRated EventType = "answer.rated"
 	// ResultsUpdated: an assistant's results per version changed, by a
 	// rating; it goes to whoever manages the assistant and names no answer.
-	ResultsUpdated EventType = "assistant_results.updated"
+	ResultsUpdated EventType = "agent_results.updated"
 	// EvaluationSetUpdated and EvaluationUpdated: an assistant's saved
 	// questions, or a comparison of two of its versions, changed.
 	EvaluationSetUpdated EventType = "evaluation_set.updated"
@@ -32,7 +32,7 @@ const (
 	// (model, instructions, default); it goes to everyone signed in, who
 	// list the assistants. A new name or a disabled one is identity's
 	// profile.updated.
-	AssistantsChanged EventType = "assistants.changed"
+	AssistantsChanged EventType = "agents.changed"
 	// HookChanged: a hook was created or removed; it goes to whoever manages
 	// its scope (skills.Service.Audience).
 	HookChanged EventType = "hook.changed"
@@ -44,7 +44,7 @@ const (
 	UsageChanged EventType = "ai_usage.changed"
 	// InstructionsChanged: the organization's instructions for every
 	// assistant changed; it goes to everyone signed in, who read them.
-	InstructionsChanged EventType = "assistant_instructions.changed"
+	InstructionsChanged EventType = "agent_instructions.changed"
 	// SkillProposalUpdated: an assistant proposed a skill or a change to
 	// one, or a person accepted or rejected the proposal; it goes to the
 	// people told of it, who list the proposals.
@@ -52,7 +52,7 @@ const (
 	// TrustPolicyChanged: the organization's caps on always-allow rules
 	// changed; it goes to everyone signed in, whose cards and rules follow
 	// them.
-	TrustPolicyChanged EventType = "assistant_trust_policy.changed"
+	TrustPolicyChanged EventType = "agent_trust_policy.changed"
 )
 
 // Event tells whoever manages a skill, an AI key or an
@@ -72,6 +72,16 @@ type Event struct {
 	Topics []string
 }
 
+// publicScope is a stored scope as the API names it (api.AgentScope): an
+// agent's is stored as assistant. The domain does not import the API's
+// types (depguard), so the one renamed value is named here.
+func publicScope(stored string) string {
+	if stored == "assistant" {
+		return "agent"
+	}
+	return stored
+}
+
 // idKeys name the id of each event in its payload.
 var idKeys = map[EventType]string{
 	SkillUpdated: "skillId", AIKeyUpdated: "keyId", SkillProposalUpdated: "proposalId",
@@ -81,13 +91,15 @@ var idKeys = map[EventType]string{
 
 // Payload is the change as the browser receives it:
 // {"type":"skill.updated","skillId":"…","scope":"channel","ownerId":"…"}.
+// The scope is named as the API names it (AgentScope): agent, not the
+// stored assistant.
 func (c Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(c.Type)}
 	if idKey, ok := idKeys[c.Type]; ok {
 		out[idKey] = c.ID.String()
 	}
 	if c.Scope != "" {
-		out["scope"] = c.Scope
+		out["scope"] = publicScope(c.Scope)
 	}
 	if c.OwnerID != (uuid.UUID{}) {
 		out["ownerId"] = c.OwnerID.String()

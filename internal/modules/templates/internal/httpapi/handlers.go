@@ -62,9 +62,9 @@ func (h *Handlers) ListAgentTemplates(ctx context.Context, _ api.ListAgentTempla
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantTemplateSummary, len(list))
+	items := make([]api.AgentTemplateSummary, len(list))
 	for i, t := range list {
-		items[i] = api.AssistantTemplateSummary{Id: t.ID, Version: t.Version, Source: api.AssistantTemplateSource(t.Source), Texts: toTexts(t.Texts)}
+		items[i] = api.AgentTemplateSummary{Id: t.ID, Version: t.Version, Source: api.AgentTemplateSource(t.Source), Texts: toTexts(t.Texts)}
 	}
 	return api.ListAgentTemplates200JSONResponse{Items: items}, nil
 }
@@ -75,12 +75,12 @@ func (h *Handlers) GetAgentTemplate(ctx context.Context, r api.GetAgentTemplateR
 	if err != nil {
 		return nil, err
 	}
-	var def api.AssistantTemplateDefinition
+	var def api.AgentTemplateDefinition
 	if err := json.Unmarshal(t.Definition, &def); err != nil {
 		return nil, fmt.Errorf("templates/httpapi: the definition of %s: %w", t.ID, err)
 	}
 	return api.GetAgentTemplate200JSONResponse{
-		Id: t.ID, Version: t.Version, Source: api.AssistantTemplateSource(t.Source), Definition: def,
+		Id: t.ID, Version: t.Version, Source: api.AgentTemplateSource(t.Source), Definition: def,
 	}, nil
 }
 
@@ -104,14 +104,14 @@ func (h *Handlers) ValidateAgentTemplate(
 }
 
 // toTexts are a template's texts by language, as the contract has them.
-func toTexts(texts map[string]templates.Texts) api.AssistantTemplateTextsByLanguage {
-	one := func(lang string) *api.AssistantTemplateTexts {
+func toTexts(texts map[string]templates.Texts) api.AgentTemplateTextsByLanguage {
+	one := func(lang string) *api.AgentTemplateTexts {
 		t, ok := texts[lang]
 		if !ok {
 			return nil
 		}
 		labels := t.Parameters
-		return &api.AssistantTemplateTexts{Title: t.Title, Summary: t.Summary, Parameters: &labels}
+		return &api.AgentTemplateTexts{Title: t.Title, Summary: t.Summary, Parameters: &labels}
 	}
-	return api.AssistantTemplateTextsByLanguage{En: one("en"), De: one("de"), Es: one("es")}
+	return api.AgentTemplateTextsByLanguage{En: one("en"), De: one("de"), Es: one("es")}
 }

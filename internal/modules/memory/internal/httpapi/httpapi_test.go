@@ -176,11 +176,11 @@ func TestTheNoteOperations(t *testing.T) {
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.Code, created.Body)
 	}
-	note := decode[api.AssistantNote](t, created)
+	note := decode[api.AgentNote](t, created)
 	if rec := c.do(http.MethodPatch, "/agent-notes/"+note.Id.String(), map[string]any{"text": "Answer in English"}); rec.Code != http.StatusOK {
 		t.Errorf("update: %d", rec.Code)
 	}
-	list := decode[api.AssistantNoteList](t, c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil))
+	list := decode[api.AgentNoteList](t, c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil))
 	if len(list.Items) != 1 || list.Items[0].Text != "Answer in English" {
 		t.Errorf("list: %+v", list.Items)
 	}

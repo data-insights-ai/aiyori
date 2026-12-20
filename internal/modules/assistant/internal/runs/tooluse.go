@@ -243,7 +243,7 @@ type Applied struct {
 // ConfirmationUpdated is the realtime event that one of a person's confirmations
 // changed, on their user:<id>: the browser refetches them
 // (listAgentConfirmations).
-const ConfirmationUpdated = "assistant.confirmation.updated"
+const ConfirmationUpdated = "agent.confirmation.updated"
 
 // ConfirmationState is where a confirmation is.
 type ConfirmationState string

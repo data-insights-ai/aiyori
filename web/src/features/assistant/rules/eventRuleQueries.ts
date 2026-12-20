@@ -6,9 +6,9 @@ import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { assistantKeys } from '..';
 
-export type EventRule = components['schemas']['AssistantEventRule'];
-export type EventRuleRequest = components['schemas']['AssistantEventRuleRequest'];
-export type EventRuleKind = components['schemas']['AssistantEventRuleKind'];
+export type EventRule = components['schemas']['AgentEventRule'];
+export type EventRuleRequest = components['schemas']['AgentEventRuleRequest'];
+export type EventRuleKind = components['schemas']['AgentEventRuleKind'];
 
 /** A channel's event rules, oldest first, for everyone who reads it. */
 export function useEventRules(channelId: string) {

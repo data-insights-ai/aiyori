@@ -85,34 +85,34 @@ func (a hostedAgents) running() (module.Agents, error) {
 	return nil, fmt.Errorf("%w: assistant", switches.ErrOff)
 }
 
-func (a hostedAgents) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, s api.HostedAgentSettings) (api.Assistant, error) {
+func (a hostedAgents) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, s api.HostedAgentSettings) (api.HostedAgent, error) {
 	p, err := a.running()
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return p.CreateHosted(ctx, name, owner, s)
 }
 
-func (a hostedAgents) ChangeHosted(ctx context.Context, id uuid.UUID, c api.AssistantChange) (api.Assistant, error) {
+func (a hostedAgents) ChangeHosted(ctx context.Context, id uuid.UUID, c api.HostedAgentChange) (api.HostedAgent, error) {
 	p, err := a.running()
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return p.ChangeHosted(ctx, id, c)
 }
 
-func (a hostedAgents) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.Assistant, error) {
+func (a hostedAgents) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error) {
 	p, err := a.running()
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return p.SetHostedDisabled(ctx, id, disabled)
 }
 
-func (a hostedAgents) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.AssistantCapabilities, error) {
+func (a hostedAgents) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error) {
 	p, err := a.running()
 	if err != nil {
-		return api.AssistantCapabilities{}, err
+		return api.HostedAgentCapabilities{}, err
 	}
 	return p.HostedCapabilities(ctx, id, channel)
 }

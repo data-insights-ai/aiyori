@@ -40,7 +40,7 @@ type fakeAPI struct {
 	postedIn      []uuid.UUID
 	reply         api.Message
 	steps         []step
-	confirmation  *api.AssistantConfirmation
+	confirmation  *api.AgentConfirmation
 	decided       []bool
 	// key is the API key the requests come with; posts gets a value for
 	// each post when set.
@@ -72,7 +72,7 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/agent-confirmations", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		list := api.AssistantConfirmationList{Items: []api.AssistantConfirmation{}}
+		list := api.AgentConfirmationList{Items: []api.AgentConfirmation{}}
 		if f.confirmation != nil {
 			list.Items = append(list.Items, *f.confirmation)
 		}
@@ -133,9 +133,9 @@ func (f *fakeAPI) message(w http.ResponseWriter, r *http.Request) {
 		f.reply.Markdown, f.reply.Answer = s.text, &api.Answer{State: s.state}
 		if s.waiting {
 			f.reply.Answer.WaitingFor = new(api.AnswerWaitingForConfirmation)
-			f.confirmation = &api.AssistantConfirmation{
+			f.confirmation = &api.AgentConfirmation{
 				Id: types.UUID(uuid.NewV7()), ReplyId: f.reply.Id, Tool: "mail__send", Target: "connectors/mail/send",
-				Input: map[string]any{"to": "a@example.org"}, State: api.AssistantConfirmationStatePending, ExpiresAt: time.Now().Add(time.Hour),
+				Input: map[string]any{"to": "a@example.org"}, State: api.AgentConfirmationStatePending, ExpiresAt: time.Now().Add(time.Hour),
 			}
 		}
 	}
@@ -149,7 +149,7 @@ func (f *fakeAPI) decide(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"status":409}`, http.StatusConflict)
 		return
 	}
-	var d api.AssistantConfirmationDecision
+	var d api.AgentConfirmationDecision
 	if err := json.UnmarshalRead(r.Body, &d); err != nil {
 		http.Error(w, "bad", http.StatusBadRequest)
 		return

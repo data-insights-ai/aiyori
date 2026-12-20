@@ -58,14 +58,14 @@ func TestThePersonalPartExportsAndErasesNotesAndEntries(t *testing.T) {
 		t.Error("notes and entries only record the person: they erase after the core")
 	}
 	got := moduletest.Export(t, memory.ModuleName, part, person)
-	if len(got.AssistantNotes) != 1 || got.AssistantNotes[0].Text != "short answers" || len(got.ChannelEntries) != 1 || got.ChannelEntries[0].Text != "ship it" {
-		t.Fatalf("exported %+v, %+v", got.AssistantNotes, got.ChannelEntries)
+	if len(got.AgentNotes) != 1 || got.AgentNotes[0].Text != "short answers" || len(got.ChannelEntries) != 1 || got.ChannelEntries[0].Text != "ship it" {
+		t.Fatalf("exported %+v, %+v", got.AgentNotes, got.ChannelEntries)
 	}
 	if err := part.Erase(t.Context(), module.Erasure{Person: person}); err != nil {
 		t.Fatal(err)
 	}
-	if got := moduletest.Export(t, memory.ModuleName, part, person); len(got.AssistantNotes) != 0 || len(got.ChannelEntries) != 0 {
-		t.Errorf("after the erasure %+v, %+v", got.AssistantNotes, got.ChannelEntries)
+	if got := moduletest.Export(t, memory.ModuleName, part, person); len(got.AgentNotes) != 0 || len(got.ChannelEntries) != 0 {
+		t.Errorf("after the erasure %+v, %+v", got.AgentNotes, got.ChannelEntries)
 	}
 }
 
@@ -150,8 +150,8 @@ func TestThePersonalPartNamesTheEntriesAHoldKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := moduletest.Export(t, memory.ModuleName, part, person)
-	if len(got.AssistantNotes) != 0 || len(got.ChannelEntries) != 1 {
-		t.Errorf("after the erasure %+v, %+v", got.AssistantNotes, got.ChannelEntries)
+	if len(got.AgentNotes) != 0 || len(got.ChannelEntries) != 1 {
+		t.Errorf("after the erasure %+v, %+v", got.AgentNotes, got.ChannelEntries)
 	}
 	if !strings.Contains(logged.String(), "legal hold") || !strings.Contains(logged.String(), "entries=1") {
 		t.Errorf("logged %q", logged.String())

@@ -5,7 +5,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 
-export type AnswerPreview = components['schemas']['AssistantAnswerPreview'];
+export type AnswerPreview = components['schemas']['AgentAnswerPreview'];
 
 const previewKey = (answerId: string) => ['assistant', 'answer-preview', answerId] as const;
 

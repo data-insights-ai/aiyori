@@ -367,20 +367,21 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 
 ## API: billing
 
-Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+Who pays the assistants, the AI providers of the organization, channels and people, their limits and the usage.
 
-- `createAiKey` (POST /api/v1/ai-keys, billing:write): Store a provider key for the organization, a channel or the caller.
-- `deleteAiKey` (DELETE /api/v1/ai-keys/{aiKeyId}, billing:write): Delete a provider key.
-- `deleteAiPersonLimit` (DELETE /api/v1/ai-person-limits/{userId}, billing:admin-write): Remove a person's own limit, so the organization keys' default holds again.
-- `getAiBilling` (GET /api/v1/ai-billing, billing:read): Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+- `createAiProvider` (POST /api/v1/ai-providers, billing:write): Add an AI provider for the organization, a channel or the caller.
+- `deleteAiPersonLimit` (DELETE /api/v1/ai-person-limits/{userId}, billing:admin-write): Remove a person's own limit, so the default of the organization's AI providers holds again.
+- `deleteAiProvider` (DELETE /api/v1/ai-providers/{aiProviderId}, billing:write): Remove an AI provider.
+- `getAiBilling` (GET /api/v1/ai-billing, billing:read): Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
+- `getAiRunUse` (GET /api/v1/ai-run-use, billing:admin-read): Get the runs each person may start in an hour, with the people who started most in the last hour.
 - `getAiSearch` (GET /api/v1/ai-search, billing:read): Get the embedding model of the workspace search.
 - `getAiUsage` (GET /api/v1/ai-usage, billing:read): Get what assistants' answers used and cost in a month, by person, channel or model.
-- `listAiKeys` (GET /api/v1/ai-keys, billing:read): List the provider keys of one scope the caller manages.
-- `listAiPersonLimits` (GET /api/v1/ai-person-limits, billing:admin-read): List the people with a monthly limit of their own on the organization's keys.
-- `replaceAiKeySecret` (PUT /api/v1/ai-keys/{aiKeyId}/secret, billing:write): Replace a key's secret after rotating it at the provider.
+- `listAiPersonLimits` (GET /api/v1/ai-person-limits, billing:admin-read): List the people with a monthly limit of their own on the organization's AI providers.
+- `listAiProviders` (GET /api/v1/ai-providers, billing:read): List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+- `replaceAiProviderSecret` (PUT /api/v1/ai-providers/{aiProviderId}/secret, billing:write): Replace an AI provider's key after rotating it at the provider.
 - `setAiBilling` (PUT /api/v1/ai-billing, billing:admin-write): Change the billing policy.
-- `setAiKeyLimits` (PUT /api/v1/ai-keys/{aiKeyId}/limits, billing:write): Replace a key's limits.
-- `setAiPersonLimit` (PUT /api/v1/ai-person-limits/{userId}, billing:admin-write): Give a person their own monthly limit on each organization key, in place of the keys' default.
+- `setAiPersonLimit` (PUT /api/v1/ai-person-limits/{userId}, billing:admin-write): Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
+- `setAiProviderLimits` (PUT /api/v1/ai-providers/{aiProviderId}/limits, billing:write): Replace an AI provider's limits.
 - `setAiSearch` (PUT /api/v1/ai-search, billing:admin-write): Set the embedding model of the workspace search, or turn it off.
 
 ## API: skill
@@ -524,6 +525,7 @@ Agents asked where they are no member (ADR 0040): the workspace's switch, a conv
 - `getAgent` (GET /api/v1/agents/{agentId}, assistant:read or identity:read): Get one agent the caller sees, as listAgents shows it, with a hosted agent's settings.
 - `getAgentCapabilities` (GET /api/v1/agents/{agentId}/capabilities, assistant:read or identity:read): What an agent can do when the caller asks it.
 - `getAgentEnvelope` (GET /api/v1/agents/{agentId}/envelope, agent:read): The owner's opt-in of an external agent to the invocation envelope.
+- `getAgentInvocationUse` (GET /api/v1/agent-invocation-use, agent:admin-read): Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
 - `getAgentNotice` (GET /api/v1/agents/{agentId}/notice, agent:read): Where an outside agent sends what it reads, and whether the caller must be told before asking it.
 - `getAgentSettings` (GET /api/v1/agent-settings, agent:read): Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 - `getChannelAgentAccess` (GET /api/v1/channels/{channelId}/agent-access, agent:read): What a conversation allows agents that are no member there.
@@ -598,7 +600,7 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 ## API: template
 
-Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+Agent templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
 
 - `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
 - `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.
@@ -620,6 +622,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads, or a workspace workflow for admins.
 - `getWorkflowPolicy` (GET /api/v1/workflow-policy, workflow:admin-read): Get the workspace's policy for workflows, with the operator's ceilings.
 - `getWorkflowRun` (GET /api/v1/workflow-runs/{workflowRunId}, workflow:read): Get a workflow run with its steps.
+- `getWorkflowRunUse` (GET /api/v1/workflow-run-use, workflow:admin-read): Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
 - `listWorkflowKinds` (GET /api/v1/workflow-kinds, workflow:read): List the trigger and step kinds, each with the JSON Schema of its fields and results.
 - `listWorkflowRuns` (GET /api/v1/workflows/{workflowId}/runs, workflow:read): List a workflow's runs, the newest first.
 - `listWorkflowVersions` (GET /api/v1/workflows/{workflowId}/versions, workflow:read): List a workflow's versions, the newest first.

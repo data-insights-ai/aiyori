@@ -70,6 +70,9 @@ export interface FeatureManifest {
   /** The owner's opt-in of an outside agent to being asked where it is
    * no member, on the page that connects a tool as it (/connect). */
   agentOptIn?: readonly ExternalAgentPart[];
+  /** Panels of the Limits page, after the agents' invocations: each a
+   * limit on what agents use, with its use. */
+  limits?: readonly Part<object>[];
   /** Parts of a conversation's Agents tab, after its own. */
   agentsTabParts?: readonly AgentsTabPart[];
   /** Notices at the top of every signed-in page, after the offline and

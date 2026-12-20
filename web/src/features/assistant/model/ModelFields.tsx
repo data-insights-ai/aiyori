@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 /** An assistant's provider and model, as ids of the catalog (listAgentModels). */
 export interface ModelChoice {
@@ -46,8 +46,8 @@ export function ModelFields({
     <>
       <Select
         id={`${id}-provider`}
-        label={t('assistants.form.provider')}
-        hint={t('assistants.form.providerHint')}
+        label={t('agents.form.provider')}
+        hint={t('agents.form.providerHint')}
         value={fields.provider}
         onChange={(event) => {
           const provider = event.target.value;
@@ -57,13 +57,13 @@ export function ModelFields({
       >
         {providersOf(models).map((p) => (
           <option key={p.name} value={p.name}>
-            {p.keyed ? p.name : t('assistants.form.providerWithoutKey', { provider: p.name })}
+            {p.keyed ? p.name : t('agents.form.providerWithoutKey', { provider: p.name })}
           </option>
         ))}
       </Select>
       <Select
         id={`${id}-model`}
-        label={t('assistants.form.model')}
+        label={t('agents.form.model')}
         value={fields.model}
         onChange={(event) => {
           set({ model: event.target.value });
@@ -72,7 +72,7 @@ export function ModelFields({
       >
         {ofProvider.map((m) => (
           <option key={m.id} value={m.id}>
-            {m.priced ? m.label : t('assistants.form.modelWithoutPrice', { model: m.label })}
+            {m.priced ? m.label : t('agents.form.modelWithoutPrice', { model: m.label })}
           </option>
         ))}
       </Select>

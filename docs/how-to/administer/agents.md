@@ -17,8 +17,9 @@ model and instructions, an outside one's keys and webhook) and its log,
 and the log of every call. **New agent** first asks where it runs. Over
 the API, `listAgents` gives an admin the same list and `createAgent`,
 `getAgent`, `updateAgent`, `disableAgent` and `enableAgent` work on
-either kind. Skills, rules, instructions, connectors and AI keys stay under
-**Administration → AI**. Members find their own agents under
+either kind. The workspace's rules for agents (instructions, rules,
+skills, connectors) and its AI providers are under **Administration →
+AI**; an agent's own rules are in its dialog. Members find their own agents under
 **Settings → Agents**; their API keys stay under **Settings → API keys**.
 
 ## Turn mention without membership on or off
@@ -69,8 +70,8 @@ legal hold.
 Your operator sets how often agents may be asked per hour, per person
 (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, default 30) and per conversation
 (`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, default 60), for every kind of
-agent. **Administration → Agents**, **Caps** shows both (or
-`getAgentSettings`). A delivery to an agent that is a member, an
+agent. **Administration → Limits** shows both with the askers and
+conversations that asked most in the last hour (or `getAgentInvocationUse`). A delivery to an agent that is a member, an
 outgoing webhook's firing and a slash command are not counted.
 A chain of agents asking each other stops after 3.
 

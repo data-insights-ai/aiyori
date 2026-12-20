@@ -53,6 +53,27 @@ paths:
                 $ref: "#/components/schemas/AgentWorkspaceSettings"
         default:
           $ref: "#/components/responses/Problem"
+  /agent-invocation-use:
+    get:
+      operationId: getAgentInvocationUse
+      summary: Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+      description: >-
+        For admins. The ten askers and the ten conversations with the most
+        invocations the caps count in the hour before now, most first;
+        a delivery to a member, an outgoing webhook's firing and a slash
+        command are not counted, nor a wake no person asked among the
+        askers.
+      tags: [agent]
+      x-permission: admin
+      responses:
+        "200":
+          description: The caps and their use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationUse"
+        default:
+          $ref: "#/components/responses/Problem"
   /agent-invocations:
     get:
       operationId: listAgentInvocations
@@ -176,7 +197,7 @@ paths:
         `displayName` for every agent; `hosted` only for a hosted agent
         (409 wrongRuntime otherwise): its initials, model, instructions,
         switches or the connectors it may use, by the rules of
-        AssistantChange. An admin changes the organization's, the owner or
+        HostedAgentChange. An admin changes the organization's, the owner or
         an admin a person's; an external agent's name only from a browser
         session.
       tags: [agent]
@@ -622,7 +643,7 @@ components:
             (listMyAgentInvocations). Every agent's invocations are logged,
             whoever reads them.
         hosted:
-          $ref: "#/components/schemas/Assistant"
+          $ref: "#/components/schemas/HostedAgent"
           description: >-
             A hosted agent's settings, in every read and answer; absent for
             an external agent.
@@ -657,7 +678,7 @@ components:
           type: string
           maxLength: 100
         hosted:
-          $ref: "#/components/schemas/AssistantChange"
+          $ref: "#/components/schemas/HostedAgentChange"
           description: A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422).
     AgentCapabilities:
       type: object
@@ -667,7 +688,7 @@ components:
         runtime:
           $ref: "#/components/schemas/AgentRuntime"
         hosted:
-          $ref: "#/components/schemas/AssistantCapabilities"
+          $ref: "#/components/schemas/HostedAgentCapabilities"
           description: What a hosted agent's run can do; absent for an external agent.
         external:
           $ref: "#/components/schemas/ExternalAgentCapabilities"
@@ -733,6 +754,29 @@ components:
           type: integer
           minimum: 1
           description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+    AgentInvocationUse:
+      type: object
+      additionalProperties: false
+      required: [invocationsPerAskerPerHour, invocationsPerChannelPerHour, askers, channels]
+      properties:
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+        askers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
+        channels:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AgentInvocationList:
       type: object
       additionalProperties: false

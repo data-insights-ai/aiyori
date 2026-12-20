@@ -6,12 +6,12 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { me } from '../../chat/mocks/chatState';
 import { shipped } from './templates';
 
-type Application = components['schemas']['AssistantTemplateApplication'];
-type Applied = components['schemas']['AppliedAssistantTemplate'];
-type Part = components['schemas']['AssistantTemplatePart'];
-type PreviewPart = components['schemas']['AssistantTemplatePreviewPart'];
-type Problem = components['schemas']['AssistantTemplateProblem'];
-type Outcome = components['schemas']['AppliedAssistantTemplateRemovedPart']['outcome'];
+type Application = components['schemas']['AgentTemplateApplication'];
+type Applied = components['schemas']['AppliedAgentTemplate'];
+type Part = components['schemas']['AgentTemplatePart'];
+type PreviewPart = components['schemas']['AgentTemplatePreviewPart'];
+type Problem = components['schemas']['AgentTemplateProblem'];
+type Outcome = components['schemas']['AppliedAgentTemplateRemovedPart']['outcome'];
 
 // Previewing, applying and removing the shipped templates. The mock puts the values
 // into the parts and creates nothing elsewhere: the assistant and the
@@ -51,11 +51,11 @@ function problems(body: Application): Problem[] {
   const missing: Problem[] = (d?.parameters ?? [])
     .filter((p) => body.values[p.name] === undefined || body.values[p.name] === '')
     .map((p) => ({ path: `/values/${p.name}`, code: 'needed', message: 'is needed' }));
-  const a = body.assistant;
+  const a = body.agent;
   if (a.agentId !== undefined || (a.owner && a.provider && a.model)) return missing;
   return [
     {
-      path: '/assistant',
+      path: '/agent',
       code: 'oneOf',
       params: { values: 'agentId, or owner, provider and model' },
       message: 'one of agentId, or owner, provider and model',
@@ -64,15 +64,15 @@ function problems(body: Application): Problem[] {
   ];
 }
 
-function assistantPreview(p: Part, body: Application): NonNullable<PreviewPart['assistant']> {
-  const existing = body.assistant.agentId;
+function assistantPreview(p: Part, body: Application): NonNullable<PreviewPart['agent']> {
+  const existing = body.agent.agentId;
   return {
     ...(existing !== undefined ? { agentId: existing } : {}),
     displayName: p.displayName ?? '',
     instructions: existing !== undefined ? 'Its own instructions.' : (p.instructions ?? ''),
     keepsInstructions: existing !== undefined,
-    provider: body.assistant.provider ?? 'anthropic',
-    model: body.assistant.model ?? 'claude-sonnet-5-5',
+    provider: body.agent.provider ?? 'anthropic',
+    model: body.agent.model ?? 'claude-sonnet-5-5',
     keyed: true,
   };
 }
@@ -100,7 +100,7 @@ function addWorkflow(out: PreviewPart, p: Part): void {
 
 function previewPart(p: Part, i: number, body: Application): PreviewPart {
   const out: PreviewPart = { part: i, kind: p.kind };
-  if (p.kind === 'assistant') out.assistant = assistantPreview(p, body);
+  if (p.kind === 'agent') out.agent = assistantPreview(p, body);
   if (p.channelId !== undefined) out.channelId = p.channelId;
   if (p.kind === 'membership') out.alreadyMember = false;
   if (p.kind === 'workflow') addWorkflow(out, p);
@@ -128,7 +128,7 @@ function preview(d: (typeof shipped)[number], body: Application) {
 }
 
 function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number] {
-  const existing = p.kind === 'assistant' ? body.assistant.agentId : undefined;
+  const existing = p.kind === 'agent' ? body.agent.agentId : undefined;
   const id = existing ?? (p.kind === 'membership' ? p.channelId : undefined) ?? crypto.randomUUID();
   return {
     part: p.part,
@@ -143,7 +143,7 @@ function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number
 // a created assistant is disabled unless kept, the rest stays.
 function removed(p: Applied['parts'][number], keepAssistant: boolean): Outcome {
   if (!p.created) return 'kept';
-  if (p.kind !== 'assistant') return 'removed';
+  if (p.kind !== 'agent') return 'removed';
   return keepAssistant ? 'kept' : 'disabled';
 }
 
@@ -170,13 +170,13 @@ export const appliedHandlers = [
       templateVersion: d.version,
       values: body.values,
       appliedBy: me(),
-      ...(body.assistant.owner === 'organization' ? {} : { ownerId: me() }),
+      ...(body.agent.owner === 'organization' ? {} : { ownerId: me() }),
       appliedAt: new Date().toISOString(),
       parts: p.parts.map((part) => appliedPart(part, body)),
     };
     state.applied.unshift(applied);
     mockRealtime.emit(`user:${me()}`, {
-      type: 'applied-assistant-template.changed',
+      type: 'applied-agent-template.changed',
       appliedId: applied.id,
     });
     return response(201).json(applied);
@@ -191,10 +191,10 @@ export const appliedHandlers = [
   http.delete('/applied-agent-templates/{appliedId}', ({ params, request, response }) => {
     const a = state.applied.find((x) => x.id === params.appliedId);
     if (!a) return response('default').json(problem(404), { status: 404 });
-    const keep = new URL(request.url).searchParams.get('keepAssistant') === 'true';
+    const keep = new URL(request.url).searchParams.get('keepAgent') === 'true';
     state.applied = state.applied.filter((x) => x !== a);
     mockRealtime.emit(`user:${me()}`, {
-      type: 'applied-assistant-template.changed',
+      type: 'applied-agent-template.changed',
       appliedId: a.id,
     });
     return response(200).json({

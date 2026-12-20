@@ -6,38 +6,38 @@ import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { everyAgent, identityKeys, useIsGuest } from '../identity';
 
-export type Assistant = components['schemas']['Assistant'];
+export type Assistant = components['schemas']['HostedAgent'];
 type Agent = components['schemas']['Agent'];
 /** A new hosted agent: its name and owner beside its settings, as
  * createAgent takes them. */
 export type AssistantRequest = components['schemas']['HostedAgentSettings'] &
   Pick<components['schemas']['AgentRequest'], 'displayName' | 'owner'>;
-export type AssistantChange = components['schemas']['AssistantChange'];
+export type AssistantChange = components['schemas']['HostedAgentChange'];
 export type StreamedAnswer = components['schemas']['CommandAnswer'];
 export type UsageGrouping = 'person' | 'channel' | 'model';
-type AiKeyScope = components['schemas']['AiKeyScope'];
-type SkillScope = components['schemas']['SkillScope'];
+type AiProviderScope = components['schemas']['AiProviderScope'];
+type AgentScope = components['schemas']['AgentScope'];
 
 export const assistantKeys = {
   all: ['assistant'] as const,
   list: ['assistant', 'list'] as const,
-  /** The organization's instructions for every assistant (assistant_instructions.changed). */
+  /** The organization's instructions for every assistant (agent_instructions.changed). */
   instructions: ['assistant', 'instructions'] as const,
   /** The model list, which marks the providers with a key. */
   models: ['assistant', 'models'] as const,
-  /** The organization's caps on always-allow rules (assistant_trust_policy.changed). */
+  /** The organization's caps on always-allow rules (agent_trust_policy.changed). */
   trustPolicy: ['assistant', 'trust-policy'] as const,
   /** Every scope's hooks (hook.changed). */
   allHooks: ['assistant', 'hooks'] as const,
   hooks: (scope: string, ownerId: string) => ['assistant', 'hooks', scope, ownerId] as const,
   /** A channel's event rules (event_rule.updated). */
   eventRules: (channelId: string) => ['assistant', 'event-rules', channelId] as const,
-  /** The caller's tool calls that wait for them (assistant.confirmation.updated). */
+  /** The caller's tool calls that wait for them (agent.confirmation.updated). */
   confirmations: ['assistant', 'confirmations'] as const,
   /** The caller's rating of each answer (answer.rated). */
   ratings: ['assistant', 'ratings'] as const,
   rating: (answerId: string) => ['assistant', 'ratings', answerId] as const,
-  /** An assistant's versions with their results (assistant_results.updated). */
+  /** An assistant's versions with their results (agent_results.updated). */
   versions: (agentId: string) => ['assistant', 'versions', agentId] as const,
   /** An assistant's evaluation sets (evaluation_set.updated). */
   evaluationSets: (agentId: string) => ['assistant', 'evaluation-sets', agentId] as const,
@@ -58,7 +58,7 @@ export const modelsKey = assistantKeys.models;
 export const skillKeys = {
   all: ['skills'] as const,
   lists: ['skills', 'list'] as const,
-  list: (scope: SkillScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
+  list: (scope: AgentScope, ownerId?: string) => ['skills', 'list', scope, ownerId ?? ''] as const,
   one: (id: string) => ['skills', 'one', id] as const,
 };
 
@@ -76,13 +76,15 @@ export const billingKeys = {
   all: ['billing'] as const,
   policy: ['billing', 'policy'] as const,
   allKeys: ['billing', 'keys'] as const,
-  keys: (scope: AiKeyScope, channelId?: string) =>
+  keys: (scope: AiProviderScope, channelId?: string) =>
     ['billing', 'keys', scope, channelId ?? ''] as const,
   personLimits: ['billing', 'person-limits'] as const,
   search: ['billing', 'search'] as const,
   /** Every month's usage (ai_usage.changed). */
   allUsage: ['billing', 'usage'] as const,
   usage: (month: string, by: UsageGrouping) => ['billing', 'usage', month, by] as const,
+  /** The runs per person with their use in the last hour (Limits). */
+  runUse: ['billing', 'run-use'] as const,
 };
 
 /** The hosted agents the caller sees, with their settings: the

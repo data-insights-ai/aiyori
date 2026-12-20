@@ -58,7 +58,7 @@ tags:
     # Admins see and manage every assistant and its tasks, hooks and rules.
     x-admin-rights: [read, write]
   - name: billing
-    description: Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+    description: Who pays the assistants, the AI providers of the organization, channels and people, their limits and the usage.
     x-scope-group: integrations
   - name: skill
     description: Skills in the Agent Skills format for the assistants, of the organization, channels, people and assistants, and their approval.
@@ -121,7 +121,7 @@ tags:
     x-scope-group: provisioning
   - name: template
     description: >-
-      Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+      Agent templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
     x-scope-group: integrations
   - name: workflow
     description: >-
@@ -4123,7 +4123,7 @@ paths:
       x-channels: true
       summary: Get a token for the realtime WebSocket.
       description: >-
-        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -4896,7 +4896,7 @@ paths:
       operationId: rateAnswer
       summary: Rate an assistant's answer as helpful or not, with an optional reason.
       description: >-
-        The answer is a message's answer the caller reads, or the private answer of their own slash command; rating again replaces the rating. 404 for an answer the caller cannot read, 409 for one not done; assistants get 403. The rating belongs to the version that answered and is the caller's personal data; the assistant's owner sees only sums, without names. The caller hears answer.rated with the answer's id; whoever manages the assistant hears assistant_results.updated.
+        The answer is a message's answer the caller reads, or the private answer of their own slash command; rating again replaces the rating. 404 for an answer the caller cannot read, 409 for one not done; assistants get 403. The rating belongs to the version that answered and is the caller's personal data; the assistant's owner sees only sums, without names. The caller hears answer.rated with the answer's id; whoever manages the assistant hears agent_results.updated.
       tags: [assistant]
       x-permission: signed-in, who may read the answer
       requestBody:
@@ -4967,7 +4967,7 @@ paths:
       operationId: listAgentVersions
       summary: List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
       description: >-
-        A version is saved when the provider, model, instructions, browser, workspace or web change; a new name or initials save none. Answers count the runs of the version that answered, without evaluations and observers' decisions; ratings are sums, without who gave them. A rating reaches whoever manages the assistant as assistant_results.updated. To switch back to a version, call updateAssistant with its provider, model, instructions, browser, workspace and web.
+        A version is saved when the provider, model, instructions, browser, workspace or web change; a new name or initials save none. Answers count the runs of the version that answered, without evaluations and observers' decisions; ratings are sums, without who gave them. A rating reaches whoever manages the assistant as agent_results.updated. To switch back to a version, call updateAgent with its provider, model, instructions, browser, workspace and web.
       tags: [assistant]
       x-permission: admin for the organization's, owner or admin for a person's; hosted agents only (409 wrongRuntime)
       parameters:
@@ -4979,7 +4979,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantVersionList"
+                $ref: "#/components/schemas/AgentVersionList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5172,7 +5172,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantModelList"
+                $ref: "#/components/schemas/AgentModelList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5191,7 +5191,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantInstructions"
+                $ref: "#/components/schemas/AgentInstructions"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5206,14 +5206,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantInstructions"
+              $ref: "#/components/schemas/AgentInstructions"
       responses:
         "200":
           description: The instructions now.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantInstructions"
+                $ref: "#/components/schemas/AgentInstructions"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5223,7 +5223,7 @@ paths:
       operationId: getAgentTrustPolicy
       summary: Get the organization's caps on what people let assistants do without asking.
       description: >-
-        The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is assistant_trust_policy.changed to everyone.
+        The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is agent_trust_policy.changed to everyone.
       tags: [assistant]
       x-permission: signed-in
       responses:
@@ -5232,7 +5232,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTrustPolicy"
+                $ref: "#/components/schemas/AgentTrustPolicy"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5249,14 +5249,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantTrustPolicy"
+              $ref: "#/components/schemas/AgentTrustPolicy"
       responses:
         "200":
           description: The policy now.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTrustPolicy"
+                $ref: "#/components/schemas/AgentTrustPolicy"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5312,10 +5312,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
           schema:
             type: string
             format: uuid
@@ -5325,7 +5325,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantHookList"
+                $ref: "#/components/schemas/AgentHookList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5342,14 +5342,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantHookRequest"
+              $ref: "#/components/schemas/AgentHookRequest"
       responses:
         "201":
           description: The hook.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantHook"
+                $ref: "#/components/schemas/AgentHook"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5366,16 +5366,16 @@ paths:
         - name: scope
           in: query
           required: true
-          description: channel or assistant.
+          description: channel or agent.
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
       responses:
         "200":
           description: The owners.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantHookOwnerList"
+                $ref: "#/components/schemas/AgentHookOwnerList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5402,7 +5402,7 @@ paths:
       operationId: listAgentConfirmations
       summary: List the assistants' tool calls that wait for the caller to confirm them, oldest first.
       description: >-
-        A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is assistant.confirmation.updated on the caller's user:<id>.
+        A confirm hook, or a question of the tool ask_person, makes an answer wait until the person who asked decides. Each change is agent.confirmation.updated on the caller's user:<id>.
       tags: [assistant]
       x-permission: signed-in
       responses:
@@ -5411,7 +5411,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantConfirmationList"
+                $ref: "#/components/schemas/AgentConfirmationList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5432,14 +5432,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantConfirmationDecision"
+              $ref: "#/components/schemas/AgentConfirmationDecision"
       responses:
         "200":
           description: The decided confirmation.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantConfirmation"
+                $ref: "#/components/schemas/AgentConfirmation"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5465,7 +5465,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantEventRuleList"
+                $ref: "#/components/schemas/AgentEventRuleList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5482,14 +5482,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantEventRuleRequest"
+              $ref: "#/components/schemas/AgentEventRuleRequest"
       responses:
         "201":
           description: The rule.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantEventRule"
+                $ref: "#/components/schemas/AgentEventRule"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5509,14 +5509,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantEventRuleChange"
+              $ref: "#/components/schemas/AgentEventRuleChange"
       responses:
         "200":
           description: The rule.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantEventRule"
+                $ref: "#/components/schemas/AgentEventRule"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5575,7 +5575,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantHandover"
+                $ref: "#/components/schemas/AgentHandover"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5597,7 +5597,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantAnswerPreview"
+                $ref: "#/components/schemas/AgentAnswerPreview"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5618,14 +5618,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantAnswerReview"
+              $ref: "#/components/schemas/AgentAnswerReview"
       responses:
         "200":
           description: The decided answer.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantAnswerPreview"
+                $ref: "#/components/schemas/AgentAnswerPreview"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5633,7 +5633,7 @@ paths:
   /ai-billing:
     get:
       operationId: getAiBilling
-      summary: Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+      summary: Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
       tags: [billing]
       x-permission: signed-in
       responses:
@@ -5712,12 +5712,12 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys:
+  /ai-providers:
     get:
-      operationId: listAiKeys
-      summary: List the provider keys of one scope the caller manages.
+      operationId: listAiProviders
+      summary: List the AI providers of one scope the caller manages, each an account at a model provider with its key.
       description: >-
-        A key is never shown, only its provider and last four characters.
+        A provider's key is never shown, only its last four characters.
       tags: [billing]
       x-permission: signed-in
       parameters:
@@ -5725,7 +5725,7 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/AiKeyScope"
+            $ref: "#/components/schemas/AiProviderScope"
         - name: channelId
           in: query
           schema:
@@ -5733,20 +5733,20 @@ paths:
             format: uuid
       responses:
         "200":
-          description: The keys, oldest first.
+          description: The AI providers, oldest first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKeyList"
+                $ref: "#/components/schemas/AiProviderList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAiKey
-      summary: Store a provider key for the organization, a channel or the caller.
+      operationId: createAiProvider
+      summary: Add an AI provider for the organization, a channel or the caller.
       description: >-
-        The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner holds one key per provider (409 for a second).
+        The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner adds each provider once (409 for a second).
       tags: [billing]
       x-permission: signed-in
       requestBody:
@@ -5754,24 +5754,24 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeyRequest"
+              $ref: "#/components/schemas/AiProviderRequest"
       responses:
         "201":
-          description: The key, without its secret.
+          description: The AI provider, without its key.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}:
+  /ai-providers/{aiProviderId}:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     delete:
-      operationId: deleteAiKey
-      summary: Delete a provider key.
+      operationId: deleteAiProvider
+      summary: Remove an AI provider.
       description: >-
         Its runs keep their usage.
       tags: [billing]
@@ -5783,12 +5783,12 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}/secret:
+  /ai-providers/{aiProviderId}/secret:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     put:
-      operationId: replaceAiKeySecret
-      summary: Replace a key's secret after rotating it at the provider.
+      operationId: replaceAiProviderSecret
+      summary: Replace an AI provider's key after rotating it at the provider.
       tags: [billing]
       x-permission: signed-in
       requestBody:
@@ -5796,24 +5796,24 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeySecret"
+              $ref: "#/components/schemas/AiProviderSecret"
       responses:
         "200":
-          description: The key, without its secret.
+          description: The AI provider, without its key.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}/limits:
+  /ai-providers/{aiProviderId}/limits:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     put:
-      operationId: setAiKeyLimits
-      summary: Replace a key's limits.
+      operationId: setAiProviderLimits
+      summary: Replace an AI provider's limits.
       tags: [billing]
       x-permission: signed-in
       requestBody:
@@ -5821,14 +5821,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeyLimits"
+              $ref: "#/components/schemas/AiProviderLimits"
       responses:
         "200":
-          description: The key with its limits.
+          description: The AI provider with its limits.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -5844,10 +5844,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/SkillScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel, person or assistant.
+          description: The channel, person or agent.
           schema:
             type: string
             format: uuid
@@ -6098,10 +6098,29 @@ paths:
           $ref: "#/components/responses/Problem"
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+  /ai-run-use:
+    get:
+      operationId: getAiRunUse
+      summary: Get the runs each person may start in an hour, with the people who started most in the last hour.
+      description: >-
+        For admins. The ten people who started the most runs that AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most first: their mentions, direct conversations, commands and tasks, not comparisons, embeddings or workspace searches.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "200":
+          description: The limit and its use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRunUse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /ai-person-limits:
     get:
       operationId: listAiPersonLimits
-      summary: List the people with a monthly limit of their own on the organization's keys.
+      summary: List the people with a monthly limit of their own on the organization's AI providers.
       tags: [billing]
       x-permission: admin
       responses:
@@ -6120,7 +6139,7 @@ paths:
       - $ref: "#/components/parameters/UserId"
     put:
       operationId: setAiPersonLimit
-      summary: Give a person their own monthly limit on each organization key, in place of the keys' default.
+      summary: Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
       tags: [billing]
       x-permission: admin
       requestBody:
@@ -6142,7 +6161,7 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteAiPersonLimit
-      summary: Remove a person's own limit, so the organization keys' default holds again.
+      summary: Remove a person's own limit, so the default of the organization's AI providers holds again.
       tags: [billing]
       x-permission: admin
       responses:
@@ -6191,7 +6210,7 @@ paths:
       operationId: translateMessage
       summary: Translate a message, or its thread, for the caller alone.
       description: >-
-        The caller's default assistant, else the organization's, translates; the personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. The translation streams as a command answer (getCommandAnswer) marked with `translation`, which only the caller reads, and is never stored with the message. A message of an end-to-end encrypted channel is 409. `problem` says why there is none: noAssistant, off (the channel's assistant mode), empty, or a billing refusal; leftOut marks a done translation that left older replies or the end of a long message out. With getCommandAnswer it takes assistant:write and assistant:read.
+        The caller's default assistant, else the organization's, translates; the personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. The translation streams as a command answer (getCommandAnswer) marked with `translation`, which only the caller reads, and is never stored with the message. A message of an end-to-end encrypted channel is 409. `problem` says why there is none: noAgent, off (the channel's assistant mode), empty, or a billing refusal; leftOut marks a done translation that left older replies or the end of a long message out. With getCommandAnswer it takes assistant:write and assistant:read.
       tags: [assistant]
       x-guests: true
       x-permission: whoever may read the message
@@ -6225,7 +6244,7 @@ paths:
       operationId: reviseDraft
       summary: Have the caller's assistant revise a draft for them alone.
       description: >-
-        The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAssistant, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
+        The caller's assistant rewrites a draft of a message for the channel, or a thread of it, as a preset or the caller's own instruction says: improve it, fix spelling and grammar, make it shorter, more formal or friendlier, format it as Markdown, translate it, or anything else. The revision streams as a command answer (getCommandAnswer) that only the caller reads; nothing is posted, and the caller puts it into their message field and sends it themselves. The draft is kept only until the work role reads it, the revision until the caller dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded and audited without text. The caller's default assistant answers (their own, else the organization's default), or `agentId`, one of the organization's or their own. The personal side pays, and the run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context: [conversation]` lets it read the newest messages of the thread or channel as the caller, for tone and context; `calendar` lets it read the caller's calendars through their own connection (getCalendarFreeBusy, listCalendarEvents) to propose times or say whether they are free, and then the draft may be empty; it is 409 while the caller has not connected a calendar and 403 for a key without calendar:read. An end-to-end encrypted conversation is 409: its draft never goes to the server. `problem` says why there is none: noAgent, off (the channel's assistant mode), or a billing refusal. With getCommandAnswer it takes assistant:write and assistant:read; the run reads the channel as the caller, which takes chat:read too, and the calendar calendar:read.
       tags: [assistant]
       x-permission: whoever may read the channel
       x-channels: true
@@ -6329,7 +6348,7 @@ paths:
       operationId: listAgentTasks
       summary: List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
       description: >-
-        Changes reach the caller as assistant-tasks.changed. Reminders an assistant set are listed by listReminders.
+        Changes reach the caller as agent-tasks.changed. Reminders an assistant set are listed by listReminders.
       tags: [assistant]
       x-permission: signed-in
       parameters:
@@ -6349,7 +6368,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTaskList"
+                $ref: "#/components/schemas/AgentTaskList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -6358,7 +6377,7 @@ paths:
       operationId: createAgentTask
       summary: Create a recurring task for one of the caller's own assistants.
       description: >-
-        It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as assistant-tasks.changed.
+        It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as agent-tasks.changed.
       tags: [assistant]
       x-permission: signed-in
       requestBody:
@@ -6366,21 +6385,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantTaskRequest"
+              $ref: "#/components/schemas/AgentTaskRequest"
       responses:
         "201":
           description: The task.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTask"
+                $ref: "#/components/schemas/AgentTask"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
   /agent-tasks/{agentTaskId}:
     parameters:
-      - $ref: "#/components/parameters/AssistantTaskId"
+      - $ref: "#/components/parameters/AgentTaskId"
     delete:
       operationId: cancelAgentTask
       summary: Cancel a follow-up, a recurring task or a long job.
@@ -6547,10 +6566,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/ConnectorScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel, person or assistant.
+          description: The channel, person or agent.
           schema:
             type: string
             format: uuid
@@ -10071,6 +10090,25 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /agent-invocation-use:
+    get:
+      operationId: getAgentInvocationUse
+      summary: Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+      description: >-
+        For admins. The ten askers and the ten conversations with the most invocations the caps count in the hour before now, most first; a delivery to a member, an outgoing webhook's firing and a slash command are not counted, nor a wake no person asked among the askers.
+      tags: [agent]
+      x-permission: admin
+      responses:
+        "200":
+          description: The caps and their use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationUse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /agent-invocations:
     get:
       operationId: listAgentInvocations
@@ -10188,7 +10226,7 @@ paths:
       x-runtime-scopes: [assistant, identity]
       summary: Rename an agent, or change a hosted agent's settings.
       description: >-
-        `displayName` for every agent; `hosted` only for a hosted agent (409 wrongRuntime otherwise): its initials, model, instructions, switches or the connectors it may use, by the rules of AssistantChange. An admin changes the organization's, the owner or an admin a person's; an external agent's name only from a browser session.
+        `displayName` for every agent; `hosted` only for a hosted agent (409 wrongRuntime otherwise): its initials, model, instructions, switches or the connectors it may use, by the rules of HostedAgentChange. An admin changes the organization's, the owner or an admin a person's; an external agent's name only from a browser session.
       tags: [agent]
       x-permission: admin for the organization's, owner or admin for a person's
       requestBody:
@@ -10921,7 +10959,7 @@ paths:
       operationId: updateChannelEntry
       summary: Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
       description: >-
-        Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+        Agents get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -10962,7 +11000,7 @@ paths:
       operationId: confirmChannelEntry
       summary: Confirm a proposal, with edits.
       description: >-
-        Assistants and service accounts get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
+        Agents get 403, an entry already confirmed 409. An action item needs an owner who reads the channel and a due date within a year; it goes into the owner's inbox (source actionItem) and becomes their reminder on that date.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -10990,7 +11028,7 @@ paths:
       operationId: listAgentNotes
       summary: List the caller's notes for one of their own hosted agents, oldest first.
       description: >-
-        Preferences and context the assistant reads in the caller's own runs (their direct conversation with it, its tasks, their slash commands). Only the caller sees them, admins included; another person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as assistant-notes.changed.
+        Preferences and context the assistant reads in the caller's own runs (their direct conversation with it, its tasks, their slash commands). Only the caller sees them, admins included; another person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as agent-notes.changed.
       tags: [memory]
       x-permission: owner
       responses:
@@ -10999,7 +11037,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNoteList"
+                $ref: "#/components/schemas/AgentNoteList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11014,14 +11052,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantNoteRequest"
+              $ref: "#/components/schemas/AgentNoteRequest"
       responses:
         "201":
           description: The note.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNote"
+                $ref: "#/components/schemas/AgentNote"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11039,14 +11077,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantNoteRequest"
+              $ref: "#/components/schemas/AgentNoteRequest"
       responses:
         "200":
           description: The changed note.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNote"
+                $ref: "#/components/schemas/AgentNote"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11773,7 +11811,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTemplateList"
+                $ref: "#/components/schemas/AgentTemplateList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11794,7 +11832,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTemplate"
+                $ref: "#/components/schemas/AgentTemplate"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11813,14 +11851,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantTemplateValidationRequest"
+              $ref: "#/components/schemas/AgentTemplateValidationRequest"
       responses:
         "200":
           description: The result; `valid` is true when there is no problem.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTemplateValidation"
+                $ref: "#/components/schemas/AgentTemplateValidation"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11831,7 +11869,7 @@ paths:
       x-body-limit: 294912
       summary: Show what applying a template would create, without creating it.
       description: >-
-        Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAssistant, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
+        Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAgent, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
       tags: [template]
       x-permission: signed-in; each part as its own operation
       x-also-scopes: ['assistant:write', 'chat:write', 'workflow:write', 'skill:write']
@@ -11840,7 +11878,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantTemplateApplication"
+              $ref: "#/components/schemas/AgentTemplateApplication"
       responses:
         "200":
           description: >-
@@ -11848,7 +11886,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantTemplatePreview"
+                $ref: "#/components/schemas/AgentTemplatePreview"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11870,7 +11908,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AppliedAssistantTemplateList"
+                $ref: "#/components/schemas/AppliedAgentTemplateList"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11890,14 +11928,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantTemplateApplication"
+              $ref: "#/components/schemas/AgentTemplateApplication"
       responses:
         "201":
           description: The applied template, with what each part created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AppliedAssistantTemplate"
+                $ref: "#/components/schemas/AppliedAgentTemplate"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "403":
@@ -11928,7 +11966,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AppliedAssistantTemplate"
+                $ref: "#/components/schemas/AppliedAgentTemplate"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11937,12 +11975,12 @@ paths:
       operationId: removeAppliedAgentTemplate
       summary: Remove an applied template, taking back what it created.
       description: >-
-        Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAssistant; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
+        Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAgent; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
       tags: [template]
       x-permission: signed-in; each part as its own operation
       x-also-scopes: ['assistant:write', 'chat:write', 'workflow:write', 'skill:write']
       parameters:
-        - name: keepAssistant
+        - name: keepAgent
           in: query
           description: Keep an assistant the template created enabled.
           schema:
@@ -11954,7 +11992,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AppliedAssistantTemplateRemoval"
+                $ref: "#/components/schemas/AppliedAgentTemplateRemoval"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -12364,6 +12402,25 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /workflow-run-use:
+    get:
+      operationId: getWorkflowRunUse
+      summary: Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+      description: >-
+        For admins, beside the limits of getWorkflowPolicy: the ten workflows with the most runs started in the hour before now in one channel, most first, which `runsPerHour` limits, and their runs not ended, which `runsAtOnce` limits. A skipped run is not counted.
+      tags: [workflow]
+      x-permission: admin
+      responses:
+        "200":
+          description: The workflows' use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunUse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /channels/{channelId}/workflow-limits:
     parameters:
       - $ref: "#/components/parameters/ChannelId"
@@ -12588,7 +12645,7 @@ components:
       schema:
         type: string
         format: uuid
-    AssistantTaskId:
+    AgentTaskId:
       name: agentTaskId
       in: path
       required: true
@@ -12616,8 +12673,8 @@ components:
       schema:
         type: string
         format: uuid
-    AiKeyId:
-      name: aiKeyId
+    AiProviderId:
+      name: aiProviderId
       in: path
       required: true
       schema:
@@ -13421,7 +13478,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, agentRuns, answerRatings, agentVersions, evaluationSets, evaluations, evaluationStarts, aiProviders, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, agentNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -13526,7 +13583,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExportedAuditEvent"
-        assistantRuns:
+        agentRuns:
           type: array
           items:
             $ref: "#/components/schemas/ExportedRun"
@@ -13535,11 +13592,11 @@ components:
           description: The person's ratings of assistants' answers.
           items:
             $ref: "#/components/schemas/AnswerRating"
-        assistantVersions:
+        agentVersions:
           type: array
           description: Every saved version of the person's own assistants.
           items:
-            $ref: "#/components/schemas/ExportedAssistantVersion"
+            $ref: "#/components/schemas/ExportedAgentVersion"
         evaluationSets:
           type: array
           description: The sets of example questions of the person's own assistants.
@@ -13556,11 +13613,11 @@ components:
           items:
             type: string
             format: date-time
-        aiKeys:
+        aiProviders:
           type: array
-          description: The person's own AI keys, never their secret.
+          description: The AI providers the person added, never their key.
           items:
-            $ref: "#/components/schemas/ExportedAiKey"
+            $ref: "#/components/schemas/ExportedAiProvider"
         aiRules:
           type: array
           description: The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
@@ -13575,7 +13632,7 @@ components:
           type: array
           description: The tool calls the person was asked to confirm, kept 30 days once decided.
           items:
-            $ref: "#/components/schemas/AssistantConfirmation"
+            $ref: "#/components/schemas/AgentConfirmation"
         aiSummaries:
           type: array
           description: The summaries assistants keep of the person's direct conversations with them.
@@ -13702,11 +13759,11 @@ components:
           description: The calls the person started in a channel whose transcripts still come into it.
           items:
             $ref: "#/components/schemas/ExportedFollowedCall"
-        assistantNotes:
+        agentNotes:
           type: array
           description: The notes the person gave their own assistants.
           items:
-            $ref: "#/components/schemas/AssistantNote"
+            $ref: "#/components/schemas/AgentNote"
         channelEntries:
           type: array
           description: The channels' entries that name the person as owner, proposer, the one an assistant proposed for, or who confirmed.
@@ -13729,7 +13786,7 @@ components:
           type: array
           description: The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it.
           items:
-            $ref: "#/components/schemas/ExportedAppliedAssistantTemplate"
+            $ref: "#/components/schemas/ExportedAppliedAgentTemplate"
         workflowRuns:
           type: array
           description: The workflow runs that name the person, with the text of a command they started; started with a command, by a message they wrote, or by their joining a channel. When the account is deleted the runs stay and lose who started them and every trigger value that names or quotes the person.
@@ -14476,7 +14533,7 @@ components:
           description: >-
             The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer.
         agentMode:
-          $ref: "#/components/schemas/AssistantMode"
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
@@ -14647,7 +14704,7 @@ components:
           type: boolean
           description: Admins only, public channels only; a channel made private is no default any more.
         agent:
-          $ref: "#/components/schemas/ChannelAssistant"
+          $ref: "#/components/schemas/ChannelAgent"
         postingMode:
           $ref: "#/components/schemas/ChannelPostingMode"
         readerReactions:
@@ -14661,7 +14718,7 @@ components:
           type: string
           enum: [act, propose, workspace]
           description: The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
-    ChannelAssistant:
+    ChannelAgent:
       type: object
       additionalProperties: false
       required: [mode]
@@ -14669,13 +14726,13 @@ components:
         What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
       properties:
         mode:
-          $ref: "#/components/schemas/AssistantMode"
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
           description: >-
             In observe mode, and only then, the assistant that reads every new message: an enabled assistant that is a member of the channel (409 otherwise). Removing it from the channel sets the mode back to mention.
-    AssistantMode:
+    AgentMode:
       type: string
       enum: ["off", mention, observe]
       description: >-
@@ -15019,7 +15076,7 @@ components:
           description: >-
             Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAgent asks one once it is a member.
           items:
-            $ref: "#/components/schemas/NotAskedAssistant"
+            $ref: "#/components/schemas/NotAskedAgent"
     InteractiveUI:
       type: object
       additionalProperties: false
@@ -15478,7 +15535,7 @@ components:
           type: string
           maxLength: 80
           description: The author's name in the other workspace; empty once that workspace removed the author.
-    NotAskedAssistant:
+    NotAskedAgent:
       type: object
       additionalProperties: false
       required: [agentId, reason, addable]
@@ -16549,6 +16606,24 @@ components:
           type: boolean
           description: >-
             Fetch previews of the links this person posts from now on, as far as the workspace and the channel allow; on by default. Off, their new links get none; previews there are stay. It hides no preview: that is linkPreviews.
+    AgentScope:
+      type: string
+      enum: [organization, channel, person, agent]
+      description: >-
+        Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
       enum: [person, agent, workflow, system]
@@ -18251,10 +18326,10 @@ components:
               description: What the first request created.
     CommandProblem:
       type: string
-      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAssistant, leftOut]
+      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAgent, leftOut]
       description: >-
-        Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
-    AssistantTask:
+        Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+    AgentTask:
       type: object
       additionalProperties: false
       required: [id, kind, agentId, userId, canceled, withheld, createdAt]
@@ -18308,7 +18383,7 @@ components:
         createdAt:
           type: string
           format: date-time
-    AssistantTaskList:
+    AgentTaskList:
       type: object
       additionalProperties: false
       required: [items]
@@ -18316,11 +18391,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTask"
+            $ref: "#/components/schemas/AgentTask"
         nextCursor:
           type: string
           description: Leads to the next page; absent after the last.
-    AssistantTaskRequest:
+    AgentTaskRequest:
       type: object
       additionalProperties: false
       required: [agentId, instruction, firstRunAt, repeat, timeZone]
@@ -18381,7 +18456,7 @@ components:
         costUsd:
           type: number
           format: double
-    ExportedAssistantVersion:
+    ExportedAgentVersion:
       type: object
       additionalProperties: false
       required: [agentId, version, provider, model, instructions, browser, workspace, web, createdAt]
@@ -18474,7 +18549,7 @@ components:
         name:
           type: string
         action:
-          $ref: "#/components/schemas/AssistantHookAction"
+          $ref: "#/components/schemas/AgentHookAction"
         tools:
           type: array
           items:
@@ -18493,7 +18568,7 @@ components:
           type: string
           enum: [active, audit]
         level:
-          $ref: "#/components/schemas/AssistantTrustLevel"
+          $ref: "#/components/schemas/AgentTrustLevel"
         channelId:
           type: string
           format: uuid
@@ -18524,7 +18599,7 @@ components:
         name:
           type: string
         kind:
-          $ref: "#/components/schemas/AssistantEventRuleKind"
+          $ref: "#/components/schemas/AgentEventRuleKind"
         words:
           type: array
           items:
@@ -18580,7 +18655,7 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         name:
           type: string
         reason:
@@ -18596,7 +18671,7 @@ components:
         createdAt:
           type: string
           format: date-time
-    ExportedAiKey:
+    ExportedAiProvider:
       type: object
       additionalProperties: false
       required: [provider, last4, createdAt]
@@ -18611,43 +18686,38 @@ components:
         createdAt:
           type: string
           format: date-time
-    AssistantHookScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-    AssistantHookAction:
+    AgentHookAction:
       type: string
       enum: [allow, deny, confirm, trust, redact, cap]
       description: >-
         On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
-    AssistantTrustLevel:
+    AgentTrustLevel:
       type: string
       enum: [conversation, target, tool, all]
       description: >-
         How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-    AssistantGuard:
+    AgentGuard:
       type: string
       enum: [credentials, publicShare, permanentDelete, payment, fetchingFormulas]
       description: >-
         An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
-    AssistantHookRequest:
+    AgentHookRequest:
       type: object
       additionalProperties: false
       required: [scope, name, action]
       properties:
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
         name:
           type: string
           minLength: 1
           maxLength: 80
         action:
-          $ref: "#/components/schemas/AssistantHookAction"
+          $ref: "#/components/schemas/AgentHookAction"
         tools:
           type: array
           maxItems: 20
@@ -18683,7 +18753,7 @@ components:
           enum: [active, audit]
           description: active when left out; an audit hook only records what it would do.
         level:
-          $ref: "#/components/schemas/AssistantTrustLevel"
+          $ref: "#/components/schemas/AgentTrustLevel"
         channelId:
           type: string
           format: uuid
@@ -18696,7 +18766,7 @@ components:
           maxItems: 5
           description: For the organization's trust, the guarded actions it lets its tools take without asking.
           items:
-            $ref: "#/components/schemas/AssistantGuard"
+            $ref: "#/components/schemas/AgentGuard"
         callsPerHour:
           type: integer
           minimum: 0
@@ -18711,7 +18781,7 @@ components:
           type: string
           format: date-time
           description: For trust, when it ends; a person's of level all ends after 30 days at most.
-    AssistantHook:
+    AgentHook:
       type: object
       additionalProperties: false
       required: [id, scope, name, action, type, phase, events, tools, targets, priority, mode, createdBy, createdAt]
@@ -18720,15 +18790,15 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization.
+          description: The channel, person or agent; absent for the organization.
         name:
           type: string
         action:
-          $ref: "#/components/schemas/AssistantHookAction"
+          $ref: "#/components/schemas/AgentHookAction"
         type:
           type: string
           enum: [validation, mutation]
@@ -18759,7 +18829,7 @@ components:
           type: string
           enum: [active, audit]
         level:
-          $ref: "#/components/schemas/AssistantTrustLevel"
+          $ref: "#/components/schemas/AgentTrustLevel"
         channelId:
           type: string
           format: uuid
@@ -18768,7 +18838,7 @@ components:
         guards:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantGuard"
+            $ref: "#/components/schemas/AgentGuard"
         callsPerHour:
           type: integer
         externalPerHour:
@@ -18782,7 +18852,7 @@ components:
         createdAt:
           type: string
           format: date-time
-    AssistantHookList:
+    AgentHookList:
       type: object
       additionalProperties: false
       required: [items]
@@ -18790,11 +18860,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantHook"
+            $ref: "#/components/schemas/AgentHook"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantHookOwnerList:
+    AgentHookOwnerList:
       type: object
       additionalProperties: false
       required: [items]
@@ -18802,11 +18872,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantHookOwner"
+            $ref: "#/components/schemas/AgentHookOwner"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantHookOwner:
+    AgentHookOwner:
       type: object
       additionalProperties: false
       required: [ownerId, hooks]
@@ -18814,17 +18884,17 @@ components:
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant.
+          description: The channel or agent.
         hooks:
           type: integer
           minimum: 1
           description: How many rule hooks it holds.
-    AssistantEventRuleKind:
+    AgentEventRuleKind:
       type: string
       enum: [message, file, member, question, actionItem]
       description: >-
         What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-    AssistantEventRuleRequest:
+    AgentEventRuleRequest:
       type: object
       additionalProperties: false
       required: [channelId, agentId, name, kind]
@@ -18841,7 +18911,7 @@ components:
           minLength: 1
           maxLength: 80
         kind:
-          $ref: "#/components/schemas/AssistantEventRuleKind"
+          $ref: "#/components/schemas/AgentEventRuleKind"
         words:
           type: array
           maxItems: 20
@@ -18871,7 +18941,7 @@ components:
         paused:
           type: boolean
           description: Created paused; false when left out.
-    AssistantEventRuleChange:
+    AgentEventRuleChange:
       type: object
       additionalProperties: false
       required: [version]
@@ -18905,7 +18975,7 @@ components:
           maximum: 43200
         paused:
           type: boolean
-    AssistantEventRule:
+    AgentEventRule:
       type: object
       additionalProperties: false
       required: [id, channelId, agentId, name, kind, words, paused, manageable, createdAt, updatedAt]
@@ -18922,7 +18992,7 @@ components:
         name:
           type: string
         kind:
-          $ref: "#/components/schemas/AssistantEventRuleKind"
+          $ref: "#/components/schemas/AgentEventRuleKind"
         words:
           type: array
           items:
@@ -18952,7 +19022,7 @@ components:
           type: string
           format: date-time
           description: Sent back as version with a change.
-    AssistantEventRuleList:
+    AgentEventRuleList:
       type: object
       additionalProperties: false
       required: [items]
@@ -18960,16 +19030,16 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantEventRule"
+            $ref: "#/components/schemas/AgentEventRule"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantConfirmation:
+    AgentConfirmation:
       type: object
       additionalProperties: false
       required: [id, agentId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
       description: >-
-        A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
+        A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AgentConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
       properties:
         id:
           type: string
@@ -19014,8 +19084,8 @@ components:
           description: >-
             The person's answer to a question (tool ask_person), once they gave it; absent otherwise.
         ask:
-          $ref: "#/components/schemas/AssistantConfirmationAsk"
-    AssistantConfirmationAsk:
+          $ref: "#/components/schemas/AgentConfirmationAsk"
+    AgentConfirmationAsk:
       type: object
       additionalProperties: false
       required: [reason, levels, destinations]
@@ -19031,19 +19101,19 @@ components:
           type: string
           maxLength: 200
         guard:
-          $ref: "#/components/schemas/AssistantGuard"
+          $ref: "#/components/schemas/AgentGuard"
         group:
           type: string
           description: The tool group the organization's caps name.
         levels:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTrustLevel"
+            $ref: "#/components/schemas/AgentTrustLevel"
         destinations:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantDestination"
-    AssistantDestination:
+            $ref: "#/components/schemas/AgentDestination"
+    AgentDestination:
       type: object
       additionalProperties: false
       required: [kind, value, known]
@@ -19057,7 +19127,7 @@ components:
           type: string
         known:
           type: boolean
-    AssistantTrustPolicy:
+    AgentTrustPolicy:
       type: object
       additionalProperties: false
       required: [maxLevels, blanket, internalMailOnly, internalDomains, ruleDays, callsPerHour, externalPerHour, unattended]
@@ -19097,7 +19167,7 @@ components:
         unattended:
           type: boolean
           description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
-    AssistantConfirmationList:
+    AgentConfirmationList:
       type: object
       additionalProperties: false
       required: [items]
@@ -19105,11 +19175,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantConfirmation"
+            $ref: "#/components/schemas/AgentConfirmation"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantConfirmationDecision:
+    AgentConfirmationDecision:
       type: object
       additionalProperties: false
       required: [confirm, callHash]
@@ -19142,7 +19212,7 @@ components:
             With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
           properties:
             level:
-              $ref: "#/components/schemas/AssistantTrustLevel"
+              $ref: "#/components/schemas/AgentTrustLevel"
             targets:
               type: array
               minItems: 1
@@ -19153,7 +19223,7 @@ components:
                 maxLength: 300
             unattended:
               type: boolean
-    AssistantAnswerPreview:
+    AgentAnswerPreview:
       type: object
       additionalProperties: false
       required: [answerId, agentId, channelId, text, textHash, createdAt]
@@ -19183,7 +19253,7 @@ components:
         decidedAt:
           type: string
           format: date-time
-    AssistantAnswerReview:
+    AgentAnswerReview:
       type: object
       additionalProperties: false
       required: [post, textHash]
@@ -19196,7 +19266,7 @@ components:
           pattern: "^[0-9a-f]{64}$"
           example: 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
           description: The preview's textHash as the caller was shown it.
-    AssistantHandover:
+    AgentHandover:
       type: object
       additionalProperties: false
       required: [answerId, agentId, channelId, markdown, steps, files]
@@ -19224,8 +19294,8 @@ components:
         files:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantHandoverFile"
-    AssistantHandoverFile:
+            $ref: "#/components/schemas/AgentHandoverFile"
+    AgentHandoverFile:
       type: object
       additionalProperties: false
       required: [id, name, contentType, size]
@@ -19255,7 +19325,7 @@ components:
           type: string
         id:
           type: string
-    AssistantInitials:
+    AgentInitials:
       type: string
       minLength: 1
       maxLength: 2
@@ -19267,7 +19337,7 @@ components:
       description: What a hosted agent runs with (createAgent's `hosted`).
       properties:
         initials:
-          $ref: "#/components/schemas/AssistantInitials"
+          $ref: "#/components/schemas/AgentInitials"
           description: Absent for the initials of the display name.
         provider:
           type: string
@@ -19291,9 +19361,9 @@ components:
           type: boolean
           description: Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
         connectorLimit:
-          $ref: "#/components/schemas/AssistantConnectorLimit"
+          $ref: "#/components/schemas/AgentConnectorLimit"
           description: The connectors it may use; absent for every one its asker connected.
-    AssistantConnectorLimit:
+    AgentConnectorLimit:
       type: object
       additionalProperties: false
       required: [limited, connectors]
@@ -19310,7 +19380,7 @@ components:
             type: string
             format: uuid
           description: The catalog ids of the connectors it may use while limited; empty when not limited.
-    AssistantChange:
+    HostedAgentChange:
       type: object
       additionalProperties: false
       minProperties: 1
@@ -19349,9 +19419,9 @@ components:
           type: boolean
           description: Let it fetch web pages and search the web, or no longer.
         connectorLimit:
-          $ref: "#/components/schemas/AssistantConnectorLimit"
+          $ref: "#/components/schemas/AgentConnectorLimit"
           description: Limit the connectors it may use, or lift the limit (`limited` false).
-    Assistant:
+    HostedAgent:
       type: object
       additionalProperties: false
       required: [id, displayName, initials, provider, model, instructions, createdAt, updatedAt, disabled, version, default, browser, workspace, web, connectorLimit]
@@ -19399,13 +19469,13 @@ components:
           type: boolean
           description: It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
         connectorLimit:
-          $ref: "#/components/schemas/AssistantConnectorLimit"
+          $ref: "#/components/schemas/AgentConnectorLimit"
     CapabilityReason:
       type: string
       description: >-
         Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
       enum: [active, turnedOff, waitingForApproval, shadowed, directOnly, disabled, notBound, restricted, notConnected, keyLacksScope]
-    AssistantCapabilities:
+    HostedAgentCapabilities:
       type: object
       additionalProperties: false
       required: [agentId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
@@ -19497,7 +19567,7 @@ components:
         description:
           type: string
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         approved:
           type: boolean
           description: Its current form is approved.
@@ -19554,13 +19624,12 @@ components:
         name:
           type: string
         scope:
-          type: string
-          enum: [organization, channel, person, assistant]
+          $ref: "#/components/schemas/AgentScope"
         action:
           type: string
           enum: [allow, deny, confirm, trust, redact, cap]
         level:
-          $ref: "#/components/schemas/AssistantTrustLevel"
+          $ref: "#/components/schemas/AgentTrustLevel"
         tools:
           type: array
           maxItems: 100
@@ -19619,7 +19688,7 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantVersion:
+    AgentVersion:
       type: object
       additionalProperties: false
       required: [version, provider, model, instructions, browser, workspace, web, createdAt, current, answers, failed, costUsd, helpful, unhelpful, reasons]
@@ -19686,7 +19755,7 @@ components:
             other:
               type: integer
               minimum: 0
-    AssistantVersionList:
+    AgentVersionList:
       type: object
       additionalProperties: false
       required: [items]
@@ -19694,7 +19763,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantVersion"
+            $ref: "#/components/schemas/AgentVersion"
         nextCursor:
           type: string
     EvaluationSetRequest:
@@ -19893,7 +19962,7 @@ components:
             $ref: "#/components/schemas/Evaluation"
         nextCursor:
           type: string
-    AssistantModel:
+    AgentModel:
       type: object
       additionalProperties: false
       required: [provider, id, label, priced, keyed]
@@ -19939,7 +20008,7 @@ components:
         text:
           type: string
           description: The section in Markdown, its links to other pages as paths on this instance.
-    AssistantModelList:
+    AgentModelList:
       type: object
       additionalProperties: false
       required: [items]
@@ -19947,11 +20016,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantModel"
+            $ref: "#/components/schemas/AgentModel"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantInstructions:
+    AgentInstructions:
       type: object
       additionalProperties: false
       required: [instructions]
@@ -19964,7 +20033,7 @@ components:
       type: string
       enum: [organization, channel_and_user, mixed]
       description: >-
-        Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+        Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
     AiBilling:
       type: object
       additionalProperties: false
@@ -19972,12 +20041,12 @@ components:
       properties:
         policy:
           $ref: "#/components/schemas/AiBillingPolicy"
-    AiKeyScope:
+    AiProviderScope:
       type: string
       enum: [organization, channel, person]
       description: >-
         organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-    AiKeyLimits:
+    AiProviderLimits:
       type: object
       additionalProperties: false
       properties:
@@ -19986,24 +20055,24 @@ components:
           format: double
           minimum: 0
           maximum: 1000000
-          description: What the key pays at most in a calendar month (UTC); absent for no limit.
+          description: What the AI provider pays at most in a calendar month (UTC); absent for no limit.
         personLimitUsd:
           type: number
           format: double
           minimum: 0
           maximum: 1000000
-          description: Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
-    AiKeyRequest:
+          description: Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+    AiProviderRequest:
       type: object
       additionalProperties: false
       required: [scope, provider, key]
       properties:
         scope:
-          $ref: "#/components/schemas/AiKeyScope"
+          $ref: "#/components/schemas/AiProviderScope"
         channelId:
           type: string
           format: uuid
-          description: The channel of a channel's key.
+          description: The channel of a channel's AI provider.
         provider:
           type: string
           maxLength: 60
@@ -20023,7 +20092,7 @@ components:
           format: double
           minimum: 0
           maximum: 1000000
-    AiKeySecret:
+    AiProviderSecret:
       type: object
       additionalProperties: false
       required: [key]
@@ -20033,7 +20102,7 @@ components:
           minLength: 8
           maxLength: 1000
           writeOnly: true
-    AiKey:
+    AiProvider:
       type: object
       additionalProperties: false
       required: [id, scope, provider, last4, spentThisMonthUsd, createdAt, updatedAt]
@@ -20042,7 +20111,7 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/AiKeyScope"
+          $ref: "#/components/schemas/AiProviderScope"
         ownerId:
           type: string
           format: uuid
@@ -20061,14 +20130,14 @@ components:
         spentThisMonthUsd:
           type: number
           format: double
-          description: What the key paid this calendar month (UTC).
+          description: What the AI provider paid this calendar month (UTC).
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
-    AiKeyList:
+    AiProviderList:
       type: object
       additionalProperties: false
       required: [items]
@@ -20076,7 +20145,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AiKey"
+            $ref: "#/components/schemas/AiProvider"
         nextCursor:
           type: string
           description: Absent after the last page.
@@ -20104,6 +20173,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AiRunUse:
+      type: object
+      additionalProperties: false
+      required: [runsPerPersonPerHour, people]
+      properties:
+        runsPerPersonPerHour:
+          type: integer
+          minimum: 1
+          description: AI_RUNS_PER_PERSON_PER_HOUR.
+        people:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AiPersonLimitList:
       type: object
       additionalProperties: false
@@ -20153,11 +20236,6 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
-    SkillScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
     SkillNetwork:
       type: string
       enum: [offline, internet]
@@ -20166,7 +20244,7 @@ components:
       type: string
       enum: [read]
       description: >-
-        What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AssistantConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
+        What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AgentConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
     SkillResources:
       type: object
       additionalProperties: false
@@ -20196,11 +20274,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
         description:
@@ -20345,11 +20423,11 @@ components:
         files:
           - path: summarize/SKILL.md
             content: LS0tCm5hbWU6IHN1bW1hcml6ZQpkZXNjcmlwdGlvbjogU3VtbWFyaXplIGEgdGhyZWFkIGluIHRocmVlIHBvaW50cy4KLS0tClN1bW1hcml6ZSB0aGUgdGhyZWFkIGluIHRocmVlIHBvaW50cy4K
-      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
       required: [scope]
       properties:
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
@@ -20384,11 +20462,11 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
           description: The skill's name as the proposal's SKILL.md gives it.
@@ -20517,7 +20595,7 @@ components:
         agentId:
           type: string
           format: uuid
-          description: The assistant that translates; absent for `noAssistant`.
+          description: The assistant that translates; absent for `noAgent`.
         answerId:
           type: string
           format: uuid
@@ -20572,7 +20650,7 @@ components:
         agentId:
           type: string
           format: uuid
-          description: The assistant that revises; absent for `noAssistant`.
+          description: The assistant that revises; absent for `noAgent`.
         answerId:
           type: string
           format: uuid
@@ -20822,10 +20900,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    ConnectorScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: What a connector is bound to; runs in that scope may use it.
     ConnectorAuth:
       type: string
       enum: [oauth, token, none]
@@ -20918,11 +20992,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/ConnectorScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         createdBy:
           type: string
           format: uuid
@@ -20961,11 +21035,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/ConnectorScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant; none for the organization's or the caller's own.
+          description: The channel or agent; none for the organization's or the caller's own.
     ConnectionSide:
       type: string
       enum: [organization, channel, person]
@@ -23605,7 +23679,7 @@ components:
           description: Run it in this thread; a public answer goes there.
     CommandSource:
       type: string
-      enum: [builtin, integration, assistant, workflow]
+      enum: [builtin, integration, agent, workflow]
       description: >-
         Where a command comes from; a later release may add sources, and a client shows a command of one it does not know by its description.
     CommandVisibility:
@@ -24173,7 +24247,7 @@ components:
           description: >-
             The caller reads its invocations: an admin every agent's (listAgentInvocations), an owner their own's (listMyAgentInvocations). Every agent's invocations are logged, whoever reads them.
         hosted:
-          $ref: "#/components/schemas/Assistant"
+          $ref: "#/components/schemas/HostedAgent"
           description: >-
             A hosted agent's settings, in every read and answer; absent for an external agent.
     AgentOwner:
@@ -24207,7 +24281,7 @@ components:
           type: string
           maxLength: 100
         hosted:
-          $ref: "#/components/schemas/AssistantChange"
+          $ref: "#/components/schemas/HostedAgentChange"
           description: A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422).
     AgentCapabilities:
       type: object
@@ -24217,7 +24291,7 @@ components:
         runtime:
           $ref: "#/components/schemas/AgentRuntime"
         hosted:
-          $ref: "#/components/schemas/AssistantCapabilities"
+          $ref: "#/components/schemas/HostedAgentCapabilities"
           description: What a hosted agent's run can do; absent for an external agent.
         external:
           $ref: "#/components/schemas/ExternalAgentCapabilities"
@@ -24273,6 +24347,29 @@ components:
           type: integer
           minimum: 1
           description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+    AgentInvocationUse:
+      type: object
+      additionalProperties: false
+      required: [invocationsPerAskerPerHour, invocationsPerChannelPerHour, askers, channels]
+      properties:
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+        askers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
+        channels:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AgentInvocationList:
       type: object
       additionalProperties: false
@@ -25114,7 +25211,7 @@ components:
         closed:
           type: boolean
           description: Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
-    AssistantNote:
+    AgentNote:
       type: object
       additionalProperties: false
       required: [id, agentId, text, createdAt, updatedAt]
@@ -25134,7 +25231,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-    AssistantNoteList:
+    AgentNoteList:
       type: object
       additionalProperties: false
       required: [items]
@@ -25142,11 +25239,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantNote"
+            $ref: "#/components/schemas/AgentNote"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantNoteRequest:
+    AgentNoteRequest:
       type: object
       additionalProperties: false
       required: [text]
@@ -25801,11 +25898,11 @@ components:
           maxLength: 250000
           description: >-
             The event as JSON in a string, so the signature covers its exact bytes: `{"id","protocolVersion","type"}` and, by type, `"message":{"id","threadRootId","threadRootHere","authorId", "authorName","markdown","deleted","changedAt"}` for `message`, `"authorId"` for `author.removed`, nothing more for `share.ended`. `protocolVersion` is ChannelShareProtocolVersion.
-    AssistantTemplateSource:
+    AgentTemplateSource:
       type: string
       enum: [shipped]
       description: shipped by the release; written templates follow.
-    AssistantTemplateTexts:
+    AgentTemplateTexts:
       type: object
       additionalProperties: false
       required: [title, summary]
@@ -25825,19 +25922,19 @@ components:
             type: string
             minLength: 1
             maxLength: 80
-    AssistantTemplateTextsByLanguage:
+    AgentTemplateTextsByLanguage:
       type: object
       additionalProperties: false
       minProperties: 1
       description: The texts by language; a shipped template has all three.
       properties:
         en:
-          $ref: "#/components/schemas/AssistantTemplateTexts"
+          $ref: "#/components/schemas/AgentTemplateTexts"
         de:
-          $ref: "#/components/schemas/AssistantTemplateTexts"
+          $ref: "#/components/schemas/AgentTemplateTexts"
         es:
-          $ref: "#/components/schemas/AssistantTemplateTexts"
-    AssistantTemplateParameter:
+          $ref: "#/components/schemas/AgentTemplateTexts"
+    AgentTemplateParameter:
       type: object
       additionalProperties: false
       required: [name, type, example]
@@ -25868,7 +25965,7 @@ components:
         example:
           description: >-
             A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
-    AssistantTemplatePart:
+    AgentTemplatePart:
       type: object
       additionalProperties: false
       required: [kind]
@@ -25876,7 +25973,7 @@ components:
         One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
       properties:
         kind:
-          $ref: "#/components/schemas/AssistantTemplatePartKind"
+          $ref: "#/components/schemas/AgentTemplatePartKind"
         displayName:
           type: string
         instructions:
@@ -25893,8 +25990,8 @@ components:
         files:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTemplateFile"
-    AssistantTemplateFile:
+            $ref: "#/components/schemas/AgentTemplateFile"
+    AgentTemplateFile:
       type: object
       additionalProperties: false
       required: [path, content]
@@ -25903,7 +26000,7 @@ components:
           type: string
         content:
           type: string
-    AssistantTemplateDefinition:
+    AgentTemplateDefinition:
       type: object
       additionalProperties: false
       required: [id, version, texts, parts]
@@ -25919,19 +26016,19 @@ components:
           minimum: 1
           description: A whole number that rises with every change.
         texts:
-          $ref: "#/components/schemas/AssistantTemplateTextsByLanguage"
+          $ref: "#/components/schemas/AgentTemplateTextsByLanguage"
         parameters:
           type: array
           maxItems: 30
           items:
-            $ref: "#/components/schemas/AssistantTemplateParameter"
+            $ref: "#/components/schemas/AgentTemplateParameter"
         parts:
           type: array
           minItems: 1
           maxItems: 30
           items:
-            $ref: "#/components/schemas/AssistantTemplatePart"
-    AssistantTemplateSummary:
+            $ref: "#/components/schemas/AgentTemplatePart"
+    AgentTemplateSummary:
       type: object
       additionalProperties: false
       required: [id, version, source, texts]
@@ -25941,10 +26038,10 @@ components:
         version:
           type: integer
         source:
-          $ref: "#/components/schemas/AssistantTemplateSource"
+          $ref: "#/components/schemas/AgentTemplateSource"
         texts:
-          $ref: "#/components/schemas/AssistantTemplateTextsByLanguage"
-    AssistantTemplateList:
+          $ref: "#/components/schemas/AgentTemplateTextsByLanguage"
+    AgentTemplateList:
       type: object
       additionalProperties: false
       required: [items]
@@ -25952,11 +26049,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTemplateSummary"
+            $ref: "#/components/schemas/AgentTemplateSummary"
         nextCursor:
           type: string
           description: Absent after the last page; the shipped templates are one page.
-    AssistantTemplate:
+    AgentTemplate:
       type: object
       additionalProperties: false
       required: [id, version, source, definition]
@@ -25966,18 +26063,18 @@ components:
         version:
           type: integer
         source:
-          $ref: "#/components/schemas/AssistantTemplateSource"
+          $ref: "#/components/schemas/AgentTemplateSource"
         definition:
-          $ref: "#/components/schemas/AssistantTemplateDefinition"
-    AssistantTemplateValidationRequest:
+          $ref: "#/components/schemas/AgentTemplateDefinition"
+    AgentTemplateValidationRequest:
       type: object
       additionalProperties: false
       required: [definition]
       properties:
         definition:
           type: object
-          description: An AssistantTemplateDefinition; what does not hold is a problem of the answer.
-    AssistantTemplateValidation:
+          description: An AgentTemplateDefinition; what does not hold is a problem of the answer.
+    AgentTemplateValidation:
       type: object
       additionalProperties: false
       required: [valid, problems]
@@ -25987,8 +26084,8 @@ components:
         problems:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTemplateProblem"
-    AssistantTemplateProblem:
+            $ref: "#/components/schemas/AgentTemplateProblem"
+    AgentTemplateProblem:
       type: object
       additionalProperties: false
       required: [path, code, message]
@@ -26000,7 +26097,7 @@ components:
           description: >-
             A template's own code, or a workflow's for a field's value and for a workflow part's definition.
           oneOf:
-            - $ref: "#/components/schemas/AssistantTemplateProblemCode"
+            - $ref: "#/components/schemas/AgentTemplateProblemCode"
             - $ref: "#/components/schemas/WorkflowProblemCode"
         params:
           type: object
@@ -26010,10 +26107,10 @@ components:
         message:
           type: string
           description: The problem in English, with its params put in.
-    AssistantTemplateApplication:
+    AgentTemplateApplication:
       type: object
       additionalProperties: false
-      required: [templateId, values, assistant]
+      required: [templateId, values, agent]
       description: What to apply a template with, for the preview and for applying.
       properties:
         templateId:
@@ -26029,19 +26126,19 @@ components:
           additionalProperties: true
           description: >-
             Each parameter's value, by its name, of its type: a channel's id, a list of ids for channels and people, a person's id, a text, a list of words, a time of day (HH:MM), a list of weekdays (mon to sun), a time zone (IANA) or one of a choice's values.
-        assistant:
-          $ref: "#/components/schemas/AssistantTemplateAssistantChoice"
+        agent:
+          $ref: "#/components/schemas/AgentTemplateAgentChoice"
         skillDigests:
           type: array
           maxItems: 30
           description: The digest the preview showed of each skill part; applying a template with a skill part needs it.
           items:
-            $ref: "#/components/schemas/AssistantTemplateSkillDigest"
-    AssistantTemplateAssistantChoice:
+            $ref: "#/components/schemas/AgentTemplateSkillDigest"
+    AgentTemplateAgentChoice:
       type: object
       additionalProperties: false
       description: >-
-        The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
+        The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAgent).
       properties:
         agentId:
           type: string
@@ -26057,7 +26154,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-    AssistantTemplateSkillDigest:
+    AgentTemplateSkillDigest:
       type: object
       additionalProperties: false
       required: [part, digest]
@@ -26069,7 +26166,7 @@ components:
         digest:
           type: string
           maxLength: 128
-    AssistantTemplatePreview:
+    AgentTemplatePreview:
       type: object
       additionalProperties: false
       required: [templateId, templateVersion, applicable, problems, parts]
@@ -26084,15 +26181,15 @@ components:
           description: True when no value has a problem and no part is refused.
         problems:
           type: array
-          description: The values' problems, at /values/<name>, or /assistant for the assistant's choice; with any, parts is empty.
+          description: The values' problems, at /values/<name>, or /agent for the agent's choice; with any, parts is empty.
           items:
-            $ref: "#/components/schemas/AssistantTemplateProblem"
+            $ref: "#/components/schemas/AgentTemplateProblem"
         parts:
           type: array
           description: What applying creates, in the order it does; a workflow part once per channel of a channels parameter.
           items:
-            $ref: "#/components/schemas/AssistantTemplatePreviewPart"
-    AssistantTemplatePreviewPart:
+            $ref: "#/components/schemas/AgentTemplatePreviewPart"
+    AgentTemplatePreviewPart:
       type: object
       additionalProperties: false
       required: [part, kind]
@@ -26101,9 +26198,9 @@ components:
           type: integer
           description: The part's index in the definition's parts.
         kind:
-          $ref: "#/components/schemas/AssistantTemplatePartKind"
-        assistant:
-          $ref: "#/components/schemas/AssistantTemplatePreviewAssistant"
+          $ref: "#/components/schemas/AgentTemplatePartKind"
+        agent:
+          $ref: "#/components/schemas/AgentTemplatePreviewAgent"
         channelId:
           type: string
           format: uuid
@@ -26112,15 +26209,15 @@ components:
           type: boolean
           description: A membership whose assistant is in the channel already, which applying leaves as it is.
         workflow:
-          $ref: "#/components/schemas/AssistantTemplatePreviewWorkflow"
+          $ref: "#/components/schemas/AgentTemplatePreviewWorkflow"
         skill:
-          $ref: "#/components/schemas/AssistantTemplatePreviewSkill"
+          $ref: "#/components/schemas/AgentTemplatePreviewSkill"
         refusal:
-          $ref: "#/components/schemas/AssistantTemplateRefusal"
-    AssistantTemplatePartKind:
+          $ref: "#/components/schemas/AgentTemplateRefusal"
+    AgentTemplatePartKind:
       type: string
-      enum: [assistant, membership, workflow, skill]
-    AssistantTemplatePreviewAssistant:
+      enum: [agent, membership, workflow, skill]
+    AgentTemplatePreviewAgent:
       type: object
       additionalProperties: false
       required: [displayName, instructions, keepsInstructions, provider, model, keyed]
@@ -26144,7 +26241,7 @@ components:
         keyed:
           type: boolean
           description: Whether a key of the provider is in place for the caller (listAgentModels).
-    AssistantTemplatePreviewWorkflow:
+    AgentTemplatePreviewWorkflow:
       type: object
       additionalProperties: false
       required: [name, definition, payers]
@@ -26158,7 +26255,7 @@ components:
           description: Who pays each assistant step, as validateWorkflow says.
           items:
             $ref: "#/components/schemas/WorkflowPayer"
-    AssistantTemplatePreviewSkill:
+    AgentTemplatePreviewSkill:
       type: object
       additionalProperties: false
       required: [files, digest, approves]
@@ -26166,14 +26263,14 @@ components:
         files:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantTemplateFile"
+            $ref: "#/components/schemas/AgentTemplateFile"
         digest:
           type: string
           description: The digest applying names in skillDigests.
         approves:
           type: boolean
           description: Whether applying approves the skill, as the caller could by hand (approveSkill); otherwise it waits for approval.
-    AssistantTemplateRefusal:
+    AgentTemplateRefusal:
       type: object
       additionalProperties: false
       required: [code, message]
@@ -26191,8 +26288,8 @@ components:
           type: array
           description: For invalid, a workflow's problems as validateWorkflow lists them.
           items:
-            $ref: "#/components/schemas/AssistantTemplateProblem"
-    AppliedAssistantTemplate:
+            $ref: "#/components/schemas/AgentTemplateProblem"
+    AppliedAgentTemplate:
       type: object
       additionalProperties: false
       required: [id, templateId, source, templateVersion, values, appliedAt, parts]
@@ -26203,7 +26300,7 @@ components:
         templateId:
           type: string
         source:
-          $ref: "#/components/schemas/AssistantTemplateSource"
+          $ref: "#/components/schemas/AgentTemplateSource"
         templateVersion:
           type: integer
         values:
@@ -26224,8 +26321,8 @@ components:
         parts:
           type: array
           items:
-            $ref: "#/components/schemas/AppliedAssistantTemplatePart"
-    AppliedAssistantTemplatePart:
+            $ref: "#/components/schemas/AppliedAgentTemplatePart"
+    AppliedAgentTemplatePart:
       type: object
       additionalProperties: false
       required: [part, kind, id, created]
@@ -26234,7 +26331,7 @@ components:
           type: integer
           description: The part's index in the definition's parts.
         kind:
-          $ref: "#/components/schemas/AssistantTemplatePartKind"
+          $ref: "#/components/schemas/AgentTemplatePartKind"
         id:
           type: string
           format: uuid
@@ -26245,7 +26342,7 @@ components:
         approved:
           type: boolean
           description: For a skill, whether applying approved it.
-    AppliedAssistantTemplateRemoval:
+    AppliedAgentTemplateRemoval:
       type: object
       additionalProperties: false
       required: [appliedId, parts]
@@ -26257,8 +26354,8 @@ components:
           type: array
           description: Each part of the applied template, in its order.
           items:
-            $ref: "#/components/schemas/AppliedAssistantTemplateRemovedPart"
-    AppliedAssistantTemplateRemovedPart:
+            $ref: "#/components/schemas/AppliedAgentTemplateRemovedPart"
+    AppliedAgentTemplateRemovedPart:
       type: object
       additionalProperties: false
       required: [part, kind, id, outcome]
@@ -26267,7 +26364,7 @@ components:
           type: integer
           description: The part's index in the definition's parts.
         kind:
-          $ref: "#/components/schemas/AssistantTemplatePartKind"
+          $ref: "#/components/schemas/AgentTemplatePartKind"
         id:
           type: string
           format: uuid
@@ -26275,8 +26372,8 @@ components:
           type: string
           enum: [removed, disabled, gone, kept]
           description: >-
-            removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAssistant, or a membership the template did not create or someone else's add.
-    AppliedAssistantTemplateList:
+            removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+    AppliedAgentTemplateList:
       type: object
       additionalProperties: false
       required: [items]
@@ -26284,11 +26381,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AppliedAssistantTemplate"
+            $ref: "#/components/schemas/AppliedAgentTemplate"
         nextCursor:
           type: string
           description: Absent after the last page.
-    ExportedAppliedAssistantTemplate:
+    ExportedAppliedAgentTemplate:
       type: object
       additionalProperties: false
       required: [id, templateId, templateVersion, values, appliedAt, parts]
@@ -26309,14 +26406,14 @@ components:
         parts:
           type: array
           items:
-            $ref: "#/components/schemas/AppliedAssistantTemplatePart"
-    AssistantTemplateProblemCode:
+            $ref: "#/components/schemas/AppliedAgentTemplatePart"
+    AgentTemplateProblemCode:
       type: string
       description: >-
         What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
       enum:
         - address
-        - assistantPart
+        - agentPart
         - duplicateName
         - joinedReference
         - languages
@@ -26324,7 +26421,7 @@ components:
         - parameterName
         - parameterType
         - refused
-        - templateAssistant
+        - templateAgent
         - templateId
         - unknownParameter
         - unusedParameter
@@ -26411,6 +26508,38 @@ components:
           maximum: 36500
           description: >-
             Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone.
+    WorkflowRunUse:
+      type: object
+      additionalProperties: false
+      required: [workflows]
+      properties:
+        workflows:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/WorkflowRunUseItem"
+    WorkflowRunUseItem:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name, channelId, runsLastHour, runsOpen]
+      description: One workflow's runs in one channel.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        channelId:
+          type: string
+          format: uuid
+        runsLastHour:
+          type: integer
+          minimum: 0
+          description: Runs started in the hour before now, skipped ones not counted.
+        runsOpen:
+          type: integer
+          minimum: 0
+          description: Runs running or waiting now.
     WorkflowPolicy:
       type: object
       additionalProperties: false

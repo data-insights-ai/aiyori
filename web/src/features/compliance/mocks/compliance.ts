@@ -37,7 +37,7 @@ function channelRetention(channelId: string) {
 }
 
 /** A run an event rule of #general started, as the export lists it. */
-function ruleRun(at: string): Export['assistantRuns'][number] {
+function ruleRun(at: string): Export['agentRuns'][number] {
   return {
     startedAt: at,
     agentId: '0193a5d0-0000-7000-8000-0000000000e1',
@@ -126,16 +126,16 @@ function exported(): Export {
     ],
     reactions: [],
     notifications: [],
-    assistantRuns: [ruleRun(at)],
+    agentRuns: [ruleRun(at)],
     answerRatings: [],
-    assistantVersions: [],
+    agentVersions: [],
     evaluationSets: [],
     evaluations: [],
     evaluationStarts: [],
     importedAccounts: [],
     deliveryChoice: [{ push: false, digestConfirmed: false }],
     pushSubscriptions: [],
-    aiKeys: [],
+    aiProviders: [],
     aiRules: [],
     aiEventRules: [],
     aiConfirmations: [],
@@ -164,7 +164,7 @@ function exported(): Export {
     workflowVersions: [],
     workflowRuns: [],
     appliedTemplates: [],
-    assistantNotes: [],
+    agentNotes: [],
     channelEntries: [],
     auditEvents: [],
   };

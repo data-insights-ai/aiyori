@@ -4,7 +4,7 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 
-type AiKey = components['schemas']['AiKey'];
+type AiProvider = components['schemas']['AiProvider'];
 type AiPersonLimit = components['schemas']['AiPersonLimit'];
 type AiUsageRow = components['schemas']['AiUsageRow'];
 type Policy = components['schemas']['AiBillingPolicy'];
@@ -18,7 +18,7 @@ const providers = ['anthropic', 'openai'];
 
 const state = {
   policy: 'organization' as Policy,
-  keys: [] as AiKey[],
+  keys: [] as AiProvider[],
   persons: [] as AiPersonLimit[],
   search: undefined as AiSearchModel | undefined,
   next: 1,
@@ -39,7 +39,7 @@ const searchSetting = () => (state.search ? { model: state.search } : {});
 /** The providers some key is in place for, which listAgentModels marks. */
 /** The scopes whose keys may pay under each policy, as the server counts
  * them for the model list. */
-const payingScopes: Record<Policy, AiKey['scope'][]> = {
+const payingScopes: Record<Policy, AiProvider['scope'][]> = {
   organization: ['organization'],
   channel_and_user: ['channel', 'person'],
   mixed: ['organization', 'channel', 'person'],
@@ -84,14 +84,14 @@ function find(id: string) {
 
 function limitsValid(
   body: { monthlyLimitUsd?: number; personLimitUsd?: number },
-  scope: AiKey['scope'],
+  scope: AiProvider['scope'],
 ) {
   return body.personLimitUsd === undefined || scope === 'organization';
 }
 
 /** Tells whoever manages the key, as the server does: the person for
  * theirs, the admin Ada and the channel for the others. */
-function changed(key: AiKey) {
+function changed(key: AiProvider) {
   const event = { type: 'ai_key.updated', keyId: key.id };
   mockRealtime.emit(`user:${ada}`, event);
   if (key.scope === 'channel' && key.ownerId) mockRealtime.emit(`channel:${key.ownerId}`, event);
@@ -109,7 +109,7 @@ export const billingHandlers = [
     state.search = (await request.json()).model;
     return response(200).json(searchSetting());
   }),
-  http.get('/ai-keys', ({ query, response }) => {
+  http.get('/ai-providers', ({ query, response }) => {
     const scope = query.get('scope');
     const channelId = query.get('channelId');
     return response(200).json({
@@ -121,7 +121,7 @@ export const billingHandlers = [
       ),
     });
   }),
-  http.post('/ai-keys', async ({ request, response }) => {
+  http.post('/ai-providers', async ({ request, response }) => {
     const body = await request.json();
     const ownerId = body.scope === 'person' ? ada : body.channelId;
     const secret = body.key;
@@ -134,7 +134,7 @@ export const billingHandlers = [
     )
       return response('default').json(problem(409), { status: 409 });
     const now = new Date().toISOString();
-    const created: AiKey = {
+    const created: AiProvider = {
       id: `0193a5d0-0000-7000-8000-0000000002${String(state.next++).padStart(2, '0')}`,
       scope: body.scope,
       ...(ownerId === undefined ? {} : { ownerId }),
@@ -150,15 +150,15 @@ export const billingHandlers = [
     changed(created);
     return response(201).json(created);
   }),
-  http.delete('/ai-keys/{aiKeyId}', ({ params, response }) => {
-    const key = find(params.aiKeyId);
+  http.delete('/ai-providers/{aiProviderId}', ({ params, response }) => {
+    const key = find(params.aiProviderId);
     if (!key) return response('default').json(problem(404), { status: 404 });
     state.keys = state.keys.filter((k) => k !== key);
     changed(key);
     return response(204).empty();
   }),
-  http.put('/ai-keys/{aiKeyId}/secret', async ({ params, request, response }) => {
-    const key = find(params.aiKeyId);
+  http.put('/ai-providers/{aiProviderId}/secret', async ({ params, request, response }) => {
+    const key = find(params.aiProviderId);
     const secret = (await request.json()).key;
     if (!key) return response('default').json(problem(404), { status: 404 });
     if (secret.length < 8) return response('default').json(problem(422), { status: 422 });
@@ -166,13 +166,13 @@ export const billingHandlers = [
     changed(key);
     return response(200).json(key);
   }),
-  http.put('/ai-keys/{aiKeyId}/limits', async ({ params, request, response }) => {
-    const key = find(params.aiKeyId);
+  http.put('/ai-providers/{aiProviderId}/limits', async ({ params, request, response }) => {
+    const key = find(params.aiProviderId);
     const body = await request.json();
     if (!key) return response('default').json(problem(404), { status: 404 });
     if (!limitsValid(body, key.scope))
       return response('default').json(problem(422), { status: 422 });
-    const next: AiKey = {
+    const next: AiProvider = {
       id: key.id,
       scope: key.scope,
       ...(key.ownerId === undefined ? {} : { ownerId: key.ownerId }),
@@ -203,6 +203,16 @@ export const billingHandlers = [
     state.persons = state.persons.filter((l) => l.userId !== params.userId);
     return response(204).empty();
   }),
+  // The runs of the last hour: ada's and bob's of the seeded usage.
+  http.get('/ai-run-use', ({ response }) =>
+    response(200).json({
+      runsPerPersonPerHour: 30,
+      people: [
+        { id: ada, used: 4 },
+        { id: bob, used: 1 },
+      ],
+    }),
+  ),
   http.get('/ai-usage', ({ query, response }) => {
     const by = query.get('by');
     return response(200).json({

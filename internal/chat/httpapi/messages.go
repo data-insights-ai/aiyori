@@ -208,10 +208,10 @@ func (h *Handlers) AskAgent(ctx context.Context, r api.AskAgentRequestObject) (a
 }
 
 // toNotAsked is the assistants a posted message did not ask, for its author.
-func toNotAsked(in []chat.NotAsked) []api.NotAskedAssistant {
-	out := make([]api.NotAskedAssistant, len(in))
+func toNotAsked(in []chat.NotAsked) []api.NotAskedAgent {
+	out := make([]api.NotAskedAgent, len(in))
 	for i, n := range in {
-		out[i] = api.NotAskedAssistant{AgentId: types.UUID(n.AssistantID), Reason: api.NotAskedAssistantReason(n.Reason), Addable: n.Addable}
+		out[i] = api.NotAskedAgent{AgentId: types.UUID(n.AssistantID), Reason: api.NotAskedAgentReason(n.Reason), Addable: n.Addable}
 	}
 	return out
 }

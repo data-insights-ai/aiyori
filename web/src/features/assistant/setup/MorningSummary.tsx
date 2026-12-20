@@ -61,17 +61,17 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
   if (set.data)
     return (
       <Notice tone="ok" variant="line">
-        <NoticeTitle>{t('assistants.morning.set', { name, time })}</NoticeTitle>
+        <NoticeTitle>{t('agents.morning.set', { name, time })}</NoticeTitle>
       </Notice>
     );
   return (
-    <Panel title={t('assistants.morning.title', { name })} heading={3}>
+    <Panel title={t('agents.morning.title', { name })} heading={3}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           set.mutate({
             agentId,
-            instruction: t('assistants.morning.instruction'),
+            instruction: t('agents.morning.instruction'),
             firstRunAt: nextWeekday(time, zone).toISOString(),
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             ...(channelId ? { channelId } : {}),
@@ -79,10 +79,10 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
         }}
       >
         <Stack variant="form">
-          <p className="hint">{t('assistants.morning.intro', { name })}</p>
+          <p className="hint">{t('agents.morning.intro', { name })}</p>
           <TextField
             id={`${id}-time`}
-            label={t('assistants.morning.time')}
+            label={t('agents.morning.time')}
             type="time"
             value={time}
             required
@@ -92,16 +92,16 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
           />
           <ChannelField
             id={`${id}-channel`}
-            label={t('assistants.morning.channel')}
+            label={t('agents.morning.channel')}
             value={channelId}
             onChange={setChannelId}
           />
           <div>
             <Button type="submit" loading={set.isPending}>
-              {t('assistants.morning.setUp')}
+              {t('agents.morning.setUp')}
             </Button>
           </div>
-          <ErrorText error={set.error} invalid={t('assistants.morning.invalid')} />
+          <ErrorText error={set.error} invalid={t('agents.morning.invalid')} />
         </Stack>
       </form>
     </Panel>

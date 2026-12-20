@@ -8,10 +8,10 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 import { alwaysFits, alwaysRule, mailCall } from './trust';
 
-type Hook = components['schemas']['AssistantHook'];
-type HookRequest = components['schemas']['AssistantHookRequest'];
-type Confirmation = components['schemas']['AssistantConfirmation'];
-type Decision = components['schemas']['AssistantConfirmationDecision'];
+type Hook = components['schemas']['AgentHook'];
+type HookRequest = components['schemas']['AgentHookRequest'];
+type Confirmation = components['schemas']['AgentConfirmation'];
+type Decision = components['schemas']['AgentConfirmationDecision'];
 type Message = components['schemas']['Message'];
 
 // The assistants' rule hooks and the calls that wait for the caller, in
@@ -35,7 +35,7 @@ export function resetHookMock() {
 }
 
 function told(confirmationId: string) {
-  mockRealtime.emit(`user:${me()}`, { type: 'assistant.confirmation.updated', confirmationId });
+  mockRealtime.emit(`user:${me()}`, { type: 'agent.confirmation.updated', confirmationId });
 }
 
 /** A call an answer waits for the caller to confirm or answer. */
@@ -233,7 +233,7 @@ export const hookHandlers = [
   // The mock's caller manages every channel and assistant, as an admin.
   http.get('/agent-hooks/owners', ({ query, response }) => {
     const scope = query.get('scope');
-    if (scope !== 'channel' && scope !== 'assistant')
+    if (scope !== 'channel' && scope !== 'agent')
       return response('default').json(problem(422), { status: 422 });
     const counts = new Map<string, number>();
     for (const h of state.hooks)

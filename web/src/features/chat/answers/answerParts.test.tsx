@@ -14,7 +14,7 @@ import { AnswerBody } from './AnswerBody';
 
 type Answer = NonNullable<components['schemas']['Message']['answer']>;
 
-const pendingCall: components['schemas']['AssistantConfirmation'] = {
+const pendingCall: components['schemas']['AgentConfirmation'] = {
   id: 'k1',
   agentId: 'a1',
   channelId: 'c1',

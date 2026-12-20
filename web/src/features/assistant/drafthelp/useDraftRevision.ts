@@ -58,8 +58,8 @@ export function useDraftRevision(context: ComposerContext) {
   const dismissal = useDismissCommandAnswer();
   const client = useQueryClient();
   const problemText = (problem: Problem | undefined, agentId: string | undefined) =>
-    problem === 'noAssistant'
-      ? t('assistants.draftHelp.noAssistant')
+    problem === 'noAgent'
+      ? t('agents.draftHelp.noAgent')
       : t(`chat.answer.problem.${problem ?? 'failed'}`, { name: names(agentId ?? '') });
   const start = useMutation({
     mutationFn: (ask: Ask) => askRevision(client, latest.current, ask),
@@ -84,11 +84,11 @@ export function useDraftRevision(context: ComposerContext) {
     if (settled.current === writing.answerId) return;
     settled.current = writing.answerId;
     let next: Shown;
-    if (answer === null) next = { kind: 'problem', text: t('assistants.draftHelp.gone') };
+    if (answer === null) next = { kind: 'problem', text: t('agents.draftHelp.gone') };
     else if (answer.state === 'failed')
       next = { kind: 'problem', text: problemText(answer.problem, writing.agentId) };
     else if (latest.current.text !== writing.draft)
-      next = { kind: 'problem', text: t('assistants.draftHelp.changed') };
+      next = { kind: 'problem', text: t('agents.draftHelp.changed') };
     else {
       latest.current.revise(answer.markdown);
       next = { kind: 'done', agentId: writing.agentId };

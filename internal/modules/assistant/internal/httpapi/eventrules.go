@@ -19,7 +19,7 @@ func (h *Handlers) ListAgentEventRules(ctx context.Context, r api.ListAgentEvent
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantEventRule, len(list))
+	items := make([]api.AgentEventRule, len(list))
 	for i, rule := range list {
 		items[i] = toEventRule(rule)
 	}
@@ -72,10 +72,10 @@ func (h *Handlers) DeleteAgentEventRule(
 	return api.DeleteAgentEventRule204Response{}, nil
 }
 
-func toEventRule(r rules.Rule) api.AssistantEventRule {
-	out := api.AssistantEventRule{
+func toEventRule(r rules.Rule) api.AgentEventRule {
+	out := api.AgentEventRule{
 		Id: types.UUID(r.ID), ChannelId: types.UUID(r.ChannelID), AgentId: types.UUID(r.AssistantID), Name: r.Name,
-		Kind: api.AssistantEventRuleKind(r.Kind), Words: orEmpty(r.Words), Paused: r.Paused, Manageable: r.Manageable,
+		Kind: api.AgentEventRuleKind(r.Kind), Words: orEmpty(r.Words), Paused: r.Paused, Manageable: r.Manageable,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 	if r.Pattern != "" {

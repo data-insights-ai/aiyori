@@ -23,7 +23,7 @@ import {
   useCreateAssistant,
 } from '..';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 // The assistants on the Agents pages (slot agentKinds): the page lists
 // every agent; these are what an assistant adds there.
@@ -40,8 +40,8 @@ export function AssistantsLead({ place }: { place: AgentPlace }) {
       {catalog && !catalog.items.some((m) => m.keyed) && (
         <Notice tone="warn">
           <NoticeText>
-            <NoticeTitle>{t('assistants.noKey')}</NoticeTitle>
-            <NoticeBody>{t('assistants.noKeyBody')}</NoticeBody>
+            <NoticeTitle>{t('agents.noKey')}</NoticeTitle>
+            <NoticeBody>{t('agents.noKeyBody')}</NoticeBody>
           </NoticeText>
         </Notice>
       )}
@@ -100,7 +100,6 @@ export function AssistantRecord({
       assistant={assistant}
       models={catalog.data?.items ?? []}
       manage={admin || (owner !== undefined && owner === me)}
-      admin={admin}
       onClose={onClose}
       {...(admin && owner ? { owner: name(owner) } : {})}
     />
@@ -117,7 +116,7 @@ export function AssistantDetail({ agentId }: { agentId: string }) {
   return (
     <>
       {` · ${modelLabel(assistant, models)}`}
-      {assistant.default && ` · ${t('assistants.default')}`}
+      {assistant.default && ` · ${t('agents.default')}`}
     </>
   );
 }
@@ -150,10 +149,10 @@ function NewAssistantForm({
   });
   return (
     <FormDialog
-      eyebrow={t('assistants.eyebrow')}
-      title={t('assistants.create')}
-      lede={t('assistants.intro')}
-      submitLabel={t('assistants.createAction')}
+      eyebrow={t('agents.eyebrow')}
+      title={t('agents.create')}
+      lede={t('agents.intro')}
+      submitLabel={t('agents.createAction')}
       pending={create.isPending}
       onClose={onClose}
       onSubmit={() => {
@@ -183,9 +182,7 @@ function NewAssistantForm({
         create.data && owner === 'me' ? (
           <Stack gap={16}>
             <Notice tone="ok" variant="line">
-              <NoticeTitle>
-                {t('assistants.created', { name: create.data.displayName })}
-              </NoticeTitle>
+              <NoticeTitle>{t('agents.created', { name: create.data.displayName })}</NoticeTitle>
             </Notice>
             <MorningSummary agentId={create.data.id} name={create.data.displayName} />
           </Stack>
@@ -193,7 +190,7 @@ function NewAssistantForm({
       }
     >
       <AssistantFieldset id={id} fields={fields} set={set} models={models} />
-      <ErrorText error={create.error} invalid={t('assistants.invalid')} />
+      <ErrorText error={create.error} invalid={t('agents.invalid')} />
     </FormDialog>
   );
 }

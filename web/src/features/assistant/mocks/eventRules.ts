@@ -5,7 +5,7 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 
-type Rule = components['schemas']['AssistantEventRule'];
+type Rule = components['schemas']['AgentEventRule'];
 
 // The channels' event rules, in memory. Every reader lists a channel's
 // rules; the mock's caller manages them, as an admin would. Firing them

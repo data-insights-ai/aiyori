@@ -66,7 +66,7 @@ export function SkillProposalsPage() {
           >
             <RecordDetail>
               {[
-                t('skills.proposals.by', { assistant: name(p.agentId) }),
+                t('skills.proposals.by', { agent: name(p.agentId) }),
                 t(`skills.proposals.scope.${p.scope}`),
                 visible(p.reason),
               ].join(' · ')}

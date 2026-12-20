@@ -42,7 +42,7 @@ func handlers(t *testing.T) *Handlers {
 // validate checks definition and its answer against the contract.
 func validate(t *testing.T, h *Handlers, definition map[string]any) (api.ValidateAgentTemplateResponseObject, error) {
 	t.Helper()
-	body := &api.AssistantTemplateValidationRequest{Definition: definition}
+	body := &api.AgentTemplateValidationRequest{Definition: definition}
 	answer, err := h.ValidateAgentTemplate(member(), api.ValidateAgentTemplateRequestObject{Body: body})
 	apitest.Answer(t, answer)
 	return answer, err
@@ -62,7 +62,7 @@ func TestTheShippedTemplatesAreListedReadAndValid(t *testing.T) {
 	}
 	apitest.Answer(t, list)
 	items := list.(api.ListAgentTemplates200JSONResponse).Items
-	if len(items) == 0 || items[0].Texts.De == nil || items[0].Source != api.AssistantTemplateSourceShipped {
+	if len(items) == 0 || items[0].Texts.De == nil || items[0].Source != api.AgentTemplateSourceShipped {
 		t.Fatalf("listed %+v", items)
 	}
 	got, err := h.GetAgentTemplate(member(), api.GetAgentTemplateRequestObject{TemplateId: items[0].Id})
@@ -99,13 +99,13 @@ func TestAProblemIsAtItsPathInTheRequest(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, p := range checked.(api.ValidateAgentTemplate200JSONResponse).Problems {
-		code, _ := p.Code.AsAssistantTemplateProblemCode()
+		code, _ := p.Code.AsAgentTemplateProblemCode()
 		got[p.Path] = string(code)
 		if p.Path == "/definition/texts" && (p.Params == nil || (*p.Params)["languages"] != "en, de, es") {
 			t.Errorf("languages %+v", p.Params)
 		}
 	}
-	if got["/definition/color"] != string(api.WorkflowProblemCodeUnknownField) || got["/definition/texts"] != string(api.AssistantTemplateProblemCodeLanguages) {
+	if got["/definition/color"] != string(api.WorkflowProblemCodeUnknownField) || got["/definition/texts"] != string(api.AgentTemplateProblemCodeLanguages) {
 		t.Errorf("problems %v", got)
 	}
 }
@@ -114,7 +114,7 @@ func TestAProblemIsAtItsPathInTheRequest(t *testing.T) {
 // is one of the two lists, never both.
 func TestEveryCodeIsTheContracts(t *testing.T) {
 	for _, c := range definition.Codes() {
-		if !api.AssistantTemplateProblemCode(c).Valid() || api.WorkflowProblemCode(c).Valid() {
+		if !api.AgentTemplateProblemCode(c).Valid() || api.WorkflowProblemCode(c).Valid() {
 			t.Errorf("%s is not only in AssistantTemplateProblemCode", c)
 		}
 	}

@@ -7,10 +7,10 @@ import { RemovePanel, SideDialog } from '../../../ui/page/dialogs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import {
-  type AiKey,
-  useDeleteAiKey,
-  useReplaceAiKeySecret,
-  useSetAiKeyLimits,
+  type AiProvider,
+  useDeleteAiProvider,
+  useReplaceAiProviderSecret,
+  useSetAiProviderLimits,
 } from './billingQueries';
 import { LimitFields, limitsOf, limitText, SecretField } from './LimitFields';
 import { useUsd } from '..';
@@ -18,19 +18,28 @@ import { useUsd } from '..';
 /** One stored key, opened from its row: what it paid this month, its
  * limits, which change in place, and its secret, which can be replaced,
  * never read; and deleting it. */
-export function KeyDialog({ aiKey, onClose }: { aiKey: AiKey; onClose: () => void }) {
+export function ProviderDialog({
+  aiProvider,
+  onClose,
+}: {
+  aiProvider: AiProvider;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const usd = useUsd();
-  const remove = useDeleteAiKey(aiKey.id);
-  const title = t('billing.keys.keyTitle', { provider: aiKey.provider, last4: aiKey.last4 });
+  const remove = useDeleteAiProvider(aiProvider.id);
+  const title = t('billing.keys.keyTitle', {
+    provider: aiProvider.provider,
+    last4: aiProvider.last4,
+  });
   return (
     <SideDialog eyebrow={t('billing.keys.eyebrow')} title={title} onClose={onClose}>
       <Stack gap={24}>
         <FactList layout="stacked">
-          <Fact label={t('billing.keys.spentLabel')}>{usd(aiKey.spentThisMonthUsd)}</Fact>
+          <Fact label={t('billing.keys.spentLabel')}>{usd(aiProvider.spentThisMonthUsd)}</Fact>
         </FactList>
-        <Limits aiKey={aiKey} />
-        <Replace aiKey={aiKey} />
+        <Limits aiProvider={aiProvider} />
+        <Replace aiProvider={aiProvider} />
         <RemovePanel
           title={t('billing.keys.delete', { key: title })}
           body={t('billing.keys.deleteBody')}
@@ -44,14 +53,14 @@ export function KeyDialog({ aiKey, onClose }: { aiKey: AiKey; onClose: () => voi
   );
 }
 
-function Limits({ aiKey }: { aiKey: AiKey }) {
+function Limits({ aiProvider }: { aiProvider: AiProvider }) {
   const { t } = useTranslation();
   const usd = useUsd();
-  const set = useSetAiKeyLimits(aiKey.id);
-  const withPerson = aiKey.scope === 'organization';
+  const set = useSetAiProviderLimits(aiProvider.id);
+  const withPerson = aiProvider.scope === 'organization';
   const current = {
-    monthly: limitText(aiKey.monthlyLimitUsd),
-    person: limitText(aiKey.personLimitUsd),
+    monthly: limitText(aiProvider.monthlyLimitUsd),
+    person: limitText(aiProvider.personLimitUsd),
   };
   const [value, setValue] = useState(current);
   const limit = (usdValue: number | undefined) =>
@@ -64,9 +73,9 @@ function Limits({ aiKey }: { aiKey: AiKey }) {
       facts={
         <>
           <FactList layout="stacked">
-            <Fact label={t('billing.keys.monthlyLimit')}>{limit(aiKey.monthlyLimitUsd)}</Fact>
+            <Fact label={t('billing.keys.monthlyLimit')}>{limit(aiProvider.monthlyLimitUsd)}</Fact>
             {withPerson && (
-              <Fact label={t('billing.keys.personLimit')}>{limit(aiKey.personLimitUsd)}</Fact>
+              <Fact label={t('billing.keys.personLimit')}>{limit(aiProvider.personLimitUsd)}</Fact>
             )}
           </FactList>
         </>
@@ -81,7 +90,7 @@ function Limits({ aiKey }: { aiKey: AiKey }) {
       saving={set.isPending}
     >
       <LimitFields
-        id={`key-${aiKey.id}`}
+        id={`key-${aiProvider.id}`}
         value={value}
         withPerson={withPerson}
         onChange={setValue}
@@ -91,9 +100,9 @@ function Limits({ aiKey }: { aiKey: AiKey }) {
   );
 }
 
-function Replace({ aiKey }: { aiKey: AiKey }) {
+function Replace({ aiProvider }: { aiProvider: AiProvider }) {
   const { t } = useTranslation();
-  const replace = useReplaceAiKeySecret(aiKey.id);
+  const replace = useReplaceAiProviderSecret(aiProvider.id);
   const [secret, setSecret] = useState('');
   return (
     <SettingsSection
@@ -104,7 +113,7 @@ function Replace({ aiKey }: { aiKey: AiKey }) {
         <>
           <FactList layout="stacked">
             <Fact label={t('billing.keys.endsIn')} mono>
-              {`…${aiKey.last4}`}
+              {`…${aiProvider.last4}`}
             </Fact>
           </FactList>
         </>
@@ -119,7 +128,7 @@ function Replace({ aiKey }: { aiKey: AiKey }) {
       saving={replace.isPending}
     >
       <SecretField
-        id={`key-${aiKey.id}-secret`}
+        id={`key-${aiProvider.id}-secret`}
         label={t('billing.keys.newSecret')}
         value={secret}
         onChange={setSecret}

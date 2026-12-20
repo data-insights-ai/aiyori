@@ -144,7 +144,7 @@ function useApplication(template: Template) {
   const body: Application = {
     templateId: template.id,
     values,
-    assistant: assistantChoice(assistant),
+    agent: assistantChoice(assistant),
   };
   const typed = JSON.stringify(body);
   const settled = useSettled(typed);

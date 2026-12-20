@@ -26,7 +26,7 @@ func (h *Handlers) PreviewAgentTemplate(
 		return nil, err
 	}
 	out := api.PreviewAgentTemplate200JSONResponse{
-		TemplateId: p.TemplateID, TemplateVersion: p.Version, Applicable: p.Applicable(), Parts: []api.AssistantTemplatePreviewPart{},
+		TemplateId: p.TemplateID, TemplateVersion: p.Version, Applicable: p.Applicable(), Parts: []api.AgentTemplatePreviewPart{},
 	}
 	if out.Problems, err = toProblems(p.Problems); err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (h *Handlers) ListAppliedAgentTemplates(
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListAppliedAgentTemplates200JSONResponse{Items: make([]api.AppliedAssistantTemplate, len(list))}
+	out := api.ListAppliedAgentTemplates200JSONResponse{Items: make([]api.AppliedAgentTemplate, len(list))}
 	for i, a := range list {
 		out.Items[i] = toApplied(a)
 	}
@@ -89,23 +89,23 @@ func (h *Handlers) GetAppliedAgentTemplate(
 func (h *Handlers) RemoveAppliedAgentTemplate(
 	ctx context.Context, r api.RemoveAppliedAgentTemplateRequestObject,
 ) (api.RemoveAppliedAgentTemplateResponseObject, error) {
-	keep := r.Params.KeepAssistant != nil && *r.Params.KeepAssistant
+	keep := r.Params.KeepAgent != nil && *r.Params.KeepAgent
 	parts, err := h.applying.Remove(ctx, uuid.UUID(r.AppliedId), keep)
 	if err != nil {
 		return nil, err
 	}
-	out := api.AppliedAssistantTemplateRemoval{AppliedId: r.AppliedId, Parts: make([]api.AppliedAssistantTemplateRemovedPart, len(parts))}
+	out := api.AppliedAgentTemplateRemoval{AppliedId: r.AppliedId, Parts: make([]api.AppliedAgentTemplateRemovedPart, len(parts))}
 	for i, p := range parts {
-		out.Parts[i] = api.AppliedAssistantTemplateRemovedPart{
-			Part: p.Index, Kind: api.AssistantTemplatePartKind(p.Kind), Id: types.UUID(p.ID),
-			Outcome: api.AppliedAssistantTemplateRemovedPartOutcome(p.Outcome),
+		out.Parts[i] = api.AppliedAgentTemplateRemovedPart{
+			Part: p.Index, Kind: api.AgentTemplatePartKind(p.Kind), Id: types.UUID(p.ID),
+			Outcome: api.AppliedAgentTemplateRemovedPartOutcome(p.Outcome),
 		}
 	}
 	return api.RemoveAppliedAgentTemplate200JSONResponse(out), nil
 }
 
 // request is the service's request of the contract's.
-func request(b api.AssistantTemplateApplication) applying.Request {
+func request(b api.AgentTemplateApplication) applying.Request {
 	r := applying.Request{TemplateID: b.TemplateId, Values: b.Values, SkillDigests: map[int]string{}}
 	if b.TemplateVersion != nil {
 		r.Version = *b.TemplateVersion
@@ -113,7 +113,7 @@ func request(b api.AssistantTemplateApplication) applying.Request {
 	if b.Values == nil {
 		r.Values = map[string]any{}
 	}
-	c := b.Assistant
+	c := b.Agent
 	if c.AgentId != nil {
 		r.Assistant.ID = uuid.UUID(*c.AgentId)
 	}
@@ -134,10 +134,10 @@ func request(b api.AssistantTemplateApplication) applying.Request {
 	return r
 }
 
-func toPreviewPart(p applying.PartPreview) (api.AssistantTemplatePreviewPart, error) {
-	out := api.AssistantTemplatePreviewPart{Part: p.Index, Kind: api.AssistantTemplatePartKind(p.Kind)}
+func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error) {
+	out := api.AgentTemplatePreviewPart{Part: p.Index, Kind: api.AgentTemplatePartKind(p.Kind)}
 	if a := p.Assistant; a != nil {
-		out.Assistant = &api.AssistantTemplatePreviewAssistant{
+		out.Agent = &api.AgentTemplatePreviewAgent{
 			AgentId: optionalID(a.ID), DisplayName: a.DisplayName, Instructions: a.Instructions, KeepsInstructions: a.Keeps,
 			Provider: a.Provider, Model: a.Model, Keyed: a.Keyed,
 		}
@@ -153,17 +153,17 @@ func toPreviewPart(p applying.PartPreview) (api.AssistantTemplatePreviewPart, er
 		if err := json.Unmarshal(wf.Definition, &def); err != nil {
 			return out, fmt.Errorf("templates/httpapi: a workflow part's definition: %w", err)
 		}
-		out.Workflow = &api.AssistantTemplatePreviewWorkflow{Name: wf.Name, Definition: def, Payers: toPayers(wf.Payers)}
+		out.Workflow = &api.AgentTemplatePreviewWorkflow{Name: wf.Name, Definition: def, Payers: toPayers(wf.Payers)}
 	}
 	if sk := p.Skill; sk != nil {
-		files := make([]api.AssistantTemplateFile, len(sk.Files))
+		files := make([]api.AgentTemplateFile, len(sk.Files))
 		for i, f := range sk.Files {
-			files[i] = api.AssistantTemplateFile{Path: f.Path, Content: f.Content}
+			files[i] = api.AgentTemplateFile{Path: f.Path, Content: f.Content}
 		}
-		out.Skill = &api.AssistantTemplatePreviewSkill{Files: files, Digest: sk.Digest, Approves: sk.Approves}
+		out.Skill = &api.AgentTemplatePreviewSkill{Files: files, Digest: sk.Digest, Approves: sk.Approves}
 	}
 	if r := p.Refusal; r != nil {
-		out.Refusal = &api.AssistantTemplateRefusal{Code: api.AssistantTemplateRefusalCode(r.Code), Message: r.Message()}
+		out.Refusal = &api.AgentTemplateRefusal{Code: api.AgentTemplateRefusalCode(r.Code), Message: r.Message()}
 		if len(r.Problems) > 0 {
 			problems, err := toProblems(r.Problems)
 			if err != nil {
@@ -183,17 +183,17 @@ func toPayers(payers []workflows.Payer) []api.WorkflowPayer {
 	return out
 }
 
-func toApplied(a applying.Applied) api.AppliedAssistantTemplate {
-	return api.AppliedAssistantTemplate{
-		Id: types.UUID(a.ID), TemplateId: a.TemplateID, Source: api.AssistantTemplateSource(a.Source), TemplateVersion: a.Version,
+func toApplied(a applying.Applied) api.AppliedAgentTemplate {
+	return api.AppliedAgentTemplate{
+		Id: types.UUID(a.ID), TemplateId: a.TemplateID, Source: api.AgentTemplateSource(a.Source), TemplateVersion: a.Version,
 		Values: a.Values, AppliedBy: optionalID(a.AppliedBy), OwnerId: optionalID(a.OwnerID), AppliedAt: a.AppliedAt, Parts: toParts(a.Parts),
 	}
 }
 
-func toParts(parts []applying.AppliedPart) []api.AppliedAssistantTemplatePart {
-	out := make([]api.AppliedAssistantTemplatePart, len(parts))
+func toParts(parts []applying.AppliedPart) []api.AppliedAgentTemplatePart {
+	out := make([]api.AppliedAgentTemplatePart, len(parts))
 	for i, p := range parts {
-		out[i] = api.AppliedAssistantTemplatePart{Part: p.Index, Kind: api.AssistantTemplatePartKind(p.Kind), Id: types.UUID(p.ID), Created: p.Created}
+		out[i] = api.AppliedAgentTemplatePart{Part: p.Index, Kind: api.AgentTemplatePartKind(p.Kind), Id: types.UUID(p.ID), Created: p.Created}
 		if p.Kind == "skill" {
 			out[i].Approved = new(p.Approved)
 		}
@@ -203,13 +203,13 @@ func toParts(parts []applying.AppliedPart) []api.AppliedAssistantTemplatePart {
 
 // toProblems are problems as the contract carries them, each code in the
 // list the contract has it in.
-func toProblems(problems []templates.Problem) ([]api.AssistantTemplateProblem, error) {
-	out := make([]api.AssistantTemplateProblem, len(problems))
+func toProblems(problems []templates.Problem) ([]api.AgentTemplateProblem, error) {
+	out := make([]api.AgentTemplateProblem, len(problems))
 	for i, p := range problems {
-		out[i] = api.AssistantTemplateProblem{Path: p.Path, Message: p.Message}
+		out[i] = api.AgentTemplateProblem{Path: p.Path, Message: p.Message}
 		var err error
-		if api.AssistantTemplateProblemCode(p.Code).Valid() {
-			err = out[i].Code.FromAssistantTemplateProblemCode(api.AssistantTemplateProblemCode(p.Code))
+		if api.AgentTemplateProblemCode(p.Code).Valid() {
+			err = out[i].Code.FromAgentTemplateProblemCode(api.AgentTemplateProblemCode(p.Code))
 		} else {
 			err = out[i].Code.FromWorkflowProblemCode(api.WorkflowProblemCode(p.Code))
 		}

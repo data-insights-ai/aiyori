@@ -119,13 +119,13 @@ func (o ops) direct(ctx context.Context, assistantID types.UUID) (api.Channel, e
 	return call[api.Channel](ctx, o, "openDirectChannel", http.MethodPost, "/direct-channels", api.DirectChannelRequest{UserIds: []types.UUID{assistantID}})
 }
 
-func (o ops) confirmations(ctx context.Context) (api.AssistantConfirmationList, error) {
-	return call[api.AssistantConfirmationList](ctx, o, "listAgentConfirmations", http.MethodGet, "/agent-confirmations", nil)
+func (o ops) confirmations(ctx context.Context) (api.AgentConfirmationList, error) {
+	return call[api.AgentConfirmationList](ctx, o, "listAgentConfirmations", http.MethodGet, "/agent-confirmations", nil)
 }
 
-func (o ops) decide(ctx context.Context, id string, confirm bool) (api.AssistantConfirmation, error) {
-	return call[api.AssistantConfirmation](ctx, o, "decideAgentConfirmation", http.MethodPut,
-		"/agent-confirmations/"+url.PathEscape(id)+"/decision", api.AssistantConfirmationDecision{Confirm: confirm})
+func (o ops) decide(ctx context.Context, id string, confirm bool) (api.AgentConfirmation, error) {
+	return call[api.AgentConfirmation](ctx, o, "decideAgentConfirmation", http.MethodPut,
+		"/agent-confirmations/"+url.PathEscape(id)+"/decision", api.AgentConfirmationDecision{Confirm: confirm})
 }
 
 // recorder keeps an operation's answer, up to maxAnswer.

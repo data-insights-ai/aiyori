@@ -6,8 +6,8 @@ import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 
-// assistant-template.changed makes the gallery and each template stale,
-// applied-assistant-template.changed the applied templates (realtime.ts).
+// agent-template.changed makes the gallery and each template stale,
+// applied-agent-template.changed the applied templates (realtime.ts).
 export const templateKeys = {
   all: ['templates'] as const,
   /** The gallery and each template's definition. */
@@ -20,16 +20,16 @@ export const templateKeys = {
   appliedOne: (id: string) => ['templates', 'applied', id] as const,
 };
 
-export type TemplateSummary = components['schemas']['AssistantTemplateSummary'];
-export type TemplateTexts = components['schemas']['AssistantTemplateTexts'];
-export type Template = components['schemas']['AssistantTemplate'];
-export type Parameter = components['schemas']['AssistantTemplateParameter'];
-export type Application = components['schemas']['AssistantTemplateApplication'];
-export type AssistantChoice = components['schemas']['AssistantTemplateAssistantChoice'];
-export type Preview = components['schemas']['AssistantTemplatePreview'];
-export type PreviewPart = components['schemas']['AssistantTemplatePreviewPart'];
-export type Problem = components['schemas']['AssistantTemplateProblem'];
-export type Applied = components['schemas']['AppliedAssistantTemplate'];
+export type TemplateSummary = components['schemas']['AgentTemplateSummary'];
+export type TemplateTexts = components['schemas']['AgentTemplateTexts'];
+export type Template = components['schemas']['AgentTemplate'];
+export type Parameter = components['schemas']['AgentTemplateParameter'];
+export type Application = components['schemas']['AgentTemplateApplication'];
+export type AssistantChoice = components['schemas']['AgentTemplateAgentChoice'];
+export type Preview = components['schemas']['AgentTemplatePreview'];
+export type PreviewPart = components['schemas']['AgentTemplatePreviewPart'];
+export type Problem = components['schemas']['AgentTemplateProblem'];
+export type Applied = components['schemas']['AppliedAgentTemplate'];
 
 /** The shipped templates, with their texts in each language. */
 export function useTemplates() {
@@ -104,7 +104,7 @@ export function useRemoveApplied(id: string) {
   return useMutation({
     mutationFn: async (keepAssistant: boolean) => {
       const { data, error, response } = await api.DELETE('/applied-agent-templates/{appliedId}', {
-        params: { path: { appliedId: id }, query: { keepAssistant } },
+        params: { path: { appliedId: id }, query: { keepAgent: keepAssistant } },
       });
       if (error) fail(error, response);
       return data;
@@ -113,7 +113,7 @@ export function useRemoveApplied(id: string) {
   });
 }
 
-export type Removal = components['schemas']['AppliedAssistantTemplateRemoval'];
+export type Removal = components['schemas']['AppliedAgentTemplateRemoval'];
 
 /** The applied templates the caller owns or applied, and for an admin the
  * organization's, newest first, a page at a time. */

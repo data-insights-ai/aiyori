@@ -8,7 +8,7 @@ import { mockHint, mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 
 type Message = components['schemas']['Message'];
-type Preview = components['schemas']['AssistantAnswerPreview'];
+type Preview = components['schemas']['AgentAnswerPreview'];
 
 // Answers held for the caller, as the api holds an answer whose run read
 // their own calendar, Drive or mail where others read: a mention with

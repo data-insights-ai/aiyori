@@ -24,7 +24,7 @@ async function applyStandup() {
       templateId: 'daily-standup',
       templateVersion: 1,
       values: { channel: general, questions: 'What blocks you?' },
-      assistant: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
+      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
     },
   });
   expect(error).toBeUndefined();
@@ -53,7 +53,7 @@ test('removing asks first, turns off the agent it created and says what became o
   expect(record.getByText('Turned off')).toBeInTheDocument();
   expect(record.getAllByText('Removed')).toHaveLength(2);
   expect(record.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
-  // The list refetched on applied-assistant-template.changed.
+  // The list refetched on applied-agent-template.changed.
   const list = screen.getByRole('region', { name: 'Applied templates' });
   await waitFor(() => {
     expect(within(list).queryByRole('button', { name: /Daily standup/ })).not.toBeInTheDocument();

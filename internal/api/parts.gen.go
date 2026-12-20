@@ -243,11 +243,11 @@ type AssistantOperations interface {
 	SetAiBilling(ctx context.Context, request SetAiBillingRequestObject) (SetAiBillingResponseObject, error)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
 	SetAiSearch(ctx context.Context, request SetAiSearchRequestObject) (SetAiSearchResponseObject, error)
-	ListAiKeys(ctx context.Context, request ListAiKeysRequestObject) (ListAiKeysResponseObject, error)
-	CreateAiKey(ctx context.Context, request CreateAiKeyRequestObject) (CreateAiKeyResponseObject, error)
-	DeleteAiKey(ctx context.Context, request DeleteAiKeyRequestObject) (DeleteAiKeyResponseObject, error)
-	ReplaceAiKeySecret(ctx context.Context, request ReplaceAiKeySecretRequestObject) (ReplaceAiKeySecretResponseObject, error)
-	SetAiKeyLimits(ctx context.Context, request SetAiKeyLimitsRequestObject) (SetAiKeyLimitsResponseObject, error)
+	ListAiProviders(ctx context.Context, request ListAiProvidersRequestObject) (ListAiProvidersResponseObject, error)
+	CreateAiProvider(ctx context.Context, request CreateAiProviderRequestObject) (CreateAiProviderResponseObject, error)
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
+	SetAiProviderLimits(ctx context.Context, request SetAiProviderLimitsRequestObject) (SetAiProviderLimitsResponseObject, error)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
 	CreateSkill(ctx context.Context, request CreateSkillRequestObject) (CreateSkillResponseObject, error)
 	GetSkill(ctx context.Context, request GetSkillRequestObject) (GetSkillResponseObject, error)
@@ -259,6 +259,7 @@ type AssistantOperations interface {
 	GetSkillProposal(ctx context.Context, request GetSkillProposalRequestObject) (GetSkillProposalResponseObject, error)
 	AcceptSkillProposal(ctx context.Context, request AcceptSkillProposalRequestObject) (AcceptSkillProposalResponseObject, error)
 	RejectSkillProposal(ctx context.Context, request RejectSkillProposalRequestObject) (RejectSkillProposalResponseObject, error)
+	GetAiRunUse(ctx context.Context, request GetAiRunUseRequestObject) (GetAiRunUseResponseObject, error)
 	ListAiPersonLimits(ctx context.Context, request ListAiPersonLimitsRequestObject) (ListAiPersonLimitsResponseObject, error)
 	SetAiPersonLimit(ctx context.Context, request SetAiPersonLimitRequestObject) (SetAiPersonLimitResponseObject, error)
 	DeleteAiPersonLimit(ctx context.Context, request DeleteAiPersonLimitRequestObject) (DeleteAiPersonLimitResponseObject, error)
@@ -544,6 +545,7 @@ func (IntegrationsPart) fragment() string { return "api/modules/integrations.yam
 type InvocationsOperations interface {
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
 	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
+	GetAgentInvocationUse(ctx context.Context, request GetAgentInvocationUseRequestObject) (GetAgentInvocationUseResponseObject, error)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
 	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
 	CreateAgent(ctx context.Context, request CreateAgentRequestObject) (CreateAgentResponseObject, error)
@@ -729,6 +731,7 @@ type WorkflowsOperations interface {
 	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
 	GetWorkflowPolicy(ctx context.Context, request GetWorkflowPolicyRequestObject) (GetWorkflowPolicyResponseObject, error)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
 	SetChannelWorkflowLimits(ctx context.Context, request SetChannelWorkflowLimitsRequestObject) (SetChannelWorkflowLimitsResponseObject, error)
 }
@@ -742,7 +745,7 @@ func (WorkflowsPart) fragment() string { return "api/modules/workflows.yaml" }
 // x-personal-data: what its personal-data part writes into the export.
 var PersonalFields = map[string][]string{
 	"agents":            {},
-	"assistant":         {"assistantRuns", "answerRatings", "assistantVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiKeys", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
+	"assistant":         {"agentRuns", "answerRatings", "agentVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiProviders", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
 	"connectors":        {"connectors", "connectorConnections", "connectorApps"},
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
@@ -759,7 +762,7 @@ var PersonalFields = map[string][]string{
 	"invocations":       {"agentInvocations", "ownedAgentInvocations", "agentConsents", "agentPolicies", "agentSwitches", "agentNotices", "agentEnvelopeOptIns"},
 	"mcp":               {},
 	"meetings":          {"meetingFeeds", "followedCalls"},
-	"memory":            {"assistantNotes", "channelEntries"},
+	"memory":            {"agentNotes", "channelEntries"},
 	"previews":          {},
 	"reminders":         {"reminders"},
 	"scanning":          {},

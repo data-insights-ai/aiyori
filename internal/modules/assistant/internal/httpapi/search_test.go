@@ -11,7 +11,7 @@ import (
 
 func TestTheSearchModelThroughTheAPI(t *testing.T) {
 	h := newServer(t)
-	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/agent-models?purpose=search", nil), http.StatusOK)
+	models := decode[api.AgentModelList](t, do(t, h, http.MethodGet, "/agent-models?purpose=search", nil), http.StatusOK)
 	if len(models.Items) != 1 || models.Items[0].Id != "test-embed" || !models.Items[0].Keyed {
 		t.Fatalf("embedding models %+v", models)
 	}

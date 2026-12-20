@@ -28,10 +28,9 @@ const settings = [
   'devices',
   'api-keys',
   'agents',
-  'ai/skills',
   'ai/skill-proposals',
   'ai/rules',
-  'ai/keys',
+  'ai/providers',
   'ai/templates',
   'connectors',
   'groups',
@@ -43,15 +42,14 @@ const admin = [
   'workspace',
   'sign-on',
   'agents',
+  'limits',
   'retention',
   'labels',
   'workflows',
   'imports',
-  'ai/instructions',
-  'ai/skills',
   'ai/rules',
   'ai/connectors',
-  'ai/keys',
+  'ai/providers',
   'commands',
   'meeting-tools',
   'hosts',
@@ -144,6 +142,26 @@ export const screens: Screen[] = [
     open: async (page) => {
       await page.getByRole('button', { name: de('New agent') }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    // An agent's rules for agents, opened in its record.
+    name: 'dialog-assistant-rules',
+    path: () => '/settings/agents',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Regeln für Research Aid' }).click();
+      await expect(dialog.getByRole('note').first()).toBeVisible();
+    },
+    // A phone's layout mounts the page again, which closes the record.
+    shown: async (page) => {
+      if (await page.getByRole('dialog').isVisible()) return;
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Regeln für Research Aid' })
+        .click();
     },
   },
   {

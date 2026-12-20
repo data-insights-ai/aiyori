@@ -48,9 +48,9 @@ func TestADraftIsRevisedThroughTheAPI(t *testing.T) {
 		r.got.Ask.Instruction != want.Instruction || !slices.Equal(r.got.Ask.Context, want.Context) {
 		t.Errorf("started %+v from %+v", started, r.got)
 	}
-	r.with = assistant.DraftRevision{Problem: "noAssistant"}
+	r.with = assistant.DraftRevision{Problem: "noAgent"}
 	refused := decode[api.DraftRevisionResult](t, do(t, h, http.MethodPost, path, map[string]any{"draft": "hi", "preset": "shorter"}), http.StatusOK)
-	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAssistant || refused.AnswerId != nil || refused.AgentId != nil {
+	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAgent || refused.AnswerId != nil || refused.AgentId != nil {
 		t.Errorf("refused %+v", refused)
 	}
 }

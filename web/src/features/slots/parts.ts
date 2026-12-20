@@ -223,7 +223,7 @@ export interface AgentKind {
    * assistant's model), if anything. */
   Detail?: Part<{ agentId: string }>;
   /** What its runtime says above the list on the page (the organization's
-   * instructions, a missing AI key), if anything. */
+   * instructions, a missing AI provider), if anything. */
   Lead?: Part<{ place: AgentPlace }>;
 }
 

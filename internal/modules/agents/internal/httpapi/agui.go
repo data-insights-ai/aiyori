@@ -256,7 +256,7 @@ func (st *stream) finished() {
 
 // interrupt shows the confirmation as the tool call it is and ends the
 // run with an interrupt the client resumes with its id.
-func (st *stream) interrupt(reply api.Message, c api.AssistantConfirmation) {
+func (st *stream) interrupt(reply api.Message, c api.AgentConfirmation) {
 	id := c.Id.String()
 	args, err := json.Marshal(c.Input)
 	if err != nil {

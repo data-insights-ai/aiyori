@@ -39,9 +39,13 @@ first release they are the whole section.
   | the workspace setting `serviceAccountCreation` | `externalAgentCreation` |
   | the notification setting `assistantReactions` | `agentReactions` |
   | the retention policy's `assistantRunDays` | `agentRunDays` |
-  | the export's `serviceAccountWebhooks` | `agentWebhooks` |
+  | the export's `serviceAccountWebhooks`, `assistantRuns`, `assistantVersions`, `assistantNotes` | `agentWebhooks`, `agentRuns`, `agentVersions`, `agentNotes` |
   | `/assistant-models`, `/assistant-instructions`, `/assistant-trust-policy`, `/assistant-hooks`, `/assistant-confirmations`, `/assistant-event-rules`, `/assistant-answers`, `/assistant-tasks`, `/assistant-templates`, `/assistant-template-validations`, `/assistant-template-previews`, `/applied-assistant-templates` | the same paths starting `/agent-` and `/applied-agent-templates`; `{assistantTaskId}` is `{agentTaskId}` |
   | every operation and MCP tool named `…Assistant…` (`askAssistant`, `listAssistantTasks`, `applyAssistantTemplate` and the others on those paths) | the same name with `Agent` (`askAgent`, `listAgentTasks`, `applyAgentTemplate`) |
+  | a template part of kind `assistant`; a template application's and a preview part's `assistant`; `removeAppliedAssistantTemplate`'s `keepAssistant`; the template problems `assistantPart` and `templateAssistant` | kind `agent`; `agent`; `keepAgent`; `agentPart` and `templateAgent` |
+  | a command's `source` `assistant` | `agent` |
+  | the problem `noAssistant` of a translation, a draft revision or an answer | `noAgent` |
+  | the schemas `Assistant`, `AssistantChange`, `AssistantCapabilities` and every other `…Assistant…` schema (`AssistantNote`, `AssistantTemplate`, `NotAskedAssistant` …) | `HostedAgent`, `HostedAgentChange`, `HostedAgentCapabilities` and the same name with `Agent` (`AgentNote`, `AgentTemplate`, `NotAskedAgent` …); a generated client's types follow |
   | the A2A card's name and texts "An assistant" | "An agent" |
   | a channel entry's `by.kind` `assistant` | `agent` |
 
@@ -57,6 +61,40 @@ first release they are the whole section.
   operation on an agent needs only the scope of its runtime:
   `assistant:*` for a hosted agent, `identity:*` for an external one.
   MCP tools follow the operations' new names.
+- AI keys are AI providers: `/ai-keys` is `/ai-providers`, its
+  operations and MCP tools are `listAiProviders`, `createAiProvider`,
+  `deleteAiProvider`, `replaceAiProviderSecret` and
+  `setAiProviderLimits`, the path parameter is `aiProviderId`, and a
+  person's export holds `aiProviders` in place of `aiKeys`. The web app
+  says "AI providers and usage" under `/settings/ai/providers` and
+  `/admin/ai/providers`.
+- Rules, skills, skill proposals and connectors name their scope with
+  one schema, `AgentScope` (`organization`, `channel`, `person`,
+  `agent`), in place of `AssistantHookScope`, `SkillScope`,
+  `ConnectorScope` and the scope of a capability's rule. A client sends
+  and reads `agent` where it used `assistant`, for example
+  `listSkills?scope=agent&ownerId=…`.
+
+### Added
+
+- Admins read what the hourly limits used in the last hour:
+  `getAgentInvocationUse` names the askers and conversations with the
+  most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`
+  and `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, `getAiRunUse` the people
+  with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
+  `getWorkflowRunUse` the workflows with the most runs, each in its
+  channel, with their open runs.
+- **Administration → Limits** shows every limit on what agents use, each
+  beside what the busiest used of it: agent invocations per person and
+  conversation, runs per person, money per person on the AI providers,
+  and workflow runs. The caps left **Administration → Agents** and the
+  personal spending limits left **AI providers and usage** for it.
+- One **Rules for agents** page per scope holds its instructions, rules,
+  skills and connectors and says what comes before it: **Administration
+  → AI → Rules for agents** for the workspace, **Settings → AI → Rules
+  for agents** for oneself, a channel's **Details → Agents**, and an
+  agent's dialog. It replaces the pages Instructions, Skills and Rules;
+  their old addresses lead to it.
 
 ### Changed
 

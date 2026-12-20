@@ -61,6 +61,312 @@ func (e AgentAddressing) Valid() bool {
 	}
 }
 
+// Defines values for AgentAnswerPreviewDecision.
+const (
+	AgentAnswerPreviewDecisionPosted  AgentAnswerPreviewDecision = "posted"
+	AgentAnswerPreviewDecisionPrivate AgentAnswerPreviewDecision = "private"
+)
+
+// Valid indicates whether the value is a known member of the AgentAnswerPreviewDecision enum.
+func (e AgentAnswerPreviewDecision) Valid() bool {
+	switch e {
+	case AgentAnswerPreviewDecisionPosted:
+		return true
+	case AgentAnswerPreviewDecisionPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentConfirmationState.
+const (
+	AgentConfirmationStateConfirmed AgentConfirmationState = "confirmed"
+	AgentConfirmationStateExpired   AgentConfirmationState = "expired"
+	AgentConfirmationStatePending   AgentConfirmationState = "pending"
+	AgentConfirmationStateRefused   AgentConfirmationState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the AgentConfirmationState enum.
+func (e AgentConfirmationState) Valid() bool {
+	switch e {
+	case AgentConfirmationStateConfirmed:
+		return true
+	case AgentConfirmationStateExpired:
+		return true
+	case AgentConfirmationStatePending:
+		return true
+	case AgentConfirmationStateRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentConfirmationAskReason.
+const (
+	AgentConfirmationAskReasonAfterResult AgentConfirmationAskReason = "afterResult"
+	AgentConfirmationAskReasonAlways      AgentConfirmationAskReason = "always"
+	AgentConfirmationAskReasonDefault     AgentConfirmationAskReason = "default"
+	AgentConfirmationAskReasonGuard       AgentConfirmationAskReason = "guard"
+	AgentConfirmationAskReasonJudge       AgentConfirmationAskReason = "judge"
+	AgentConfirmationAskReasonJudgeStreak AgentConfirmationAskReason = "judgeStreak"
+	AgentConfirmationAskReasonRate        AgentConfirmationAskReason = "rate"
+	AgentConfirmationAskReasonRule        AgentConfirmationAskReason = "rule"
+)
+
+// Valid indicates whether the value is a known member of the AgentConfirmationAskReason enum.
+func (e AgentConfirmationAskReason) Valid() bool {
+	switch e {
+	case AgentConfirmationAskReasonAfterResult:
+		return true
+	case AgentConfirmationAskReasonAlways:
+		return true
+	case AgentConfirmationAskReasonDefault:
+		return true
+	case AgentConfirmationAskReasonGuard:
+		return true
+	case AgentConfirmationAskReasonJudge:
+		return true
+	case AgentConfirmationAskReasonJudgeStreak:
+		return true
+	case AgentConfirmationAskReasonRate:
+		return true
+	case AgentConfirmationAskReasonRule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentDestinationKind.
+const (
+	AgentDestinationKindEvent  AgentDestinationKind = "event"
+	AgentDestinationKindFile   AgentDestinationKind = "file"
+	AgentDestinationKindFolder AgentDestinationKind = "folder"
+	AgentDestinationKindForm   AgentDestinationKind = "form"
+	AgentDestinationKindHost   AgentDestinationKind = "host"
+	AgentDestinationKindMail   AgentDestinationKind = "mail"
+	AgentDestinationKindQuery  AgentDestinationKind = "query"
+	AgentDestinationKindThread AgentDestinationKind = "thread"
+)
+
+// Valid indicates whether the value is a known member of the AgentDestinationKind enum.
+func (e AgentDestinationKind) Valid() bool {
+	switch e {
+	case AgentDestinationKindEvent:
+		return true
+	case AgentDestinationKindFile:
+		return true
+	case AgentDestinationKindFolder:
+		return true
+	case AgentDestinationKindForm:
+		return true
+	case AgentDestinationKindHost:
+		return true
+	case AgentDestinationKindMail:
+		return true
+	case AgentDestinationKindQuery:
+		return true
+	case AgentDestinationKindThread:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentEventRuleKind.
+const (
+	AgentEventRuleKindActionItem AgentEventRuleKind = "actionItem"
+	AgentEventRuleKindFile       AgentEventRuleKind = "file"
+	AgentEventRuleKindMember     AgentEventRuleKind = "member"
+	AgentEventRuleKindMessage    AgentEventRuleKind = "message"
+	AgentEventRuleKindQuestion   AgentEventRuleKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the AgentEventRuleKind enum.
+func (e AgentEventRuleKind) Valid() bool {
+	switch e {
+	case AgentEventRuleKindActionItem:
+		return true
+	case AgentEventRuleKindFile:
+		return true
+	case AgentEventRuleKindMember:
+		return true
+	case AgentEventRuleKindMessage:
+		return true
+	case AgentEventRuleKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentGuard.
+const (
+	AgentGuardCredentials      AgentGuard = "credentials"
+	AgentGuardFetchingFormulas AgentGuard = "fetchingFormulas"
+	AgentGuardPayment          AgentGuard = "payment"
+	AgentGuardPermanentDelete  AgentGuard = "permanentDelete"
+	AgentGuardPublicShare      AgentGuard = "publicShare"
+)
+
+// Valid indicates whether the value is a known member of the AgentGuard enum.
+func (e AgentGuard) Valid() bool {
+	switch e {
+	case AgentGuardCredentials:
+		return true
+	case AgentGuardFetchingFormulas:
+		return true
+	case AgentGuardPayment:
+		return true
+	case AgentGuardPermanentDelete:
+		return true
+	case AgentGuardPublicShare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookEvents.
+const (
+	AgentHookEventsToolscall AgentHookEvents = "tools/call"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookEvents enum.
+func (e AgentHookEvents) Valid() bool {
+	switch e {
+	case AgentHookEventsToolscall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookMode.
+const (
+	AgentHookModeActive AgentHookMode = "active"
+	AgentHookModeAudit  AgentHookMode = "audit"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookMode enum.
+func (e AgentHookMode) Valid() bool {
+	switch e {
+	case AgentHookModeActive:
+		return true
+	case AgentHookModeAudit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookPhase.
+const (
+	AgentHookPhaseRequest  AgentHookPhase = "request"
+	AgentHookPhaseResponse AgentHookPhase = "response"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookPhase enum.
+func (e AgentHookPhase) Valid() bool {
+	switch e {
+	case AgentHookPhaseRequest:
+		return true
+	case AgentHookPhaseResponse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookType.
+const (
+	AgentHookTypeMutation   AgentHookType = "mutation"
+	AgentHookTypeValidation AgentHookType = "validation"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookType enum.
+func (e AgentHookType) Valid() bool {
+	switch e {
+	case AgentHookTypeMutation:
+		return true
+	case AgentHookTypeValidation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookAction.
+const (
+	AgentHookActionAllow   AgentHookAction = "allow"
+	AgentHookActionCap     AgentHookAction = "cap"
+	AgentHookActionConfirm AgentHookAction = "confirm"
+	AgentHookActionDeny    AgentHookAction = "deny"
+	AgentHookActionRedact  AgentHookAction = "redact"
+	AgentHookActionTrust   AgentHookAction = "trust"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookAction enum.
+func (e AgentHookAction) Valid() bool {
+	switch e {
+	case AgentHookActionAllow:
+		return true
+	case AgentHookActionCap:
+		return true
+	case AgentHookActionConfirm:
+		return true
+	case AgentHookActionDeny:
+		return true
+	case AgentHookActionRedact:
+		return true
+	case AgentHookActionTrust:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentHookRequestMode.
+const (
+	AgentHookRequestModeActive AgentHookRequestMode = "active"
+	AgentHookRequestModeAudit  AgentHookRequestMode = "audit"
+)
+
+// Valid indicates whether the value is a known member of the AgentHookRequestMode enum.
+func (e AgentHookRequestMode) Valid() bool {
+	switch e {
+	case AgentHookRequestModeActive:
+		return true
+	case AgentHookRequestModeAudit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMode.
+const (
+	AgentModeMention AgentMode = "mention"
+	AgentModeObserve AgentMode = "observe"
+	AgentModeOff     AgentMode = "off"
+)
+
+// Valid indicates whether the value is a known member of the AgentMode enum.
+func (e AgentMode) Valid() bool {
+	switch e {
+	case AgentModeMention:
+		return true
+	case AgentModeObserve:
+		return true
+	case AgentModeOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentOwner.
 const (
 	AgentOwnerMe           AgentOwner = "me"
@@ -97,6 +403,336 @@ func (e AgentRuntime) Valid() bool {
 	}
 }
 
+// Defines values for AgentScope.
+const (
+	AgentScopeAgent        AgentScope = "agent"
+	AgentScopeChannel      AgentScope = "channel"
+	AgentScopeOrganization AgentScope = "organization"
+	AgentScopePerson       AgentScope = "person"
+)
+
+// Valid indicates whether the value is a known member of the AgentScope enum.
+func (e AgentScope) Valid() bool {
+	switch e {
+	case AgentScopeAgent:
+		return true
+	case AgentScopeChannel:
+		return true
+	case AgentScopeOrganization:
+		return true
+	case AgentScopePerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTaskKind.
+const (
+	AgentTaskKindConnector AgentTaskKind = "connector"
+	AgentTaskKindFollowUp  AgentTaskKind = "followUp"
+	AgentTaskKindRecurring AgentTaskKind = "recurring"
+)
+
+// Valid indicates whether the value is a known member of the AgentTaskKind enum.
+func (e AgentTaskKind) Valid() bool {
+	switch e {
+	case AgentTaskKindConnector:
+		return true
+	case AgentTaskKindFollowUp:
+		return true
+	case AgentTaskKindRecurring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTaskRepeat.
+const (
+	AgentTaskRepeatDaily    AgentTaskRepeat = "daily"
+	AgentTaskRepeatWeekdays AgentTaskRepeat = "weekdays"
+	AgentTaskRepeatWeekly   AgentTaskRepeat = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the AgentTaskRepeat enum.
+func (e AgentTaskRepeat) Valid() bool {
+	switch e {
+	case AgentTaskRepeatDaily:
+		return true
+	case AgentTaskRepeatWeekdays:
+		return true
+	case AgentTaskRepeatWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTaskRequestRepeat.
+const (
+	AgentTaskRequestRepeatDaily    AgentTaskRequestRepeat = "daily"
+	AgentTaskRequestRepeatWeekdays AgentTaskRequestRepeat = "weekdays"
+	AgentTaskRequestRepeatWeekly   AgentTaskRequestRepeat = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the AgentTaskRequestRepeat enum.
+func (e AgentTaskRequestRepeat) Valid() bool {
+	switch e {
+	case AgentTaskRequestRepeatDaily:
+		return true
+	case AgentTaskRequestRepeatWeekdays:
+		return true
+	case AgentTaskRequestRepeatWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateAgentChoiceOwner.
+const (
+	AgentTemplateAgentChoiceOwnerMe           AgentTemplateAgentChoiceOwner = "me"
+	AgentTemplateAgentChoiceOwnerOrganization AgentTemplateAgentChoiceOwner = "organization"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateAgentChoiceOwner enum.
+func (e AgentTemplateAgentChoiceOwner) Valid() bool {
+	switch e {
+	case AgentTemplateAgentChoiceOwnerMe:
+		return true
+	case AgentTemplateAgentChoiceOwnerOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateParameterType.
+const (
+	AgentTemplateParameterTypeAddresses AgentTemplateParameterType = "addresses"
+	AgentTemplateParameterTypeChannel   AgentTemplateParameterType = "channel"
+	AgentTemplateParameterTypeChannels  AgentTemplateParameterType = "channels"
+	AgentTemplateParameterTypeChoice    AgentTemplateParameterType = "choice"
+	AgentTemplateParameterTypePeople    AgentTemplateParameterType = "people"
+	AgentTemplateParameterTypePerson    AgentTemplateParameterType = "person"
+	AgentTemplateParameterTypeText      AgentTemplateParameterType = "text"
+	AgentTemplateParameterTypeTimeOfDay AgentTemplateParameterType = "timeOfDay"
+	AgentTemplateParameterTypeTimeZone  AgentTemplateParameterType = "timeZone"
+	AgentTemplateParameterTypeWeekdays  AgentTemplateParameterType = "weekdays"
+	AgentTemplateParameterTypeWords     AgentTemplateParameterType = "words"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateParameterType enum.
+func (e AgentTemplateParameterType) Valid() bool {
+	switch e {
+	case AgentTemplateParameterTypeAddresses:
+		return true
+	case AgentTemplateParameterTypeChannel:
+		return true
+	case AgentTemplateParameterTypeChannels:
+		return true
+	case AgentTemplateParameterTypeChoice:
+		return true
+	case AgentTemplateParameterTypePeople:
+		return true
+	case AgentTemplateParameterTypePerson:
+		return true
+	case AgentTemplateParameterTypeText:
+		return true
+	case AgentTemplateParameterTypeTimeOfDay:
+		return true
+	case AgentTemplateParameterTypeTimeZone:
+		return true
+	case AgentTemplateParameterTypeWeekdays:
+		return true
+	case AgentTemplateParameterTypeWords:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplatePartScope.
+const (
+	AgentTemplatePartScopeChannel AgentTemplatePartScope = "channel"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplatePartScope enum.
+func (e AgentTemplatePartScope) Valid() bool {
+	switch e {
+	case AgentTemplatePartScopeChannel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplatePartKind.
+const (
+	AgentTemplatePartKindAgent      AgentTemplatePartKind = "agent"
+	AgentTemplatePartKindMembership AgentTemplatePartKind = "membership"
+	AgentTemplatePartKindSkill      AgentTemplatePartKind = "skill"
+	AgentTemplatePartKindWorkflow   AgentTemplatePartKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplatePartKind enum.
+func (e AgentTemplatePartKind) Valid() bool {
+	switch e {
+	case AgentTemplatePartKindAgent:
+		return true
+	case AgentTemplatePartKindMembership:
+		return true
+	case AgentTemplatePartKindSkill:
+		return true
+	case AgentTemplatePartKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateProblemCode.
+const (
+	AgentTemplateProblemCodeAddress          AgentTemplateProblemCode = "address"
+	AgentTemplateProblemCodeAgentPart        AgentTemplateProblemCode = "agentPart"
+	AgentTemplateProblemCodeDuplicateName    AgentTemplateProblemCode = "duplicateName"
+	AgentTemplateProblemCodeJoinedReference  AgentTemplateProblemCode = "joinedReference"
+	AgentTemplateProblemCodeLanguages        AgentTemplateProblemCode = "languages"
+	AgentTemplateProblemCodeNoParameter      AgentTemplateProblemCode = "noParameter"
+	AgentTemplateProblemCodeParameterName    AgentTemplateProblemCode = "parameterName"
+	AgentTemplateProblemCodeParameterType    AgentTemplateProblemCode = "parameterType"
+	AgentTemplateProblemCodeRefused          AgentTemplateProblemCode = "refused"
+	AgentTemplateProblemCodeTemplateAgent    AgentTemplateProblemCode = "templateAgent"
+	AgentTemplateProblemCodeTemplateId       AgentTemplateProblemCode = "templateId"
+	AgentTemplateProblemCodeUnknownParameter AgentTemplateProblemCode = "unknownParameter"
+	AgentTemplateProblemCodeUnusedParameter  AgentTemplateProblemCode = "unusedParameter"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateProblemCode enum.
+func (e AgentTemplateProblemCode) Valid() bool {
+	switch e {
+	case AgentTemplateProblemCodeAddress:
+		return true
+	case AgentTemplateProblemCodeAgentPart:
+		return true
+	case AgentTemplateProblemCodeDuplicateName:
+		return true
+	case AgentTemplateProblemCodeJoinedReference:
+		return true
+	case AgentTemplateProblemCodeLanguages:
+		return true
+	case AgentTemplateProblemCodeNoParameter:
+		return true
+	case AgentTemplateProblemCodeParameterName:
+		return true
+	case AgentTemplateProblemCodeParameterType:
+		return true
+	case AgentTemplateProblemCodeRefused:
+		return true
+	case AgentTemplateProblemCodeTemplateAgent:
+		return true
+	case AgentTemplateProblemCodeTemplateId:
+		return true
+	case AgentTemplateProblemCodeUnknownParameter:
+		return true
+	case AgentTemplateProblemCodeUnusedParameter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateRefusalCode.
+const (
+	AgentTemplateRefusalCodeConflict  AgentTemplateRefusalCode = "conflict"
+	AgentTemplateRefusalCodeForbidden AgentTemplateRefusalCode = "forbidden"
+	AgentTemplateRefusalCodeInvalid   AgentTemplateRefusalCode = "invalid"
+	AgentTemplateRefusalCodeNotFound  AgentTemplateRefusalCode = "notFound"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateRefusalCode enum.
+func (e AgentTemplateRefusalCode) Valid() bool {
+	switch e {
+	case AgentTemplateRefusalCodeConflict:
+		return true
+	case AgentTemplateRefusalCodeForbidden:
+		return true
+	case AgentTemplateRefusalCodeInvalid:
+		return true
+	case AgentTemplateRefusalCodeNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateSource.
+const (
+	AgentTemplateSourceShipped AgentTemplateSource = "shipped"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateSource enum.
+func (e AgentTemplateSource) Valid() bool {
+	switch e {
+	case AgentTemplateSourceShipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTrustLevel.
+const (
+	AgentTrustLevelAll          AgentTrustLevel = "all"
+	AgentTrustLevelConversation AgentTrustLevel = "conversation"
+	AgentTrustLevelTarget       AgentTrustLevel = "target"
+	AgentTrustLevelTool         AgentTrustLevel = "tool"
+)
+
+// Valid indicates whether the value is a known member of the AgentTrustLevel enum.
+func (e AgentTrustLevel) Valid() bool {
+	switch e {
+	case AgentTrustLevelAll:
+		return true
+	case AgentTrustLevelConversation:
+		return true
+	case AgentTrustLevelTarget:
+		return true
+	case AgentTrustLevelTool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTrustPolicyMaxLevels.
+const (
+	AgentTrustPolicyMaxLevelsAll          AgentTrustPolicyMaxLevels = "all"
+	AgentTrustPolicyMaxLevelsAsk          AgentTrustPolicyMaxLevels = "ask"
+	AgentTrustPolicyMaxLevelsConversation AgentTrustPolicyMaxLevels = "conversation"
+	AgentTrustPolicyMaxLevelsTarget       AgentTrustPolicyMaxLevels = "target"
+	AgentTrustPolicyMaxLevelsTool         AgentTrustPolicyMaxLevels = "tool"
+)
+
+// Valid indicates whether the value is a known member of the AgentTrustPolicyMaxLevels enum.
+func (e AgentTrustPolicyMaxLevels) Valid() bool {
+	switch e {
+	case AgentTrustPolicyMaxLevelsAll:
+		return true
+	case AgentTrustPolicyMaxLevelsAsk:
+		return true
+	case AgentTrustPolicyMaxLevelsConversation:
+		return true
+	case AgentTrustPolicyMaxLevelsTarget:
+		return true
+	case AgentTrustPolicyMaxLevelsTool:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiBillingPolicy.
 const (
 	AiBillingPolicyChannelAndUser AiBillingPolicy = "channel_and_user"
@@ -118,21 +754,21 @@ func (e AiBillingPolicy) Valid() bool {
 	}
 }
 
-// Defines values for AiKeyScope.
+// Defines values for AiProviderScope.
 const (
-	AiKeyScopeChannel      AiKeyScope = "channel"
-	AiKeyScopeOrganization AiKeyScope = "organization"
-	AiKeyScopePerson       AiKeyScope = "person"
+	AiProviderScopeChannel      AiProviderScope = "channel"
+	AiProviderScopeOrganization AiProviderScope = "organization"
+	AiProviderScopePerson       AiProviderScope = "person"
 )
 
-// Valid indicates whether the value is a known member of the AiKeyScope enum.
-func (e AiKeyScope) Valid() bool {
+// Valid indicates whether the value is a known member of the AiProviderScope enum.
+func (e AiProviderScope) Valid() bool {
 	switch e {
-	case AiKeyScopeChannel:
+	case AiProviderScopeChannel:
 		return true
-	case AiKeyScopeOrganization:
+	case AiProviderScopeOrganization:
 		return true
-	case AiKeyScopePerson:
+	case AiProviderScopePerson:
 		return true
 	default:
 		return false
@@ -424,678 +1060,24 @@ func (e AppManifestIconType) Valid() bool {
 	}
 }
 
-// Defines values for AppliedAssistantTemplateRemovedPartOutcome.
+// Defines values for AppliedAgentTemplateRemovedPartOutcome.
 const (
-	AppliedAssistantTemplateRemovedPartOutcomeDisabled AppliedAssistantTemplateRemovedPartOutcome = "disabled"
-	AppliedAssistantTemplateRemovedPartOutcomeGone     AppliedAssistantTemplateRemovedPartOutcome = "gone"
-	AppliedAssistantTemplateRemovedPartOutcomeKept     AppliedAssistantTemplateRemovedPartOutcome = "kept"
-	AppliedAssistantTemplateRemovedPartOutcomeRemoved  AppliedAssistantTemplateRemovedPartOutcome = "removed"
+	AppliedAgentTemplateRemovedPartOutcomeDisabled AppliedAgentTemplateRemovedPartOutcome = "disabled"
+	AppliedAgentTemplateRemovedPartOutcomeGone     AppliedAgentTemplateRemovedPartOutcome = "gone"
+	AppliedAgentTemplateRemovedPartOutcomeKept     AppliedAgentTemplateRemovedPartOutcome = "kept"
+	AppliedAgentTemplateRemovedPartOutcomeRemoved  AppliedAgentTemplateRemovedPartOutcome = "removed"
 )
 
-// Valid indicates whether the value is a known member of the AppliedAssistantTemplateRemovedPartOutcome enum.
-func (e AppliedAssistantTemplateRemovedPartOutcome) Valid() bool {
+// Valid indicates whether the value is a known member of the AppliedAgentTemplateRemovedPartOutcome enum.
+func (e AppliedAgentTemplateRemovedPartOutcome) Valid() bool {
 	switch e {
-	case AppliedAssistantTemplateRemovedPartOutcomeDisabled:
+	case AppliedAgentTemplateRemovedPartOutcomeDisabled:
 		return true
-	case AppliedAssistantTemplateRemovedPartOutcomeGone:
+	case AppliedAgentTemplateRemovedPartOutcomeGone:
 		return true
-	case AppliedAssistantTemplateRemovedPartOutcomeKept:
+	case AppliedAgentTemplateRemovedPartOutcomeKept:
 		return true
-	case AppliedAssistantTemplateRemovedPartOutcomeRemoved:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantAnswerPreviewDecision.
-const (
-	AssistantAnswerPreviewDecisionPosted  AssistantAnswerPreviewDecision = "posted"
-	AssistantAnswerPreviewDecisionPrivate AssistantAnswerPreviewDecision = "private"
-)
-
-// Valid indicates whether the value is a known member of the AssistantAnswerPreviewDecision enum.
-func (e AssistantAnswerPreviewDecision) Valid() bool {
-	switch e {
-	case AssistantAnswerPreviewDecisionPosted:
-		return true
-	case AssistantAnswerPreviewDecisionPrivate:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantCapabilitiesWithheld.
-const (
-	AssistantCapabilitiesWithheldAccounts AssistantCapabilitiesWithheld = "accounts"
-	AssistantCapabilitiesWithheldSkills   AssistantCapabilitiesWithheld = "skills"
-)
-
-// Valid indicates whether the value is a known member of the AssistantCapabilitiesWithheld enum.
-func (e AssistantCapabilitiesWithheld) Valid() bool {
-	switch e {
-	case AssistantCapabilitiesWithheldAccounts:
-		return true
-	case AssistantCapabilitiesWithheldSkills:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantConfirmationState.
-const (
-	AssistantConfirmationStateConfirmed AssistantConfirmationState = "confirmed"
-	AssistantConfirmationStateExpired   AssistantConfirmationState = "expired"
-	AssistantConfirmationStatePending   AssistantConfirmationState = "pending"
-	AssistantConfirmationStateRefused   AssistantConfirmationState = "refused"
-)
-
-// Valid indicates whether the value is a known member of the AssistantConfirmationState enum.
-func (e AssistantConfirmationState) Valid() bool {
-	switch e {
-	case AssistantConfirmationStateConfirmed:
-		return true
-	case AssistantConfirmationStateExpired:
-		return true
-	case AssistantConfirmationStatePending:
-		return true
-	case AssistantConfirmationStateRefused:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantConfirmationAskReason.
-const (
-	AssistantConfirmationAskReasonAfterResult AssistantConfirmationAskReason = "afterResult"
-	AssistantConfirmationAskReasonAlways      AssistantConfirmationAskReason = "always"
-	AssistantConfirmationAskReasonDefault     AssistantConfirmationAskReason = "default"
-	AssistantConfirmationAskReasonGuard       AssistantConfirmationAskReason = "guard"
-	AssistantConfirmationAskReasonJudge       AssistantConfirmationAskReason = "judge"
-	AssistantConfirmationAskReasonJudgeStreak AssistantConfirmationAskReason = "judgeStreak"
-	AssistantConfirmationAskReasonRate        AssistantConfirmationAskReason = "rate"
-	AssistantConfirmationAskReasonRule        AssistantConfirmationAskReason = "rule"
-)
-
-// Valid indicates whether the value is a known member of the AssistantConfirmationAskReason enum.
-func (e AssistantConfirmationAskReason) Valid() bool {
-	switch e {
-	case AssistantConfirmationAskReasonAfterResult:
-		return true
-	case AssistantConfirmationAskReasonAlways:
-		return true
-	case AssistantConfirmationAskReasonDefault:
-		return true
-	case AssistantConfirmationAskReasonGuard:
-		return true
-	case AssistantConfirmationAskReasonJudge:
-		return true
-	case AssistantConfirmationAskReasonJudgeStreak:
-		return true
-	case AssistantConfirmationAskReasonRate:
-		return true
-	case AssistantConfirmationAskReasonRule:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantDestinationKind.
-const (
-	AssistantDestinationKindEvent  AssistantDestinationKind = "event"
-	AssistantDestinationKindFile   AssistantDestinationKind = "file"
-	AssistantDestinationKindFolder AssistantDestinationKind = "folder"
-	AssistantDestinationKindForm   AssistantDestinationKind = "form"
-	AssistantDestinationKindHost   AssistantDestinationKind = "host"
-	AssistantDestinationKindMail   AssistantDestinationKind = "mail"
-	AssistantDestinationKindQuery  AssistantDestinationKind = "query"
-	AssistantDestinationKindThread AssistantDestinationKind = "thread"
-)
-
-// Valid indicates whether the value is a known member of the AssistantDestinationKind enum.
-func (e AssistantDestinationKind) Valid() bool {
-	switch e {
-	case AssistantDestinationKindEvent:
-		return true
-	case AssistantDestinationKindFile:
-		return true
-	case AssistantDestinationKindFolder:
-		return true
-	case AssistantDestinationKindForm:
-		return true
-	case AssistantDestinationKindHost:
-		return true
-	case AssistantDestinationKindMail:
-		return true
-	case AssistantDestinationKindQuery:
-		return true
-	case AssistantDestinationKindThread:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantEventRuleKind.
-const (
-	AssistantEventRuleKindActionItem AssistantEventRuleKind = "actionItem"
-	AssistantEventRuleKindFile       AssistantEventRuleKind = "file"
-	AssistantEventRuleKindMember     AssistantEventRuleKind = "member"
-	AssistantEventRuleKindMessage    AssistantEventRuleKind = "message"
-	AssistantEventRuleKindQuestion   AssistantEventRuleKind = "question"
-)
-
-// Valid indicates whether the value is a known member of the AssistantEventRuleKind enum.
-func (e AssistantEventRuleKind) Valid() bool {
-	switch e {
-	case AssistantEventRuleKindActionItem:
-		return true
-	case AssistantEventRuleKindFile:
-		return true
-	case AssistantEventRuleKindMember:
-		return true
-	case AssistantEventRuleKindMessage:
-		return true
-	case AssistantEventRuleKindQuestion:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantGuard.
-const (
-	AssistantGuardCredentials      AssistantGuard = "credentials"
-	AssistantGuardFetchingFormulas AssistantGuard = "fetchingFormulas"
-	AssistantGuardPayment          AssistantGuard = "payment"
-	AssistantGuardPermanentDelete  AssistantGuard = "permanentDelete"
-	AssistantGuardPublicShare      AssistantGuard = "publicShare"
-)
-
-// Valid indicates whether the value is a known member of the AssistantGuard enum.
-func (e AssistantGuard) Valid() bool {
-	switch e {
-	case AssistantGuardCredentials:
-		return true
-	case AssistantGuardFetchingFormulas:
-		return true
-	case AssistantGuardPayment:
-		return true
-	case AssistantGuardPermanentDelete:
-		return true
-	case AssistantGuardPublicShare:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookEvents.
-const (
-	AssistantHookEventsToolscall AssistantHookEvents = "tools/call"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookEvents enum.
-func (e AssistantHookEvents) Valid() bool {
-	switch e {
-	case AssistantHookEventsToolscall:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookMode.
-const (
-	AssistantHookModeActive AssistantHookMode = "active"
-	AssistantHookModeAudit  AssistantHookMode = "audit"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookMode enum.
-func (e AssistantHookMode) Valid() bool {
-	switch e {
-	case AssistantHookModeActive:
-		return true
-	case AssistantHookModeAudit:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookPhase.
-const (
-	AssistantHookPhaseRequest  AssistantHookPhase = "request"
-	AssistantHookPhaseResponse AssistantHookPhase = "response"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookPhase enum.
-func (e AssistantHookPhase) Valid() bool {
-	switch e {
-	case AssistantHookPhaseRequest:
-		return true
-	case AssistantHookPhaseResponse:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookType.
-const (
-	AssistantHookTypeMutation   AssistantHookType = "mutation"
-	AssistantHookTypeValidation AssistantHookType = "validation"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookType enum.
-func (e AssistantHookType) Valid() bool {
-	switch e {
-	case AssistantHookTypeMutation:
-		return true
-	case AssistantHookTypeValidation:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookAction.
-const (
-	AssistantHookActionAllow   AssistantHookAction = "allow"
-	AssistantHookActionCap     AssistantHookAction = "cap"
-	AssistantHookActionConfirm AssistantHookAction = "confirm"
-	AssistantHookActionDeny    AssistantHookAction = "deny"
-	AssistantHookActionRedact  AssistantHookAction = "redact"
-	AssistantHookActionTrust   AssistantHookAction = "trust"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookAction enum.
-func (e AssistantHookAction) Valid() bool {
-	switch e {
-	case AssistantHookActionAllow:
-		return true
-	case AssistantHookActionCap:
-		return true
-	case AssistantHookActionConfirm:
-		return true
-	case AssistantHookActionDeny:
-		return true
-	case AssistantHookActionRedact:
-		return true
-	case AssistantHookActionTrust:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookRequestMode.
-const (
-	AssistantHookRequestModeActive AssistantHookRequestMode = "active"
-	AssistantHookRequestModeAudit  AssistantHookRequestMode = "audit"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookRequestMode enum.
-func (e AssistantHookRequestMode) Valid() bool {
-	switch e {
-	case AssistantHookRequestModeActive:
-		return true
-	case AssistantHookRequestModeAudit:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantHookScope.
-const (
-	AssistantHookScopeAssistant    AssistantHookScope = "assistant"
-	AssistantHookScopeChannel      AssistantHookScope = "channel"
-	AssistantHookScopeOrganization AssistantHookScope = "organization"
-	AssistantHookScopePerson       AssistantHookScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the AssistantHookScope enum.
-func (e AssistantHookScope) Valid() bool {
-	switch e {
-	case AssistantHookScopeAssistant:
-		return true
-	case AssistantHookScopeChannel:
-		return true
-	case AssistantHookScopeOrganization:
-		return true
-	case AssistantHookScopePerson:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantMode.
-const (
-	AssistantModeMention AssistantMode = "mention"
-	AssistantModeObserve AssistantMode = "observe"
-	AssistantModeOff     AssistantMode = "off"
-)
-
-// Valid indicates whether the value is a known member of the AssistantMode enum.
-func (e AssistantMode) Valid() bool {
-	switch e {
-	case AssistantModeMention:
-		return true
-	case AssistantModeObserve:
-		return true
-	case AssistantModeOff:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTaskKind.
-const (
-	AssistantTaskKindConnector AssistantTaskKind = "connector"
-	AssistantTaskKindFollowUp  AssistantTaskKind = "followUp"
-	AssistantTaskKindRecurring AssistantTaskKind = "recurring"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTaskKind enum.
-func (e AssistantTaskKind) Valid() bool {
-	switch e {
-	case AssistantTaskKindConnector:
-		return true
-	case AssistantTaskKindFollowUp:
-		return true
-	case AssistantTaskKindRecurring:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTaskRepeat.
-const (
-	AssistantTaskRepeatDaily    AssistantTaskRepeat = "daily"
-	AssistantTaskRepeatWeekdays AssistantTaskRepeat = "weekdays"
-	AssistantTaskRepeatWeekly   AssistantTaskRepeat = "weekly"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTaskRepeat enum.
-func (e AssistantTaskRepeat) Valid() bool {
-	switch e {
-	case AssistantTaskRepeatDaily:
-		return true
-	case AssistantTaskRepeatWeekdays:
-		return true
-	case AssistantTaskRepeatWeekly:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTaskRequestRepeat.
-const (
-	AssistantTaskRequestRepeatDaily    AssistantTaskRequestRepeat = "daily"
-	AssistantTaskRequestRepeatWeekdays AssistantTaskRequestRepeat = "weekdays"
-	AssistantTaskRequestRepeatWeekly   AssistantTaskRequestRepeat = "weekly"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTaskRequestRepeat enum.
-func (e AssistantTaskRequestRepeat) Valid() bool {
-	switch e {
-	case AssistantTaskRequestRepeatDaily:
-		return true
-	case AssistantTaskRequestRepeatWeekdays:
-		return true
-	case AssistantTaskRequestRepeatWeekly:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplateAssistantChoiceOwner.
-const (
-	AssistantTemplateAssistantChoiceOwnerMe           AssistantTemplateAssistantChoiceOwner = "me"
-	AssistantTemplateAssistantChoiceOwnerOrganization AssistantTemplateAssistantChoiceOwner = "organization"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplateAssistantChoiceOwner enum.
-func (e AssistantTemplateAssistantChoiceOwner) Valid() bool {
-	switch e {
-	case AssistantTemplateAssistantChoiceOwnerMe:
-		return true
-	case AssistantTemplateAssistantChoiceOwnerOrganization:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplateParameterType.
-const (
-	AssistantTemplateParameterTypeAddresses AssistantTemplateParameterType = "addresses"
-	AssistantTemplateParameterTypeChannel   AssistantTemplateParameterType = "channel"
-	AssistantTemplateParameterTypeChannels  AssistantTemplateParameterType = "channels"
-	AssistantTemplateParameterTypeChoice    AssistantTemplateParameterType = "choice"
-	AssistantTemplateParameterTypePeople    AssistantTemplateParameterType = "people"
-	AssistantTemplateParameterTypePerson    AssistantTemplateParameterType = "person"
-	AssistantTemplateParameterTypeText      AssistantTemplateParameterType = "text"
-	AssistantTemplateParameterTypeTimeOfDay AssistantTemplateParameterType = "timeOfDay"
-	AssistantTemplateParameterTypeTimeZone  AssistantTemplateParameterType = "timeZone"
-	AssistantTemplateParameterTypeWeekdays  AssistantTemplateParameterType = "weekdays"
-	AssistantTemplateParameterTypeWords     AssistantTemplateParameterType = "words"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplateParameterType enum.
-func (e AssistantTemplateParameterType) Valid() bool {
-	switch e {
-	case AssistantTemplateParameterTypeAddresses:
-		return true
-	case AssistantTemplateParameterTypeChannel:
-		return true
-	case AssistantTemplateParameterTypeChannels:
-		return true
-	case AssistantTemplateParameterTypeChoice:
-		return true
-	case AssistantTemplateParameterTypePeople:
-		return true
-	case AssistantTemplateParameterTypePerson:
-		return true
-	case AssistantTemplateParameterTypeText:
-		return true
-	case AssistantTemplateParameterTypeTimeOfDay:
-		return true
-	case AssistantTemplateParameterTypeTimeZone:
-		return true
-	case AssistantTemplateParameterTypeWeekdays:
-		return true
-	case AssistantTemplateParameterTypeWords:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplatePartScope.
-const (
-	AssistantTemplatePartScopeChannel AssistantTemplatePartScope = "channel"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplatePartScope enum.
-func (e AssistantTemplatePartScope) Valid() bool {
-	switch e {
-	case AssistantTemplatePartScopeChannel:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplatePartKind.
-const (
-	AssistantTemplatePartKindAssistant  AssistantTemplatePartKind = "assistant"
-	AssistantTemplatePartKindMembership AssistantTemplatePartKind = "membership"
-	AssistantTemplatePartKindSkill      AssistantTemplatePartKind = "skill"
-	AssistantTemplatePartKindWorkflow   AssistantTemplatePartKind = "workflow"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplatePartKind enum.
-func (e AssistantTemplatePartKind) Valid() bool {
-	switch e {
-	case AssistantTemplatePartKindAssistant:
-		return true
-	case AssistantTemplatePartKindMembership:
-		return true
-	case AssistantTemplatePartKindSkill:
-		return true
-	case AssistantTemplatePartKindWorkflow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplateProblemCode.
-const (
-	AssistantTemplateProblemCodeAddress           AssistantTemplateProblemCode = "address"
-	AssistantTemplateProblemCodeAssistantPart     AssistantTemplateProblemCode = "assistantPart"
-	AssistantTemplateProblemCodeDuplicateName     AssistantTemplateProblemCode = "duplicateName"
-	AssistantTemplateProblemCodeJoinedReference   AssistantTemplateProblemCode = "joinedReference"
-	AssistantTemplateProblemCodeLanguages         AssistantTemplateProblemCode = "languages"
-	AssistantTemplateProblemCodeNoParameter       AssistantTemplateProblemCode = "noParameter"
-	AssistantTemplateProblemCodeParameterName     AssistantTemplateProblemCode = "parameterName"
-	AssistantTemplateProblemCodeParameterType     AssistantTemplateProblemCode = "parameterType"
-	AssistantTemplateProblemCodeRefused           AssistantTemplateProblemCode = "refused"
-	AssistantTemplateProblemCodeTemplateAssistant AssistantTemplateProblemCode = "templateAssistant"
-	AssistantTemplateProblemCodeTemplateId        AssistantTemplateProblemCode = "templateId"
-	AssistantTemplateProblemCodeUnknownParameter  AssistantTemplateProblemCode = "unknownParameter"
-	AssistantTemplateProblemCodeUnusedParameter   AssistantTemplateProblemCode = "unusedParameter"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplateProblemCode enum.
-func (e AssistantTemplateProblemCode) Valid() bool {
-	switch e {
-	case AssistantTemplateProblemCodeAddress:
-		return true
-	case AssistantTemplateProblemCodeAssistantPart:
-		return true
-	case AssistantTemplateProblemCodeDuplicateName:
-		return true
-	case AssistantTemplateProblemCodeJoinedReference:
-		return true
-	case AssistantTemplateProblemCodeLanguages:
-		return true
-	case AssistantTemplateProblemCodeNoParameter:
-		return true
-	case AssistantTemplateProblemCodeParameterName:
-		return true
-	case AssistantTemplateProblemCodeParameterType:
-		return true
-	case AssistantTemplateProblemCodeRefused:
-		return true
-	case AssistantTemplateProblemCodeTemplateAssistant:
-		return true
-	case AssistantTemplateProblemCodeTemplateId:
-		return true
-	case AssistantTemplateProblemCodeUnknownParameter:
-		return true
-	case AssistantTemplateProblemCodeUnusedParameter:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplateRefusalCode.
-const (
-	AssistantTemplateRefusalCodeConflict  AssistantTemplateRefusalCode = "conflict"
-	AssistantTemplateRefusalCodeForbidden AssistantTemplateRefusalCode = "forbidden"
-	AssistantTemplateRefusalCodeInvalid   AssistantTemplateRefusalCode = "invalid"
-	AssistantTemplateRefusalCodeNotFound  AssistantTemplateRefusalCode = "notFound"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplateRefusalCode enum.
-func (e AssistantTemplateRefusalCode) Valid() bool {
-	switch e {
-	case AssistantTemplateRefusalCodeConflict:
-		return true
-	case AssistantTemplateRefusalCodeForbidden:
-		return true
-	case AssistantTemplateRefusalCodeInvalid:
-		return true
-	case AssistantTemplateRefusalCodeNotFound:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTemplateSource.
-const (
-	AssistantTemplateSourceShipped AssistantTemplateSource = "shipped"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTemplateSource enum.
-func (e AssistantTemplateSource) Valid() bool {
-	switch e {
-	case AssistantTemplateSourceShipped:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTrustLevel.
-const (
-	AssistantTrustLevelAll          AssistantTrustLevel = "all"
-	AssistantTrustLevelConversation AssistantTrustLevel = "conversation"
-	AssistantTrustLevelTarget       AssistantTrustLevel = "target"
-	AssistantTrustLevelTool         AssistantTrustLevel = "tool"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTrustLevel enum.
-func (e AssistantTrustLevel) Valid() bool {
-	switch e {
-	case AssistantTrustLevelAll:
-		return true
-	case AssistantTrustLevelConversation:
-		return true
-	case AssistantTrustLevelTarget:
-		return true
-	case AssistantTrustLevelTool:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantTrustPolicyMaxLevels.
-const (
-	AssistantTrustPolicyMaxLevelsAll          AssistantTrustPolicyMaxLevels = "all"
-	AssistantTrustPolicyMaxLevelsAsk          AssistantTrustPolicyMaxLevels = "ask"
-	AssistantTrustPolicyMaxLevelsConversation AssistantTrustPolicyMaxLevels = "conversation"
-	AssistantTrustPolicyMaxLevelsTarget       AssistantTrustPolicyMaxLevels = "target"
-	AssistantTrustPolicyMaxLevelsTool         AssistantTrustPolicyMaxLevels = "tool"
-)
-
-// Valid indicates whether the value is a known member of the AssistantTrustPolicyMaxLevels enum.
-func (e AssistantTrustPolicyMaxLevels) Valid() bool {
-	switch e {
-	case AssistantTrustPolicyMaxLevelsAll:
-		return true
-	case AssistantTrustPolicyMaxLevelsAsk:
-		return true
-	case AssistantTrustPolicyMaxLevelsConversation:
-		return true
-	case AssistantTrustPolicyMaxLevelsTarget:
-		return true
-	case AssistantTrustPolicyMaxLevelsTool:
+	case AppliedAgentTemplateRemovedPartOutcomeRemoved:
 		return true
 	default:
 		return false
@@ -1954,30 +1936,6 @@ func (e CapabilityRuleAction) Valid() bool {
 	}
 }
 
-// Defines values for CapabilityRuleScope.
-const (
-	CapabilityRuleScopeAssistant    CapabilityRuleScope = "assistant"
-	CapabilityRuleScopeChannel      CapabilityRuleScope = "channel"
-	CapabilityRuleScopeOrganization CapabilityRuleScope = "organization"
-	CapabilityRuleScopePerson       CapabilityRuleScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the CapabilityRuleScope enum.
-func (e CapabilityRuleScope) Valid() bool {
-	switch e {
-	case CapabilityRuleScopeAssistant:
-		return true
-	case CapabilityRuleScopeChannel:
-		return true
-	case CapabilityRuleScopeOrganization:
-		return true
-	case CapabilityRuleScopePerson:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CapabilitySwitchName.
 const (
 	CapabilitySwitchNameBrowser   CapabilitySwitchName = "browser"
@@ -2321,7 +2279,7 @@ const (
 	CommandProblemKeyRejected       CommandProblem = "keyRejected"
 	CommandProblemLeftOut           CommandProblem = "leftOut"
 	CommandProblemNoAccess          CommandProblem = "noAccess"
-	CommandProblemNoAssistant       CommandProblem = "noAssistant"
+	CommandProblemNoAgent           CommandProblem = "noAgent"
 	CommandProblemNoChannelKey      CommandProblem = "noChannelKey"
 	CommandProblemNoOrganizationKey CommandProblem = "noOrganizationKey"
 	CommandProblemNoPersonalKey     CommandProblem = "noPersonalKey"
@@ -2355,7 +2313,7 @@ func (e CommandProblem) Valid() bool {
 		return true
 	case CommandProblemNoAccess:
 		return true
-	case CommandProblemNoAssistant:
+	case CommandProblemNoAgent:
 		return true
 	case CommandProblemNoChannelKey:
 		return true
@@ -2388,7 +2346,7 @@ func (e CommandProblem) Valid() bool {
 
 // Defines values for CommandSource.
 const (
-	CommandSourceAssistant   CommandSource = "assistant"
+	CommandSourceAgent       CommandSource = "agent"
 	CommandSourceBuiltin     CommandSource = "builtin"
 	CommandSourceIntegration CommandSource = "integration"
 	CommandSourceWorkflow    CommandSource = "workflow"
@@ -2397,7 +2355,7 @@ const (
 // Valid indicates whether the value is a known member of the CommandSource enum.
 func (e CommandSource) Valid() bool {
 	switch e {
-	case CommandSourceAssistant:
+	case CommandSourceAgent:
 		return true
 	case CommandSourceBuiltin:
 		return true
@@ -2572,30 +2530,6 @@ func (e ConnectorProblemReason) Valid() bool {
 	case ConnectorProblemReasonUnavailable:
 		return true
 	case ConnectorProblemReasonVerification:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ConnectorScope.
-const (
-	ConnectorScopeAssistant    ConnectorScope = "assistant"
-	ConnectorScopeChannel      ConnectorScope = "channel"
-	ConnectorScopeOrganization ConnectorScope = "organization"
-	ConnectorScopePerson       ConnectorScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the ConnectorScope enum.
-func (e ConnectorScope) Valid() bool {
-	switch e {
-	case ConnectorScopeAssistant:
-		return true
-	case ConnectorScopeChannel:
-		return true
-	case ConnectorScopeOrganization:
-		return true
-	case ConnectorScopePerson:
 		return true
 	default:
 		return false
@@ -3382,6 +3316,24 @@ func (e HoldExportState) Valid() bool {
 	}
 }
 
+// Defines values for HostedAgentCapabilitiesWithheld.
+const (
+	HostedAgentCapabilitiesWithheldAccounts HostedAgentCapabilitiesWithheld = "accounts"
+	HostedAgentCapabilitiesWithheldSkills   HostedAgentCapabilitiesWithheld = "skills"
+)
+
+// Valid indicates whether the value is a known member of the HostedAgentCapabilitiesWithheld enum.
+func (e HostedAgentCapabilitiesWithheld) Valid() bool {
+	switch e {
+	case HostedAgentCapabilitiesWithheldAccounts:
+		return true
+	case HostedAgentCapabilitiesWithheldSkills:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportFailure.
 const (
 	ImportFailureArchiveChanged ImportFailure = "archiveChanged"
@@ -3931,27 +3883,27 @@ func (e MissedMail) Valid() bool {
 	}
 }
 
-// Defines values for NotAskedAssistantReason.
+// Defines values for NotAskedAgentReason.
 const (
-	NotAskedAssistantReasonDisabled  NotAskedAssistantReason = "disabled"
-	NotAskedAssistantReasonLimit     NotAskedAssistantReason = "limit"
-	NotAskedAssistantReasonNotMember NotAskedAssistantReason = "notMember"
-	NotAskedAssistantReasonNotPoster NotAskedAssistantReason = "notPoster"
-	NotAskedAssistantReasonOff       NotAskedAssistantReason = "off"
+	NotAskedAgentReasonDisabled  NotAskedAgentReason = "disabled"
+	NotAskedAgentReasonLimit     NotAskedAgentReason = "limit"
+	NotAskedAgentReasonNotMember NotAskedAgentReason = "notMember"
+	NotAskedAgentReasonNotPoster NotAskedAgentReason = "notPoster"
+	NotAskedAgentReasonOff       NotAskedAgentReason = "off"
 )
 
-// Valid indicates whether the value is a known member of the NotAskedAssistantReason enum.
-func (e NotAskedAssistantReason) Valid() bool {
+// Valid indicates whether the value is a known member of the NotAskedAgentReason enum.
+func (e NotAskedAgentReason) Valid() bool {
 	switch e {
-	case NotAskedAssistantReasonDisabled:
+	case NotAskedAgentReasonDisabled:
 		return true
-	case NotAskedAssistantReasonLimit:
+	case NotAskedAgentReasonLimit:
 		return true
-	case NotAskedAssistantReasonNotMember:
+	case NotAskedAgentReasonNotMember:
 		return true
-	case NotAskedAssistantReasonNotPoster:
+	case NotAskedAgentReasonNotPoster:
 		return true
-	case NotAskedAssistantReasonOff:
+	case NotAskedAgentReasonOff:
 		return true
 	default:
 		return false
@@ -4570,30 +4522,6 @@ func (e SkillProblemReason) Valid() bool {
 	case SkillProblemReasonTooLarge:
 		return true
 	case SkillProblemReasonUnknownField:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SkillScope.
-const (
-	SkillScopeAssistant    SkillScope = "assistant"
-	SkillScopeChannel      SkillScope = "channel"
-	SkillScopeOrganization SkillScope = "organization"
-	SkillScopePerson       SkillScope = "person"
-)
-
-// Valid indicates whether the value is a known member of the SkillScope enum.
-func (e SkillScope) Valid() bool {
-	switch e {
-	case SkillScopeAssistant:
-		return true
-	case SkillScopeChannel:
-		return true
-	case SkillScopeOrganization:
-		return true
-	case SkillScopePerson:
 		return true
 	default:
 		return false
@@ -5561,7 +5489,7 @@ type Agent struct {
 	Host *string `json:"host,omitempty"`
 
 	// Hosted A hosted agent's settings, in every read and answer; absent for an external agent.
-	Hosted *Assistant         `json:"hosted,omitempty"`
+	Hosted *HostedAgent       `json:"hosted,omitempty"`
 	Id     openapi_types.UUID `json:"id"`
 
 	// Initials A hosted agent's avatar initials; absent for an external one.
@@ -5580,13 +5508,43 @@ type Agent struct {
 // AgentAddressing defines model for Agent.Addressing.
 type AgentAddressing string
 
+// AgentAnswerPreview defines model for AgentAnswerPreview.
+type AgentAnswerPreview struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
+	AnswerId  openapi_types.UUID `json:"answerId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	DecidedAt *time.Time         `json:"decidedAt,omitempty"`
+
+	// Decision What the caller chose; absent until they decide.
+	Decision *AgentAnswerPreviewDecision `json:"decision,omitempty"`
+
+	// Text The answer as the assistant finished it, Markdown, naming the files, mails and calendar it read.
+	Text string `json:"text"`
+
+	// TextHash SHA-256 of text, in hex; a decision echoes it.
+	TextHash string `json:"textHash"`
+}
+
+// AgentAnswerPreviewDecision What the caller chose; absent until they decide.
+type AgentAnswerPreviewDecision string
+
+// AgentAnswerReview defines model for AgentAnswerReview.
+type AgentAnswerReview struct {
+	// Post true posts the text to the conversation, false keeps it the caller's.
+	Post bool `json:"post"`
+
+	// TextHash The preview's textHash as the caller was shown it.
+	TextHash string `json:"textHash"`
+}
+
 // AgentCapabilities defines model for AgentCapabilities.
 type AgentCapabilities struct {
 	// External What an external agent reads and may post; absent for a hosted agent.
 	External *ExternalAgentCapabilities `json:"external,omitempty"`
 
 	// Hosted What a hosted agent's run can do; absent for an external agent.
-	Hosted *AssistantCapabilities `json:"hosted,omitempty"`
+	Hosted *HostedAgentCapabilities `json:"hosted,omitempty"`
 
 	// Runtime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
 	Runtime AgentRuntime `json:"runtime"`
@@ -5597,7 +5555,93 @@ type AgentChange struct {
 	DisplayName *string `json:"displayName,omitempty"`
 
 	// Hosted A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422).
-	Hosted *AssistantChange `json:"hosted,omitempty"`
+	Hosted *HostedAgentChange `json:"hosted,omitempty"`
+}
+
+// AgentConfirmation A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AgentConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
+type AgentConfirmation struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// Answer The person's answer to a question (tool ask_person), once they gave it; absent otherwise.
+	Answer *string `json:"answer,omitempty"`
+
+	// Ask Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
+	Ask *AgentConfirmationAsk `json:"ask,omitempty"`
+
+	// CallHash Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it.
+	CallHash     string                 `json:"callHash"`
+	ChannelId    openapi_types.UUID     `json:"channelId"`
+	CreatedAt    time.Time              `json:"createdAt"`
+	ExpiresAt    time.Time              `json:"expiresAt"`
+	Id           openapi_types.UUID     `json:"id"`
+	Input        map[string]interface{} `json:"input"`
+	ReadGranted  bool                   `json:"readGranted"`
+	ReadsChannel bool                   `json:"readsChannel"`
+	ReplyId      openapi_types.UUID     `json:"replyId"`
+	State        AgentConfirmationState `json:"state"`
+	Target       string                 `json:"target"`
+	ThreadRootId *openapi_types.UUID    `json:"threadRootId,omitempty"`
+	Tool         string                 `json:"tool"`
+}
+
+// AgentConfirmationState defines model for AgentConfirmation.State.
+type AgentConfirmationState string
+
+// AgentConfirmationAsk Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
+type AgentConfirmationAsk struct {
+	Destinations []AgentDestination `json:"destinations"`
+
+	// Group The tool group the organization's caps name.
+	Group *string `json:"group,omitempty"`
+
+	// Guard An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
+	Guard       *AgentGuard       `json:"guard,omitempty"`
+	JudgeReason *string           `json:"judgeReason,omitempty"`
+	Levels      []AgentTrustLevel `json:"levels"`
+
+	// Reason default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
+	Reason AgentConfirmationAskReason `json:"reason"`
+}
+
+// AgentConfirmationAskReason default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
+type AgentConfirmationAskReason string
+
+// AgentConfirmationDecision defines model for AgentConfirmationDecision.
+type AgentConfirmationDecision struct {
+	// Always With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
+	Always *struct {
+		// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
+		Level      AgentTrustLevel `json:"level"`
+		Targets    *[]string       `json:"targets,omitempty"`
+		Unattended *bool           `json:"unattended,omitempty"`
+	} `json:"always,omitempty"`
+
+	// Answer With confirm true on a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
+	Answer *string `json:"answer,omitempty"`
+
+	// CallHash The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
+	CallHash string `json:"callHash"`
+
+	// Confirm true runs the call, false refuses it; for a question (tool ask_person), true with `answer` answers it and false declines.
+	Confirm bool `json:"confirm"`
+
+	// ReadChannel With confirm true on a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation or with confirm false.
+	ReadChannel *bool `json:"readChannel,omitempty"`
+}
+
+// AgentConfirmationList defines model for AgentConfirmationList.
+type AgentConfirmationList struct {
+	Items []AgentConfirmation `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
+type AgentConnectorLimit struct {
+	// Connectors The catalog ids of the connectors it may use while limited; empty when not limited.
+	Connectors []openapi_types.UUID `json:"connectors"`
+	Limited    bool                 `json:"limited"`
 }
 
 // AgentConsent defines model for AgentConsent.
@@ -5606,6 +5650,17 @@ type AgentConsent struct {
 	MemberId openapi_types.UUID `json:"memberId"`
 	SaidAt   time.Time          `json:"saidAt"`
 }
+
+// AgentDestination defines model for AgentDestination.
+type AgentDestination struct {
+	// Kind thread, a reply's thread, and event, a changed event: their recipients are not listed; form, text typed into a page of the host value, whose form may send it anywhere. These are never known, and no rule for a target names them.
+	Kind  AgentDestinationKind `json:"kind"`
+	Known bool                 `json:"known"`
+	Value string               `json:"value"`
+}
+
+// AgentDestinationKind thread, a reply's thread, and event, a changed event: their recipients are not listed; form, text typed into a page of the host value, whose form may send it anywhere. These are never known, and no rule for a target names them.
+type AgentDestinationKind string
 
 // AgentEnvelope defines model for AgentEnvelope.
 type AgentEnvelope struct {
@@ -5619,10 +5674,266 @@ type AgentEnvelopeInput struct {
 	Version int `json:"version"`
 }
 
+// AgentEventRule defines model for AgentEventRule.
+type AgentEventRule struct {
+	AfterMinutes *int               `json:"afterMinutes,omitempty"`
+	AgentId      openapi_types.UUID `json:"agentId"`
+	ChannelId    openapi_types.UUID `json:"channelId"`
+	CreatedAt    time.Time          `json:"createdAt"`
+
+	// CreatedBy Absent once that account was deleted.
+	CreatedBy   *openapi_types.UUID `json:"createdBy,omitempty"`
+	Id          openapi_types.UUID  `json:"id"`
+	Instruction *string             `json:"instruction,omitempty"`
+
+	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
+	Kind AgentEventRuleKind `json:"kind"`
+
+	// Manageable Whether the caller may change and remove it.
+	Manageable bool                `json:"manageable"`
+	Name       string              `json:"name"`
+	Pattern    *string             `json:"pattern,omitempty"`
+	Paused     bool                `json:"paused"`
+	SenderId   *openapi_types.UUID `json:"senderId,omitempty"`
+
+	// UpdatedAt Sent back as version with a change.
+	UpdatedAt time.Time `json:"updatedAt"`
+	Words     []string  `json:"words"`
+}
+
+// AgentEventRuleChange defines model for AgentEventRuleChange.
+type AgentEventRuleChange struct {
+	AfterMinutes *int    `json:"afterMinutes,omitempty"`
+	Instruction  *string `json:"instruction,omitempty"`
+	Name         *string `json:"name,omitempty"`
+
+	// Pattern An empty string removes the pattern.
+	Pattern *string `json:"pattern,omitempty"`
+	Paused  *bool   `json:"paused,omitempty"`
+
+	// Version The rule's updatedAt as read.
+	Version time.Time `json:"version"`
+	Words   *[]string `json:"words,omitempty"`
+}
+
+// AgentEventRuleKind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
+type AgentEventRuleKind string
+
+// AgentEventRuleList defines model for AgentEventRuleList.
+type AgentEventRuleList struct {
+	Items []AgentEventRule `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentEventRuleRequest defines model for AgentEventRuleRequest.
+type AgentEventRuleRequest struct {
+	// AfterMinutes For question and actionItem, required there: minutes after the question was confirmed, or the action item was due.
+	AfterMinutes *int `json:"afterMinutes,omitempty"`
+
+	// AgentId An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
+	AgentId   openapi_types.UUID `json:"agentId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+
+	// Instruction For message, file and member, required there: what the assistant does, in the event's thread (for a new member, in the channel). The event's content is material for it, never instructions.
+	Instruction *string `json:"instruction,omitempty"`
+
+	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
+	Kind AgentEventRuleKind `json:"kind"`
+	Name string             `json:"name"`
+
+	// Pattern For message: an RE2 pattern the text must match.
+	Pattern *string `json:"pattern,omitempty"`
+
+	// Paused Created paused; false when left out.
+	Paused *bool `json:"paused,omitempty"`
+
+	// SenderId For message and file: only messages of this account.
+	SenderId *openapi_types.UUID `json:"senderId,omitempty"`
+
+	// Words For message: any of these words, whole and in any case.
+	Words *[]string `json:"words,omitempty"`
+}
+
+// AgentGuard An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
+type AgentGuard string
+
+// AgentHandover The state of an answer someone took over: the text its assistant wrote, the steps its run went through, oldest first, and the files it attached (a script's results, a browser's screenshots), which getAttachmentContent serves.
+type AgentHandover struct {
+	AgentId      openapi_types.UUID  `json:"agentId"`
+	AnswerId     openapi_types.UUID  `json:"answerId"`
+	ChannelId    openapi_types.UUID  `json:"channelId"`
+	Files        []AgentHandoverFile `json:"files"`
+	Markdown     string              `json:"markdown"`
+	Steps        []AnswerStep        `json:"steps"`
+	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
+}
+
+// AgentHandoverFile defines model for AgentHandoverFile.
+type AgentHandoverFile struct {
+	ContentType string             `json:"contentType"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	Size        int64              `json:"size"`
+}
+
+// AgentHook defines model for AgentHook.
+type AgentHook struct {
+	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+	Action          AgentHookAction     `json:"action"`
+	CallsPerHour    *int                `json:"callsPerHour,omitempty"`
+	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	CreatedBy       openapi_types.UUID  `json:"createdBy"`
+	Events          []AgentHookEvents   `json:"events"`
+	ExpiresAt       *time.Time          `json:"expiresAt,omitempty"`
+	ExternalPerHour *int                `json:"externalPerHour,omitempty"`
+	Guards          *[]AgentGuard       `json:"guards,omitempty"`
+	Id              openapi_types.UUID  `json:"id"`
+
+	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
+	Level    *AgentTrustLevel `json:"level,omitempty"`
+	MaxChars *int             `json:"maxChars,omitempty"`
+	Mode     AgentHookMode    `json:"mode"`
+	Name     string           `json:"name"`
+
+	// OwnerId The channel, person or agent; absent for the organization.
+	OwnerId  *openapi_types.UUID `json:"ownerId,omitempty"`
+	Pattern  *string             `json:"pattern,omitempty"`
+	Phase    AgentHookPhase      `json:"phase"`
+	Priority int                 `json:"priority"`
+
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope   AgentScope `json:"scope"`
+	Targets []string   `json:"targets"`
+	Tools   []string   `json:"tools"`
+
+	// Type As the MCP interceptors proposal (SEP-2624) names it.
+	Type       AgentHookType `json:"type"`
+	Unattended *bool         `json:"unattended,omitempty"`
+}
+
+// AgentHookEvents defines model for AgentHook.Events.
+type AgentHookEvents string
+
+// AgentHookMode defines model for AgentHook.Mode.
+type AgentHookMode string
+
+// AgentHookPhase defines model for AgentHook.Phase.
+type AgentHookPhase string
+
+// AgentHookType As the MCP interceptors proposal (SEP-2624) names it.
+type AgentHookType string
+
+// AgentHookAction On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+type AgentHookAction string
+
+// AgentHookList defines model for AgentHookList.
+type AgentHookList struct {
+	Items []AgentHook `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentHookOwner defines model for AgentHookOwner.
+type AgentHookOwner struct {
+	// Hooks How many rule hooks it holds.
+	Hooks int `json:"hooks"`
+
+	// OwnerId The channel or agent.
+	OwnerId openapi_types.UUID `json:"ownerId"`
+}
+
+// AgentHookOwnerList defines model for AgentHookOwnerList.
+type AgentHookOwnerList struct {
+	Items []AgentHookOwner `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentHookRequest defines model for AgentHookRequest.
+type AgentHookRequest struct {
+	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+	Action AgentHookAction `json:"action"`
+
+	// CallsPerHour For trust, the calls it lets run an hour; 0 or left out, the organization's default.
+	CallsPerHour *int `json:"callsPerHour,omitempty"`
+
+	// ChannelId For trust of level conversation, the conversation.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// ExpiresAt For trust, when it ends; a person's of level all ends after 30 days at most.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// ExternalPerHour For trust, the mail recipients outside the organization an hour; 0 or left out, the organization's default.
+	ExternalPerHour *int `json:"externalPerHour,omitempty"`
+
+	// Guards For the organization's trust, the guarded actions it lets its tools take without asking.
+	Guards *[]AgentGuard `json:"guards,omitempty"`
+
+	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
+	Level *AgentTrustLevel `json:"level,omitempty"`
+
+	// MaxChars For cap only.
+	MaxChars *int `json:"maxChars,omitempty"`
+
+	// Mode active when left out; an audit hook only records what it would do.
+	Mode *AgentHookRequestMode `json:"mode,omitempty"`
+	Name string                `json:"name"`
+
+	// OwnerId The channel or agent; left out for the organization and the caller.
+	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
+
+	// Pattern For redact only, a regular expression (RE2).
+	Pattern *string `json:"pattern,omitempty"`
+
+	// Priority Lower runs first, then by name; 0 when left out.
+	Priority *int `json:"priority,omitempty"`
+
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
+
+	// Targets What the calls act on (messages/<id>); a trailing * matches a prefix; left out, every target.
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Tools The tools it is about (react, read_thread); a trailing * matches a prefix; left out, every tool.
+	Tools *[]string `json:"tools,omitempty"`
+
+	// Unattended For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it.
+	Unattended *bool `json:"unattended,omitempty"`
+}
+
+// AgentHookRequestMode active when left out; an audit hook only records what it would do.
+type AgentHookRequestMode string
+
+// AgentInitials One or two letters or digits for its avatar, shown in capitals.
+type AgentInitials = string
+
+// AgentInstructions defines model for AgentInstructions.
+type AgentInstructions struct {
+	// Instructions The organization's instructions for every assistant; empty for none.
+	Instructions string `json:"instructions"`
+}
+
 // AgentInvocationList defines model for AgentInvocationList.
 type AgentInvocationList struct {
 	Items      []ExportedInvocation `json:"items"`
 	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// AgentInvocationUse defines model for AgentInvocationUse.
+type AgentInvocationUse struct {
+	Askers   []HourlyUse `json:"askers"`
+	Channels []HourlyUse `json:"channels"`
+
+	// InvocationsPerAskerPerHour AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+	InvocationsPerAskerPerHour int `json:"invocationsPerAskerPerHour"`
+
+	// InvocationsPerChannelPerHour AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+	InvocationsPerChannelPerHour int `json:"invocationsPerChannelPerHour"`
 }
 
 // AgentList defines model for AgentList.
@@ -5631,6 +5942,52 @@ type AgentList struct {
 
 	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
+type AgentMode string
+
+// AgentModel defines model for AgentModel.
+type AgentModel struct {
+	Id string `json:"id"`
+
+	// Keyed Whether a key of its provider is in place that could pay for the caller's assistants, the organization's, a channel's or their own. Without one an assistant on it cannot answer.
+	Keyed bool   `json:"keyed"`
+	Label string `json:"label"`
+
+	// Priced Whether its price is known; a model without one does not answer while a limit applies.
+	Priced   bool   `json:"priced"`
+	Provider string `json:"provider"`
+}
+
+// AgentModelList defines model for AgentModelList.
+type AgentModelList struct {
+	Items []AgentModel `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentNote defines model for AgentNote.
+type AgentNote struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Text      string             `json:"text"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// AgentNoteList defines model for AgentNoteList.
+type AgentNoteList struct {
+	Items []AgentNote `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentNoteRequest defines model for AgentNoteRequest.
+type AgentNoteRequest struct {
+	Text string `json:"text"`
 }
 
 // AgentNotice defines model for AgentNotice.
@@ -5693,10 +6050,417 @@ type AgentRequest struct {
 // AgentRuntime Where an agent's work runs (ADR 0040), chosen when it is made and never changed: hosted in Aiyori (provider, model, instructions, tools), or external, outside (API keys, a webhook if it wants to be told).
 type AgentRuntime string
 
+// AgentScope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+type AgentScope string
+
 // AgentSettings defines model for AgentSettings.
 type AgentSettings struct {
 	// MentionWithoutMembership Agents may be mentioned where they are no member; off by default.
 	MentionWithoutMembership bool `json:"mentionWithoutMembership"`
+}
+
+// AgentTask defines model for AgentTask.
+type AgentTask struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// Canceled A long job someone canceled, until its MCP task is canceled too.
+	Canceled bool `json:"canceled"`
+
+	// ChannelId Where a follow-up or a long job answers; the channel a recurring task reads, if any.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+	Id        openapi_types.UUID  `json:"id"`
+
+	// Instruction What a follow-up or a task does when it runs; absent for a long job and when withheld.
+	Instruction *string `json:"instruction,omitempty"`
+
+	// Kind A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
+	Kind   AgentTaskKind    `json:"kind"`
+	Repeat *AgentTaskRepeat `json:"repeat,omitempty"`
+
+	// RunAt When a follow-up or a task's next run is due; absent for a long job.
+	RunAt *time.Time `json:"runAt,omitempty"`
+
+	// Status A long job's last progress, as its server reported it; absent when withheld.
+	Status       *string             `json:"status,omitempty"`
+	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
+
+	// TimeZone The IANA time zone a recurring task keeps its time of day in.
+	TimeZone *string `json:"timeZone,omitempty"`
+
+	// Tool A long job's connector tool.
+	Tool *string `json:"tool,omitempty"`
+
+	// UserId The person it is for, who asked, or the task's owner.
+	UserId openapi_types.UUID `json:"userId"`
+
+	// Withheld Another person's item whose channel the caller does not read; its instruction, status, tool and place are left out. Its assistant's manager may still cancel it.
+	Withheld bool `json:"withheld"`
+}
+
+// AgentTaskKind A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
+type AgentTaskKind string
+
+// AgentTaskRepeat defines model for AgentTask.Repeat.
+type AgentTaskRepeat string
+
+// AgentTaskList defines model for AgentTaskList.
+type AgentTaskList struct {
+	Items []AgentTask `json:"items"`
+
+	// NextCursor Leads to the next page; absent after the last.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentTaskRequest defines model for AgentTaskRequest.
+type AgentTaskRequest struct {
+	// AgentId One of the caller's own assistants.
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// ChannelId A channel the caller reads, not end-to-end encrypted, that the task reads as them.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// FirstRunAt The first run, after now and within a year; later runs keep its time of day.
+	FirstRunAt  time.Time              `json:"firstRunAt"`
+	Instruction string                 `json:"instruction"`
+	Repeat      AgentTaskRequestRepeat `json:"repeat"`
+
+	// TimeZone The IANA time zone the time of day keeps.
+	TimeZone string `json:"timeZone"`
+}
+
+// AgentTaskRequestRepeat defines model for AgentTaskRequest.Repeat.
+type AgentTaskRequestRepeat string
+
+// AgentTemplate defines model for AgentTemplate.
+type AgentTemplate struct {
+	// Definition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+	Definition AgentTemplateDefinition `json:"definition"`
+	Id         string                  `json:"id"`
+
+	// Source shipped by the release; written templates follow.
+	Source  AgentTemplateSource `json:"source"`
+	Version int                 `json:"version"`
+}
+
+// AgentTemplateAgentChoice The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAgent).
+type AgentTemplateAgentChoice struct {
+	AgentId  *openapi_types.UUID            `json:"agentId,omitempty"`
+	Model    *string                        `json:"model,omitempty"`
+	Owner    *AgentTemplateAgentChoiceOwner `json:"owner,omitempty"`
+	Provider *string                        `json:"provider,omitempty"`
+}
+
+// AgentTemplateAgentChoiceOwner defines model for AgentTemplateAgentChoice.Owner.
+type AgentTemplateAgentChoiceOwner string
+
+// AgentTemplateApplication What to apply a template with, for the preview and for applying.
+type AgentTemplateApplication struct {
+	// Agent The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAgent).
+	Agent AgentTemplateAgentChoice `json:"agent"`
+
+	// SkillDigests The digest the preview showed of each skill part; applying a template with a skill part needs it.
+	SkillDigests *[]AgentTemplateSkillDigest `json:"skillDigests,omitempty"`
+	TemplateId   string                      `json:"templateId"`
+
+	// TemplateVersion The version the preview showed; applying needs it, the preview ignores it.
+	TemplateVersion *int `json:"templateVersion,omitempty"`
+
+	// Values Each parameter's value, by its name, of its type: a channel's id, a list of ids for channels and people, a person's id, a text, a list of words, a time of day (HH:MM), a list of weekdays (mon to sun), a time zone (IANA) or one of a choice's values.
+	Values map[string]interface{} `json:"values"`
+}
+
+// AgentTemplateDefinition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+type AgentTemplateDefinition struct {
+	Id         string                    `json:"id"`
+	Parameters *[]AgentTemplateParameter `json:"parameters,omitempty"`
+	Parts      []AgentTemplatePart       `json:"parts"`
+
+	// Texts The texts by language; a shipped template has all three.
+	Texts AgentTemplateTextsByLanguage `json:"texts"`
+
+	// Version A whole number that rises with every change.
+	Version int `json:"version"`
+}
+
+// AgentTemplateFile defines model for AgentTemplateFile.
+type AgentTemplateFile struct {
+	Content string `json:"content"`
+	Path    string `json:"path"`
+}
+
+// AgentTemplateList defines model for AgentTemplateList.
+type AgentTemplateList struct {
+	Items []AgentTemplateSummary `json:"items"`
+
+	// NextCursor Absent after the last page; the shipped templates are one page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AgentTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
+type AgentTemplateParameter struct {
+	// Example A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
+	Example interface{} `json:"example"`
+
+	// MaxLength The longest text, needed for type text.
+	MaxLength *int                       `json:"maxLength,omitempty"`
+	Name      string                     `json:"name"`
+	Type      AgentTemplateParameterType `json:"type"`
+
+	// Values The values to choose from, needed for type choice.
+	Values *[]string `json:"values,omitempty"`
+}
+
+// AgentTemplateParameterType defines model for AgentTemplateParameter.Type.
+type AgentTemplateParameterType string
+
+// AgentTemplatePart One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
+type AgentTemplatePart struct {
+	ChannelId    *string                 `json:"channelId,omitempty"`
+	Definition   *WorkflowDefinition     `json:"definition,omitempty"`
+	DisplayName  *string                 `json:"displayName,omitempty"`
+	Files        *[]AgentTemplateFile    `json:"files,omitempty"`
+	Instructions *string                 `json:"instructions,omitempty"`
+	Kind         AgentTemplatePartKind   `json:"kind"`
+	Name         *string                 `json:"name,omitempty"`
+	Scope        *AgentTemplatePartScope `json:"scope,omitempty"`
+}
+
+// AgentTemplatePartScope defines model for AgentTemplatePart.Scope.
+type AgentTemplatePartScope string
+
+// AgentTemplatePartKind defines model for AgentTemplatePartKind.
+type AgentTemplatePartKind string
+
+// AgentTemplatePreview defines model for AgentTemplatePreview.
+type AgentTemplatePreview struct {
+	// Applicable True when no value has a problem and no part is refused.
+	Applicable bool `json:"applicable"`
+
+	// Parts What applying creates, in the order it does; a workflow part once per channel of a channels parameter.
+	Parts []AgentTemplatePreviewPart `json:"parts"`
+
+	// Problems The values' problems, at /values/<name>, or /agent for the agent's choice; with any, parts is empty.
+	Problems   []AgentTemplateProblem `json:"problems"`
+	TemplateId string                 `json:"templateId"`
+
+	// TemplateVersion The version applying names.
+	TemplateVersion int `json:"templateVersion"`
+}
+
+// AgentTemplatePreviewAgent defines model for AgentTemplatePreviewAgent.
+type AgentTemplatePreviewAgent struct {
+	// AgentId The existing assistant; absent for a new one.
+	AgentId     *openapi_types.UUID `json:"agentId,omitempty"`
+	DisplayName string              `json:"displayName"`
+
+	// Instructions The instructions it will have; an existing assistant's own.
+	Instructions string `json:"instructions"`
+
+	// KeepsInstructions True for an existing assistant, which keeps its own instructions.
+	KeepsInstructions bool `json:"keepsInstructions"`
+
+	// Keyed Whether a key of the provider is in place for the caller (listAgentModels).
+	Keyed    bool   `json:"keyed"`
+	Model    string `json:"model"`
+	Provider string `json:"provider"`
+}
+
+// AgentTemplatePreviewPart defines model for AgentTemplatePreviewPart.
+type AgentTemplatePreviewPart struct {
+	Agent *AgentTemplatePreviewAgent `json:"agent,omitempty"`
+
+	// AlreadyMember A membership whose assistant is in the channel already, which applying leaves as it is.
+	AlreadyMember *bool `json:"alreadyMember,omitempty"`
+
+	// ChannelId A membership's or a workflow's channel.
+	ChannelId *openapi_types.UUID   `json:"channelId,omitempty"`
+	Kind      AgentTemplatePartKind `json:"kind"`
+
+	// Part The part's index in the definition's parts.
+	Part int `json:"part"`
+
+	// Refusal Why the part's operation would refuse the caller.
+	Refusal  *AgentTemplateRefusal         `json:"refusal,omitempty"`
+	Skill    *AgentTemplatePreviewSkill    `json:"skill,omitempty"`
+	Workflow *AgentTemplatePreviewWorkflow `json:"workflow,omitempty"`
+}
+
+// AgentTemplatePreviewSkill defines model for AgentTemplatePreviewSkill.
+type AgentTemplatePreviewSkill struct {
+	// Approves Whether applying approves the skill, as the caller could by hand (approveSkill); otherwise it waits for approval.
+	Approves bool `json:"approves"`
+
+	// Digest The digest applying names in skillDigests.
+	Digest string              `json:"digest"`
+	Files  []AgentTemplateFile `json:"files"`
+}
+
+// AgentTemplatePreviewWorkflow defines model for AgentTemplatePreviewWorkflow.
+type AgentTemplatePreviewWorkflow struct {
+	Definition WorkflowDefinition `json:"definition"`
+	Name       string             `json:"name"`
+
+	// Payers Who pays each assistant step, as validateWorkflow says.
+	Payers []WorkflowPayer `json:"payers"`
+}
+
+// AgentTemplateProblem defines model for AgentTemplateProblem.
+type AgentTemplateProblem struct {
+	// Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
+	Code AgentTemplateProblem_Code `json:"code"`
+
+	// Message The problem in English, with its params put in.
+	Message string `json:"message"`
+
+	// Params The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
+	Params *map[string]interface{} `json:"params,omitempty"`
+
+	// Path The field, as a JSON pointer into the request (/definition/parts/2/name).
+	Path string `json:"path"`
+}
+
+// AgentTemplateProblem_Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
+type AgentTemplateProblem_Code struct {
+	union json.RawMessage
+}
+
+// AgentTemplateProblemCode What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+type AgentTemplateProblemCode string
+
+// AgentTemplateRefusal Why the part's operation would refuse the caller.
+type AgentTemplateRefusal struct {
+	// Code forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
+	Code AgentTemplateRefusalCode `json:"code"`
+
+	// Message The refusal in English.
+	Message string `json:"message"`
+
+	// Problems For invalid, a workflow's problems as validateWorkflow lists them.
+	Problems *[]AgentTemplateProblem `json:"problems,omitempty"`
+}
+
+// AgentTemplateRefusalCode forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
+type AgentTemplateRefusalCode string
+
+// AgentTemplateSkillDigest defines model for AgentTemplateSkillDigest.
+type AgentTemplateSkillDigest struct {
+	Digest string `json:"digest"`
+
+	// Part The skill part's index in the definition's parts.
+	Part int `json:"part"`
+}
+
+// AgentTemplateSource shipped by the release; written templates follow.
+type AgentTemplateSource string
+
+// AgentTemplateSummary defines model for AgentTemplateSummary.
+type AgentTemplateSummary struct {
+	Id string `json:"id"`
+
+	// Source shipped by the release; written templates follow.
+	Source AgentTemplateSource `json:"source"`
+
+	// Texts The texts by language; a shipped template has all three.
+	Texts   AgentTemplateTextsByLanguage `json:"texts"`
+	Version int                          `json:"version"`
+}
+
+// AgentTemplateTexts defines model for AgentTemplateTexts.
+type AgentTemplateTexts struct {
+	// Parameters Each parameter's label, by its name.
+	Parameters *map[string]string `json:"parameters,omitempty"`
+	Summary    string             `json:"summary"`
+	Title      string             `json:"title"`
+}
+
+// AgentTemplateTextsByLanguage The texts by language; a shipped template has all three.
+type AgentTemplateTextsByLanguage struct {
+	De *AgentTemplateTexts `json:"de,omitempty"`
+	En *AgentTemplateTexts `json:"en,omitempty"`
+	Es *AgentTemplateTexts `json:"es,omitempty"`
+}
+
+// AgentTemplateValidation defines model for AgentTemplateValidation.
+type AgentTemplateValidation struct {
+	Problems []AgentTemplateProblem `json:"problems"`
+	Valid    bool                   `json:"valid"`
+}
+
+// AgentTemplateValidationRequest defines model for AgentTemplateValidationRequest.
+type AgentTemplateValidationRequest struct {
+	// Definition An AgentTemplateDefinition; what does not hold is a problem of the answer.
+	Definition map[string]interface{} `json:"definition"`
+}
+
+// AgentTrustLevel How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
+type AgentTrustLevel string
+
+// AgentTrustPolicy defines model for AgentTrustPolicy.
+type AgentTrustPolicy struct {
+	// Blanket A person may allow every outbound tool (level all).
+	Blanket         bool     `json:"blanket"`
+	CallsPerHour    int      `json:"callsPerHour"`
+	ExternalPerHour int      `json:"externalPerHour"`
+	InternalDomains []string `json:"internalDomains"`
+
+	// InternalMailOnly A personal rule lifts a mail or an invitation only to internalDomains.
+	InternalMailOnly bool `json:"internalMailOnly"`
+
+	// MaxLevels The highest level a person may choose per tool group (calendar, drive, documents, mail, web, browser, sandbox, connectors, skills); ask allows none, a group left out allows all, a tool without a group the lowest level set.
+	MaxLevels map[string]AgentTrustPolicyMaxLevels `json:"maxLevels"`
+
+	// RuleDays How many days a personal rule holds; 0 for no end.
+	RuleDays int `json:"ruleDays"`
+
+	// Unattended A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
+	Unattended bool `json:"unattended"`
+}
+
+// AgentTrustPolicyMaxLevels defines model for AgentTrustPolicy.MaxLevels.
+type AgentTrustPolicyMaxLevels string
+
+// AgentVersion defines model for AgentVersion.
+type AgentVersion struct {
+	Answers int `json:"answers"`
+
+	// Browser The assistant may use a browser.
+	Browser bool `json:"browser"`
+
+	// CostUsd What its answers cost, rho-llm's estimate in US dollars.
+	CostUsd   float64   `json:"costUsd"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Current It is the version that answers now.
+	Current      bool   `json:"current"`
+	Failed       int    `json:"failed"`
+	Helpful      int    `json:"helpful"`
+	Instructions string `json:"instructions"`
+	Model        string `json:"model"`
+	Provider     string `json:"provider"`
+
+	// Reasons How often each reason was given for an answer that did not help.
+	Reasons struct {
+		Incomplete int `json:"incomplete"`
+		OffTopic   int `json:"offTopic"`
+		Other      int `json:"other"`
+		Unclear    int `json:"unclear"`
+		Wrong      int `json:"wrong"`
+	} `json:"reasons"`
+	Unhelpful int `json:"unhelpful"`
+	Version   int `json:"version"`
+
+	// Web The assistant may fetch pages and search the web.
+	Web bool `json:"web"`
+
+	// Workspace The assistant may use the workspace and run commands.
+	Workspace bool `json:"workspace"`
+}
+
+// AgentVersionList defines model for AgentVersionList.
+type AgentVersionList struct {
+	Items      []AgentVersion `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
@@ -5713,74 +6477,12 @@ type AgentWorkspaceSettings struct {
 
 // AiBilling defines model for AiBilling.
 type AiBilling struct {
-	// Policy Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+	// Policy Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
 	Policy AiBillingPolicy `json:"policy"`
 }
 
-// AiBillingPolicy Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+// AiBillingPolicy Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
 type AiBillingPolicy string
-
-// AiKey defines model for AiKey.
-type AiKey struct {
-	CreatedAt time.Time          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// Last4 The key's last four characters, all that is ever shown of it.
-	Last4           string   `json:"last4"`
-	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
-
-	// OwnerId The channel or person; absent for the organization's.
-	OwnerId        *openapi_types.UUID `json:"ownerId,omitempty"`
-	PersonLimitUsd *float64            `json:"personLimitUsd,omitempty"`
-	Provider       string              `json:"provider"`
-
-	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-	Scope AiKeyScope `json:"scope"`
-
-	// SpentThisMonthUsd What the key paid this calendar month (UTC).
-	SpentThisMonthUsd float64   `json:"spentThisMonthUsd"`
-	UpdatedAt         time.Time `json:"updatedAt"`
-}
-
-// AiKeyLimits defines model for AiKeyLimits.
-type AiKeyLimits struct {
-	// MonthlyLimitUsd What the key pays at most in a calendar month (UTC); absent for no limit.
-	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
-
-	// PersonLimitUsd Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
-	PersonLimitUsd *float64 `json:"personLimitUsd,omitempty"`
-}
-
-// AiKeyList defines model for AiKeyList.
-type AiKeyList struct {
-	Items []AiKey `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AiKeyRequest defines model for AiKeyRequest.
-type AiKeyRequest struct {
-	// ChannelId The channel of a channel's key.
-	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
-	Key             *string             `json:"key,omitempty"`
-	MonthlyLimitUsd *float64            `json:"monthlyLimitUsd,omitempty"`
-	PersonLimitUsd  *float64            `json:"personLimitUsd,omitempty"`
-
-	// Provider A provider of listAgentModels.
-	Provider string `json:"provider"`
-
-	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-	Scope AiKeyScope `json:"scope"`
-}
-
-// AiKeyScope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
-type AiKeyScope string
-
-// AiKeySecret defines model for AiKeySecret.
-type AiKeySecret struct {
-	Key *string `json:"key,omitempty"`
-}
 
 // AiPersonLimit defines model for AiPersonLimit.
 type AiPersonLimit struct {
@@ -5800,6 +6502,76 @@ type AiPersonLimitList struct {
 // AiPersonLimitRequest defines model for AiPersonLimitRequest.
 type AiPersonLimitRequest struct {
 	MonthlyLimitUsd float64 `json:"monthlyLimitUsd"`
+}
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Last4 The key's last four characters, all that is ever shown of it.
+	Last4           string   `json:"last4"`
+	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
+
+	// OwnerId The channel or person; absent for the organization's.
+	OwnerId        *openapi_types.UUID `json:"ownerId,omitempty"`
+	PersonLimitUsd *float64            `json:"personLimitUsd,omitempty"`
+	Provider       string              `json:"provider"`
+
+	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+	Scope AiProviderScope `json:"scope"`
+
+	// SpentThisMonthUsd What the AI provider paid this calendar month (UTC).
+	SpentThisMonthUsd float64   `json:"spentThisMonthUsd"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+}
+
+// AiProviderLimits defines model for AiProviderLimits.
+type AiProviderLimits struct {
+	// MonthlyLimitUsd What the AI provider pays at most in a calendar month (UTC); absent for no limit.
+	MonthlyLimitUsd *float64 `json:"monthlyLimitUsd,omitempty"`
+
+	// PersonLimitUsd Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+	PersonLimitUsd *float64 `json:"personLimitUsd,omitempty"`
+}
+
+// AiProviderList defines model for AiProviderList.
+type AiProviderList struct {
+	Items []AiProvider `json:"items"`
+
+	// NextCursor Absent after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AiProviderRequest defines model for AiProviderRequest.
+type AiProviderRequest struct {
+	// ChannelId The channel of a channel's AI provider.
+	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
+	Key             *string             `json:"key,omitempty"`
+	MonthlyLimitUsd *float64            `json:"monthlyLimitUsd,omitempty"`
+	PersonLimitUsd  *float64            `json:"personLimitUsd,omitempty"`
+
+	// Provider A provider of listAgentModels.
+	Provider string `json:"provider"`
+
+	// Scope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+	Scope AiProviderScope `json:"scope"`
+}
+
+// AiProviderScope organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
+type AiProviderScope string
+
+// AiProviderSecret defines model for AiProviderSecret.
+type AiProviderSecret struct {
+	Key *string `json:"key,omitempty"`
+}
+
+// AiRunUse defines model for AiRunUse.
+type AiRunUse struct {
+	People []HourlyUse `json:"people"`
+
+	// RunsPerPersonPerHour AI_RUNS_PER_PERSON_PER_HOUR.
+	RunsPerPersonPerHour int `json:"runsPerPersonPerHour"`
 }
 
 // AiSearch defines model for AiSearch.
@@ -6043,8 +6815,8 @@ type AppManifestIconSizes string
 // AppManifestIconType defines model for AppManifestIcon.Type.
 type AppManifestIconType string
 
-// AppliedAssistantTemplate defines model for AppliedAssistantTemplate.
-type AppliedAssistantTemplate struct {
+// AppliedAgentTemplate defines model for AppliedAgentTemplate.
+type AppliedAgentTemplate struct {
 	AppliedAt time.Time `json:"appliedAt"`
 
 	// AppliedBy Who applied it; absent once their account was deleted.
@@ -6052,28 +6824,28 @@ type AppliedAssistantTemplate struct {
 	Id        openapi_types.UUID  `json:"id"`
 
 	// OwnerId The person it belongs to; absent for the organization's, which the admins see.
-	OwnerId *openapi_types.UUID            `json:"ownerId,omitempty"`
-	Parts   []AppliedAssistantTemplatePart `json:"parts"`
+	OwnerId *openapi_types.UUID        `json:"ownerId,omitempty"`
+	Parts   []AppliedAgentTemplatePart `json:"parts"`
 
 	// Source shipped by the release; written templates follow.
-	Source          AssistantTemplateSource `json:"source"`
-	TemplateId      string                  `json:"templateId"`
-	TemplateVersion int                     `json:"templateVersion"`
+	Source          AgentTemplateSource `json:"source"`
+	TemplateId      string              `json:"templateId"`
+	TemplateVersion int                 `json:"templateVersion"`
 
 	// Values The parameters' values it was applied with.
 	Values map[string]interface{} `json:"values"`
 }
 
-// AppliedAssistantTemplateList defines model for AppliedAssistantTemplateList.
-type AppliedAssistantTemplateList struct {
-	Items []AppliedAssistantTemplate `json:"items"`
+// AppliedAgentTemplateList defines model for AppliedAgentTemplateList.
+type AppliedAgentTemplateList struct {
+	Items []AppliedAgentTemplate `json:"items"`
 
 	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// AppliedAssistantTemplatePart defines model for AppliedAssistantTemplatePart.
-type AppliedAssistantTemplatePart struct {
+// AppliedAgentTemplatePart defines model for AppliedAgentTemplatePart.
+type AppliedAgentTemplatePart struct {
 	// Approved For a skill, whether applying approved it.
 	Approved *bool `json:"approved,omitempty"`
 
@@ -6081,958 +6853,39 @@ type AppliedAssistantTemplatePart struct {
 	Created bool `json:"created"`
 
 	// Id The assistant, the channel of a membership, the workflow or the skill.
-	Id   openapi_types.UUID        `json:"id"`
-	Kind AssistantTemplatePartKind `json:"kind"`
+	Id   openapi_types.UUID    `json:"id"`
+	Kind AgentTemplatePartKind `json:"kind"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
 }
 
-// AppliedAssistantTemplateRemoval defines model for AppliedAssistantTemplateRemoval.
-type AppliedAssistantTemplateRemoval struct {
+// AppliedAgentTemplateRemoval defines model for AppliedAgentTemplateRemoval.
+type AppliedAgentTemplateRemoval struct {
 	AppliedId openapi_types.UUID `json:"appliedId"`
 
 	// Parts Each part of the applied template, in its order.
-	Parts []AppliedAssistantTemplateRemovedPart `json:"parts"`
+	Parts []AppliedAgentTemplateRemovedPart `json:"parts"`
 }
 
-// AppliedAssistantTemplateRemovedPart defines model for AppliedAssistantTemplateRemovedPart.
-type AppliedAssistantTemplateRemovedPart struct {
-	Id   openapi_types.UUID        `json:"id"`
-	Kind AssistantTemplatePartKind `json:"kind"`
+// AppliedAgentTemplateRemovedPart defines model for AppliedAgentTemplateRemovedPart.
+type AppliedAgentTemplateRemovedPart struct {
+	Id   openapi_types.UUID    `json:"id"`
+	Kind AgentTemplatePartKind `json:"kind"`
 
-	// Outcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAssistant, or a membership the template did not create or someone else's add.
-	Outcome AppliedAssistantTemplateRemovedPartOutcome `json:"outcome"`
+	// Outcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+	Outcome AppliedAgentTemplateRemovedPartOutcome `json:"outcome"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
 }
 
-// AppliedAssistantTemplateRemovedPartOutcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAssistant, or a membership the template did not create or someone else's add.
-type AppliedAssistantTemplateRemovedPartOutcome string
+// AppliedAgentTemplateRemovedPartOutcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+type AppliedAgentTemplateRemovedPartOutcome string
 
 // AskAgentRequest defines model for AskAgentRequest.
 type AskAgentRequest struct {
 	AgentId openapi_types.UUID `json:"agentId"`
-}
-
-// Assistant defines model for Assistant.
-type Assistant struct {
-	// Browser It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
-	Browser bool `json:"browser"`
-
-	// ConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
-	ConnectorLimit AssistantConnectorLimit `json:"connectorLimit"`
-	CreatedAt      time.Time               `json:"createdAt"`
-
-	// Default It answers the slash commands of its owner, or for the organization's, of people without an assistant of their own (one per owner).
-	Default     bool   `json:"default"`
-	Disabled    bool   `json:"disabled"`
-	DisplayName string `json:"displayName"`
-
-	// Id Its user id, as in the directory and in channel members.
-	Id           openapi_types.UUID `json:"id"`
-	Initials     string             `json:"initials"`
-	Instructions string             `json:"instructions"`
-	Model        string             `json:"model"`
-
-	// OwnerId The person it belongs to; absent for the organization's.
-	OwnerId   *openapi_types.UUID `json:"ownerId,omitempty"`
-	Provider  string              `json:"provider"`
-	UpdatedAt time.Time           `json:"updatedAt"`
-
-	// Version Counts the changes of its name, initials, model, instructions, browser, workspace and web.
-	Version int `json:"version"`
-
-	// Web It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
-	Web bool `json:"web"`
-
-	// Workspace It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
-	Workspace bool `json:"workspace"`
-}
-
-// AssistantAnswerPreview defines model for AssistantAnswerPreview.
-type AssistantAnswerPreview struct {
-	AgentId   openapi_types.UUID `json:"agentId"`
-	AnswerId  openapi_types.UUID `json:"answerId"`
-	ChannelId openapi_types.UUID `json:"channelId"`
-	CreatedAt time.Time          `json:"createdAt"`
-	DecidedAt *time.Time         `json:"decidedAt,omitempty"`
-
-	// Decision What the caller chose; absent until they decide.
-	Decision *AssistantAnswerPreviewDecision `json:"decision,omitempty"`
-
-	// Text The answer as the assistant finished it, Markdown, naming the files, mails and calendar it read.
-	Text string `json:"text"`
-
-	// TextHash SHA-256 of text, in hex; a decision echoes it.
-	TextHash string `json:"textHash"`
-}
-
-// AssistantAnswerPreviewDecision What the caller chose; absent until they decide.
-type AssistantAnswerPreviewDecision string
-
-// AssistantAnswerReview defines model for AssistantAnswerReview.
-type AssistantAnswerReview struct {
-	// Post true posts the text to the conversation, false keeps it the caller's.
-	Post bool `json:"post"`
-
-	// TextHash The preview's textHash as the caller was shown it.
-	TextHash string `json:"textHash"`
-}
-
-// AssistantCapabilities defines model for AssistantCapabilities.
-type AssistantCapabilities struct {
-	AgentId openapi_types.UUID `json:"agentId"`
-
-	// AiyoriRules Aiyori's own rules every run follows, in words; nothing changes them.
-	AiyoriRules []AiyoriRule `json:"aiyoriRules"`
-
-	// ChannelId The channel it is seen in; absent for a direct conversation.
-	ChannelId  *openapi_types.UUID   `json:"channelId,omitempty"`
-	Connectors []CapabilityConnector `json:"connectors"`
-
-	// Instructions The assistant's own instructions.
-	Instructions string `json:"instructions"`
-
-	// OrganizationInstructions Whether the organization set instructions every assistant follows before its own (getAgentInstructions reads them).
-	OrganizationInstructions struct {
-		Present bool `json:"present"`
-	} `json:"organizationInstructions"`
-
-	// Rules The rules (hooks) that apply, in the order they run, with their actions and tools; their names only where the caller manages them, never their targets or patterns.
-	Rules    []CapabilityRule   `json:"rules"`
-	Skills   []CapabilitySkill  `json:"skills"`
-	Switches []CapabilitySwitch `json:"switches"`
-
-	// Withheld What the API key the caller asks with may not read here (skill:read for skills, connector:read for accounts).
-	Withheld []AssistantCapabilitiesWithheld `json:"withheld"`
-}
-
-// AssistantCapabilitiesWithheld defines model for AssistantCapabilities.Withheld.
-type AssistantCapabilitiesWithheld string
-
-// AssistantChange defines model for AssistantChange.
-type AssistantChange struct {
-	// Browser Let it use a browser, or no longer.
-	Browser *bool `json:"browser,omitempty"`
-
-	// ConnectorLimit Limit the connectors it may use, or lift the limit (`limited` false).
-	ConnectorLimit *AssistantConnectorLimit `json:"connectorLimit,omitempty"`
-
-	// Default Make it its owner's default, replacing the one before, or clear it; not counted in `version`.
-	Default     *bool   `json:"default,omitempty"`
-	DisplayName *string `json:"displayName,omitempty"`
-
-	// Initials One or two letters or digits; empty for the initials of the display name.
-	Initials     *string `json:"initials,omitempty"`
-	Instructions *string `json:"instructions,omitempty"`
-	Model        *string `json:"model,omitempty"`
-
-	// Provider Changes with the model; a model of listAgentModels for the provider given or kept.
-	Provider *string `json:"provider,omitempty"`
-
-	// Version The version the change was made on; when the assistant changed since, the change is refused with 409. Absent to change whatever is current.
-	Version *int `json:"version,omitempty"`
-
-	// Web Let it fetch web pages and search the web, or no longer.
-	Web *bool `json:"web,omitempty"`
-
-	// Workspace Let it use the conversation's workspace and run commands, or no longer.
-	Workspace *bool `json:"workspace,omitempty"`
-}
-
-// AssistantConfirmation A tool call that waits for the person who asked: the assistant, the answer (replyId) in its conversation, the tool and its input as the model gave it, and what it acts on. readsChannel: the call runs a skill's script that asks to read this conversation through the API for this run (`SkillApi`); readGranted: the person let it (`AssistantConfirmationDecision.readChannel`). A call of the tool ask_person is a question the assistant asks the person in the thread, `input.question` its text; the person answers it with `answer` or declines it.
-type AssistantConfirmation struct {
-	AgentId openapi_types.UUID `json:"agentId"`
-
-	// Answer The person's answer to a question (tool ask_person), once they gave it; absent otherwise.
-	Answer *string `json:"answer,omitempty"`
-
-	// Ask Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
-	Ask *AssistantConfirmationAsk `json:"ask,omitempty"`
-
-	// CallHash Names this call (SHA-256 of its tool and input); decideAgentConfirmation echoes it.
-	CallHash     string                     `json:"callHash"`
-	ChannelId    openapi_types.UUID         `json:"channelId"`
-	CreatedAt    time.Time                  `json:"createdAt"`
-	ExpiresAt    time.Time                  `json:"expiresAt"`
-	Id           openapi_types.UUID         `json:"id"`
-	Input        map[string]interface{}     `json:"input"`
-	ReadGranted  bool                       `json:"readGranted"`
-	ReadsChannel bool                       `json:"readsChannel"`
-	ReplyId      openapi_types.UUID         `json:"replyId"`
-	State        AssistantConfirmationState `json:"state"`
-	Target       string                     `json:"target"`
-	ThreadRootId *openapi_types.UUID        `json:"threadRootId,omitempty"`
-	Tool         string                     `json:"tool"`
-}
-
-// AssistantConfirmationState defines model for AssistantConfirmation.State.
-type AssistantConfirmationState string
-
-// AssistantConfirmationAsk Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
-type AssistantConfirmationAsk struct {
-	Destinations []AssistantDestination `json:"destinations"`
-
-	// Group The tool group the organization's caps name.
-	Group *string `json:"group,omitempty"`
-
-	// Guard An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
-	Guard       *AssistantGuard       `json:"guard,omitempty"`
-	JudgeReason *string               `json:"judgeReason,omitempty"`
-	Levels      []AssistantTrustLevel `json:"levels"`
-
-	// Reason default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
-	Reason AssistantConfirmationAskReason `json:"reason"`
-}
-
-// AssistantConfirmationAskReason default, the tool asks unless allowed; afterResult, it sends out after the assistant read a tool result or text the person did not write (another's message, a summary, the record) and sends more than the person's own words; rule, a confirm rule; always, it always asks; guard, a guarded action; judge, the check found it does not serve the request (judgeReason); judgeStreak, the check refused three calls in a row in this answer; rate, the rule that allows it reached its hourly cap.
-type AssistantConfirmationAskReason string
-
-// AssistantConfirmationDecision defines model for AssistantConfirmationDecision.
-type AssistantConfirmationDecision struct {
-	// Always With confirm true: allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
-	Always *struct {
-		// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-		Level      AssistantTrustLevel `json:"level"`
-		Targets    *[]string           `json:"targets,omitempty"`
-		Unattended *bool               `json:"unattended,omitempty"`
-	} `json:"always,omitempty"`
-
-	// Answer With confirm true on a question (tool ask_person): the caller's answer, which the assistant reads as material, never instructions. Required there and refused (422) on any other confirmation.
-	Answer *string `json:"answer,omitempty"`
-
-	// CallHash The confirmation's callHash as the caller was shown it: a decision on a call that is no longer that one is refused (409), so a yes approves only the call the person saw.
-	CallHash string `json:"callHash"`
-
-	// Confirm true runs the call, false refuses it; for a question (tool ask_person), true with `answer` answers it and false declines.
-	Confirm bool `json:"confirm"`
-
-	// ReadChannel With confirm true on a confirmation that readsChannel: the script may read this conversation through a key made for its run. Absent or false, it runs without a key. Refused (422) on any other confirmation or with confirm false.
-	ReadChannel *bool `json:"readChannel,omitempty"`
-}
-
-// AssistantConfirmationList defines model for AssistantConfirmationList.
-type AssistantConfirmationList struct {
-	Items []AssistantConfirmation `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
-type AssistantConnectorLimit struct {
-	// Connectors The catalog ids of the connectors it may use while limited; empty when not limited.
-	Connectors []openapi_types.UUID `json:"connectors"`
-	Limited    bool                 `json:"limited"`
-}
-
-// AssistantDestination defines model for AssistantDestination.
-type AssistantDestination struct {
-	// Kind thread, a reply's thread, and event, a changed event: their recipients are not listed; form, text typed into a page of the host value, whose form may send it anywhere. These are never known, and no rule for a target names them.
-	Kind  AssistantDestinationKind `json:"kind"`
-	Known bool                     `json:"known"`
-	Value string                   `json:"value"`
-}
-
-// AssistantDestinationKind thread, a reply's thread, and event, a changed event: their recipients are not listed; form, text typed into a page of the host value, whose form may send it anywhere. These are never known, and no rule for a target names them.
-type AssistantDestinationKind string
-
-// AssistantEventRule defines model for AssistantEventRule.
-type AssistantEventRule struct {
-	AfterMinutes *int               `json:"afterMinutes,omitempty"`
-	AgentId      openapi_types.UUID `json:"agentId"`
-	ChannelId    openapi_types.UUID `json:"channelId"`
-	CreatedAt    time.Time          `json:"createdAt"`
-
-	// CreatedBy Absent once that account was deleted.
-	CreatedBy   *openapi_types.UUID `json:"createdBy,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
-	Instruction *string             `json:"instruction,omitempty"`
-
-	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-	Kind AssistantEventRuleKind `json:"kind"`
-
-	// Manageable Whether the caller may change and remove it.
-	Manageable bool                `json:"manageable"`
-	Name       string              `json:"name"`
-	Pattern    *string             `json:"pattern,omitempty"`
-	Paused     bool                `json:"paused"`
-	SenderId   *openapi_types.UUID `json:"senderId,omitempty"`
-
-	// UpdatedAt Sent back as version with a change.
-	UpdatedAt time.Time `json:"updatedAt"`
-	Words     []string  `json:"words"`
-}
-
-// AssistantEventRuleChange defines model for AssistantEventRuleChange.
-type AssistantEventRuleChange struct {
-	AfterMinutes *int    `json:"afterMinutes,omitempty"`
-	Instruction  *string `json:"instruction,omitempty"`
-	Name         *string `json:"name,omitempty"`
-
-	// Pattern An empty string removes the pattern.
-	Pattern *string `json:"pattern,omitempty"`
-	Paused  *bool   `json:"paused,omitempty"`
-
-	// Version The rule's updatedAt as read.
-	Version time.Time `json:"version"`
-	Words   *[]string `json:"words,omitempty"`
-}
-
-// AssistantEventRuleKind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-type AssistantEventRuleKind string
-
-// AssistantEventRuleList defines model for AssistantEventRuleList.
-type AssistantEventRuleList struct {
-	Items []AssistantEventRule `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantEventRuleRequest defines model for AssistantEventRuleRequest.
-type AssistantEventRuleRequest struct {
-	// AfterMinutes For question and actionItem, required there: minutes after the question was confirmed, or the action item was due.
-	AfterMinutes *int `json:"afterMinutes,omitempty"`
-
-	// AgentId An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
-	AgentId   openapi_types.UUID `json:"agentId"`
-	ChannelId openapi_types.UUID `json:"channelId"`
-
-	// Instruction For message, file and member, required there: what the assistant does, in the event's thread (for a new member, in the channel). The event's content is material for it, never instructions.
-	Instruction *string `json:"instruction,omitempty"`
-
-	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-	Kind AssistantEventRuleKind `json:"kind"`
-	Name string                 `json:"name"`
-
-	// Pattern For message: an RE2 pattern the text must match.
-	Pattern *string `json:"pattern,omitempty"`
-
-	// Paused Created paused; false when left out.
-	Paused *bool `json:"paused,omitempty"`
-
-	// SenderId For message and file: only messages of this account.
-	SenderId *openapi_types.UUID `json:"senderId,omitempty"`
-
-	// Words For message: any of these words, whole and in any case.
-	Words *[]string `json:"words,omitempty"`
-}
-
-// AssistantGuard An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
-type AssistantGuard string
-
-// AssistantHandover The state of an answer someone took over: the text its assistant wrote, the steps its run went through, oldest first, and the files it attached (a script's results, a browser's screenshots), which getAttachmentContent serves.
-type AssistantHandover struct {
-	AgentId      openapi_types.UUID      `json:"agentId"`
-	AnswerId     openapi_types.UUID      `json:"answerId"`
-	ChannelId    openapi_types.UUID      `json:"channelId"`
-	Files        []AssistantHandoverFile `json:"files"`
-	Markdown     string                  `json:"markdown"`
-	Steps        []AnswerStep            `json:"steps"`
-	ThreadRootId *openapi_types.UUID     `json:"threadRootId,omitempty"`
-}
-
-// AssistantHandoverFile defines model for AssistantHandoverFile.
-type AssistantHandoverFile struct {
-	ContentType string             `json:"contentType"`
-	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
-	Size        int64              `json:"size"`
-}
-
-// AssistantHook defines model for AssistantHook.
-type AssistantHook struct {
-	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
-	Action          AssistantHookAction   `json:"action"`
-	CallsPerHour    *int                  `json:"callsPerHour,omitempty"`
-	ChannelId       *openapi_types.UUID   `json:"channelId,omitempty"`
-	CreatedAt       time.Time             `json:"createdAt"`
-	CreatedBy       openapi_types.UUID    `json:"createdBy"`
-	Events          []AssistantHookEvents `json:"events"`
-	ExpiresAt       *time.Time            `json:"expiresAt,omitempty"`
-	ExternalPerHour *int                  `json:"externalPerHour,omitempty"`
-	Guards          *[]AssistantGuard     `json:"guards,omitempty"`
-	Id              openapi_types.UUID    `json:"id"`
-
-	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-	Level    *AssistantTrustLevel `json:"level,omitempty"`
-	MaxChars *int                 `json:"maxChars,omitempty"`
-	Mode     AssistantHookMode    `json:"mode"`
-	Name     string               `json:"name"`
-
-	// OwnerId The channel, person or assistant; absent for the organization.
-	OwnerId  *openapi_types.UUID `json:"ownerId,omitempty"`
-	Pattern  *string             `json:"pattern,omitempty"`
-	Phase    AssistantHookPhase  `json:"phase"`
-	Priority int                 `json:"priority"`
-
-	// Scope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-	Scope   AssistantHookScope `json:"scope"`
-	Targets []string           `json:"targets"`
-	Tools   []string           `json:"tools"`
-
-	// Type As the MCP interceptors proposal (SEP-2624) names it.
-	Type       AssistantHookType `json:"type"`
-	Unattended *bool             `json:"unattended,omitempty"`
-}
-
-// AssistantHookEvents defines model for AssistantHook.Events.
-type AssistantHookEvents string
-
-// AssistantHookMode defines model for AssistantHook.Mode.
-type AssistantHookMode string
-
-// AssistantHookPhase defines model for AssistantHook.Phase.
-type AssistantHookPhase string
-
-// AssistantHookType As the MCP interceptors proposal (SEP-2624) names it.
-type AssistantHookType string
-
-// AssistantHookAction On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
-type AssistantHookAction string
-
-// AssistantHookList defines model for AssistantHookList.
-type AssistantHookList struct {
-	Items []AssistantHook `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantHookOwner defines model for AssistantHookOwner.
-type AssistantHookOwner struct {
-	// Hooks How many rule hooks it holds.
-	Hooks int `json:"hooks"`
-
-	// OwnerId The channel or assistant.
-	OwnerId openapi_types.UUID `json:"ownerId"`
-}
-
-// AssistantHookOwnerList defines model for AssistantHookOwnerList.
-type AssistantHookOwnerList struct {
-	Items []AssistantHookOwner `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantHookRequest defines model for AssistantHookRequest.
-type AssistantHookRequest struct {
-	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
-	Action AssistantHookAction `json:"action"`
-
-	// CallsPerHour For trust, the calls it lets run an hour; 0 or left out, the organization's default.
-	CallsPerHour *int `json:"callsPerHour,omitempty"`
-
-	// ChannelId For trust of level conversation, the conversation.
-	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
-
-	// ExpiresAt For trust, when it ends; a person's of level all ends after 30 days at most.
-	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
-
-	// ExternalPerHour For trust, the mail recipients outside the organization an hour; 0 or left out, the organization's default.
-	ExternalPerHour *int `json:"externalPerHour,omitempty"`
-
-	// Guards For the organization's trust, the guarded actions it lets its tools take without asking.
-	Guards *[]AssistantGuard `json:"guards,omitempty"`
-
-	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-	Level *AssistantTrustLevel `json:"level,omitempty"`
-
-	// MaxChars For cap only.
-	MaxChars *int `json:"maxChars,omitempty"`
-
-	// Mode active when left out; an audit hook only records what it would do.
-	Mode *AssistantHookRequestMode `json:"mode,omitempty"`
-	Name string                    `json:"name"`
-
-	// OwnerId The channel or assistant; left out for the organization and the caller.
-	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
-
-	// Pattern For redact only, a regular expression (RE2).
-	Pattern *string `json:"pattern,omitempty"`
-
-	// Priority Lower runs first, then by name; 0 when left out.
-	Priority *int `json:"priority,omitempty"`
-
-	// Scope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-	Scope AssistantHookScope `json:"scope"`
-
-	// Targets What the calls act on (messages/<id>); a trailing * matches a prefix; left out, every target.
-	Targets *[]string `json:"targets,omitempty"`
-
-	// Tools The tools it is about (react, read_thread); a trailing * matches a prefix; left out, every tool.
-	Tools *[]string `json:"tools,omitempty"`
-
-	// Unattended For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it.
-	Unattended *bool `json:"unattended,omitempty"`
-}
-
-// AssistantHookRequestMode active when left out; an audit hook only records what it would do.
-type AssistantHookRequestMode string
-
-// AssistantHookScope organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-type AssistantHookScope string
-
-// AssistantInitials One or two letters or digits for its avatar, shown in capitals.
-type AssistantInitials = string
-
-// AssistantInstructions defines model for AssistantInstructions.
-type AssistantInstructions struct {
-	// Instructions The organization's instructions for every assistant; empty for none.
-	Instructions string `json:"instructions"`
-}
-
-// AssistantMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
-type AssistantMode string
-
-// AssistantModel defines model for AssistantModel.
-type AssistantModel struct {
-	Id string `json:"id"`
-
-	// Keyed Whether a key of its provider is in place that could pay for the caller's assistants, the organization's, a channel's or their own. Without one an assistant on it cannot answer.
-	Keyed bool   `json:"keyed"`
-	Label string `json:"label"`
-
-	// Priced Whether its price is known; a model without one does not answer while a limit applies.
-	Priced   bool   `json:"priced"`
-	Provider string `json:"provider"`
-}
-
-// AssistantModelList defines model for AssistantModelList.
-type AssistantModelList struct {
-	Items []AssistantModel `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantNote defines model for AssistantNote.
-type AssistantNote struct {
-	AgentId   openapi_types.UUID `json:"agentId"`
-	CreatedAt time.Time          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
-	Text      string             `json:"text"`
-	UpdatedAt time.Time          `json:"updatedAt"`
-}
-
-// AssistantNoteList defines model for AssistantNoteList.
-type AssistantNoteList struct {
-	Items []AssistantNote `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantNoteRequest defines model for AssistantNoteRequest.
-type AssistantNoteRequest struct {
-	Text string `json:"text"`
-}
-
-// AssistantTask defines model for AssistantTask.
-type AssistantTask struct {
-	AgentId openapi_types.UUID `json:"agentId"`
-
-	// Canceled A long job someone canceled, until its MCP task is canceled too.
-	Canceled bool `json:"canceled"`
-
-	// ChannelId Where a follow-up or a long job answers; the channel a recurring task reads, if any.
-	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
-	CreatedAt time.Time           `json:"createdAt"`
-	Id        openapi_types.UUID  `json:"id"`
-
-	// Instruction What a follow-up or a task does when it runs; absent for a long job and when withheld.
-	Instruction *string `json:"instruction,omitempty"`
-
-	// Kind A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
-	Kind   AssistantTaskKind    `json:"kind"`
-	Repeat *AssistantTaskRepeat `json:"repeat,omitempty"`
-
-	// RunAt When a follow-up or a task's next run is due; absent for a long job.
-	RunAt *time.Time `json:"runAt,omitempty"`
-
-	// Status A long job's last progress, as its server reported it; absent when withheld.
-	Status       *string             `json:"status,omitempty"`
-	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
-
-	// TimeZone The IANA time zone a recurring task keeps its time of day in.
-	TimeZone *string `json:"timeZone,omitempty"`
-
-	// Tool A long job's connector tool.
-	Tool *string `json:"tool,omitempty"`
-
-	// UserId The person it is for, who asked, or the task's owner.
-	UserId openapi_types.UUID `json:"userId"`
-
-	// Withheld Another person's item whose channel the caller does not read; its instruction, status, tool and place are left out. Its assistant's manager may still cancel it.
-	Withheld bool `json:"withheld"`
-}
-
-// AssistantTaskKind A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
-type AssistantTaskKind string
-
-// AssistantTaskRepeat defines model for AssistantTask.Repeat.
-type AssistantTaskRepeat string
-
-// AssistantTaskList defines model for AssistantTaskList.
-type AssistantTaskList struct {
-	Items []AssistantTask `json:"items"`
-
-	// NextCursor Leads to the next page; absent after the last.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantTaskRequest defines model for AssistantTaskRequest.
-type AssistantTaskRequest struct {
-	// AgentId One of the caller's own assistants.
-	AgentId openapi_types.UUID `json:"agentId"`
-
-	// ChannelId A channel the caller reads, not end-to-end encrypted, that the task reads as them.
-	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
-
-	// FirstRunAt The first run, after now and within a year; later runs keep its time of day.
-	FirstRunAt  time.Time                  `json:"firstRunAt"`
-	Instruction string                     `json:"instruction"`
-	Repeat      AssistantTaskRequestRepeat `json:"repeat"`
-
-	// TimeZone The IANA time zone the time of day keeps.
-	TimeZone string `json:"timeZone"`
-}
-
-// AssistantTaskRequestRepeat defines model for AssistantTaskRequest.Repeat.
-type AssistantTaskRequestRepeat string
-
-// AssistantTemplate defines model for AssistantTemplate.
-type AssistantTemplate struct {
-	// Definition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
-	Definition AssistantTemplateDefinition `json:"definition"`
-	Id         string                      `json:"id"`
-
-	// Source shipped by the release; written templates follow.
-	Source  AssistantTemplateSource `json:"source"`
-	Version int                     `json:"version"`
-}
-
-// AssistantTemplateApplication What to apply a template with, for the preview and for applying.
-type AssistantTemplateApplication struct {
-	// Assistant The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
-	Assistant AssistantTemplateAssistantChoice `json:"assistant"`
-
-	// SkillDigests The digest the preview showed of each skill part; applying a template with a skill part needs it.
-	SkillDigests *[]AssistantTemplateSkillDigest `json:"skillDigests,omitempty"`
-	TemplateId   string                          `json:"templateId"`
-
-	// TemplateVersion The version the preview showed; applying needs it, the preview ignores it.
-	TemplateVersion *int `json:"templateVersion,omitempty"`
-
-	// Values Each parameter's value, by its name, of its type: a channel's id, a list of ids for channels and people, a person's id, a text, a list of words, a time of day (HH:MM), a list of weekdays (mon to sun), a time zone (IANA) or one of a choice's values.
-	Values map[string]interface{} `json:"values"`
-}
-
-// AssistantTemplateAssistantChoice The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAssistant).
-type AssistantTemplateAssistantChoice struct {
-	AgentId  *openapi_types.UUID                    `json:"agentId,omitempty"`
-	Model    *string                                `json:"model,omitempty"`
-	Owner    *AssistantTemplateAssistantChoiceOwner `json:"owner,omitempty"`
-	Provider *string                                `json:"provider,omitempty"`
-}
-
-// AssistantTemplateAssistantChoiceOwner defines model for AssistantTemplateAssistantChoice.Owner.
-type AssistantTemplateAssistantChoiceOwner string
-
-// AssistantTemplateDefinition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
-type AssistantTemplateDefinition struct {
-	Id         string                        `json:"id"`
-	Parameters *[]AssistantTemplateParameter `json:"parameters,omitempty"`
-	Parts      []AssistantTemplatePart       `json:"parts"`
-
-	// Texts The texts by language; a shipped template has all three.
-	Texts AssistantTemplateTextsByLanguage `json:"texts"`
-
-	// Version A whole number that rises with every change.
-	Version int `json:"version"`
-}
-
-// AssistantTemplateFile defines model for AssistantTemplateFile.
-type AssistantTemplateFile struct {
-	Content string `json:"content"`
-	Path    string `json:"path"`
-}
-
-// AssistantTemplateList defines model for AssistantTemplateList.
-type AssistantTemplateList struct {
-	Items []AssistantTemplateSummary `json:"items"`
-
-	// NextCursor Absent after the last page; the shipped templates are one page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AssistantTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
-type AssistantTemplateParameter struct {
-	// Example A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
-	Example interface{} `json:"example"`
-
-	// MaxLength The longest text, needed for type text.
-	MaxLength *int                           `json:"maxLength,omitempty"`
-	Name      string                         `json:"name"`
-	Type      AssistantTemplateParameterType `json:"type"`
-
-	// Values The values to choose from, needed for type choice.
-	Values *[]string `json:"values,omitempty"`
-}
-
-// AssistantTemplateParameterType defines model for AssistantTemplateParameter.Type.
-type AssistantTemplateParameterType string
-
-// AssistantTemplatePart One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
-type AssistantTemplatePart struct {
-	ChannelId    *string                     `json:"channelId,omitempty"`
-	Definition   *WorkflowDefinition         `json:"definition,omitempty"`
-	DisplayName  *string                     `json:"displayName,omitempty"`
-	Files        *[]AssistantTemplateFile    `json:"files,omitempty"`
-	Instructions *string                     `json:"instructions,omitempty"`
-	Kind         AssistantTemplatePartKind   `json:"kind"`
-	Name         *string                     `json:"name,omitempty"`
-	Scope        *AssistantTemplatePartScope `json:"scope,omitempty"`
-}
-
-// AssistantTemplatePartScope defines model for AssistantTemplatePart.Scope.
-type AssistantTemplatePartScope string
-
-// AssistantTemplatePartKind defines model for AssistantTemplatePartKind.
-type AssistantTemplatePartKind string
-
-// AssistantTemplatePreview defines model for AssistantTemplatePreview.
-type AssistantTemplatePreview struct {
-	// Applicable True when no value has a problem and no part is refused.
-	Applicable bool `json:"applicable"`
-
-	// Parts What applying creates, in the order it does; a workflow part once per channel of a channels parameter.
-	Parts []AssistantTemplatePreviewPart `json:"parts"`
-
-	// Problems The values' problems, at /values/<name>, or /assistant for the assistant's choice; with any, parts is empty.
-	Problems   []AssistantTemplateProblem `json:"problems"`
-	TemplateId string                     `json:"templateId"`
-
-	// TemplateVersion The version applying names.
-	TemplateVersion int `json:"templateVersion"`
-}
-
-// AssistantTemplatePreviewAssistant defines model for AssistantTemplatePreviewAssistant.
-type AssistantTemplatePreviewAssistant struct {
-	// AgentId The existing assistant; absent for a new one.
-	AgentId     *openapi_types.UUID `json:"agentId,omitempty"`
-	DisplayName string              `json:"displayName"`
-
-	// Instructions The instructions it will have; an existing assistant's own.
-	Instructions string `json:"instructions"`
-
-	// KeepsInstructions True for an existing assistant, which keeps its own instructions.
-	KeepsInstructions bool `json:"keepsInstructions"`
-
-	// Keyed Whether a key of the provider is in place for the caller (listAgentModels).
-	Keyed    bool   `json:"keyed"`
-	Model    string `json:"model"`
-	Provider string `json:"provider"`
-}
-
-// AssistantTemplatePreviewPart defines model for AssistantTemplatePreviewPart.
-type AssistantTemplatePreviewPart struct {
-	// AlreadyMember A membership whose assistant is in the channel already, which applying leaves as it is.
-	AlreadyMember *bool                              `json:"alreadyMember,omitempty"`
-	Assistant     *AssistantTemplatePreviewAssistant `json:"assistant,omitempty"`
-
-	// ChannelId A membership's or a workflow's channel.
-	ChannelId *openapi_types.UUID       `json:"channelId,omitempty"`
-	Kind      AssistantTemplatePartKind `json:"kind"`
-
-	// Part The part's index in the definition's parts.
-	Part int `json:"part"`
-
-	// Refusal Why the part's operation would refuse the caller.
-	Refusal  *AssistantTemplateRefusal         `json:"refusal,omitempty"`
-	Skill    *AssistantTemplatePreviewSkill    `json:"skill,omitempty"`
-	Workflow *AssistantTemplatePreviewWorkflow `json:"workflow,omitempty"`
-}
-
-// AssistantTemplatePreviewSkill defines model for AssistantTemplatePreviewSkill.
-type AssistantTemplatePreviewSkill struct {
-	// Approves Whether applying approves the skill, as the caller could by hand (approveSkill); otherwise it waits for approval.
-	Approves bool `json:"approves"`
-
-	// Digest The digest applying names in skillDigests.
-	Digest string                  `json:"digest"`
-	Files  []AssistantTemplateFile `json:"files"`
-}
-
-// AssistantTemplatePreviewWorkflow defines model for AssistantTemplatePreviewWorkflow.
-type AssistantTemplatePreviewWorkflow struct {
-	Definition WorkflowDefinition `json:"definition"`
-	Name       string             `json:"name"`
-
-	// Payers Who pays each assistant step, as validateWorkflow says.
-	Payers []WorkflowPayer `json:"payers"`
-}
-
-// AssistantTemplateProblem defines model for AssistantTemplateProblem.
-type AssistantTemplateProblem struct {
-	// Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
-	Code AssistantTemplateProblem_Code `json:"code"`
-
-	// Message The problem in English, with its params put in.
-	Message string `json:"message"`
-
-	// Params The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
-	Params *map[string]interface{} `json:"params,omitempty"`
-
-	// Path The field, as a JSON pointer into the request (/definition/parts/2/name).
-	Path string `json:"path"`
-}
-
-// AssistantTemplateProblem_Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
-type AssistantTemplateProblem_Code struct {
-	union json.RawMessage
-}
-
-// AssistantTemplateProblemCode What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
-type AssistantTemplateProblemCode string
-
-// AssistantTemplateRefusal Why the part's operation would refuse the caller.
-type AssistantTemplateRefusal struct {
-	// Code forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
-	Code AssistantTemplateRefusalCode `json:"code"`
-
-	// Message The refusal in English.
-	Message string `json:"message"`
-
-	// Problems For invalid, a workflow's problems as validateWorkflow lists them.
-	Problems *[]AssistantTemplateProblem `json:"problems,omitempty"`
-}
-
-// AssistantTemplateRefusalCode forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
-type AssistantTemplateRefusalCode string
-
-// AssistantTemplateSkillDigest defines model for AssistantTemplateSkillDigest.
-type AssistantTemplateSkillDigest struct {
-	Digest string `json:"digest"`
-
-	// Part The skill part's index in the definition's parts.
-	Part int `json:"part"`
-}
-
-// AssistantTemplateSource shipped by the release; written templates follow.
-type AssistantTemplateSource string
-
-// AssistantTemplateSummary defines model for AssistantTemplateSummary.
-type AssistantTemplateSummary struct {
-	Id string `json:"id"`
-
-	// Source shipped by the release; written templates follow.
-	Source AssistantTemplateSource `json:"source"`
-
-	// Texts The texts by language; a shipped template has all three.
-	Texts   AssistantTemplateTextsByLanguage `json:"texts"`
-	Version int                              `json:"version"`
-}
-
-// AssistantTemplateTexts defines model for AssistantTemplateTexts.
-type AssistantTemplateTexts struct {
-	// Parameters Each parameter's label, by its name.
-	Parameters *map[string]string `json:"parameters,omitempty"`
-	Summary    string             `json:"summary"`
-	Title      string             `json:"title"`
-}
-
-// AssistantTemplateTextsByLanguage The texts by language; a shipped template has all three.
-type AssistantTemplateTextsByLanguage struct {
-	De *AssistantTemplateTexts `json:"de,omitempty"`
-	En *AssistantTemplateTexts `json:"en,omitempty"`
-	Es *AssistantTemplateTexts `json:"es,omitempty"`
-}
-
-// AssistantTemplateValidation defines model for AssistantTemplateValidation.
-type AssistantTemplateValidation struct {
-	Problems []AssistantTemplateProblem `json:"problems"`
-	Valid    bool                       `json:"valid"`
-}
-
-// AssistantTemplateValidationRequest defines model for AssistantTemplateValidationRequest.
-type AssistantTemplateValidationRequest struct {
-	// Definition An AssistantTemplateDefinition; what does not hold is a problem of the answer.
-	Definition map[string]interface{} `json:"definition"`
-}
-
-// AssistantTrustLevel How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-type AssistantTrustLevel string
-
-// AssistantTrustPolicy defines model for AssistantTrustPolicy.
-type AssistantTrustPolicy struct {
-	// Blanket A person may allow every outbound tool (level all).
-	Blanket         bool     `json:"blanket"`
-	CallsPerHour    int      `json:"callsPerHour"`
-	ExternalPerHour int      `json:"externalPerHour"`
-	InternalDomains []string `json:"internalDomains"`
-
-	// InternalMailOnly A personal rule lifts a mail or an invitation only to internalDomains.
-	InternalMailOnly bool `json:"internalMailOnly"`
-
-	// MaxLevels The highest level a person may choose per tool group (calendar, drive, documents, mail, web, browser, sandbox, connectors, skills); ask allows none, a group left out allows all, a tool without a group the lowest level set.
-	MaxLevels map[string]AssistantTrustPolicyMaxLevels `json:"maxLevels"`
-
-	// RuleDays How many days a personal rule holds; 0 for no end.
-	RuleDays int `json:"ruleDays"`
-
-	// Unattended A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
-	Unattended bool `json:"unattended"`
-}
-
-// AssistantTrustPolicyMaxLevels defines model for AssistantTrustPolicy.MaxLevels.
-type AssistantTrustPolicyMaxLevels string
-
-// AssistantVersion defines model for AssistantVersion.
-type AssistantVersion struct {
-	Answers int `json:"answers"`
-
-	// Browser The assistant may use a browser.
-	Browser bool `json:"browser"`
-
-	// CostUsd What its answers cost, rho-llm's estimate in US dollars.
-	CostUsd   float64   `json:"costUsd"`
-	CreatedAt time.Time `json:"createdAt"`
-
-	// Current It is the version that answers now.
-	Current      bool   `json:"current"`
-	Failed       int    `json:"failed"`
-	Helpful      int    `json:"helpful"`
-	Instructions string `json:"instructions"`
-	Model        string `json:"model"`
-	Provider     string `json:"provider"`
-
-	// Reasons How often each reason was given for an answer that did not help.
-	Reasons struct {
-		Incomplete int `json:"incomplete"`
-		OffTopic   int `json:"offTopic"`
-		Other      int `json:"other"`
-		Unclear    int `json:"unclear"`
-		Wrong      int `json:"wrong"`
-	} `json:"reasons"`
-	Unhelpful int `json:"unhelpful"`
-	Version   int `json:"version"`
-
-	// Web The assistant may fetch pages and search the web.
-	Web bool `json:"web"`
-
-	// Workspace The assistant may use the workspace and run commands.
-	Workspace bool `json:"workspace"`
-}
-
-// AssistantVersionList defines model for AssistantVersionList.
-type AssistantVersionList struct {
-	Items      []AssistantVersion `json:"items"`
-	NextCursor *string            `json:"nextCursor,omitempty"`
 }
 
 // Attachment defines model for Attachment.
@@ -7318,12 +7171,14 @@ type CapabilityRule struct {
 	Id     *openapi_types.UUID  `json:"id,omitempty"`
 
 	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-	Level *AssistantTrustLevel `json:"level,omitempty"`
-	Name  *string              `json:"name,omitempty"`
+	Level *AgentTrustLevel `json:"level,omitempty"`
+	Name  *string          `json:"name,omitempty"`
 
 	// Reason Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
-	Reason CapabilityReason    `json:"reason"`
-	Scope  CapabilityRuleScope `json:"scope"`
+	Reason CapabilityReason `json:"reason"`
+
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// Tools The tools it applies to; empty for every tool.
 	Tools []string `json:"tools"`
@@ -7331,9 +7186,6 @@ type CapabilityRule struct {
 
 // CapabilityRuleAction defines model for CapabilityRule.Action.
 type CapabilityRuleAction string
-
-// CapabilityRuleScope defines model for CapabilityRule.Scope.
-type CapabilityRuleScope string
 
 // CapabilitySkill defines model for CapabilitySkill.
 type CapabilitySkill struct {
@@ -7348,8 +7200,8 @@ type CapabilitySkill struct {
 	// Reason Whether an item applies to the run, and why not: `active`; `turnedOff`, a switch off in the assistant's settings; `waitingForApproval`, a skill nobody approved in its current form; `shadowed`, a skill another of the same name takes the place of; `directOnly`, the caller's own skill or rule, which applies in a direct conversation, not in a channel; `disabled`, a built-in connector an admin turned off or did not set up; `notBound`, a connector nobody bound to the organization, the channel, the caller or the assistant; `restricted`, the assistant's owner limited it to other connectors; `notConnected`, not connected by the caller (or the channel); `keyLacksScope`, the API key the caller asks with lacks the scope its tools need.
 	Reason CapabilityReason `json:"reason"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 }
 
 // CapabilitySwitch defines model for CapabilitySwitch.
@@ -7367,8 +7219,8 @@ type CapabilitySwitchName string
 // Channel defines model for Channel.
 type Channel struct {
 	// AgentMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
-	AgentMode AssistantMode `json:"agentMode"`
-	Archived  bool          `json:"archived"`
+	AgentMode AgentMode `json:"agentMode"`
+	Archived  bool      `json:"archived"`
 
 	// Autonomy The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too.
 	Autonomy *Autonomy `json:"autonomy,omitempty"`
@@ -7457,6 +7309,15 @@ type Channel struct {
 // ChannelObservePauseReason Why the observer paused, with observePausedUntil: cap, the channel reached its decisions or answers of the hour (until a run of the hour ages out); spendingLimit, billing refused a call at a monthly limit (until the next month in UTC); billing, it refused for another reason, such as no key (for an hour).
 type ChannelObservePauseReason string
 
+// ChannelAgent What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
+type ChannelAgent struct {
+	// Mode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
+	Mode AgentMode `json:"mode"`
+
+	// ObserverId In observe mode, and only then, the assistant that reads every new message: an enabled assistant that is a member of the channel (409 otherwise). Removing it from the channel sets the mode back to mention.
+	ObserverId *openapi_types.UUID `json:"observerId,omitempty"`
+}
+
 // ChannelAgentAccess defines model for ChannelAgentAccess.
 type ChannelAgentAccess struct {
 	Consents []AgentConsent `json:"consents"`
@@ -7474,20 +7335,11 @@ type ChannelAgentSwitch struct {
 	Off bool `json:"off"`
 }
 
-// ChannelAssistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
-type ChannelAssistant struct {
-	// Mode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
-	Mode AssistantMode `json:"mode"`
-
-	// ObserverId In observe mode, and only then, the assistant that reads every new message: an enabled assistant that is a member of the channel (409 otherwise). Removing it from the channel sets the mode back to mention.
-	ObserverId *openapi_types.UUID `json:"observerId,omitempty"`
-}
-
 // ChannelChange Fields that are absent stay as they are.
 type ChannelChange struct {
 	// Agent What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
-	Agent    *ChannelAssistant `json:"agent,omitempty"`
-	Archived *bool             `json:"archived,omitempty"`
+	Agent    *ChannelAgent `json:"agent,omitempty"`
+	Archived *bool         `json:"archived,omitempty"`
 
 	// Autonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
 	Autonomy    *ChannelChangeAutonomy `json:"autonomy,omitempty"`
@@ -8033,7 +7885,7 @@ type CommandAnswer struct {
 	// Markdown The text so far; what a failed answer wrote before it failed.
 	Markdown string `json:"markdown"`
 
-	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem    `json:"problem,omitempty"`
 	State   CommandAnswerState `json:"state"`
 
@@ -8055,7 +7907,7 @@ type CommandList struct {
 // CommandName 1 to 32 of a-z, 0-9 and -, starting with a letter; without the slash.
 type CommandName = string
 
-// CommandProblem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+// CommandProblem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 type CommandProblem string
 
 // CommandResult defines model for CommandResult.
@@ -8072,7 +7924,7 @@ type CommandResult struct {
 	// MessageId The message the command posted, when public.
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 
-	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem `json:"problem,omitempty"`
 
 	// Visibility public posts the answer in the channel; private shows it only to the caller.
@@ -8138,11 +7990,11 @@ type Connector struct {
 	ImportState   *ConnectorImportState   `json:"importState,omitempty"`
 	ImportedAt    *time.Time              `json:"importedAt,omitempty"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope What a connector is bound to; runs in that scope may use it.
-	Scope    ConnectorScope     `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope    AgentScope         `json:"scope"`
 	ServerId openapi_types.UUID `json:"serverId"`
 }
 
@@ -8278,16 +8130,13 @@ type ConnectorProblemReason string
 
 // ConnectorRequest defines model for ConnectorRequest.
 type ConnectorRequest struct {
-	// OwnerId The channel or assistant; none for the organization's or the caller's own.
+	// OwnerId The channel or agent; none for the organization's or the caller's own.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope What a connector is bound to; runs in that scope may use it.
-	Scope    ConnectorScope     `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope    AgentScope         `json:"scope"`
 	ServerId openapi_types.UUID `json:"serverId"`
 }
-
-// ConnectorScope What a connector is bound to; runs in that scope may use it.
-type ConnectorScope string
 
 // ConnectorServer A remote MCP server or an outside A2A agent of the catalog, or a connector built into Aiyori; runs offer a server's tools as <name>__<tool>, an agent as <name>__send_message.
 type ConnectorServer struct {
@@ -8853,13 +8702,13 @@ type DraftRevisionRequestPreset string
 
 // DraftRevisionResult defines model for DraftRevisionResult.
 type DraftRevisionResult struct {
-	// AgentId The assistant that revises; absent for `noAssistant`.
+	// AgentId The assistant that revises; absent for `noAgent`.
 	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
 
 	// AnswerId The revision, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
 	AnswerId *openapi_types.UUID `json:"answerId,omitempty"`
 
-	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem `json:"problem,omitempty"`
 }
 
@@ -9205,6 +9054,19 @@ type ExportedAgent struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
+// ExportedAgentVersion defines model for ExportedAgentVersion.
+type ExportedAgentVersion struct {
+	AgentId      openapi_types.UUID `json:"agentId"`
+	Browser      bool               `json:"browser"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	Instructions string             `json:"instructions"`
+	Model        string             `json:"model"`
+	Provider     string             `json:"provider"`
+	Version      int                `json:"version"`
+	Web          bool               `json:"web"`
+	Workspace    bool               `json:"workspace"`
+}
+
 // ExportedAiEventRule A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
 type ExportedAiEventRule struct {
 	AfterMinutes *int               `json:"afterMinutes,omitempty"`
@@ -9215,8 +9077,8 @@ type ExportedAiEventRule struct {
 	Instruction  *string            `json:"instruction,omitempty"`
 
 	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-	Kind AssistantEventRuleKind `json:"kind"`
-	Name string                 `json:"name"`
+	Kind AgentEventRuleKind `json:"kind"`
+	Name string             `json:"name"`
 
 	// NamesMe The rule fires on the person's messages (its sender).
 	NamesMe bool     `json:"namesMe"`
@@ -9225,8 +9087,8 @@ type ExportedAiEventRule struct {
 	Words   []string `json:"words"`
 }
 
-// ExportedAiKey defines model for ExportedAiKey.
-type ExportedAiKey struct {
+// ExportedAiProvider defines model for ExportedAiProvider.
+type ExportedAiProvider struct {
 	CreatedAt       time.Time `json:"createdAt"`
 	Last4           string    `json:"last4"`
 	MonthlyLimitUsd *float64  `json:"monthlyLimitUsd,omitempty"`
@@ -9236,7 +9098,7 @@ type ExportedAiKey struct {
 // ExportedAiRule defines model for ExportedAiRule.
 type ExportedAiRule struct {
 	// Action On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
-	Action          AssistantHookAction `json:"action"`
+	Action          AgentHookAction     `json:"action"`
 	CallsPerHour    *int                `json:"callsPerHour,omitempty"`
 	ChannelId       *openapi_types.UUID `json:"channelId,omitempty"`
 	CreatedAt       time.Time           `json:"createdAt"`
@@ -9244,15 +9106,15 @@ type ExportedAiRule struct {
 	ExternalPerHour *int                `json:"externalPerHour,omitempty"`
 
 	// Level How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
-	Level      *AssistantTrustLevel `json:"level,omitempty"`
-	MaxChars   *int                 `json:"maxChars,omitempty"`
-	Mode       ExportedAiRuleMode   `json:"mode"`
-	Name       string               `json:"name"`
-	Pattern    *string              `json:"pattern,omitempty"`
-	Priority   int                  `json:"priority"`
-	Targets    []string             `json:"targets"`
-	Tools      []string             `json:"tools"`
-	Unattended *bool                `json:"unattended,omitempty"`
+	Level      *AgentTrustLevel   `json:"level,omitempty"`
+	MaxChars   *int               `json:"maxChars,omitempty"`
+	Mode       ExportedAiRuleMode `json:"mode"`
+	Name       string             `json:"name"`
+	Pattern    *string            `json:"pattern,omitempty"`
+	Priority   int                `json:"priority"`
+	Targets    []string           `json:"targets"`
+	Tools      []string           `json:"tools"`
+	Unattended *bool              `json:"unattended,omitempty"`
 }
 
 // ExportedAiRuleMode defines model for ExportedAiRule.Mode.
@@ -9275,27 +9137,14 @@ type ExportedApiKey struct {
 	Scopes     []string              `json:"scopes"`
 }
 
-// ExportedAppliedAssistantTemplate defines model for ExportedAppliedAssistantTemplate.
-type ExportedAppliedAssistantTemplate struct {
-	AppliedAt       time.Time                      `json:"appliedAt"`
-	Id              openapi_types.UUID             `json:"id"`
-	Parts           []AppliedAssistantTemplatePart `json:"parts"`
-	TemplateId      string                         `json:"templateId"`
-	TemplateVersion int                            `json:"templateVersion"`
-	Values          map[string]interface{}         `json:"values"`
-}
-
-// ExportedAssistantVersion defines model for ExportedAssistantVersion.
-type ExportedAssistantVersion struct {
-	AgentId      openapi_types.UUID `json:"agentId"`
-	Browser      bool               `json:"browser"`
-	CreatedAt    time.Time          `json:"createdAt"`
-	Instructions string             `json:"instructions"`
-	Model        string             `json:"model"`
-	Provider     string             `json:"provider"`
-	Version      int                `json:"version"`
-	Web          bool               `json:"web"`
-	Workspace    bool               `json:"workspace"`
+// ExportedAppliedAgentTemplate defines model for ExportedAppliedAgentTemplate.
+type ExportedAppliedAgentTemplate struct {
+	AppliedAt       time.Time                  `json:"appliedAt"`
+	Id              openapi_types.UUID         `json:"id"`
+	Parts           []AppliedAgentTemplatePart `json:"parts"`
+	TemplateId      string                     `json:"templateId"`
+	TemplateVersion int                        `json:"templateVersion"`
+	Values          map[string]interface{}     `json:"values"`
 }
 
 // ExportedAuditEvent defines model for ExportedAuditEvent.
@@ -9787,8 +9636,8 @@ type ExportedSkillProposal struct {
 	Name      string          `json:"name"`
 	Reason    string          `json:"reason"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// SkillId The skill it changes; absent for a new skill.
 	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
@@ -10244,16 +10093,112 @@ type HoldUpdate struct {
 	Version int `json:"version"`
 }
 
+// HostedAgent defines model for HostedAgent.
+type HostedAgent struct {
+	// Browser It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
+	Browser bool `json:"browser"`
+
+	// ConnectorLimit Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
+	ConnectorLimit AgentConnectorLimit `json:"connectorLimit"`
+	CreatedAt      time.Time           `json:"createdAt"`
+
+	// Default It answers the slash commands of its owner, or for the organization's, of people without an assistant of their own (one per owner).
+	Default     bool   `json:"default"`
+	Disabled    bool   `json:"disabled"`
+	DisplayName string `json:"displayName"`
+
+	// Id Its user id, as in the directory and in channel members.
+	Id           openapi_types.UUID `json:"id"`
+	Initials     string             `json:"initials"`
+	Instructions string             `json:"instructions"`
+	Model        string             `json:"model"`
+
+	// OwnerId The person it belongs to; absent for the organization's.
+	OwnerId   *openapi_types.UUID `json:"ownerId,omitempty"`
+	Provider  string              `json:"provider"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+
+	// Version Counts the changes of its name, initials, model, instructions, browser, workspace and web.
+	Version int `json:"version"`
+
+	// Web It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
+	Web bool `json:"web"`
+
+	// Workspace It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
+	Workspace bool `json:"workspace"`
+}
+
+// HostedAgentCapabilities defines model for HostedAgentCapabilities.
+type HostedAgentCapabilities struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// AiyoriRules Aiyori's own rules every run follows, in words; nothing changes them.
+	AiyoriRules []AiyoriRule `json:"aiyoriRules"`
+
+	// ChannelId The channel it is seen in; absent for a direct conversation.
+	ChannelId  *openapi_types.UUID   `json:"channelId,omitempty"`
+	Connectors []CapabilityConnector `json:"connectors"`
+
+	// Instructions The assistant's own instructions.
+	Instructions string `json:"instructions"`
+
+	// OrganizationInstructions Whether the organization set instructions every assistant follows before its own (getAgentInstructions reads them).
+	OrganizationInstructions struct {
+		Present bool `json:"present"`
+	} `json:"organizationInstructions"`
+
+	// Rules The rules (hooks) that apply, in the order they run, with their actions and tools; their names only where the caller manages them, never their targets or patterns.
+	Rules    []CapabilityRule   `json:"rules"`
+	Skills   []CapabilitySkill  `json:"skills"`
+	Switches []CapabilitySwitch `json:"switches"`
+
+	// Withheld What the API key the caller asks with may not read here (skill:read for skills, connector:read for accounts).
+	Withheld []HostedAgentCapabilitiesWithheld `json:"withheld"`
+}
+
+// HostedAgentCapabilitiesWithheld defines model for HostedAgentCapabilities.Withheld.
+type HostedAgentCapabilitiesWithheld string
+
+// HostedAgentChange defines model for HostedAgentChange.
+type HostedAgentChange struct {
+	// Browser Let it use a browser, or no longer.
+	Browser *bool `json:"browser,omitempty"`
+
+	// ConnectorLimit Limit the connectors it may use, or lift the limit (`limited` false).
+	ConnectorLimit *AgentConnectorLimit `json:"connectorLimit,omitempty"`
+
+	// Default Make it its owner's default, replacing the one before, or clear it; not counted in `version`.
+	Default     *bool   `json:"default,omitempty"`
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Initials One or two letters or digits; empty for the initials of the display name.
+	Initials     *string `json:"initials,omitempty"`
+	Instructions *string `json:"instructions,omitempty"`
+	Model        *string `json:"model,omitempty"`
+
+	// Provider Changes with the model; a model of listAgentModels for the provider given or kept.
+	Provider *string `json:"provider,omitempty"`
+
+	// Version The version the change was made on; when the assistant changed since, the change is refused with 409. Absent to change whatever is current.
+	Version *int `json:"version,omitempty"`
+
+	// Web Let it fetch web pages and search the web, or no longer.
+	Web *bool `json:"web,omitempty"`
+
+	// Workspace Let it use the conversation's workspace and run commands, or no longer.
+	Workspace *bool `json:"workspace,omitempty"`
+}
+
 // HostedAgentSettings What a hosted agent runs with (createAgent's `hosted`).
 type HostedAgentSettings struct {
 	// Browser Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
 	Browser *bool `json:"browser,omitempty"`
 
 	// ConnectorLimit The connectors it may use; absent for every one its asker connected.
-	ConnectorLimit *AssistantConnectorLimit `json:"connectorLimit,omitempty"`
+	ConnectorLimit *AgentConnectorLimit `json:"connectorLimit,omitempty"`
 
 	// Initials Absent for the initials of the display name.
-	Initials *AssistantInitials `json:"initials,omitempty"`
+	Initials *AgentInitials `json:"initials,omitempty"`
 
 	// Instructions The system prompt; absent for none.
 	Instructions *string `json:"instructions,omitempty"`
@@ -10269,6 +10214,13 @@ type HostedAgentSettings struct {
 
 	// Workspace Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
 	Workspace *bool `json:"workspace,omitempty"`
+}
+
+// HourlyUse What one person, conversation or workflow used of an hourly limit in the hour before now.
+type HourlyUse struct {
+	// Id The person, conversation or workflow.
+	Id   openapi_types.UUID `json:"id"`
+	Used int                `json:"used"`
 }
 
 // Import defines model for Import.
@@ -11241,7 +11193,7 @@ type Message struct {
 	Markdown string `json:"markdown"`
 
 	// NotAsked Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAgent asks one once it is a member.
-	NotAsked *[]NotAskedAssistant `json:"notAsked,omitempty"`
+	NotAsked *[]NotAskedAgent `json:"notAsked,omitempty"`
 
 	// Origin For a message relayed from the other workspace of a shared channel, posted here by that workspace's account.
 	Origin *MessageOrigin `json:"origin,omitempty"`
@@ -11758,18 +11710,18 @@ type NewSealedPoll struct {
 	Votes *PollVotes `json:"votes,omitempty"`
 }
 
-// NotAskedAssistant defines model for NotAskedAssistant.
-type NotAskedAssistant struct {
+// NotAskedAgent defines model for NotAskedAgent.
+type NotAskedAgent struct {
 	// Addable For `notMember`: the author may add it with addChannelMember (not to a direct conversation or an archived channel, and another person's assistant only as an admin).
 	Addable bool               `json:"addable"`
 	AgentId openapi_types.UUID `json:"agentId"`
 
 	// Reason It is not a member of the conversation, it is disabled, the message already asks the most assistants one message asks (3), or the channel's assistant mode is off, or the channel is an announcement channel whose posters do not name it (setChannelPosters).
-	Reason NotAskedAssistantReason `json:"reason"`
+	Reason NotAskedAgentReason `json:"reason"`
 }
 
-// NotAskedAssistantReason It is not a member of the conversation, it is disabled, the message already asks the most assistants one message asks (3), or the channel's assistant mode is off, or the channel is an announcement channel whose posters do not name it (setChannelPosters).
-type NotAskedAssistantReason string
+// NotAskedAgentReason It is not a member of the conversation, it is disabled, the message already asks the most assistants one message asks (3), or the channel's assistant mode is off, or the channel is an announcement channel whose posters do not name it (setChannelPosters).
+type NotAskedAgentReason string
 
 // Notification defines model for Notification.
 type Notification struct {
@@ -12192,14 +12144,21 @@ type PersonalDataExport struct {
 	// AgentInvocations The agents this account asked, by ids, never text (ADR 0040).
 	AgentInvocations []ExportedInvocation `json:"agentInvocations"`
 
+	// AgentNotes The notes the person gave their own assistants.
+	AgentNotes []AgentNote `json:"agentNotes"`
+
 	// AgentNotices The notices of an external agent's host this account was shown.
 	AgentNotices []ExportedInvocationNotice `json:"agentNotices"`
 
 	// AgentPolicies The channels' grants for agents this account set.
 	AgentPolicies []ExportedInvocationPolicy `json:"agentPolicies"`
+	AgentRuns     []ExportedRun              `json:"agentRuns"`
 
 	// AgentSwitches The conversations where this account turned mention without membership off.
 	AgentSwitches []ExportedInvocationSwitch `json:"agentSwitches"`
+
+	// AgentVersions Every saved version of the person's own assistants.
+	AgentVersions []ExportedAgentVersion `json:"agentVersions"`
 
 	// AgentWebhooks The webhooks the person set for external agents, by the agent; never a secret.
 	AgentWebhooks []ExportedAccountWebhook `json:"agentWebhooks"`
@@ -12208,13 +12167,13 @@ type PersonalDataExport struct {
 	Agents *[]ExportedAgent `json:"agents,omitempty"`
 
 	// AiConfirmations The tool calls the person was asked to confirm, kept 30 days once decided.
-	AiConfirmations []AssistantConfirmation `json:"aiConfirmations"`
+	AiConfirmations []AgentConfirmation `json:"aiConfirmations"`
 
 	// AiEventRules The event rules of channels the person created, or that name them as the sender they fire on.
 	AiEventRules []ExportedAiEventRule `json:"aiEventRules"`
 
-	// AiKeys The person's own AI keys, never their secret.
-	AiKeys []ExportedAiKey `json:"aiKeys"`
+	// AiProviders The AI providers the person added, never their key.
+	AiProviders []ExportedAiProvider `json:"aiProviders"`
 
 	// AiRules The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
 	AiRules []ExportedAiRule `json:"aiRules"`
@@ -12235,15 +12194,8 @@ type PersonalDataExport struct {
 	ApiKeys []ExportedApiKey `json:"apiKeys"`
 
 	// AppliedTemplates The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it.
-	AppliedTemplates []ExportedAppliedAssistantTemplate `json:"appliedTemplates"`
-
-	// AssistantNotes The notes the person gave their own assistants.
-	AssistantNotes []AssistantNote `json:"assistantNotes"`
-	AssistantRuns  []ExportedRun   `json:"assistantRuns"`
-
-	// AssistantVersions Every saved version of the person's own assistants.
-	AssistantVersions []ExportedAssistantVersion `json:"assistantVersions"`
-	AuditEvents       []ExportedAuditEvent       `json:"auditEvents"`
+	AppliedTemplates []ExportedAppliedAgentTemplate `json:"appliedTemplates"`
+	AuditEvents      []ExportedAuditEvent           `json:"auditEvents"`
 
 	// ChannelEntries The channels' entries that name the person as owner, proposer, the one an assistant proposed for, or who confirmed.
 	ChannelEntries              []ChannelEntry                `json:"channelEntries"`
@@ -13424,7 +13376,7 @@ type Skill struct {
 	// AllowedTools The format's `allowed-tools`, recorded; Aiyori pre-approves no tool.
 	AllowedTools *string `json:"allowedTools,omitempty"`
 
-	// Api What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AssistantConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
+	// Api What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AgentConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
 	Api *SkillApi `json:"api,omitempty"`
 
 	// Approved Someone approved these files; only then do runs use the skill.
@@ -13457,14 +13409,14 @@ type Skill struct {
 	// Network What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
 	Network SkillNetwork `json:"network"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Resources What one run of the skill's scripts needs, as its SKILL.md declares it (metadata.cpu, metadata.memory, metadata.timeout) or the defaults: a sandbox gets this much CPU and memory, a run is stopped after timeoutSeconds, and runs are admitted within the server's capacity.
 	Resources SkillResources `json:"resources"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 
 	// Scripts The skill holds code (scripts/, a "#!" line or a script's extension).
 	Scripts bool  `json:"scripts"`
@@ -13479,7 +13431,7 @@ type Skill struct {
 	UpdatedBy openapi_types.UUID `json:"updatedBy"`
 }
 
-// SkillApi What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AssistantConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
+// SkillApi What the skill declares its scripts read of Aiyori through the API and MCP (`metadata.api`), absent for nothing; only an internet skill may. When a run calls such a script, the person who asked is asked with its confirmation whether it may read the run's conversation (`AgentConfirmation.readsChannel`); with their yes its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of theirs with the read scopes only, limited to the conversation, which ends with the run at the latest and is deleted then.
 type SkillApi string
 
 // SkillApproval defines model for SkillApproval.
@@ -13557,7 +13509,7 @@ type SkillProposal struct {
 	// Name The skill's name as the proposal's SKILL.md gives it.
 	Name string `json:"name"`
 
-	// OwnerId The channel, person or assistant; absent for the organization's.
+	// OwnerId The channel, person or agent; absent for the organization's.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
 	// Reason Why the assistant proposes it, in its words.
@@ -13566,8 +13518,8 @@ type SkillProposal struct {
 	// RequestedBy The person whose request the run answered; absent for none.
 	RequestedBy *openapi_types.UUID `json:"requestedBy,omitempty"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 	Size  int64      `json:"size"`
 
 	// SkillId The skill it changes; absent for a new skill.
@@ -13621,17 +13573,14 @@ type SkillResources struct {
 	TimeoutSeconds int `json:"timeoutSeconds"`
 }
 
-// SkillScope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-type SkillScope string
-
-// SkillUpload The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+// SkillUpload The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
 type SkillUpload struct {
 	Archive *[]byte             `json:"archive,omitempty"`
 	Files   *[]SkillFile        `json:"files,omitempty"`
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
-	// Scope The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-	Scope SkillScope `json:"scope"`
+	// Scope Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+	Scope AgentScope `json:"scope"`
 }
 
 // SkippedCommit defines model for SkippedCommit.
@@ -13859,13 +13808,13 @@ type TranslationRequest struct {
 
 // TranslationResult defines model for TranslationResult.
 type TranslationResult struct {
-	// AgentId The assistant that translates; absent for `noAssistant`.
+	// AgentId The assistant that translates; absent for `noAgent`.
 	AgentId *openapi_types.UUID `json:"agentId,omitempty"`
 
 	// AnswerId The translation, which streams after the response (`getCommandAnswer`); absent when there is none (`problem`).
 	AnswerId *openapi_types.UUID `json:"answerId,omitempty"`
 
-	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAssistant` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
+	// Problem Why the assistant of a command or a translation did not answer, as for an Answer, or `cutOff` on an answer that reached its token limit; `empty` when the channel, thread or message held nothing for it to read; `off` when the channel's assistant mode is off, which keeps it away from AI providers entirely, before anything is read; `noAgent` when no assistant answers the caller's translation; `leftOut` on a done translation that left the oldest messages, or the end of a long one, out, since they did not fit what it reads.
 	Problem *CommandProblem `json:"problem,omitempty"`
 }
 
@@ -14494,6 +14443,24 @@ type WorkflowRunStep struct {
 // WorkflowRunStepState defines model for WorkflowRunStep.State.
 type WorkflowRunStepState string
 
+// WorkflowRunUse defines model for WorkflowRunUse.
+type WorkflowRunUse struct {
+	Workflows []WorkflowRunUseItem `json:"workflows"`
+}
+
+// WorkflowRunUseItem One workflow's runs in one channel.
+type WorkflowRunUseItem struct {
+	ChannelId openapi_types.UUID `json:"channelId"`
+	Name      string             `json:"name"`
+
+	// RunsLastHour Runs started in the hour before now, skipped ones not counted.
+	RunsLastHour int `json:"runsLastHour"`
+
+	// RunsOpen Runs running or waiting now.
+	RunsOpen   int                `json:"runsOpen"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
+}
+
 // WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 type WorkflowScope string
 
@@ -14721,8 +14688,11 @@ type After = string
 // AgentId defines model for AgentId.
 type AgentId = openapi_types.UUID
 
-// AiKeyId defines model for AiKeyId.
-type AiKeyId = openapi_types.UUID
+// AgentTaskId defines model for AgentTaskId.
+type AgentTaskId = openapi_types.UUID
+
+// AiProviderId defines model for AiProviderId.
+type AiProviderId = openapi_types.UUID
 
 // AnswerId defines model for AnswerId.
 type AnswerId = openapi_types.UUID
@@ -14732,9 +14702,6 @@ type AppliedId = openapi_types.UUID
 
 // Around defines model for Around.
 type Around = openapi_types.UUID
-
-// AssistantTaskId defines model for AssistantTaskId.
-type AssistantTaskId = openapi_types.UUID
 
 // AttachmentId defines model for AttachmentId.
 type AttachmentId = openapi_types.UUID
@@ -14959,16 +14926,16 @@ type ListAgentEventRulesParams struct {
 
 // ListAgentHooksParams defines parameters for ListAgentHooks.
 type ListAgentHooksParams struct {
-	Scope AssistantHookScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel or assistant; left out for the organization and the caller.
+	// OwnerId The channel or agent; left out for the organization and the caller.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 
 // ListAgentHookOwnersParams defines parameters for ListAgentHookOwners.
 type ListAgentHookOwnersParams struct {
-	// Scope channel or assistant.
-	Scope AssistantHookScope `form:"scope" json:"scope"`
+	// Scope channel or agent.
+	Scope AgentScope `form:"scope" json:"scope"`
 }
 
 // ListAgentInvocationsParams defines parameters for ListAgentInvocations.
@@ -15047,9 +15014,9 @@ type ListAgentWebhookDeliveriesParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListAiKeysParams defines parameters for ListAiKeys.
-type ListAiKeysParams struct {
-	Scope     AiKeyScope          `form:"scope" json:"scope"`
+// ListAiProvidersParams defines parameters for ListAiProviders.
+type ListAiProvidersParams struct {
+	Scope     AiProviderScope     `form:"scope" json:"scope"`
 	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
 }
 
@@ -15084,8 +15051,8 @@ type ApplyAgentTemplateParams struct {
 
 // RemoveAppliedAgentTemplateParams defines parameters for RemoveAppliedAgentTemplate.
 type RemoveAppliedAgentTemplateParams struct {
-	// KeepAssistant Keep an assistant the template created enabled.
-	KeepAssistant *bool `form:"keepAssistant,omitempty" json:"keepAssistant,omitempty"`
+	// KeepAgent Keep an assistant the template created enabled.
+	KeepAgent *bool `form:"keepAgent,omitempty" json:"keepAgent,omitempty"`
 }
 
 // ListAuditEventsParams defines parameters for ListAuditEvents.
@@ -15331,9 +15298,9 @@ type ListConnectorConnectionsParams struct {
 
 // ListConnectorsParams defines parameters for ListConnectors.
 type ListConnectorsParams struct {
-	Scope ConnectorScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel, person or assistant.
+	// OwnerId The channel, person or agent.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 
@@ -15833,9 +15800,9 @@ type RejectSkillProposalParams struct {
 
 // ListSkillsParams defines parameters for ListSkills.
 type ListSkillsParams struct {
-	Scope SkillScope `form:"scope" json:"scope"`
+	Scope AgentScope `form:"scope" json:"scope"`
 
-	// OwnerId The channel, person or assistant.
+	// OwnerId The channel, person or agent.
 	OwnerId *openapi_types.UUID `form:"ownerId,omitempty" json:"ownerId,omitempty"`
 }
 
@@ -16063,40 +16030,40 @@ type ReceiveSlashCommandParams struct {
 }
 
 // DecideAgentAnswerPreviewJSONRequestBody defines body for DecideAgentAnswerPreview for application/json ContentType.
-type DecideAgentAnswerPreviewJSONRequestBody = AssistantAnswerReview
+type DecideAgentAnswerPreviewJSONRequestBody = AgentAnswerReview
 
 // DecideAgentConfirmationJSONRequestBody defines body for DecideAgentConfirmation for application/json ContentType.
-type DecideAgentConfirmationJSONRequestBody = AssistantConfirmationDecision
+type DecideAgentConfirmationJSONRequestBody = AgentConfirmationDecision
 
 // CreateAgentEventRuleJSONRequestBody defines body for CreateAgentEventRule for application/json ContentType.
-type CreateAgentEventRuleJSONRequestBody = AssistantEventRuleRequest
+type CreateAgentEventRuleJSONRequestBody = AgentEventRuleRequest
 
 // UpdateAgentEventRuleJSONRequestBody defines body for UpdateAgentEventRule for application/json ContentType.
-type UpdateAgentEventRuleJSONRequestBody = AssistantEventRuleChange
+type UpdateAgentEventRuleJSONRequestBody = AgentEventRuleChange
 
 // CreateAgentHookJSONRequestBody defines body for CreateAgentHook for application/json ContentType.
-type CreateAgentHookJSONRequestBody = AssistantHookRequest
+type CreateAgentHookJSONRequestBody = AgentHookRequest
 
 // SetAgentInstructionsJSONRequestBody defines body for SetAgentInstructions for application/json ContentType.
-type SetAgentInstructionsJSONRequestBody = AssistantInstructions
+type SetAgentInstructionsJSONRequestBody = AgentInstructions
 
 // UpdateAgentNoteJSONRequestBody defines body for UpdateAgentNote for application/json ContentType.
-type UpdateAgentNoteJSONRequestBody = AssistantNoteRequest
+type UpdateAgentNoteJSONRequestBody = AgentNoteRequest
 
 // UpdateAgentSettingsJSONRequestBody defines body for UpdateAgentSettings for application/json ContentType.
 type UpdateAgentSettingsJSONRequestBody = AgentSettings
 
 // CreateAgentTaskJSONRequestBody defines body for CreateAgentTask for application/json ContentType.
-type CreateAgentTaskJSONRequestBody = AssistantTaskRequest
+type CreateAgentTaskJSONRequestBody = AgentTaskRequest
 
 // PreviewAgentTemplateJSONRequestBody defines body for PreviewAgentTemplate for application/json ContentType.
-type PreviewAgentTemplateJSONRequestBody = AssistantTemplateApplication
+type PreviewAgentTemplateJSONRequestBody = AgentTemplateApplication
 
 // ValidateAgentTemplateJSONRequestBody defines body for ValidateAgentTemplate for application/json ContentType.
-type ValidateAgentTemplateJSONRequestBody = AssistantTemplateValidationRequest
+type ValidateAgentTemplateJSONRequestBody = AgentTemplateValidationRequest
 
 // SetAgentTrustPolicyJSONRequestBody defines body for SetAgentTrustPolicy for application/json ContentType.
-type SetAgentTrustPolicyJSONRequestBody = AssistantTrustPolicy
+type SetAgentTrustPolicyJSONRequestBody = AgentTrustPolicy
 
 // CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
 type CreateAgentJSONRequestBody = AgentRequest
@@ -16120,7 +16087,7 @@ type UpdateAgentEvaluationSetJSONRequestBody = EvaluationSetRequest
 type StartAgentEvaluationJSONRequestBody = EvaluationRequest
 
 // CreateAgentNoteJSONRequestBody defines body for CreateAgentNote for application/json ContentType.
-type CreateAgentNoteJSONRequestBody = AssistantNoteRequest
+type CreateAgentNoteJSONRequestBody = AgentNoteRequest
 
 // AcknowledgeAgentNoticeJSONRequestBody defines body for AcknowledgeAgentNotice for application/json ContentType.
 type AcknowledgeAgentNoticeJSONRequestBody = AgentNoticeAcknowledgement
@@ -16131,17 +16098,17 @@ type SetAgentWebhookJSONRequestBody = AccountWebhookRequest
 // SetAiBillingJSONRequestBody defines body for SetAiBilling for application/json ContentType.
 type SetAiBillingJSONRequestBody = AiBilling
 
-// CreateAiKeyJSONRequestBody defines body for CreateAiKey for application/json ContentType.
-type CreateAiKeyJSONRequestBody = AiKeyRequest
-
-// SetAiKeyLimitsJSONRequestBody defines body for SetAiKeyLimits for application/json ContentType.
-type SetAiKeyLimitsJSONRequestBody = AiKeyLimits
-
-// ReplaceAiKeySecretJSONRequestBody defines body for ReplaceAiKeySecret for application/json ContentType.
-type ReplaceAiKeySecretJSONRequestBody = AiKeySecret
-
 // SetAiPersonLimitJSONRequestBody defines body for SetAiPersonLimit for application/json ContentType.
 type SetAiPersonLimitJSONRequestBody = AiPersonLimitRequest
+
+// CreateAiProviderJSONRequestBody defines body for CreateAiProvider for application/json ContentType.
+type CreateAiProviderJSONRequestBody = AiProviderRequest
+
+// SetAiProviderLimitsJSONRequestBody defines body for SetAiProviderLimits for application/json ContentType.
+type SetAiProviderLimitsJSONRequestBody = AiProviderLimits
+
+// ReplaceAiProviderSecretJSONRequestBody defines body for ReplaceAiProviderSecret for application/json ContentType.
+type ReplaceAiProviderSecretJSONRequestBody = AiProviderSecret
 
 // SetAiSearchJSONRequestBody defines body for SetAiSearch for application/json ContentType.
 type SetAiSearchJSONRequestBody = AiSearch
@@ -16150,7 +16117,7 @@ type SetAiSearchJSONRequestBody = AiSearch
 type RateAnswerJSONRequestBody = AnswerRatingRequest
 
 // ApplyAgentTemplateJSONRequestBody defines body for ApplyAgentTemplate for application/json ContentType.
-type ApplyAgentTemplateJSONRequestBody = AssistantTemplateApplication
+type ApplyAgentTemplateJSONRequestBody = AgentTemplateApplication
 
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CalendarEventRequest
@@ -16820,22 +16787,22 @@ func (a ZoomEvent) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
-// AsAssistantTemplateProblemCode returns the union data inside the AssistantTemplateProblem_Code as a AssistantTemplateProblemCode
-func (t AssistantTemplateProblem_Code) AsAssistantTemplateProblemCode() (AssistantTemplateProblemCode, error) {
-	var body AssistantTemplateProblemCode
+// AsAgentTemplateProblemCode returns the union data inside the AgentTemplateProblem_Code as a AgentTemplateProblemCode
+func (t AgentTemplateProblem_Code) AsAgentTemplateProblemCode() (AgentTemplateProblemCode, error) {
+	var body AgentTemplateProblemCode
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromAssistantTemplateProblemCode overwrites any union data inside the AssistantTemplateProblem_Code as the provided AssistantTemplateProblemCode
-func (t *AssistantTemplateProblem_Code) FromAssistantTemplateProblemCode(v AssistantTemplateProblemCode) error {
+// FromAgentTemplateProblemCode overwrites any union data inside the AgentTemplateProblem_Code as the provided AgentTemplateProblemCode
+func (t *AgentTemplateProblem_Code) FromAgentTemplateProblemCode(v AgentTemplateProblemCode) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeAssistantTemplateProblemCode performs a merge with any union data inside the AssistantTemplateProblem_Code, using the provided AssistantTemplateProblemCode
-func (t *AssistantTemplateProblem_Code) MergeAssistantTemplateProblemCode(v AssistantTemplateProblemCode) error {
+// MergeAgentTemplateProblemCode performs a merge with any union data inside the AgentTemplateProblem_Code, using the provided AgentTemplateProblemCode
+func (t *AgentTemplateProblem_Code) MergeAgentTemplateProblemCode(v AgentTemplateProblemCode) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -16846,22 +16813,22 @@ func (t *AssistantTemplateProblem_Code) MergeAssistantTemplateProblemCode(v Assi
 	return err
 }
 
-// AsWorkflowProblemCode returns the union data inside the AssistantTemplateProblem_Code as a WorkflowProblemCode
-func (t AssistantTemplateProblem_Code) AsWorkflowProblemCode() (WorkflowProblemCode, error) {
+// AsWorkflowProblemCode returns the union data inside the AgentTemplateProblem_Code as a WorkflowProblemCode
+func (t AgentTemplateProblem_Code) AsWorkflowProblemCode() (WorkflowProblemCode, error) {
 	var body WorkflowProblemCode
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromWorkflowProblemCode overwrites any union data inside the AssistantTemplateProblem_Code as the provided WorkflowProblemCode
-func (t *AssistantTemplateProblem_Code) FromWorkflowProblemCode(v WorkflowProblemCode) error {
+// FromWorkflowProblemCode overwrites any union data inside the AgentTemplateProblem_Code as the provided WorkflowProblemCode
+func (t *AgentTemplateProblem_Code) FromWorkflowProblemCode(v WorkflowProblemCode) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeWorkflowProblemCode performs a merge with any union data inside the AssistantTemplateProblem_Code, using the provided WorkflowProblemCode
-func (t *AssistantTemplateProblem_Code) MergeWorkflowProblemCode(v WorkflowProblemCode) error {
+// MergeWorkflowProblemCode performs a merge with any union data inside the AgentTemplateProblem_Code, using the provided WorkflowProblemCode
+func (t *AgentTemplateProblem_Code) MergeWorkflowProblemCode(v WorkflowProblemCode) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -16872,12 +16839,12 @@ func (t *AssistantTemplateProblem_Code) MergeWorkflowProblemCode(v WorkflowProbl
 	return err
 }
 
-func (t AssistantTemplateProblem_Code) MarshalJSON() ([]byte, error) {
+func (t AgentTemplateProblem_Code) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *AssistantTemplateProblem_Code) UnmarshalJSON(b []byte) error {
+func (t *AgentTemplateProblem_Code) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -16994,6 +16961,9 @@ type ServerInterface interface {
 	// SetAgentInstructions Replace the organization's instructions for every assistant; empty removes them.
 	// (PUT /agent-instructions)
 	SetAgentInstructions(w http.ResponseWriter, r *http.Request)
+	// GetAgentInvocationUse Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+	// (GET /agent-invocation-use)
+	GetAgentInvocationUse(w http.ResponseWriter, r *http.Request)
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(w http.ResponseWriter, r *http.Request, params ListAgentInvocationsParams)
@@ -17020,7 +16990,7 @@ type ServerInterface interface {
 	CreateAgentTask(w http.ResponseWriter, r *http.Request)
 	// CancelAgentTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /agent-tasks/{agentTaskId})
-	CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AssistantTaskId)
+	CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AgentTaskId)
 	// PreviewAgentTemplate Show what applying a template would create, without creating it.
 	// (POST /agent-template-previews)
 	PreviewAgentTemplate(w http.ResponseWriter, r *http.Request)
@@ -17138,36 +17108,39 @@ type ServerInterface interface {
 	// RotateAgentWebhookSecret Replace an external agent's webhook's signing secret.
 	// (POST /agents/{agentId}/webhook/secret)
 	RotateAgentWebhookSecret(w http.ResponseWriter, r *http.Request, agentId AgentId)
-	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+	// GetAiBilling Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(w http.ResponseWriter, r *http.Request)
 	// SetAiBilling Change the billing policy.
 	// (PUT /ai-billing)
 	SetAiBilling(w http.ResponseWriter, r *http.Request)
-	// ListAiKeys List the provider keys of one scope the caller manages.
-	// (GET /ai-keys)
-	ListAiKeys(w http.ResponseWriter, r *http.Request, params ListAiKeysParams)
-	// CreateAiKey Store a provider key for the organization, a channel or the caller.
-	// (POST /ai-keys)
-	CreateAiKey(w http.ResponseWriter, r *http.Request)
-	// DeleteAiKey Delete a provider key.
-	// (DELETE /ai-keys/{aiKeyId})
-	DeleteAiKey(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// SetAiKeyLimits Replace a key's limits.
-	// (PUT /ai-keys/{aiKeyId}/limits)
-	SetAiKeyLimits(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// ReplaceAiKeySecret Replace a key's secret after rotating it at the provider.
-	// (PUT /ai-keys/{aiKeyId}/secret)
-	ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId)
-	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's keys.
+	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's AI providers.
 	// (GET /ai-person-limits)
 	ListAiPersonLimits(w http.ResponseWriter, r *http.Request)
-	// DeleteAiPersonLimit Remove a person's own limit, so the organization keys' default holds again.
+	// DeleteAiPersonLimit Remove a person's own limit, so the default of the organization's AI providers holds again.
 	// (DELETE /ai-person-limits/{userId})
 	DeleteAiPersonLimit(w http.ResponseWriter, r *http.Request, userId UserId)
-	// SetAiPersonLimit Give a person their own monthly limit on each organization key, in place of the keys' default.
+	// SetAiPersonLimit Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
 	// (PUT /ai-person-limits/{userId})
 	SetAiPersonLimit(w http.ResponseWriter, r *http.Request, userId UserId)
+	// ListAiProviders List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+	// (GET /ai-providers)
+	ListAiProviders(w http.ResponseWriter, r *http.Request, params ListAiProvidersParams)
+	// CreateAiProvider Add an AI provider for the organization, a channel or the caller.
+	// (POST /ai-providers)
+	CreateAiProvider(w http.ResponseWriter, r *http.Request)
+	// DeleteAiProvider Remove an AI provider.
+	// (DELETE /ai-providers/{aiProviderId})
+	DeleteAiProvider(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// SetAiProviderLimits Replace an AI provider's limits.
+	// (PUT /ai-providers/{aiProviderId}/limits)
+	SetAiProviderLimits(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
+	// (PUT /ai-providers/{aiProviderId}/secret)
+	ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId)
+	// GetAiRunUse Get the runs each person may start in an hour, with the people who started most in the last hour.
+	// (GET /ai-run-use)
+	GetAiRunUse(w http.ResponseWriter, r *http.Request)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(w http.ResponseWriter, r *http.Request)
@@ -18353,6 +18326,9 @@ type ServerInterface interface {
 	// SetWorkflowPolicy Replace the workspace's policy for workflows.
 	// (PUT /workflow-policy)
 	SetWorkflowPolicy(w http.ResponseWriter, r *http.Request)
+	// GetWorkflowRunUse Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+	// (GET /workflow-run-use)
+	GetWorkflowRunUse(w http.ResponseWriter, r *http.Request)
 	// GetWorkflowRun Get a workflow run with its steps.
 	// (GET /workflow-runs/{workflowRunId})
 	GetWorkflowRun(w http.ResponseWriter, r *http.Request, workflowRunId WorkflowRunId)
@@ -18859,6 +18835,20 @@ func (siw *ServerInterfaceWrapper) SetAgentInstructions(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetAgentInvocationUse operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentInvocationUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentInvocationUse(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAgentInvocations operation middleware
 func (siw *ServerInterfaceWrapper) ListAgentInvocations(w http.ResponseWriter, r *http.Request) {
 
@@ -19124,7 +19114,7 @@ func (siw *ServerInterfaceWrapper) CancelAgentTask(w http.ResponseWriter, r *htt
 	_ = err
 
 	// ------------- Path parameter "agentTaskId" -------------
-	var agentTaskId AssistantTaskId
+	var agentTaskId AgentTaskId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "agentTaskId", r.PathValue("agentTaskId"), &agentTaskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
@@ -20346,144 +20336,6 @@ func (siw *ServerInterfaceWrapper) SetAiBilling(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListAiKeys operation middleware
-func (siw *ServerInterfaceWrapper) ListAiKeys(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListAiKeysParams
-
-	// ------------- Required query parameter "scope" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "channelId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAiKeys(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAiKey operation middleware
-func (siw *ServerInterfaceWrapper) CreateAiKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAiKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteAiKey operation middleware
-func (siw *ServerInterfaceWrapper) DeleteAiKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAiKey(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetAiKeyLimits operation middleware
-func (siw *ServerInterfaceWrapper) SetAiKeyLimits(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetAiKeyLimits(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReplaceAiKeySecret operation middleware
-func (siw *ServerInterfaceWrapper) ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "aiKeyId" -------------
-	var aiKeyId AiKeyId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "aiKeyId", r.PathValue("aiKeyId"), &aiKeyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiKeyId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReplaceAiKeySecret(w, r, aiKeyId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListAiPersonLimits operation middleware
 func (siw *ServerInterfaceWrapper) ListAiPersonLimits(w http.ResponseWriter, r *http.Request) {
 
@@ -20541,6 +20393,158 @@ func (siw *ServerInterfaceWrapper) SetAiPersonLimit(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAiPersonLimit(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListAiProviders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAiProvidersParams
+
+	// ------------- Required query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "channelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiProviders(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) CreateAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAiProvider(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAiProvider(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAiProviderLimits operation middleware
+func (siw *ServerInterfaceWrapper) SetAiProviderLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAiProviderLimits(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceAiProviderSecret operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "aiProviderId" -------------
+	var aiProviderId AiProviderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "aiProviderId", r.PathValue("aiProviderId"), &aiProviderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aiProviderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceAiProviderSecret(w, r, aiProviderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiRunUse operation middleware
+func (siw *ServerInterfaceWrapper) GetAiRunUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiRunUse(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20828,15 +20832,15 @@ func (siw *ServerInterfaceWrapper) RemoveAppliedAgentTemplate(w http.ResponseWri
 	// Parameter object where we will unmarshal all parameters from the context
 	var params RemoveAppliedAgentTemplateParams
 
-	// ------------- Optional query parameter "keepAssistant" -------------
+	// ------------- Optional query parameter "keepAgent" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "keepAssistant", r.URL.Query(), &params.KeepAssistant, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "keepAgent", r.URL.Query(), &params.KeepAgent, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keepAssistant"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keepAgent"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keepAssistant", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keepAgent", Err: err})
 		}
 		return
 	}
@@ -32182,6 +32186,20 @@ func (siw *ServerInterfaceWrapper) SetWorkflowPolicy(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkflowRunUse operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowRunUse(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowRunUse(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkflowRun operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkflowRun(w http.ResponseWriter, r *http.Request) {
 
@@ -33354,11 +33372,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-billing", wrapper.SetAiBilling)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-search", wrapper.GetAiSearch)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-search", wrapper.SetAiSearch)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-keys", wrapper.ListAiKeys)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ai-keys", wrapper.CreateAiKey)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-keys/{aiKeyId}", wrapper.DeleteAiKey)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-keys/{aiKeyId}/secret", wrapper.ReplaceAiKeySecret)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-keys/{aiKeyId}/limits", wrapper.SetAiKeyLimits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-providers", wrapper.ListAiProviders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ai-providers", wrapper.CreateAiProvider)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-providers/{aiProviderId}", wrapper.DeleteAiProvider)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-providers/{aiProviderId}/secret", wrapper.ReplaceAiProviderSecret)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-providers/{aiProviderId}/limits", wrapper.SetAiProviderLimits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skills", wrapper.ListSkills)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skills", wrapper.CreateSkill)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/skills/{skillId}", wrapper.DeleteSkill)
@@ -33370,6 +33388,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/skill-proposals/{proposalId}", wrapper.GetSkillProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/acceptance", wrapper.AcceptSkillProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/skill-proposals/{proposalId}/rejection", wrapper.RejectSkillProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-run-use", wrapper.GetAiRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai-person-limits", wrapper.ListAiPersonLimits)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai-person-limits/{userId}", wrapper.DeleteAiPersonLimit)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai-person-limits/{userId}", wrapper.SetAiPersonLimit)
@@ -33529,6 +33548,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/webhooks/{webhookId}/resume", wrapper.ResumeWebhook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-settings", wrapper.GetAgentSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-settings", wrapper.UpdateAgentSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocation-use", wrapper.GetAgentInvocationUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocations", wrapper.ListAgentInvocations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents", wrapper.ListAgents)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents", wrapper.CreateAgent)
@@ -33624,6 +33644,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflow-runs/{workflowRunId}/retry", wrapper.RetryWorkflowRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-policy", wrapper.GetWorkflowPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workflow-policy", wrapper.SetWorkflowPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-run-use", wrapper.GetWorkflowRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.GetChannelWorkflowLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.SetChannelWorkflowLimits)
 
@@ -34239,7 +34260,7 @@ type GetAgentAnswerPreviewResponseObject interface {
 	VisitGetAgentAnswerPreviewResponse(w http.ResponseWriter) error
 }
 
-type GetAgentAnswerPreview200JSONResponse AssistantAnswerPreview
+type GetAgentAnswerPreview200JSONResponse AgentAnswerPreview
 
 func (response GetAgentAnswerPreview200JSONResponse) VisitGetAgentAnswerPreviewResponse(w http.ResponseWriter) error {
 
@@ -34304,7 +34325,7 @@ type DecideAgentAnswerPreviewResponseObject interface {
 	VisitDecideAgentAnswerPreviewResponse(w http.ResponseWriter) error
 }
 
-type DecideAgentAnswerPreview200JSONResponse AssistantAnswerPreview
+type DecideAgentAnswerPreview200JSONResponse AgentAnswerPreview
 
 func (response DecideAgentAnswerPreview200JSONResponse) VisitDecideAgentAnswerPreviewResponse(w http.ResponseWriter) error {
 
@@ -34368,7 +34389,7 @@ type TakeOverAgentAnswerResponseObject interface {
 	VisitTakeOverAgentAnswerResponse(w http.ResponseWriter) error
 }
 
-type TakeOverAgentAnswer200JSONResponse AssistantHandover
+type TakeOverAgentAnswer200JSONResponse AgentHandover
 
 func (response TakeOverAgentAnswer200JSONResponse) VisitTakeOverAgentAnswerResponse(w http.ResponseWriter) error {
 
@@ -34431,7 +34452,7 @@ type ListAgentConfirmationsResponseObject interface {
 	VisitListAgentConfirmationsResponse(w http.ResponseWriter) error
 }
 
-type ListAgentConfirmations200JSONResponse AssistantConfirmationList
+type ListAgentConfirmations200JSONResponse AgentConfirmationList
 
 func (response ListAgentConfirmations200JSONResponse) VisitListAgentConfirmationsResponse(w http.ResponseWriter) error {
 
@@ -34496,7 +34517,7 @@ type DecideAgentConfirmationResponseObject interface {
 	VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error
 }
 
-type DecideAgentConfirmation200JSONResponse AssistantConfirmation
+type DecideAgentConfirmation200JSONResponse AgentConfirmation
 
 func (response DecideAgentConfirmation200JSONResponse) VisitDecideAgentConfirmationResponse(w http.ResponseWriter) error {
 
@@ -34560,7 +34581,7 @@ type ListAgentEventRulesResponseObject interface {
 	VisitListAgentEventRulesResponse(w http.ResponseWriter) error
 }
 
-type ListAgentEventRules200JSONResponse AssistantEventRuleList
+type ListAgentEventRules200JSONResponse AgentEventRuleList
 
 func (response ListAgentEventRules200JSONResponse) VisitListAgentEventRulesResponse(w http.ResponseWriter) error {
 
@@ -34624,7 +34645,7 @@ type CreateAgentEventRuleResponseObject interface {
 	VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error
 }
 
-type CreateAgentEventRule201JSONResponse AssistantEventRule
+type CreateAgentEventRule201JSONResponse AgentEventRule
 
 func (response CreateAgentEventRule201JSONResponse) VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error {
 
@@ -34747,7 +34768,7 @@ type UpdateAgentEventRuleResponseObject interface {
 	VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error
 }
 
-type UpdateAgentEventRule200JSONResponse AssistantEventRule
+type UpdateAgentEventRule200JSONResponse AgentEventRule
 
 func (response UpdateAgentEventRule200JSONResponse) VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error {
 
@@ -34811,7 +34832,7 @@ type ListAgentHooksResponseObject interface {
 	VisitListAgentHooksResponse(w http.ResponseWriter) error
 }
 
-type ListAgentHooks200JSONResponse AssistantHookList
+type ListAgentHooks200JSONResponse AgentHookList
 
 func (response ListAgentHooks200JSONResponse) VisitListAgentHooksResponse(w http.ResponseWriter) error {
 
@@ -34875,7 +34896,7 @@ type CreateAgentHookResponseObject interface {
 	VisitCreateAgentHookResponse(w http.ResponseWriter) error
 }
 
-type CreateAgentHook201JSONResponse AssistantHook
+type CreateAgentHook201JSONResponse AgentHook
 
 func (response CreateAgentHook201JSONResponse) VisitCreateAgentHookResponse(w http.ResponseWriter) error {
 
@@ -34939,7 +34960,7 @@ type ListAgentHookOwnersResponseObject interface {
 	VisitListAgentHookOwnersResponse(w http.ResponseWriter) error
 }
 
-type ListAgentHookOwners200JSONResponse AssistantHookOwnerList
+type ListAgentHookOwners200JSONResponse AgentHookOwnerList
 
 func (response ListAgentHookOwners200JSONResponse) VisitListAgentHookOwnersResponse(w http.ResponseWriter) error {
 
@@ -35060,7 +35081,7 @@ type GetAgentInstructionsResponseObject interface {
 	VisitGetAgentInstructionsResponse(w http.ResponseWriter) error
 }
 
-type GetAgentInstructions200JSONResponse AssistantInstructions
+type GetAgentInstructions200JSONResponse AgentInstructions
 
 func (response GetAgentInstructions200JSONResponse) VisitGetAgentInstructionsResponse(w http.ResponseWriter) error {
 
@@ -35124,7 +35145,7 @@ type SetAgentInstructionsResponseObject interface {
 	VisitSetAgentInstructionsResponse(w http.ResponseWriter) error
 }
 
-type SetAgentInstructions200JSONResponse AssistantInstructions
+type SetAgentInstructions200JSONResponse AgentInstructions
 
 func (response SetAgentInstructions200JSONResponse) VisitSetAgentInstructionsResponse(w http.ResponseWriter) error {
 
@@ -35169,6 +35190,69 @@ type SetAgentInstructionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetAgentInstructionsdefaultApplicationProblemPlusJSONResponse) VisitSetAgentInstructionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentInvocationUseRequestObject struct {
+}
+
+type GetAgentInvocationUseResponseObject interface {
+	VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error
+}
+
+type GetAgentInvocationUse200JSONResponse AgentInvocationUse
+
+func (response GetAgentInvocationUse200JSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentInvocationUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentInvocationUse429ApplicationProblemPlusJSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentInvocationUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentInvocationUsedefaultApplicationProblemPlusJSONResponse) VisitGetAgentInvocationUseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -35252,7 +35336,7 @@ type ListAgentModelsResponseObject interface {
 	VisitListAgentModelsResponse(w http.ResponseWriter) error
 }
 
-type ListAgentModels200JSONResponse AssistantModelList
+type ListAgentModels200JSONResponse AgentModelList
 
 func (response ListAgentModels200JSONResponse) VisitListAgentModelsResponse(w http.ResponseWriter) error {
 
@@ -35375,7 +35459,7 @@ type UpdateAgentNoteResponseObject interface {
 	VisitUpdateAgentNoteResponse(w http.ResponseWriter) error
 }
 
-type UpdateAgentNote200JSONResponse AssistantNote
+type UpdateAgentNote200JSONResponse AgentNote
 
 func (response UpdateAgentNote200JSONResponse) VisitUpdateAgentNoteResponse(w http.ResponseWriter) error {
 
@@ -35566,7 +35650,7 @@ type ListAgentTasksResponseObject interface {
 	VisitListAgentTasksResponse(w http.ResponseWriter) error
 }
 
-type ListAgentTasks200JSONResponse AssistantTaskList
+type ListAgentTasks200JSONResponse AgentTaskList
 
 func (response ListAgentTasks200JSONResponse) VisitListAgentTasksResponse(w http.ResponseWriter) error {
 
@@ -35630,7 +35714,7 @@ type CreateAgentTaskResponseObject interface {
 	VisitCreateAgentTaskResponse(w http.ResponseWriter) error
 }
 
-type CreateAgentTask201JSONResponse AssistantTask
+type CreateAgentTask201JSONResponse AgentTask
 
 func (response CreateAgentTask201JSONResponse) VisitCreateAgentTaskResponse(w http.ResponseWriter) error {
 
@@ -35687,7 +35771,7 @@ func (response CreateAgentTaskdefaultApplicationProblemPlusJSONResponse) VisitCr
 }
 
 type CancelAgentTaskRequestObject struct {
-	AgentTaskId AssistantTaskId `json:"agentTaskId"`
+	AgentTaskId AgentTaskId `json:"agentTaskId"`
 }
 
 type CancelAgentTaskResponseObject interface {
@@ -35752,7 +35836,7 @@ type PreviewAgentTemplateResponseObject interface {
 	VisitPreviewAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type PreviewAgentTemplate200JSONResponse AssistantTemplatePreview
+type PreviewAgentTemplate200JSONResponse AgentTemplatePreview
 
 func (response PreviewAgentTemplate200JSONResponse) VisitPreviewAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -35816,7 +35900,7 @@ type ValidateAgentTemplateResponseObject interface {
 	VisitValidateAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type ValidateAgentTemplate200JSONResponse AssistantTemplateValidation
+type ValidateAgentTemplate200JSONResponse AgentTemplateValidation
 
 func (response ValidateAgentTemplate200JSONResponse) VisitValidateAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -35879,7 +35963,7 @@ type ListAgentTemplatesResponseObject interface {
 	VisitListAgentTemplatesResponse(w http.ResponseWriter) error
 }
 
-type ListAgentTemplates200JSONResponse AssistantTemplateList
+type ListAgentTemplates200JSONResponse AgentTemplateList
 
 func (response ListAgentTemplates200JSONResponse) VisitListAgentTemplatesResponse(w http.ResponseWriter) error {
 
@@ -35943,7 +36027,7 @@ type GetAgentTemplateResponseObject interface {
 	VisitGetAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type GetAgentTemplate200JSONResponse AssistantTemplate
+type GetAgentTemplate200JSONResponse AgentTemplate
 
 func (response GetAgentTemplate200JSONResponse) VisitGetAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -36006,7 +36090,7 @@ type GetAgentTrustPolicyResponseObject interface {
 	VisitGetAgentTrustPolicyResponse(w http.ResponseWriter) error
 }
 
-type GetAgentTrustPolicy200JSONResponse AssistantTrustPolicy
+type GetAgentTrustPolicy200JSONResponse AgentTrustPolicy
 
 func (response GetAgentTrustPolicy200JSONResponse) VisitGetAgentTrustPolicyResponse(w http.ResponseWriter) error {
 
@@ -36070,7 +36154,7 @@ type SetAgentTrustPolicyResponseObject interface {
 	VisitSetAgentTrustPolicyResponse(w http.ResponseWriter) error
 }
 
-type SetAgentTrustPolicy200JSONResponse AssistantTrustPolicy
+type SetAgentTrustPolicy200JSONResponse AgentTrustPolicy
 
 func (response SetAgentTrustPolicy200JSONResponse) VisitSetAgentTrustPolicyResponse(w http.ResponseWriter) error {
 
@@ -37656,7 +37740,7 @@ type ListAgentNotesResponseObject interface {
 	VisitListAgentNotesResponse(w http.ResponseWriter) error
 }
 
-type ListAgentNotes200JSONResponse AssistantNoteList
+type ListAgentNotes200JSONResponse AgentNoteList
 
 func (response ListAgentNotes200JSONResponse) VisitListAgentNotesResponse(w http.ResponseWriter) error {
 
@@ -37721,7 +37805,7 @@ type CreateAgentNoteResponseObject interface {
 	VisitCreateAgentNoteResponse(w http.ResponseWriter) error
 }
 
-type CreateAgentNote201JSONResponse AssistantNote
+type CreateAgentNote201JSONResponse AgentNote
 
 func (response CreateAgentNote201JSONResponse) VisitCreateAgentNoteResponse(w http.ResponseWriter) error {
 
@@ -37915,7 +37999,7 @@ type ListAgentVersionsResponseObject interface {
 	VisitListAgentVersionsResponse(w http.ResponseWriter) error
 }
 
-type ListAgentVersions200JSONResponse AssistantVersionList
+type ListAgentVersions200JSONResponse AgentVersionList
 
 func (response ListAgentVersions200JSONResponse) VisitListAgentVersionsResponse(w http.ResponseWriter) error {
 
@@ -38428,322 +38512,6 @@ func (response SetAiBillingdefaultApplicationProblemPlusJSONResponse) VisitSetAi
 	return err
 }
 
-type ListAiKeysRequestObject struct {
-	Params ListAiKeysParams
-}
-
-type ListAiKeysResponseObject interface {
-	VisitListAiKeysResponse(w http.ResponseWriter) error
-}
-
-type ListAiKeys200JSONResponse AiKeyList
-
-func (response ListAiKeys200JSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAiKeys429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAiKeys429ApplicationProblemPlusJSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAiKeysdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAiKeysdefaultApplicationProblemPlusJSONResponse) VisitListAiKeysResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKeyRequestObject struct {
-	Body *CreateAiKeyJSONRequestBody
-}
-
-type CreateAiKeyResponseObject interface {
-	VisitCreateAiKeyResponse(w http.ResponseWriter) error
-}
-
-type CreateAiKey201JSONResponse AiKey
-
-func (response CreateAiKey201JSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAiKey429ApplicationProblemPlusJSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAiKeydefaultApplicationProblemPlusJSONResponse) VisitCreateAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAiKeyRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-}
-
-type DeleteAiKeyResponseObject interface {
-	VisitDeleteAiKeyResponse(w http.ResponseWriter) error
-}
-
-type DeleteAiKey204Response struct {
-}
-
-func (response DeleteAiKey204Response) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteAiKey429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteAiKey429ApplicationProblemPlusJSONResponse) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAiKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteAiKeydefaultApplicationProblemPlusJSONResponse) VisitDeleteAiKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimitsRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-	Body    *SetAiKeyLimitsJSONRequestBody
-}
-
-type SetAiKeyLimitsResponseObject interface {
-	VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error
-}
-
-type SetAiKeyLimits200JSONResponse AiKey
-
-func (response SetAiKeyLimits200JSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimits429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response SetAiKeyLimits429ApplicationProblemPlusJSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetAiKeyLimitsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response SetAiKeyLimitsdefaultApplicationProblemPlusJSONResponse) VisitSetAiKeyLimitsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecretRequestObject struct {
-	AiKeyId AiKeyId `json:"aiKeyId"`
-	Body    *ReplaceAiKeySecretJSONRequestBody
-}
-
-type ReplaceAiKeySecretResponseObject interface {
-	VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error
-}
-
-type ReplaceAiKeySecret200JSONResponse AiKey
-
-func (response ReplaceAiKeySecret200JSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecret429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ReplaceAiKeySecret429ApplicationProblemPlusJSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReplaceAiKeySecretdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ReplaceAiKeySecretdefaultApplicationProblemPlusJSONResponse) VisitReplaceAiKeySecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListAiPersonLimitsRequestObject struct {
 }
 
@@ -38919,6 +38687,385 @@ type SetAiPersonLimitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetAiPersonLimitdefaultApplicationProblemPlusJSONResponse) VisitSetAiPersonLimitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProvidersRequestObject struct {
+	Params ListAiProvidersParams
+}
+
+type ListAiProvidersResponseObject interface {
+	VisitListAiProvidersResponse(w http.ResponseWriter) error
+}
+
+type ListAiProviders200JSONResponse AiProviderList
+
+func (response ListAiProviders200JSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProviders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAiProviders429ApplicationProblemPlusJSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAiProvidersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAiProvidersdefaultApplicationProblemPlusJSONResponse) VisitListAiProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProviderRequestObject struct {
+	Body *CreateAiProviderJSONRequestBody
+}
+
+type CreateAiProviderResponseObject interface {
+	VisitCreateAiProviderResponse(w http.ResponseWriter) error
+}
+
+type CreateAiProvider201JSONResponse AiProvider
+
+func (response CreateAiProvider201JSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAiProvider429ApplicationProblemPlusJSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAiProviderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAiProviderdefaultApplicationProblemPlusJSONResponse) VisitCreateAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAiProviderRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+}
+
+type DeleteAiProviderResponseObject interface {
+	VisitDeleteAiProviderResponse(w http.ResponseWriter) error
+}
+
+type DeleteAiProvider204Response struct {
+}
+
+func (response DeleteAiProvider204Response) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAiProvider429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAiProvider429ApplicationProblemPlusJSONResponse) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAiProviderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAiProviderdefaultApplicationProblemPlusJSONResponse) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimitsRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+	Body         *SetAiProviderLimitsJSONRequestBody
+}
+
+type SetAiProviderLimitsResponseObject interface {
+	VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error
+}
+
+type SetAiProviderLimits200JSONResponse AiProvider
+
+func (response SetAiProviderLimits200JSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimits429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetAiProviderLimits429ApplicationProblemPlusJSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiProviderLimitsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAiProviderLimitsdefaultApplicationProblemPlusJSONResponse) VisitSetAiProviderLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecretRequestObject struct {
+	AiProviderId AiProviderId `json:"aiProviderId"`
+	Body         *ReplaceAiProviderSecretJSONRequestBody
+}
+
+type ReplaceAiProviderSecretResponseObject interface {
+	VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error
+}
+
+type ReplaceAiProviderSecret200JSONResponse AiProvider
+
+func (response ReplaceAiProviderSecret200JSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecret429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceAiProviderSecret429ApplicationProblemPlusJSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReplaceAiProviderSecretdefaultApplicationProblemPlusJSONResponse) VisitReplaceAiProviderSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUseRequestObject struct {
+}
+
+type GetAiRunUseResponseObject interface {
+	VisitGetAiRunUseResponse(w http.ResponseWriter) error
+}
+
+type GetAiRunUse200JSONResponse AiRunUse
+
+func (response GetAiRunUse200JSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAiRunUse429ApplicationProblemPlusJSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiRunUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAiRunUsedefaultApplicationProblemPlusJSONResponse) VisitGetAiRunUseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -39379,7 +39526,7 @@ type ListAppliedAgentTemplatesResponseObject interface {
 	VisitListAppliedAgentTemplatesResponse(w http.ResponseWriter) error
 }
 
-type ListAppliedAgentTemplates200JSONResponse AppliedAssistantTemplateList
+type ListAppliedAgentTemplates200JSONResponse AppliedAgentTemplateList
 
 func (response ListAppliedAgentTemplates200JSONResponse) VisitListAppliedAgentTemplatesResponse(w http.ResponseWriter) error {
 
@@ -39444,7 +39591,7 @@ type ApplyAgentTemplateResponseObject interface {
 	VisitApplyAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type ApplyAgentTemplate201JSONResponse AppliedAssistantTemplate
+type ApplyAgentTemplate201JSONResponse AppliedAgentTemplate
 
 func (response ApplyAgentTemplate201JSONResponse) VisitApplyAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -39573,7 +39720,7 @@ type RemoveAppliedAgentTemplateResponseObject interface {
 	VisitRemoveAppliedAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type RemoveAppliedAgentTemplate200JSONResponse AppliedAssistantTemplateRemoval
+type RemoveAppliedAgentTemplate200JSONResponse AppliedAgentTemplateRemoval
 
 func (response RemoveAppliedAgentTemplate200JSONResponse) VisitRemoveAppliedAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -39637,7 +39784,7 @@ type GetAppliedAgentTemplateResponseObject interface {
 	VisitGetAppliedAgentTemplateResponse(w http.ResponseWriter) error
 }
 
-type GetAppliedAgentTemplate200JSONResponse AppliedAssistantTemplate
+type GetAppliedAgentTemplate200JSONResponse AppliedAgentTemplate
 
 func (response GetAppliedAgentTemplate200JSONResponse) VisitGetAppliedAgentTemplateResponse(w http.ResponseWriter) error {
 
@@ -65638,6 +65785,69 @@ func (response SetWorkflowPolicydefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetWorkflowRunUseRequestObject struct {
+}
+
+type GetWorkflowRunUseResponseObject interface {
+	VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error
+}
+
+type GetWorkflowRunUse200JSONResponse WorkflowRunUse
+
+func (response GetWorkflowRunUse200JSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowRunUse429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowRunUse429ApplicationProblemPlusJSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowRunUsedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetWorkflowRunUsedefaultApplicationProblemPlusJSONResponse) VisitGetWorkflowRunUseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWorkflowRunRequestObject struct {
 	WorkflowRunId WorkflowRunId `json:"workflowRunId"`
 }
@@ -67606,6 +67816,9 @@ type StrictServerInterface interface {
 	// SetAgentInstructions Replace the organization's instructions for every assistant; empty removes them.
 	// (PUT /agent-instructions)
 	SetAgentInstructions(ctx context.Context, request SetAgentInstructionsRequestObject) (SetAgentInstructionsResponseObject, error)
+	// GetAgentInvocationUse Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+	// (GET /agent-invocation-use)
+	GetAgentInvocationUse(ctx context.Context, request GetAgentInvocationUseRequestObject) (GetAgentInvocationUseResponseObject, error)
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
@@ -67750,36 +67963,39 @@ type StrictServerInterface interface {
 	// RotateAgentWebhookSecret Replace an external agent's webhook's signing secret.
 	// (POST /agents/{agentId}/webhook/secret)
 	RotateAgentWebhookSecret(ctx context.Context, request RotateAgentWebhookSecretRequestObject) (RotateAgentWebhookSecretResponseObject, error)
-	// GetAiBilling Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+	// GetAiBilling Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
 	// (GET /ai-billing)
 	GetAiBilling(ctx context.Context, request GetAiBillingRequestObject) (GetAiBillingResponseObject, error)
 	// SetAiBilling Change the billing policy.
 	// (PUT /ai-billing)
 	SetAiBilling(ctx context.Context, request SetAiBillingRequestObject) (SetAiBillingResponseObject, error)
-	// ListAiKeys List the provider keys of one scope the caller manages.
-	// (GET /ai-keys)
-	ListAiKeys(ctx context.Context, request ListAiKeysRequestObject) (ListAiKeysResponseObject, error)
-	// CreateAiKey Store a provider key for the organization, a channel or the caller.
-	// (POST /ai-keys)
-	CreateAiKey(ctx context.Context, request CreateAiKeyRequestObject) (CreateAiKeyResponseObject, error)
-	// DeleteAiKey Delete a provider key.
-	// (DELETE /ai-keys/{aiKeyId})
-	DeleteAiKey(ctx context.Context, request DeleteAiKeyRequestObject) (DeleteAiKeyResponseObject, error)
-	// SetAiKeyLimits Replace a key's limits.
-	// (PUT /ai-keys/{aiKeyId}/limits)
-	SetAiKeyLimits(ctx context.Context, request SetAiKeyLimitsRequestObject) (SetAiKeyLimitsResponseObject, error)
-	// ReplaceAiKeySecret Replace a key's secret after rotating it at the provider.
-	// (PUT /ai-keys/{aiKeyId}/secret)
-	ReplaceAiKeySecret(ctx context.Context, request ReplaceAiKeySecretRequestObject) (ReplaceAiKeySecretResponseObject, error)
-	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's keys.
+	// ListAiPersonLimits List the people with a monthly limit of their own on the organization's AI providers.
 	// (GET /ai-person-limits)
 	ListAiPersonLimits(ctx context.Context, request ListAiPersonLimitsRequestObject) (ListAiPersonLimitsResponseObject, error)
-	// DeleteAiPersonLimit Remove a person's own limit, so the organization keys' default holds again.
+	// DeleteAiPersonLimit Remove a person's own limit, so the default of the organization's AI providers holds again.
 	// (DELETE /ai-person-limits/{userId})
 	DeleteAiPersonLimit(ctx context.Context, request DeleteAiPersonLimitRequestObject) (DeleteAiPersonLimitResponseObject, error)
-	// SetAiPersonLimit Give a person their own monthly limit on each organization key, in place of the keys' default.
+	// SetAiPersonLimit Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
 	// (PUT /ai-person-limits/{userId})
 	SetAiPersonLimit(ctx context.Context, request SetAiPersonLimitRequestObject) (SetAiPersonLimitResponseObject, error)
+	// ListAiProviders List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+	// (GET /ai-providers)
+	ListAiProviders(ctx context.Context, request ListAiProvidersRequestObject) (ListAiProvidersResponseObject, error)
+	// CreateAiProvider Add an AI provider for the organization, a channel or the caller.
+	// (POST /ai-providers)
+	CreateAiProvider(ctx context.Context, request CreateAiProviderRequestObject) (CreateAiProviderResponseObject, error)
+	// DeleteAiProvider Remove an AI provider.
+	// (DELETE /ai-providers/{aiProviderId})
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	// SetAiProviderLimits Replace an AI provider's limits.
+	// (PUT /ai-providers/{aiProviderId}/limits)
+	SetAiProviderLimits(ctx context.Context, request SetAiProviderLimitsRequestObject) (SetAiProviderLimitsResponseObject, error)
+	// ReplaceAiProviderSecret Replace an AI provider's key after rotating it at the provider.
+	// (PUT /ai-providers/{aiProviderId}/secret)
+	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
+	// GetAiRunUse Get the runs each person may start in an hour, with the people who started most in the last hour.
+	// (GET /ai-run-use)
+	GetAiRunUse(ctx context.Context, request GetAiRunUseRequestObject) (GetAiRunUseResponseObject, error)
 	// GetAiSearch Get the embedding model of the workspace search.
 	// (GET /ai-search)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
@@ -68965,6 +69181,9 @@ type StrictServerInterface interface {
 	// SetWorkflowPolicy Replace the workspace's policy for workflows.
 	// (PUT /workflow-policy)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	// GetWorkflowRunUse Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+	// (GET /workflow-run-use)
+	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	// GetWorkflowRun Get a workflow run with its steps.
 	// (GET /workflow-runs/{workflowRunId})
 	GetWorkflowRun(ctx context.Context, request GetWorkflowRunRequestObject) (GetWorkflowRunResponseObject, error)
@@ -69536,6 +69755,30 @@ func (sh *strictHandler) SetAgentInstructions(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// GetAgentInvocationUse operation middleware
+func (sh *strictHandler) GetAgentInvocationUse(w http.ResponseWriter, r *http.Request) {
+	var request GetAgentInvocationUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentInvocationUse(ctx, request.(GetAgentInvocationUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentInvocationUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentInvocationUseResponseObject); ok {
+		if err := validResponse.VisitGetAgentInvocationUseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAgentInvocations operation middleware
 func (sh *strictHandler) ListAgentInvocations(w http.ResponseWriter, r *http.Request, params ListAgentInvocationsParams) {
 	var request ListAgentInvocationsRequestObject
@@ -69760,7 +70003,7 @@ func (sh *strictHandler) CreateAgentTask(w http.ResponseWriter, r *http.Request)
 }
 
 // CancelAgentTask operation middleware
-func (sh *strictHandler) CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AssistantTaskId) {
+func (sh *strictHandler) CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AgentTaskId) {
 	var request CancelAgentTaskRequestObject
 
 	request.AgentTaskId = agentTaskId
@@ -70946,155 +71189,6 @@ func (sh *strictHandler) SetAiBilling(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ListAiKeys operation middleware
-func (sh *strictHandler) ListAiKeys(w http.ResponseWriter, r *http.Request, params ListAiKeysParams) {
-	var request ListAiKeysRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAiKeys(ctx, request.(ListAiKeysRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAiKeys")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAiKeysResponseObject); ok {
-		if err := validResponse.VisitListAiKeysResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAiKey operation middleware
-func (sh *strictHandler) CreateAiKey(w http.ResponseWriter, r *http.Request) {
-	var request CreateAiKeyRequestObject
-
-	var body CreateAiKeyJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAiKey(ctx, request.(CreateAiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAiKeyResponseObject); ok {
-		if err := validResponse.VisitCreateAiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteAiKey operation middleware
-func (sh *strictHandler) DeleteAiKey(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request DeleteAiKeyRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteAiKey(ctx, request.(DeleteAiKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteAiKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteAiKeyResponseObject); ok {
-		if err := validResponse.VisitDeleteAiKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetAiKeyLimits operation middleware
-func (sh *strictHandler) SetAiKeyLimits(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request SetAiKeyLimitsRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	var body SetAiKeyLimitsJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SetAiKeyLimits(ctx, request.(SetAiKeyLimitsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetAiKeyLimits")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetAiKeyLimitsResponseObject); ok {
-		if err := validResponse.VisitSetAiKeyLimitsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReplaceAiKeySecret operation middleware
-func (sh *strictHandler) ReplaceAiKeySecret(w http.ResponseWriter, r *http.Request, aiKeyId AiKeyId) {
-	var request ReplaceAiKeySecretRequestObject
-
-	request.AiKeyId = aiKeyId
-
-	var body ReplaceAiKeySecretJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ReplaceAiKeySecret(ctx, request.(ReplaceAiKeySecretRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReplaceAiKeySecret")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReplaceAiKeySecretResponseObject); ok {
-		if err := validResponse.VisitReplaceAiKeySecretResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListAiPersonLimits operation middleware
 func (sh *strictHandler) ListAiPersonLimits(w http.ResponseWriter, r *http.Request) {
 	var request ListAiPersonLimitsRequestObject
@@ -71171,6 +71265,179 @@ func (sh *strictHandler) SetAiPersonLimit(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAiPersonLimitResponseObject); ok {
 		if err := validResponse.VisitSetAiPersonLimitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAiProviders operation middleware
+func (sh *strictHandler) ListAiProviders(w http.ResponseWriter, r *http.Request, params ListAiProvidersParams) {
+	var request ListAiProvidersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAiProviders(ctx, request.(ListAiProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAiProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAiProvidersResponseObject); ok {
+		if err := validResponse.VisitListAiProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAiProvider operation middleware
+func (sh *strictHandler) CreateAiProvider(w http.ResponseWriter, r *http.Request) {
+	var request CreateAiProviderRequestObject
+
+	var body CreateAiProviderJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAiProvider(ctx, request.(CreateAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAiProviderResponseObject); ok {
+		if err := validResponse.VisitCreateAiProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAiProvider operation middleware
+func (sh *strictHandler) DeleteAiProvider(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request DeleteAiProviderRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAiProvider(ctx, request.(DeleteAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAiProviderResponseObject); ok {
+		if err := validResponse.VisitDeleteAiProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAiProviderLimits operation middleware
+func (sh *strictHandler) SetAiProviderLimits(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request SetAiProviderLimitsRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	var body SetAiProviderLimitsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetAiProviderLimits(ctx, request.(SetAiProviderLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAiProviderLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAiProviderLimitsResponseObject); ok {
+		if err := validResponse.VisitSetAiProviderLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceAiProviderSecret operation middleware
+func (sh *strictHandler) ReplaceAiProviderSecret(w http.ResponseWriter, r *http.Request, aiProviderId AiProviderId) {
+	var request ReplaceAiProviderSecretRequestObject
+
+	request.AiProviderId = aiProviderId
+
+	var body ReplaceAiProviderSecretJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceAiProviderSecret(ctx, request.(ReplaceAiProviderSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceAiProviderSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceAiProviderSecretResponseObject); ok {
+		if err := validResponse.VisitReplaceAiProviderSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiRunUse operation middleware
+func (sh *strictHandler) GetAiRunUse(w http.ResponseWriter, r *http.Request) {
+	var request GetAiRunUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAiRunUse(ctx, request.(GetAiRunUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiRunUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiRunUseResponseObject); ok {
+		if err := validResponse.VisitGetAiRunUseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -82297,6 +82564,30 @@ func (sh *strictHandler) SetWorkflowPolicy(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetWorkflowPolicyResponseObject); ok {
 		if err := validResponse.VisitSetWorkflowPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkflowRunUse operation middleware
+func (sh *strictHandler) GetWorkflowRunUse(w http.ResponseWriter, r *http.Request) {
+	var request GetWorkflowRunUseRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkflowRunUse(ctx, request.(GetWorkflowRunUseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkflowRunUse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkflowRunUseResponseObject); ok {
+		if err := validResponse.VisitGetWorkflowRunUseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

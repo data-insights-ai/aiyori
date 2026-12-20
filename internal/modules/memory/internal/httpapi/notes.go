@@ -18,7 +18,7 @@ func (h *Handlers) ListAgentNotes(ctx context.Context, r api.ListAgentNotesReque
 	if err != nil {
 		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	out := api.ListAgentNotes200JSONResponse{Items: make([]api.AssistantNote, len(notes))}
+	out := api.ListAgentNotes200JSONResponse{Items: make([]api.AgentNote, len(notes))}
 	for i, n := range notes {
 		out.Items[i] = toNote(n)
 	}
@@ -51,6 +51,6 @@ func (h *Handlers) DeleteAgentNote(ctx context.Context, r api.DeleteAgentNoteReq
 	return api.DeleteAgentNote204Response{}, nil
 }
 
-func toNote(n memory.Note) api.AssistantNote {
-	return api.AssistantNote{Id: types.UUID(n.ID), AgentId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
+func toNote(n memory.Note) api.AgentNote {
+	return api.AgentNote{Id: types.UUID(n.ID), AgentId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
 }

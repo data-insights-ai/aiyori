@@ -29,7 +29,7 @@ Done when:
   (`assistantTemplates`): erasure deletes `person` templates and takes
   the name off `workspace` ones.
 - Audit `assistant_template.created`, `.changed`, `.deleted`;
-  `assistant-template.changed` to everyone for a `workspace` template,
+  `agent-template.changed` to everyone for a `workspace` template,
   to the author for a `person` one.
 - Unit tests: a draft holds none of the workspace's ids or names; a
   guest is refused.

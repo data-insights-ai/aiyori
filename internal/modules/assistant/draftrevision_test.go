@@ -121,10 +121,10 @@ func TestARevisionReadsTheThreadWhenAskedAndKeepsTheDraftsMentions(t *testing.T)
 // An encrypted conversation is refused before anything is kept or
 // called, and so is a channel the writer cannot read, a malformed ask,
 // someone else's assistant, and in a channel whose assistant mode is off;
-// a writer whom no assistant answers gets noAssistant.
+// a writer whom no assistant answers gets noAgent.
 func TestRevisionRefusals(t *testing.T) {
 	a := newCommands(t)
-	if got, err := a.revise(a.ada, improve(a.general, "hi")); err != nil || got.Problem != "noAssistant" {
+	if got, err := a.revise(a.ada, improve(a.general, "hi")); err != nil || got.Problem != "noAgent" {
 		t.Errorf("without an assistant: %+v, %v", got, err)
 	}
 	a.markDefault(a.admin, a.helper.ID, true)

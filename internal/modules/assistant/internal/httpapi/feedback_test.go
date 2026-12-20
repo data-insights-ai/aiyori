@@ -31,10 +31,10 @@ func TestVersionsAndEvaluationsThroughTheAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/agents/" + created.Id.String()
-	if _, err := handlers.ChangeHosted(ctx, uuid.UUID(created.Id), api.AssistantChange{Instructions: new("Be kind.")}); err != nil {
+	if _, err := handlers.ChangeHosted(ctx, uuid.UUID(created.Id), api.HostedAgentChange{Instructions: new("Be kind.")}); err != nil {
 		t.Fatal(err)
 	}
-	versions := decode[api.AssistantVersionList](t, do(t, h, http.MethodGet, path+"/versions", nil), http.StatusOK)
+	versions := decode[api.AgentVersionList](t, do(t, h, http.MethodGet, path+"/versions", nil), http.StatusOK)
 	if len(versions.Items) != 2 || !versions.Items[0].Current || versions.Items[1].Instructions != "Be brief." {
 		t.Fatalf("versions %+v", versions)
 	}

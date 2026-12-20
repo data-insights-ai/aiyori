@@ -26,7 +26,7 @@ const (
 	EntriesChanged EventType = "channel-entries.changed"
 	// NotesChanged: one of a person's notes for an assistant changed; it
 	// goes to the person alone.
-	NotesChanged EventType = "assistant-notes.changed"
+	NotesChanged EventType = "agent-notes.changed"
 )
 
 // EntryDecided is the module event of a workflow's proposal not in

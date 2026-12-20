@@ -215,7 +215,7 @@ func (s *Service) external(ctx context.Context, u identity.User) (Shown, error) 
 }
 
 // hosted is a hosted agent's settings as an operation answers them.
-func hosted(p identity.Principal, a api.Assistant) Shown {
+func hosted(p identity.Principal, a api.HostedAgent) Shown {
 	h := module.HostedAgent{ID: uuid.UUID(a.Id), DisplayName: a.DisplayName, Initials: a.Initials, Disabled: a.Disabled, Settings: &a}
 	if a.OwnerId != nil {
 		h.Owner = uuid.UUID(*a.OwnerId)
@@ -237,7 +237,7 @@ func as(ctx context.Context, p identity.Principal, scope string) (context.Contex
 // changeHosted is Change of a hosted agent, its name beside its settings
 // or in them, by updateAssistant's rule.
 func (s *Service) changeHosted(ctx context.Context, p identity.Principal, id uuid.UUID, c api.AgentChange) (Shown, error) {
-	change := api.AssistantChange{}
+	change := api.HostedAgentChange{}
 	if c.Hosted != nil {
 		change = *c.Hosted
 	}

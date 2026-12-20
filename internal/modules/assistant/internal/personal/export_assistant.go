@@ -13,8 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
-func assistantVersion(v AssistantVersion) api.ExportedAssistantVersion {
-	return api.ExportedAssistantVersion{
+func assistantVersion(v AssistantVersion) api.ExportedAgentVersion {
+	return api.ExportedAgentVersion{
 		AgentId: types.UUID(v.AssistantID), Version: v.Version, Provider: v.Provider, Model: v.Model,
 		Instructions: v.Instructions, Browser: v.Browser, Workspace: v.Workspace, Web: v.Web, CreatedAt: v.CreatedAt.UTC(),
 	}

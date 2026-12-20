@@ -8,9 +8,9 @@ import { plainOnly } from '../chat';
 
 export type ChannelEntry = components['schemas']['ChannelEntry'];
 export type ChannelEntryChange = components['schemas']['ChannelEntryChange'];
-export type AssistantNote = components['schemas']['AssistantNote'];
+export type AssistantNote = components['schemas']['AgentNote'];
 
-// channel-entries.changed on the channel's topic and assistant-notes.changed
+// channel-entries.changed on the channel's topic and agent-notes.changed
 // on the person's own invalidate these keys (the feature's realtime.ts).
 // The listings of one channel share its entries' key, so its event makes
 // each stale.

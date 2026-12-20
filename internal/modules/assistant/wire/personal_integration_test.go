@@ -34,8 +34,8 @@ func TestThePersonalPartKeepsARunsSumsWithoutWhoAsked(t *testing.T) {
 	general := s.channel(chat.KindPublic, "general", s.helper)
 	reply := s.answered(general, "Hi <@"+s.helper.String()+">", uuid.UUID{})
 	part, ada := s.personal(t), s.adaID()
-	if got := moduletest.Export(t, "assistant", part, ada); len(got.AssistantRuns) != 1 {
-		t.Errorf("export: %d runs, want Ada's", len(got.AssistantRuns))
+	if got := moduletest.Export(t, "assistant", part, ada); len(got.AgentRuns) != 1 {
+		t.Errorf("export: %d runs, want Ada's", len(got.AgentRuns))
 	}
 	kept, err := part.Prepare(t.Context(), ada)
 	if err != nil {

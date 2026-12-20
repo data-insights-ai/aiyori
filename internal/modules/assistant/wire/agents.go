@@ -27,10 +27,10 @@ type visible struct {
 
 // hosted are a hosted agent's operations, as the contract has them.
 type hosted interface {
-	CreateHosted(ctx context.Context, name string, owner api.AgentOwner, settings api.HostedAgentSettings) (api.Assistant, error)
-	ChangeHosted(ctx context.Context, id uuid.UUID, change api.AssistantChange) (api.Assistant, error)
-	SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.Assistant, error)
-	HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.AssistantCapabilities, error)
+	CreateHosted(ctx context.Context, name string, owner api.AgentOwner, settings api.HostedAgentSettings) (api.HostedAgent, error)
+	ChangeHosted(ctx context.Context, id uuid.UUID, change api.HostedAgentChange) (api.HostedAgent, error)
+	SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error)
+	HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error)
 }
 
 // Visible implements module.Agents.

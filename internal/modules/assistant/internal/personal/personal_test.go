@@ -106,8 +106,8 @@ func TestThePartExportsInTheContractsShape(t *testing.T) {
 	f := &fake{}
 	assistantsPart(f, me)
 	got := moduletest.Export(t, "assistant", f.part(clock), me)
-	if len(got.AiKeys) != 1 || got.AiKeys[0].Last4 != "1234" {
-		t.Errorf("keys %+v", got.AiKeys)
+	if len(got.AiProviders) != 1 || got.AiProviders[0].Last4 != "1234" {
+		t.Errorf("keys %+v", got.AiProviders)
 	}
 	if len(got.AiRules) != 1 || *got.AiRules[0].Pattern != `DE\d{20}` || got.AiRules[0].MaxChars != nil ||
 		len(got.AiConfirmations) != 2 || got.AiConfirmations[0].Tool != "react" || got.AiConfirmations[0].Input == nil ||
@@ -177,9 +177,9 @@ func ownAssistants() personal.AssistantFeedback {
 
 func assistantsExported(t *testing.T, got api.PersonalDataExport) {
 	t.Helper()
-	if len(got.AssistantVersions) != 1 || got.AssistantVersions[0].Instructions != "Be brief." ||
+	if len(got.AgentVersions) != 1 || got.AgentVersions[0].Instructions != "Be brief." ||
 		len(got.EvaluationSets) != 1 || got.EvaluationSets[0].Questions[0] != "Why?" {
-		t.Errorf("versions and sets %+v %+v", got.AssistantVersions, got.EvaluationSets)
+		t.Errorf("versions and sets %+v %+v", got.AgentVersions, got.EvaluationSets)
 	}
 	if len(got.Evaluations) != 1 {
 		t.Fatalf("evaluations %+v", got.Evaluations)

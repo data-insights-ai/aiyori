@@ -10,7 +10,7 @@ import { renderPage } from '../../chat/testing';
 
 import { openNew, openRecord } from '../../../test/dialogs';
 import type { AssistantHook } from './hookQueries';
-import { MyAiHooksPage, OrganizationAiHooksPage } from './HooksPage';
+import { MyAgentRulesPage, OrganizationAgentRulesPage } from '../agentrules';
 
 /** Adds the rule "No reactions", which denies the tool react. */
 async function denyReactions() {
@@ -21,7 +21,7 @@ async function denyReactions() {
 }
 
 test('an admin denies a tool for the organization and removes the rule again', async () => {
-  renderPage(OrganizationAiHooksPage);
+  renderPage(OrganizationAgentRulesPage);
   expect(await screen.findByText('No rules yet')).toBeInTheDocument();
   await denyReactions();
   const rule = await openRecord('No reactions');
@@ -31,7 +31,7 @@ test('an admin denies a tool for the organization and removes the rule again', a
 });
 
 test('a person redacts a pattern from the results in their own conversations', async () => {
-  renderPage(MyAiHooksPage);
+  renderPage(MyAgentRulesPage);
   const form = await openNew('New rule');
   await userEvent.type(form.getByLabelText('Name'), 'IBAN');
   await userEvent.selectOptions(form.getByLabelText('What it does'), 'redact');
@@ -43,7 +43,7 @@ test('a person redacts a pattern from the results in their own conversations', a
 });
 
 test('the organization lets named tools run without asking, payments included', async () => {
-  renderPage(OrganizationAiHooksPage);
+  renderPage(OrganizationAgentRulesPage);
   const form = await openNew('New rule');
   await userEvent.type(form.getByLabelText('Name'), 'Shop unasked');
   await userEvent.selectOptions(form.getByLabelText('What it does'), 'trust');
@@ -57,13 +57,13 @@ test('the organization lets named tools run without asking, payments included', 
 });
 
 test('a person allows always from a confirmation, not here', async () => {
-  renderPage(MyAiHooksPage);
+  renderPage(MyAgentRulesPage);
   const form = await openNew('New rule');
   expect(form.queryByRole('option', { name: 'Run without asking' })).not.toBeInTheDocument();
 });
 
 test('a rule that lets tools run without asking names them', async () => {
-  renderPage(OrganizationAiHooksPage);
+  renderPage(OrganizationAgentRulesPage);
   const form = await openNew('New rule');
   await userEvent.type(form.getByLabelText('Name'), 'Everything unasked');
   await userEvent.selectOptions(form.getByLabelText('What it does'), 'trust');
@@ -74,7 +74,7 @@ test('a rule that lets tools run without asking names them', async () => {
 });
 
 test('an admin turns off allowing every outbound tool and keeps mail inside', async () => {
-  renderPage(OrganizationAiHooksPage);
+  renderPage(OrganizationAgentRulesPage);
   // A value of the panel reads as the others do.
   expect(await screen.findByText('Never')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -110,6 +110,6 @@ test('a rule’s end shows in the person’s language and time zone', async () =
     createdAt: '2026-01-01T00:00:00Z',
   };
   server.use(http.get('*/api/v1/agent-hooks', () => HttpResponse.json({ items: [hook] })));
-  renderPage(MyAiHooksPage);
+  renderPage(MyAgentRulesPage);
   expect(await screen.findByText(/bis 02\.03\.2026/)).toBeInTheDocument();
 });

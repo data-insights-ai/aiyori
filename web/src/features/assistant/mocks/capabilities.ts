@@ -5,7 +5,7 @@ import { mockAssistant } from './assistants';
 import { mockHooks } from './hooks';
 import { mockSkills } from './skills';
 
-type Capabilities = components['schemas']['AssistantCapabilities'];
+type Capabilities = components['schemas']['HostedAgentCapabilities'];
 type Reason = components['schemas']['CapabilityReason'];
 type Server = ReturnType<typeof mockCatalog>['servers'][number];
 
@@ -26,7 +26,7 @@ const ada = '0193a5d0-0000-7000-8000-000000000001';
 
 function connector(
   s: Server,
-  limit: components['schemas']['AssistantConnectorLimit'],
+  limit: components['schemas']['AgentConnectorLimit'],
   channelId?: string,
 ): Capabilities['connectors'][number] {
   const { connectors, connections } = mockCatalog();
@@ -34,7 +34,7 @@ function connector(
   const bound = connectors.some(
     (c) =>
       c.serverId === s.id &&
-      (c.scope === 'organization' || c.ownerId === (channelId ?? ada) || c.scope === 'assistant'),
+      (c.scope === 'organization' || c.ownerId === (channelId ?? ada) || c.scope === 'agent'),
   );
   const reason: Reason = (() => {
     if (s.kind === 'builtin' && !s.enabled) return 'disabled';

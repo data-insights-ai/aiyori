@@ -7,16 +7,16 @@ import type { components } from '../../../api/schema.gen';
 import { useIsGuest } from '../../identity';
 import { assistantKeys } from '..';
 
-export type AssistantHook = components['schemas']['AssistantHook'];
-export type AssistantHookRequest = components['schemas']['AssistantHookRequest'];
-export type AssistantHookScope = components['schemas']['AssistantHookScope'];
-export type AssistantHookAction = components['schemas']['AssistantHookAction'];
-export type AssistantConfirmation = components['schemas']['AssistantConfirmation'];
+export type AssistantHook = components['schemas']['AgentHook'];
+export type AssistantHookRequest = components['schemas']['AgentHookRequest'];
+export type AgentScope = components['schemas']['AgentScope'];
+export type AssistantHookAction = components['schemas']['AgentHookAction'];
+export type AssistantConfirmation = components['schemas']['AgentConfirmation'];
 
 /** The rule hooks of a scope, in the order they run; ownerId names the
  * channel or assistant. */
 /** enabled false holds the query (a guest has no rules). */
-export function useAssistantHooks(scope: AssistantHookScope, ownerId?: string, enabled = true) {
+export function useAssistantHooks(scope: AgentScope, ownerId?: string, enabled = true) {
   return useQuery({
     enabled,
     queryKey: assistantKeys.hooks(scope, ownerId ?? ''),
@@ -77,7 +77,7 @@ export function useAssistantConfirmations() {
 /** A person's decision: confirm or refuse, and for a script that asks to
  * read the conversation (readsChannel) whether it may. The call it
  * decides goes with it (callHash). */
-export type Decision = Omit<components['schemas']['AssistantConfirmationDecision'], 'callHash'>;
+export type Decision = Omit<components['schemas']['AgentConfirmationDecision'], 'callHash'>;
 
 /** Confirms (true) or refuses (false) the call shown to the caller: the
  * decision names it by its hash, so one changed since is refused. */
@@ -101,7 +101,7 @@ export function useDecideConfirmation(confirmation: AssistantConfirmation) {
 
 /** The channels or assistants with rule hooks the caller manages, with
  * how many each, the most first. */
-export function useHookOwners(scope: 'channel' | 'assistant') {
+export function useHookOwners(scope: 'channel' | 'agent') {
   return useQuery({
     queryKey: [...assistantKeys.allHooks, 'owners', scope],
     queryFn: async () => {

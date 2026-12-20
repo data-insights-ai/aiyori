@@ -29,7 +29,7 @@ export function ReactionsSection({ settings }: { settings: NotificationSettings 
           <Fact label={t('notify.reactions.title')}>
             {t(`notify.reactions.${settings.reactions}`)}
           </Fact>
-          <Fact label={t('notify.reactions.assistants')}>
+          <Fact label={t('notify.reactions.agents')}>
             {t(settings.agentReactions ? 'notify.settings.on' : 'notify.settings.off')}
           </Fact>
         </FactList>
@@ -64,8 +64,8 @@ export function ReactionsSection({ settings }: { settings: NotificationSettings 
         id={`${id}-assistants`}
         on={assistants}
         onToggle={setAssistants}
-        title={t('notify.reactions.assistants')}
-        description={t('notify.reactions.assistantsHint')}
+        title={t('notify.reactions.agents')}
+        description={t('notify.reactions.agentsHint')}
         layout="row"
       />
       <ErrorText error={update.error} />

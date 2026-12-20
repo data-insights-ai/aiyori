@@ -364,7 +364,7 @@ func TestBillingIsClosedToAKeyLimitedToChannels(t *testing.T) {
 			}
 		}
 	}
-	if billing != 13 {
+	if billing != 14 {
 		t.Errorf("%d billing operations; decide x-channels for a new one here", billing)
 	}
 }
@@ -403,7 +403,7 @@ func queryOf(operationID string, ids map[string]string) string {
 		"UploadAttachment":         "?name=x.txt",
 		"ListAvailability":         "?userIds=" + ids["{userId}"],
 		"ListPresence":             "?userIds=" + ids["{userId}"],
-		"ListAiKeys":               "?scope=channel&channelId=" + ids["{channelId}"],
+		"ListAiProviders":          "?scope=channel&channelId=" + ids["{channelId}"],
 		"ListAgentHooks":           "?scope=channel&ownerId=" + ids["{channelId}"],
 		"ListAgentHookOwners":      "?scope=channel",
 		"ListAgentEventRules":      "?channelId=" + ids["{channelId}"],

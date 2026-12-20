@@ -15,20 +15,20 @@ import (
 // HostedCapabilities is what a hosted agent can do when the caller asks
 // it, for getAgentCapabilities: as in a direct conversation with it, or
 // as mentioned in channel unless it is the nil id.
-func (h *Handlers) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.AssistantCapabilities, error) {
+func (h *Handlers) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error) {
 	v, err := h.capabilities.View(ctx, id, channel)
 	if err != nil {
-		return api.AssistantCapabilities{}, err
+		return api.HostedAgentCapabilities{}, err
 	}
 	return toCapabilities(v), nil
 }
 
-func toCapabilities(v capabilities.View) api.AssistantCapabilities {
-	out := api.AssistantCapabilities{
+func toCapabilities(v capabilities.View) api.HostedAgentCapabilities {
+	out := api.HostedAgentCapabilities{
 		AgentId: types.UUID(v.AssistantID), Instructions: v.Instructions,
 		AiyoriRules: make([]api.AiyoriRule, len(v.Rules)), Switches: make([]api.CapabilitySwitch, len(v.Switches)),
 		Skills: make([]api.CapabilitySkill, len(v.Skills)), Connectors: make([]api.CapabilityConnector, len(v.Connectors)),
-		Rules: make([]api.CapabilityRule, len(v.Hooks)), Withheld: make([]api.AssistantCapabilitiesWithheld, len(v.Withheld)),
+		Rules: make([]api.CapabilityRule, len(v.Hooks)), Withheld: make([]api.HostedAgentCapabilitiesWithheld, len(v.Withheld)),
 	}
 	out.OrganizationInstructions.Present = v.OrganizationInstructions
 	if v.ChannelID != (uuid.UUID{}) {
@@ -42,7 +42,7 @@ func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 	}
 	for i, s := range v.Skills {
 		out.Skills[i] = api.CapabilitySkill{
-			Id: types.UUID(s.ID), Name: s.Name, Description: s.Description, Scope: api.SkillScope(s.Scope), Approved: s.Approved,
+			Id: types.UUID(s.ID), Name: s.Name, Description: s.Description, Scope: api.AgentScopeOf(s.Scope), Approved: s.Approved,
 			Active: s.Reason == capabilities.Active, Reason: api.CapabilityReason(s.Reason),
 		}
 	}
@@ -58,18 +58,18 @@ func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 	}
 	for i, h := range v.Hooks {
 		out.Rules[i] = api.CapabilityRule{
-			Scope: api.CapabilityRuleScope(h.Scope), Action: api.CapabilityRuleAction(h.Action),
+			Scope: api.AgentScopeOf(h.Scope), Action: api.CapabilityRuleAction(h.Action),
 			Tools: append([]string{}, h.Tools...), Active: h.Reason == capabilities.Active, Reason: api.CapabilityReason(h.Reason),
 		}
 		if h.Full {
 			out.Rules[i].Id, out.Rules[i].Name = new(types.UUID(h.ID)), new(h.Name)
 		}
 		if h.Trust.Level != "" {
-			out.Rules[i].Level = new(api.AssistantTrustLevel(h.Trust.Level))
+			out.Rules[i].Level = new(api.AgentTrustLevel(h.Trust.Level))
 		}
 	}
 	for i, w := range v.Withheld {
-		out.Withheld[i] = api.AssistantCapabilitiesWithheld(w)
+		out.Withheld[i] = api.HostedAgentCapabilitiesWithheld(w)
 	}
 	return out
 }

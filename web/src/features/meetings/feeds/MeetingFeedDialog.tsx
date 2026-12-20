@@ -154,7 +154,7 @@ function AssistantField({
   const person = usePeople();
   const members = useMembers(channelId).data ?? [];
   const options = [
-    { id: '', displayName: t('meetings.tool.noAssistant') },
+    { id: '', displayName: t('meetings.tool.noAgent') },
     ...members
       .map((m) => person(m.userId))
       .filter((p) => p.kind === 'agent' && p.runtime === 'hosted'),
@@ -162,8 +162,8 @@ function AssistantField({
   return (
     <Select
       id={select.id}
-      label={t('meetings.tool.assistant')}
-      hint={t('meetings.tool.assistantHint')}
+      label={t('meetings.tool.agent')}
+      hint={t('meetings.tool.agentHint')}
       value={select.value}
       onChange={(event) => {
         select.onChange(event.target.value);

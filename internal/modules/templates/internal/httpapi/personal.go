@@ -30,8 +30,8 @@ func Personal(s *applying.Service) module.Personal {
 	}
 }
 
-func exported(a applying.Applied) api.ExportedAppliedAssistantTemplate {
-	return api.ExportedAppliedAssistantTemplate{
+func exported(a applying.Applied) api.ExportedAppliedAgentTemplate {
+	return api.ExportedAppliedAgentTemplate{
 		Id: types.UUID(a.ID), TemplateId: a.TemplateID, TemplateVersion: a.Version, Values: a.Values, AppliedAt: a.AppliedAt,
 		Parts: toParts(slices.Clone(a.Parts)),
 	}

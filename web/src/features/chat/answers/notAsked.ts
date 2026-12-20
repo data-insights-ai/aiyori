@@ -8,7 +8,7 @@ import type { components } from '../../../api/schema.gen';
 import { chatKeys, type Message } from '..';
 import { onForgetAccount } from '../../identity';
 
-export type NotAsked = components['schemas']['NotAskedAssistant'];
+export type NotAsked = components['schemas']['NotAskedAgent'];
 
 // The assistants a message of this tab named but did not ask, by message.
 // Only postMessage's response tells them, to its author, so they live in

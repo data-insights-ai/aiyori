@@ -26,7 +26,7 @@ export function RemoveApplied({
   const [keep, setKeep] = useState(false);
   // Only an assistant the template created is disabled; one that existed
   // stays as it was, so there is nothing to choose.
-  const created = applied.parts.some((p) => p.kind === 'assistant' && p.created);
+  const created = applied.parts.some((p) => p.kind === 'agent' && p.created);
   return (
     <ConfirmedRemoval
       title={t('templates.removal.title')}
@@ -38,7 +38,7 @@ export function RemoveApplied({
         created && (
           <Checkbox
             id={`${id}-keep`}
-            label={t('templates.removal.keepAssistant')}
+            label={t('templates.removal.keepAgent')}
             checked={keep}
             onChange={(e) => {
               setKeep(e.target.checked);

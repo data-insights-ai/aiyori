@@ -935,7 +935,7 @@ components:
           description: Run it in this thread; a public answer goes there.
     CommandSource:
       type: string
-      enum: [builtin, integration, assistant, workflow]
+      enum: [builtin, integration, agent, workflow]
       description: >-
         Where a command comes from; a later release may add sources, and a
         client shows a command of one it does not know by its description.

@@ -54,7 +54,7 @@ func applied(by, owner uuid.UUID) applying.Applied {
 	return applying.Applied{
 		ID: uuid.NewV7(), TemplateID: "daily-standup", Source: templates.SourceShipped, Version: 1,
 		Values: map[string]any{"questions": "What blocks you?"}, AppliedBy: by, OwnerID: owner, AppliedAt: at,
-		Parts: []applying.AppliedPart{{Index: 0, Kind: "assistant", ID: uuid.NewV7(), Created: true, Hash: "h"}},
+		Parts: []applying.AppliedPart{{Index: 0, Kind: "agent", ID: uuid.NewV7(), Created: true, Hash: "h"}},
 	}
 }
 

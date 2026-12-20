@@ -10,7 +10,7 @@ applied template, written templates and the policy follow.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (`Workflows`, `Skills`, `Shipped`), the types, the errors (`PartError`) and the event `applied-assistant-template.changed` |
+| `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (`Workflows`, `Skills`, `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
 | `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `WithAssistant`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
 | `internal/applying/` | the preview, applying and removing (`preview.go`, `apply.go`, `remove.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |

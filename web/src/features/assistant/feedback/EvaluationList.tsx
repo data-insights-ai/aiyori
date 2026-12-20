@@ -26,7 +26,7 @@ export function EvaluationList({ agentId, name }: { agentId: string; name: strin
       {list.data?.map((e) => (
         <Item key={e.id} agentId={agentId} name={name} evaluation={e} />
       ))}
-      {list.data?.length === 0 && <p className="hint">{t('assistants.evaluations.none')}</p>}
+      {list.data?.length === 0 && <p className="hint">{t('agents.evaluations.none')}</p>}
     </>
   );
 }
@@ -36,8 +36,8 @@ function useSideName() {
   const { t } = useTranslation();
   return (side: Evaluation['sides'][number]) =>
     side.version === undefined
-      ? t('assistants.evaluations.candidateOf', { model: side.model })
-      : t('assistants.evaluations.versionOption', { version: side.version, model: side.model });
+      ? t('agents.evaluations.candidateOf', { model: side.model })
+      : t('agents.evaluations.versionOption', { version: side.version, model: side.model });
 }
 
 function Item({
@@ -52,7 +52,7 @@ function Item({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const sideName = useSideName();
-  const title = t('assistants.evaluations.item', {
+  const title = t('agents.evaluations.item', {
     name: evaluation.setName,
     first: evaluation.sides[0] ? sideName(evaluation.sides[0]) : '',
     second: evaluation.sides[1] ? sideName(evaluation.sides[1]) : '',
@@ -60,7 +60,7 @@ function Item({
   return (
     <Disclosure title={title} headingLevel={5} open={open} onOpenChange={setOpen}>
       <StatusPill tone={evaluation.state === 'failed' ? 'warn' : 'ok'}>
-        {t(`assistants.evaluations.state.${evaluation.state}`)}
+        {t(`agents.evaluations.state.${evaluation.state}`)}
       </StatusPill>
       {open && <Answers agentId={agentId} name={name} evaluationId={evaluation.id} />}
     </Disclosure>
@@ -90,7 +90,7 @@ function Answers({
     <>
       <p className="hint">
         {e.sides
-          .map((s) => t('assistants.evaluations.cost', { side: sideName(s), cost: usd(s.costUsd) }))
+          .map((s) => t('agents.evaluations.cost', { side: sideName(s), cost: usd(s.costUsd) }))
           .join(' · ')}
       </p>
       {e.questions.map((question, q) => (
@@ -119,7 +119,7 @@ function Answers({
               remove.mutate(e.id);
             }}
           >
-            {t('assistants.evaluations.delete')}
+            {t('agents.evaluations.delete')}
           </Button>
         </Toolbar>
       )}
@@ -137,7 +137,7 @@ function AnswerText({
   name: string;
 }) {
   const { t } = useTranslation();
-  let text = answer?.markdown ?? t('assistants.evaluations.waiting');
+  let text = answer?.markdown ?? t('agents.evaluations.waiting');
   if (answer?.state === 'failed')
     text = t(`chat.answer.problem.${answer.problem ?? 'failed'}`, { name });
   return <p className="assistant-instructions">{text}</p>;

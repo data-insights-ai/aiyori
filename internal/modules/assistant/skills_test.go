@@ -202,3 +202,13 @@ func TestAnObserverReplyUsesTheChannelsSkills(t *testing.T) {
 		t.Errorf("tools %+v", o.decider.answered[0].Tools)
 	}
 }
+
+// TestAnAgentsSkillChangeNamesTheScopeAgent: the browser reads the scope
+// as the API names it, not as it is stored.
+func TestAnAgentsSkillChangeNamesTheScopeAgent(t *testing.T) {
+	ev := assistant.Event{Type: assistant.SkillUpdated, ID: uuid.New(), Scope: "assistant", OwnerID: uuid.New()}
+	got, err := ev.Payload()
+	if err != nil || !strings.Contains(string(got), `"scope":"agent"`) {
+		t.Fatalf("payload = %s, %v; want the scope agent", got, err)
+	}
+}

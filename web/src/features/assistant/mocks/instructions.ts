@@ -22,7 +22,7 @@ export const instructionsHandlers = [
     if (text.length > maxInstructions)
       return response('default').json(problem(422), { status: 422 });
     state.instructions = text;
-    mockRealtime.emit('public-channels', { type: 'assistant_instructions.changed' });
+    mockRealtime.emit('public-channels', { type: 'agent_instructions.changed' });
     return response(200).json({ instructions: state.instructions });
   }),
 ];

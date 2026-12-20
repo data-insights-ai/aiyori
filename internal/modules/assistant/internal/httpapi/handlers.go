@@ -105,7 +105,7 @@ func Detail(err error) bool {
 // CreateHosted creates a hosted agent for the invocations module's
 // createAgent (module.Agents): an admin the organization's, everyone
 // their own, by this module's rules as createAssistant made them.
-func (h *Handlers) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, b api.HostedAgentSettings) (api.Assistant, error) {
+func (h *Handlers) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, b api.HostedAgentSettings) (api.HostedAgent, error) {
 	a, err := h.service.Create(ctx, assistant.NewAssistant{
 		DisplayName: name, Initials: maybe.Value(b.Initials), Owner: assistant.Owner(owner),
 		Provider: b.Provider, Model: b.Model, Instructions: maybe.Value(b.Instructions),
@@ -113,14 +113,14 @@ func (h *Handlers) CreateHosted(ctx context.Context, name string, owner api.Agen
 		Connectors: fromLimit(maybe.Value(b.ConnectorLimit)),
 	})
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return ToAssistant(a), nil
 }
 
 // ChangeHosted changes a hosted agent for updateAgent, by
 // updateAssistant's rule.
-func (h *Handlers) ChangeHosted(ctx context.Context, id uuid.UUID, b api.AssistantChange) (api.Assistant, error) {
+func (h *Handlers) ChangeHosted(ctx context.Context, id uuid.UUID, b api.HostedAgentChange) (api.HostedAgent, error) {
 	c := assistant.Change{
 		Version:     maybe.Value(b.Version),
 		DisplayName: b.DisplayName, Initials: b.Initials, Provider: b.Provider, Model: b.Model,
@@ -131,17 +131,17 @@ func (h *Handlers) ChangeHosted(ctx context.Context, id uuid.UUID, b api.Assista
 	}
 	a, err := h.service.Update(ctx, id, c)
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return ToAssistant(a), nil
 }
 
 // SetHostedDisabled disables or enables a hosted agent for disableAgent
 // and enableAgent, by the rule of disableAssistant and enableAssistant.
-func (h *Handlers) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.Assistant, error) {
+func (h *Handlers) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error) {
 	a, err := h.service.SetDisabled(ctx, id, disabled)
 	if err != nil {
-		return api.Assistant{}, err
+		return api.HostedAgent{}, err
 	}
 	return ToAssistant(a), nil
 }
@@ -152,9 +152,9 @@ func (h *Handlers) ListAgentModels(ctx context.Context, r api.ListAgentModelsReq
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantModel, len(models))
+	items := make([]api.AgentModel, len(models))
 	for i, m := range models {
-		items[i] = api.AssistantModel{Provider: m.Provider, Id: m.ID, Label: m.Label, Priced: m.Priced, Keyed: m.Keyed}
+		items[i] = api.AgentModel{Provider: m.Provider, Id: m.ID, Label: m.Label, Priced: m.Priced, Keyed: m.Keyed}
 	}
 	return api.ListAgentModels200JSONResponse{Items: items}, nil
 }
@@ -182,8 +182,8 @@ func (h *Handlers) SetAgentInstructions(
 }
 
 // ToAssistant is a hosted agent's settings as the contract has them.
-func ToAssistant(a assistant.Assistant) api.Assistant {
-	return api.Assistant{
+func ToAssistant(a assistant.Assistant) api.HostedAgent {
+	return api.HostedAgent{
 		Id: types.UUID(a.ID), DisplayName: a.DisplayName, Initials: a.Initials, OwnerId: (*types.UUID)(a.OwnerID),
 		Provider: a.Provider, Model: a.Model, Instructions: a.Instructions, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Disabled: a.Disabled, Version: a.Version,
 		Default: a.Default, Browser: a.Browser, Workspace: a.Workspace, Web: a.Web, ConnectorLimit: toLimit(a.Connectors),
@@ -191,7 +191,7 @@ func ToAssistant(a assistant.Assistant) api.Assistant {
 }
 
 // fromLimit is a request's limit: its connectors count only while limited.
-func fromLimit(l api.AssistantConnectorLimit) assistant.ConnectorLimit {
+func fromLimit(l api.AgentConnectorLimit) assistant.ConnectorLimit {
 	if !l.Limited {
 		return assistant.ConnectorLimit{}
 	}
@@ -202,12 +202,12 @@ func fromLimit(l api.AssistantConnectorLimit) assistant.ConnectorLimit {
 	return assistant.ConnectorLimit{Limited: true, Connectors: ids}
 }
 
-func toLimit(l assistant.ConnectorLimit) api.AssistantConnectorLimit {
+func toLimit(l assistant.ConnectorLimit) api.AgentConnectorLimit {
 	ids := make([]types.UUID, len(l.Connectors))
 	for i, id := range l.Connectors {
 		ids[i] = types.UUID(id)
 	}
-	return api.AssistantConnectorLimit{Limited: l.Limited, Connectors: ids}
+	return api.AgentConnectorLimit{Limited: l.Limited, Connectors: ids}
 }
 
 // mapped is each of in through to.

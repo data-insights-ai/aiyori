@@ -4,7 +4,7 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me, state as chat } from '../../chat/mocks/chatState';
 
-type AssistantTask = components['schemas']['AssistantTask'];
+type AssistantTask = components['schemas']['AgentTask'];
 
 // What assistants do later for the signed-in person: a follow-up of the
 // release helper, a recurring task and a long job of the research aid
@@ -77,7 +77,7 @@ export function resetAssistantTaskMock() {
 }
 
 const changed = (id: string) => {
-  mockRealtime.emit(`user:${me()}`, { type: 'assistant-tasks.changed', agentTaskId: id });
+  mockRealtime.emit(`user:${me()}`, { type: 'agent-tasks.changed', agentTaskId: id });
 };
 
 export const assistantTaskHandlers = [

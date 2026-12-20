@@ -22,7 +22,7 @@ func TestTheWebAppKnowsEveryRealtimeEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range []string{"message.posted", "commands.changed", "assistant-tasks.changed", "group_links.changed"} {
+	for _, e := range []string{"message.posted", "commands.changed", "agent-tasks.changed", "group_links.changed"} {
 		if !slices.Contains(events, e) {
 			t.Errorf("%s is missing from %v", e, events)
 		}

@@ -27,7 +27,7 @@ import (
 
 // kindOrder is the order applying creates the parts in (ADR 0039): what
 // a later part names exists before it.
-var kindOrder = []string{definition.KindAssistant, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
+var kindOrder = []string{definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
 
 // plan is a preview with what applying needs of each part.
 type plan struct {
@@ -99,7 +99,7 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	var refusal error
 	var err error
 	switch st.part.Kind {
-	case definition.KindAssistant:
+	case definition.KindAgent:
 		refusal, err = s.checkAssistant(ctx, pl, st)
 	case definition.KindMembership:
 		refusal, err = s.checkMembership(ctx, pl, st)
@@ -315,7 +315,7 @@ func choiceProblems(c Choice) []templates.Problem {
 	if existing && !described || !existing && complete {
 		return nil
 	}
-	return []templates.Problem{workflows.NewProblem("/assistant", workflows.CodeOneOf,
+	return []templates.Problem{workflows.NewProblem("/agent", workflows.CodeOneOf,
 		workflows.Params{"values": "agentId, or owner, provider and model"})}
 }
 

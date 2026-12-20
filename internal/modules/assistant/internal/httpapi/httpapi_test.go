@@ -145,7 +145,7 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) T {
 func TestAHostedAgentIsCreatedChangedAndDisabled(t *testing.T) {
 	h, handlers := newHandlers(t)
 	ctx := identity.WithPrincipal(t.Context(), asAdmin)
-	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/agent-models", nil), http.StatusOK)
+	models := decode[api.AgentModelList](t, do(t, h, http.MethodGet, "/agent-models", nil), http.StatusOK)
 	if len(models.Items) != 4 || !models.Items[0].Keyed || !models.Items[0].Priced || models.Items[3].Keyed {
 		t.Fatalf("models %+v: the configured anthropic key, no openai key", models)
 	}
@@ -156,7 +156,7 @@ func TestAHostedAgentIsCreatedChangedAndDisabled(t *testing.T) {
 		t.Fatalf("created %+v, %v", created, err)
 	}
 	id := uuid.UUID(created.Id)
-	changed, err := handlers.ChangeHosted(ctx, id, api.AssistantChange{Initials: new("rh"), Model: new(models.Items[1].Id)})
+	changed, err := handlers.ChangeHosted(ctx, id, api.HostedAgentChange{Initials: new("rh"), Model: new(models.Items[1].Id)})
 	if err != nil || changed.Initials != "RH" || changed.Model != models.Items[1].Id {
 		t.Errorf("changed %+v, %v", changed, err)
 	}
@@ -178,29 +178,29 @@ func TestAHostedAgentIsCreatedChangedAndDisabled(t *testing.T) {
 func TestAKeyNeverLeavesTheAPI(t *testing.T) {
 	h := newServer(t)
 	const secret = "placeholder-for-a-key-abcd"
-	rec := do(t, h, http.MethodPost, "/ai-keys", api.AiKeyRequest{
-		Scope: api.AiKeyScopeOrganization, Provider: "anthropic", Key: new(secret), MonthlyLimitUsd: new(25.5), PersonLimitUsd: new(5.0),
+	rec := do(t, h, http.MethodPost, "/ai-providers", api.AiProviderRequest{
+		Scope: api.AiProviderScopeOrganization, Provider: "anthropic", Key: new(secret), MonthlyLimitUsd: new(25.5), PersonLimitUsd: new(5.0),
 	})
-	created := decode[api.AiKey](t, rec, http.StatusCreated)
+	created := decode[api.AiProvider](t, rec, http.StatusCreated)
 	if created.Last4 != "abcd" || *created.MonthlyLimitUsd != 25.5 || *created.PersonLimitUsd != 5 || created.OwnerId != nil {
 		t.Errorf("created %+v", created)
 	}
-	path := "/ai-keys/" + created.Id.String()
-	replaced := decode[api.AiKey](t, do(t, h, http.MethodPut, path+"/secret", api.AiKeySecret{Key: new(secret + "wxyz")}), http.StatusOK)
-	limited := decode[api.AiKey](t, do(t, h, http.MethodPut, path+"/limits", api.AiKeyLimits{MonthlyLimitUsd: new(10.0)}), http.StatusOK)
+	path := "/ai-providers/" + created.Id.String()
+	replaced := decode[api.AiProvider](t, do(t, h, http.MethodPut, path+"/secret", api.AiProviderSecret{Key: new(secret + "wxyz")}), http.StatusOK)
+	limited := decode[api.AiProvider](t, do(t, h, http.MethodPut, path+"/limits", api.AiProviderLimits{MonthlyLimitUsd: new(10.0)}), http.StatusOK)
 	if replaced.Last4 != "wxyz" || limited.PersonLimitUsd != nil || *limited.MonthlyLimitUsd != 10 {
 		t.Errorf("replaced %+v, limited %+v", replaced, limited)
 	}
-	list := do(t, h, http.MethodGet, "/ai-keys?scope=organization", nil)
+	list := do(t, h, http.MethodGet, "/ai-providers?scope=organization", nil)
 	for _, body := range []string{rec.Body.String(), list.Body.String()} {
 		if strings.Contains(body, secret[:12]) {
 			t.Errorf("a response holds the key: %s", body)
 		}
 	}
-	if got := decode[api.AiKeyList](t, list, http.StatusOK); len(got.Items) != 1 {
+	if got := decode[api.AiProviderList](t, list, http.StatusOK); len(got.Items) != 1 {
 		t.Errorf("list %+v", got)
 	}
-	rec = do(t, h, http.MethodPost, "/ai-keys", api.AiKeyRequest{Scope: api.AiKeyScopeOrganization, Provider: "anthropic", Key: new(secret)})
+	rec = do(t, h, http.MethodPost, "/ai-providers", api.AiProviderRequest{Scope: api.AiProviderScopeOrganization, Provider: "anthropic", Key: new(secret)})
 	if rec.Code != http.StatusConflict {
 		t.Errorf("a second anthropic key: %d", rec.Code)
 	}
@@ -213,19 +213,19 @@ func TestAKeyNeverLeavesTheAPI(t *testing.T) {
 // is refused.
 func TestTheOrganizationsInstructionsThroughTheAPI(t *testing.T) {
 	h := newServer(t)
-	if got := decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK); got.Instructions != "" {
+	if got := decode[api.AgentInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK); got.Instructions != "" {
 		t.Errorf("none at first: %+v", got)
 	}
-	set := do(t, h, http.MethodPut, "/agent-instructions", api.AssistantInstructions{Instructions: " Never name a customer. "})
-	got := decode[api.AssistantInstructions](t, set, http.StatusOK)
+	set := do(t, h, http.MethodPut, "/agent-instructions", api.AgentInstructions{Instructions: " Never name a customer. "})
+	got := decode[api.AgentInstructions](t, set, http.StatusOK)
 	if got.Instructions != "Never name a customer." {
 		t.Errorf("set %+v", got)
 	}
-	got = decode[api.AssistantInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK)
+	got = decode[api.AgentInstructions](t, do(t, h, http.MethodGet, "/agent-instructions", nil), http.StatusOK)
 	if got.Instructions != "Never name a customer." {
 		t.Errorf("read %+v", got)
 	}
-	if rec := do(t, h, http.MethodPut, "/agent-instructions", api.AssistantInstructions{Instructions: strings.Repeat("a", 20001)}); rec.Code/100 != 4 {
+	if rec := do(t, h, http.MethodPut, "/agent-instructions", api.AgentInstructions{Instructions: strings.Repeat("a", 20001)}); rec.Code/100 != 4 {
 		t.Errorf("too long: %d", rec.Code)
 	}
 }

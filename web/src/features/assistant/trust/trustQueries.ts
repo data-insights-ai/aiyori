@@ -6,10 +6,10 @@ import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { assistantKeys } from '..';
 
-export type TrustPolicy = components['schemas']['AssistantTrustPolicy'];
-export type TrustLevel = components['schemas']['AssistantTrustLevel'];
-export type ConfirmationAsk = components['schemas']['AssistantConfirmationAsk'];
-export type Always = NonNullable<components['schemas']['AssistantConfirmationDecision']['always']>;
+export type TrustPolicy = components['schemas']['AgentTrustPolicy'];
+export type TrustLevel = components['schemas']['AgentTrustLevel'];
+export type ConfirmationAsk = components['schemas']['AgentConfirmationAsk'];
+export type Always = NonNullable<components['schemas']['AgentConfirmationDecision']['always']>;
 
 /** The tool groups the organization's caps name, in the order shown. */
 export const trustGroups = [

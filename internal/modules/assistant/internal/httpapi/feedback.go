@@ -64,9 +64,9 @@ func (h *Handlers) ListAgentVersions(ctx context.Context, r api.ListAgentVersion
 	if err != nil {
 		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	out := api.AssistantVersionList{Items: make([]api.AssistantVersion, len(page.Items)), NextCursor: optional(page.Next)}
+	out := api.AgentVersionList{Items: make([]api.AgentVersion, len(page.Items)), NextCursor: optional(page.Next)}
 	for i, v := range page.Items {
-		out.Items[i] = api.AssistantVersion{
+		out.Items[i] = api.AgentVersion{
 			Version: v.Version, Provider: v.Provider, Model: v.Model, Instructions: v.Instructions,
 			Browser: v.Browser, Workspace: v.Workspace, Web: v.Web, CreatedAt: v.CreatedAt.UTC(),
 			Current: v.Current, Answers: v.Answers, Failed: v.Failed, CostUsd: v.CostUSD, Helpful: v.Helpful, Unhelpful: v.Unhelpful,

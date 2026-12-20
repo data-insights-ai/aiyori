@@ -3,8 +3,8 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 
-type Definition = components['schemas']['AssistantTemplateDefinition'];
-type Problem = components['schemas']['AssistantTemplateProblem'];
+type Definition = components['schemas']['AgentTemplateDefinition'];
+type Problem = components['schemas']['AgentTemplateProblem'];
 
 // The shipped templates as the server serves them: the daily standup,
 // shortened. The mock checks a definition's top-level fields only; the
@@ -35,7 +35,7 @@ const standup: Definition = {
     { name: 'questions', type: 'text', maxLength: 2000, example: 'What blocks you?' },
   ],
   parts: [
-    { kind: 'assistant', displayName: 'Standup', instructions: 'Sum up the answers.' },
+    { kind: 'agent', displayName: 'Standup', instructions: 'Sum up the answers.' },
     { kind: 'membership', channelId: '{{params.channel}}' },
     {
       kind: 'workflow',

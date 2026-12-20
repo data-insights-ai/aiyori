@@ -168,7 +168,7 @@ func (s *server) reply(ctx context.Context, assistantID, id string) (api.Message
 }
 
 func (s *server) taskOfReply(ctx context.Context, reply api.Message) (a2aTask, error) {
-	var waiting *api.AssistantConfirmation
+	var waiting *api.AgentConfirmation
 	if reply.Answer != nil && reply.Answer.State == api.AnswerStateWaiting {
 		var err error
 		if waiting, err = pending(ctx, s.ops, reply); err != nil {

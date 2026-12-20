@@ -256,7 +256,7 @@
           "integrations": "Webhooks and commands",
           "compliance": "Retention and data export",
           "assistant": "Agents",
-          "billing": "AI keys and usage",
+          "billing": "AI providers and usage",
           "skill": "Skills",
           "assistant-confirmation": "Confirming agent calls",
           "connector": "Connectors",
@@ -670,7 +670,7 @@
     },
     "notAsked": {
       "title": "Only visible to you",
-      "someAssistant": "An agent",
+      "someAgent": "An agent",
       "notMember": "{{name}} is not in {{place}} and did not answer.",
       "disabled": "{{name}} is disabled and did not answer.",
       "limit": "{{name}} did not answer: a message asks at most {{count}} agents.",
@@ -821,16 +821,16 @@
         "noAccess": "{{name}} can no longer read or write here.",
         "rateLimited": "{{name}} does not answer: the person who asked reached the hourly limit of agent answers. Please try again later.",
         "failed": "Something went wrong; {{name}} could not answer.",
-        "noOrganizationKey": "{{name}} cannot answer: the organization has no AI key for its model's provider. An admin can add one under AI keys and usage.",
-        "noChannelKey": "{{name}} cannot answer: this channel has no AI key for its model's provider. A channel owner or an admin can add one under AI keys and usage.",
-        "noPersonalKey": "{{name}} cannot answer: you have no AI key of your own for its model's provider. Add one under Settings, AI keys and usage.",
-        "wrongProvider": "{{name}} cannot answer: the keys that pay here are for another provider than its model. Its owner can choose a model of a provider with a key, or a key of its provider can be added.",
-        "organizationLimit": "{{name}} does not answer: the organization's AI key has used up its monthly limit.",
-        "channelLimit": "{{name}} does not answer: this channel's AI key has used up its monthly limit.",
-        "personalLimit": "{{name}} does not answer: your own AI key has used up its monthly limit.",
-        "personLimit": "{{name}} does not answer: the person who asked used up their monthly limit on the organization's AI key.",
+        "noOrganizationKey": "{{name}} cannot answer: the organization has no AI provider for its model. An admin can add one under AI providers and usage.",
+        "noChannelKey": "{{name}} cannot answer: this channel has no AI provider for its model. A channel owner or an admin can add one under AI providers and usage.",
+        "noPersonalKey": "{{name}} cannot answer: you have no AI provider of your own for its model. Add one under Settings, AI providers and usage.",
+        "wrongProvider": "{{name}} cannot answer: the AI providers that pay here are others than its model's. Its owner can choose a model of one of them, or its model's provider can be added.",
+        "organizationLimit": "{{name}} does not answer: the organization's AI provider has used up its monthly limit.",
+        "channelLimit": "{{name}} does not answer: this channel's AI provider has used up its monthly limit.",
+        "personalLimit": "{{name}} does not answer: your own AI provider has used up its monthly limit.",
+        "personLimit": "{{name}} does not answer: the person who asked used up their monthly limit on the organization's AI provider.",
         "unpriced": "{{name}} does not answer: a spending limit applies, and the price of its model is not known, so its cost cannot be counted. Its owner can choose a priced model.",
-        "noKey": "{{name}} cannot answer: no AI key is in place. An admin has to add one.",
+        "noKey": "{{name}} cannot answer: no AI provider is in place. An admin has to add one.",
         "off": "Agents are off in this channel, so nothing is sent to an AI provider.",
         "notConfirmed": "{{name}} stopped: the tool call it asked to confirm was not confirmed in time.",
         "canceled": "{{name}} stopped: the work was canceled.",
@@ -1009,7 +1009,7 @@
       "off": "Off: no AI in this channel",
       "observe": "{{name}} reads every message",
       "reading": "{{name}} reads along",
-      "someAssistant": "An agent",
+      "someAgent": "An agent",
       "paused": "{{name}} reads along, paused until {{time}}",
       "pausedSpending": "{{name}} reads along, paused: spending limit reached",
       "pausedBilling": "{{name}} reads along, paused: no key can pay",
@@ -1508,11 +1508,7 @@
     },
     "agent": "Agent"
   },
-  "assistants": {
-    "hosted": {
-      "title": "Runs in Aiyori",
-      "intro": "Only an agent that runs in Aiyori has these, each on its own page. Marking outside content, confirmations and held answers also apply only here."
-    },
+  "agents": {
     "draftHelp": {
       "button": "Revise with agent…",
       "menu": "Revise the draft",
@@ -1526,7 +1522,7 @@
       },
       "translate": "Translate to",
       "own": "Your own instruction…",
-      "assistant": "Agent",
+      "agent": "Agent",
       "empty": "Write a draft first.",
       "off": "Agents are off in this conversation.",
       "dialogTitle": "Revise the draft",
@@ -1539,7 +1535,7 @@
       "stop": "Stop",
       "undo": "Undo",
       "hide": "Hide",
-      "noAssistant": "No agent revises for you. Create an agent of your own, or ask an admin to mark a default agent.",
+      "noAgent": "No agent revises for you. Create an agent of your own, or ask an admin to mark a default agent.",
       "changed": "Your draft changed meanwhile, so the revision was not put in.",
       "gone": "The revision is no longer kept. Please try again.",
       "calendar": {
@@ -1550,8 +1546,8 @@
         "revise": "Ask"
       }
     },
-    "noKey": "No AI key is in place",
-    "noKeyBody": "Agents can be created and configured, but answer only once a key of their model's provider is in place: the organization's, a channel's or your own, under AI keys and usage.",
+    "noKey": "No AI provider is in place",
+    "noKeyBody": "Agents can be created and configured, but answer only once their model's AI provider is in place: the organization's, a channel's or your own, under AI providers and usage.",
     "create": "New agent",
     "intro": "An agent that runs in Aiyori, with a model, instructions and tools. Add it to channels like a person; its messages are marked as an agent’s.",
     "createAction": "Create agent",
@@ -1754,7 +1750,7 @@
         "organization": "organization",
         "channel": "channel",
         "person": "yours",
-        "assistant": "this agent"
+        "agent": "this agent"
       },
       "action": {
         "allow": "allows",
@@ -1796,7 +1792,7 @@
       "arrived": "The translation by {{name}} is ready.",
       "hide": "Hide translation",
       "gone": "The translation is no longer kept. Translate again to see it.",
-      "noAssistant": "No agent translates for you. Create an agent of your own, or ask an admin to mark a default agent.",
+      "noAgent": "No agent translates for you. Create an agent of your own, or ask an admin to mark a default agent.",
       "empty": "This message has no text to translate.",
       "failed": "The message could not be translated.",
       "translate": "Translate",
@@ -2105,10 +2101,10 @@
         "updated": "AI billing policy changed"
       },
       "ai_key": {
-        "created": "AI key added",
-        "replaced": "AI key replaced",
-        "limits_set": "AI key limits changed",
-        "deleted": "AI key deleted"
+        "created": "AI provider added",
+        "replaced": "AI provider's key replaced",
+        "limits_set": "AI provider's limits changed",
+        "deleted": "AI provider removed"
       },
       "ai_person_limit": {
         "set": "Personal AI limit set",
@@ -2719,7 +2715,7 @@
     "delete": "Delete {{name}}",
     "deleteTitle": "Delete {{name}}?",
     "deleteConfirm": "Delete",
-    "assistant": {
+    "agent": {
       "catchup": "Catch up on what you have not read here, privately",
       "summarize": "Summarize a period here, privately",
       "ask": "Ask about the last 30 days here and the rest of the workspace, privately",
@@ -2986,8 +2982,8 @@
       "activityHint": "One entry per message in Activity, which counts toward no badge.",
       "push": "Activity and push",
       "pushHint": "As Activity only, and a push that gathers the reactions of a few minutes, without the message’s text.",
-      "assistants": "Reactions from agents",
-      "assistantsHint": "Count reactions from agents, for example in observe mode, like a person’s."
+      "agents": "Reactions from agents",
+      "agentsHint": "Count reactions from agents, for example in observe mode, like a person’s."
     }
   },
   "inbox": {
@@ -3017,7 +3013,7 @@
       "direct": "Direct message",
       "thread": "Thread",
       "reminder": "Reminder",
-      "assistant": "Agent",
+      "agent": "Agent",
       "actionItem": "Action item",
       "channel": "Channel",
       "membership": "Channel membership",
@@ -3035,39 +3031,39 @@
         "mixed": "Channels pay, else the organization; people pay their own"
       },
       "explain": {
-        "organization": "The organization's key pays every answer: mentions in channels and each person's own conversations with an agent.",
-        "channel_and_user": "A channel's key pays the mentions in that channel; each person's own key pays their direct conversations with an agent. There is no fallback to the organization's key.",
-        "mixed": "A channel's key pays the mentions in that channel, and the organization's key where a channel has none; each person's own key pays their direct conversations with an agent."
+        "organization": "The organization's AI providers pay every answer: mentions in channels and each person's own conversations with an agent.",
+        "channel_and_user": "A channel's AI providers pay the mentions in that channel; each person's own AI providers pay their direct conversations with an agent. There is no fallback to the organization's.",
+        "mixed": "A channel's AI providers pay the mentions in that channel, and the organization's where a channel has none; each person's own AI providers pay their direct conversations with an agent."
       },
       "edit": "Edit"
     },
     "keys": {
-      "mine": "Your own keys",
-      "mineIntro": "Your keys pay for your direct conversations with agents when the policy says that people pay their own. One key per provider.",
-      "organization": "Organization keys",
-      "organizationIntro": "The organization's keys, one per provider. A key may have a monthly limit, and a default limit for each person; admins can give a person a limit of their own below.",
-      "ofChannel": "Keys of {{channel}}",
-      "channelIntro": "This channel's keys pay for mentions of agents in it when the policy lets channels pay. One key per provider.",
-      "none": "No keys yet",
+      "mine": "Your own AI providers",
+      "mineIntro": "Your AI providers pay for your direct conversations with agents when the policy says that people pay their own. Each provider once.",
+      "organization": "The organization's AI providers",
+      "organizationIntro": "The organization's accounts at AI providers, each provider once with its key. One may have a monthly limit, and a default limit for each person; admins can give a person a limit of their own under Limits.",
+      "ofChannel": "AI providers of {{channel}}",
+      "channelIntro": "This channel's AI providers pay for mentions of agents in it when the policy lets channels pay. Each provider once.",
+      "none": "No AI providers yet",
       "provider": "Provider",
       "secret": "API key",
       "secretHint": "Shown never again: Aiyori stores it encrypted and shows only its last four characters.",
       "newSecret": "New API key",
       "replace": "Replace the key",
-      "add": "Add key",
+      "add": "Add AI provider",
       "monthlyLimit": "Monthly limit in US dollars",
       "limitHint": "Empty for no limit. Months are calendar months in UTC.",
       "personLimit": "Limit per person in US dollars",
-      "personLimitHint": "What each person may spend on this key in a month, unless an admin gave them a limit of their own. Empty for no limit.",
+      "personLimitHint": "What each person may spend on this AI provider in a month, unless an admin gave them a limit of their own. Empty for no limit.",
       "saveLimits": "Save the limits",
-      "keyTitle": "{{provider}} key ending in {{last4}}",
+      "keyTitle": "{{provider}}, key ending in {{last4}}",
       "spent": "{{amount}} this month",
       "noLimit": "no limit",
-      "delete": "Delete the {{key}}",
+      "delete": "Remove {{key}}",
       "invalid": "Check the provider, the key (8 to 1000 characters without spaces) and the limits (0 to 1,000,000 US dollars).",
-      "conflict": "There is a key of this provider already. Replace that key instead.",
-      "noneBody": "Add an AI provider's key so agents can answer.",
-      "eyebrow": "AI key",
+      "conflict": "This AI provider is added already. Replace its key instead.",
+      "noneBody": "Add an AI provider so agents can answer.",
+      "eyebrow": "AI provider",
       "spentLabel": "Spent this month",
       "changeLimits": "Change the limits",
       "limits": "Limits",
@@ -3076,7 +3072,7 @@
     },
     "persons": {
       "title": "Personal limits",
-      "intro": "A person's own monthly limit on each organization key, in place of the keys' default per person.",
+      "intro": "A person's own monthly limit on each of the organization's AI providers, in place of their default per person.",
       "person": "Person",
       "limit": "Monthly limit in US dollars",
       "set": "Set the limit",
@@ -3086,7 +3082,7 @@
       "noneBody": "Everyone follows the organization's limit.",
       "eyebrow": "Personal limit",
       "new": "Set a limit",
-      "removeBody": "The limit of the organization’s keys holds for this person again."
+      "removeBody": "The limit of the organization's AI providers holds for this person again."
     },
     "usage": {
       "mine": "Your usage",
@@ -3278,7 +3274,7 @@
       "remind": "Remind",
       "remindFor": "Set a reminder for:"
     },
-    "assistantTasks": {
+    "agentTasks": {
       "title": "Agent tasks",
       "empty": "No follow-ups, tasks or long jobs",
       "by": "by {{name}}",
@@ -3386,12 +3382,12 @@
     },
     "export": {
       "title": "Your data",
-      "hint": "One JSON file with your account, settings, sessions, passkeys, API keys, groups and sign-on links (never a key or token itself), your status, channels with your role, saved and pinned messages, uploaded files, the messages you wrote, your reactions, notifications, agent runs, your own AI keys, drafts, scheduled messages, reminders and the audit entries that name you.",
+      "hint": "One JSON file with your account, settings, sessions, passkeys, API keys, groups and sign-on links (never a key or token itself), your status, channels with your role, saved and pinned messages, uploaded files, the messages you wrote, your reactions, notifications, agent runs, the AI providers you added, drafts, scheduled messages, reminders and the audit entries that name you.",
       "download": "Download your data"
     },
     "delete": {
       "title": "Delete your account",
-      "hint": "Your sign-in, keys, own AI keys, invitations, webhooks, drafts, scheduled messages, reminders, profile and settings are removed. Your messages stay in their channels under “Removed account”. Agents you own pass to the administrators.",
+      "hint": "Your sign-in, keys, own AI providers, invitations, webhooks, drafts, scheduled messages, reminders, profile and settings are removed. Your messages stay in their channels under “Removed account”. Agents you own pass to the administrators.",
       "lastAdmin": "The workspace needs another administrator first.",
       "button": "Delete my account",
       "confirmTitle": "Delete your account for good?",
@@ -3401,7 +3397,7 @@
     "deleteUser": {
       "button": "Delete {{name}}",
       "title": "Delete the account of {{name}} for good?",
-      "body": "Their sign-in, keys, own AI keys, invitations, webhooks, drafts, scheduled messages, reminders, profile and settings are removed; their messages stay under “Removed account”. This cannot be undone.",
+      "body": "Their sign-in, keys, own AI providers, invitations, webhooks, drafts, scheduled messages, reminders, profile and settings are removed; their messages stay under “Removed account”. This cannot be undone.",
       "confirm": "Delete account",
       "short": "Delete"
     },
@@ -3441,16 +3437,12 @@
     "mineIntro": "Your skills apply to your slash commands and your direct conversations with agents, never in a channel.",
     "ofChannel": "Skills of {{channel}}",
     "channelIntro": "A channel's skills apply when an agent is mentioned in that channel, and nowhere else.",
-    "ownAssistant": "Your agent",
-    "ofAssistant": "Skills of {{assistant}}",
-    "assistantIntro": "An agent's skills apply to every answer it gives.",
+    "ofAgent": "Skills of {{agent}}",
+    "agentIntro": "An agent's skills apply to every answer it gives.",
     "organization": "Organization skills",
     "organizationIntro": "The organization's skills apply to every answer of every agent.",
     "people": "People's own skills",
     "peopleIntro": "The skills people use for themselves. A skill with scripts waits for an administrator's approval.",
-    "assistants": "Agent skills",
-    "assistantsIntro": "The skills of every agent. Each applies to every answer of its agent.",
-    "assistant": "Agent",
     "none": "No skills yet",
     "add": "Add a skill",
     "addIntro": "A skill is a folder in the Agent Skills format with a SKILL.md file. Choose the folder, or a .zip or .skill archive of it. No agent uses it before it is approved.",
@@ -3513,14 +3505,14 @@
       "intro": "After a task, an agent may propose to change one of your skills or to add a new one. Nothing changes until you accept. The text comes from the agent's run, which may have read text written to steer it: read every change before you accept.",
       "none": "No proposals",
       "noneBody": "When an agent proposes a skill you may change, it shows here and in your inbox.",
-      "by": "Proposed by {{assistant}}",
+      "by": "Proposed by {{agent}}",
       "change": "Change",
       "new": "New skill",
       "scope": {
         "organization": "For the organization",
         "channel": "For a channel",
         "person": "For you",
-        "assistant": "For an agent"
+        "agent": "For an agent"
       },
       "eyebrow": "Skill proposal",
       "panel": "Proposed by an agent",
@@ -3602,8 +3594,8 @@
     "channelSignInsIntro": "Answers in this channel use the channel's sign-in, or the organization's where an admin allowed it for the server; never a person's.",
     "ofChannel": "Connectors of {{channel}}",
     "channelIntro": "Servers whose tools agents may use when they answer in this channel.",
-    "ofAssistant": "Connectors of {{assistant}}",
-    "assistantIntro": "Servers whose tools this agent may use wherever it answers, with the sign-in of where it answers.",
+    "ofAgent": "Connectors of {{agent}}",
+    "agentIntro": "Servers whose tools this agent may use wherever it answers, with the sign-in of where it answers.",
     "organizationSignIns": "The organization's sign-ins",
     "organizationSignInsIntro": "Channels without a sign-in of their own use the organization's only for the servers where an admin allowed it in the catalog.",
     "organization": "The organization's connectors",
@@ -3753,16 +3745,13 @@
     "mineIntro": "They hold when an agent answers you in your direct conversation with it; what you always allow holds wherever you ask. The organization's rules run first and cannot be lifted here.",
     "organization": "The organization's rules",
     "organizationIntro": "They run first in every answer of every agent, before the rules of a channel, a person or an agent, and no other rule lifts a denial of theirs.",
-    "pick": {
-      "assistant": "Agent"
-    },
     "of": {
       "channel": "Rules of {{name}}",
-      "assistant": "Rules of {{name}}"
+      "agent": "Rules of {{name}}"
     },
     "intro": {
       "channel": "They hold when an agent is mentioned in this channel, after the organization's rules.",
-      "assistant": "They hold in every answer of this agent, after the organization's rules and those of the channel or person."
+      "agent": "They hold in every answer of this agent, after the organization's rules and those of the channel or person."
     },
     "confirm": {
       "runFiles_one": "It also gets {{count}} file of this conversation.",
@@ -3972,9 +3961,7 @@
   "sections": {
     "ai": "AI",
     "agents": "Agents",
-    "aiBilling": "Keys and usage",
-    "aiHooks": "Rules",
-    "skills": "Skills",
+    "aiBilling": "AI providers and usage",
     "skillProposals": "Skill proposals",
     "templates": "Templates",
     "connectors": "Connectors",
@@ -4007,15 +3994,11 @@
       "label": "Whose",
       "mine": "Yours",
       "organization": "Organization",
-      "assistants": "Agents",
-      "people": "People's",
-      "no": {
-        "assistant": "No agent to show",
-        "assistantBody": "Agents show here once there are any."
-      }
+      "people": "People's"
     },
     "pages": "Pages of {{section}}",
-    "instructions": "Instructions"
+    "agentRules": "Rules for agents",
+    "limits": "Limits"
   },
   "ui": {
     "cancel": "Cancel",
@@ -4051,6 +4034,10 @@
       "unreachableRead": "Aiyori cannot reach the server. It tries again when the connection is back.",
       "unknown": "Something went wrong. Please try again.",
       "requestId": "Request ID"
+    },
+    "use": {
+      "used": "Used",
+      "ofLimit": "{{used}} of {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -4109,9 +4096,9 @@
       "question": "An open question of the record that names whom it is asked. Only that person is reminded, once.",
       "actionItem": "An open action item past its due date. Only its owner is reminded, once."
     },
-    "assistant": "Agent",
-    "assistantHint": "An agent that is a member of this channel.",
-    "chooseAssistant": "Choose an agent",
+    "agent": "Agent",
+    "agentHint": "An agent that is a member of this channel.",
+    "chooseAgent": "Choose an agent",
     "words": "Words",
     "wordsHint": "Separated by commas; whole words, in any case.",
     "pattern": "Pattern",
@@ -4432,9 +4419,9 @@
       "editTitle": "Change the meeting feed",
       "tool": "Meeting tool",
       "noTool": "An admin sets up a meeting tool under Administration → Meeting tools first.",
-      "assistant": "Agent that summarizes",
-      "assistantHint": "An agent that is a member of this channel.",
-      "noAssistant": "None: post the transcript only",
+      "agent": "Agent that summarizes",
+      "agentHint": "An agent that is a member of this channel.",
+      "noAgent": "None: post the transcript only",
       "meetingId": "Meeting ID",
       "meetingIdHint": "Only this meeting, such as a recurring one's ID. Leave empty for every meeting of the account you sign in with.",
       "invalid": "Check the agent and the meeting ID.",
@@ -4928,7 +4915,7 @@
       "noneBody": "The templates of this release show here."
     },
     "form": {
-      "assistant": "Agent",
+      "agent": "Agent",
       "mode": {
         "me": "A new agent of yours",
         "organization": "A new agent of the organization",
@@ -4949,7 +4936,7 @@
       "showValues": "Show the values of {{name}}"
     },
     "part": {
-      "assistant": "Agent {{name}}",
+      "agent": "Agent {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill"
@@ -4960,9 +4947,9 @@
       "incomplete": "Fill in the marked fields to see what applying creates.",
       "refused": "You cannot apply this template as it is: a part below says why.",
       "ready": "Applying creates the parts below, with your rights.",
-      "joins": "{{assistant}} joins {{channel}}.",
-      "alreadyMember": "{{assistant}} is in {{channel}} already; this stays as it is.",
-      "assistantIs": "Agent",
+      "joins": "{{agent}} joins {{channel}}.",
+      "alreadyMember": "{{agent}} is in {{channel}} already; this stays as it is.",
+      "agentIs": "Agent",
       "existing": "Exists already",
       "new": "New",
       "model": "Provider and model",
@@ -4999,7 +4986,7 @@
       "bodyDisables": "Deletes the workflows and skills it created, takes the agent out of the channels where applying added it and turns off the agent it created. Messages stay.",
       "action": "Remove",
       "confirm": "Remove",
-      "keepAssistant": "Keep the agent it created turned on",
+      "keepAgent": "Keep the agent it created turned on",
       "done": "The template is removed. Here is what became of each part.",
       "parts": "What became of it",
       "outcome": {
@@ -5028,9 +5015,9 @@
       "invitations_one": "{{count}} invitation",
       "invitations_other": "{{count}} invitations",
       "parts": "What it created",
-      "anAssistant": "An agent",
+      "anAgent": "An agent",
       "kind": {
-        "assistant": "Agent",
+        "agent": "Agent",
         "membership": "Membership",
         "workflow": "Workflow",
         "skill": "Skill"
@@ -5343,7 +5330,6 @@
       "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
       "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
       "agent": "Choose an enabled agent that runs in Aiyori.",
-      "agent": "Choose an enabled agent that runs in Aiyori.",
       "overdueMinutes": "Only when the trigger fires on overdue entries."
     },
     "field": {
@@ -5388,7 +5374,6 @@
       "branches": "Branches",
       "join": "Go on",
       "n": "Branches to wait for",
-      "agentId": "Agent",
       "agentId": "Agent",
       "change": "When an entry is",
       "overdueMinutes": "Overdue after … minutes"
@@ -5576,6 +5561,59 @@
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
       "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
+    }
+  },
+  "agentRules": {
+    "above": {
+      "title": "What comes first",
+      "organization": "Aiyori's own rules come first. The workspace's follow in every run of every agent, then a channel's or the asking person's, then the agent's own.",
+      "channel": "Aiyori's own rules and the workspace's come first; this channel's follow for agents asked here.",
+      "person": "Aiyori's own rules and the workspace's come first; yours follow in your direct conversations with agents.",
+      "agent": "Aiyori's own rules and the workspace's come first, then those of the channel it is asked in or of the person who asks; this agent's own follow.",
+      "link": "Open the workspace's rules for agents"
+    },
+    "of": "Rules for {{name}}"
+  },
+  "limits": {
+    "intro": "Every limit on what agents use, each with what the busiest used of it. The operator sets the hourly limits in the configuration; the money per person is set here and on each AI provider.",
+    "perHour": "{{count}} an hour",
+    "person": "Person",
+    "conversation": "Conversation",
+    "otherConversation": "A conversation you are not in",
+    "noneThisHour": "Nothing used it in the last hour.",
+    "invocations": {
+      "askers": "Askers with the most invocations in the last hour",
+      "channels": "Conversations with the most invocations in the last hour",
+      "title": "Agent invocations",
+      "noAskers": "Nobody asked agents in the last hour.",
+      "noChannels": "No conversation asked agents in the last hour."
+    },
+    "runs": {
+      "title": "Runs per person",
+      "intro": "How many runs of agents in Aiyori one person starts in an hour: their mentions, direct conversations, commands and tasks, not comparisons or workspace searches (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Per person",
+      "people": "People with the most runs in the last hour"
+    },
+    "money": {
+      "title": "Money per person",
+      "intro": "What each person may spend a month on the organization's AI providers: each provider's limit per person, unless an admin gave them a limit of their own below. Months are calendar months in UTC.",
+      "perPerson": "{{provider}}, per person",
+      "caption": "What people spent in {{month}} on every AI provider",
+      "spent": "Spent",
+      "own": "Own limit",
+      "providersOwn": "the providers'",
+      "none": "Nobody spent anything this month."
+    },
+    "workflows": {
+      "title": "Workflow runs",
+      "intro": "How many runs one workflow starts in an hour and keeps open at once in each channel, as the workspace's policy sets them within the operator's ceilings; a channel's owners may set lower ones.",
+      "policy": "Change them in the workflows' policy",
+      "perHour": "Runs per workflow",
+      "atOnce": "Open at once",
+      "busiest": "Workflows with the most runs in the last hour",
+      "workflow": "Workflow",
+      "lastHour": "Last hour",
+      "open": "Open now"
     }
   }
 }

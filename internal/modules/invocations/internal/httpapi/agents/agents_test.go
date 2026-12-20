@@ -52,14 +52,14 @@ func (w *world) External(_ context.Context, u identity.User) (roster.Agent, erro
 	return roster.Agent{ID: u.ID, DisplayName: u.DisplayName, Runtime: identity.RuntimeExternal, Disabled: u.Disabled}, nil
 }
 
-func (w *world) CreateHosted(ctx context.Context, name string, _ api.AgentOwner, _ api.HostedAgentSettings) (api.Assistant, error) {
+func (w *world) CreateHosted(ctx context.Context, name string, _ api.AgentOwner, _ api.HostedAgentSettings) (api.HostedAgent, error) {
 	w.record(ctx, "createAssistant")
-	return api.Assistant{DisplayName: name}, nil
+	return api.HostedAgent{DisplayName: name}, nil
 }
 
-func (w *world) ChangeHosted(ctx context.Context, _ uuid.UUID, c api.AssistantChange) (api.Assistant, error) {
+func (w *world) ChangeHosted(ctx context.Context, _ uuid.UUID, c api.HostedAgentChange) (api.HostedAgent, error) {
 	w.record(ctx, "updateAssistant")
-	return api.Assistant{DisplayName: *c.DisplayName}, nil
+	return api.HostedAgent{DisplayName: *c.DisplayName}, nil
 }
 
 func (w *world) CreateServiceAccount(ctx context.Context, req externalagents.NewServiceAccount) (identity.User, error) {
@@ -159,7 +159,7 @@ func TestAnAgentIsCreatedByItsRuntimesOperation(t *testing.T) {
 func TestAnExternalAgentHasNoHostedSettings(t *testing.T) {
 	w := &world{}
 	s := newService(w)
-	_, err := s.Change(as(t, ada, identity.RoleMember), adasTool, api.AgentChange{Hosted: &api.AssistantChange{Model: new("m")}})
+	_, err := s.Change(as(t, ada, identity.RoleMember), adasTool, api.AgentChange{Hosted: &api.HostedAgentChange{Model: new("m")}})
 	if !errors.Is(err, identity.ErrWrongRuntime) {
 		t.Errorf("hosted settings: %v", err)
 	}
@@ -171,7 +171,8 @@ func TestAnExternalAgentHasNoHostedSettings(t *testing.T) {
 	if err != nil || got.Hosted == nil || got.Hosted.Settings.DisplayName != "Desk" {
 		t.Errorf("a hosted one renamed: %+v, %v", got, err)
 	}
-	_, err = s.Change(as(t, ada, identity.RoleMember), helper, api.AgentChange{DisplayName: new("Desk"), Hosted: &api.AssistantChange{DisplayName: new("Other")}})
+	other := api.AgentChange{DisplayName: new("Desk"), Hosted: &api.HostedAgentChange{DisplayName: new("Other")}}
+	_, err = s.Change(as(t, ada, identity.RoleMember), helper, other)
 	if !errors.Is(err, invocations.ErrInvalidInput) {
 		t.Errorf("two names: %v", err)
 	}

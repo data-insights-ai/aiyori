@@ -6,11 +6,11 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { resetConnectorMock } from '../../connectors/mocks/connectors';
 import { resetSkillMock } from './skills';
 
-type Assistant = components['schemas']['Assistant'];
+type Assistant = components['schemas']['HostedAgent'];
 type User = components['schemas']['User'];
 type AgentRequest = components['schemas']['AgentRequest'];
 type HostedAgentSettings = components['schemas']['HostedAgentSettings'];
-type AssistantChange = components['schemas']['AssistantChange'];
+type AssistantChange = components['schemas']['HostedAgentChange'];
 
 // Assistants in memory, for `pnpm dev:mock` and the tests. The caller is
 // the identity mock's signed-in person, an admin; `mockMe` tells who that
@@ -276,7 +276,7 @@ export function mockCreateHosted(
   state.assistants.push(created);
   saveVersion(created);
   commandsChanged();
-  mockRealtime.emit('public-channels', { type: 'assistants.changed' });
+  mockRealtime.emit('public-channels', { type: 'agents.changed' });
   return created;
 }
 
@@ -287,7 +287,7 @@ export function mockUpdateHosted(id: string, body: AssistantChange): Assistant |
   if (!modelKept(body, current)) return 422;
   if (current && body.version !== undefined && body.version !== current.version) return 409;
   const changed = update(id, changeOf(body, current));
-  mockRealtime.emit('public-channels', { type: 'assistants.changed', agentId: id });
+  mockRealtime.emit('public-channels', { type: 'agents.changed', agentId: id });
   return changed ?? 404;
 }
 

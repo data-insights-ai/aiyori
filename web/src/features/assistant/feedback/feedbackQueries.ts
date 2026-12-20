@@ -9,7 +9,7 @@ import { assistantKeys } from '..';
 
 type AnswerRating = components['schemas']['AnswerRating'];
 export type RatingReason = components['schemas']['AnswerRatingReason'];
-export type AssistantVersion = components['schemas']['AssistantVersion'];
+export type AssistantVersion = components['schemas']['AgentVersion'];
 export type EvaluationSet = components['schemas']['EvaluationSet'];
 export type Evaluation = components['schemas']['Evaluation'];
 export type EvaluationRequest = components['schemas']['EvaluationRequest'];

@@ -51,7 +51,7 @@ test('each event makes exactly its queries stale', () => {
     ['workspace', 'statistics'],
   ]);
   expect(keysFor({ type: 'group.updated', groupId: 'g1' })).toEqual([['groups']]);
-  expect(keysFor({ type: 'assistant.confirmation.updated', confirmationId: 'x' })).toEqual([
+  expect(keysFor({ type: 'agent.confirmation.updated', confirmationId: 'x' })).toEqual([
     ['assistant', 'confirmations'],
   ]);
   // A new message in the channel refetches only the newest page.
@@ -161,7 +161,7 @@ test('each event makes exactly its queries stale', () => {
     ['schedule', 'reminders'],
     ['schedule', 'summary'],
   ]);
-  expect(keysFor({ type: 'assistant-tasks.changed', agentTaskId: 't1' })).toEqual([
+  expect(keysFor({ type: 'agent-tasks.changed', agentTaskId: 't1' })).toEqual([
     ['schedule', 'assistant-tasks'],
   ]);
   expect(keysFor({ type: 'mention.added', channelId: c, messageId: 'm1' })).toEqual([
@@ -298,7 +298,7 @@ test('a channel’s record and a person’s notes make only their lists stale', 
   expect(keysFor({ type: 'channel-entries.changed', channelId: 'c1', entryId: 'e1' })).toEqual([
     ['memory', 'entries', 'c1'],
   ]);
-  expect(keysFor({ type: 'assistant-notes.changed', agentId: 'a1', noteId: 'n1' })).toEqual([
+  expect(keysFor({ type: 'agent-notes.changed', agentId: 'a1', noteId: 'n1' })).toEqual([
     ['memory', 'notes', 'a1'],
   ]);
 });
@@ -307,7 +307,7 @@ test('a rating makes only the rater’s rating stale, the owner’s results only
   expect(keysFor({ type: 'answer.rated', answerId: 'm1', ownerId: 'a1' })).toEqual([
     ['assistant', 'ratings', 'm1'],
   ]);
-  expect(keysFor({ type: 'assistant_results.updated', agentId: 'a1' })).toEqual([
+  expect(keysFor({ type: 'agent_results.updated', agentId: 'a1' })).toEqual([
     ['assistant', 'versions', 'a1'],
   ]);
   expect(keysFor({ type: 'evaluation.updated', evaluationId: 'e1', ownerId: 'a1' })).toEqual([

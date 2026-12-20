@@ -9,7 +9,7 @@ import { problem } from '../../../mocks/problem';
 import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
 
 type Entry = components['schemas']['ChannelEntry'];
-type Note = components['schemas']['AssistantNote'];
+type Note = components['schemas']['AgentNote'];
 type Change = components['schemas']['ChannelEntryChange'];
 
 // The memory mock: a channel's record, which assistants propose and people
@@ -41,7 +41,7 @@ const changed = (e: Entry) => {
 };
 const notesChanged = (n: Note) => {
   mockRealtime.emit(`user:${me()}`, {
-    type: 'assistant-notes.changed',
+    type: 'agent-notes.changed',
     agentId: n.agentId,
     noteId: n.id,
   });
