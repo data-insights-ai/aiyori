@@ -5550,7 +5550,9 @@
     "invocations": {
       "askers": "Personas con más invocaciones en la última hora",
       "channels": "Conversaciones con más invocaciones en la última hora",
-      "title": "Invocaciones de agentes"
+      "title": "Invocaciones de agentes",
+      "noAskers": "Nadie ha preguntado a agentes en la última hora.",
+      "noChannels": "En la última hora no se ha preguntado a agentes en ninguna conversación."
     },
     "runs": {
       "title": "Ejecuciones por persona",

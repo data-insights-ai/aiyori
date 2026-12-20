@@ -49,14 +49,14 @@ export function InvocationLimits() {
             subject={t('limits.person')}
             limit={use.data.invocationsPerAskerPerHour}
             rows={use.data.askers.map((u) => ({ ...u, name: person(u.id) }))}
-            none={t('limits.noneThisHour')}
+            none={t('limits.invocations.noAskers')}
           />
           <UseTable
             caption={t('limits.invocations.channels')}
             subject={t('limits.conversation')}
             limit={use.data.invocationsPerChannelPerHour}
             rows={use.data.channels.map((u) => ({ ...u, name: channelName(u.id) }))}
-            none={t('limits.noneThisHour')}
+            none={t('limits.invocations.noChannels')}
           />
         </>
       )}

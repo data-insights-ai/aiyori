@@ -5550,7 +5550,9 @@
     "invocations": {
       "askers": "Askers with the most invocations in the last hour",
       "channels": "Conversations with the most invocations in the last hour",
-      "title": "Agent invocations"
+      "title": "Agent invocations",
+      "noAskers": "Nobody asked agents in the last hour.",
+      "noChannels": "No conversation asked agents in the last hour."
     },
     "runs": {
       "title": "Runs per person",

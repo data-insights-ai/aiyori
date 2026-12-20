@@ -67,7 +67,11 @@ export function MoneyLimits() {
                       <TableCell align="end" mono label={t('limits.money.spent')}>
                         {usd(row.costUsd)}
                       </TableCell>
-                      <TableCell align="end" mono label={t('limits.money.own')}>
+                      <TableCell
+                        align="end"
+                        mono={limit !== undefined}
+                        label={t('limits.money.own')}
+                      >
                         {limit === undefined ? t('limits.money.providersOwn') : usd(limit)}
                       </TableCell>
                     </TableRow>

@@ -12,7 +12,12 @@ test('the Limits page shows each limit beside what the busiest used of it', asyn
   const invocations = await screen.findByRole('region', { name: 'Agent invocations' });
   expect(await within(invocations).findByText('30 an hour')).toBeInTheDocument();
   // The mock's invocations are older than an hour.
-  expect(within(invocations).getAllByText('Nothing used it in the last hour.')).toHaveLength(2);
+  expect(
+    within(invocations).getByText('Nobody asked agents in the last hour.'),
+  ).toBeInTheDocument();
+  expect(
+    within(invocations).getByText('No conversation asked agents in the last hour.'),
+  ).toBeInTheDocument();
 
   const runs = await screen.findByRole('region', { name: 'Runs per person' });
   const people = await within(runs).findByRole('table', {

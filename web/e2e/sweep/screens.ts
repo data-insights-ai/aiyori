@@ -136,6 +136,26 @@ export const screens: Screen[] = [
     },
   },
   {
+    // An agent's rules for agents, opened in its record.
+    name: 'dialog-assistant-rules',
+    path: () => '/settings/agents',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Regeln für Research Aid' }).click();
+      await expect(dialog.getByRole('note').first()).toBeVisible();
+    },
+    // A phone's layout mounts the page again, which closes the record.
+    shown: async (page) => {
+      if (await page.getByRole('dialog').isVisible()) return;
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Regeln für Research Aid' })
+        .click();
+    },
+  },
+  {
     name: 'dialog-skill-proposal',
     path: () => '/settings/ai/skill-proposals',
     open: async (page) => {

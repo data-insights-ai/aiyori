@@ -5550,7 +5550,9 @@
     "invocations": {
       "askers": "Fragende mit den meisten Aufrufen in der letzten Stunde",
       "channels": "Unterhaltungen mit den meisten Aufrufen in der letzten Stunde",
-      "title": "Aufrufe von Agenten"
+      "title": "Aufrufe von Agenten",
+      "noAskers": "In der letzten Stunde hat niemand Agenten gefragt.",
+      "noChannels": "In der letzten Stunde wurden in keiner Unterhaltung Agenten gefragt."
     },
     "runs": {
       "title": "Läufe je Person",
