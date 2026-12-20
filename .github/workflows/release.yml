@@ -8,9 +8,9 @@
 # reports, the digests a host deploys by (images.env) and deploy/ as a
 # bundle, both signed keylessly by this workflow and attested with their
 # build provenance (deploy/OPERATIONS.md, Deploy a release); its text is
-# the release's section of CHANGELOG.md. A release candidate
-# vX.Y.Z-rc.N is built, scanned and signed the same way; its text is its
-# annotated tag's message (dev/release.sh), and its GitHub release is a
+# the release's section of CHANGELOG.md. A pre-release, a beta
+# vX.Y.Z-beta.N or a release candidate vX.Y.Z-rc.N, is built, scanned and
+# signed the same way; its text is its annotated tag's message (dev/release.sh), and its GitHub release is a
 # pre-release that is never "latest". The gates before the tag are
 # local (.claude/skills/release); verify also waits for CI to pass on the
 # tagged commit, and publish stops when the version was released before
@@ -30,9 +30,9 @@ name: Release
 
 on:
   push:
-    # A release, and a release candidate; verify refuses an RC number the
-    # filter cannot (rc.0, rc.01).
-    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"]
+    # A release, a beta and a release candidate; verify refuses a number the
+    # filter cannot (rc.0, beta.01).
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"]
 
 permissions:
   contents: read
@@ -64,8 +64,8 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: |
-          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]; then
-            echo "::error::$VERSION is no vX.Y.Z or vX.Y.Z-rc.N (N from 1)" >&2
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ ]]; then
+            echo "::error::$VERSION is no vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-rc.N (N from 1)" >&2
             exit 1
           fi
 
@@ -110,7 +110,7 @@ jobs:
 
       # The release's section of CHANGELOG.md, written before the tag
       # (.claude/skills/release); a tag without one stops here. A
-      # candidate has none: its notes are its annotated tag's message after
+      # pre-release has none: its notes are its annotated tag's message after
       # the version line, read from GitHub's API as the hosts read the
       # tag (a checkout may hold the tag lightweight), without a
       # signature block.
@@ -120,7 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build
-          if [[ "$VERSION" == *-rc.* ]]; then
+          if [[ "$VERSION" == *-* ]]; then
             tag=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq 'select(.object.type == "tag") | .object.sha')
             if [ -z "$tag" ]; then
               echo "::error::$VERSION is no annotated tag; dev/release.sh tag puts the notes into one" >&2
@@ -420,14 +420,14 @@ jobs:
           docker buildx imagetools create --tag "$REGISTRY/aiyori-web:$VERSION" "$WEB"
           docker buildx imagetools create --tag "$REGISTRY/aiyori-postgres:$VERSION" "$POSTGRES"
 
-      # A candidate is a pre-release and never "latest", so nothing that
+      # A beta or a candidate is a pre-release and never "latest", so nothing that
       # asks GitHub for the latest release (the install tutorial) takes it.
       - name: GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           kind=()
-          if [[ "$VERSION" == *-rc.* ]]; then kind=(--prerelease --latest=false); fi
+          if [[ "$VERSION" == *-* ]]; then kind=(--prerelease --latest=false); fi
           gh release create "$VERSION" --verify-tag --title "$VERSION" "${kind[@]}" \
             --notes-file build/release-notes.md \
             images.env images.env.sigstore.json "deploy-$VERSION.tar.gz" "deploy-$VERSION.tar.gz.sigstore.json" \

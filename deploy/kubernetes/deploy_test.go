@@ -275,14 +275,20 @@ func TestDeployRefusesAReleaseTooOld(t *testing.T) {
 	}
 }
 
-// Kubernetes takes releases only: a release candidate deploys to a
-// Compose host (deploy/OPERATIONS.md, Release candidates), as CLUSTER
-// names a release that a cluster's part at its candidate does not
-// satisfy. It is refused before anything is read or applied.
-func TestDeployRefusesAReleaseCandidate(t *testing.T) {
-	calls, out := deployRun{version: "v0.2.0-rc.1"}.run(t)
-	if !strings.Contains(out, "usage:") || calls != "" {
-		t.Errorf("not refused before kubectl:\n%s\n%s", out, calls)
+// Kubernetes takes releases only: a pre-release (beta or candidate)
+// deploys to a Compose host (deploy/OPERATIONS.md, Pre-releases), as
+// CLUSTER names a release that a cluster's part at its pre-release does
+// not satisfy. It is refused before anything is read or applied.
+func TestDeployRefusesAPreRelease(t *testing.T) {
+	for _, version := range []string{"v0.2.0-beta.1", "v0.2.0-rc.1"} {
+		calls, out := deployRun{version: version}.run(t)
+		if !strings.Contains(out, "usage:") || calls != "" {
+			t.Errorf("%s not refused before kubectl:\n%s\n%s", version, out, calls)
+		}
+	}
+	_, _, out := runCluster(t, "", "v0.4.2-beta.1", false)
+	if !strings.Contains(out, "usage:") {
+		t.Errorf("cluster.sh took a beta:\n%s", out)
 	}
 	_, _, out = runCluster(t, "", "v0.4.2-rc.1", false)
 	if !strings.Contains(out, "usage:") {
