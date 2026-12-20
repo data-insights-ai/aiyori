@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/oapi-codegen/runtime/types"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -76,4 +78,19 @@ func toAllowance(a workflows.Allowance) api.WorkflowAllowance {
 		out.StepKinds = new(slices.Clone(a.StepKinds))
 	}
 	return out
+}
+
+// GetWorkflowRunUse implements api.WorkflowsOperations.
+func (h *Handlers) GetWorkflowRunUse(ctx context.Context, _ api.GetWorkflowRunUseRequestObject) (api.GetWorkflowRunUseResponseObject, error) {
+	use, err := h.service.RunUse(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetWorkflowRunUse200JSONResponse{Workflows: make([]api.WorkflowRunUseItem, len(use))}
+	for i, u := range use {
+		out.Workflows[i] = api.WorkflowRunUseItem{
+			WorkflowId: types.UUID(u.WorkflowID), Name: u.Name, ChannelId: types.UUID(u.ChannelID), RunsLastHour: u.LastHour, RunsOpen: u.Open,
+		}
+	}
+	return out, nil
 }

@@ -118,6 +118,9 @@ func itemSchema(t FieldType) map[string]any {
 			"op":      map[string]any{"type": "string", "enum": []string{"equals", "contains", "greater", "empty"}},
 			"operand": map[string]any{"type": "string", "maxLength": maxOperand},
 		}}
+	case FieldBranches:
+		return map[string]any{"type": "object", "description": "a branch", "required": []string{"steps"}, "additionalProperties": false,
+			"properties": map[string]any{"steps": map[string]any{"type": "array", "minItems": 1, "maxItems": MaxSteps, "items": itemSchema(FieldSteps)}}}
 	}
 	return map[string]any{"type": "object", "description": "a step", "required": []string{"kind", "id"}}
 }

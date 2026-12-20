@@ -35,7 +35,7 @@ func archiveOf(t *testing.T, files map[string]string) []byte {
 func TestASkillIsUploadedReadApprovedAndChangedThroughTheAPI(t *testing.T) {
 	h := newServer(t)
 	created := decode[api.SkillDetails](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{
-		Scope: api.SkillScopeOrganization, Files: &[]api.SkillFile{
+		Scope: api.AgentScopeOrganization, Files: &[]api.SkillFile{
 			{Path: "release-notes/SKILL.md", Content: []byte(notes)}, {Path: "release-notes/references/style.md", Content: []byte("Short.")},
 		},
 	}), http.StatusCreated)
@@ -73,19 +73,37 @@ func TestASkillIsUploadedReadApprovedAndChangedThroughTheAPI(t *testing.T) {
 func TestAnInvalidSkillIsRefusedWithTheReason(t *testing.T) {
 	h := newServer(t)
 	refused := decode[api.SkillProblem](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{
-		Scope: api.SkillScopePerson, Files: &[]api.SkillFile{{Path: "notes/SKILL.md", Content: []byte(notes)}},
+		Scope: api.AgentScopePerson, Files: &[]api.SkillFile{{Path: "notes/SKILL.md", Content: []byte(notes)}},
 	}), http.StatusUnprocessableEntity)
 	if refused.Reason != api.SkillProblemReasonNameMismatch || refused.Where == nil || *refused.Where != "notes" {
 		t.Errorf("refused %+v", refused)
 	}
 	garbage := []byte("not a zip")
-	rec := do(t, h, http.MethodPost, "/skills", api.SkillUpload{Scope: api.SkillScopePerson, Archive: &garbage})
+	rec := do(t, h, http.MethodPost, "/skills", api.SkillUpload{Scope: api.AgentScopePerson, Archive: &garbage})
 	refused = decode[api.SkillProblem](t, rec, http.StatusUnprocessableEntity)
 	if refused.Reason != api.SkillProblemReasonArchive {
 		t.Errorf("garbage %+v", refused)
 	}
-	refused = decode[api.SkillProblem](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{Scope: api.SkillScopePerson}), http.StatusUnprocessableEntity)
+	refused = decode[api.SkillProblem](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{Scope: api.AgentScopePerson}), http.StatusUnprocessableEntity)
 	if refused.Reason != api.SkillProblemReasonEmpty {
 		t.Errorf("nothing %+v", refused)
+	}
+}
+
+func TestAnAgentsSkillIsInTheScopeAgent(t *testing.T) {
+	h := newServer(t)
+	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/assistant-models", nil), http.StatusOK)
+	agent := decode[api.Assistant](t, do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
+		DisplayName: "Release Helper", Owner: api.AssistantOwnerOrganization, Provider: "anthropic", Model: models.Items[0].Id,
+	}), http.StatusCreated)
+	created := decode[api.SkillDetails](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{
+		Scope: api.AgentScopeAgent, OwnerId: &agent.Id, Files: &[]api.SkillFile{{Path: "release-notes/SKILL.md", Content: []byte(notes)}},
+	}), http.StatusCreated)
+	if created.Skill.Scope != api.AgentScopeAgent {
+		t.Errorf("created in %s", created.Skill.Scope)
+	}
+	list := decode[api.SkillList](t, do(t, h, http.MethodGet, "/skills?scope=agent&ownerId="+agent.Id.String(), nil), http.StatusOK)
+	if len(list.Items) != 1 || list.Items[0].Scope != api.AgentScopeAgent {
+		t.Errorf("list %+v", list)
 	}
 }

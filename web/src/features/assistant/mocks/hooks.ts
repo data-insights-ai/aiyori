@@ -234,7 +234,7 @@ export const hookHandlers = [
   // The mock's caller manages every channel and assistant, as an admin.
   http.get('/assistant-hooks/owners', ({ query, response }) => {
     const scope = query.get('scope');
-    if (scope !== 'channel' && scope !== 'assistant')
+    if (scope !== 'channel' && scope !== 'agent')
       return response('default').json(problem(422), { status: 422 });
     const counts = new Map<string, number>();
     for (const h of state.hooks)

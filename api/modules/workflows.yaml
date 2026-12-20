@@ -466,6 +466,26 @@ paths:
                 $ref: "#/components/schemas/WorkflowPolicy"
         default:
           $ref: "#/components/responses/Problem"
+  /workflow-run-use:
+    get:
+      operationId: getWorkflowRunUse
+      summary: Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+      description: >-
+        For admins, beside the limits of getWorkflowPolicy: the ten
+        workflows with the most runs started in the hour before now in one
+        channel, most first, which `runsPerHour` limits, and their runs not
+        ended, which `runsAtOnce` limits. A skipped run is not counted.
+      tags: [workflow]
+      x-permission: admin
+      responses:
+        "200":
+          description: The workflows' use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunUse"
+        default:
+          $ref: "#/components/responses/Problem"
   /channels/{channelId}/workflow-limits:
     parameters:
       - $ref: "#/components/parameters/ChannelId"
@@ -588,7 +608,7 @@ components:
           type: integer
           minimum: 2
           maximum: 100000
-          description: Branches of a parallel step (5 by default), checked once that kind comes.
+          description: Branches of a parallel step (5 by default).
         minIntervalMinutes:
           type: integer
           minimum: 1
@@ -633,6 +653,38 @@ components:
           description: >-
             Days after its end a run's data is kept, when shorter than its
             channel's retention; 0 follows the channel's alone.
+    WorkflowRunUse:
+      type: object
+      additionalProperties: false
+      required: [workflows]
+      properties:
+        workflows:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/WorkflowRunUseItem"
+    WorkflowRunUseItem:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name, channelId, runsLastHour, runsOpen]
+      description: One workflow's runs in one channel.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        channelId:
+          type: string
+          format: uuid
+        runsLastHour:
+          type: integer
+          minimum: 0
+          description: Runs started in the hour before now, skipped ones not counted.
+        runsOpen:
+          type: integer
+          minimum: 0
+          description: Runs running or waiting now.
     WorkflowPolicy:
       type: object
       additionalProperties: false
@@ -980,6 +1032,7 @@ components:
         - agent
         - autonomy
         - boolean
+        - branch
         - channel
         - command
         - commandBuiltin
@@ -992,6 +1045,7 @@ components:
         - example
         - exampleValue
         - intervalAlone
+        - joinN
         - label
         - limitCeiling
         - limitFloor
@@ -1012,6 +1066,7 @@ components:
         - placeEncrypted
         - placeUnreadable
         - plainText
+        - policyBranches
         - policyInterval
         - policySteps
         - pollsNotAllowed

@@ -301,23 +301,28 @@ WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
         LIMIT sqlc.arg(max_runs));
 
 -- name: WakeStep :one
--- Wakes the open run whose current step has the effect: a waiting run
--- becomes running; a running one gets a later last change, so the job
--- acting on that step finds its move refused, and the job the store
--- enqueues acts again. The row's
--- lock orders it after a move under way, whose outcome it then reads. A
+-- Wakes the open run whose current step (at its position or an open
+-- branch's, which the run keeps in its data as run.branch.<path>) has
+-- the effect: a waiting run becomes running; a running one gets a later
+-- last change, so the job acting on that step finds its move refused, and
+-- the job the store enqueues acts again. The row's lock orders it after a move under way, whose outcome it then reads. A
 -- run past its deadline is the round's.
 UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
     updated_at = greatest(sqlc.arg(now)::timestamptz, r.updated_at + interval '1 microsecond')
 FROM workflows.run_steps s
-WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.id = s.run_id AND r.position = s.path
+WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.id = s.run_id
+    AND (r.position = s.path OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
     AND r.state IN ('waiting', 'running') AND r.deadline > sqlc.arg(now)
 RETURNING r.id;
 
 -- name: RunAtStep :one
--- The open run whose current step, still running, has the effect.
+-- The open run whose current step (as WakeStep's), still running, has
+-- the effect.
 SELECT r.* FROM workflows.runs r
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
+JOIN workflows.run_steps s ON s.run_id = r.id
+    AND (s.path = r.position OR EXISTS (
+        SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN ('waiting', 'running');
 
 -- name: AbandonedSteps :many
@@ -334,3 +339,16 @@ LIMIT sqlc.arg(max_steps);
 -- running, with the effect the sweep found.
 UPDATE workflows.run_steps SET state = sqlc.arg(state), error = sqlc.narg(error), ended_at = sqlc.arg(ended_at)
 WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running' AND effect_id = sqlc.arg(effect_id);
+
+-- name: BusiestWorkflows :many
+-- The workflows with the most runs started since a time in one channel,
+-- as CountRunsSince counts them, with their open runs as CountOpenRuns
+-- counts them.
+SELECT r.workflow_id, w.name, r.channel_id,
+    count(*) FILTER (WHERE r.created_at > sqlc.arg(since) AND r.state <> 'skipped')::integer AS last_hour,
+    count(*) FILTER (WHERE r.state IN ('running', 'waiting'))::integer AS open
+FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
+WHERE (r.created_at > sqlc.arg(since) AND r.state <> 'skipped') OR (r.ended_at IS NULL AND r.state IN ('running', 'waiting'))
+GROUP BY r.workflow_id, w.name, r.channel_id
+ORDER BY last_hour DESC, open DESC, r.workflow_id, r.channel_id
+LIMIT sqlc.arg(max);

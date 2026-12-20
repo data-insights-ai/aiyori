@@ -12,8 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 )
 
-func aiKey(k AIKey) api.ExportedAiKey {
-	return api.ExportedAiKey{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
+func aiKey(k AIKey) api.ExportedAiProvider {
+	return api.ExportedAiProvider{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
 }
 
 func skill(s Skill) api.ExportedSkill {
@@ -32,7 +32,7 @@ func skillProposal(p SkillProposal) api.ExportedSkillProposal {
 		files[i] = api.SkillFileInfo{Path: f.Path, Size: f.Size}
 	}
 	out := api.ExportedSkillProposal{
-		Scope: api.SkillScope(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
+		Scope: api.AgentScopeOf(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
 	}
 	if p.SkillID != (uuid.UUID{}) {
 		out.SkillId = new(types.UUID(p.SkillID))

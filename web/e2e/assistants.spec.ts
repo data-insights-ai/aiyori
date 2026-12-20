@@ -22,7 +22,7 @@ test('the assistants sections are accessible; an admin creates, changes and disa
   await expect(tab.getByRole('region', { name: 'Your agents' })).toBeVisible();
 
   await openTab(page, 'Administration', 'Agents');
-  await expect(page.getByText('No AI key is in place')).toBeVisible();
+  await expect(page.getByText('No AI provider is in place')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Release Helper', exact: true })).toBeVisible();
   await expectAccessible(page);
 

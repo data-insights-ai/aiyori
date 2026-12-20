@@ -7,7 +7,7 @@ import type { components } from '../../../api/schema.gen';
 import { skillKeys } from '..';
 
 export type Skill = components['schemas']['Skill'];
-export type SkillScope = components['schemas']['SkillScope'];
+export type AgentScope = components['schemas']['AgentScope'];
 type SkillFile = components['schemas']['SkillFile'];
 type SkillProblemReason = components['schemas']['SkillProblemReason'];
 
@@ -23,7 +23,7 @@ export class SkillRefused extends ProblemError {
 
 /** The skills of a scope the caller manages: of ownerId, or of every
  * owner of the scope for an admin without it. */
-export function useSkills(scope: SkillScope, ownerId?: string) {
+export function useSkills(scope: AgentScope, ownerId?: string) {
   return useQuery({
     queryKey: skillKeys.list(scope, ownerId),
     queryFn: async () => {
@@ -73,7 +73,7 @@ function useRefresh() {
 export function useCreateSkill() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (body: SkillUpload & { scope: SkillScope; ownerId?: string }) => {
+    mutationFn: async (body: SkillUpload & { scope: AgentScope; ownerId?: string }) => {
       const { data, error, response } = await api.POST('/skills', { body });
       if (error) refusedOr(error, response);
       return data;

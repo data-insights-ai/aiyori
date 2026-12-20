@@ -35,6 +35,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a retry keeps the limits and the version", func(t *testing.T) { s, _ := open(t); retrying(t, s) })
 	t.Run("what a step posted wakes its run", func(t *testing.T) { s, q := open(t); wakingSteps(t, s, q) })
 	t.Run("what no open step posted wakes nothing", func(t *testing.T) { s, _ := open(t); wakingNothing(t, s) })
+	t.Run("a step in an open branch is claimed and wakes its run", func(t *testing.T) { s, q := open(t); branchSteps(t, s, q) })
 	t.Run("a step of a run that ended is found until it ends", func(t *testing.T) { s, _ := open(t); abandonedSteps(t, s) })
 	t.Run("a step of a run retried after it was found stays", func(t *testing.T) { s, _ := open(t); retriedBetween(t, s) })
 	t.Run("a retried step keeps its effect only once it acted", func(t *testing.T) { s, _ := open(t); reclaiming(t, s) })
@@ -47,6 +48,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a workspace workflow knows when it resumed in a channel", func(t *testing.T) { s, _ := open(t); workspaceResumedIn(t, s) })
 	t.Run("a pause from before a resume comes too late", func(t *testing.T) { s, _ := open(t); workspaceLatePause(t, s) })
 	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
+	t.Run("the busiest workflows count per channel", func(t *testing.T) { s, _ := open(t); busiest(t, s) })
 }
 
 // reclaiming: a retry claims a step that failed after it acted (dataLimit)

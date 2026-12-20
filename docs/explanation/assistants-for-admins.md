@@ -73,8 +73,9 @@ running at the same time can pass a limit together. Each person starts
 at most 30 runs an hour by default; observe mode and event rules have
 caps per channel and hour.
 
-**Keys and usage** shows the cost by person, channel or model, and each
-key by its last four characters only. Defaults:
+**AI providers and usage** shows the cost by person, channel or model,
+and each provider's key by its last four characters only;
+**Administration → Limits** shows every limit beside its use. Defaults:
 [Configuration](../reference/configuration.md).
 
 ## What an assistant does on its own

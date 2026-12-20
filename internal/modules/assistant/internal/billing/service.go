@@ -51,6 +51,9 @@ type Store interface {
 	// those person asked for when person is not nil.
 	Spent(ctx context.Context, keyID uuid.UUID, person *uuid.UUID, from, to time.Time) (Micros, error)
 	Usage(ctx context.Context, q UsageQuery) ([]UsageRow, error)
+	// BusiestRequesters are the people who started the most runs since,
+	// as the runs' limit per person counts them, most first, at most n.
+	BusiestRequesters(ctx context.Context, since time.Time, n int) ([]Requested, error)
 }
 
 // Fallback is the configured organization key (AI_ORGANIZATION_KEY of
@@ -67,20 +70,21 @@ type Fallback struct {
 
 // Service is the billing of assistants' calls.
 type Service struct {
-	store     Store
-	spend     Spend
-	sealer    Sealer
-	channels  Channels
-	pauses    Pauses
-	vectors   Embeddings
-	admins    Admins
-	models    assistant.Models
-	audit     Audit
-	fallback  *Fallback
-	announced Announced
-	logger    *slog.Logger
-	now       func() time.Time
-	demo      bool
+	store       Store
+	spend       Spend
+	sealer      Sealer
+	channels    Channels
+	pauses      Pauses
+	vectors     Embeddings
+	admins      Admins
+	models      assistant.Models
+	audit       Audit
+	fallback    *Fallback
+	announced   Announced
+	logger      *slog.Logger
+	now         func() time.Time
+	demo        bool
+	runsPerHour int
 }
 
 // Ports are what a Service works on.
@@ -112,6 +116,8 @@ type Ports struct {
 	// Now is the clock, time.Now when nil.
 	Now  func() time.Time
 	Demo bool // DEMO_MODE: no channel's key, as a visitor's channel goes
+	// RunsPerHour is AI_RUNS_PER_PERSON_PER_HOUR, which RunUse names.
+	RunsPerHour int
 }
 
 // NewService returns the billing on its ports.
@@ -119,7 +125,7 @@ func NewService(p Ports) *Service {
 	s := &Service{
 		store: p.Store, spend: p.Spend, sealer: p.Sealer, channels: p.Channels, pauses: p.Pauses,
 		vectors: p.Embeddings, admins: p.Admins, models: p.Models, audit: p.Audit,
-		fallback: p.Fallback, announced: p.Announced, logger: p.Logger, now: p.Now, demo: p.Demo,
+		fallback: p.Fallback, announced: p.Announced, logger: p.Logger, now: p.Now, demo: p.Demo, runsPerHour: p.RunsPerHour,
 	}
 	if s.audit == nil {
 		s.audit = noAudit{}

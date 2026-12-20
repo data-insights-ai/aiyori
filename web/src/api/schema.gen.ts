@@ -3690,7 +3690,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the organization's billing policy for assistants, which keys pay the channel side and the personal side. */
+        /** Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side. */
         get: operations["getAiBilling"];
         /** Change the billing policy. */
         put: operations["setAiBilling"];
@@ -3725,7 +3725,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys": {
+    "/ai-providers": {
         parameters: {
             query?: never;
             header?: never;
@@ -3733,28 +3733,28 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the provider keys of one scope the caller manages.
-         * @description A key is never shown, only its provider and last four characters.
+         * List the AI providers of one scope the caller manages, each an account at a model provider with its key.
+         * @description A provider's key is never shown, only its last four characters.
          */
-        get: operations["listAiKeys"];
+        get: operations["listAiProviders"];
         put?: never;
         /**
-         * Store a provider key for the organization, a channel or the caller.
-         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner holds one key per provider (409 for a second).
+         * Add an AI provider for the organization, a channel or the caller.
+         * @description The key is write-only from then on, encrypted at rest and decrypted only for a call. An owner adds each provider once (409 for a second).
          */
-        post: operations["createAiKey"];
+        post: operations["createAiProvider"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}": {
+    "/ai-providers/{aiProviderId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -3762,27 +3762,27 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a provider key.
+         * Remove an AI provider.
          * @description Its runs keep their usage.
          */
-        delete: operations["deleteAiKey"];
+        delete: operations["deleteAiProvider"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/secret": {
+    "/ai-providers/{aiProviderId}/secret": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's secret after rotating it at the provider. */
-        put: operations["replaceAiKeySecret"];
+        /** Replace an AI provider's key after rotating it at the provider. */
+        put: operations["replaceAiProviderSecret"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3790,18 +3790,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai-keys/{aiKeyId}/limits": {
+    "/ai-providers/{aiProviderId}/limits": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Replace a key's limits. */
-        put: operations["setAiKeyLimits"];
+        /** Replace an AI provider's limits. */
+        put: operations["setAiProviderLimits"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3895,6 +3895,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the runs each person may start in an hour, with the people who started most in the last hour.
+         * @description For admins. The ten people who started the most runs that AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most first: their mentions, direct conversations, commands and tasks, not comparisons, embeddings or workspace searches.
+         */
+        get: operations["getAiRunUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai-person-limits": {
         parameters: {
             query?: never;
@@ -3902,7 +3922,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the people with a monthly limit of their own on the organization's keys. */
+        /** List the people with a monthly limit of their own on the organization's AI providers. */
         get: operations["listAiPersonLimits"];
         put?: never;
         post?: never;
@@ -3922,10 +3942,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Give a person their own monthly limit on each organization key, in place of the keys' default. */
+        /** Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person. */
         put: operations["setAiPersonLimit"];
         post?: never;
-        /** Remove a person's own limit, so the organization keys' default holds again. */
+        /** Remove a person's own limit, so the default of the organization's AI providers holds again. */
         delete: operations["deleteAiPersonLimit"];
         options?: never;
         head?: never;
@@ -6334,6 +6354,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-invocation-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+         * @description For admins. The ten askers and the ten conversations with the most invocations the caps count in the hour before now, most first; a delivery to a member, an outgoing webhook's firing and a slash command are not counted, nor a wake no person asked among the askers.
+         */
+        get: operations["getAgentInvocationUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent-invocations": {
         parameters: {
             query?: never;
@@ -7606,6 +7646,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow-run-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+         * @description For admins, beside the limits of getWorkflowPolicy: the ten workflows with the most runs started in the hour before now in one channel, most first, which `runsPerHour` limits, and their runs not ended, which `runsAtOnce` limits. A skipped run is not counted.
+         */
+        get: operations["getWorkflowRunUse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/channels/{channelId}/workflow-limits": {
         parameters: {
             query?: never;
@@ -8128,8 +8188,8 @@ export interface components {
             evaluations: components["schemas"]["Evaluation"][];
             /** @description When the person started the evaluations that still count for their hourly limit; a start is deleted once it counts no more. */
             evaluationStarts: string[];
-            /** @description The person's own AI keys, never their secret. */
-            aiKeys: components["schemas"]["ExportedAiKey"][];
+            /** @description The AI providers the person added, never their key. */
+            aiProviders: components["schemas"]["ExportedAiProvider"][];
             /** @description The rules the person set for assistants, those that allow calls without asking among them (ADR 0031). */
             aiRules: components["schemas"]["ExportedAiRule"][];
             /** @description The event rules of channels the person created, or that name them as the sender they fire on. */
@@ -9697,6 +9757,20 @@ export interface components {
             /** @description Fetch previews of the links this person posts from now on, as far as the workspace and the channel allow; on by default. Off, their new links get none; previews there are stay. It hides no preview: that is linkPreviews. */
             previewMyLinks?: boolean;
         };
+        /**
+         * @description Where the rules for agents hold (instructions, rules, skills, connectors), each with `ownerId` but the organization's. organization, for admins; channel, one channel's for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, which hold in their direct conversations with agents, or a person's or everyone's for admins where an operation says so; agent, one agent's for whoever manages it, or every agent's for admins.
+         * @enum {string}
+         */
+        AgentScope: "organization" | "channel" | "person" | "agent";
+        /** @description What one person, conversation or workflow used of an hourly limit in the hour before now. */
+        HourlyUse: {
+            /**
+             * Format: uuid
+             * @description The person, conversation or workflow.
+             */
+            id: string;
+            used: number;
+        };
         /** @enum {string} */
         Kind: "person" | "service" | "assistant";
         User: {
@@ -10858,7 +10932,7 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             name: string;
             reason: string;
             digest: string;
@@ -10867,7 +10941,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ExportedAiKey: {
+        ExportedAiProvider: {
             provider: string;
             last4: string;
             /** Format: double */
@@ -10875,11 +10949,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /**
-         * @description organization, for admins; channel, one channel's (ownerId), for its owners and admins, not in direct or end-to-end encrypted conversations; person, the caller's own, which hold in their direct conversations with assistants; assistant, one assistant's (ownerId), for whoever manages it.
-         * @enum {string}
-         */
-        AssistantHookScope: "organization" | "channel" | "person" | "assistant";
         /**
          * @description On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
          * @enum {string}
@@ -10896,10 +10965,10 @@ export interface components {
          */
         AssistantGuard: "credentials" | "publicShare" | "permanentDelete" | "payment" | "fetchingFormulas";
         AssistantHookRequest: {
-            scope: components["schemas"]["AssistantHookScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; left out for the organization and the caller.
+             * @description The channel or agent; left out for the organization and the caller.
              */
             ownerId?: string;
             name: string;
@@ -10942,10 +11011,10 @@ export interface components {
         AssistantHook: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AssistantHookScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization.
+             * @description The channel, person or agent; absent for the organization.
              */
             ownerId?: string;
             name: string;
@@ -10992,7 +11061,7 @@ export interface components {
         AssistantHookOwner: {
             /**
              * Format: uuid
-             * @description The channel or assistant.
+             * @description The channel or agent.
              */
             ownerId: string;
             /** @description How many rule hooks it holds. */
@@ -11359,7 +11428,7 @@ export interface components {
             id: string;
             name: string;
             description: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** @description Its current form is approved. */
             approved: boolean;
             active: boolean;
@@ -11386,8 +11455,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
-            /** @enum {string} */
-            scope: "organization" | "channel" | "person" | "assistant";
+            scope: components["schemas"]["AgentScope"];
             /** @enum {string} */
             action: "allow" | "deny" | "confirm" | "trust" | "redact" | "cap";
             level?: components["schemas"]["AssistantTrustLevel"];
@@ -11595,7 +11663,7 @@ export interface components {
             instructions: string;
         };
         /**
-         * @description Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
+         * @description Which AI providers pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
          * @enum {string}
          */
         AiBillingPolicy: "organization" | "channel_and_user" | "mixed";
@@ -11606,24 +11674,24 @@ export interface components {
          * @description organization, for admins; channel, one channel's (channelId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own.
          * @enum {string}
          */
-        AiKeyScope: "organization" | "channel" | "person";
-        AiKeyLimits: {
+        AiProviderScope: "organization" | "channel" | "person";
+        AiProviderLimits: {
             /**
              * Format: double
-             * @description What the key pays at most in a calendar month (UTC); absent for no limit.
+             * @description What the AI provider pays at most in a calendar month (UTC); absent for no limit.
              */
             monthlyLimitUsd?: number;
             /**
              * Format: double
-             * @description Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+             * @description Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
              */
             personLimitUsd?: number;
         };
-        AiKeyRequest: {
-            scope: components["schemas"]["AiKeyScope"];
+        AiProviderRequest: {
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
-             * @description The channel of a channel's key.
+             * @description The channel of a channel's AI provider.
              */
             channelId?: string;
             /** @description A provider of listAssistantModels. */
@@ -11634,13 +11702,13 @@ export interface components {
             /** Format: double */
             personLimitUsd?: number;
         };
-        AiKeySecret: {
+        AiProviderSecret: {
             key: string;
         };
-        AiKey: {
+        AiProvider: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["AiKeyScope"];
+            scope: components["schemas"]["AiProviderScope"];
             /**
              * Format: uuid
              * @description The channel or person; absent for the organization's.
@@ -11655,7 +11723,7 @@ export interface components {
             personLimitUsd?: number;
             /**
              * Format: double
-             * @description What the key paid this calendar month (UTC).
+             * @description What the AI provider paid this calendar month (UTC).
              */
             spentThisMonthUsd: number;
             /** Format: date-time */
@@ -11663,8 +11731,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        AiKeyList: {
-            items: components["schemas"]["AiKey"][];
+        AiProviderList: {
+            items: components["schemas"]["AiProvider"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
         };
@@ -11679,6 +11747,11 @@ export interface components {
             monthlyLimitUsd: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        AiRunUse: {
+            /** @description AI_RUNS_PER_PERSON_PER_HOUR. */
+            runsPerPersonPerHour: number;
+            people: components["schemas"]["HourlyUse"][];
         };
         AiPersonLimitList: {
             items: components["schemas"]["AiPersonLimit"][];
@@ -11706,11 +11779,6 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description The scope of a skill or a connector. organization, for admins; channel, one channel's (ownerId) for its owners and admins, not in direct or end-to-end encrypted conversations, or every channel's for admins; person, the caller's own, or a person's (ownerId) or everyone's for admins; assistant, one assistant's (ownerId) for whoever manages it, or every assistant's for admins.
-         * @enum {string}
-         */
-        SkillScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
          * @enum {string}
          */
@@ -11730,10 +11798,10 @@ export interface components {
         Skill: {
             /** Format: uuid */
             id: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             name: string;
@@ -11820,7 +11888,7 @@ export interface components {
             archive?: string;
         };
         /**
-         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+         * @description The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
          * @example {
          *       "scope": "person",
          *       "files": [
@@ -11832,7 +11900,7 @@ export interface components {
          *     }
          */
         SkillUpload: {
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /** Format: uuid */
             ownerId?: string;
             files?: components["schemas"]["SkillFile"][];
@@ -11851,10 +11919,10 @@ export interface components {
              * @description The skill it changes; absent for a new skill.
              */
             skillId?: string;
-            scope: components["schemas"]["SkillScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** @description The skill's name as the proposal's SKILL.md gives it. */
@@ -12103,11 +12171,6 @@ export interface components {
             createdAt: string;
         };
         /**
-         * @description What a connector is bound to; runs in that scope may use it.
-         * @enum {string}
-         */
-        ConnectorScope: "organization" | "channel" | "person" | "assistant";
-        /**
          * @description oauth signs in as MCP's authorization asks (protected resource metadata, PKCE, resource indicators; MCP only); token takes a credential each side enters once (connectConnectorWithToken), sent as a bearer token to the URL's host alone; none sends no credentials.
          * @enum {string}
          */
@@ -12152,10 +12215,10 @@ export interface components {
             id: string;
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel, person or assistant; absent for the organization's.
+             * @description The channel, person or agent; absent for the organization's.
              */
             ownerId?: string;
             /** Format: uuid */
@@ -12178,10 +12241,10 @@ export interface components {
         ConnectorRequest: {
             /** Format: uuid */
             serverId: string;
-            scope: components["schemas"]["ConnectorScope"];
+            scope: components["schemas"]["AgentScope"];
             /**
              * Format: uuid
-             * @description The channel or assistant; none for the organization's or the caller's own.
+             * @description The channel or agent; none for the organization's or the caller's own.
              */
             ownerId?: string;
         };
@@ -13988,6 +14051,14 @@ export interface components {
             /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
             invocationsPerChannelPerHour: number;
         };
+        AgentInvocationUse: {
+            /** @description AGENT_INVOCATIONS_PER_ASKER_PER_HOUR. */
+            invocationsPerAskerPerHour: number;
+            /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
+            invocationsPerChannelPerHour: number;
+            askers: components["schemas"]["HourlyUse"][];
+            channels: components["schemas"]["HourlyUse"][];
+        };
         AgentInvocationList: {
             items: components["schemas"]["ExportedInvocation"][];
             nextCursor?: string;
@@ -15232,7 +15303,7 @@ export interface components {
             runDepth: number;
             /** @description Steps a definition holds, nested ones included (100 by default). */
             stepsPerDefinition: number;
-            /** @description Branches of a parallel step (5 by default), checked once that kind comes. */
+            /** @description Branches of a parallel step (5 by default). */
             branchesPerParallel: number;
             /** @description The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. */
             minIntervalMinutes: number;
@@ -15248,6 +15319,21 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone. */
             retentionDays: number;
+        };
+        WorkflowRunUse: {
+            workflows: components["schemas"]["WorkflowRunUseItem"][];
+        };
+        /** @description One workflow's runs in one channel. */
+        WorkflowRunUseItem: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+            /** Format: uuid */
+            channelId: string;
+            /** @description Runs started in the hour before now, skipped ones not counted. */
+            runsLastHour: number;
+            /** @description Runs running or waiting now. */
+            runsOpen: number;
         };
         WorkflowPolicy: {
             /** @description Sent back with a change; 0 while no admin set one. */
@@ -15412,7 +15498,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -15786,7 +15872,7 @@ export interface components {
         AssistantTaskId: string;
         HookId: string;
         EventRuleId: string;
-        AiKeyId: string;
+        AiProviderId: string;
         SkillId: string;
         AnswerId: string;
         EvaluationSetId: string;
@@ -21483,8 +21569,8 @@ export interface operations {
     listAssistantHooks: {
         parameters: {
             query: {
-                scope: components["schemas"]["AssistantHookScope"];
-                /** @description The channel or assistant; left out for the organization and the caller. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel or agent; left out for the organization and the caller. */
                 ownerId?: string;
             };
             header?: never;
@@ -21535,8 +21621,8 @@ export interface operations {
     listAssistantHookOwners: {
         parameters: {
             query: {
-                /** @description channel or assistant. */
-                scope: components["schemas"]["AssistantHookScope"];
+                /** @description channel or agent. */
+                scope: components["schemas"]["AgentScope"];
             };
             header?: never;
             path?: never;
@@ -21878,10 +21964,10 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listAiKeys: {
+    listAiProviders: {
         parameters: {
             query: {
-                scope: components["schemas"]["AiKeyScope"];
+                scope: components["schemas"]["AiProviderScope"];
                 channelId?: string;
             };
             header?: never;
@@ -21890,20 +21976,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys, oldest first. */
+            /** @description The AI providers, oldest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKeyList"];
+                    "application/json": components["schemas"]["AiProviderList"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    createAiKey: {
+    createAiProvider: {
         parameters: {
             query?: never;
             header?: never;
@@ -21912,29 +21998,29 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyRequest"];
+                "application/json": components["schemas"]["AiProviderRequest"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    deleteAiKey: {
+    deleteAiProvider: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
@@ -21951,56 +22037,56 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    replaceAiKeySecret: {
+    replaceAiProviderSecret: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeySecret"];
+                "application/json": components["schemas"]["AiProviderSecret"];
             };
         };
         responses: {
-            /** @description The key, without its secret. */
+            /** @description The AI provider, without its key. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };
     };
-    setAiKeyLimits: {
+    setAiProviderLimits: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                aiKeyId: components["parameters"]["AiKeyId"];
+                aiProviderId: components["parameters"]["AiProviderId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiKeyLimits"];
+                "application/json": components["schemas"]["AiProviderLimits"];
             };
         };
         responses: {
-            /** @description The key with its limits. */
+            /** @description The AI provider with its limits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiKey"];
+                    "application/json": components["schemas"]["AiProvider"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -22010,8 +22096,8 @@ export interface operations {
     listSkills: {
         parameters: {
             query: {
-                scope: components["schemas"]["SkillScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -22184,6 +22270,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillDetails"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAiRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limit and its use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRunUse"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -22697,8 +22805,8 @@ export interface operations {
     listConnectors: {
         parameters: {
             query: {
-                scope: components["schemas"]["ConnectorScope"];
-                /** @description The channel, person or assistant. */
+                scope: components["schemas"]["AgentScope"];
+                /** @description The channel, person or agent. */
                 ownerId?: string;
             };
             header?: never;
@@ -26351,6 +26459,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getAgentInvocationUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caps and their use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listAgentInvocations: {
         parameters: {
             query?: {
@@ -28602,6 +28732,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getWorkflowRunUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflows' use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunUse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     getChannelWorkflowLimits: {
         parameters: {
             query?: never;
@@ -28885,6 +29037,7 @@ export const densityValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const languageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Language"]> = ["auto", "en", "de", "es"];
 export const timeFormatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TimeFormat"]> = ["auto", "h12", "h24"];
 export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SendKey"]> = ["enter", "modEnter"];
+export const agentScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentScope"]> = ["organization", "channel", "person", "agent"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "service", "assistant"];
 export const userRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["User"]["runtime"]> = ["hosted", "external", "none"];
 export const directoryEntryRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectoryEntry"]["runtime"]> = ["hosted", "external", "none"];
@@ -28912,7 +29065,6 @@ export const assistantTaskRepeatValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const assistantTaskRequestRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTaskRequest"]["repeat"]> = ["daily", "weekdays", "weekly"];
 export const exportedRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedRun"]["trigger"]> = ["mention", "direct", "command", "observe", "observeReply", "followUp", "task", "evaluation", "eventRule", "meeting", "workflow"];
 export const exportedAiRuleModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAiRule"]["mode"]> = ["active", "audit"];
-export const assistantHookScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookScope"]> = ["organization", "channel", "person", "assistant"];
 export const assistantHookActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookAction"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
 export const assistantTrustLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTrustLevel"]> = ["conversation", "target", "tool", "all"];
 export const assistantGuardValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantGuard"]> = ["credentials", "publicShare", "permanentDelete", "payment", "fetchingFormulas"];
@@ -28933,22 +29085,19 @@ export const assistantCapabilitiesWithheldValues: ReadonlyArray<FlattenedDeepReq
 export const aiyoriRuleIdValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiyoriRule"]["id"]> = ["material", "confirmWrites", "holdPersonalReads", "membersOnly", "organizationFirst"];
 export const capabilitySwitchNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilitySwitch"]["name"]> = ["workspace", "web", "browser"];
 export const capabilityConnectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityConnector"]["kind"]> = ["mcp", "a2a", "builtin"];
-export const capabilityRuleScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["scope"]> = ["organization", "channel", "person", "assistant"];
 export const capabilityRuleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CapabilityRule"]["action"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];
 export const answerRatingReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AnswerRatingReason"]> = ["wrong", "incomplete", "unclear", "offTopic", "other"];
 export const evaluationAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["state"]> = ["done", "failed"];
 export const evaluationAnswerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvaluationAnswer"]["problem"]> = ["disabled", "noOrganizationKey", "noPersonalKey", "wrongProvider", "organizationLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "failed"];
 export const evaluationStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Evaluation"]["state"]> = ["running", "done", "failed"];
 export const aiBillingPolicyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiBillingPolicy"]> = ["organization", "channel_and_user", "mixed"];
-export const aiKeyScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiKeyScope"]> = ["organization", "channel", "person"];
-export const skillScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillScope"]> = ["organization", "channel", "person", "assistant"];
+export const aiProviderScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AiProviderScope"]> = ["organization", "channel", "person"];
 export const skillNetworkValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillNetwork"]> = ["offline", "internet"];
 export const skillApiValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillApi"]> = ["read"];
 export const skillProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillProblemReason"]> = ["archive", "empty", "tooLarge", "path", "noSkillFile", "frontmatter", "unknownField", "name", "nameMismatch", "description", "compatibility", "license", "metadata", "allowedTools", "network", "resources", "api"];
 export const draftRevisionRequestPresetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["preset"]> = ["improve", "fixSpelling", "shorter", "formal", "friendly", "markdown", "translate"];
 export const draftRevisionRequestContextValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DraftRevisionRequest"]["context"]> = ["conversation", "calendar"];
 export const commandAnswerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandAnswer"]["state"]> = ["writing", "done", "failed"];
-export const connectorScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorScope"]> = ["organization", "channel", "person", "assistant"];
 export const connectorAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorAuth"]> = ["oauth", "token", "none"];
 export const connectorKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorKind"]> = ["mcp", "a2a", "builtin"];
 export const connectorImportStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Connector"]["importState"]> = ["queued", "done", "failed"];
@@ -29010,7 +29159,7 @@ export const appliedAssistantTemplateRemovedPartOutcomeValues: ReadonlyArray<Fla
 export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];

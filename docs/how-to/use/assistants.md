@@ -322,21 +322,22 @@ also asks before it opens a page or searches. A command that wants the
 internet always waits for you: you see the full command and how many of
 the conversation's files it gets.
 
-## Your own assistants, keys and rules
+## Your own assistants, AI providers and rules
 
 You create and change your own assistants on **Settings → Agents**.
 **Settings → AI** has a page each for the rest of what is yours:
 
 | Page | For |
 |---|---|
-| **Skills** | knowledge and scripts for you and your assistants |
-| **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
-| **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
+| **Rules for agents** | your rules (allowing, denying or **Ask to confirm** the tools agents call for you), skills and connectors, which hold in your direct conversations with agents after the workspace's |
+| **AI providers and usage** | your own AI provider and what your questions cost, if your organization lets people pay for their own |
 | **Templates** | setting up an assistant for one use from a template, and removing a template you applied |
 
 **Settings → Connectors** holds your Google accounts and the outside
 services you connected. A channel's settings are on its **Details → Agents**;
-the AI pages link to those of the channels you own.
+the AI pages link to those of the channels you own. Your own assistants'
+rules, skills and connectors are in each one's dialog under **Rules for**
+its name.
 
 If an assistant says it cannot answer because you have no key, add one
-under **Settings → AI → Keys and usage**, or ask an admin.
+under **Settings → AI → AI providers and usage**, or ask an admin.

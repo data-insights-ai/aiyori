@@ -90,7 +90,10 @@ const updates: Record<string, QueryKey[]> = {
     ['billing', 'keys'],
     ['assistant', 'models'],
   ],
-  'ai_usage.changed': [['billing', 'usage']],
+  'ai_usage.changed': [
+    ['billing', 'usage'],
+    ['billing', 'run-use'],
+  ],
   'answer.rated': [['assistant', 'ratings', 'x1']],
   'answer.updated': [
     ['chat', 'message', 'm1'],

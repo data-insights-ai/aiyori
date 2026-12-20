@@ -351,3 +351,19 @@ func (s *BillingStore) told(ev assistant.Event) {
 	defer s.mu.Unlock()
 	s.events = append(s.events, ev)
 }
+
+// BusiestRequesters implements billing.Store.
+func (s *BillingStore) BusiestRequesters(_ context.Context, since time.Time, n int) ([]billing.Requested, error) {
+	counts := map[uuid.UUID]int{}
+	for _, r := range s.runs.all() {
+		if !r.StartedAt.Before(since) && !slices.Contains([]runs.Trigger{runs.TriggerEvaluation, runs.TriggerEmbed, runs.TriggerSearch}, r.Trigger) {
+			counts[r.RequestedBy]++
+		}
+	}
+	out := make([]billing.Requested, 0, len(counts))
+	for id, c := range counts {
+		out = append(out, billing.Requested{PersonID: id, Runs: c})
+	}
+	slices.SortFunc(out, func(a, b billing.Requested) int { return cmp.Or(b.Runs-a.Runs, a.PersonID.Compare(b.PersonID)) })
+	return out[:min(n, len(out))], nil
+}

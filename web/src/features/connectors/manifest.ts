@@ -39,7 +39,7 @@ const admin = [
     group: 'organization',
     under: 'sections.ai',
     label: 'sections.connectors',
-    after: 'sections.aiHooks',
+    after: 'sections.agentRules',
     route: createRoute({
       getParentRoute: () => adminRoute,
       path: 'ai/connectors',

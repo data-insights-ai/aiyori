@@ -85,6 +85,24 @@ const settings = (): components['schemas']['AgentWorkspaceSettings'] => ({
   invocationsPerChannelPerHour: 60,
 });
 
+/** The ten busiest of the counted invocations of the last hour, by key,
+ * most first, as the server counts them against the caps. */
+function busiest(key: (i: Invocation) => string | undefined): components['schemas']['HourlyUse'][] {
+  const since = Date.now() - 3_600_000;
+  const counts = new Map<string, number>();
+  for (const i of state.log) {
+    const id = key(i);
+    if (!id || Date.parse(i.createdAt) <= since || uncapped.includes(i.trigger)) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([id, used]) => ({ id, used }))
+    .sort((a, b) => b.used - a.used || a.id.localeCompare(b.id))
+    .slice(0, 10);
+}
+
+const uncapped: string[] = ['membership', 'outgoingWebhook', 'command'];
+
 /** Tells the conversation's readers its rules changed, as the server's
  * agent_access.changed does. */
 function changed(channelId: string) {
@@ -166,6 +184,16 @@ export const invocationsHandlers = [
     state.workspace = (await request.json()).mentionWithoutMembership;
     mockRealtime.emit('directory', { type: 'agent_settings.changed' });
     return response(200).json(settings());
+  }),
+  http.get('/agent-invocation-use', ({ response }) => {
+    if (!admin()) return response('default').json(forbidden(), { status: 403 });
+    const { invocationsPerAskerPerHour, invocationsPerChannelPerHour } = settings();
+    return response(200).json({
+      invocationsPerAskerPerHour,
+      invocationsPerChannelPerHour,
+      askers: busiest((i) => i.askerId),
+      channels: busiest((i) => i.channelId),
+    });
   }),
   http.get('/agent-invocations', ({ query, response }) => {
     if (!admin()) return response('default').json(forbidden(), { status: 403 });

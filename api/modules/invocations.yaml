@@ -53,6 +53,27 @@ paths:
                 $ref: "#/components/schemas/AgentWorkspaceSettings"
         default:
           $ref: "#/components/responses/Problem"
+  /agent-invocation-use:
+    get:
+      operationId: getAgentInvocationUse
+      summary: Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+      description: >-
+        For admins. The ten askers and the ten conversations with the most
+        invocations the caps count in the hour before now, most first;
+        a delivery to a member, an outgoing webhook's firing and a slash
+        command are not counted, nor a wake no person asked among the
+        askers.
+      tags: [agent]
+      x-permission: admin
+      responses:
+        "200":
+          description: The caps and their use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationUse"
+        default:
+          $ref: "#/components/responses/Problem"
   /agent-invocations:
     get:
       operationId: listAgentInvocations
@@ -504,6 +525,29 @@ components:
           type: integer
           minimum: 1
           description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+    AgentInvocationUse:
+      type: object
+      additionalProperties: false
+      required: [invocationsPerAskerPerHour, invocationsPerChannelPerHour, askers, channels]
+      properties:
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+        askers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
+        channels:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AgentInvocationList:
       type: object
       additionalProperties: false

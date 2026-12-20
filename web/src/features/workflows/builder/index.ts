@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// The workflow builder (ADR 0037, "Authoring"): a page of its own per
+// workflow with its list, the selected step's form in a panel and, on a
+// desk, the graph beside the list (the design system's FlowEditor).
+export { NewWorkflowPage, WorkflowBuilderPage } from './BuilderPage';

@@ -71,6 +71,7 @@ test('the administration opens at People, and the sidebar names only its two pag
       [
         'People',
         'Agents',
+        'Limits',
         'Workspace',
         'Single sign-on',
         'Internal hosts',
@@ -111,7 +112,7 @@ test('Administration → AI is one section whose pages each have an address', as
   const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
   await userEvent.click(within(nav).getByRole('link', { name: 'AI' }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe('/admin/ai/instructions');
+    expect(router.state.location.pathname).toBe('/admin/ai/rules');
   });
   const ai = await screen.findByRole('region', { name: 'AI' });
   const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
@@ -119,12 +120,12 @@ test('Administration → AI is one section whose pages each have an address', as
     within(pages)
       .getAllByRole('link')
       .map((l) => l.textContent),
-  ).toEqual(['Instructions', 'Skills', 'Rules', 'Connectors', 'Keys and usage']);
-  await userEvent.click(within(pages).getByRole('link', { name: 'Rules' }));
+  ).toEqual(['Rules for agents', 'Connectors', 'AI providers and usage']);
+  await userEvent.click(within(pages).getByRole('link', { name: 'Connectors' }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe('/admin/ai/rules');
+    expect(router.state.location.pathname).toBe('/admin/ai/connectors');
   });
-  expect(within(pages).getByRole('link', { name: 'Rules' })).toHaveAttribute(
+  expect(within(pages).getByRole('link', { name: 'Connectors' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -274,18 +275,17 @@ function steppedBack(heading: HTMLElement) {
   return heading.closest('section:has(.collection.is-part) .section-title') !== null;
 }
 
-test.each([['/settings/ai/skills', 'Skills']])(
-  'Settings → AI shows its heading and its pages on %s',
-  async (path, page) => {
-    renderApp(path);
-    const ai = await screen.findByRole('region', { name: 'AI' });
-    // The page's list has loaded, so the rule could match.
-    await waitFor(() => {
-      expect(ai.querySelector('.collection')).not.toBeNull();
-    });
-    const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
-    expect(steppedBack(heading)).toBe(false);
-    const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
-    expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
-  },
-);
+test.each([
+  ['/settings/ai/rules', 'Rules for agents'],
+])('Settings → AI shows its heading and its pages on %s', async (path, page) => {
+  renderApp(path);
+  const ai = await screen.findByRole('region', { name: 'AI' });
+  // The page's list has loaded, so the rule could match.
+  await waitFor(() => {
+    expect(ai.querySelector('.collection')).not.toBeNull();
+  });
+  const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
+  expect(steppedBack(heading)).toBe(false);
+  const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
+  expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
+});

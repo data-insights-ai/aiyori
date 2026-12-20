@@ -36,6 +36,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) Seeded) {
 	t.Run("lapsed and unreachable calls close", func(t *testing.T) { lapsing(t, open(t)) })
 	t.Run("the operations' writes are idempotent and read back", func(t *testing.T) { operating(t, open(t)) })
 	t.Run("the log reads newest first by page, agent and conversation", func(t *testing.T) { logging(t, open(t)) })
+	t.Run("the busiest askers and conversations count what the caps count", func(t *testing.T) { counting(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
 	t.Run("a change's event is written only in its transaction", func(t *testing.T) { telling(t, open(t)) })
 }

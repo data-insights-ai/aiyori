@@ -173,3 +173,29 @@ func logging(t *testing.T, s invocations.Store) {
 		t.Errorf("by agent %v, by channel %v, of no agent %v", ids(byAgent), ids(byChannel), ids(none))
 	}
 }
+
+// counting: the askers and conversations with the most counted
+// invocations since a time, most first; an uncapped trigger and a wake
+// no person asked are no asker's.
+func counting(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	agent, ada, bob, channel, other := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	member := invocation(agent, bob, other, 5003)
+	member.Trigger = invocations.TriggerMembership
+	for _, i := range []invocations.Invocation{
+		invocation(agent, ada, channel, 4990), invocation(agent, ada, channel, 5001), invocation(agent, ada, other, 5002),
+		invocation(agent, bob, channel, 5002), invocation(agent, uuid.UUID{}, other, 5003), member,
+	} {
+		must(t, s.OpenInvocation(ctx, i))
+	}
+	askers, channels, err := s.Busiest(ctx, []string{"membership"}, at(5000), 10)
+	must(t, err)
+	mine := func(all []invocations.CapUsed, ids ...uuid.UUID) []invocations.CapUsed {
+		return slices.DeleteFunc(all, func(u invocations.CapUsed) bool { return !slices.Contains(ids, u.ID) })
+	}
+	gotAskers, gotChannels := mine(askers, ada, bob), mine(channels, channel, other)
+	if !slices.Equal(gotAskers, []invocations.CapUsed{{ID: ada, Used: 2}, {ID: bob, Used: 1}}) ||
+		len(gotChannels) != 2 || gotChannels[0].Used != 2 || gotChannels[1].Used != 2 {
+		t.Errorf("askers %v, channels %v", gotAskers, gotChannels)
+	}
+}

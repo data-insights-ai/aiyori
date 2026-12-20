@@ -256,7 +256,7 @@
           "integrations": "Webhooks und Befehle",
           "compliance": "Aufbewahrung und Datenexport",
           "assistant": "Assistenten",
-          "billing": "KI-Schlüssel und Nutzung",
+          "billing": "KI-Anbieter und Nutzung",
           "skill": "Skills",
           "assistant-confirmation": "Assistenten-Aufrufe bestätigen",
           "connector": "Konnektoren",
@@ -833,16 +833,16 @@
         "noAccess": "{{name}} kann hier nicht mehr lesen oder schreiben.",
         "rateLimited": "{{name}} antwortet nicht: Die fragende Person hat das stündliche Limit für Antworten von Assistenten erreicht. Bitte versuchen Sie es später erneut.",
         "failed": "Etwas ist schiefgegangen; {{name}} konnte nicht antworten.",
-        "noOrganizationKey": "{{name}} kann nicht antworten: Die Organisation hat keinen KI-Schlüssel für den Anbieter seines Modells. Ein Administrator kann ihn unter KI-Schlüssel und Nutzung hinterlegen.",
-        "noChannelKey": "{{name}} kann nicht antworten: Dieser Kanal hat keinen KI-Schlüssel für den Anbieter seines Modells. Eine Kanalinhaberin, ein Kanalinhaber oder ein Administrator kann ihn unter KI-Schlüssel und Nutzung hinterlegen.",
-        "noPersonalKey": "{{name}} kann nicht antworten: Sie haben keinen eigenen KI-Schlüssel für den Anbieter seines Modells. Hinterlegen Sie ihn unter Einstellungen, KI-Schlüssel und Nutzung.",
-        "wrongProvider": "{{name}} kann nicht antworten: Die Schlüssel, die hier zahlen, gehören zu einem anderen Anbieter als sein Modell. Sein Eigentümer kann ein Modell eines Anbieters mit Schlüssel wählen, oder es wird ein Schlüssel seines Anbieters hinterlegt.",
-        "organizationLimit": "{{name}} antwortet nicht: Der KI-Schlüssel der Organisation hat sein Monatslimit erreicht.",
-        "channelLimit": "{{name}} antwortet nicht: Der KI-Schlüssel dieses Kanals hat sein Monatslimit erreicht.",
-        "personalLimit": "{{name}} antwortet nicht: Ihr eigener KI-Schlüssel hat sein Monatslimit erreicht.",
-        "personLimit": "{{name}} antwortet nicht: Die fragende Person hat ihr Monatslimit auf dem KI-Schlüssel der Organisation erreicht.",
+        "noOrganizationKey": "{{name}} kann nicht antworten: Die Organisation hat den KI-Anbieter seines Modells nicht hinzugefügt. Ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
+        "noChannelKey": "{{name}} kann nicht antworten: Dieser Kanal hat den KI-Anbieter seines Modells nicht hinzugefügt. Eine Kanalinhaberin, ein Kanalinhaber oder ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
+        "noPersonalKey": "{{name}} kann nicht antworten: Sie haben den KI-Anbieter seines Modells nicht selbst hinzugefügt. Fügen Sie ihn unter Einstellungen, KI-Anbieter und Nutzung hinzu.",
+        "wrongProvider": "{{name}} kann nicht antworten: Die KI-Anbieter, die hier zahlen, sind andere als der seines Modells. Sein Eigentümer kann ein Modell eines dieser Anbieter wählen, oder der Anbieter seines Modells wird hinzugefügt.",
+        "organizationLimit": "{{name}} antwortet nicht: Der KI-Anbieter der Organisation hat sein Monatslimit erreicht.",
+        "channelLimit": "{{name}} antwortet nicht: Der KI-Anbieter dieses Kanals hat sein Monatslimit erreicht.",
+        "personalLimit": "{{name}} antwortet nicht: Ihr eigener KI-Anbieter hat sein Monatslimit erreicht.",
+        "personLimit": "{{name}} antwortet nicht: Die fragende Person hat ihr Monatslimit beim KI-Anbieter der Organisation erreicht.",
         "unpriced": "{{name}} antwortet nicht: Es gilt ein Ausgabenlimit, und der Preis seines Modells ist unbekannt, sodass seine Kosten nicht gezählt werden können. Sein Eigentümer kann ein Modell mit bekanntem Preis wählen.",
-        "noKey": "{{name}} kann nicht antworten: Es ist kein KI-Schlüssel hinterlegt. Ein Administrator muss einen hinterlegen.",
+        "noKey": "{{name}} kann nicht antworten: Es ist kein KI-Anbieter hinzugefügt. Ein Administrator muss einen hinzufügen.",
         "off": "Assistenten sind in diesem Kanal ausgeschaltet, daher wird nichts an einen KI-Anbieter gesendet.",
         "notConfirmed": "{{name}} hat aufgehört: Der Werkzeugaufruf, um dessen Bestätigung es gebeten hat, wurde nicht rechtzeitig bestätigt.",
         "canceled": "{{name}} hat aufgehört: Die Arbeit wurde abgebrochen.",
@@ -1521,10 +1521,6 @@
     }
   },
   "assistants": {
-    "hosted": {
-      "title": "Läuft in Aiyori",
-      "intro": "Nur ein Agent, der in Aiyori läuft, hat diese, jedes auf seiner eigenen Seite. Auch Markierung fremder Inhalte, Bestätigungen und zurückgehaltene Antworten gelten nur hier."
-    },
     "draftHelp": {
       "button": "Mit Assistent überarbeiten…",
       "menu": "Entwurf überarbeiten",
@@ -1562,8 +1558,8 @@
         "revise": "Fragen"
       }
     },
-    "noKey": "Es ist kein KI-Schlüssel hinterlegt",
-    "noKeyBody": "Sie können Assistenten anlegen und einrichten; sie antworten aber erst, wenn ein Schlüssel des Anbieters ihres Modells hinterlegt ist: der Organisation, eines Kanals oder Ihr eigener, unter KI-Schlüssel und Nutzung.",
+    "noKey": "Es ist kein KI-Anbieter hinzugefügt",
+    "noKeyBody": "Sie können Assistenten anlegen und einrichten; sie antworten aber erst, wenn der KI-Anbieter ihres Modells hinzugefügt ist: von der Organisation, einem Kanal oder Ihnen selbst, unter KI-Anbieter und Nutzung.",
     "create": "Neuer Assistent",
     "intro": "Ein Assistent ist ein Mitglied des Arbeitsbereichs mit einem Modell und Anweisungen. Sie fügen ihn wie eine Person zu Kanälen hinzu; seine Nachrichten sind als die eines Assistenten gekennzeichnet.",
     "createAction": "Assistent anlegen",
@@ -2117,10 +2113,10 @@
         "updated": "KI-Abrechnungsregel geändert"
       },
       "ai_key": {
-        "created": "KI-Schlüssel hinzugefügt",
-        "replaced": "KI-Schlüssel ersetzt",
-        "limits_set": "Limits eines KI-Schlüssels geändert",
-        "deleted": "KI-Schlüssel gelöscht"
+        "created": "KI-Anbieter hinzugefügt",
+        "replaced": "Schlüssel eines KI-Anbieters ersetzt",
+        "limits_set": "Limits eines KI-Anbieters geändert",
+        "deleted": "KI-Anbieter entfernt"
       },
       "ai_person_limit": {
         "set": "Persönliches KI-Limit festgelegt",
@@ -3042,39 +3038,39 @@
         "mixed": "Kanäle zahlen, sonst die Organisation; Personen zahlen selbst"
       },
       "explain": {
-        "organization": "Der Schlüssel der Organisation zahlt jede Antwort: Erwähnungen in Kanälen und die eigenen Unterhaltungen jeder Person mit einem Assistenten.",
-        "channel_and_user": "Der Schlüssel eines Kanals zahlt die Erwähnungen in diesem Kanal; der eigene Schlüssel jeder Person zahlt ihre Direktunterhaltungen mit einem Assistenten. Auf den Schlüssel der Organisation wird nicht ausgewichen.",
-        "mixed": "Der Schlüssel eines Kanals zahlt die Erwähnungen in diesem Kanal, der Schlüssel der Organisation dort, wo ein Kanal keinen hat; der eigene Schlüssel jeder Person zahlt ihre Direktunterhaltungen mit einem Assistenten."
+        "organization": "Die KI-Anbieter der Organisation zahlen jede Antwort: Erwähnungen in Kanälen und die eigenen Unterhaltungen jeder Person mit einem Assistenten.",
+        "channel_and_user": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Assistenten. Auf die der Organisation wird nicht ausgewichen.",
+        "mixed": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal, die der Organisation dort, wo ein Kanal keinen hat; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Assistenten."
       },
       "edit": "Bearbeiten"
     },
     "keys": {
-      "mine": "Ihre eigenen Schlüssel",
-      "mineIntro": "Ihre Schlüssel zahlen Ihre Direktunterhaltungen mit Assistenten, wenn nach der Regel Personen selbst zahlen. Ein Schlüssel je Anbieter.",
-      "organization": "Schlüssel der Organisation",
-      "organizationIntro": "Die Schlüssel der Organisation, einer je Anbieter. Ein Schlüssel kann ein Monatslimit und ein Standardlimit je Person haben; unten können Administratoren einer Person ein eigenes Limit geben.",
-      "ofChannel": "Schlüssel von {{channel}}",
-      "channelIntro": "Die Schlüssel dieses Kanals zahlen Erwähnungen von Assistenten darin, wenn nach der Regel Kanäle zahlen. Ein Schlüssel je Anbieter.",
-      "none": "Noch keine Schlüssel",
+      "mine": "Ihre eigenen KI-Anbieter",
+      "mineIntro": "Ihre KI-Anbieter zahlen Ihre Direktunterhaltungen mit Assistenten, wenn nach der Regel Personen selbst zahlen. Jeder Anbieter einmal.",
+      "organization": "KI-Anbieter der Organisation",
+      "organizationIntro": "Die Konten der Organisation bei KI-Anbietern, jeder Anbieter einmal mit seinem Schlüssel. Eines kann ein Monatslimit und ein Standardlimit je Person haben; unter Limits können Administratoren einer Person ein eigenes Limit geben.",
+      "ofChannel": "KI-Anbieter von {{channel}}",
+      "channelIntro": "Die KI-Anbieter dieses Kanals zahlen Erwähnungen von Assistenten darin, wenn nach der Regel Kanäle zahlen. Jeder Anbieter einmal.",
+      "none": "Noch keine KI-Anbieter",
       "provider": "Anbieter",
       "secret": "API-Schlüssel",
       "secretHint": "Wird nie wieder angezeigt: Aiyori speichert ihn verschlüsselt und zeigt nur seine letzten vier Zeichen.",
       "newSecret": "Neuer API-Schlüssel",
       "replace": "Schlüssel ersetzen",
-      "add": "Schlüssel hinzufügen",
+      "add": "KI-Anbieter hinzufügen",
       "monthlyLimit": "Monatslimit in US-Dollar",
       "limitHint": "Leer für kein Limit. Monate sind Kalendermonate in UTC.",
       "personLimit": "Limit je Person in US-Dollar",
-      "personLimitHint": "Was jede Person in einem Monat auf diesem Schlüssel ausgeben darf, sofern ein Administrator ihr kein eigenes Limit gegeben hat. Leer für kein Limit.",
+      "personLimitHint": "Was jede Person in einem Monat bei diesem KI-Anbieter ausgeben darf, sofern ein Administrator ihr kein eigenes Limit gegeben hat. Leer für kein Limit.",
       "saveLimits": "Limits speichern",
-      "keyTitle": "{{provider}}-Schlüssel mit der Endung {{last4}}",
+      "keyTitle": "{{provider}}, Schlüssel mit der Endung {{last4}}",
       "spent": "{{amount}} in diesem Monat",
       "noLimit": "kein Limit",
-      "delete": "{{key}} löschen",
+      "delete": "{{key}} entfernen",
       "invalid": "Prüfen Sie den Anbieter, den Schlüssel (8 bis 1000 Zeichen ohne Leerzeichen) und die Limits (0 bis 1.000.000 US-Dollar).",
-      "conflict": "Es gibt bereits einen Schlüssel dieses Anbieters. Ersetzen Sie stattdessen diesen Schlüssel.",
-      "noneBody": "Fügen Sie den Schlüssel eines KI-Anbieters hinzu, damit Assistenten antworten können.",
-      "eyebrow": "KI-Schlüssel",
+      "conflict": "Dieser KI-Anbieter ist bereits hinzugefügt. Ersetzen Sie stattdessen seinen Schlüssel.",
+      "noneBody": "Fügen Sie einen KI-Anbieter hinzu, damit Assistenten antworten können.",
+      "eyebrow": "KI-Anbieter",
       "spentLabel": "Ausgaben diesen Monat",
       "changeLimits": "Limits ändern",
       "limits": "Limits",
@@ -3083,7 +3079,7 @@
     },
     "persons": {
       "title": "Persönliche Limits",
-      "intro": "Das eigene Monatslimit einer Person auf jedem Schlüssel der Organisation, anstelle des Standardlimits je Person.",
+      "intro": "Das eigene Monatslimit einer Person bei jedem KI-Anbieter der Organisation, anstelle des Standardlimits je Person.",
       "person": "Person",
       "limit": "Monatslimit in US-Dollar",
       "set": "Limit festlegen",
@@ -3093,7 +3089,7 @@
       "noneBody": "Für alle gilt das Limit der Organisation.",
       "eyebrow": "Persönliches Limit",
       "new": "Limit festlegen",
-      "removeBody": "Für diese Person gilt wieder das Limit der Schlüssel der Organisation."
+      "removeBody": "Für diese Person gilt wieder das Limit der KI-Anbieter der Organisation."
     },
     "usage": {
       "mine": "Ihre Nutzung",
@@ -3394,12 +3390,12 @@
     },
     "export": {
       "title": "Ihre Daten",
-      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Assistentenläufen, Ihren eigenen KI-Schlüsseln, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
+      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Assistentenläufen, den KI-Anbietern, die Sie hinzugefügt haben, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
       "download": "Ihre Daten herunterladen"
     },
     "delete": {
       "title": "Ihr Konto löschen",
-      "hint": "Ihre Anmeldung, Schlüssel, eigenen KI-Schlüssel, Einladungen, Webhooks, Entwürfe, geplanten Nachrichten, Erinnerungen, Ihr Profil und Ihre Einstellungen werden entfernt. Ihre Nachrichten bleiben in ihren Kanälen unter „Entferntes Konto“. Assistenten, die Ihnen gehören, gehen an die Administratoren.",
+      "hint": "Ihre Anmeldung, Schlüssel, eigenen KI-Anbieter, Einladungen, Webhooks, Entwürfe, geplanten Nachrichten, Erinnerungen, Ihr Profil und Ihre Einstellungen werden entfernt. Ihre Nachrichten bleiben in ihren Kanälen unter „Entferntes Konto“. Assistenten, die Ihnen gehören, gehen an die Administratoren.",
       "lastAdmin": "Der Arbeitsbereich braucht zuerst einen weiteren Administrator.",
       "button": "Mein Konto löschen",
       "confirmTitle": "Ihr Konto endgültig löschen?",
@@ -3409,7 +3405,7 @@
     "deleteUser": {
       "button": "{{name}} löschen",
       "title": "Das Konto von {{name}} endgültig löschen?",
-      "body": "Anmeldung, Schlüssel, eigene KI-Schlüssel, Einladungen, Webhooks, Entwürfe, geplante Nachrichten, Erinnerungen, Profil und Einstellungen werden entfernt; die Nachrichten bleiben unter „Entferntes Konto“. Das lässt sich nicht rückgängig machen.",
+      "body": "Anmeldung, Schlüssel, eigene KI-Anbieter, Einladungen, Webhooks, Entwürfe, geplante Nachrichten, Erinnerungen, Profil und Einstellungen werden entfernt; die Nachrichten bleiben unter „Entferntes Konto“. Das lässt sich nicht rückgängig machen.",
       "confirm": "Konto löschen",
       "short": "Löschen"
     },
@@ -3449,16 +3445,12 @@
     "mineIntro": "Ihre Skills gelten für Ihre Slash-Befehle und Ihre Direktnachrichten mit Assistenten, nie in einem Kanal.",
     "ofChannel": "Skills von {{channel}}",
     "channelIntro": "Die Skills eines Kanals gelten, wenn ein Assistent in diesem Kanal erwähnt wird, und nirgends sonst.",
-    "ownAssistant": "Ihr Assistent",
     "ofAssistant": "Skills von {{assistant}}",
     "assistantIntro": "Die Skills eines Assistenten gelten für jede seiner Antworten.",
     "organization": "Skills der Organisation",
     "organizationIntro": "Die Skills der Organisation gelten für jede Antwort jedes Assistenten.",
     "people": "Eigene Skills der Personen",
     "peopleIntro": "Die Skills, die Personen für sich selbst nutzen. Ein Skill mit Skripten wartet auf die Freigabe durch eine Administratorin oder einen Administrator.",
-    "assistants": "Skills der Assistenten",
-    "assistantsIntro": "Die Skills aller Assistenten. Jeder gilt für jede Antwort seines Assistenten.",
-    "assistant": "Assistent",
     "none": "Noch keine Skills",
     "add": "Skill hinzufügen",
     "addIntro": "Ein Skill ist ein Ordner im Format Agent Skills mit einer Datei SKILL.md. Wählen Sie den Ordner oder ein .zip- oder .skill-Archiv davon. Kein Assistent nutzt ihn, bevor er freigegeben ist.",
@@ -3758,9 +3750,6 @@
     "mineIntro": "Sie gelten, wenn ein Assistent Ihnen in Ihrer direkten Unterhaltung mit ihm antwortet; was Sie immer erlauben, gilt überall, wo Sie fragen. Die Regeln der Organisation laufen zuerst und lassen sich hier nicht aufheben.",
     "organization": "Regeln der Organisation",
     "organizationIntro": "Sie laufen in jeder Antwort jedes Assistenten zuerst, vor den Regeln eines Kanals, einer Person oder eines Assistenten, und keine andere Regel hebt ein Verbot von ihnen auf.",
-    "pick": {
-      "assistant": "Assistent"
-    },
     "of": {
       "channel": "Regeln von {{name}}",
       "assistant": "Regeln von {{name}}"
@@ -3982,9 +3971,7 @@
   "sections": {
     "ai": "KI",
     "agents": "Agenten",
-    "aiBilling": "Schlüssel und Nutzung",
-    "aiHooks": "Regeln",
-    "skills": "Skills",
+    "aiBilling": "KI-Anbieter und Nutzung",
     "templates": "Vorlagen",
     "connectors": "Konnektoren",
     "settings": {
@@ -4016,15 +4003,11 @@
       "label": "Wessen",
       "mine": "Ihre",
       "organization": "Organisation",
-      "assistants": "Assistenten",
-      "people": "Von Personen",
-      "no": {
-        "assistant": "Kein Assistent vorhanden",
-        "assistantBody": "Assistenten erscheinen hier, sobald es welche gibt."
-      }
+      "people": "Von Personen"
     },
     "pages": "Seiten von {{section}}",
-    "instructions": "Anweisungen"
+    "agentRules": "Regeln für Agenten",
+    "limits": "Limits"
   },
   "ui": {
     "cancel": "Abbrechen",
@@ -4060,6 +4043,10 @@
       "unreachableRead": "Aiyori erreicht den Server nicht. Es versucht es erneut, sobald die Verbindung wieder besteht.",
       "unknown": "Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.",
       "requestId": "Anfrage-ID"
+    },
+    "use": {
+      "used": "Genutzt",
+      "ofLimit": "{{used}} von {{limit}}"
     }
   },
   "emojiAdmin": {
@@ -5134,7 +5121,8 @@
       "condition": "Wenn … sonst",
       "remind": "Jemanden erinnern",
       "agent": "Einen Agenten fragen",
-      "record": "Ins Protokoll eintragen"
+      "record": "Ins Protokoll eintragen",
+      "parallel": "Zweige parallel ausführen"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5223,14 +5211,10 @@
     },
     "editor": {
       "newTitle": "Neuer Workflow",
-      "newWorkspaceTitle": "Neuer Workflow des Arbeitsbereichs",
-      "editTitle": "{{name}} bearbeiten",
       "name": "Name",
       "when": "Wenn",
       "then": "Dann",
       "trigger": "Startet",
-      "create": "Workflow erstellen",
-      "save": "Speichern",
       "stepTitle": "Schritt {{n}}: {{kind}}",
       "branch": "Zweig {{n}} von {{count}}: {{name}}",
       "moveUp": "Nach oben",
@@ -5352,7 +5336,10 @@
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
       "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
-      "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet."
+      "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet.",
+      "branch": "Ein Zweig enthält eine Liste von Schritten.",
+      "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
+      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5395,7 +5382,10 @@
       "inMinutes": "In … Minuten",
       "agentId": "Agent",
       "change": "Wenn ein Eintrag",
-      "overdueMinutes": "Überfällig nach … Minuten"
+      "overdueMinutes": "Überfällig nach … Minuten",
+      "branches": "Zweige",
+      "join": "Weiter",
+      "n": "Abzuwartende Zweige"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5414,7 +5404,8 @@
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
       "votes": "Leer: änderbar, bis die Umfrage endet.",
-      "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen."
+      "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen.",
+      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht."
     },
     "choice": {
       "thread": {
@@ -5465,6 +5456,11 @@
         "confirmed": "bestätigt wird",
         "done": "erledigt oder beantwortet wird",
         "overdue": "überfällig ist"
+      },
+      "join": {
+        "all": "Wenn alle Zweige beendet sind",
+        "any": "Wenn ein Zweig beendet ist",
+        "n": "Wenn so viele beendet sind"
       }
     },
     "value": {
@@ -5489,7 +5485,9 @@
       "deleted": "gelöscht",
       "owner": "wessen Eintrag",
       "entryKind": "Art des Eintrags",
-      "due": "Fälligkeitsdatum"
+      "due": "Fälligkeitsdatum",
+      "ended": "beendete Zweige",
+      "endedCount": "Anzahl beendeter Zweige"
     },
     "overview": {
       "title": "Workflows",
@@ -5536,7 +5534,8 @@
       "wait": "Wartet einige Minuten oder bis zu einer Uhrzeit.",
       "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
       "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
-      "remind": "Legt eine Erinnerung für eine Person an."
+      "remind": "Legt eine Erinnerung für eine Person an.",
+      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",
@@ -5551,6 +5550,83 @@
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
       "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
+    },
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Version speichern",
+      "saved": "Version {{version}} gespeichert.",
+      "draft": "Ihre Änderungen sind ein Entwurf, bis Sie eine Version speichern.",
+      "addAtEnd": "Schritt am Ende hinzufügen",
+      "addBefore": "Schritt vor Schritt {{n}} hinzufügen",
+      "addTitle": "Schritt hinzufügen",
+      "addBranch": "Zweig hinzufügen",
+      "readOnly": "Sie können diesen Workflow lesen; nur wer ihn verwaltet, kann eine Version speichern.",
+      "branchAdded": "Zweig {{n}} hinzugefügt",
+      "branchRemoved": "Zweig {{n}} mit seinen Schritten entfernt",
+      "graph": "Graph des Workflows",
+      "removeBranch": "Zweig {{n}} entfernen",
+      "branchOf": "Zweig {{n}} von {{count}}",
+      "hasProblems": "Hat Probleme",
+      "moveToBranch": "In Zweig verschieben",
+      "moveTitle": "{{kind}} in einen Zweig verschieben",
+      "branch": "Zweig",
+      "move": "Verschieben",
+      "movedTo": "An das Ende von {{list}} verschoben.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Was ihn startet"
+    }
+  },
+  "agentRules": {
+    "above": {
+      "title": "Was zuerst gilt",
+      "organization": "Zuerst gelten die eigenen Regeln von Aiyori. Die des Arbeitsbereichs folgen in jedem Lauf jedes Agenten, dann die eines Kanals oder der fragenden Person, dann die eigenen des Agenten.",
+      "channel": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs; die dieses Kanals folgen für Agenten, die hier gefragt werden.",
+      "person": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs; Ihre folgen in Ihren Direktunterhaltungen mit Agenten.",
+      "agent": "Zuerst gelten die eigenen Regeln von Aiyori und die des Arbeitsbereichs, dann die des Kanals, in dem er gefragt wird, oder der fragenden Person; die eigenen dieses Agenten folgen.",
+      "link": "Regeln des Arbeitsbereichs für Agenten öffnen"
+    },
+    "of": "Regeln für {{name}}"
+  },
+  "limits": {
+    "intro": "Alle Limits dessen, was Agenten nutzen, jedes mit dem, was die Aktivsten davon genutzt haben. Die stündlichen Limits legt der Betreiber in der Konfiguration fest; das Geld je Person hier und bei jedem KI-Anbieter.",
+    "perHour": "{{count}} pro Stunde",
+    "person": "Person",
+    "conversation": "Unterhaltung",
+    "otherConversation": "Eine Unterhaltung, in der Sie nicht sind",
+    "noneThisHour": "In der letzten Stunde wurde es nicht genutzt.",
+    "invocations": {
+      "askers": "Fragende mit den meisten Aufrufen in der letzten Stunde",
+      "channels": "Unterhaltungen mit den meisten Aufrufen in der letzten Stunde",
+      "title": "Aufrufe von Agenten",
+      "noAskers": "In der letzten Stunde hat niemand Agenten gefragt.",
+      "noChannels": "In der letzten Stunde wurden in keiner Unterhaltung Agenten gefragt."
+    },
+    "runs": {
+      "title": "Läufe je Person",
+      "intro": "Wie viele Läufe von Agenten in Aiyori eine Person in einer Stunde startet: ihre Erwähnungen, Direktunterhaltungen, Befehle und Aufgaben, keine Vergleiche oder Suchen im Arbeitsbereich (AI_RUNS_PER_PERSON_PER_HOUR).",
+      "perPerson": "Je Person",
+      "people": "Personen mit den meisten Läufen in der letzten Stunde"
+    },
+    "money": {
+      "title": "Geld je Person",
+      "intro": "Was jede Person im Monat bei den KI-Anbietern der Organisation ausgeben darf: das Limit je Person jedes Anbieters, sofern ein Administrator ihr unten kein eigenes Limit gegeben hat. Monate sind Kalendermonate in UTC.",
+      "perPerson": "{{provider}}, je Person",
+      "caption": "Was Personen im {{month}} bei allen KI-Anbietern ausgegeben haben",
+      "spent": "Ausgegeben",
+      "own": "Eigenes Limit",
+      "providersOwn": "das der Anbieter",
+      "none": "In diesem Monat hat niemand etwas ausgegeben."
+    },
+    "workflows": {
+      "title": "Workflow-Läufe",
+      "intro": "Wie viele Läufe ein Workflow in einer Stunde startet und gleichzeitig offen hält, in jedem Kanal, wie die Richtlinie des Arbeitsbereichs sie innerhalb der Obergrenzen des Betreibers festlegt; die Inhaber eines Kanals können niedrigere festlegen.",
+      "policy": "In der Richtlinie für Workflows ändern",
+      "perHour": "Läufe je Workflow",
+      "atOnce": "Gleichzeitig offen",
+      "busiest": "Workflows mit den meisten Läufen in der letzten Stunde",
+      "workflow": "Workflow",
+      "lastHour": "Letzte Stunde",
+      "open": "Jetzt offen"
     }
   }
 }

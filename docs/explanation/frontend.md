@@ -248,7 +248,7 @@ exact keys of each event and fails for an event from
 | a workflow's runs | `workflow_run.changed` |
 | the admins' overview of workflows (to every admin, without ids) | `workflow_overview.changed` |
 | the applied assistant templates (to their owner, or the admins for the organization's, and to who applied them) | `applied-assistant-template.changed` |
-| command answers, skills, AI keys, event rules, ratings, results, evaluations | `command.answer.updated`, `skill.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `assistant_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
+| command answers, skills, AI providers, event rules, ratings, results, evaluations | `command.answer.updated`, `skill.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `assistant_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
 | the connectors' catalog, connectors and connections | `connector_server.updated`, `connector.updated`, `connector_connection.updated` |
 | assistants, instructions, AI rules, always-allow caps, billing, usage | `assistants.changed`, `assistant_instructions.changed`, `hook.changed`, `assistant_trust_policy.changed`, `billing.changed`, `ai_usage.changed` |
 | retention, legal holds, sharing, imports | `retention.updated`, `channel.retention_updated`, `hold.updated`, `share.changed`, `import.updated` |

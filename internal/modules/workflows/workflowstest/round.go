@@ -6,6 +6,7 @@ package workflowstest
 // runs, due schedules.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"slices"
@@ -51,11 +52,11 @@ func (s *Store) WakeStep(_ context.Context, effectID uuid.UUID, now time.Time) (
 	return false, nil
 }
 
-// current reports whether r's step at its position has effectID and is
-// still running.
+// current reports whether r's step at one of its positions has effectID
+// and is still running.
 func (s *Store) current(r workflows.Run, effectID uuid.UUID) bool {
 	for _, st := range s.steps[r.ID] {
-		if st.Path == r.Position && st.EffectID == effectID && st.State == workflows.StepRunning {
+		if r.At(st.Path) && st.EffectID == effectID && st.State == workflows.StepRunning {
 			return true
 		}
 	}
@@ -273,4 +274,47 @@ func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end
 		return true, nil
 	}
 	return false, nil
+}
+
+// BusiestWorkflows implements workflows.RunStore.
+func (s *Store) BusiestWorkflows(_ context.Context, since time.Time, n int) ([]workflows.RunUse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	type key struct{ workflow, channel uuid.UUID }
+	use := map[key]*workflows.RunUse{}
+	for _, r := range s.runs {
+		recent := r.CreatedAt.After(since) && r.State != workflows.RunSkipped
+		open := r.State == workflows.RunRunning || r.State == workflows.RunWaiting
+		if !recent && !open {
+			continue
+		}
+		k := key{r.WorkflowID, r.ChannelID}
+		if use[k] == nil {
+			use[k] = &workflows.RunUse{WorkflowID: r.WorkflowID, Name: s.nameOf(r.WorkflowID), ChannelID: r.ChannelID}
+		}
+		if recent {
+			use[k].LastHour++
+		}
+		if open {
+			use[k].Open++
+		}
+	}
+	out := make([]workflows.RunUse, 0, len(use))
+	for _, u := range use {
+		out = append(out, *u)
+	}
+	slices.SortFunc(out, func(a, b workflows.RunUse) int {
+		return cmp.Or(b.LastHour-a.LastHour, b.Open-a.Open, a.WorkflowID.Compare(b.WorkflowID), a.ChannelID.Compare(b.ChannelID))
+	})
+	return out[:min(n, len(out))], nil
+}
+
+// nameOf is a stored workflow's name, empty for one the store lacks.
+func (s *Store) nameOf(id uuid.UUID) string {
+	for _, w := range s.workflows {
+		if w.ID == id {
+			return w.Name
+		}
+	}
+	return ""
 }

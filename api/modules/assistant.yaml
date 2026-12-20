@@ -8,7 +8,7 @@ tags:
     # Admins see and manage every assistant and its tasks, hooks and rules.
     x-admin-rights: [read, write]
   - name: billing
-    description: Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+    description: Who pays the assistants, the AI providers of the organization, channels and people, their limits and the usage.
     x-scope-group: integrations
   - name: skill
     description: Skills in the Agent Skills format for the assistants, of the organization, channels, people and assistants, and their approval.
@@ -610,10 +610,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
           schema:
             type: string
             format: uuid
@@ -668,9 +668,9 @@ paths:
         - name: scope
           in: query
           required: true
-          description: channel or assistant.
+          description: channel or agent.
           schema:
-            $ref: "#/components/schemas/AssistantHookScope"
+            $ref: "#/components/schemas/AgentScope"
       responses:
         "200":
           description: The owners.
@@ -890,7 +890,7 @@ paths:
   /ai-billing:
     get:
       operationId: getAiBilling
-      summary: Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+      summary: Get the organization's billing policy for assistants, which AI providers pay the channel side and the personal side.
       tags: [billing]
       x-permission: signed-in
       responses:
@@ -965,12 +965,12 @@ paths:
                 $ref: "#/components/schemas/AiSearch"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys:
+  /ai-providers:
     get:
-      operationId: listAiKeys
-      summary: List the provider keys of one scope the caller manages.
+      operationId: listAiProviders
+      summary: List the AI providers of one scope the caller manages, each an account at a model provider with its key.
       description: >-
-        A key is never shown, only its provider and last four characters.
+        A provider's key is never shown, only its last four characters.
       tags: [billing]
       x-permission: signed-in
       parameters:
@@ -978,7 +978,7 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/AiKeyScope"
+            $ref: "#/components/schemas/AiProviderScope"
         - name: channelId
           in: query
           schema:
@@ -986,19 +986,19 @@ paths:
             format: uuid
       responses:
         "200":
-          description: The keys, oldest first.
+          description: The AI providers, oldest first.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKeyList"
+                $ref: "#/components/schemas/AiProviderList"
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAiKey
-      summary: Store a provider key for the organization, a channel or the caller.
+      operationId: createAiProvider
+      summary: Add an AI provider for the organization, a channel or the caller.
       description: >-
         The key is write-only from then on, encrypted at rest and decrypted
-        only for a call. An owner holds one key per provider (409 for a
+        only for a call. An owner adds each provider once (409 for a
         second).
       tags: [billing]
       x-permission: signed-in
@@ -1007,22 +1007,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeyRequest"
+              $ref: "#/components/schemas/AiProviderRequest"
       responses:
         "201":
-          description: The key, without its secret.
+          description: The AI provider, without its key.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}:
+  /ai-providers/{aiProviderId}:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     delete:
-      operationId: deleteAiKey
-      summary: Delete a provider key.
+      operationId: deleteAiProvider
+      summary: Remove an AI provider.
       description: >-
         Its runs keep their usage.
       tags: [billing]
@@ -1032,12 +1032,12 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}/secret:
+  /ai-providers/{aiProviderId}/secret:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     put:
-      operationId: replaceAiKeySecret
-      summary: Replace a key's secret after rotating it at the provider.
+      operationId: replaceAiProviderSecret
+      summary: Replace an AI provider's key after rotating it at the provider.
       tags: [billing]
       x-permission: signed-in
       requestBody:
@@ -1045,22 +1045,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeySecret"
+              $ref: "#/components/schemas/AiProviderSecret"
       responses:
         "200":
-          description: The key, without its secret.
+          description: The AI provider, without its key.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         default:
           $ref: "#/components/responses/Problem"
-  /ai-keys/{aiKeyId}/limits:
+  /ai-providers/{aiProviderId}/limits:
     parameters:
-      - $ref: "#/components/parameters/AiKeyId"
+      - $ref: "#/components/parameters/AiProviderId"
     put:
-      operationId: setAiKeyLimits
-      summary: Replace a key's limits.
+      operationId: setAiProviderLimits
+      summary: Replace an AI provider's limits.
       tags: [billing]
       x-permission: signed-in
       requestBody:
@@ -1068,14 +1068,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AiKeyLimits"
+              $ref: "#/components/schemas/AiProviderLimits"
       responses:
         "200":
-          description: The key with its limits.
+          description: The AI provider with its limits.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AiKey"
+                $ref: "#/components/schemas/AiProvider"
         default:
           $ref: "#/components/responses/Problem"
   /skills:
@@ -1089,10 +1089,10 @@ paths:
           in: query
           required: true
           schema:
-            $ref: "#/components/schemas/SkillScope"
+            $ref: "#/components/schemas/AgentScope"
         - name: ownerId
           in: query
-          description: The channel, person or assistant.
+          description: The channel, person or agent.
           schema:
             type: string
             format: uuid
@@ -1243,10 +1243,30 @@ paths:
                 $ref: "#/components/schemas/SkillDetails"
         default:
           $ref: "#/components/responses/Problem"
+  /ai-run-use:
+    get:
+      operationId: getAiRunUse
+      summary: Get the runs each person may start in an hour, with the people who started most in the last hour.
+      description: >-
+        For admins. The ten people who started the most runs that
+        AI_RUNS_PER_PERSON_PER_HOUR counts in the hour before now, most
+        first: their mentions, direct conversations, commands and tasks,
+        not comparisons, embeddings or workspace searches.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "200":
+          description: The limit and its use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRunUse"
+        default:
+          $ref: "#/components/responses/Problem"
   /ai-person-limits:
     get:
       operationId: listAiPersonLimits
-      summary: List the people with a monthly limit of their own on the organization's keys.
+      summary: List the people with a monthly limit of their own on the organization's AI providers.
       tags: [billing]
       x-permission: admin
       responses:
@@ -1263,7 +1283,7 @@ paths:
       - $ref: "#/components/parameters/UserId"
     put:
       operationId: setAiPersonLimit
-      summary: Give a person their own monthly limit on each organization key, in place of the keys' default.
+      summary: Give a person their own monthly limit on each of the organization's AI providers, in place of their default per person.
       tags: [billing]
       x-permission: admin
       requestBody:
@@ -1283,7 +1303,7 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteAiPersonLimit
-      summary: Remove a person's own limit, so the organization keys' default holds again.
+      summary: Remove a person's own limit, so the default of the organization's AI providers holds again.
       tags: [billing]
       x-permission: admin
       responses:
@@ -1579,8 +1599,8 @@ components:
       schema:
         type: string
         format: uuid
-    AiKeyId:
-      name: aiKeyId
+    AiProviderId:
+      name: aiProviderId
       in: path
       required: true
       schema:
@@ -1941,7 +1961,7 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         name:
           type: string
         reason:
@@ -1957,7 +1977,7 @@ components:
         createdAt:
           type: string
           format: date-time
-    ExportedAiKey:
+    ExportedAiProvider:
       type: object
       additionalProperties: false
       required: [provider, last4, createdAt]
@@ -1972,15 +1992,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    AssistantHookScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        organization, for admins; channel, one channel's (ownerId), for its
-        owners and admins, not in direct or end-to-end encrypted
-        conversations; person, the caller's own, which hold in their direct
-        conversations with assistants; assistant, one assistant's (ownerId),
-        for whoever manages it.
     AssistantHookAction:
       type: string
       enum: [allow, deny, confirm, trust, redact, cap]
@@ -2024,11 +2035,11 @@ components:
       required: [scope, name, action]
       properties:
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant; left out for the organization and the caller.
+          description: The channel or agent; left out for the organization and the caller.
         name:
           type: string
           minLength: 1
@@ -2107,11 +2118,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/AssistantHookScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization.
+          description: The channel, person or agent; absent for the organization.
         name:
           type: string
         action:
@@ -2201,7 +2212,7 @@ components:
         ownerId:
           type: string
           format: uuid
-          description: The channel or assistant.
+          description: The channel or agent.
         hooks:
           type: integer
           minimum: 1
@@ -2943,7 +2954,7 @@ components:
         description:
           type: string
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         approved:
           type: boolean
           description: Its current form is approved.
@@ -3002,8 +3013,7 @@ components:
         name:
           type: string
         scope:
-          type: string
-          enum: [organization, channel, person, assistant]
+          $ref: "#/components/schemas/AgentScope"
         action:
           type: string
           enum: [allow, deny, confirm, trust, redact, cap]
@@ -3424,7 +3434,7 @@ components:
       type: string
       enum: [organization, channel_and_user, mixed]
       description: >-
-        Which keys pay: `organization` the organization's for both sides;
+        Which AI providers pay: `organization` the organization's for both sides;
         `channel_and_user` the channel's for mentions, the person's for
         their own use; `mixed` the channel's, else the organization's, for
         mentions and the person's for their own use.
@@ -3435,7 +3445,7 @@ components:
       properties:
         policy:
           $ref: "#/components/schemas/AiBillingPolicy"
-    AiKeyScope:
+    AiProviderScope:
       type: string
       enum: [organization, channel, person]
       description: >-
@@ -3443,7 +3453,7 @@ components:
         owners and admins, not in direct or end-to-end encrypted
         conversations, or every channel's for admins; person, the caller's
         own.
-    AiKeyLimits:
+    AiProviderLimits:
       type: object
       additionalProperties: false
       properties:
@@ -3452,24 +3462,24 @@ components:
           format: double
           minimum: 0
           maximum: 1000000
-          description: What the key pays at most in a calendar month (UTC); absent for no limit.
+          description: What the AI provider pays at most in a calendar month (UTC); absent for no limit.
         personLimitUsd:
           type: number
           format: double
           minimum: 0
           maximum: 1000000
-          description: Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
-    AiKeyRequest:
+          description: Only on an organization's AI provider, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+    AiProviderRequest:
       type: object
       additionalProperties: false
       required: [scope, provider, key]
       properties:
         scope:
-          $ref: "#/components/schemas/AiKeyScope"
+          $ref: "#/components/schemas/AiProviderScope"
         channelId:
           type: string
           format: uuid
-          description: The channel of a channel's key.
+          description: The channel of a channel's AI provider.
         provider:
           type: string
           maxLength: 60
@@ -3489,7 +3499,7 @@ components:
           format: double
           minimum: 0
           maximum: 1000000
-    AiKeySecret:
+    AiProviderSecret:
       type: object
       additionalProperties: false
       required: [key]
@@ -3499,7 +3509,7 @@ components:
           minLength: 8
           maxLength: 1000
           writeOnly: true
-    AiKey:
+    AiProvider:
       type: object
       additionalProperties: false
       required: [id, scope, provider, last4, spentThisMonthUsd, createdAt, updatedAt]
@@ -3508,7 +3518,7 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/AiKeyScope"
+          $ref: "#/components/schemas/AiProviderScope"
         ownerId:
           type: string
           format: uuid
@@ -3527,14 +3537,14 @@ components:
         spentThisMonthUsd:
           type: number
           format: double
-          description: What the key paid this calendar month (UTC).
+          description: What the AI provider paid this calendar month (UTC).
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
-    AiKeyList:
+    AiProviderList:
       type: object
       additionalProperties: false
       required: [items]
@@ -3542,7 +3552,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AiKey"
+            $ref: "#/components/schemas/AiProvider"
         nextCursor:
           type: string
           description: Absent after the last page.
@@ -3570,6 +3580,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AiRunUse:
+      type: object
+      additionalProperties: false
+      required: [runsPerPersonPerHour, people]
+      properties:
+        runsPerPersonPerHour:
+          type: integer
+          minimum: 1
+          description: AI_RUNS_PER_PERSON_PER_HOUR.
+        people:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AiPersonLimitList:
       type: object
       additionalProperties: false
@@ -3619,16 +3643,6 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
-    SkillScope:
-      type: string
-      enum: [organization, channel, person, assistant]
-      description: >-
-        The scope of a skill or a connector. organization, for admins;
-        channel, one channel's (ownerId) for its owners and admins, not in
-        direct or end-to-end encrypted conversations, or every channel's for
-        admins; person, the caller's own, or a person's (ownerId) or
-        everyone's for admins; assistant, one assistant's (ownerId) for
-        whoever manages it, or every assistant's for admins.
     SkillNetwork:
       type: string
       enum: [offline, internet]
@@ -3677,11 +3691,11 @@ components:
           type: string
           format: uuid
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
         description:
@@ -3832,11 +3846,11 @@ components:
         files:
           - path: summarize/SKILL.md
             content: LS0tCm5hbWU6IHN1bW1hcml6ZQpkZXNjcmlwdGlvbjogU3VtbWFyaXplIGEgdGhyZWFkIGluIHRocmVlIHBvaW50cy4KLS0tClN1bW1hcml6ZSB0aGUgdGhyZWFkIGluIHRocmVlIHBvaW50cy4K
-      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or agent.
       required: [scope]
       properties:
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
@@ -3874,11 +3888,11 @@ components:
           format: uuid
           description: The skill it changes; absent for a new skill.
         scope:
-          $ref: "#/components/schemas/SkillScope"
+          $ref: "#/components/schemas/AgentScope"
         ownerId:
           type: string
           format: uuid
-          description: The channel, person or assistant; absent for the organization's.
+          description: The channel, person or agent; absent for the organization's.
         name:
           type: string
           description: The skill's name as the proposal's SKILL.md gives it.
@@ -4160,11 +4174,11 @@ x-personal-data:
     items:
       type: string
       format: date-time
-  aiKeys:
+  aiProviders:
     type: array
-    description: The person's own AI keys, never their secret.
+    description: The AI providers the person added, never their key.
     items:
-      $ref: "#/components/schemas/ExportedAiKey"
+      $ref: "#/components/schemas/ExportedAiProvider"
   aiRules:
     type: array
     description: The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
