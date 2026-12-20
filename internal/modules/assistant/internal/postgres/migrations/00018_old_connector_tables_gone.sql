@@ -1,4 +1,4 @@
--- contract: v0.1.23 the old connector tables go (docs/explanation/connectors.md, step 12): since that release connectors live in the connectors module, whose first migration copied these rows and froze the tables, so no release since reads or writes them; a rollback to a release before v0.1.23 restores the backup taken before its deploy, as since the freeze (deploy/OPERATIONS.md)
+-- contract: v0.1.23 the old connector tables go (ADR 0029, step 12): since that release connectors live in the connectors module, whose first migration copied these rows and froze the tables, so no release since reads or writes them; a rollback to a release before v0.1.23 restores the backup taken before its deploy, as since the freeze (deploy/OPERATIONS.md)
 -- assistant.connector_servers, assistant.connectors and
 -- assistant.connector_connections held the catalog, its bindings and the
 -- connections until the connectors module took them over. Their freeze

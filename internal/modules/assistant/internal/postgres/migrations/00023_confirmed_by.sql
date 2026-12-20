@@ -1,5 +1,5 @@
 -- The api runs a module tool's call that needs the person's yes only on
--- a yes its own decision wrote (docs/explanation/trust-rules.md): confirmed_by names the person
+-- a yes its own decision wrote (ADR 0031): confirmed_by names the person
 -- who confirmed, set by decideAssistantConfirmation alone, and spent_at
 -- when the api ran the call it approved, once. The work role, which
 -- writes the calls and their state, writes neither, so it cannot make

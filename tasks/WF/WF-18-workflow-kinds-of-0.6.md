@@ -1,5 +1,5 @@
 ---
-id: WF-13
+id: WF-18
 title: The workflow kinds of 0.6.0 and the document's upkeep
 status: open
 depends: [WF-11, CDOC-1]

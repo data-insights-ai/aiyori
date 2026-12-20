@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the assistant module's old connector tables are emptied of their sealed tokens and frozen once copied, so the release before, while it still runs during the deploy, reads its connectors but calls, connects, refreshes, revokes and deletes nothing; only then a skill's foreign key to its source connector in assistant.connectors goes, since no connector can be deleted under its skills any more; a rollback past this release restores the backup taken before its deploy (deploy/OPERATIONS.md)
--- The connectors module (docs/explanation/agent-tools.md, docs/explanation/connectors.md): remote MCP servers or
+-- The connectors module (ADR 0010, ADR 0029): remote MCP servers or
 -- outside agents (A2A) an admin lists in the catalog, bound to the
 -- organization, a channel, a person or an assistant, and the connections
 -- that sign in to them: the organization's or a channel's (the channel
@@ -26,7 +26,7 @@
 -- the catalog: nothing it does is lost, and nothing it holds outlives a
 -- change here. Nothing is mirrored either way (no backward
 -- compatibility before the first customer, AGENTS.md). The old tables
--- and their triggers go in the contract step (docs/explanation/connectors.md, step 12).
+-- and their triggers go in the contract step (ADR 0029, step 12).
 -- Creating a trigger locks its table; it waits at most a few seconds
 -- behind a running query and otherwise fails without a change. The
 -- module list migrates the assistant module first, so a new database

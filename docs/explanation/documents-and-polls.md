@@ -27,7 +27,7 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
 
 Polls, the record and its autonomy are built. Documents, the channel
 document, upkeep and sealed documents are planned (tickets CDOC-1 and
-CDOC-2); anonymous sealed polls follow an outside review (POLL-1).
+CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
 
 ## Words
 

@@ -1,4 +1,4 @@
--- System messages (docs/explanation/system-messages.md): a line in a channel
+-- System messages (docs/adr/0024-system-messages.md): a line in a channel
 -- that records a change of its members, name, topic, description or
 -- archive state. It has no text version; the row says what changed. The
 -- release before reads such a row as a message without text.

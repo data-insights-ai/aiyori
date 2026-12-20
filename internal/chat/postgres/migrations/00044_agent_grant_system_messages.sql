@@ -1,4 +1,4 @@
--- widens: messages_system admits agentGrant, the line a channel shows when its owners set or reset what an agent that is no member reads there (docs/explanation/agents.md, "In a channel"); every row an earlier release wrote passes it, and after a rollback the release before shows such a row as a message without text
+-- widens: messages_system admits agentGrant, the line a channel shows when its owners set or reset what an agent that is no member reads there (ADR 0040, "In a channel"); every row an earlier release wrote passes it, and after a rollback the release before shows such a row as a message without text
 --
 -- An agentGrant record names the agent (userId) and the grant it reads
 -- now (to), empty when it went back to the default. The check is

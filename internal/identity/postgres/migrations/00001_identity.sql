@@ -11,9 +11,10 @@ GRANT USAGE ON SCHEMA identity TO aiyori_app;
 -- People have an address; service accounts and assistants have none, nor
 -- passkeys or sessions, and act through API keys
 -- (docs/adr/0009-api-keys-and-scopes.md). An assistant
--- (docs/explanation/assistants.md#who-pays) is owned by the organization
+-- (docs/adr/0005-assistants-and-billing.md) is owned by the organization
 -- (owner_id NULL) or by one person and has avatar initials of its own;
--- its model and instructions are the assistant module's. A guest (docs/explanation/guests.md) reads and writes only in the channels it was invited to.
+-- its model and instructions are the assistant module's. A guest (ADR
+-- 0019) reads and writes only in the channels it was invited to.
 -- Deleting a person's account (docs/adr/0016-retention-and-personal-data.md)
 -- leaves a row without address or name (deleted_at), so the ids in
 -- messages, runs and audit entries point to an account that resolves to
@@ -104,7 +105,7 @@ CREATE TABLE identity.guests (
 CREATE INDEX guests_expiry ON identity.guests (expires_at);
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.guests TO aiyori_app;
 
--- Single sign-on (docs/explanation/sign-on.md). A provider has a kind: oidc (any OpenID
+-- Single sign-on (ADR 0015). A provider has a kind: oidc (any OpenID
 -- Connect provider), google (Google Workspace), entra (Microsoft Entra ID,
 -- one tenant) or saml (SAML 2.0), and lists the e-mail domains whose
 -- verified addresses get a member account at their first sign-in. A saml
@@ -171,7 +172,7 @@ GRANT SELECT, INSERT, DELETE, UPDATE (last_used_at) ON identity.sign_on_links TO
 -- provider, its link and the provider's session (sid, as its SHA-256 in
 -- hex, so any length fits). Removing the passkey (a lost device), the
 -- link or the provider ends the sessions it started and only those, and
--- the provider's back-channel logout ends its own (docs/explanation/sign-on.md). Each is
+-- the provider's back-channel logout ends its own (ADR 0015). Each is
 -- NULL for a session the other way started.
 CREATE TABLE identity.sessions (
     id                  uuid PRIMARY KEY,
@@ -199,7 +200,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON identity.sessions TO aiyori_app;
 -- reaches. Scopes and channels never change: the app login may update
 -- only when a key was last used and its revocation. A skill's script
 -- reads Aiyori through a key made for its one run, with the person's yes
--- (docs/explanation/agent-tools.md): run_id names that run of assistant.sandbox_runs (no foreign
+-- (ADR 0010): run_id names that run of assistant.sandbox_runs (no foreign
 -- key across schemas). Such a key is deleted when its run ends, and the
 -- api's sweep deletes those whose time ended, so a crashed run leaves
 -- none.
@@ -259,7 +260,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON identity.preferences TO aiyori_app;
 -- rules the modules enforce (who creates channels, groups, emoji and
 -- invitations, who may notify a whole channel, the edit and delete
 -- windows, upload limits, single sign-on only, link previews
--- (docs/explanation/shared-channels.md)). One row; admins
+-- (docs/adr/0017-shared-channels-and-link-previews.md)). One row; admins
 -- change it through the API.
 CREATE TABLE identity.workspace (
     -- Always true: the table has one row.
@@ -342,7 +343,7 @@ $$;
 REVOKE ALL ON FUNCTION identity.forget_demo_visitor(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identity.forget_demo_visitor(uuid) TO aiyori_app;
 
--- Emergency accounts (docs/explanation/sign-on.md): the one or two admins who keep their
+-- Emergency accounts (ADR 0015): the one or two admins who keep their
 -- passkeys under "SSO only", so a broken provider locks nobody out. A
 -- demoted or erased admin leaves the list; a disabled one stays on it but
 -- does not count until enabled.
@@ -352,7 +353,7 @@ CREATE TABLE identity.emergency_accounts (
 );
 GRANT SELECT, INSERT, DELETE ON identity.emergency_accounts TO aiyori_app;
 
--- Provisioning (docs/explanation/provisioning.md): an identity provider creates, changes and
+-- Provisioning (ADR 0020): an identity provider creates, changes and
 -- deactivates accounts over SCIM. provisioning_accounts binds the service
 -- account whose key the provider calls with to its sign-on provider, one
 -- each; managed_accounts marks the people a provider manages, by its id

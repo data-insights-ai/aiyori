@@ -21,7 +21,7 @@
 -- sees that its first change is not the next one (ChannelChangesSince).
 -- The head has no index besides its key and room on its pages, so the
 -- update of every change stays a heap-only one. The work role posts and
--- updates assistants' answers (docs/explanation/assistants.md#who-pays), each a change of its
+-- updates assistants' answers (ADR 0005), each a change of its
 -- conversation, so it advances a head, which reads it, and writes the
 -- change as the api does; it reads no change.
 -- The release before neither reads nor writes any of this: a message it

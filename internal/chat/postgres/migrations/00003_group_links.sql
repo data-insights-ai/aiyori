@@ -1,4 +1,4 @@
--- Channels follow groups (docs/explanation/user-groups.md). A channel's owner or an
+-- Channels follow groups (ADR 0014). A channel's owner or an
 -- admin links a group to it; an admin's link is a default one, which only
 -- an admin removes. The group lives in the groups module's schema, which
 -- chat never reads: its id has no foreign key, and an unlinked or deleted

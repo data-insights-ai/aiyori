@@ -1,5 +1,5 @@
 -- contract: v0.1.0 the source check is replaced by a wider one; nothing is removed, and after a rollback the release before lists such notifications by a source it does not know, as an unknown kind
--- Channels follow groups (docs/explanation/user-groups.md): a person hears that a linked
+-- Channels follow groups (ADR 0014): a person hears that a linked
 -- group added them to a channel (groupJoined) or took them out
 -- (groupLeft), and a channel's owner that a link they made went with
 -- their right (groupUnlinked), with the group. The source's check takes

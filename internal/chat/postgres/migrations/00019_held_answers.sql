@@ -1,7 +1,7 @@
 -- contract: v0.1.18 the answer_waiting_for check is replaced by a wider one; nothing is removed, and after a rollback the release before shows an answer that waits for review as waiting
 -- An assistant's answer whose run read the asking person's own data
 -- (their calendar, Drive or mail) in a conversation others read is held
--- for that person (docs/explanation/assistants.md#who-pays): answer_held_for names them, its state is
+-- for that person (ADR 0005): answer_held_for names them, its state is
 -- waiting for review, and its text reaches the conversation only once
 -- they post it. The api alone sets and clears the hold, and writes the
 -- text they post; the work role, which runs the model, may write no text

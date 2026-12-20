@@ -1,4 +1,4 @@
--- A person's own OAuth app at a built-in connector's provider (docs/explanation/connectors.md,
+-- A person's own OAuth app at a built-in connector's provider (ADR 0029,
 -- step 5): for an account the installation's app does not serve (a
 -- Workspace of their own, a private Gmail). Its client secret is sealed
 -- under SECRETS_KEK, bound to the app, its owner and client; the API never

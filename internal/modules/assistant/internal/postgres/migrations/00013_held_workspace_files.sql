@@ -1,4 +1,5 @@
--- Old versions of workspace files a legal hold keeps (docs/explanation/legal-holds.md, docs/explanation/agent-tools.md#the-workspace): a write or a command's removal that replaces a file in a held
+-- Old versions of workspace files a legal hold keeps (ADR 0023, ADR
+-- 0030): a write or a command's removal that replaces a file in a held
 -- channel, or one written for a custodian, keeps it here instead of
 -- deleting its bytes, as chat keeps a held message's versions. The api's
 -- round deletes a row once no hold covers it any more; its bytes then go

@@ -1,4 +1,4 @@
--- contract: v0.2.0 a rule that lets a call run without asking is a trust rule (docs/explanation/trust-rules.md), and v0.2.0 reads no proceed rule, so the proceed rules v0.1.22 wrote while 00017 rolled out become trust rules here as 00017 turned the older ones, and the action check no longer admits proceed. v0.1.35 writes no proceed rule and reads the trust rules: it runs on this schema, and a rollback to it changes nothing
+-- contract: v0.2.0 a rule that lets a call run without asking is a trust rule (ADR 0031), and v0.2.0 reads no proceed rule, so the proceed rules v0.1.22 wrote while 00017 rolled out become trust rules here as 00017 turned the older ones, and the action check no longer admits proceed. v0.1.35 writes no proceed rule and reads the trust rules: it runs on this schema, and a rollback to it changes nothing
 -- A proceed rule becomes a trust rule that lifts no more than it did:
 -- without targets, of its tools; with targets that all name
 -- destinations, of those; any other is removed, as it would lift more.

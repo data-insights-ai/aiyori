@@ -1,8 +1,8 @@
 ---
-id: WF-14
+id: WF-19
 title: Agents propose workflows, and a workflow asks an agent that runs outside
 status: open
-depends: [WF-13]
+depends: [WF-18]
 ---
 
 `docs/explanation/workflows.md` ("API and MCP") and

@@ -1,5 +1,5 @@
 -- An answer whose run read the asking person's own calendar, Drive or
--- mail in a conversation others read is held for them (docs/explanation/assistants.md#who-pays; chat's
+-- mail in a conversation others read is held for them (ADR 0005; chat's
 -- answer_held_for): its finished text waits here, the work role's to
 -- write once (no UPDATE, no DELETE), and reaches the conversation only
 -- when the person posts it, as the api checks against the text they saw.

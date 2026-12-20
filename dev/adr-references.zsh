@@ -7,7 +7,8 @@
 #   dev/adr-references.zsh            rewrite in place
 #   dev/adr-references.zsh -n         list the files it would change
 #
-# It skips generated files (make generate writes them from the
+# It skips migrations (a migration a host ran never changes) and
+# generated files (make generate writes them from the
 # rewritten sources) and the sidebar, which names the ADR files itself.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -145,7 +146,7 @@ files=()
 for f in $(git grep -lE 'ADRs?[[:space:]]*[0-9]{4}|ADRs?$|adr/[0-9]{4}-|\]\([0-9]{4}-' -- . \
   ':!dev/adr-references.zsh' ':!docs/.vitepress/nav.ts' ':!tasks/DOC/DOC-1-*' \
   ':!*.gen.go' ':!*.gen.ts' ':!api/openapi.yaml' ':!sqlc.yaml' ':!web/public/llms.txt' \
-  ':!**/postgres/gen/**' ':!api/surface/**'); do
+  ':!**/postgres/gen/**' ':!api/surface/**' ':!**/migrations/**'); do
   files+=$f
 done
 (( ${#files} )) || exit 0

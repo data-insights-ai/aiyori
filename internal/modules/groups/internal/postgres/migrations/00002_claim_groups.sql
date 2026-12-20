@@ -1,4 +1,4 @@
--- Groups from the sign-on group claim (docs/explanation/user-groups.md): for a provider
+-- Groups from the sign-on group claim (ADR 0014): for a provider
 -- without SCIM, an admin marks a group as managed by that provider's
 -- claim (the OIDC groups claim, the SAML groups attribute) with the value
 -- that names it there; each sign-in through the provider then sets the

@@ -19,8 +19,8 @@ and the steps `agent`, `post`, `ask`, `poll`, `wait`, `condition`,
 `record` and `remind`. Integrations as workflows (`webhook`,
 `recordChanged`, `call`) and a person's workflows are WF-11, the builder and `parallel` WF-12,
 the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
-`repeat`, `start`; upkeep) WF-13, `propose_workflow` and asking an agent
-that runs outside WF-14.
+`repeat`, `start`; upkeep) WF-18, `propose_workflow` and asking an agent
+that runs outside WF-19.
 
 ## Words
 

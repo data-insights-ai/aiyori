@@ -1,4 +1,4 @@
--- The workspace's poll settings (docs/explanation/documents-and-polls.md),
+-- The workspace's poll settings (docs/adr/0038-channel-document-and-polls.md),
 -- which chat enforces: poll_options, the most options a poll offers (2
 -- to 20, the form's catalog), and poll_creation, who posts polls where
 -- they post. Their defaults are what a workspace without them had: 20

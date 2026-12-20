@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the check of a hook's action is replaced by a wider one that admits trust, and the organization's proceed rules become trust rules that lift no more than they did (no targets: level tool; only destination patterns: level target; any other target: removed); the release before reads a trust rule as nothing, so a rollback asks before every writing tool as with no rule. proceed stays admitted for that release's writes during a rolling deploy
--- Always allow (docs/explanation/trust-rules.md): a trust rule lets the calls it covers run
+-- Always allow (ADR 0031): a trust rule lets the calls it covers run
 -- without asking the person, at a level (conversation, target, tool or
 -- all); a person's within the organization's caps (trust_policy). The
 -- work role counts the calls each rule let run (trust_uses) for its rate

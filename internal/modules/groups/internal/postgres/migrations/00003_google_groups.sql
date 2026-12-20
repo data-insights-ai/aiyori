@@ -1,4 +1,4 @@
--- Groups that follow a Google Group (docs/explanation/user-groups.md): an admin links a
+-- Groups that follow a Google Group (ADR 0014): an admin links a
 -- group to a Google Group's address; its members then come from the
 -- Google Group alone, nested groups resolved, matched to accounts by the
 -- address Google vouched for. unmatched lists the Google Group's people

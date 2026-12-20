@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the check of a hook's action is replaced by a wider one that admits proceed; nothing is removed, and the release before ignores a proceed hook it reads, so a rollback asks before every writing tool as before
--- A rule hook may take the action proceed (docs/explanation/agent-tools.md, docs/explanation/connectors.md): the
+-- A rule hook may take the action proceed (ADR 0010, ADR 0029): the
 -- organization's alone, it lets the writing tools it names that ask the
 -- person by default (a module's, in the person's own account) run
 -- without asking. It names its tools, never all of them: at least one

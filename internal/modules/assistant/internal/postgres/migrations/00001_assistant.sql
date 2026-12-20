@@ -1,6 +1,6 @@
 -- The assistant module: an assistant's settings and their versions, its
--- runs and what they cost, billing (docs/explanation/assistants.md#who-pays), skills, hooks and
--- confirmations, connectors, sandbox runs (docs/explanation/agent-tools.md), summaries, feedback
+-- runs and what they cost, billing (ADR 0005), skills, hooks and
+-- confirmations, connectors, sandbox runs (ADR 0010), summaries, feedback
 -- and evaluations, event rules, the workspace search's settings and what
 -- assistants do later. An assistant's account (name, initials, owner,
 -- disabled) is identity's; ids of other schemas are not foreign keys.
@@ -142,7 +142,7 @@ GRANT SELECT, INSERT, UPDATE (state, problem, model, input_tokens, output_tokens
     finished_at, key_id, key_scope, provider, payer, compaction_failed, assistant_version, skills, tools)
     ON assistant.runs TO aiyori_work;
 
--- Billing (docs/explanation/assistants.md#who-pays): the organization's policy; provider keys of the
+-- Billing (ADR 0005): the organization's policy; provider keys of the
 -- organization, a channel or a person, one per owner and provider, sealed
 -- with envelope encryption under AI_KEYS_KEK; and the people's own
 -- monthly limits. Amounts are millionths of a US dollar.
@@ -190,7 +190,7 @@ CREATE TABLE assistant.person_limits (
 GRANT SELECT, INSERT, DELETE, UPDATE (monthly_limit_micros, updated_by, updated_at) ON assistant.person_limits TO aiyori_app;
 GRANT SELECT ON assistant.person_limits TO aiyori_work;
 
--- Connectors (AI-8, docs/explanation/agent-tools.md): remote MCP servers or outside agents (A2A,
+-- Connectors (AI-8, ADR 0010): remote MCP servers or outside agents (A2A,
 -- V2-15) an admin lists in the catalog, bound to the organization, a
 -- channel, a person or an assistant, and the connections that sign in to
 -- them: the organization's or a channel's (the channel side's runs use
@@ -273,7 +273,7 @@ GRANT SELECT, INSERT, DELETE, UPDATE (issuer, token_endpoint, revocation_endpoin
     connected_by, connected_at, refreshed_at) ON assistant.connector_connections TO aiyori_app;
 GRANT SELECT, UPDATE (tokens, expires_at, version, refreshed_at) ON assistant.connector_connections TO aiyori_work;
 
--- Skills (docs/explanation/agent-tools.md): folders in the Agent Skills format bound to the
+-- Skills (ADR 0010): folders in the Agent Skills format bound to the
 -- organization, a channel, a person or an assistant, each with what its
 -- SKILL.md declares, the digest of its files and the digest someone
 -- approved; a run uses a skill only while the two are equal. Each skill
@@ -336,7 +336,7 @@ CREATE TABLE assistant.skill_files (
 );
 GRANT SELECT, INSERT, DELETE ON assistant.skill_files TO aiyori_app, aiyori_work;
 
--- Rule hooks before and after an assistant's tool calls (AI-10, docs/explanation/agent-tools.md).
+-- Rule hooks before and after an assistant's tool calls (AI-10, ADR 0010).
 -- A hook is bound to the organization (owner_id zero), a channel, a
 -- person or an assistant; its name is unique there and breaks ties of
 -- priority.
@@ -423,7 +423,7 @@ GRANT SELECT, DELETE,
     ON assistant.confirmations TO aiyori_work;
 GRANT UPDATE (wake) ON assistant.confirmations TO aiyori_app;
 
--- Workers (docs/explanation/agent-tools.md): a skill's script, or a browser, runs in an
+-- Workers (ADR 0010): a skill's script, or a browser, runs in an
 -- OpenSandbox sandbox. A run waits here, oldest first, until a free
 -- server of its network, the capacity and the limits per person, channel
 -- and skill admit it; its answer meanwhile waits on a confirmation of
@@ -457,7 +457,7 @@ CREATE TABLE assistant.sandbox_runs (
     inputs               uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(inputs) <= 10),
     network              text NOT NULL CHECK (network IN ('offline', 'internet')),
     -- The server of its network it runs on, which runs no other sandbox
-    -- meanwhile (docs/explanation/agent-tools.md); NULL until it starts.
+    -- meanwhile (ADR 0010); NULL until it starts.
     slot                 integer CHECK (slot >= 0),
     cpu_millis           integer NOT NULL CHECK (cpu_millis > 0),
     memory_mib           integer NOT NULL CHECK (memory_mib > 0),
@@ -699,7 +699,7 @@ GRANT SELECT ON assistant.search_settings TO aiyori_work;
 -- depth is how many follow-ups in a row led to a follow-up (assistant's
 -- tasks.MaxFollowUpDepth), agent_depth the setting run's place in a chain
 -- of outside agents. guests: a connector's long job started beside a
--- guest (docs/explanation/guests.md), so its follow-up signs in with the channel's own
+-- guest (ADR 0019), so its follow-up signs in with the channel's own
 -- connection only, as the run that started it did. The work role, where
 -- assistants run, sets them, the api a person's recurring task; the api's
 -- round wakes them and both cancel them.

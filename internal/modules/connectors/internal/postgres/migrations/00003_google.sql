@@ -1,4 +1,4 @@
--- Google as a built-in connector (docs/explanation/connectors.md, step 3): the catalog's entry
+-- Google as a built-in connector (ADR 0029, step 3): the catalog's entry
 -- of the provider the meetings module compiles into Aiyori, which a
 -- person connects one or more of their Google accounts to under
 -- Settings → Connectors. It comes with Aiyori, so the migration adds it

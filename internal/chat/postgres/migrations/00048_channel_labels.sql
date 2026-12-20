@@ -1,4 +1,4 @@
--- Channel labels (docs/explanation/workflows.md, "A label as a place"). Admins keep the set of
+-- Channel labels (ADR 0037, "A label as a place"). Admins keep the set of
 -- labels; a channel's owners put them on their channel, and a workspace
 -- workflow that names a label reaches every channel with it. A label's
 -- name is unique ignoring case. Deleting a label or a channel takes its

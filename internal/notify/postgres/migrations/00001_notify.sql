@@ -45,7 +45,7 @@ GRANT SELECT, INSERT, DELETE, UPDATE (level, muted) ON notify.channel_settings T
 -- The id is a UUIDv7, so ordering by id is ordering by time. A request
 -- reaches each recipient once: the outbox relay may deliver it again.
 -- Notifications are kept for a while, not for ever
--- (docs/explanation/notifications.md): the api deletes read ones after
+-- (docs/adr/0012-notifications.md): the api deletes read ones after
 -- NOTIFY_READ_RETENTION and all after NOTIFY_RETENTION. A deleted
 -- message's notifications are marked read by its id; a channel's
 -- retention deletes the notifications about it, found by the channel.
@@ -54,7 +54,8 @@ CREATE TABLE notify.notifications (
     recipient_id   uuid NOT NULL,
     request_id     uuid NOT NULL,
     -- observerPaused tells the workspace's admins that billing refused the
-    -- calls of a channel's observer, so it pauses observing there (docs/explanation/assistants.md#who-pays); actionItem puts a channel's confirmed action item into its
+    -- calls of a channel's observer, so it pauses observing there (ADR
+    -- 0005); actionItem puts a channel's confirmed action item into its
     -- owner's inbox (internal/memory).
     source         text NOT NULL CHECK (source IN ('mention', 'direct', 'threadReply', 'keyword', 'reminder', 'assistant', 'observerPaused', 'actionItem')),
     channel_id     uuid,

@@ -1,5 +1,5 @@
 -- contract: v0.1.23 the kind and url checks of a server are replaced by wider ones that admit builtin, and a connection's unique key gains its account; nothing is removed, and the release before reads no table of the schema connectors, so a rollback does not touch them
--- A connection is an account at a connector (docs/explanation/connectors.md): account is the
+-- A connection is an account at a connector (ADR 0029): account is the
 -- address the provider confirms (Google's ID token), empty for a remote
 -- server, which confirms none, so a side holds one connection to it; app
 -- is the OAuth app it signed in with, the organization's or the person's

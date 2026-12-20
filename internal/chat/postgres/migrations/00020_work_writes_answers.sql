@@ -1,5 +1,5 @@
 -- The work role, which runs the models, writes only assistants' answers
--- (docs/explanation/assistants.md#who-pays): a model a message fooled, or a compromised work process,
+-- (ADR 0005): a model a message fooled, or a compromised work process,
 -- must not post as a person, into another channel, or change a person's
 -- text. Its grants allow inserting any message and updating any
 -- version's text, so these triggers narrow them to what its code does:

@@ -1,4 +1,4 @@
--- The connectors an assistant may use (docs/explanation/connectors.md, step 11): NULL lets it
+-- The connectors an assistant may use (ADR 0029, step 11): NULL lets it
 -- use every one its asker connected, a list only those catalog entries.
 -- Its owner (an admin for the organization's) sets it; it only narrows
 -- what the asker connected. The work role reads it with the settings

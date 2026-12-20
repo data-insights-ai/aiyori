@@ -1,8 +1,8 @@
--- The user groups module (docs/explanation/user-groups.md, docs/adr/0018-feature-modules.md): a
+-- The user groups module (ADR 0014, docs/adr/0018-feature-modules.md): a
 -- unique lower-case handle such as "backend", a display name, and people
 -- as members. The workspace rule identity.workspace.group_creation says
 -- who creates them; their creator and admins change them. An identity
--- provider may manage a group over SCIM (docs/explanation/provisioning.md): its sign-on
+-- provider may manage a group over SCIM (ADR 0020): its sign-on
 -- provider and its id for the group (externalId); only that provider's
 -- provisioning changes it, and a removed provider leaves it as an
 -- ordinary group.
