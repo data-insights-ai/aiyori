@@ -5127,7 +5127,8 @@
       "wait": "Wait",
       "condition": "If … otherwise",
       "record": "Add to the record",
-      "remind": "Remind someone"
+      "remind": "Remind someone",
+      "parallel": "Run branches side by side"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5216,14 +5217,10 @@
     },
     "editor": {
       "newTitle": "New workflow",
-      "newWorkspaceTitle": "New workspace workflow",
-      "editTitle": "Edit {{name}}",
       "name": "Name",
       "when": "When",
       "then": "Then",
       "trigger": "Starts",
-      "create": "Create workflow",
-      "save": "Save",
       "stepTitle": "Step {{n}}: {{kind}}",
       "branch": "Branch {{n}} of {{count}}: {{name}}",
       "moveUp": "Move up",
@@ -5344,6 +5341,10 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
+      "branch": "A branch holds a list of steps.",
+      "joinN": "Goes with “When this many ended”, and only with it, and at most the number of branches.",
+      "policyBranches": "At most {{max}} branches, as the policy and the channel's limits allow.",
+      "agent": "Choose an enabled agent that runs in Aiyori.",
       "agent": "Choose an enabled agent that runs in Aiyori.",
       "overdueMinutes": "Only when the trigger fires on overdue entries."
     },
@@ -5386,6 +5387,10 @@
       "wait": "Wait for a decision",
       "personId": "Person",
       "inMinutes": "In … minutes",
+      "branches": "Branches",
+      "join": "Go on",
+      "n": "Branches to wait for",
+      "agentId": "Agent",
       "agentId": "Agent",
       "change": "When an entry is",
       "overdueMinutes": "Overdue after … minutes"
@@ -5407,6 +5412,7 @@
       "inMinutes": "At once when empty.",
       "options": "2 to 20, each once.",
       "votes": "Changeable until the poll closes when empty.",
+      "n": "With “When this many ended”: how many branches end before the run goes on.",
       "overdueMinutes": "Past an action item's due date, or after a question took effect; only entries that name a person."
     },
     "choice": {
@@ -5452,6 +5458,11 @@
         "sat": "Saturday",
         "sun": "Sunday"
       },
+      "join": {
+        "all": "When all branches ended",
+        "any": "When any branch ended",
+        "n": "When this many ended"
+      },
       "change": {
         "written": "Written",
         "changed": "Changed",
@@ -5480,6 +5491,8 @@
       "winner": "winning option",
       "tie": "tie",
       "deleted": "deleted",
+      "ended": "branches that ended",
+      "endedCount": "number of branches that ended",
       "owner": "whose entry",
       "entryKind": "kind of entry",
       "due": "due date"
@@ -5517,6 +5530,30 @@
       "invalid": "A value lies outside the operator's limits.",
       "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
     },
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Save version",
+      "saved": "Version {{version}} saved.",
+      "draft": "Your changes are a draft until you save a version.",
+      "addAtEnd": "Add step at the end",
+      "addBefore": "Add step before step {{n}}",
+      "addTitle": "Add step",
+      "addBranch": "Add branch",
+      "readOnly": "You can read this workflow; only the people who manage it can save a version.",
+      "branchAdded": "Branch {{n}} added",
+      "branchRemoved": "Branch {{n}} removed with its steps",
+      "graph": "Graph of the workflow",
+      "removeBranch": "Remove branch {{n}}",
+      "branchOf": "Branch {{n}} of {{count}}",
+      "hasProblems": "Has problems",
+      "moveToBranch": "Move to branch",
+      "moveTitle": "Move {{kind}} to a branch",
+      "branch": "Branch",
+      "move": "Move",
+      "movedTo": "Moved to the end of {{list}}.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "What starts it"
+    },
     "kindLine": {
       "agent": "An agent answers in a channel, with an instruction of this step.",
       "post": "Posts a text in a channel, a thread or for the starter alone.",
@@ -5525,7 +5562,8 @@
       "wait": "Waits some minutes or until a time of day.",
       "condition": "Runs some steps when comparisons hold, others when not.",
       "record": "Writes a decision, an open question or an action item to the channel's record.",
-      "remind": "Sets a reminder for a person."
+      "remind": "Sets a reminder for a person.",
+      "parallel": "Runs branches of steps side by side and goes on once they ended."
     },
     "triggerKind": {
       "schedule": "On a schedule",

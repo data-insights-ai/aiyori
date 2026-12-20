@@ -18,6 +18,13 @@ import (
 // WakeAssistant opens a queued answer as chat does, once per reply id.
 func (c *fakeChat) WakeAssistant(_ context.Context, r wake.Request) error {
 	c.mu.Lock()
+	hook := c.posting
+	c.posting = nil
+	c.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, ok := c.messages[r.ReplyID]; ok {
 		return nil

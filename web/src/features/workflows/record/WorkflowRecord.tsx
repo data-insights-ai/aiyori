@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
-import { useKeptState } from '../../../ui/keptState';
-import { WorkflowEditor } from '../editor';
+import { builderLink } from '../builderLink';
 import type { Workflow } from '../queries';
 import { useOpenedWorkflow } from './link';
 import { RunView } from './RunView';
@@ -11,21 +11,24 @@ import { type Back, WorkflowDialog } from './WorkflowDialog';
 
 /**
  * The workflow the address opens (`?workflow=`), as its dialog, the run it
- * names (`&run=`), the start of a command's run or the editor of its
- * trigger and steps; nothing while it names
+ * names (`&run=`) or the start of a command's run; its Edit opens the
+ * builder of its trigger and steps, a page of its own; nothing while it names
  * none of `workflows`. Opening a run and going back are steps of the
  * address, so the browser's Back leads back too.
  *
  * These dialogs replace each other, so none of them knows what opened
- * the record: closing the editor or the start of a run focuses the
+ * the record: closing the start of a run focuses the
  * record's button that opened it, and closing the record its row
  * (ui/page/dialogs.tsx: focus returns to what opened it).
  */
 export function WorkflowRecord({
   workflows,
   channelOf,
+  from,
 }: {
   workflows: readonly Workflow[] | undefined;
+  /** The admins' overview holds it, which the builder leads back to. */
+  from?: 'admin';
   /** The workflow's channel by name, where the page does not name it. */
   channelOf?: (w: Workflow) => ReactNode;
 }) {
@@ -34,26 +37,13 @@ export function WorkflowRecord({
   // The action whose dialog closed last, of the workflow it was taken on:
   // another workflow, opened from its row, starts without it.
   const [closed, setBack] = useState<{ workflow: string; action: Back }>();
-  // Kept beyond this part, which the phone and desk layouts mount anew.
-  const [editing, setEditing] = useKeptState<string>('workflows.editing');
+  const navigate = useNavigate();
   const workflow = workflows?.find((w) => w.id === opened.workflow);
   // The record's end, by its close or the browser's Back, and the next
   // action forget it too.
   useReturnFocus(workflow?.id, setBack);
   if (!workflow) return null;
   const close = opened.close;
-  if (editing === workflow.id) {
-    return (
-      <WorkflowEditor
-        channelId={workflow.scope === 'channel' ? workflow.channelId : undefined}
-        workflow={workflow}
-        onClose={() => {
-          setEditing(undefined);
-          setBack({ workflow: workflow.id, action: 'edit' });
-        }}
-      />
-    );
-  }
   if (opened.run) {
     return (
       <RunView
@@ -96,7 +86,7 @@ export function WorkflowRecord({
       }}
       onEdit={() => {
         setBack(undefined);
-        setEditing(workflow.id);
+        void navigate(builderLink(workflow.id, from));
       }}
       onClose={close}
     />
