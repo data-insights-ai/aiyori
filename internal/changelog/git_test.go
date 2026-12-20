@@ -52,11 +52,11 @@ func TestUnreleasedStartsAtTheNewestReleaseTag(t *testing.T) {
 	}
 }
 
-// A release candidate is no base: the next candidate and the release
+// A pre-release is no base: the next pre-release and the release
 // list, and check the API against, everything since the last release.
-func TestAReleaseCandidateIsNoBase(t *testing.T) {
-	dir := gitRepo(t, []string{"feat: one", "feat!: two", "fix: three"},
-		map[int]string{0: "v0.4.7", 1: "v0.5.0-rc.1", 2: "v0.5.0-rc.2"})
+func TestAPreReleaseIsNoBase(t *testing.T) {
+	dir := gitRepo(t, []string{"feat: one", "feat!: two", "fix: three", "fix: four"},
+		map[int]string{0: "v0.4.7", 1: "v0.5.0-beta.1", 2: "v0.5.0-rc.1", 3: "v0.5.0-rc.2"})
 	repo := changelog.Repository{Dir: dir}
 	base, err := repo.Base(t.Context())
 	if err != nil || base != "v0.4.7" {

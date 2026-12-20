@@ -324,7 +324,7 @@ func originRepo(t *testing.T) (string, map[string]string) {
 	}
 	git("init", "-q", "-b", "main")
 	commit("a")
-	for _, tag := range []string{"v1.0.0", "v1.0.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
+	for _, tag := range []string{"v1.0.0", "v1.0.2", "v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
 		git("tag", "-a", tag, "-m", tag)
 	}
 	git("checkout", "-q", "-b", "side")

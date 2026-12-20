@@ -17,13 +17,14 @@ import (
 // releaseTag is a release's tag, as .github/workflows/release.yml takes it.
 var releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
 
-// candidateTag is a release candidate's tag, vX.Y.Z-rc.N with N from 1:
-// built and signed like a release, but never the base of the next one
-// (Base) and without a section of CHANGELOG.md.
-var candidateTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)-rc\.[1-9]\d*$`)
+// preReleaseTag is a pre-release's tag, a beta vX.Y.Z-beta.N or a release
+// candidate vX.Y.Z-rc.N with N from 1: built and signed like a release,
+// but never the base of the next one (Base) and without a section of
+// CHANGELOG.md.
+var preReleaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)-(?:beta|rc)\.[1-9]\d*$`)
 
-// Candidate reports whether version is a release candidate's tag.
-func Candidate(version string) bool { return candidateTag.MatchString(version) }
+// PreRelease reports whether version is a pre-release's tag.
+func PreRelease(version string) bool { return preReleaseTag.MatchString(version) }
 
 // Commit is a non-merge commit of the range.
 type Commit struct {
