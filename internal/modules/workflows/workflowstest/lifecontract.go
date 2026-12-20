@@ -39,7 +39,7 @@ func people(t *testing.T, s workflows.Store) {
 	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID}) {
 		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
 	}
-	if _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
+	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if named, err := s.RunsOf(t.Context(), person); err != nil || len(named) != 0 {

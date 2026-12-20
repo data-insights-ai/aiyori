@@ -99,10 +99,15 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 	if err := s.pausedHere(ctx, w); err != nil {
 		return Detail{}, err
 	}
-	if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
-		return Detail{}, forbidden(err)
+	data := map[string]string{"trigger.person": p.UserID.String()}
+	// A person's own workflow has no channel: its person starts it
+	// (AccessIn let no one else read it), and each step checks its place.
+	if !w.Personal() {
+		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
+			return Detail{}, forbidden(err)
+		}
+		data["trigger.place"] = w.ChannelID.String()
 	}
-	data := map[string]string{"trigger.person": p.UserID.String(), "trigger.place": w.ChannelID.String()}
 	if text != "" {
 		data["trigger.text"] = text
 	}
@@ -149,18 +154,22 @@ func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
 // newRun is a new run of w's current version in w's channel: for a
 // workspace workflow the labeled channel it runs in (InChannel), whose
 // id its trigger key holds, since one event or time starts a run in each
-// channel.
+// channel. A person's own workflow's run belongs to its person.
 func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.Run {
 	now := s.p.Now()
 	key := st.TriggerKey
 	if w.Workspace() {
 		key += ":" + w.ChannelID.String()
 	}
-	return workflows.Run{
+	r := workflows.Run{
 		ID: uuid.NewV7(), WorkflowID: w.ID, Version: w.Version, ChannelID: w.ChannelID, Trigger: st.Trigger, TriggerKey: key,
 		StartedBy: st.StartedBy, Depth: st.Depth, Data: st.Data, Position: "/steps/0",
 		Deadline: now.Add(workflows.RunTimeout), CreatedAt: now, UpdatedAt: now,
 	}
+	if w.Personal() {
+		r.PersonID = w.OwnerID
+	}
+	return r
 }
 
 // Cancel ends a run that has not ended, for a manager of its workflow.

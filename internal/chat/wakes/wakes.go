@@ -69,6 +69,10 @@ type Wake struct {
 	// workflow's, which acts as its own account): it counts in no
 	// person's runs of the hour, only in the paying channel's.
 	Unowned bool `json:"unowned,omitzero"`
+	// Personal is a person's own workflow's step (ADR 0037, "Billing"):
+	// the personal side of its owner pays, within their own runs of the
+	// hour, and no channel does (BilledChannelID is zero).
+	Personal bool `json:"personal,omitzero"`
 	// ConfirmedBy is who set a follow-up's or a task's instruction as
 	// their own, in the API or in a confirmation card; zero when an
 	// assistant set it unconfirmed, so it is not their words.

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Workflows (docs/adr/0037-workflows.md): a channel's Workflows tab with
-// its workflows, their runs and the channel's own limits; the admins'
+// its workflows, their runs and the channel's own limits; Settings →
+// Workflows with the caller's own; the admins'
 // overview of every workflow with the workspace's policy; the catalog of
 // kinds and the events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { adminRoute } from '../../app/baseRoutes';
+import { adminRoute, settingsRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { workflowEventKeys } from './realtime';
 
@@ -15,7 +16,15 @@ const overviewRoute = createRoute({
   component: lazyRouteComponent(() => import('./overview'), 'WorkflowsOverview'),
 });
 
+// Settings → Workflows: the caller's own (scope person).
+const ownRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: 'workflows',
+  component: lazyRouteComponent(() => import('./own'), 'OwnWorkflows'),
+});
+
 export const workflows = {
+  settings: [{ group: 'account', label: 'workflows.own.title', route: ownRoute, guests: true }],
   admin: [{ group: 'organization', label: 'workflows.overview.title', route: overviewRoute }],
   channelTabs: [
     {

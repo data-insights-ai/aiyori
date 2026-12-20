@@ -13,7 +13,7 @@ import { InteractiveMessage } from '../forms';
 import { PollMessage } from '../polls';
 import { Markdown } from '../markdown';
 import { PersonaAvatar } from './PersonaAvatar';
-import { KindBadge, OriginBadge } from './AuthorBadges';
+import { AutomationBadge, KindBadge, OriginBadge } from './AuthorBadges';
 import { MessageCards } from './MessageCards';
 import { MessageActions, useMessageGestures } from '../actions';
 import { MessageMarks } from './MessageMarks';
@@ -49,9 +49,13 @@ export function useMessageNaming(message: Message) {
     ...zoned(timeZone),
     ...clock,
   });
-  const key =
-    message.authorKind === 'assistant' ? 'chat.message.assistantLabel' : 'chat.message.label';
-  return { person, author, time, label: t(key, { name: author, time }) };
+  const key = message.automation
+    ? 'chat.message.automationLabel'
+    : message.authorKind === 'assistant'
+      ? 'chat.message.assistantLabel'
+      : 'chat.message.label';
+  const workflow = message.automation?.workflowName;
+  return { person, author, time, label: t(key, { name: author, time, workflow }) };
 }
 
 /** One message: its author and time unless it continues their group, the
@@ -342,7 +346,7 @@ function Extras({ message, mine, author }: { message: Message; mine: boolean; au
 }
 
 /** The author, who opens their profile card, a badge for an app or an
- * assistant, a priority, and the time above a group; a message that
+ * assistant or for the author's own workflow that posted it, a priority, and the time above a group; a message that
  * continues the group shows it only for its priority. */
 function Head({
   message,
@@ -368,6 +372,7 @@ function Head({
       ) : (
         <KindBadge kind={message.authorKind} authorId={message.authorId} />
       )}
+      <AutomationBadge automation={message.automation} />
       <PriorityMark priority={message.priority} />
       <time className="msg-time" dateTime={message.createdAt}>
         {time}

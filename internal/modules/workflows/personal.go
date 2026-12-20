@@ -25,17 +25,22 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 	return PersonalData{Workflows: owned, Versions: written}, nil
 }
 
-// ErasePerson pauses the workflows a person owns, which are their
-// channels' and stay, and takes the person's id off them and off the
-// versions they wrote. A workflow without owner acts for nobody until a
-// manager enables it again and becomes its owner (ADR 0037, "Identity").
+// ErasePerson deletes the person's own workflows with their runs, which
+// go with the account (ADR 0037, "Identity"), pauses the channels'
+// workflows they own, which are their channels' and stay, and takes the
+// person's id off them and off the versions they wrote. A workflow
+// without owner acts for nobody until a manager enables it again and
+// becomes its owner.
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	paused, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now())
+	paused, deleted, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now())
 	if err != nil {
 		return err
 	}
 	for _, w := range paused {
 		s.record(ctx, identity.Principal{}, audit.WorkflowPaused, w)
+	}
+	for _, w := range deleted {
+		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w)
 	}
 	return nil
 }

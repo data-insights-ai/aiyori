@@ -36,6 +36,9 @@ type Checked struct {
 	Places     []Named
 	People     []Named
 	Assistants []Named
+	// Unplaced are the place fields left empty, by path: the workflow's own
+	// channel there, which a person's workflow does not have.
+	Unplaced []string
 	// AgentSteps are the ids of the agent steps, for who pays.
 	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
@@ -242,6 +245,8 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 			c.checkValue(n.path+"/"+f.Name, f, v, sc)
 		case f.Required:
 			c.add(n.path+"/"+f.Name, CodeNeeded, nil)
+		case f.Type == FieldPlace:
+			c.out.Unplaced = append(c.out.Unplaced, n.path+"/"+f.Name)
 		}
 	}
 }

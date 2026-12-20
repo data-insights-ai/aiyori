@@ -83,6 +83,7 @@ type WorkflowsRun struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	EndedAt    *time.Time
+	PersonID   *uuid.UUID
 }
 
 type WorkflowsRunStep struct {

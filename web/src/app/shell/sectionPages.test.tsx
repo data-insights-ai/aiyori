@@ -27,7 +27,10 @@ test('the settings name their sections in groups, and the first one opens beside
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   const nav = screen.getByRole('navigation', { name: 'Settings sections' });
   expect(groupsOf(nav)).toEqual([
-    ['Account', ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors']],
+    [
+      'Account',
+      ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors', 'Workflows'],
+    ],
     ['Workspace', ['Groups', 'Custom emoji']],
     ['Security and privacy', ['Devices', 'API keys', 'Privacy', 'Encryption']],
   ]);

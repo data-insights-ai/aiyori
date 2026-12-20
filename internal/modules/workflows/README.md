@@ -41,6 +41,22 @@ versions, checks them against the catalog of kinds, and runs them.
   sees and starts only workflows whose every place is one of them.
 - Every new definition is a new version; an update names the version it
   read (409 otherwise). A channel holds the policy's workflows at most.
+- A person's own workflow (scope `person`, `person.go`) is theirs alone:
+  only they list (`ListOwn`, `listWorkflows?scope=person`), read and
+  change it, admins neither, and a key limited to channels reaches none;
+  only an account of kind person creates one. Its row has no owner and
+  `channel_id` is the person (so the release before ignores it, and the
+  per-channel unique name and limit hold per person); in Go `OwnerID`
+  is the person and `ChannelID` zero. It acts as its person, as they
+  may act then (`runs/person.go`), with no account of its own: every
+  message it posts carries `chat.Automation`, which readers see and which
+  starts no message trigger. Every trigger and step names its place
+  (`personPlace`), it has no slash command (`personCommand`), and a
+  direct conversation is a place. Its runs have the zero channel and
+  `person_id`; their events go to `user:<id>`, the workspace default
+  retention applies, and its agent steps are paid by the personal side
+  (`wakes.Wake.Personal`) within the person's hour. The erasure deletes
+  it with its runs; the export holds its steps and runs.
 - A workspace workflow (scope `workspace`, `internal/workspace/`) is the
   admins' alone (`workflow:admin-read`/`admin-write`): its place is a
   label of chat's (`label_id`; `channel_id` is the zero id and it has no

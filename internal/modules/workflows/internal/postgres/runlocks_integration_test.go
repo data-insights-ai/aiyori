@@ -365,7 +365,7 @@ func TestAnErasureWaitsForAMoveOfTheRunsItChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	moveBeside(t, pool, w, r.ID, func() error {
-		_, err := store.ErasePerson(context.Background(), w.OwnerID, runsAt.Add(time.Hour))
+		_, _, err := store.ErasePerson(context.Background(), w.OwnerID, runsAt.Add(time.Hour))
 		return err
 	})
 	if got, err := store.RunsOf(t.Context(), w.OwnerID); err != nil || len(got) != 0 {

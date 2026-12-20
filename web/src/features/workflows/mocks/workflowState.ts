@@ -115,9 +115,16 @@ export function ownedByCaller(): { ownerId?: string } {
 }
 
 /** A workflow changed: its channel, or each channel a workspace
- * workflow's label is on, hears of it with its ids, the admin (the mock's
+ * workflow's label is on, hears of it with its ids, its person alone of
+ * their own, the admin (the mock's
  * caller) without any, as the server tells every admin. */
 export function changed(w: Workflow) {
+  if (w.scope === 'person') {
+    // A person's own: only its person hears of it, without a channel.
+    if (w.ownerId)
+      mockRealtime.emit(`user:${w.ownerId}`, { type: 'workflow.changed', workflowId: w.id });
+    return;
+  }
   const channels = w.channelId
     ? [w.channelId]
     : chat.channels.filter((c) => w.labelId && channelHasLabel(c.id, w.labelId)).map((c) => c.id);

@@ -35,7 +35,7 @@ func toRun(r gen.WorkflowsRun) (workflows.Run, error) {
 		ID: r.ID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, State: workflows.RunState(r.State),
 		Trigger: r.Trigger, TriggerKey: r.TriggerKey, StartedBy: orZero(r.StartedBy), Depth: int(r.Depth), Data: data,
 		Position: r.Position, WaitUntil: orZeroTime(r.WaitUntil), Deadline: r.Deadline, Error: orEmpty(r.Error),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: orZeroTime(r.EndedAt),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: orZeroTime(r.EndedAt), PersonID: orZero(r.PersonID),
 	}, nil
 }
 

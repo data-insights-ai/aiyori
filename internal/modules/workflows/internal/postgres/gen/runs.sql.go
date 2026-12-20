@@ -180,7 +180,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = $1 AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = $1 AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $2)
 FOR UPDATE OF w
 `
@@ -240,7 +240,7 @@ SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $1)
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT $2
@@ -253,7 +253,8 @@ type DueSchedulesParams struct {
 
 // Workflows with a schedule trigger whose next time is unknown, of an
 // older version, or due: candidates, read without a lock. A workspace
-// workflow has no owner; it fires in every channel with its label.
+// workflow has no owner; it fires in every channel with its label. A
+// person's own keeps its person in channel_id.
 func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, dueSchedules, arg.Now, arg.MaxWorkflows)
 	if err != nil {
@@ -485,8 +486,8 @@ func (q *Queries) InsertAccountPlace(ctx context.Context, arg InsertAccountPlace
 
 const insertRun = `-- name: InsertRun :exec
 INSERT INTO workflows.runs (id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data,
-    position, wait_until, deadline, error, created_at, updated_at, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+    position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 `
 
 type InsertRunParams struct {
@@ -507,6 +508,7 @@ type InsertRunParams struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	EndedAt    *time.Time
+	PersonID   *uuid.UUID
 }
 
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
@@ -528,6 +530,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.EndedAt,
+		arg.PersonID,
 	)
 	return err
 }
@@ -717,7 +720,7 @@ func (q *Queries) OpenRunCounts(ctx context.Context) ([]OpenRunCountsRow, error)
 }
 
 const overdueRuns = `-- name: OverdueRuns :many
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs
 WHERE ended_at IS NULL AND deadline <= $1
 ORDER BY deadline
 LIMIT $2
@@ -756,6 +759,7 @@ func (q *Queries) OverdueRuns(ctx context.Context, arg OverdueRunsParams) ([]Wor
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndedAt,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -768,7 +772,7 @@ func (q *Queries) OverdueRuns(ctx context.Context, arg OverdueRunsParams) ([]Wor
 }
 
 const run = `-- name: Run :one
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE id = $1
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs WHERE id = $1
 `
 
 func (q *Queries) Run(ctx context.Context, id uuid.UUID) (WorkflowsRun, error) {
@@ -792,12 +796,13 @@ func (q *Queries) Run(ctx context.Context, id uuid.UUID) (WorkflowsRun, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const runAtStep = `-- name: RunAtStep :one
-SELECT r.id, r.workflow_id, r.version, r.channel_id, r.state, r.trigger, r.trigger_key, r.started_by, r.depth, r.data, r.position, r.wait_until, r.deadline, r.error, r.created_at, r.updated_at, r.ended_at FROM workflows.runs r
+SELECT r.id, r.workflow_id, r.version, r.channel_id, r.state, r.trigger, r.trigger_key, r.started_by, r.depth, r.data, r.position, r.wait_until, r.deadline, r.error, r.created_at, r.updated_at, r.ended_at, r.person_id FROM workflows.runs r
 JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
 WHERE s.effect_id = $1 AND s.state = 'running' AND r.state IN ('waiting', 'running')
 `
@@ -824,12 +829,13 @@ func (q *Queries) RunAtStep(ctx context.Context, effectID uuid.UUID) (WorkflowsR
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const runByTrigger = `-- name: RunByTrigger :one
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE workflow_id = $1 AND trigger_key = $2
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs WHERE workflow_id = $1 AND trigger_key = $2
 `
 
 type RunByTriggerParams struct {
@@ -858,12 +864,13 @@ func (q *Queries) RunByTrigger(ctx context.Context, arg RunByTriggerParams) (Wor
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
 
 const runForUpdate = `-- name: RunForUpdate :one
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE id = $1 FOR UPDATE
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) RunForUpdate(ctx context.Context, id uuid.UUID) (WorkflowsRun, error) {
@@ -887,6 +894,7 @@ func (q *Queries) RunForUpdate(ctx context.Context, id uuid.UUID) (WorkflowsRun,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
@@ -952,7 +960,7 @@ func (q *Queries) RunSteps(ctx context.Context, runID uuid.UUID) ([]WorkflowsRun
 }
 
 const runs = `-- name: Runs :many
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs
 WHERE workflow_id = $1 AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR id < $3::uuid)
   AND ($4::uuid = '00000000-0000-0000-0000-000000000000' OR channel_id = $4::uuid)
 ORDER BY id DESC
@@ -998,6 +1006,7 @@ func (q *Queries) Runs(ctx context.Context, arg RunsParams) ([]WorkflowsRun, err
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndedAt,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -1010,8 +1019,8 @@ func (q *Queries) Runs(ctx context.Context, arg RunsParams) ([]WorkflowsRun, err
 }
 
 const runsOf = `-- name: RunsOf :many
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
-WHERE started_by = $1::uuid
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id FROM workflows.runs
+WHERE started_by = $1::uuid OR person_id = $1::uuid
    OR data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
@@ -1019,7 +1028,8 @@ ORDER BY id
 `
 
 // The runs that name a person: started by them, or whose trigger names
-// them as who asked, who wrote or who joined.
+// them as who asked, who wrote or who joined, and the runs of
+// their own workflows.
 func (q *Queries) RunsOf(ctx context.Context, userID uuid.UUID) ([]WorkflowsRun, error) {
 	rows, err := q.db.Query(ctx, runsOf, userID)
 	if err != nil {
@@ -1047,6 +1057,7 @@ func (q *Queries) RunsOf(ctx context.Context, userID uuid.UUID) ([]WorkflowsRun,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndedAt,
+			&i.PersonID,
 		); err != nil {
 			return nil, err
 		}
@@ -1101,7 +1112,7 @@ WHERE id = (
     ORDER BY q.created_at, q.id
     LIMIT 1
 ) AND state = 'queued'
-RETURNING id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at
+RETURNING id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id
 `
 
 type StartQueuedParams struct {
@@ -1136,6 +1147,7 @@ func (q *Queries) StartQueued(ctx context.Context, arg StartQueuedParams) (Workf
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndedAt,
+		&i.PersonID,
 	)
 	return i, err
 }
@@ -1145,7 +1157,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND w.owner_id IS NOT NULL
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'person')
   AND v.definition -> 'trigger' ->> 'kind' = $1::text
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = $2::uuid::text
 ORDER BY w.created_at, w.id
@@ -1173,8 +1185,9 @@ type TriggeredRow struct {
 	LabelID      *uuid.UUID
 }
 
-// The enabled workflows with an owner whose current trigger is of a kind
-// and listens in a channel: the place it names, else its own channel.
+// The enabled workflows with an owner (a person's own have theirs in
+// channel_id) whose current trigger is of a kind and listens in a
+// channel: the place it names, else its own channel.
 func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]TriggeredRow, error) {
 	rows, err := q.db.Query(ctx, triggered, arg.Kind, arg.ChannelID)
 	if err != nil {
@@ -1383,7 +1396,8 @@ func (q *Queries) WorkflowState(ctx context.Context, id uuid.UUID) (WorkflowStat
 }
 
 const workflowsOfPerson = `-- name: WorkflowsOfPerson :many
-SELECT w.id FROM workflows.workflows w WHERE w.owner_id = $1::uuid
+SELECT w.id FROM workflows.workflows w
+WHERE w.owner_id = $1::uuid OR (w.scope = 'person' AND w.channel_id = $1::uuid)
 UNION
 SELECT r.workflow_id FROM workflows.runs r
 WHERE r.started_by = $1::uuid
@@ -1393,8 +1407,8 @@ WHERE r.started_by = $1::uuid
 ORDER BY 1
 `
 
-// The workflows an erasure of a person changes: those they own and those
-// with a run that names them, in the order their locks are taken.
+// The workflows an erasure of a person changes: those they own, their
+// own ones, and those with a run that names them, in the order their locks are taken.
 func (q *Queries) WorkflowsOfPerson(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, workflowsOfPerson, userID)
 	if err != nil {

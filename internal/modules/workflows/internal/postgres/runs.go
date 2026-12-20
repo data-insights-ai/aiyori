@@ -82,7 +82,7 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 		ID: r.ID, WorkflowID: r.WorkflowID, Version: safecast.IntToInt32(r.Version), ChannelID: r.ChannelID, State: string(r.State),
 		Trigger: r.Trigger, TriggerKey: r.TriggerKey, StartedBy: nullable(r.StartedBy), Depth: safecast.IntToInt32(r.Depth), Data: data,
 		Position: r.Position, WaitUntil: timePtr(r.WaitUntil), Deadline: r.Deadline, Error: textPtr(r.Error),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: timePtr(r.EndedAt),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, EndedAt: timePtr(r.EndedAt), PersonID: nullable(r.PersonID),
 	})
 	if err != nil {
 		return workflows.Run{}, false, err

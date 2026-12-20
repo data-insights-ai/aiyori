@@ -740,7 +740,9 @@
       "appOf": "App of {{name}}",
       "outsideAgent": "Outside agent",
       "outsideAgentOf": "Outside agent of {{name}}",
-      "agentLogged": "Every call of an agent is logged."
+      "agentLogged": "Every call of an agent is logged.",
+      "byWorkflow": "by workflow {{name}}",
+      "automationLabel": "{{name}}, by workflow {{workflow}}, at {{time}}"
     },
     "day": {
       "today": "Today",
@@ -5273,7 +5275,8 @@
       "channelFull": "This channel holds as many workflows as allowed.",
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
       "forbidden": "Only the workspace's admins create and change workflows.",
-      "unknownAgent": "An agent you cannot see"
+      "unknownAgent": "An agent you cannot see",
+      "newOwnTitle": "New workflow of your own"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5342,7 +5345,9 @@
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
       "zoneWithUntil": "A time zone goes only with “until”.",
-      "agent": "Choose an enabled agent that runs in Aiyori."
+      "agent": "Choose an enabled agent that runs in Aiyori.",
+      "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
+      "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel."
     },
     "field": {
       "id": "Step id",
@@ -5522,6 +5527,13 @@
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel."
-    }
+    },
+    "own": {
+      "title": "Workflows",
+      "intro": "Your own workflows. Only you see them, admins neither. They act as you wherever you may post, and every message they post shows \"by workflow\" next to your name. Your personal AI budget pays for their agent steps.",
+      "none": "No workflows of your own yet",
+      "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it."
+    },
+    "ownWorkflow": "You (your own workflow)"
   }
 }

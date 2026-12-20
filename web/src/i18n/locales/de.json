@@ -740,7 +740,9 @@
       "appOf": "App von {{name}}",
       "outsideAgent": "Externer Agent",
       "outsideAgentOf": "Externer Agent von {{name}}",
-      "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert."
+      "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert.",
+      "byWorkflow": "durch Workflow {{name}}",
+      "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}"
     },
     "day": {
       "today": "Heute",
@@ -5273,7 +5275,8 @@
       "channelFull": "Dieser Kanal hat so viele Workflows wie erlaubt.",
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
-      "unknownAgent": "Ein Agent, den Sie nicht sehen"
+      "unknownAgent": "Ein Agent, den Sie nicht sehen",
+      "newOwnTitle": "Neuer eigener Workflow"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5342,7 +5345,9 @@
       "weekdaysOrDay": "Entweder Wochentage oder ein Tag des Monats.",
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
-      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft."
+      "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
+      "personPlace": "Wählen Sie einen Kanal oder eine {{open}}Referenz{{close}}: Ein eigener Workflow hat keinen eigenen Kanal.",
+      "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5522,6 +5527,13 @@
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal."
-    }
+    },
+    "own": {
+      "title": "Workflows",
+      "intro": "Ihre eigenen Workflows. Nur Sie sehen sie, auch Admins nicht. Sie handeln als Sie, wo immer Sie schreiben dürfen, und jede Nachricht, die sie schreiben, zeigt neben Ihrem Namen „durch Workflow“. Ihre eigenen KI-Mittel bezahlen ihre Agenten-Schritte.",
+      "none": "Noch keine eigenen Workflows",
+      "noneBody": "Ein eigener Workflow schreibt, fragt oder erinnert für Sie nach Zeitplan, bei einer Nachricht oder wenn Sie ihn starten."
+    },
+    "ownWorkflow": "Sie (Ihr eigener Workflow)"
   }
 }

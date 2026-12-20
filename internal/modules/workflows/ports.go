@@ -81,17 +81,23 @@ type Store interface {
 	Delete(ctx context.Context, id uuid.UUID, ev Event) error
 	// Versions returns up to limit versions below before, the newest first.
 	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
-	// OwnedBy returns the workflows a person owns, oldest first.
+	// PersonWorkflows returns a person's own workflows (scope person),
+	// oldest first.
+	PersonWorkflows(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
+	// OwnedBy returns the workflows a person owns, oldest first, their own
+	// (scope person) among them.
 	OwnedBy(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
 	// VersionsBy returns the versions a person wrote, oldest first.
 	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
-	// ErasePerson pauses the workflows the person owns and makes them, the
+	// ErasePerson deletes the person's own workflows (scope person), with
+	// their runs, and returns them in deleted; it pauses the channels'
+	// workflows the person owns and makes them, the
 	// versions they wrote and every run that names them (RunsOf) name them
 	// no more, as changed at at: a run loses who started it and each
 	// trigger value that names or quotes them. Every workflow that lost
 	// its owner gets its event, and it returns the ones it paused, those
 	// that were enabled.
-	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
+	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) (paused, deleted []Workflow, err error)
 	// Policy returns the workspace's policy; DefaultPolicy while none was set.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p if the stored policy is still at version from,

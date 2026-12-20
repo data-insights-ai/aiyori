@@ -31,11 +31,15 @@ const firstDraft = (kinds: readonly WorkflowKind[]): Definition => ({
 /** The draft and what goes with it: its name and definition, the version
  * it was read from (a conflict's reload replaces it), validateWorkflow's
  * answer and what the cards read (`editing`, once the catalog is there). */
-function useDraft(channelId: string | undefined, workflow: Workflow | undefined) {
+function useDraft(
+  channelId: string | undefined,
+  workflow: Workflow | undefined,
+  personal: boolean,
+) {
   const kinds = useWorkflowKinds();
   // Kept beyond the dialog: the phone and desk layouts mount it anew as
   // a window resizes or a phone turns, and the draft stays.
-  const [kept, keep] = useKeptState<Kept>(draftKey(channelId, workflow));
+  const [kept, keep] = useKeptState<Kept>(draftKey(personal ? 'own' : channelId, workflow));
   const held: Kept = kept ?? keptOf(workflow);
   const { base, name, labelId } = held;
   const [said, setSaid] = useState('');
@@ -46,8 +50,8 @@ function useDraft(channelId: string | undefined, workflow: Workflow | undefined)
   const setLabel = (next: string) => {
     keep({ ...held, labelId: next });
   };
-  const workspace = channelId === undefined;
-  const request = definition && requestOf(channelId, labelId, name, definition);
+  const workspace = channelId === undefined && !personal;
+  const request = definition && requestOf(whoseOf(channelId, personal, labelId), name, definition);
   const validation = useValidation(request);
   const problemText = useProblemText();
   const problems = validation.data?.problems;
@@ -66,6 +70,7 @@ function useDraft(channelId: string | undefined, workflow: Workflow | undefined)
       stepKinds,
       announce: setSaid,
       workspace,
+      personal,
     };
   const restart = (w: Workflow) => {
     keep(keptOf(w));
@@ -107,18 +112,29 @@ const keptOf = (w: Workflow | undefined): Kept => ({
   labelId: w?.labelId ?? '',
 });
 
-/** What validateWorkflow and saving get. Without a channel the workflow
- * is the workspace's: its place is a label, which the server asks for
- * (problem label) until one is chosen. */
-function requestOf(
-  channelId: string | undefined,
-  labelId: string,
-  name: string,
-  definition: Definition,
-): WorkflowRequest {
-  if (channelId !== undefined) return { scope: 'channel', channelId, name, definition };
-  return { scope: 'workspace', ...(labelId ? { labelId } : {}), name, definition };
+/** Whose a draft is: a channel's, the caller's own (person), or the
+ * workspace's, whose place is a label, which the server asks for (problem
+ * label) until one is chosen. */
+type Whose =
+  | { scope: 'channel'; channelId: string }
+  | { scope: 'person' }
+  | { scope: 'workspace'; labelId: string };
+
+/** What validateWorkflow and saving get. */
+function requestOf(whose: Whose, name: string, definition: Definition): WorkflowRequest {
+  if (whose.scope === 'workspace') {
+    const { labelId } = whose;
+    return { scope: 'workspace', ...(labelId ? { labelId } : {}), name, definition };
+  }
+  return { ...whose, name, definition };
 }
+
+const whoseOf = (channelId: string | undefined, personal: boolean, labelId: string): Whose =>
+  personal
+    ? { scope: 'person' }
+    : channelId === undefined
+      ? { scope: 'workspace', labelId }
+      : { scope: 'channel', channelId };
 
 const draftKey = (channelId: string | undefined, w: Workflow | undefined) =>
   `workflows.draft.${w?.id ?? `new.${channelId ?? 'workspace'}`}`;
@@ -135,17 +151,21 @@ const draftKey = (channelId: string | undefined, w: Workflow | undefined) =>
  */
 export function WorkflowEditor({
   channelId,
+  personal = false,
   workflow,
   onClose,
 }: {
-  /** The channel the workflow is of; undefined for the workspace's. */
+  /** The channel the workflow is of; undefined for the workspace's and
+   * the caller's own. */
   channelId: string | undefined;
+  /** The caller's own workflow (scope person), of no channel. */
+  personal?: boolean;
   /** The workflow to change; none creates one. */
   workflow?: Workflow;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const draft = useDraft(channelId, workflow);
+  const draft = useDraft(channelId, workflow, personal);
   const save = useSaveWorkflow(draft.base);
   // A taken name is the name field's problem; the draft stays as it is.
   const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
@@ -160,7 +180,9 @@ export function WorkflowEditor({
           ? t('workflows.editor.editTitle', { name: workflow.name })
           : draft.workspace
             ? t('workflows.editor.newWorkspaceTitle')
-            : t('workflows.editor.newTitle')
+            : personal
+              ? t('workflows.editor.newOwnTitle')
+              : t('workflows.editor.newTitle')
       }
       eyebrow={t('workflows.record.eyebrow')}
       submitLabel={draft.base ? t('workflows.editor.save') : t('workflows.editor.create')}

@@ -9,7 +9,7 @@ import { resetIdentityMock } from '../../identity/mocks/identity';
 import { envelopes, mockRuntimeChanged, researchAgent } from '../../invocations/mocks/agents';
 import { me } from '../mocks/chatState';
 import { renderPage } from '../testing';
-import { KindBadge } from './AuthorBadges';
+import { AutomationBadge, KindBadge } from './AuthorBadges';
 
 test("a person's own service account reads as their app", async () => {
   resetIdentityMock(true);
@@ -53,4 +53,14 @@ test('an outside agent reads as one, an assistant as one, and each says its call
   expect(await screen.findByText('Outside agent')).toBeInTheDocument();
   expect(screen.getByText('Assistant')).toBeInTheDocument();
   expect(screen.getAllByText('Every call of an agent is logged.')).toHaveLength(2);
+});
+
+test("a person's message their own workflow posted names the workflow", async () => {
+  renderPage(() => (
+    <>
+      <AutomationBadge automation={{ workflowName: 'Morning digest' }} />
+      <AutomationBadge automation={undefined} />
+    </>
+  ));
+  expect(await screen.findByText('by workflow Morning digest')).toBeInTheDocument();
 });

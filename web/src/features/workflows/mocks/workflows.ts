@@ -23,8 +23,10 @@ function created(body: WorkflowRequest): Workflow {
   return {
     id: crypto.randomUUID(),
     scope: body.scope,
-    // A workspace workflow's place is its label; it has no owner.
-    ...(workspace ? { labelId: body.labelId ?? '' } : { channelId: body.channelId ?? '' }),
+    // A workspace workflow's place is its label; it has no owner. A
+    // person's own has no channel.
+    ...(workspace ? { labelId: body.labelId ?? '' } : {}),
+    ...(body.scope === 'channel' ? { channelId: body.channelId ?? '' } : {}),
     name: body.name,
     ...(workspace ? {} : ownedByCaller()),
     enabled: body.enabled ?? true,
@@ -57,6 +59,12 @@ function applied(w: Workflow, change: components['schemas']['WorkflowChange']): 
     updatedAt: new Date().toISOString(),
   };
 }
+
+/** Whether a workflow is the caller's own (scope person). */
+const isOwn = (w: Workflow) => w.scope === 'person' && w.ownerId === ownedByCaller().ownerId;
+
+/** Whether the caller changes a workflow: their own, or as a manager. */
+const mayChange = (w: Workflow) => isOwn(w) || (w.scope !== 'person' && state.manageable);
 
 /** Whether the caller reads a channel, as chat lets them: an admin too
  * only a private channel they are in. */
@@ -112,9 +120,11 @@ function takenIn(w: Workflow): number {
 function page(cursor: string | null, limit: number, scope: string | null) {
   const sorted = current()
     .workflows.filter((w) =>
-      w.scope === 'workspace'
-        ? scope !== 'channel'
-        : scope !== 'workspace' && readable(w.channelId ?? ''),
+      w.scope === 'person'
+        ? false
+        : w.scope === 'workspace'
+          ? scope !== 'channel'
+          : scope !== 'workspace' && readable(w.channelId ?? ''),
     )
     .sort((a, b) => a.id.localeCompare(b.id));
   const after = cursor ? sorted.filter((w) => w.id > cursor) : sorted;
@@ -143,6 +153,13 @@ export const workflowsHandlers = [
   http.get('/workflows', ({ query, response }) => {
     const channelId = query.get('channelId');
     if (!channelId) {
+      // A person's own workflows, which nobody else sees.
+      if (query.get('scope') === 'person')
+        return response(200).json({
+          items: current()
+            .workflows.filter(isOwn)
+            .map((w) => ({ ...viewedHere(w), manageable: true })),
+        });
       if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
       return response(200).json(
         page(query.get('cursor'), Number(query.get('limit') ?? 50), query.get('scope')),
@@ -160,9 +177,11 @@ export const workflowsHandlers = [
   http.post('/workflows', async ({ request, response }) => {
     const body = await request.json();
     const { workflows } = current();
-    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    const own = body.scope === 'person';
+    if (!own && !state.manageable) return response('default').json(forbidden(), { status: 403 });
     if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
-    const same = (w: Workflow) => w.scope === body.scope && w.channelId === body.channelId;
+    const same = (w: Workflow) =>
+      own ? isOwn(w) : w.scope === body.scope && w.channelId === body.channelId;
     if (workflows.some((w) => same(w) && w.name === body.name))
       return response('default').json(nameTaken(), { status: 409 });
     const w = created(body);
@@ -192,7 +211,7 @@ export const workflowsHandlers = [
     const i = workflows.findIndex((x) => x.id === params.workflowId);
     const w = workflows[i];
     if (!w) return response('default').json(problem(404), { status: 404 });
-    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (!mayChange(w)) return response('default').json(forbidden(), { status: 403 });
     const change = await request.json();
     if (change.version !== w.version)
       return response('default').json(versionStale(), { status: 409 });
@@ -211,7 +230,7 @@ export const workflowsHandlers = [
     const s = current();
     const w = s.workflows.find((x) => x.id === params.workflowId);
     if (!w) return response('default').json(problem(404), { status: 404 });
-    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (!mayChange(w)) return response('default').json(forbidden(), { status: 403 });
     s.workflows = s.workflows.filter((x) => x.id !== w.id);
     s.runs = s.runs.filter((r) => r.workflowId !== w.id);
     changed(w);

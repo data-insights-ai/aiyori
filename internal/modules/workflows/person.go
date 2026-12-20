@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+// A person's own workflows (ADR 0037, "Who creates, sees and runs",
+// scope person): every person creates, reads and changes their own, and
+// nobody else sees them, admins included. Such a workflow has no channel:
+// it acts as its person wherever they may act, names each place it acts
+// in, and its runs belong to the person.
+
+import (
+	"context"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+// ListOwn returns the caller's own workflows, oldest first: one page, as
+// a person holds at most the policy's workflows. A key limited to
+// channels gets none, as it reaches no workflow without a channel.
+func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
+	p, err := s.person(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if p.Limited() {
+		return []Workflow{}, nil
+	}
+	out, err := s.p.Store.PersonWorkflows(ctx, p.UserID)
+	for i := range out {
+		out[i].Manageable = true
+	}
+	return out, err
+}
+
+// person is the caller when they are a person: only a person keeps
+// workflows of their own, which act as them. An assistant or another
+// service account acts for someone else, and has no personal side to pay.
+func (s *Service) person(ctx context.Context) (identity.Principal, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return p, err
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{p.UserID})
+	if err != nil {
+		return p, err
+	}
+	if kinds[p.UserID] != identity.KindPerson {
+		return p, ErrForbidden
+	}
+	return p, nil
+}
+
+// readOwn is a person's workflow for its person alone, who manages it;
+// anyone else, an admin too, finds none.
+func readOwn(p identity.Principal, w Workflow) (Workflow, error) {
+	if p.UserID != w.OwnerID || p.Limited() {
+		return Workflow{}, ErrNotFound
+	}
+	return w, nil
+}
+
+// checkPerson checks what a person's workflow names: no channel and no
+// label, a place on every trigger and step that acts in one, since it
+// has no channel to stand in for an empty one, and no slash command,
+// which is a channel's. The caller must be a person.
+func (s *Service) checkPerson(ctx context.Context, r Request, checked definition.Checked) ([]Problem, error) {
+	if _, err := s.person(ctx); err != nil {
+		return nil, err
+	}
+	var out []Problem
+	if r.ChannelID != (uuid.UUID{}) {
+		out = append(out, problem("/channelId", definition.CodeScopeField, definition.Params{"scope": ScopeChannel}))
+	}
+	if r.LabelID != (uuid.UUID{}) {
+		out = append(out, problem("/labelId", definition.CodeScopeField, definition.Params{"scope": ScopeWorkspace}))
+	}
+	for _, path := range checked.Unplaced {
+		out = append(out, problem("/definition"+path, definition.CodePersonPlace, nil))
+	}
+	if definition.CommandOf(r.Definition) != "" {
+		out = append(out, problem(commandPath, definition.CodePersonCommand, nil))
+	}
+	return out, nil
+}
+
+// personalPayers are a person's workflow's agent steps, each paid by
+// the personal side of its owner (ADR 0037, "Billing").
+func personalPayers(c definition.Checked) []Payer {
+	out := make([]Payer, 0, len(c.AgentSteps))
+	for _, id := range c.AgentSteps {
+		out = append(out, Payer{StepID: id, Side: SidePersonal})
+	}
+	return out
+}

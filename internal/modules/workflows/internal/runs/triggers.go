@@ -24,8 +24,9 @@ import (
 // chat's message.posted, and may run again: a message starts one run per
 // workflow. Each workflow reads the message as its owner, so it hears
 // only where the owner reads. Only a person's message fires one: a
-// workflow's own posts (its service account), an assistant's answer and
-// an integration's message fire none, so no workflow loops on itself
+// workflow's own posts (its service account, or a person's own workflow's
+// marked as automation), an assistant's answer and an integration's
+// message fire none, so no workflow loops on itself
 // (ADR 0037, "Limits"). An end-to-end encrypted or direct conversation is
 // never a place.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
@@ -64,7 +65,7 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	if err != nil {
 		return err
 	}
-	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
+	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson || m.Automation != nil {
 		return nil
 	}
 	if ok, err := active(m.AuthorID); err != nil || !ok {

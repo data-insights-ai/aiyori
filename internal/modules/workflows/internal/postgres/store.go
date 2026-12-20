@@ -108,7 +108,8 @@ func writeCommandsChanged(ctx context.Context, events *outbox.Writer) error {
 }
 
 // writeChanged writes ev for the channel's screens and, for a workflow's
-// change, the admins' overview's event, in the change's transaction.
+// change, the admins' overview's event, in the change's transaction. A
+// person's own workflow is no admin's: only its person hears of it.
 func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event) error {
 	for _, one := range ev.Each() {
 		payload, err := one.Payload()
@@ -124,7 +125,7 @@ func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event
 			return err
 		}
 	}
-	if ev.WorkflowID == (uuid.UUID{}) {
+	if ev.WorkflowID == (uuid.UUID{}) || ev.PersonID != (uuid.UUID{}) {
 		return nil
 	}
 	overview, err := workflows.OverviewPayload()
@@ -166,22 +167,23 @@ func (s *Store) Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow,
 	return toWorkflow(r), err
 }
 
-// Insert implements workflows.Store: it counts the channel's workflows and
-// adds w under the channel's lock, so two at once cannot pass limit.
+// Insert implements workflows.Store: it counts the channel's (or the
+// person's) workflows and adds w under its lock, so two at once cannot pass limit.
 func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev workflows.Event) error {
 	return s.inTx(ctx, func(q *gen.Queries) error {
-		if err := q.LockChannelWorkflows(ctx, w.ChannelID); err != nil {
+		channelID, ownerID := rowPlace(w)
+		if err := q.LockChannelWorkflows(ctx, channelID); err != nil {
 			return err
 		}
-		n, err := q.CountChannelWorkflows(ctx, w.ChannelID)
+		n, err := q.CountChannelWorkflows(ctx, channelID)
 		if err != nil {
 			return err
 		}
 		if n >= int64(limit) {
-			return fmt.Errorf("%w: a channel holds at most %d workflows", workflows.ErrConflict, limit)
+			return fmt.Errorf("%w: a channel or a person holds at most %d workflows", workflows.ErrConflict, limit)
 		}
 		err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
-			ID: w.ID, Scope: string(w.Scope), ChannelID: w.ChannelID, OwnerID: nullable(w.OwnerID), Name: w.Name,
+			ID: w.ID, Scope: string(w.Scope), ChannelID: channelID, OwnerID: ownerID, Name: w.Name,
 			Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 			LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID),
 		})
@@ -213,12 +215,12 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 				return workflows.ErrNotFound
 			case err != nil:
 				return err
-			case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name ||
+			case int(at.Version) != read.Version || at.Enabled != read.Enabled || ownerOf(read, at.OwnerID) != read.OwnerID || at.Name != read.Name ||
 				identity.Autonomy(at.Autonomy) != autonomyOf(read):
 				return workflows.ErrStale
 			}
 			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
-				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
+				ID: w.ID, OwnerID: ownerIDOf(w), Name: w.Name, Enabled: w.Enabled,
 				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
 				PausedReason: maybe.Of(w.PausedReason),
 			})
@@ -308,12 +310,28 @@ func (s *Store) Versions(ctx context.Context, id uuid.UUID, before, limit int) (
 }
 
 func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
-	return workflows.Stored(workflows.Workflow{
+	w := workflows.Stored(workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
 		LabelID: orZero(r.LabelID),
 	})
+	if w.Personal() {
+		// A person's workflow keeps its person in channel_id (stored).
+		w.OwnerID, w.ChannelID = w.ChannelID, uuid.UUID{}
+	}
+	return w
+}
+
+// rowPlace is w's channel_id and owner_id as the row holds them: a
+// person's workflow keeps its person in channel_id and has no owner_id,
+// so names and the count of workflows hold per person, and the release
+// before, which wants an owner for all that runs, leaves it alone.
+func rowPlace(w workflows.Workflow) (channelID uuid.UUID, ownerID *uuid.UUID) {
+	if w.Personal() {
+		return w.OwnerID, nil
+	}
+	return w.ChannelID, nullable(w.OwnerID)
 }
 
 // autonomyOf is w's autonomy as the column holds it: act unless it says
@@ -342,4 +360,19 @@ func orZero(id *uuid.UUID) uuid.UUID {
 		return uuid.UUID{}
 	}
 	return *id
+}
+
+// ownerOf is the owner a row with owner_id holds for w: a person's
+// workflow's is its person, in channel_id.
+func ownerOf(w workflows.Workflow, ownerID *uuid.UUID) uuid.UUID {
+	if w.Personal() {
+		return w.OwnerID
+	}
+	return orZero(ownerID)
+}
+
+// ownerIDOf is w's owner_id as the row holds it.
+func ownerIDOf(w workflows.Workflow) *uuid.UUID {
+	_, id := rowPlace(w)
+	return id
 }

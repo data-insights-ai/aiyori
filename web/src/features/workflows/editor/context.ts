@@ -21,6 +21,9 @@ export interface Editing {
   /** A workspace workflow's: its steps act in each run's channel, and
    * no other place may be named. */
   workspace: boolean;
+  /** A person's own workflow's: it has no channel, so every place is
+   * named. */
+  personal: boolean;
 }
 
 /** What a field's control gets: its value, how to change it, its texts

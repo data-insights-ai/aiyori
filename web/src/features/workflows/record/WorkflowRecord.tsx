@@ -46,6 +46,7 @@ export function WorkflowRecord({
     return (
       <WorkflowEditor
         channelId={workflow.scope === 'channel' ? workflow.channelId : undefined}
+        personal={workflow.scope === 'person'}
         workflow={workflow}
         onClose={() => {
           setEditing(undefined);

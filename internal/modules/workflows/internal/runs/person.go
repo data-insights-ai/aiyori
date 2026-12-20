@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+// A person's own workflow (ADR 0037, "Identity"): it acts as its person,
+// wherever they may act, and marks every message it posts as automation
+// on their behalf ("for Ann, by workflow X"). It has no channel and no
+// account of its own: its runs belong to the person.
+
+import (
+	"context"
+	"errors"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// personActor is the person who acts for their own workflow, as they
+// authenticate now: where channelID is a place (a message's, a new
+// member's), once they read it and it is not end-to-end encrypted; a
+// direct conversation of theirs is a place, as it is theirs.
+func (s *Service) personActor(owner context.Context, channelID uuid.UUID) (context.Context, string, error) {
+	if channelID == (uuid.UUID{}) {
+		return owner, "", nil
+	}
+	c, err := s.p.Chat.Channel(owner, channelID)
+	if refused(err) || err == nil && c.Encrypted {
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return owner, "", nil
+}
+
+// poster is who posts a step's message in place: a person's workflow's
+// person, the message marked as the workflow's (chat.Automation), which
+// readers see and which starts no workflow; any other workflow's own
+// account (account).
+func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.NewMessage) (context.Context, *outcome, error) {
+	if !a.w.Personal() {
+		return s.account(ctx, a, place)
+	}
+	msg.Automation = &chat.Automation{WorkflowID: a.w.ID, Name: a.w.Name}
+	return a.owner, nil, nil
+}
+
+// errNoPlace is a step without a place in a run without a channel: a
+// person's workflow names every place (validateWorkflow's personPlace),
+// so only a definition stored past that check has one, and the step fails.
+var errNoPlace = errors.New("workflows: the step names no place, and the run has no channel")

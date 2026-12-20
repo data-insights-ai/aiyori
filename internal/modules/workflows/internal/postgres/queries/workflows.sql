@@ -14,12 +14,13 @@ JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1;
 
 -- name: AllWorkflows :many
--- The workspace's workflows for its admins, by id after a cursor.
+-- The workspace's workflows for its admins, by id after a cursor; never a person's,
+-- which only that person sees.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id > sqlc.arg(after)::uuid
+WHERE w.id > sqlc.arg(after)::uuid AND w.scope <> 'person'
 ORDER BY w.id
 LIMIT sqlc.arg(max_workflows);
 
@@ -30,12 +31,28 @@ LIMIT sqlc.arg(max_workflows);
 SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 FOR UPDATE;
 
 -- name: OwnedWorkflows :many
+-- The workflows a person owns: the channels' they own, and their own,
+-- which keep their person in channel_id (migration 00019).
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.owner_id = $1
+WHERE w.owner_id = sqlc.arg(user_id)::uuid OR (w.scope = 'person' AND w.channel_id = sqlc.arg(user_id)::uuid)
 ORDER BY w.created_at, w.id;
+
+-- name: PersonWorkflows :many
+-- A person's own workflows, which keep their person in channel_id.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.scope = 'person' AND w.channel_id = $1
+ORDER BY w.created_at, w.id;
+
+-- name: DeletePersonWorkflows :many
+-- Deletes a person's own workflows with their versions, runs and
+-- schedules, for the erasure of the person. They have no account.
+DELETE FROM workflows.workflows WHERE scope = 'person' AND channel_id = $1 RETURNING id, version;
 
 -- name: LabeledWorkflows :many
 -- The workspace workflows of the labels, each as it stands in one

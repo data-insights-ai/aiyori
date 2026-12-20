@@ -36,10 +36,14 @@ type Run struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID
 	Version    int
-	// ChannelID is the run's channel: the workflow's, whose side pays.
+	// ChannelID is the run's channel: the workflow's, whose side pays; zero
+	// for a person's workflow's run.
 	ChannelID uuid.UUID
-	State     RunState
-	Trigger   string
+	// PersonID is a person's workflow's run's person, whom it belongs to:
+	// their topic hears of it and their personal side pays. Zero for others.
+	PersonID uuid.UUID
+	State    RunState
+	Trigger  string
 	// TriggerKey makes a trigger start one run per workflow and event:
 	// the message, the member, the due time, the request.
 	TriggerKey string

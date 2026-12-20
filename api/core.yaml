@@ -4272,7 +4272,10 @@ paths:
         that no message holds yet), applied-assistant-template.changed
         (appliedId: an applied template of yours or one you applied, and
         for an admin one of the organization's: listAppliedAssistantTemplates,
-        getAppliedAssistantTemplate), and for an admin scanning.changed (the
+        getAppliedAssistantTemplate), workflow.changed (workflowId) and
+        workflow_run.changed (workflowId, runId) of your own workflows
+        (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and
+        for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
@@ -6864,6 +6867,20 @@ components:
         userId:
           type: string
           format: uuid
+    MessageAutomation:
+      type: object
+      additionalProperties: false
+      required: [workflowName]
+      description: >-
+        The author's own workflow posted the message on their behalf
+        (ADR 0037): clients show it as automation, "for Ann, by workflow
+        X". The author stays the person, whose rights it acted with. Such a
+        message starts no workflow. Absent on every other message.
+      properties:
+        workflowName:
+          type: string
+          maxLength: 80
+          description: The workflow's name when it posted; readers may not read the workflow itself.
     MessagePersona:
       type: object
       additionalProperties: false
@@ -6978,6 +6995,8 @@ components:
           $ref: "#/components/schemas/SystemEvent"
         persona:
           $ref: "#/components/schemas/MessagePersona"
+        automation:
+          $ref: "#/components/schemas/MessageAutomation"
         cards:
           type: array
           maxItems: 10

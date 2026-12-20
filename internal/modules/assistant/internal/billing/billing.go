@@ -93,6 +93,8 @@ type Call struct {
 	Provider  string
 	// Organization: the organization pays (Bill.Organization).
 	Organization bool
+	// Personal: the personal side pays (Bill.Personal).
+	Personal bool
 }
 
 // owner is a holder of keys.
@@ -130,10 +132,14 @@ func ResolvePayer(c Call, keys []Key) (Key, chat.AnswerProblem) {
 // SideOf is the side that pays c: the trigger's, except that under
 // channel_and_user a direct conversation of several people, which holds
 // no channel key, pays on the personal side as a direct question does,
-// and the evaluation of an organization's assistant is the organization's.
+// the evaluation of an organization's assistant is the organization's,
+// and a person's own workflow's step the person's.
 func SideOf(c Call) runs.Payer {
 	if c.Organization {
 		return runs.PayerOrganization
+	}
+	if c.Personal {
+		return runs.PayerPersonal
 	}
 	if c.Policy == PolicyChannelAndUser && c.Direct {
 		return runs.PayerPersonal

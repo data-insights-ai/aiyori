@@ -16,6 +16,13 @@ label. The reasons behind the rules: [ADR 0037](../../adr/0037-workflows.md).
   owner does.
 - **Workflow policy**: what applies to every workflow.
 
+A person's own workflows (**Settings → Workflows**) are theirs alone: the
+overview does not list them, and you cannot read or change them. The
+policy's step kinds and limits hold for them (the workflows per channel
+also bound each person's own), but **Who creates workflows** does not:
+every person keeps their own. They act as their person, and their agent
+steps are paid by that person's personal side.
+
 Over the API: `listWorkflows` without a channel gives the same overview;
 `getWorkflowPolicy` and `setWorkflowPolicy` read and set the policy.
 

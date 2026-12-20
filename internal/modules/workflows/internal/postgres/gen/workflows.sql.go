@@ -18,7 +18,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id > $1::uuid
+WHERE w.id > $1::uuid AND w.scope <> 'person'
 ORDER BY w.id
 LIMIT $2
 `
@@ -45,7 +45,8 @@ type AllWorkflowsRow struct {
 	LabelID      *uuid.UUID
 }
 
-// The workspace's workflows for its admins, by id after a cursor.
+// The workspace's workflows for its admins, by id after a cursor; never a person's,
+// which only that person sees.
 func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]AllWorkflowsRow, error) {
 	rows, err := q.db.Query(ctx, allWorkflows, arg.After, arg.MaxWorkflows)
 	if err != nil {
@@ -315,6 +316,37 @@ func (q *Queries) CountChannelWorkflows(ctx context.Context, channelID uuid.UUID
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const deletePersonWorkflows = `-- name: DeletePersonWorkflows :many
+DELETE FROM workflows.workflows WHERE scope = 'person' AND channel_id = $1 RETURNING id, version
+`
+
+type DeletePersonWorkflowsRow struct {
+	ID      uuid.UUID
+	Version int32
+}
+
+// Deletes a person's own workflows with their versions, runs and
+// schedules, for the erasure of the person. They have no account.
+func (q *Queries) DeletePersonWorkflows(ctx context.Context, channelID uuid.UUID) ([]DeletePersonWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, deletePersonWorkflows, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeletePersonWorkflowsRow{}
+	for rows.Next() {
+		var i DeletePersonWorkflowsRow
+		if err := rows.Scan(&i.ID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteWorkflow = `-- name: DeleteWorkflow :one
@@ -616,7 +648,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.owner_id = $1
+WHERE w.owner_id = $1::uuid OR (w.scope = 'person' AND w.channel_id = $1::uuid)
 ORDER BY w.created_at, w.id
 `
 
@@ -637,8 +669,10 @@ type OwnedWorkflowsRow struct {
 	LabelID      *uuid.UUID
 }
 
-func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]OwnedWorkflowsRow, error) {
-	rows, err := q.db.Query(ctx, ownedWorkflows, ownerID)
+// The workflows a person owns: the channels' they own, and their own,
+// which keep their person in channel_id (migration 00019).
+func (q *Queries) OwnedWorkflows(ctx context.Context, userID uuid.UUID) ([]OwnedWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, ownedWorkflows, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -757,6 +791,68 @@ func (q *Queries) PausedIn(ctx context.Context, arg PausedInParams) (bool, error
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const personWorkflows = `-- name: PersonWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.scope = 'person' AND w.channel_id = $1
+ORDER BY w.created_at, w.id
+`
+
+type PersonWorkflowsRow struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+	LabelID      *uuid.UUID
+}
+
+// A person's own workflows, which keep their person in channel_id.
+func (q *Queries) PersonWorkflows(ctx context.Context, channelID uuid.UUID) ([]PersonWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, personWorkflows, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PersonWorkflowsRow{}
+	for rows.Next() {
+		var i PersonWorkflowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ChannelID,
+			&i.OwnerID,
+			&i.Name,
+			&i.Enabled,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Definition,
+			&i.AccountID,
+			&i.Autonomy,
+			&i.PausedReason,
+			&i.LabelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const policy = `-- name: Policy :many

@@ -15,6 +15,8 @@ export const workflowKeys = {
   channels: ['workflows', 'channel'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
   overview: ['workflows', 'overview'] as const,
+  /** The caller's own workflows (scope person). */
+  own: ['workflows', 'own'] as const,
   policy: ['workflows', 'policy'] as const,
   limits: (channelId: string) => ['workflows', 'limits', channelId] as const,
   /** Every workflow read alone. */
@@ -36,6 +38,21 @@ export function useChannelWorkflows(channelId: string) {
     queryFn: async () => {
       const { data, error, response } = await api.GET('/workflows', {
         params: { query: { channelId } },
+      });
+      if (error) fail(error, response);
+      return data.items;
+    },
+  });
+}
+
+/** The caller's own workflows (scope person), oldest first: only they see
+ * them. */
+export function useOwnWorkflows() {
+  return useQuery({
+    queryKey: workflowKeys.own,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/workflows', {
+        params: { query: { scope: 'person' } },
       });
       if (error) fail(error, response);
       return data.items;

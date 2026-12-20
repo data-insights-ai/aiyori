@@ -164,6 +164,8 @@ type fakeChat struct {
 type post struct {
 	channel, author, id, root uuid.UUID
 	text                      string
+	// automation is the mark of a person's own workflow's post.
+	automation *chat.Automation
 }
 
 func (c *fakeChat) caller(ctx context.Context) uuid.UUID {
@@ -254,9 +256,13 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 		return m, nil
 	}
 	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
+	if in.Automation != nil {
+		// A person's own workflow posts as its person.
+		m.AuthorKind, m.Automation = identity.KindPerson, in.Automation
+	}
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
-	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown})
+	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation})
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
 	}

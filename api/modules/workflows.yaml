@@ -36,7 +36,7 @@ paths:
   /workflows:
     get:
       operationId: listWorkflows
-      summary: List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+      summary: List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
       description: >-
         With `channelId`, every member of the channel sees name, definition
         and state of its workflows and of the workspace workflows its
@@ -49,13 +49,17 @@ paths:
         owner, and the workspace workflows, each with its label (the
         admins' overview), as chat keeps a private channel's from an admin
         who is not in it, and none of an end-to-end encrypted channel; 403
-        for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none,
+        for anyone else, a key limited to channels too; it never holds a
+        person's own workflow. With scope person and without channelId,
+        every person lists their own workflows (one page, at most the
+        policy's workflowsPerChannel), which nobody else sees; a key
+        limited to channels gets none.         for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none,
         while nextCursor is set; the cursor is opaque and opens only for
         the admin it was given to.
         A key limited to channels gets, with channelId, only the workflows
         whose every place is one of them.
       tags: [workflow]
-      x-permission: signed-in; without channelId an admin
+      x-permission: signed-in; without channelId an admin, but for scope person
       x-channels: true
       parameters:
         - name: channelId
@@ -70,7 +74,8 @@ paths:
             Without channelId, the admins' overview of one scope alone,
             paged with the same cursor: workspace the workspace workflows,
             each with pausedChannels; channel the channels' workflows.
-            Absent, both. Ignored with channelId.
+            Absent, both. person the caller's own workflows instead, for
+            every person. Ignored with channelId.
           schema:
             $ref: "#/components/schemas/WorkflowScope"
         - $ref: "#/components/parameters/Cursor"
@@ -91,14 +96,20 @@ paths:
       operationId: createWorkflow
       x-body-limit: 294912
       x-idempotent: get getWorkflow
-      summary: Create a workflow of a channel the caller manages, or a workspace workflow for admins.
+      summary: Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
       description: >-
         Scope channel: the caller becomes its owner: it may do what the
         owner may, in the places the owner reaches. Scope workspace (admins
         alone, 403 for anyone else): its place is the label `labelId`, it
         runs in every channel with that label, each run in one of them, and
         has no owner: it acts as its own account, which joins a labelled
-        channel, and names no place (problem workspacePlace). Refused (422 with every problem, as
+        channel, and names no place (problem workspacePlace). Scope
+        person: every person's own, which only they see and change; it
+        has no channel, so it names the place of its trigger and of every
+        step that acts in one (problem personPlace), its direct
+        conversations too, and starts from startWorkflowRun, not a slash
+        command (personCommand); it counts toward the policy's
+        workflowsPerChannel per person (409 past it). Refused (422 with every problem, as
         validateWorkflow lists them) for a definition that does not hold,
         a place the caller does not read or that is end-to-end encrypted,
         and a direct conversation as the workflow's channel. A step of a
@@ -107,7 +118,7 @@ paths:
         the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets
         admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin; scope person every person for themselves
       x-channels: true
       requestBody:
         required: true
@@ -765,12 +776,16 @@ components:
           format: date-time
     WorkflowScope:
       type: string
-      enum: [channel, workspace]
+      enum: [channel, workspace, person]
       description: >-
         Whose the workflow is. channel the channel's (its side pays, its
         owners manage); workspace the admins', whose place is a label: it
         runs in every channel with the label, each run in one of them,
-        whose side pays and whose limits and autonomy hold.
+        whose side pays and whose limits and autonomy hold; person a
+        person's own, which only they create, see and change (admins
+        neither): it acts as them wherever they may act, every message it
+        posts marked as automation on their behalf, its agent steps paid by
+        their personal side, and it is erased with their account.
     WorkflowNode:
       type: object
       required: [kind]
@@ -816,7 +831,8 @@ components:
           format: uuid
           description: >-
             The channel the workflow belongs to; for a workspace workflow
-            the channel whose list showed it, absent elsewhere.
+            the channel whose list showed it, absent elsewhere and for a
+            person's own workflow.
         labelId:
           type: string
           format: uuid
@@ -1008,6 +1024,8 @@ components:
         - patternInvalid
         - patternLength
         - person
+        - personCommand
+        - personPlace
         - placeEncrypted
         - placeUnreadable
         - plainText
@@ -1053,8 +1071,11 @@ components:
           type: string
         side:
           type: string
-          enum: [channel]
-          description: channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+          enum: [channel, personal]
+          description: >-
+            channel the channel side of the run's channel, whichever place
+            the step acts in; personal the personal side of a person's own
+            workflow's owner (ADR 0005, ADR 0037).
         channelId:
           type: string
           format: uuid
@@ -1284,7 +1305,10 @@ components:
         channelId:
           type: string
           format: uuid
-          description: The run's channel, whose side pays.
+          description: >-
+            The run's channel, whose side pays; the zero id
+            (00000000-0000-0000-0000-000000000000) for a run of a person's
+            own workflow, which belongs to the person.
         state:
           $ref: "#/components/schemas/WorkflowRunState"
         trigger:
@@ -1373,10 +1397,10 @@ components:
           enum: [schedule, message, member, command]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow.
           items:
             type: string
-            enum: [starter, author, member]
+            enum: [starter, author, member, owner]
         text:
           type: string
           description: What the person wrote with the command, when they started it.
@@ -1394,6 +1418,12 @@ components:
         channelId:
           type: string
           format: uuid
+          description: The workflow's channel; the zero id for the person's own workflow, which has none.
+        scope:
+          $ref: "#/components/schemas/WorkflowScope"
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+          description: The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's.
         name:
           type: string
         createdAt:

@@ -2,13 +2,14 @@
 SELECT definition FROM workflows.versions WHERE workflow_id = $1 AND version = $2;
 
 -- name: Triggered :many
--- The enabled workflows with an owner whose current trigger is of a kind
--- and listens in a channel: the place it names, else its own channel.
+-- The enabled workflows with an owner (a person's own have theirs in
+-- channel_id) whose current trigger is of a kind and listens in a
+-- channel: the place it names, else its own channel.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
     w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND w.owner_id IS NOT NULL
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'person')
   AND v.definition -> 'trigger' ->> 'kind' = sqlc.arg(kind)::text
   AND coalesce(v.definition -> 'trigger' ->> 'place', w.channel_id::text) = sqlc.arg(channel_id)::uuid::text
 ORDER BY w.created_at, w.id;
@@ -42,8 +43,8 @@ SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND channel_id = $2 A
 
 -- name: InsertRun :exec
 INSERT INTO workflows.runs (id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data,
-    position, wait_until, deadline, error, created_at, updated_at, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
+    position, wait_until, deadline, error, created_at, updated_at, ended_at, person_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, sqlc.narg(person_id));
 
 -- name: Run :one
 SELECT * FROM workflows.runs WHERE id = $1;
@@ -60,9 +61,10 @@ LIMIT $2;
 
 -- name: RunsOf :many
 -- The runs that name a person: started by them, or whose trigger names
--- them as who asked, who wrote or who joined.
+-- them as who asked, who wrote or who joined, and the runs of
+-- their own workflows.
 SELECT * FROM workflows.runs
-WHERE started_by = sqlc.arg(user_id)::uuid
+WHERE started_by = sqlc.arg(user_id)::uuid OR person_id = sqlc.arg(user_id)::uuid
    OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
@@ -177,12 +179,13 @@ ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 -- name: DueSchedules :many
 -- Workflows with a schedule trigger whose next time is unknown, of an
 -- older version, or due: candidates, read without a lock. A workspace
--- workflow has no owner; it fires in every channel with its label.
+-- workflow has no owner; it fires in every channel with its label. A
+-- person's own keeps its person in channel_id.
 SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
@@ -195,7 +198,7 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = sqlc.arg(id) AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = sqlc.arg(id) AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 FOR UPDATE OF w;
 
@@ -237,9 +240,10 @@ SELECT count(*) FROM workflows.runs
 WHERE workflow_id = $1 AND channel_id = $2 AND state IN ('queued', 'running', 'waiting');
 
 -- name: WorkflowsOfPerson :many
--- The workflows an erasure of a person changes: those they own and those
--- with a run that names them, in the order their locks are taken.
-SELECT w.id FROM workflows.workflows w WHERE w.owner_id = sqlc.arg(user_id)::uuid
+-- The workflows an erasure of a person changes: those they own, their
+-- own ones, and those with a run that names them, in the order their locks are taken.
+SELECT w.id FROM workflows.workflows w
+WHERE w.owner_id = sqlc.arg(user_id)::uuid OR (w.scope = 'person' AND w.channel_id = sqlc.arg(user_id)::uuid)
 UNION
 SELECT r.workflow_id FROM workflows.runs r
 WHERE r.started_by = sqlc.arg(user_id)::uuid

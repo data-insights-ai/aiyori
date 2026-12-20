@@ -3221,6 +3221,7 @@ func (e ExportedRunTrigger) Valid() bool {
 const (
 	ExportedWorkflowRunAsAuthor  ExportedWorkflowRunAs = "author"
 	ExportedWorkflowRunAsMember  ExportedWorkflowRunAs = "member"
+	ExportedWorkflowRunAsOwner   ExportedWorkflowRunAs = "owner"
 	ExportedWorkflowRunAsStarter ExportedWorkflowRunAs = "starter"
 )
 
@@ -3230,6 +3231,8 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 	case ExportedWorkflowRunAsAuthor:
 		return true
 	case ExportedWorkflowRunAsMember:
+		return true
+	case ExportedWorkflowRunAsOwner:
 		return true
 	case ExportedWorkflowRunAsStarter:
 		return true
@@ -4866,13 +4869,16 @@ func (e WorkflowKindRole) Valid() bool {
 
 // Defines values for WorkflowPayerSide.
 const (
-	WorkflowPayerSideChannel WorkflowPayerSide = "channel"
+	WorkflowPayerSideChannel  WorkflowPayerSide = "channel"
+	WorkflowPayerSidePersonal WorkflowPayerSide = "personal"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowPayerSide enum.
 func (e WorkflowPayerSide) Valid() bool {
 	switch e {
 	case WorkflowPayerSideChannel:
+		return true
+	case WorkflowPayerSidePersonal:
 		return true
 	default:
 		return false
@@ -4912,6 +4918,8 @@ const (
 	WorkflowProblemCodePatternInvalid       WorkflowProblemCode = "patternInvalid"
 	WorkflowProblemCodePatternLength        WorkflowProblemCode = "patternLength"
 	WorkflowProblemCodePerson               WorkflowProblemCode = "person"
+	WorkflowProblemCodePersonCommand        WorkflowProblemCode = "personCommand"
+	WorkflowProblemCodePersonPlace          WorkflowProblemCode = "personPlace"
 	WorkflowProblemCodePlaceEncrypted       WorkflowProblemCode = "placeEncrypted"
 	WorkflowProblemCodePlaceUnreadable      WorkflowProblemCode = "placeUnreadable"
 	WorkflowProblemCodePlainText            WorkflowProblemCode = "plainText"
@@ -5014,6 +5022,10 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodePatternLength:
 		return true
 	case WorkflowProblemCodePerson:
+		return true
+	case WorkflowProblemCodePersonCommand:
+		return true
+	case WorkflowProblemCodePersonPlace:
 		return true
 	case WorkflowProblemCodePlaceEncrypted:
 		return true
@@ -5152,6 +5164,7 @@ func (e WorkflowRunStepState) Valid() bool {
 // Defines values for WorkflowScope.
 const (
 	WorkflowScopeChannel   WorkflowScope = "channel"
+	WorkflowScopePerson    WorkflowScope = "person"
 	WorkflowScopeWorkspace WorkflowScope = "workspace"
 )
 
@@ -5159,6 +5172,8 @@ const (
 func (e WorkflowScope) Valid() bool {
 	switch e {
 	case WorkflowScopeChannel:
+		return true
+	case WorkflowScopePerson:
 		return true
 	case WorkflowScopeWorkspace:
 		return true
@@ -9817,15 +9832,22 @@ type ExportedStatus struct {
 
 // ExportedWorkflow defines model for ExportedWorkflow.
 type ExportedWorkflow struct {
+	// ChannelId The workflow's channel; the zero id for the person's own workflow, which has none.
 	ChannelId openapi_types.UUID `json:"channelId"`
 	CreatedAt time.Time          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
-	Name      string             `json:"name"`
+
+	// Definition The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's.
+	Definition *WorkflowDefinition `json:"definition,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	Name       string              `json:"name"`
+
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold; person a person's own, which only they create, see and change (admins neither): it acts as them wherever they may act, every message it posts marked as automation on their behalf, its agent steps paid by their personal side, and it is erased with their account.
+	Scope *WorkflowScope `json:"scope,omitempty"`
 }
 
 // ExportedWorkflowRun defines model for ExportedWorkflowRun.
 type ExportedWorkflowRun struct {
-	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow.
 	As        []ExportedWorkflowRunAs `json:"as"`
 	CreatedAt time.Time               `json:"createdAt"`
 	Id        openapi_types.UUID      `json:"id"`
@@ -11179,7 +11201,10 @@ type Message struct {
 	AuthorId    openapi_types.UUID `json:"authorId"`
 
 	// AuthorKind What the author is; the web app marks an assistant's messages.
-	AuthorKind Kind               `json:"authorKind"`
+	AuthorKind Kind `json:"authorKind"`
+
+	// Automation The author's own workflow posted the message on their behalf (ADR 0037): clients show it as automation, "for Ann, by workflow X". The author stays the person, whose rights it acted with. Such a message starts no workflow. Absent on every other message.
+	Automation *MessageAutomation `json:"automation,omitempty"`
 	Cards      *[]MessageCard     `json:"cards,omitempty"`
 	ChannelId  openapi_types.UUID `json:"channelId"`
 
@@ -11243,6 +11268,12 @@ type Message struct {
 
 	// ThreadRootId The message whose thread this one replies in; absent for a message in the channel.
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
+}
+
+// MessageAutomation The author's own workflow posted the message on their behalf (ADR 0037): clients show it as automation, "for Ann, by workflow X". The author stays the person, whose rights it acted with. Such a message starts no workflow. Absent on every other message.
+type MessageAutomation struct {
+	// WorkflowName The workflow's name when it posted; readers may not read the workflow itself.
+	WorkflowName string `json:"workflowName"`
 }
 
 // MessageCard A structured block under a message's text: Mattermost's message attachment and Slack's legacy attachment, as an incoming webhook (postWebhookMessage's attachments) or an import posts it. Pretext, text and field values are Markdown, shown as a message's text is; title, author and footer are plain text; links are http or https. Images are not kept: showing them would load them from the sender's host in every reader's browser. Search finds a message by its cards' text.
@@ -14113,7 +14144,7 @@ type Workflow struct {
 	// Autonomy The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
 	Autonomy Autonomy `json:"autonomy"`
 
-	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
+	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere and for a person's own workflow.
 	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
 
 	// CommandShadowed True when another slash command has taken this workflow's command since it was saved, such as an integration's command an admin registered later. The `/` menu then runs that command instead, and the workflow starts only through its button, startWorkflowRun or the MCP tool. Absent otherwise.
@@ -14145,7 +14176,7 @@ type Workflow struct {
 	// Pauses A workspace workflow's pauses in one channel alone: in the admins' overview (scope workspace) those in the channels the admin reads, in a channel's list the one in that channel. resumeWorkflow ends one. Absent while there is none.
 	Pauses *[]WorkflowPause `json:"pauses,omitempty"`
 
-	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold; person a person's own, which only they create, see and change (admins neither): it acts as them wherever they may act, every message it posts marked as automation on their behalf, its agent steps paid by their personal side, and it is erased with their account.
 	Scope     WorkflowScope `json:"scope"`
 	UpdatedAt time.Time     `json:"updatedAt"`
 	Version   int           `json:"version"`
@@ -14297,12 +14328,12 @@ type WorkflowPayer struct {
 	// LabelId A workspace workflow's label; each channel with it pays its own runs.
 	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
 
-	// Side channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+	// Side channel the channel side of the run's channel, whichever place the step acts in; personal the personal side of a person's own workflow's owner (ADR 0005, ADR 0037).
 	Side   WorkflowPayerSide `json:"side"`
 	StepId string            `json:"stepId"`
 }
 
-// WorkflowPayerSide channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+// WorkflowPayerSide channel the channel side of the run's channel, whichever place the step acts in; personal the personal side of a person's own workflow's owner (ADR 0005, ADR 0037).
 type WorkflowPayerSide string
 
 // WorkflowPolicy defines model for WorkflowPolicy.
@@ -14374,7 +14405,7 @@ type WorkflowRequest struct {
 	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
 	Name    string              `json:"name"`
 
-	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold; person a person's own, which only they create, see and change (admins neither): it acts as them wherever they may act, every message it posts marked as automation on their behalf, its agent steps paid by their personal side, and it is erased with their account.
 	Scope WorkflowScope `json:"scope"`
 }
 
@@ -14386,7 +14417,7 @@ type WorkflowResume struct {
 
 // WorkflowRun defines model for WorkflowRun.
 type WorkflowRun struct {
-	// ChannelId The run's channel, whose side pays.
+	// ChannelId The run's channel, whose side pays; the zero id (00000000-0000-0000-0000-000000000000) for a run of a person's own workflow, which belongs to the person.
 	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// CostUsd What its agent steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
@@ -14463,7 +14494,7 @@ type WorkflowRunStep struct {
 // WorkflowRunStepState defines model for WorkflowRunStep.State.
 type WorkflowRunStepState string
 
-// WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
+// WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold; person a person's own, which only they create, see and change (admins neither): it acts as them wherever they may act, every message it posts marked as automation on their behalf, its agent steps paid by their personal side, and it is erased with their account.
 type WorkflowScope string
 
 // WorkflowValidation defines model for WorkflowValidation.
@@ -15902,7 +15933,7 @@ type ListWorkflowsParams struct {
 	// ChannelId The channel whose workflows to list; absent, the workspace's, for admins.
 	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
 
-	// Scope Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. Ignored with channelId.
+	// Scope Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. person the caller's own workflows instead, for every person. Ignored with channelId.
 	Scope *WorkflowScope `form:"scope,omitempty" json:"scope,omitempty"`
 
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
@@ -18355,10 +18386,10 @@ type ServerInterface interface {
 	// ValidateWorkflow Check a workflow without storing it.
 	// (POST /workflow-validations)
 	ValidateWorkflow(w http.ResponseWriter, r *http.Request)
-	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+	// ListWorkflows List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
-	// CreateWorkflow Create a workflow of a channel the caller manages, or a workspace workflow for admins.
+	// CreateWorkflow Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(w http.ResponseWriter, r *http.Request, params CreateWorkflowParams)
 	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
@@ -69399,10 +69430,10 @@ type StrictServerInterface interface {
 	// ValidateWorkflow Check a workflow without storing it.
 	// (POST /workflow-validations)
 	ValidateWorkflow(ctx context.Context, request ValidateWorkflowRequestObject) (ValidateWorkflowResponseObject, error)
-	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+	// ListWorkflows List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
-	// CreateWorkflow Create a workflow of a channel the caller manages, or a workspace workflow for admins.
+	// CreateWorkflow Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
 	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
