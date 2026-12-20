@@ -279,7 +279,7 @@ func (q *Queries) MakeOwner(ctx context.Context, arg MakeOwnerParams) error {
 }
 
 const messagesByAuthor = `-- name: MessagesByAuthor :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents FROM chat.messages WHERE author_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages WHERE author_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
 
 type MessagesByAuthorParams struct {
@@ -337,6 +337,7 @@ func (q *Queries) MessagesByAuthor(ctx context.Context, arg MessagesByAuthorPara
 			&i.AnswerWorkflowRun,
 			&i.ReadGrant,
 			&i.ReadGrantDocuments,
+			&i.Automation,
 		); err != nil {
 			return nil, err
 		}

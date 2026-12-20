@@ -1,9 +1,9 @@
 -- name: InsertMessage :exec
 INSERT INTO chat.messages (id, channel_id, author_id, created_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, answer_event_rule,
     quote_of, quote_author_id, quote_created_at, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, edited_at, imported, system, persona, cards,
-    priority, request_ack, no_previews, answer_workflow_run, read_grant, read_grant_documents)
+    priority, request_ack, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27,
-    sqlc.narg(answer_workflow_run)::uuid, sqlc.narg(read_grant)::text, sqlc.narg(read_grant_documents)::boolean);
+    sqlc.narg(answer_workflow_run)::uuid, sqlc.narg(read_grant)::text, sqlc.narg(read_grant_documents)::boolean, sqlc.narg(automation)::jsonb);
 
 -- name: MessageByID :one
 SELECT * FROM chat.messages WHERE id = $1;

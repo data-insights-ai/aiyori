@@ -107,6 +107,8 @@ func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequest
 	switch {
 	case r.Params.ChannelId != nil:
 		list, err = h.service.List(ctx, uuid.UUID(*r.Params.ChannelId))
+	case deref(r.Params.Scope) == api.WorkflowScopePerson:
+		list, err = h.service.ListOwn(ctx)
 	case deref(r.Params.Scope) == api.WorkflowScopeWorkspace:
 		list, next, err = h.service.ListWorkspace(ctx, cursor, limit)
 	case deref(r.Params.Scope) == api.WorkflowScopeChannel:

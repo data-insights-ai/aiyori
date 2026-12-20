@@ -3,14 +3,12 @@ import { Stack } from '@data-insights-ai/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-import { ErrorText } from '../../../ui/ErrorText';
-import { Collection } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
 import { manages } from '../../chat/channels';
 import { newWorkflowLink } from '../builderLink';
 import { WorkflowLimits } from '../limits';
 import { useChannelWorkflows } from '../queries';
-import { WorkflowRecord, WorkflowRow, useOpenedWorkflow } from '../record';
+import { WorkflowCollection } from '../record';
 
 /**
  * A channel's Workflows tab: its workflows, each with its state and whom
@@ -23,14 +21,16 @@ import { WorkflowRecord, WorkflowRow, useOpenedWorkflow } from '../record';
 export function ChannelWorkflows({ channel, admin }: { channel: Channel; admin: boolean }) {
   const { t } = useTranslation();
   const list = useChannelWorkflows(channel.id);
-  const opened = useOpenedWorkflow();
   const navigate = useNavigate();
   // The server says whether the policy lets owners create (403 else);
   // the editor tells them so when they save.
   const mayCreate = manages(channel, admin) && !channel.archived;
   return (
     <Stack gap={24}>
-      <Collection
+      <WorkflowCollection
+        workflows={list.data}
+        pending={list.isPending}
+        error={list.error}
         title={t('workflows.tab')}
         note={t('workflows.list.intro')}
         newLabel={t('workflows.list.new')}
@@ -41,27 +41,9 @@ export function ChannelWorkflows({ channel, admin }: { channel: Channel; admin: 
               }
             : undefined
         }
-        pending={list.isPending}
-        error={<ErrorText error={list.error} />}
-        empty={
-          list.data?.length === 0 && {
-            title: t('workflows.list.none'),
-            body: t('workflows.list.noneBody'),
-          }
-        }
-      >
-        {list.data?.map((w) => (
-          <WorkflowRow
-            key={w.id}
-            workflow={w}
-            onOpen={() => {
-              opened.open(w.id);
-            }}
-          />
-        ))}
-      </Collection>
+        empty={{ title: t('workflows.list.none'), body: t('workflows.list.noneBody') }}
+      />
       <WorkflowLimits channel={channel} admin={admin} />
-      <WorkflowRecord workflows={list.data} />
     </Stack>
   );
 }

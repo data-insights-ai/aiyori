@@ -302,6 +302,9 @@ func (c *fakeChat) InteractionAnswers(ctx context.Context, messageID, _ uuid.UUI
 func (c *fakeChat) UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if err := c.updateFails[messageID]; err != nil {
+		return chat.MessageView{}, err
+	}
 	if p, ok := c.polls[messageID]; ok {
 		return c.closePoll(ctx, messageID, p, change)
 	}

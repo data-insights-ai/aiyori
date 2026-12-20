@@ -87,7 +87,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core), Held: held(core),
 	})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,

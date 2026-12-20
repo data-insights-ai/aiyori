@@ -39,35 +39,55 @@ const firstDraft = (kinds: readonly WorkflowKind[]): Definition => ({
   steps: [],
 });
 
-/** What validateWorkflow and saving get. Without a channel the workflow
- * is the workspace's: its place is a label, which the server asks for
- * (problem label) until one is chosen. */
-function requestOf(
-  channelId: string | undefined,
-  labelId: string,
-  name: string,
-  definition: Definition,
-): WorkflowRequest {
-  if (channelId !== undefined) return { scope: 'channel', channelId, name, definition };
-  return { scope: 'workspace', ...(labelId ? { labelId } : {}), name, definition };
+/** Whose a draft is: a channel's, the caller's own (person), or the
+ * workspace's, whose place is a label, which the server asks for (problem
+ * label) until one is chosen. */
+type Whose =
+  | { scope: 'channel'; channelId: string }
+  | { scope: 'person' }
+  | { scope: 'workspace'; labelId: string };
+
+const whoseOf = (channelId: string | undefined, personal: boolean, labelId: string): Whose =>
+  personal
+    ? { scope: 'person' }
+    : channelId === undefined
+      ? { scope: 'workspace', labelId }
+      : { scope: 'channel', channelId };
+
+/** What validateWorkflow and saving get. */
+function requestOf(whose: Whose, name: string, definition: Definition): WorkflowRequest {
+  if (whose.scope === 'workspace') {
+    const { labelId } = whose;
+    return { scope: 'workspace', ...(labelId ? { labelId } : {}), name, definition };
+  }
+  return { ...whose, name, definition };
 }
 
-const draftKey = (channelId: string | undefined, w: Workflow | undefined) =>
-  `workflows.draft.${w?.id ?? `new.${channelId ?? 'workspace'}`}`;
+// Where a new draft is kept apart from the others.
+const placeOf = (channelId: string | undefined, personal: boolean) =>
+  personal ? 'own' : (channelId ?? 'workspace');
+
+const draftKey = (place: string, w: Workflow | undefined) =>
+  `workflows.draft.${w?.id ?? `new.${place}`}`;
 
 /** The draft and what goes with it: its name and definition, the version
  * it was read from (a conflict's reload replaces it), validateWorkflow's
  * answer and what the forms read (`editing`, once the catalog is there).
  * `changed` says it differs from the version read. */
-export function useDraft(channelId: string | undefined, workflow: Workflow | undefined) {
+export function useDraft(
+  channelId: string | undefined,
+  workflow: Workflow | undefined,
+  personal: boolean,
+) {
   const kinds = useWorkflowKinds();
-  const [kept, keep] = useKeptState<Kept>(draftKey(channelId, workflow));
+  const [kept, keep] = useKeptState<Kept>(draftKey(placeOf(channelId, personal), workflow));
   const held: Kept = kept ?? keptOf(workflow);
   const { base, name, labelId } = held;
   const [said, setSaid] = useState('');
   const definition = held.edited ?? base?.definition ?? (kinds.data && firstDraft(kinds.data));
-  const workspace = channelId === undefined;
-  const request = definition && requestOf(channelId, labelId, name, definition);
+  const whose = whoseOf(channelId, personal, labelId);
+  const workspace = whose.scope === 'workspace';
+  const request = definition && requestOf(whose, name, definition);
   const validation = useValidation(request);
   const problemText = useProblemText();
   const problems = validation.data?.problems;
@@ -86,6 +106,7 @@ export function useDraft(channelId: string | undefined, workflow: Workflow | und
       maxBranches: validation.data?.allowed.limits.branchesPerParallel,
       announce: setSaid,
       workspace,
+      personal,
     };
   const changed =
     base === undefined ||
@@ -103,6 +124,7 @@ export function useDraft(channelId: string | undefined, workflow: Workflow | und
       keep({ ...held, labelId: next });
     },
     workspace,
+    personal,
     request,
     validation,
     editing,

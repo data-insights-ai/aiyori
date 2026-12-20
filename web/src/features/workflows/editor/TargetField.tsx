@@ -28,11 +28,12 @@ function useOptions(type: string, references: FieldProps['references']) {
  * Where a step acts or a trigger listens: the workflow's channel (the
  * field left out), a place the trigger or an earlier step gave, or
  * another channel found by name. A workspace workflow acts in each run's
- * channel and names no other (ADR 0037, "A label as a place").
+ * channel and names no other (ADR 0037, "A label as a place"); a person's
+ * own has no channel and names each place.
  */
 export function PlaceField({ id, field, value, set, text, references }: FieldProps) {
   const { t } = useTranslation();
-  const { workspace } = useEditing();
+  const { workspace, personal } = useEditing();
   const options = useOptions('place', references);
   const [other, setOther] = useState(false);
   const current = typeof value === 'string' ? value : '';
@@ -52,7 +53,13 @@ export function PlaceField({ id, field, value, set, text, references }: FieldPro
       >
         {!field.required && (
           <option value="">
-            {t(workspace ? 'workflows.editor.runChannel' : 'workflows.editor.thisChannel')}
+            {t(
+              personal
+                ? 'workflows.editor.choose'
+                : workspace
+                  ? 'workflows.editor.runChannel'
+                  : 'workflows.editor.thisChannel',
+            )}
           </option>
         )}
         {field.required && <option value="">{t('workflows.editor.choose')}</option>}

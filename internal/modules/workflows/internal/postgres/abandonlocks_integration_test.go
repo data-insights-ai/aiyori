@@ -34,7 +34,7 @@ func TestASweepWaitsForARetry(t *testing.T) {
 	if err := store.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
-	found, err := store.AbandonedSteps(t.Context(), "agent", 10)
+	found, err := store.AbandonedSteps(t.Context(), "agent", uuid.UUID{}, 10)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("abandoned %+v, %v", found, err)
 	}

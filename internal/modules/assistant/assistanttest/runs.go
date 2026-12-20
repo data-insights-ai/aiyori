@@ -102,11 +102,14 @@ func (r *Runs) since(next runs.Run, t time.Time) int {
 	if next.Trigger == runs.TriggerSearch {
 		return r.searches(next.RequestedBy, t)
 	}
-	switch next.Trigger {
-	case runs.TriggerObserve, runs.TriggerObserveReply:
+	switch {
+	case next.Trigger == runs.TriggerWorkflow && next.Payer == runs.PayerPersonal:
+		// A person's own workflow's step counts in its person's hour.
+		return r.personSince(next.RequestedBy, t)
+	case next.Trigger == runs.TriggerObserve, next.Trigger == runs.TriggerObserveReply:
 		n, _ := r.window(next.ChannelID, next.Trigger, t)
 		return n
-	case runs.TriggerEventRule, runs.TriggerWorkflow:
+	case next.Trigger == runs.TriggerEventRule, next.Trigger == runs.TriggerWorkflow:
 		// The channel's rules and the steps of the workflows it pays for
 		// share its hour.
 		channel := cmp.Or(next.BilledChannelID, next.ChannelID)

@@ -2,4 +2,4 @@
 export { useChannelName } from './describe';
 export { useOpenedWorkflow } from './link';
 export { WorkflowRecord } from './WorkflowRecord';
-export { WorkflowRow } from './WorkflowRow';
+export { WorkflowCollection, WorkflowRow } from './WorkflowRow';

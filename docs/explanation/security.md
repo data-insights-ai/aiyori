@@ -284,6 +284,18 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   service account's, never the owner's, and only the owner sends. It is
   in the owner's export and goes with the erasure of the owner or the
   account.
+- A person's own workflow (ADR 0037, scope `person`) acts as that
+  person, as identity authenticates them at each step, without the key
+  that saved it, and only where they may act; it has no account of its
+  own. Every message it posts carries the workflow's name as a mark
+  (`chat.messages.automation`), which readers see and which starts no
+  workflow, so it cannot pass for the person typing nor loop. Only that
+  person reads, changes or lists it, admins neither, and a key limited to
+  channels reaches none. Its definitions and runs are the person's
+  personal data: in their export (ADR 0016) and deleted with their
+  erasure. Deleting any workflow, and that erasure, keep the runs a legal
+  hold covers (ADR 0023): the workflow is gone for every reader, and the
+  sweep deletes it with them once no hold covers them.
 - A skill's script gets a read key for its channel only after the asking
   person says yes, without admin rights, ending with the run.
 - A key approves an assistant's call only with

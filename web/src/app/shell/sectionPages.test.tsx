@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { http } from '../../mocks/http';
-import { mockAccounts } from '../../features/identity/mocks/identity';
+import { mockAccounts, mockMeAs } from '../../features/identity/mocks/identity';
 import { mockRealtime } from '../../mocks/realtime';
 import { server } from '../../mocks/server';
 import { renderApp } from '../testing';
@@ -27,7 +27,10 @@ test('the settings name their sections in groups, and the first one opens beside
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   const nav = screen.getByRole('navigation', { name: 'Settings sections' });
   expect(groupsOf(nav)).toEqual([
-    ['Account', ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors']],
+    [
+      'Account',
+      ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors', 'Workflows'],
+    ],
     ['Workspace', ['Groups', 'Custom emoji']],
     ['Security and privacy', ['Devices', 'API keys', 'Privacy', 'Encryption']],
   ]);
@@ -290,3 +293,16 @@ test.each([['/settings/ai/rules', 'Rules for agents']])(
     expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
   },
 );
+
+test('a guest has no workflows of their own among the settings', async () => {
+  renderApp('/settings');
+  // Before the app reads who signed in.
+  mockMeAs('guest');
+  const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+  // The sections follow the account once it is read as a guest's.
+  await waitFor(() => {
+    expect(within(nav).queryByRole('link', { name: 'Groups' })).not.toBeInTheDocument();
+  });
+  expect(within(nav).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
+  expect(within(nav).queryByRole('link', { name: 'Workflows' })).not.toBeInTheDocument();
+});

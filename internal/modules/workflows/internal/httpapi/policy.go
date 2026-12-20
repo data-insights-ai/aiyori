@@ -28,6 +28,11 @@ func (h *Handlers) SetWorkflowPolicy(ctx context.Context, r api.SetWorkflowPolic
 	in := workflows.Policy{
 		Version: b.Version, Creators: workflows.Creators(b.Creators), RetentionDays: b.RetentionDays, Limits: fromLimits(b.Limits),
 	}
+	in.PersonWorkflows = b.PersonWorkflows == nil || *b.PersonWorkflows
+	in.WorkflowsPerPerson = workflows.DefaultWorkflowsPerPerson
+	if b.WorkflowsPerPerson != nil {
+		in.WorkflowsPerPerson = *b.WorkflowsPerPerson
+	}
 	if b.StepKinds != nil {
 		in.StepKinds = slices.Clone(*b.StepKinds)
 	}
@@ -42,6 +47,7 @@ func (h *Handlers) toPolicy(p workflows.Policy) api.WorkflowPolicy {
 	out := api.WorkflowPolicy{
 		Version: p.Version, Creators: api.WorkflowCreators(p.Creators), Limits: toLimits(p.Limits),
 		Ceilings: toLimits(h.service.Ceilings()), RetentionDays: p.RetentionDays, UpdatedBy: optionalID(p.UpdatedBy),
+		PersonWorkflows: p.PersonWorkflows, WorkflowsPerPerson: p.WorkflowsPerPerson,
 	}
 	if p.StepKinds != nil {
 		out.StepKinds = new(slices.Clone(p.StepKinds))

@@ -135,11 +135,14 @@ func (s *Service) Retire(ctx context.Context, accountID, workflowID uuid.UUID) e
 	if err != nil || stored {
 		return err
 	}
+	// A workflow deleted while a hold keeps its runs ended them as
+	// canceled; what their steps left open closes as its account while it
+	// still may, this workflow's alone. A close that fails never keeps the
+	// account enabled: it is disabled regardless, and the job retries.
+	closed := s.cancelAbandoned(ctx, workflowID, s.p.Now())
+	// Without its places it is disabled all the same; the retry leaves them.
 	places, err := s.p.Store.AccountPlaces(ctx, accountID)
-	if err != nil {
-		return err
-	}
-	return s.retire(ctx, accountID, places)
+	return errors.Join(closed, err, s.retire(ctx, accountID, places))
 }
 
 // retire takes the account out of places, as integrations.DropAccount

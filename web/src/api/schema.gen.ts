@@ -2522,7 +2522,7 @@ export interface paths {
         };
         /**
          * Get a token for the realtime WebSocket.
-         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAssistantTemplates, getAppliedAssistantTemplate), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started (channelId, userId, threadRootId), which is not stored, is the whole news (sendTyping) and is not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-assistant-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAssistantTemplates, getAppliedAssistantTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
          */
         get: operations["getRealtimeToken"];
         put?: never;
@@ -7429,14 +7429,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
-         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
+         * List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
+         * @description With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too; it never holds a person's own workflow. With scope person and without channelId, every person lists their own workflows (one page, at most the policy's workflowsPerPerson), which nobody else sees; a key limited to channels gets none. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
          */
         get: operations["listWorkflows"];
         put?: never;
         /**
-         * Create a workflow of a channel the caller manages, or a workspace workflow for admins.
-         * @description Scope channel: the caller becomes its owner: it may do what the owner may, in the places the owner reaches. Scope workspace (admins alone, 403 for anyone else): its place is the label `labelId`, it runs in every channel with that label, each run in one of them, and has no owner: it acts as its own account, which joins a labelled channel, and names no place (problem workspacePlace). Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
+         * Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
+         * @description Scope channel: the caller becomes its owner: it may do what the owner may, in the places the owner reaches. Scope workspace (admins alone, 403 for anyone else): its place is the label `labelId`, it runs in every channel with that label, each run in one of them, and has no owner: it acts as its own account, which joins a labelled channel, and names no place (problem workspacePlace). Scope person: every person's own, which only they see and change; it has no channel, so it names the place of its trigger and of every step that acts in one (problem personPlace), its direct conversations too, and starts from startWorkflowRun, not a slash command (personCommand); it counts toward the policy's workflowsPerPerson (409 past it), and 403 while the policy's personWorkflows is off. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -7474,17 +7474,17 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get a workflow of a channel the caller reads, or a workspace workflow for admins. */
+        /** Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins. */
         get: operations["getWorkflow"];
         put?: never;
         post?: never;
-        /** Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions. */
+        /** Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions. */
         delete: operations["deleteWorkflow"];
         options?: never;
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. The caller's own workflow (scope person) only they change, and it stays theirs; sending a definition or enabling it is 403 while the policy's personWorkflows is off. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -7544,13 +7544,13 @@ export interface paths {
         };
         /**
          * List a workflow's runs, the newest first.
-         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). A workspace workflow's runs in one channel (`channelId`), also after its label came off it, are read so by that channel's people, its owners too; `data` only admins see, and only they cancel or retry its runs. Without `channelId` admins read its runs in every channel they read. A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
+         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). The runs of the caller's own workflow (scope person) only they read, `data` included. A workspace workflow's runs in one channel (`channelId`), also after its label came off it, are read so by that channel's people, its owners too; `data` only admins see, and only they cancel or retry its runs. Without `channelId` admins read its runs in every channel they read. A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
          */
         get: operations["listWorkflowRuns"];
         put?: never;
         /**
          * Start a run of an enabled workflow whose trigger is a command.
-         * @description The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
+         * @description The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. The caller's own workflow (scope person) only they start; it acts as them, and its run belongs to them, not to a channel; 403 while the policy's personWorkflows is off. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
          */
         post: operations["startWorkflowRun"];
         delete?: never;
@@ -7613,7 +7613,7 @@ export interface paths {
         put?: never;
         /**
          * Go on with a failed workflow run from the step that failed.
-         * @description The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, of a workflow that is disabled or has no owner, or whose data its channel's retention emptied: such a run is started anew, not retried.
+         * @description The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. A run of a person's own workflow is 403 while the policy's personWorkflows is off. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, of a workflow that is disabled or has no owner, or whose data its channel's retention emptied: such a run is started anew, not retried.
          */
         post: operations["retryWorkflowRun"];
         delete?: never;
@@ -8743,6 +8743,11 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        /** @description The author's own workflow posted the message on their behalf (ADR 0037): clients show it as automation, "for Ann, by workflow X". The author stays the person, whose rights it acted with. Such a message starts no workflow. Absent on every other message. */
+        MessageAutomation: {
+            /** @description The workflow's name when it posted; readers may not read the workflow itself. */
+            workflowName: string;
+        };
         /** @description The display name and emoji an incoming webhook posted the message under, where its owner allows it (allowOverrides). The author stays the webhook's integration account; clients show both and mark the message as an app's. The icon is an emoji, never an image. */
         MessagePersona: {
             name: string;
@@ -8791,6 +8796,7 @@ export interface components {
         Message: {
             system?: components["schemas"]["SystemEvent"];
             persona?: components["schemas"]["MessagePersona"];
+            automation?: components["schemas"]["MessageAutomation"];
             cards?: components["schemas"]["MessageCard"][];
             /** @description An import from another chat system (Mattermost) brought the message in; absent otherwise. Its author, time, thread and last text are the source's. */
             imported?: boolean;
@@ -15319,6 +15325,10 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept, when shorter than its channel's retention; 0 follows the channel's alone. */
             retentionDays: number;
+            /** @description Whether people keep workflows of their own (scope person); true when absent. Off, none is created, written as a new version, enabled, started or run by its trigger or schedule (403); the ones there stay for their persons to read and delete. */
+            personWorkflows?: boolean;
+            /** @description Workflows of their own a person keeps; 50 when absent. */
+            workflowsPerPerson?: number;
         };
         WorkflowRunUse: {
             workflows: components["schemas"]["WorkflowRunUseItem"][];
@@ -15344,6 +15354,10 @@ export interface components {
             limits: components["schemas"]["WorkflowLimits"];
             /** @description Days after its end a run's data is kept at most; 0 follows the channel's retention alone. */
             retentionDays: number;
+            /** @description Whether people keep workflows of their own (scope person); true by default. */
+            personWorkflows: boolean;
+            /** @description Workflows of their own a person keeps (50 by default, at most 1000). */
+            workflowsPerPerson: number;
             ceilings: components["schemas"]["WorkflowLimits"];
             /**
              * Format: uuid
@@ -15396,10 +15410,10 @@ export interface components {
             updatedAt?: string;
         };
         /**
-         * @description Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
+         * @description Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold; person a person's own, which only they create, see and change (admins neither): it acts as them wherever they may act, every message it posts marked as automation on their behalf, its agent steps paid by their personal side, and it is erased with their account.
          * @enum {string}
          */
-        WorkflowScope: "channel" | "workspace";
+        WorkflowScope: "channel" | "workspace" | "person";
         /** @description A trigger, or a step with its `id`, a lowercase name of letters, digits and _ that is unique in the definition. Its other fields are those listWorkflowKinds gives for the kind. A text field may name a value of the trigger or of an earlier step between double braces ({{trigger.author}}, {{steps.<id>.text}}); a field that names a place, a person or an agent takes an id, or a reference to a value of that type the engine produced, or in validateWorkflow an example value {"example": "<label>"}. */
         WorkflowNode: {
             kind: string;
@@ -15416,7 +15430,7 @@ export interface components {
             scope: components["schemas"]["WorkflowScope"];
             /**
              * Format: uuid
-             * @description The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
+             * @description The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere and for a person's own workflow.
              */
             channelId?: string;
             /**
@@ -15498,14 +15512,14 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
-             * @description channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
+             * @description channel the channel side of the run's channel, whichever place the step acts in; personal the personal side of a person's own workflow's owner (ADR 0005, ADR 0037).
              * @enum {string}
              */
-            side: "channel";
+            side: "channel" | "personal";
             /**
              * Format: uuid
              * @description The channel that pays, a channel's workflow's own.
@@ -15637,9 +15651,9 @@ export interface components {
             version: number;
             /**
              * Format: uuid
-             * @description The run's channel, whose side pays.
+             * @description The run's channel, whose side pays; absent for a run of a person's own workflow (scope person), which belongs to the person and has no channel.
              */
-            channelId: string;
+            channelId?: string;
             state: components["schemas"]["WorkflowRunState"];
             /** @description The kind of trigger that started it. */
             trigger: string;
@@ -15685,7 +15699,7 @@ export interface components {
             workflowId: string;
             /** @enum {string} */
             trigger: "schedule" | "message" | "member" | "command" | "recordChanged";
-            /** @description How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner whose entry of the record started it. */
+            /** @description How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started. */
             as: ("starter" | "author" | "member" | "owner")[];
             /** @description What the person wrote with the command, when they started it. */
             text?: string;
@@ -15695,8 +15709,14 @@ export interface components {
         ExportedWorkflow: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            channelId: string;
+            /**
+             * Format: uuid
+             * @description The workflow's channel; absent for the person's own workflow, which has none.
+             */
+            channelId?: string;
+            scope?: components["schemas"]["WorkflowScope"];
+            /** @description The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's. */
+            definition?: components["schemas"]["WorkflowDefinition"];
             name: string;
             /** Format: date-time */
             createdAt: string;
@@ -28333,7 +28353,7 @@ export interface operations {
             query?: {
                 /** @description The channel whose workflows to list; absent, the workspace's, for admins. */
                 channelId?: string;
-                /** @description Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. Ignored with channelId. */
+                /** @description Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. person the caller's own workflows instead, for every person. Ignored with channelId. */
                 scope?: components["schemas"]["WorkflowScope"];
                 /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
                 cursor?: components["parameters"]["Cursor"];
@@ -29158,9 +29178,9 @@ export const assistantTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequ
 export const appliedAssistantTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAssistantTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "gone", "kept"];
 export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
-export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
-export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel"];
+export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];

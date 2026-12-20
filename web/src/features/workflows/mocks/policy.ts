@@ -62,6 +62,8 @@ const defaults = (): Policy => ({
   limits: { ...defaultLimits },
   retentionDays: 0,
   ceilings,
+  personWorkflows: true,
+  workflowsPerPerson: 50,
 });
 
 let policy = defaults();
@@ -88,9 +90,13 @@ export const workflowPolicyHandlers = [
     const body = await request.json();
     if (body.version !== policy.version)
       return response('default').json(versionStale(), { status: 409 });
-    if (!within(body.limits)) return response('default').json(problem(422), { status: 422 });
+    const perPerson = body.workflowsPerPerson ?? 50;
+    if (!within(body.limits) || perPerson < 1 || perPerson > 1000)
+      return response('default').json(problem(422), { status: 422 });
     policy = {
       ...body,
+      personWorkflows: body.personWorkflows ?? true,
+      workflowsPerPerson: perPerson,
       version: policy.version + 1,
       ceilings,
       updatedAt: new Date().toISOString(),
@@ -123,4 +129,14 @@ export function mockAllowance(): components['schemas']['WorkflowAllowance'] {
     ),
     ...(policy.stepKinds ? { stepKinds: [...policy.stepKinds] } : {}),
   };
+}
+
+/** Whether people keep workflows of their own, and how many each. */
+export function mockPersonPolicy(): { on: boolean; perPerson: number } {
+  return { on: policy.personWorkflows, perPerson: policy.workflowsPerPerson };
+}
+
+/** An admin lets people keep workflows of their own, or not. */
+export function allowPersonWorkflowsMock(on: boolean) {
+  policy = { ...policy, personWorkflows: on, version: policy.version + 1 };
 }

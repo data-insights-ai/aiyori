@@ -103,6 +103,20 @@ func (s *Service) timely(id uuid.UUID) error {
 	return nil
 }
 
+// sealedOnly refuses what a sealed message cannot carry: a text the server
+// reads, a mark or origin it shows, and alsoInChannel off a reply.
+func sealedOnly(in chat.NewMessage) error {
+	switch {
+	case strings.TrimSpace(in.Markdown) != "":
+		return fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
+	case in.Structured() || in.Persona != nil || in.Automation != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
+		return fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
+	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
+		return fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)
+	}
+	return nil
+}
+
 // sealable checks a sealed message: a member's, in an encrypted channel
 // that takes messages, with ciphertext and nothing the server would have
 // to read.
@@ -120,13 +134,8 @@ func (s *Service) sealable(ctx context.Context, channelID uuid.UUID, in chat.New
 	if err := s.k.MayAct(ctx, a, chat.ActOf(in.ThreadRootID, in.AlsoInChannel)); err != nil {
 		return chat.Access{}, "", err
 	}
-	switch {
-	case strings.TrimSpace(in.Markdown) != "":
-		return chat.Access{}, "", fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
-	case in.Structured() || in.Persona != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
-		return chat.Access{}, "", fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
-	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
-		return chat.Access{}, "", fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)
+	if err := sealedOnly(in); err != nil {
+		return chat.Access{}, "", err
 	}
 	if err := in.Priority.Check(in.ThreadRootID != (uuid.UUID{})); err != nil {
 		return chat.Access{}, "", err
