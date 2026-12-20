@@ -46,7 +46,7 @@ var failureFields = []Field{
 // workflow's own channel when absent.
 var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel; the workflow's channel when absent"}
 
-// Triggers are the trigger kinds of this release (docs/explanation/workflows.md, "Releases").
+// Triggers are the trigger kinds of this release (docs/explanation/workflows.md).
 var Triggers = []Kind{
 	{Name: "schedule", Fields: []Field{
 		{Name: "times", Type: FieldTimes, Doc: "times of day, HH:MM"},

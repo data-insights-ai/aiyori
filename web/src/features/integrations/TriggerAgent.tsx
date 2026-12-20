@@ -6,7 +6,7 @@ import { usePeople } from '../people/directory';
 
 /** The line of a record that an outgoing webhook or a slash command is a
  * trigger on its integration's agent, which has no runtime of its own
- * (ADR 0040, step 3). */
+ * (ADR 0040). */
 export function useTriggerLine(): (accountId: string) => string {
   const { t } = useTranslation();
   const people = usePeople();

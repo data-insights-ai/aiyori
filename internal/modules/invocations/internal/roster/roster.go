@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package roster lists every agent the caller sees, whatever its runtime
-// (ADR 0040, step 2): the assistants and the service accounts the old
+// (ADR 0040): the assistants and the service accounts the old
 // operations show (listAssistants, listMyServiceAccounts, listUsers with
 // kind service), each asked as that operation would be, so it shows
 // nobody an agent they would hide. It adds what an agent is as an

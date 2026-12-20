@@ -15,7 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 )
 
-// Firing is one firing of an integration (ADR 0040, step 3): an outgoing
+// Firing is one firing of an integration (ADR 0040): an outgoing
 // webhook sending a message, or a slash command called. Its agent is the
 // integration's account, of runtime none.
 type Firing struct {

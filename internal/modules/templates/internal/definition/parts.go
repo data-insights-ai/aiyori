@@ -10,8 +10,8 @@ import (
 
 // The part kinds of this release: an assistant, its membership in the
 // chosen channels, a channel's workflow and a skill bound to the
-// assistant. The channel part and the document part follow (docs/explanation/templates.md,
-// "Release plan").
+// assistant. The channel part and the document part follow (tickets TPL-2
+// and TPL-12).
 const (
 	KindAssistant  = "assistant"
 	KindMembership = "membership"

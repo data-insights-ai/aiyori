@@ -14,11 +14,10 @@ channel. Templates and the document's upkeep both need such a thing and
 must not each build one.
 
 Built: the engine with its definition, versions, run history, policy,
-limits and autonomy; channel, workspace (by label) and personal
-workflows; the triggers `schedule`, `message`, `member` and `command`
+limits and autonomy; channel and workspace (by label) workflows; the triggers `schedule`, `message`, `member` and `command`
 and the steps `agent`, `post`, `ask`, `poll`, `wait`, `condition`,
 `record` and `remind`. Integrations as workflows (`webhook`,
-`recordChanged`, `call`) are WF-11, the builder and `parallel` WF-12,
+`recordChanged`, `call`) and a person's workflows are WF-11, the builder and `parallel` WF-12,
 the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
 `repeat`, `start`; upkeep) WF-13, `propose_workflow` and asking an agent
 that runs outside WF-14.

@@ -24,7 +24,7 @@ const ModuleName = "workflows"
 type Scope string
 
 // The scopes of this release (docs/explanation/workflows.md, "Who creates, sees and runs"). A
-// person's follows (docs/explanation/workflows.md, "Releases").
+// person's follows (ticket WF-11).
 const (
 	// ScopeChannel is a channel's workflow: its owners manage it and its
 	// side pays.
