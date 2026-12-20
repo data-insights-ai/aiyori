@@ -53,8 +53,9 @@ func TestACandidateIsTaggedOnMainWithItsNotes(t *testing.T) {
 	}
 }
 
-// Only vX.Y.Z-rc.N with N from 1, on main, before its release and after
-// its candidates tagged before, and checked as its release: an RC of a new
+// Only vX.Y.Z-beta.N and vX.Y.Z-rc.N with N from 1, on main, before its
+// release and after its pre-releases tagged before (no beta after a
+// candidate), and checked as its release: an RC of a new
 // minor upgrades from the latest release before and names a contraction
 // as STOP of its release. A release, and a candidate as its release, is
 // newer than the last release, which hosts would otherwise downgrade.
@@ -64,7 +65,9 @@ func TestACandidateIsRefusedWhereItsReleaseWouldBe(t *testing.T) {
 		prepare       func(r *releaseRepo) string
 	}{
 		"rc.0":                            {"v1.1.0-rc.0", "usage:", nil},
-		"another form":                    {"v1.1.0-beta.1", "usage:", nil},
+		"beta.0":                          {"v1.1.0-beta.0", "usage:", nil},
+		"another form":                    {"v1.1.0-alpha.1", "usage:", nil},
+		"a beta of a release":             {"v1.0.0-beta.1", "v1.0.0 is released", nil},
 		"a candidate of a release":        {"v1.0.0-rc.1", "v1.0.0 is released", nil},
 		"a candidate of an older release": {"v0.9.1-rc.1", "v0.9.1-rc.1 is not newer than the last release v1.0.0", nil},
 		"an older release":                {"v0.9.1", "v0.9.1 is not newer than the last release v1.0.0", nil},
@@ -72,11 +75,19 @@ func TestACandidateIsRefusedWhereItsReleaseWouldBe(t *testing.T) {
 			r.run(r.work, "git", "tag", "-a", "v1.1.0-rc.2", "-m", "v1.1.0-rc.2")
 			return r.work
 		}},
+		"before a beta tagged before": {"v1.1.0-beta.1", "v1.1.0-beta.2 exists", func(r *releaseRepo) string {
+			r.run(r.work, "git", "tag", "-a", "v1.1.0-beta.2", "-m", "v1.1.0-beta.2")
+			return r.work
+		}},
+		"a beta after a candidate": {"v1.1.0-beta.3", "v1.1.0 takes no beta after its first candidate", func(r *releaseRepo) string {
+			r.run(r.work, "git", "tag", "-a", "v1.1.0-rc.1", "-m", "v1.1.0-rc.1")
+			return r.work
+		}},
 		"without notes": {"v1.1.0-rc.1", "no notes in build/release/notes-v1.1.0-rc.1.md", func(r *releaseRepo) string {
 			r.gate(r.work, "v1.1.0-rc.1", "")
 			return r.work
 		}},
-		"a hotfix": {"v1.0.1-rc.1", "a hotfix is a release vX.Y.Z, not a candidate", func(r *releaseRepo) string {
+		"a hotfix": {"v1.0.1-rc.1", "a hotfix is a release vX.Y.Z, not a pre-release", func(r *releaseRepo) string {
 			r.run(r.hotfix, "git", "switch", "-q", "-c", "hotfix/v1.0.1-rc.1")
 			return r.hotfix
 		}},
@@ -119,6 +130,22 @@ func TestACandidateIsNoLastRelease(t *testing.T) {
 		out, err := r.try(in.dir, "bash", r.script, "tag", in.version)
 		if err == nil || !strings.Contains(out, "is not the commit release-notes gated") {
 			t.Errorf("%s: want refused only at the gated commit, got %v:\n%s", in.version, err, out)
+		}
+	}
+}
+
+// A beta is tagged like a candidate, and the first candidate follows the
+// betas of its version.
+func TestACandidateFollowsABeta(t *testing.T) {
+	r := candidateRepo(t)
+	for _, version := range []string{"v1.1.0-beta.1", "v1.1.0-beta.2", "v1.1.0-rc.1"} {
+		r.gate(r.work, version, "By hand.\n")
+		out, err := r.try(r.work, "bash", r.script, "tag", version)
+		if err != nil {
+			t.Fatalf("%s refused: %v\n%s", version, err, out)
+		}
+		if got := r.run(r.origin, "git", "for-each-ref", "--format=%(contents)", "refs/tags/"+version); got != version+"\n\nBy hand." {
+			t.Errorf("the tag's message of %s:\n%s", version, got)
 		}
 	}
 }

@@ -284,8 +284,8 @@ changes (oasdiff) since the last tag. A maintainer edits it so it names
 every step a deploy needs and commits it as `chore(release): vX.Y.Z`.
 The tag goes on that commit (`.claude/skills/release`).
 
-The tag `vX.Y.Z` on `main`, or a candidate's `vX.Y.Z-rc.N` ("Release
-candidates"), runs `.github/workflows/release.yml`. It
+The tag `vX.Y.Z` on `main`, or a pre-release's `vX.Y.Z-beta.N` or
+`vX.Y.Z-rc.N` ("Pre-releases"), runs `.github/workflows/release.yml`. It
 builds, scans and signs `ghcr.io/data-insights-ai/aiyori`,
 `aiyori-web` and `aiyori-postgres`, and publishes a GitHub release with
 their SBOMs, their vulnerability reports, `images.env` (the three
@@ -488,62 +488,62 @@ When a step after the backup fails, the script rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
 The script prints no secret: it compares the ACL file by `cksum`.
 
-## Release candidates
+## Pre-releases
 
-A release candidate `vX.Y.Z-rc.N` (N from 1, no other pre-release form)
-tries a release on our own instance before it is released. It is cut
-from merged `main` like the release and built, scanned and signed by the
-same workflow, so a host verifies it with the same pins, the
-certificate naming `refs/tags/vX.Y.Z-rc.N`. What differs:
+A pre-release tries a version on our own instance before it is
+released. It has one of two forms (N from 1, no other pre-release form):
+
+- a beta `vX.Y.Z-beta.N` while the version's features still land;
+- a release candidate `vX.Y.Z-rc.N` once the version is complete: a
+  candidate promises that nothing is added before the release but
+  fixes.
+
+A version takes its betas first and no beta after its first candidate.
+Each is cut from merged `main` like the release and built, scanned and
+signed by the same workflow, so a host verifies it with the same pins,
+the certificate naming `refs/tags/vX.Y.Z-beta.N` or
+`refs/tags/vX.Y.Z-rc.N`. What differs from a release:
 
 - `dev/release.sh` checks it as its release `vX.Y.Z` against the last
-  release, never against a candidate: the API (a candidate of a patch may
-  not break, one of a new minor may), `FROM`, `STOP` and `CLUSTER`,
-  which name the release `vX.Y.Z`, never a candidate.
+  release, never against a pre-release: the API (a pre-release of a
+  patch may not break, one of a new minor may), `FROM`, `STOP` and
+  `CLUSTER`, which name the release `vX.Y.Z`, never a pre-release.
 - It writes no section of `CHANGELOG.md`. Its notes, from the same
   commits, go into its annotated tag and become the text of its GitHub
   release, a pre-release that is never "latest": the install tutorial's
   `releases/latest` does not find it.
 - It is tagged on `main`'s head as it is, without a release commit, and
-  comes before its release and after its candidates tagged before. A
-  hotfix is never a candidate.
+  comes before its release and after its pre-releases tagged before;
+  `dev/release.sh` refuses a beta once a candidate of the same version
+  is tagged. A hotfix is never a pre-release.
 - Only a Compose host takes it; Kubernetes takes releases only.
-- It gets no fixes: a fix ships in the next candidate or the release.
+- It gets no fixes: a fix ships in the next pre-release or the release.
 
-Releases order by semver: v0.4.7 < v0.5.0-rc.1 < v0.5.0-rc.2 < v0.5.0.
-A host records the candidate it runs in `.state/release` and counts as
-older than its release, so a `STOP=vX.Y.Z` stops the api and the work
-role again for each later candidate and for the release (with
-`BACKUP_IDENTITY`, as above), and `FROM=vX.Y.Z` refuses a host still on a
-candidate of that release.
+Releases order by semver: v0.5.0 < v0.6.0-beta.1 < v0.6.0-beta.2 <
+v0.6.0-rc.1 < v0.6.0-rc.2 < v0.6.0. A host records the pre-release it
+runs in `.state/release` and counts as older than its release, so a
+`STOP=vX.Y.Z` stops the api and the work role again for each later
+pre-release and for the release (with `BACKUP_IDENTITY`, as above), and
+`FROM=vX.Y.Z` refuses a host still on a pre-release of that release.
 
-Deploy, replace and roll back a candidate as a release:
+Deploy, replace and roll back a pre-release as a release:
 
 ```sh
-deploy/compose/deploy.sh release v0.5.0-rc.1   # the first candidate
-deploy/compose/deploy.sh release v0.5.0-rc.2   # the next one replaces it
-deploy/compose/deploy.sh release v0.5.0        # the release replaces the last one
+deploy/compose/deploy.sh release v0.6.0-beta.1   # the first beta
+deploy/compose/deploy.sh release v0.6.0-beta.2   # the next one replaces it
+deploy/compose/deploy.sh release v0.6.0-rc.1     # complete: the first candidate
+deploy/compose/deploy.sh release v0.6.0          # the release replaces the last one
 ```
 
 A failure rolls back to what ran before, as for any release, and
 `deploy.sh rollback <backup>` goes back by hand ("Roll back"). Backups
-taken before a candidate (`<date>-before-vX.Y.Z-rc.N`) are pruned like
-those before a release.
+taken before a pre-release (`<date>-before-vX.Y.Z-beta.N`,
+`<date>-before-vX.Y.Z-rc.N`) are pruned like those before a release.
 
 A host runs `release` with the `deploy.sh` of the release it runs. One
-from before candidates (0.4.7 and older) refuses `vX.Y.Z-rc.N` with its
-usage, so such a host first needs a release whose `deploy.sh` takes them,
-and the order is fixed:
-
-1. v0.4.8, a hotfix of v0.4.7 (`.claude/skills/release`, Hotfix): its
-   one `git cherry-pick -x -s` names the squashed commit on `main` of
-   `feat(deploy): a Compose host deploys release candidates`, which
-   applies to v0.4.7 with the same patch-id. Its `dev/release.sh` also
-   keeps a later 0.4.x hotfix from taking a candidate for the latest
-   release.
-2. Tag, release and deploy v0.4.8 on the host.
-3. Only then push the first candidate's tag (`v0.5.0-rc.1`) and deploy
-   it.
+from before betas (0.4.x, and the candidates of 0.5.0 tagged before it)
+refuses `vX.Y.Z-beta.N` with its usage, so betas start with 0.6.0, once
+the host runs v0.5.0.
 
 ## Roll back
 
@@ -2324,8 +2324,8 @@ deploy/kubernetes/deploy.sh deploy/kubernetes/overlays/<cluster> vX.Y.Z
 ```
 
 `deploy.sh <overlay> vX.Y.Z` and `cluster.sh` take a release only, never
-a release candidate ("Release candidates"): `CLUSTER` names a release,
-which a cluster's part at its candidate does not reach.
+a pre-release ("Pre-releases"): `CLUSTER` names a release, which a
+cluster's part at its pre-release does not reach.
 
 `deploy.sh <overlay> vX.Y.Z` runs the release's sequence without a
 person (ADR 0034):

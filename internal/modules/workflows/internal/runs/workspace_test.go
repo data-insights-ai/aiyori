@@ -290,7 +290,7 @@ func TestEachLabeledChannelHasItsOwnRunsLimitsAndPayer(t *testing.T) {
 	}
 	w.work()
 	here, err := w.defs.List(w.as(w.member), w.channel)
-	if err != nil || len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAssistantLimit {
+	if err != nil || len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAgentLimit {
 		t.Errorf("paused in channel: %+v %v", here, err)
 	}
 	if _, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, ""); !errors.Is(err, workflows.ErrConflict) {

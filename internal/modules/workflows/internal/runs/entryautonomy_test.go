@@ -18,7 +18,7 @@ func hasOrigin(material []memory.Material, origin memory.Origin) bool {
 	return slices.ContainsFunc(material, func(m memory.Material) bool { return m.Origin == origin })
 }
 
-// An record step hands the record what its run read and was given: its
+// A record step hands the record what its run read and was given: its
 // text as the owner wrote it, the trigger's message, and the assistant
 // step's answer with the messages its assistant read before it, among
 // them an incoming webhook's; and the workflow's own autonomy. Its result

@@ -171,10 +171,10 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 // answersThere is nil when the assistant answers in place, read as the
 // assistant as identity rebuilds it now, as an event rule's is: an active
 // account, a member of the place, not archived, with the channel's
-// assistants on. Failed as assistantLost, which pauses the workflow,
+// assistants on. Failed as agentLost, which pauses the workflow,
 // when it does not.
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
-	lost := &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+	lost := &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
 	if refused(err) {
 		return lost, nil
@@ -232,9 +232,9 @@ func unanswered(m chat.MessageView) *outcome {
 	case m.Deleted():
 		return &outcome{failed: workflows.ErrorStepFailed}
 	case limited(m.Answer.Problem):
-		return &outcome{failed: workflows.ErrorAssistantLimit, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
 	case m.Answer.Problem == chat.ProblemNoAccess || m.Answer.Problem == chat.ProblemDisabled:
-		return &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	case m.Answer.Problem != "":
 		return &outcome{failed: workflows.ErrorStepFailed}
 	}

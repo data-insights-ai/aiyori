@@ -5140,8 +5140,8 @@
       "versionGone": "Seine Version gibt es nicht mehr.",
       "ownerChanged": "Jemand anderes hat ihn übernommen.",
       "accountLost": "Sein Konto gibt es nicht mehr.",
-      "assistantLost": "Seinen Assistenten gibt es nicht mehr.",
-      "assistantLimit": "Sein Assistent hat eine Grenze erreicht.",
+      "agentLost": "Seinen Agenten gibt es nicht mehr.",
+      "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt."
     },
