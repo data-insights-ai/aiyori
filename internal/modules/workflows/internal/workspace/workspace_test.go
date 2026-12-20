@@ -76,12 +76,12 @@ func (w world) workflow() workflows.Workflow {
 }
 
 // A workspace workflow names a label of the workspace and no place of its
-// own; the channel each run belongs to pays its assistant steps.
+// own; the channel each run belongs to pays its agent steps.
 func TestAWorkspaceWorkflowNamesALabelAndNoPlace(t *testing.T) {
 	w := newWorld(nil)
 	place := uuid.NewV7()
 	def := `{"trigger":{"kind":"member"},"steps":[{"id":"say","kind":"post","text":"Hi","place":"` + place.String() + `"},` +
-		`{"id":"sum","kind":"assistant","assistantId":"` + uuid.NewV7().String() + `","instruction":"Sum up."}]}`
+		`{"id":"sum","kind":"agent","agentId":"` + uuid.NewV7().String() + `","instruction":"Sum up."}]}`
 	checked := definition.Check([]byte(def))
 	r := workflows.Request{Scope: workflows.ScopeWorkspace, ChannelID: w.one, LabelID: uuid.NewV7(), Definition: []byte(def)}
 	problems, payers, err := w.part.Check(t.Context(), r, checked)

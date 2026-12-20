@@ -93,7 +93,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			core.ChatParts.History,
 		},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
-		// What its assistant steps cost, as the core hands it on from the
+		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
 		Costs: core.RunCosts,
 	})
@@ -142,11 +142,11 @@ func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.He
 		module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.PollClosed(ctx, e.MessageID)
 		}),
-		// An answer that closed wakes the run whose assistant step waits on it.
+		// An answer that closed wakes the run whose agent step waits on it.
 		module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.AnswerChanged(ctx, e.MessageID)
 		}),
-		// A person's decision on a proposal wakes the run whose entry step
+		// A person's decision on a proposal wakes the run whose record step
 		// waits on it, by the proposal's message.
 		module.CoreEvent(memory.EntryDecided): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.Decided(ctx, e.MessageID)

@@ -5125,14 +5125,14 @@
       "command": "Command"
     },
     "kind": {
-      "assistant": "Assistant",
-      "post": "Post",
-      "ask": "Ask",
-      "poll": "Poll",
+      "post": "Post a message",
+      "ask": "Ask people and wait",
+      "poll": "Start a poll",
       "wait": "Wait",
-      "condition": "Condition",
-      "entry": "Entry",
-      "remind": "Reminder"
+      "condition": "If … otherwise",
+      "remind": "Remind someone",
+      "agent": "Ask an agent",
+      "record": "Add to the record"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5145,10 +5145,10 @@
       "versionGone": "Its version no longer exists.",
       "ownerChanged": "Someone else took it over.",
       "accountLost": "Its account is gone.",
-      "assistantLost": "Its assistant is gone.",
-      "assistantLimit": "Its assistant reached a limit.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
-      "dataLimit": "A run held more data than allowed."
+      "dataLimit": "A run held more data than allowed.",
+      "agentLost": "Its agent is gone.",
+      "agentLimit": "Its agent reached a limit."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -5248,7 +5248,6 @@
       "label": "Place: channels with the label",
       "labelHint": "The workflow runs in every channel with this label, each run in one of them. The label stays once the workflow is created.",
       "channelOf": "{{name}}: channel",
-      "unknownAssistant": "An assistant you cannot see",
       "showZones": "Show time zones",
       "noZone": "No time zone matches.",
       "showValues": "Show {{name}}",
@@ -5280,10 +5279,10 @@
       "nameTaken": "Another workflow of this channel has this name.",
       "channelFull": "This channel holds as many workflows as allowed.",
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
-      "forbidden": "Only the workspace's admins create and change workflows."
+      "forbidden": "Only the workspace's admins create and change workflows.",
+      "unknownAgent": "An agent you cannot see"
     },
     "problem": {
-      "assistant": "Choose an enabled assistant.",
       "autonomy": "Act or propose.",
       "boolean": "Yes or no.",
       "channel": "A channel that is neither a direct conversation nor end-to-end encrypted.",
@@ -5349,7 +5348,8 @@
       "unknownReference": "{{ref}} is given neither by the trigger nor by an earlier step.",
       "weekdaysOrDay": "Either weekdays or a day of the month.",
       "zoneWithTimes": "Times need a time zone.",
-      "zoneWithUntil": "A time zone goes only with “until”."
+      "zoneWithUntil": "A time zone goes only with “until”.",
+      "agent": "Choose an enabled agent that runs in Aiyori."
     },
     "field": {
       "id": "Step id",
@@ -5365,7 +5365,6 @@
       "withFile": "Only messages with a file",
       "command": "Command",
       "label": "Button label",
-      "assistantId": "Assistant",
       "instruction": "Instruction",
       "thread": "Thread",
       "onFailure": "If it fails",
@@ -5390,7 +5389,8 @@
       "ownerId": "For",
       "wait": "Wait for a decision",
       "personId": "Person",
-      "inMinutes": "In … minutes"
+      "inMinutes": "In … minutes",
+      "agentId": "Agent"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5402,7 +5402,7 @@
       "words": "Whole words; any of them starts it.",
       "pattern": "An RE2 pattern the message must match.",
       "command": "Without the slash, such as standup.",
-      "instruction": "The only text that instructs the assistant.",
+      "instruction": "The only text that instructs the agent.",
       "until": "Instead of minutes, with a time zone.",
       "wait": "An entry in effect does not wait.",
       "deadlineMinutes": "7 days when empty.",
@@ -5511,6 +5511,28 @@
     "asks": {
       "title": "{{name}} asks you in {{place}}",
       "answer": "Answer on the message"
+    },
+    "kindLine": {
+      "agent": "An agent answers in a channel, with an instruction of this step.",
+      "post": "Posts a text in a channel, a thread or for the starter alone.",
+      "ask": "Asks named people with buttons and waits for their answer.",
+      "poll": "Asks the channel in a poll and waits until it closes.",
+      "wait": "Waits some minutes or until a time of day.",
+      "condition": "Runs some steps when comparisons hold, others when not.",
+      "record": "Writes a decision, an open question or an action item to the channel's record.",
+      "remind": "Sets a reminder for a person."
+    },
+    "triggerKind": {
+      "schedule": "On a schedule",
+      "message": "When a message is posted",
+      "member": "When someone joins",
+      "command": "When started with a command"
+    },
+    "triggerLine": {
+      "schedule": "At times of day, on a day of the month, or every few minutes.",
+      "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
+      "member": "A person joins a channel, once per person.",
+      "command": "A slash command, the Start button or the API, in this channel."
     }
   }
 }

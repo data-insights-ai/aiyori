@@ -76,7 +76,7 @@ func fieldSchema(f Field) map[string]any {
 		s["type"], s["pattern"] = "string", timeOfDay.String()
 	case FieldCommand:
 		s["type"], s["pattern"] = "string", command.String()
-	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAssistant:
+	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAgent:
 		s["type"] = "string"
 	default:
 		s["type"] = "array"

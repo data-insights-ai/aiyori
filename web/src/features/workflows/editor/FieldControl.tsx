@@ -16,7 +16,7 @@ import type { Field } from './catalog';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
 import { ComparisonsField, LabelsField, ListField } from './ListFields';
-import { AssistantField, PeopleField, PlaceField } from './TargetField';
+import { AgentField, PeopleField, PlaceField } from './TargetField';
 import { ReferenceText } from './TextValue';
 
 /** What a field shows: its label, its hint and what validateWorkflow
@@ -237,7 +237,7 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   place: PlaceField,
   person: PeopleField,
   people: PeopleField,
-  assistant: AssistantField,
+  agent: AgentField,
   // A step's lists are its branches, which the step's card shows.
   steps: () => null,
   unknown: UnknownControl,

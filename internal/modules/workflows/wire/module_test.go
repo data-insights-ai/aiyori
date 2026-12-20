@@ -56,7 +56,7 @@ func (w *wakes) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time)
 }
 
 // What a waiting step waits for reaches the engine, which wakes the step
-// by its message, the step's effect id: a decision on an entry step's
+// by its message, the step's effect id: a decision on a record step's
 // proposal (memory's event), a poll step's poll that closed (chat's).
 func TestTheModuleHearsWhatAWaitingStepWaitsFor(t *testing.T) {
 	for event, other := range map[string]string{

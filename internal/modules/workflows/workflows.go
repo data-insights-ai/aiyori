@@ -241,7 +241,7 @@ func under(prefix string, problems []Problem) []Problem {
 	return out
 }
 
-// Payer is who pays an assistant step: the channel side of the run's
+// Payer is who pays an agent step: the channel side of the run's
 // channel (ADR 0005, ADR 0037 "Billing"): a channel's workflow's channel,
 // or for a workspace workflow each channel with LabelID, the one a run
 // belongs to.

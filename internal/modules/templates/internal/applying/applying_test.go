@@ -67,7 +67,7 @@ func TestApplyingCreatesThePartsAndStoresWhatItCreated(t *testing.T) {
 		t.Error("the assistant is no member")
 	}
 	r := w.flows.created[0]
-	if r.Enabled == nil || !*r.Enabled || !strings.Contains(string(r.Definition), `"assistantId":"`+bot.String()+`"`) {
+	if r.Enabled == nil || !*r.Enabled || !strings.Contains(string(r.Definition), `"agentId":"`+bot.String()+`"`) {
 		t.Errorf("workflow %s", r.Definition)
 	}
 	if ev := w.store.Events(); len(ev) != 1 || ev[0].OwnerID != w.owner || !slices.Equal(ev[0].Topics(), []string{identity.UserTopic(w.owner)}) {
