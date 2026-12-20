@@ -43,14 +43,11 @@ func (s *Service) Waiting(ctx context.Context, channelID uuid.UUID, afterAt time
 			return nil, err
 		}
 		for _, e := range entries {
-			if _, known := keeps[e.ChannelID]; !known {
-				err := s.Chat.CanPost(ctx, e.ChannelID, chat.NewMessage{})
-				if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) {
-					return nil, err
-				}
-				keeps[e.ChannelID] = err == nil
+			posts, err := s.posts(ctx, keeps, e.ChannelID)
+			if err != nil {
+				return nil, err
 			}
-			if keeps[e.ChannelID] && len(out) < limit {
+			if posts && len(out) < limit {
 				out = append(out, e)
 			}
 		}
@@ -61,6 +58,20 @@ func (s *Service) Waiting(ctx context.Context, channelID uuid.UUID, afterAt time
 		afterAt, afterID = last.CreatedAt, last.ID
 	}
 	return out, nil
+}
+
+// posts is whether the caller may post in channelID, asked of chat once
+// per channel (known).
+func (s *Service) posts(ctx context.Context, known map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {
+	if posts, ok := known[channelID]; ok {
+		return posts, nil
+	}
+	err := s.Chat.CanPost(ctx, channelID, chat.NewMessage{})
+	if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) {
+		return false, err
+	}
+	known[channelID] = err == nil
+	return err == nil, nil
 }
 
 // channelsOf are the conversations the caller is in: channelID alone when
