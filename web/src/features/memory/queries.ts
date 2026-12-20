@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
@@ -71,6 +77,15 @@ export function useAutomationEntries(channelId: string, enabled: boolean) {
   });
 }
 
+/** After a change the channel's record and what waits for the person
+ * refetch. */
+function refreshed(queryClient: QueryClient, channelId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
+    queryClient.invalidateQueries({ queryKey: waitingKeys.all }),
+  ]);
+}
+
 /** Confirms a proposal with the person's edits (acceptProposal of a
  * recordEntry), or changes an entry. */
 export function useSaveEntry(channelId: string) {
@@ -98,11 +113,7 @@ export function useSaveEntry(channelId: string) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
-        queryClient.invalidateQueries({ queryKey: waitingKeys.all }),
-      ]),
+    onSuccess: () => refreshed(queryClient, channelId),
   });
 }
 
@@ -116,11 +127,7 @@ export function useDeleteEntry(channelId: string) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: memoryKeys.entries(channelId) }),
-        queryClient.invalidateQueries({ queryKey: waitingKeys.all }),
-      ]),
+    onSuccess: () => refreshed(queryClient, channelId),
   });
 }
 
