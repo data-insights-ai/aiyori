@@ -187,7 +187,7 @@ func (s *Store) ClaimStep(_ context.Context, runID uuid.UUID, step workflows.Ste
 	if i < 0 {
 		return workflows.StepRun{}, workflows.ErrNotFound
 	}
-	if r := s.runs[i]; r.State != workflows.RunRunning || r.Position != step.Path {
+	if r := s.runs[i]; r.State != workflows.RunRunning || !r.At(step.Path) {
 		return workflows.StepRun{}, fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
 	}
 	if j := s.stepIndex(runID, step.Path); j >= 0 {

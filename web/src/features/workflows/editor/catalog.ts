@@ -29,6 +29,7 @@ export type Control =
   | 'steps'
   | 'url'
   | 'fields'
+  | 'branches'
   | 'unknown';
 
 const controls = new Set<string>([
@@ -52,6 +53,7 @@ const controls = new Set<string>([
   'steps',
   'url',
   'fields',
+  'branches',
 ]);
 
 /** A field's JSON Schema, as far as the editor reads it. */
@@ -134,3 +136,7 @@ export function kindOf(
 ): WorkflowKind | undefined {
   return kinds.find((k) => k.kind === name && k.role === role);
 }
+
+/** Whether a field holds steps: a list of them (a condition's then, the
+ * steps that recover) or a parallel step's branches, each a list. */
+export const holdsSteps = (f: Field) => f.control === 'steps' || f.control === 'branches';

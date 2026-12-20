@@ -38,6 +38,7 @@ const (
 	FieldSteps       FieldType = "steps"
 	FieldURL         FieldType = "url"
 	FieldFields      FieldType = "fields"
+	FieldBranches    FieldType = "branches"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -93,6 +94,8 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		c.url(path, v)
 	case FieldFields:
 		c.pairs(path, v, f.Max, scope)
+	case FieldBranches:
+		c.branches(path, f, v, scope)
 	default:
 		c.checkList(path, f, v, scope)
 	}

@@ -2775,10 +2775,10 @@
       "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
       "workflowPaused": "Ein Workflow, der Ihnen gehört, wurde pausiert",
       "workflowRunFailed": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen",
-      "workflowConfirm": "Ein Workflow wartet darauf, dass Sie seine Aufrufe bestätigen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
       "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden",
-      "reaction": "{{name}} hat auf Ihre Nachricht reagiert"
+      "reaction": "{{name}} hat auf Ihre Nachricht reagiert",
+      "workflowConfirm": "Ein Workflow wartet darauf, dass Sie seine Aufrufe bestätigen"
     },
     "bell": {
       "toDo": "zu erledigen",
@@ -5129,6 +5129,7 @@
       "condition": "Wenn … sonst",
       "record": "Ins Protokoll eintragen",
       "remind": "Jemanden erinnern",
+      "parallel": "Zweige parallel ausführen",
       "call": "Externes System aufrufen"
     },
     "reason": {
@@ -5218,14 +5219,10 @@
     },
     "editor": {
       "newTitle": "Neuer Workflow",
-      "newWorkspaceTitle": "Neuer Workflow des Arbeitsbereichs",
-      "editTitle": "{{name}} bearbeiten",
       "name": "Name",
       "when": "Wenn",
       "then": "Dann",
       "trigger": "Startet",
-      "create": "Workflow erstellen",
-      "save": "Speichern",
       "stepTitle": "Schritt {{n}}: {{kind}}",
       "branch": "Zweig {{n}} von {{count}}: {{name}}",
       "moveUp": "Nach oben",
@@ -5348,6 +5345,9 @@
       "weekdaysOrDay": "Entweder Wochentage oder ein Tag des Monats.",
       "zoneWithTimes": "Uhrzeiten brauchen eine Zeitzone.",
       "zoneWithUntil": "Eine Zeitzone gehört nur zu „bis“.",
+      "branch": "Ein Zweig enthält eine Liste von Schritten.",
+      "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
+      "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
       "agent": "Wählen Sie einen aktivierten Agenten, der in Aiyori läuft.",
       "overdueMinutes": "Nur, wenn der Auslöser bei überfälligen Einträgen startet.",
       "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
@@ -5400,6 +5400,9 @@
       "wait": "Auf eine Entscheidung warten",
       "personId": "Person",
       "inMinutes": "In … Minuten",
+      "branches": "Zweige",
+      "join": "Weiter",
+      "n": "Abzuwartende Zweige",
       "agentId": "Agent",
       "change": "Wenn ein Eintrag",
       "overdueMinutes": "Überfällig nach … Minuten",
@@ -5426,6 +5429,7 @@
       "inMinutes": "Leer: sofort.",
       "options": "2 bis 20, jede einmal.",
       "votes": "Leer: änderbar, bis die Umfrage endet.",
+      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht.",
       "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen.",
       "url": "Hier geschrieben, nie aus einem Wert übernommen: https, oder http zu einem Host, den Administratoren als intern eingetragen haben.",
       "fields": "Jedes Feld ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern.",
@@ -5474,6 +5478,11 @@
         "sat": "Samstag",
         "sun": "Sonntag"
       },
+      "join": {
+        "all": "Wenn alle Zweige beendet sind",
+        "any": "Wenn ein Zweig beendet ist",
+        "n": "Wenn so viele beendet sind"
+      },
       "change": {
         "written": "geschrieben wird",
         "changed": "geändert wird",
@@ -5510,6 +5519,8 @@
       "winner": "Option mit den meisten Stimmen",
       "tie": "Gleichstand",
       "deleted": "gelöscht",
+      "ended": "beendete Zweige",
+      "endedCount": "Anzahl beendeter Zweige",
       "owner": "wessen Eintrag",
       "entryKind": "Art des Eintrags",
       "due": "Fälligkeitsdatum",
@@ -5550,6 +5561,30 @@
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
       "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
     },
+    "builder": {
+      "title": "Workflow",
+      "saveVersion": "Version speichern",
+      "saved": "Version {{version}} gespeichert.",
+      "draft": "Ihre Änderungen sind ein Entwurf, bis Sie eine Version speichern.",
+      "addAtEnd": "Schritt am Ende hinzufügen",
+      "addBefore": "Schritt vor Schritt {{n}} hinzufügen",
+      "addTitle": "Schritt hinzufügen",
+      "addBranch": "Zweig hinzufügen",
+      "readOnly": "Sie können diesen Workflow lesen; nur wer ihn verwaltet, kann eine Version speichern.",
+      "branchAdded": "Zweig {{n}} hinzugefügt",
+      "branchRemoved": "Zweig {{n}} mit seinen Schritten entfernt",
+      "graph": "Graph des Workflows",
+      "removeBranch": "Zweig {{n}} entfernen",
+      "branchOf": "Zweig {{n}} von {{count}}",
+      "hasProblems": "Hat Probleme",
+      "moveToBranch": "In Zweig verschieben",
+      "moveTitle": "{{kind}} in einen Zweig verschieben",
+      "branch": "Zweig",
+      "move": "Verschieben",
+      "movedTo": "An das Ende von {{list}} verschoben.",
+      "stepNamed": "{{kind}} {{id}}",
+      "triggerTitle": "Was ihn startet"
+    },
     "kindLine": {
       "agent": "Ein Agent antwortet in einem Kanal, mit einer Anweisung dieses Schritts.",
       "post": "Postet einen Text in einem Kanal, einem Thread oder nur für die Person, die gestartet hat.",
@@ -5558,7 +5593,8 @@
       "wait": "Wartet einige Minuten oder bis zu einer Uhrzeit.",
       "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
       "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
-      "remind": "Legt eine Erinnerung für eine Person an."
+      "remind": "Legt eine Erinnerung für eine Person an.",
+      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",

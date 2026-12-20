@@ -4891,6 +4891,7 @@ const (
 	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
+	WorkflowProblemCodeBranch               WorkflowProblemCode = "branch"
 	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
 	WorkflowProblemCodeCommand              WorkflowProblemCode = "command"
 	WorkflowProblemCodeCommandBuiltin       WorkflowProblemCode = "commandBuiltin"
@@ -4909,6 +4910,7 @@ const (
 	WorkflowProblemCodeHttps                WorkflowProblemCode = "https"
 	WorkflowProblemCodeInternalHost         WorkflowProblemCode = "internalHost"
 	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
+	WorkflowProblemCodeJoinN                WorkflowProblemCode = "joinN"
 	WorkflowProblemCodeLabel                WorkflowProblemCode = "label"
 	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
 	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
@@ -4929,6 +4931,7 @@ const (
 	WorkflowProblemCodePlaceEncrypted       WorkflowProblemCode = "placeEncrypted"
 	WorkflowProblemCodePlaceUnreadable      WorkflowProblemCode = "placeUnreadable"
 	WorkflowProblemCodePlainText            WorkflowProblemCode = "plainText"
+	WorkflowProblemCodePolicyBranches       WorkflowProblemCode = "policyBranches"
 	WorkflowProblemCodePolicyInterval       WorkflowProblemCode = "policyInterval"
 	WorkflowProblemCodePolicySteps          WorkflowProblemCode = "policySteps"
 	WorkflowProblemCodePollsNotAllowed      WorkflowProblemCode = "pollsNotAllowed"
@@ -4978,6 +4981,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeBoolean:
 		return true
+	case WorkflowProblemCodeBranch:
+		return true
 	case WorkflowProblemCodeChannel:
 		return true
 	case WorkflowProblemCodeCommand:
@@ -5013,6 +5018,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeInternalHost:
 		return true
 	case WorkflowProblemCodeIntervalAlone:
+		return true
+	case WorkflowProblemCodeJoinN:
 		return true
 	case WorkflowProblemCodeLabel:
 		return true
@@ -5053,6 +5060,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodePlaceUnreadable:
 		return true
 	case WorkflowProblemCodePlainText:
+		return true
+	case WorkflowProblemCodePolicyBranches:
 		return true
 	case WorkflowProblemCodePolicyInterval:
 		return true
@@ -14304,7 +14313,7 @@ type WorkflowKindList struct {
 
 // WorkflowLimits defines model for WorkflowLimits.
 type WorkflowLimits struct {
-	// BranchesPerParallel Branches of a parallel step (5 by default), checked once that kind comes.
+	// BranchesPerParallel Branches of a parallel step (5 by default).
 	BranchesPerParallel int `json:"branchesPerParallel"`
 
 	// DataPerRun Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`.

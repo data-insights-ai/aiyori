@@ -171,8 +171,8 @@ importers:
   .:
     dependencies:
       '@data-insights-ai/ui':
-        specifier: 0.60.1
-        version: 0.60.1(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)
+        specifier: 0.64.0
+        version: 0.64.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)
       '@noble/hashes':
         specifier: 2.5.0
         version: 2.5.0
@@ -446,8 +446,8 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@data-insights-ai/ui@0.60.1':
-    resolution: {integrity: sha512-2bNYfZxAeVuxz8D41NGIUO047XV+ssF28o4DVF+CW1VvTIIakXglrGYsPRBpegkeAUhjlL+GP1GNZOoysd+fPw==, tarball: https://npm.pkg.github.com/download/@data-insights-ai/ui/0.60.1/8f359beb2816b52bf74b105f6a05864b3b5487d6}
+  '@data-insights-ai/ui@0.64.0':
+    resolution: {integrity: sha512-waApoPZdFzGM2KuemCRyHGTuuSRWSIlrtcKg80PpvdkTXLeboBLnjRF18KTXWcGB8zsZGDwm8hhoXcX5+0BY2w==, tarball: https://npm.pkg.github.com/download/@data-insights-ai/ui/0.64.0/d8c5096a44c64bdc5b6cca401c1e2ec6ada6e3a2}
     engines: {node: '>=22.12.0', pnpm: '>=12.0.0'}
     hasBin: true
     peerDependencies:
@@ -3481,7 +3481,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@data-insights-ai/ui@0.60.1(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)':
+  '@data-insights-ai/ui@0.64.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@internationalized/date': 3.12.4

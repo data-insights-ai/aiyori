@@ -89,7 +89,8 @@ func (p Program) Into(path, list string) string {
 
 // Next is the path of the step after the one at path has ended: its
 // next sibling, or, at the end of a nested list, the step after the one
-// that holds the list; "" when the run has no step left.
+// that holds the list; "" when the run, or the branch of a parallel step
+// the path is in (BranchOf), has no step left.
 func (p Program) Next(path string) string {
 	segs, err := parsePath(path)
 	if err != nil {
@@ -100,6 +101,10 @@ func (p Program) Next(path string) string {
 		parent := segs[:len(segs)-1]
 		if last.index+1 < len(p.list(parent, last.list)) {
 			return joinPath(append(slices.Clip(parent), segment{list: last.list, index: last.index + 1}))
+		}
+		if last.list == "steps" && len(parent) > 0 {
+			// A branch ends with its last step; the parallel step joins.
+			return ""
 		}
 		segs = parent
 	}
@@ -112,8 +117,10 @@ type segment struct {
 	index int
 }
 
-// lists are the fields that hold steps.
-var lists = map[string]bool{"steps": true, "then": true, "otherwise": true, "recover": true}
+// lists are the fields that hold steps, and a parallel step's branches,
+// each an object whose steps are a list again
+// (/steps/2/branches/1/steps/0).
+var lists = map[string]bool{"steps": true, "then": true, "otherwise": true, "recover": true, "branches": true}
 
 func parsePath(path string) ([]segment, error) {
 	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
@@ -126,7 +133,15 @@ func parsePath(path string) ([]segment, error) {
 		if !lists[parts[i]] || err != nil || n < 0 {
 			return nil, ErrNoStep
 		}
+		// steps opens the definition and each branch, and only they.
+		afterBranch := i > 0 && parts[i-2] == "branches"
+		if (parts[i] == "steps") != (i == 0 || afterBranch) {
+			return nil, ErrNoStep
+		}
 		segs = append(segs, segment{list: parts[i], index: n})
+	}
+	if segs[len(segs)-1].list == "branches" {
+		return nil, ErrNoStep
 	}
 	return segs, nil
 }
@@ -160,7 +175,7 @@ func (p Program) node(segs []segment) (map[string]any, error) {
 	items := p.steps
 	var node map[string]any
 	for i, s := range segs {
-		if (i == 0) != (s.list == "steps") || s.index >= len(items) {
+		if s.index >= len(items) {
 			return nil, ErrNoStep
 		}
 		var ok bool
@@ -194,6 +209,12 @@ func (p Program) StepKinds() map[string]string {
 			}
 			for name := range lists {
 				if inner, ok := node[name].([]any); ok && name != "steps" {
+					walk(inner)
+				}
+			}
+			// A branch is no step; its steps are.
+			if node["kind"] == nil {
+				if inner, ok := node["steps"].([]any); ok {
 					walk(inner)
 				}
 			}

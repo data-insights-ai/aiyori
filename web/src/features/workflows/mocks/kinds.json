@@ -883,6 +883,98 @@
     "fields": {
       "additionalProperties": false,
       "properties": {
+        "branches": {
+          "description": "the branches, each {\"steps\": [...]}, run side by side; at most the policy's branches per parallel step",
+          "items": {
+            "additionalProperties": false,
+            "description": "a branch",
+            "properties": {
+              "steps": {
+                "items": {
+                  "description": "a step",
+                  "required": ["kind", "id"],
+                  "type": "object"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": ["steps"],
+            "type": "object"
+          },
+          "maxItems": 20,
+          "minItems": 2,
+          "type": "array",
+          "x-field-type": "branches",
+          "x-order": 1
+        },
+        "id": {
+          "description": "the step's id, unique in the definition",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "type": "string",
+          "x-order": 0
+        },
+        "join": {
+          "description": "go on once all branches ended (the default), any one, or n of them; the join cancels the branches still open and closes their forms",
+          "enum": ["all", "any", "n"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 2
+        },
+        "kind": {
+          "const": "parallel"
+        },
+        "n": {
+          "description": "with join n, how many branches end before the run goes on",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer",
+          "x-field-type": "number",
+          "x-order": 3
+        },
+        "onFailure": {
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "enum": ["stop", "continue", "recover"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 4
+        },
+        "recover": {
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "items": {
+            "description": "a step",
+            "required": ["kind", "id"],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "type": "array",
+          "x-field-type": "steps",
+          "x-order": 5
+        }
+      },
+      "required": ["kind", "id", "branches"],
+      "type": "object"
+    },
+    "kind": "parallel",
+    "results": {
+      "properties": {
+        "ended": {
+          "x-value-type": "text"
+        },
+        "endedCount": {
+          "x-value-type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "role": "step"
+  },
+  {
+    "fields": {
+      "additionalProperties": false,
+      "properties": {
         "deadlineMinutes": {
           "description": "with wait, stop waiting after N minutes; 7 days when absent",
           "maximum": 43200,

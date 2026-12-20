@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Stack } from '@data-insights-ai/ui';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
-import { useKeptState } from '../../../ui/keptState';
 import { Collection } from '../../../ui/lists/collection';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { useLabels } from '../../chat/labels';
-import { WorkflowEditor } from '../editor';
+import { newWorkflowLink } from '../builderLink';
 import { WorkflowPolicy } from '../policy';
 import { type Workflow, useAllWorkflows, useWorkspaceWorkflows } from '../queries';
 import { WorkflowRecord, WorkflowRow, useChannelName, useOpenedWorkflow } from '../record';
@@ -15,7 +15,7 @@ import { WorkflowRecord, WorkflowRow, useChannelName, useOpenedWorkflow } from '
 /**
  * /admin/workflows: every workspace workflow by its label, with the
  * channels it paused in, which the admins create and change in the
- * editor; then, a page at a time, every workflow of the
+ * builder; then, a page at a time, every workflow of the
  * channels the admin reads, each with its channel and whom it acts for,
  * a row opening it as a channel's Workflows do; then the workspace's
  * policy for workflows.
@@ -25,8 +25,7 @@ export function WorkflowsOverview() {
   const spaces = useWorkspaceWorkflows();
   const list = useAllWorkflows();
   const opened = useOpenedWorkflow();
-  // Kept beyond the page, which the phone and desk layouts mount anew.
-  const [creating, setCreating] = useKeptState<boolean>('workflows.creatingWorkspace');
+  const navigate = useNavigate();
   const ofWorkspace = spaces.data?.pages.flatMap((p) => p.items);
   const byLabel = useByLabel(ofWorkspace);
   const ofChannels = list.data?.pages.flatMap((p) => p.items);
@@ -41,7 +40,7 @@ export function WorkflowsOverview() {
         note={t('workflows.overview.workspaceIntro')}
         newLabel={t('workflows.overview.newWorkspace')}
         onNew={() => {
-          setCreating(true);
+          void navigate(newWorkflowLink(undefined));
         }}
         pending={spaces.isPending}
         error={<ErrorText error={spaces.error} />}
@@ -77,16 +76,9 @@ export function WorkflowsOverview() {
       <WorkflowPolicy />
       <WorkflowRecord
         workflows={workflows}
+        from="admin"
         channelOf={(w) => (w.channelId ? <ChannelName channelId={w.channelId} /> : undefined)}
       />
-      {creating && (
-        <WorkflowEditor
-          channelId={undefined}
-          onClose={() => {
-            setCreating(undefined);
-          }}
-        />
-      )}
     </Stack>
   );
 }

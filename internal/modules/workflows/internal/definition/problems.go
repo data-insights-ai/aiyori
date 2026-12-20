@@ -58,6 +58,8 @@ const (
 	CodeTriggerKind      Code = "triggerKind"
 	CodeStepKind         Code = "stepKind"
 	CodeSteps            Code = "steps"
+	CodeBranch           Code = "branch"
+	CodeJoinN            Code = "joinN"
 	CodeTooDeep          Code = "tooDeep"
 	CodeStepID           Code = "stepId"
 	CodeDuplicateID      Code = "duplicateId"
@@ -94,6 +96,7 @@ const (
 	CodeRetentionWithin   Code = "retentionWithin"
 	CodePolicySteps       Code = "policySteps"
 	CodePolicyInterval    Code = "policyInterval"
+	CodePolicyBranches    Code = "policyBranches"
 	CodeStepNotAllowed    Code = "stepNotAllowed"
 	CodePollsNotAllowed   Code = "pollsNotAllowed"
 	CodePlaceUnreadable   Code = "placeUnreadable"
@@ -146,6 +149,8 @@ var texts = map[Code]string{
 	CodeTriggerKind:          "a trigger kind of listWorkflowKinds",
 	CodeStepKind:             "a step kind of listWorkflowKinds",
 	CodeSteps:                "a list of at least one step",
+	CodeBranch:               "an object with steps",
+	CodeJoinN:                "goes with join n, and only with it, and at most the number of branches",
 	CodeTooDeep:              "steps nest at most {max} levels deep",
 	CodeStepID:               "a lowercase id of letters, digits and _, starting with a letter",
 	CodeDuplicateID:          "{id} is the id of another step",
@@ -178,6 +183,7 @@ var texts = map[Code]string{
 	CodeRetentionWithin:      "1 to {max}, within the workspace's",
 	CodePolicySteps:          "at most {max} steps, nested ones included, as the policy and the channel's limits allow",
 	CodePolicyInterval:       "at least {min} minutes apart, as the policy and the channel's limits allow",
+	CodePolicyBranches:       "at most {max} branches, as the policy and the channel's limits allow",
 	CodeStepNotAllowed:       "a step kind the workspace's policy allows",
 	CodePollsNotAllowed:      "a poll step only by someone the workspace lets post polls; here only admins do",
 	CodePlaceUnreadable:      "a channel you read",
