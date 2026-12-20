@@ -259,12 +259,14 @@ undoes them, from the item itself.
   for a workspace workflow an admin. The `ask` goes to them, other
   answers do not approve, and `workflow.approval.decided` names who did.
 - **`call` and `connector` are open to whoever may create that
-  integration or use that connection.** A `call` reaches an endpoint
-  registered in `integrations`, which keeps secrets, signing, the
-  egress guard (ADR 0013), the delivery log and `X-Aiyori-Delivery`;
-  whoever may register the endpoint may call it from a workflow, as an
-  outgoing webhook sends without asking. A person's workflow calls only
-  endpoints the person registered. A `connector` step uses
+  integration or use that connection.** A `call` sends to the URL
+  written in its step, never one a value names; `integrations` keeps an
+  endpoint row per URL, made when the step first sends, with its secrets,
+  signing, the egress guard (ADR 0013), the delivery log and
+  `X-Aiyori-Delivery`. Whoever may write the workflow may call a public
+  https URL from it, as an outgoing webhook sends without asking; a host
+  admins listed as internal only a workspace workflow or one an admin
+  owns, checked at save and at sending. A `connector` step uses
   the connections its owner may use: a channel's workflow the channel's
   shared ones and the organization's an admin allowed there, a person's
   workflow the person's own, also when it posts the result in a

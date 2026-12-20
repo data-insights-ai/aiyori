@@ -44,12 +44,19 @@ func results(prefix string, k Kind) map[string]ValueType {
 	return out
 }
 
+// storable is outside text as a run's data can hold it: valid UTF-8 (json
+// refuses the rest) without NUL (jsonb refuses it), so a receiver's
+// binary answer or a body with \u0000 cannot wedge the run.
+func storable(s string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "\uFFFD")
+}
+
 // OpenValues are the values a JSON object gives under prefix: the whole
 // as prefix's own value, and each field of its top level whose name an
 // open result takes as prefix.<name>, as text (a string as it is, any
 // other value as its JSON). Anything but an object gives the whole alone.
 func OpenValues(prefix string, raw []byte) map[string]string {
-	out := map[string]string{prefix: string(raw)}
+	out := map[string]string{prefix: storable(string(raw))}
 	var fields map[string]jsontext.Value
 	if json.Unmarshal(raw, &fields) != nil {
 		return out
@@ -60,7 +67,7 @@ func OpenValues(prefix string, raw []byte) map[string]string {
 		}
 		var s string
 		if json.Unmarshal(v, &s) == nil {
-			out[prefix+"."+name] = s
+			out[prefix+"."+name] = storable(s)
 			continue
 		}
 		_ = v.Compact() // valid, since the object parsed

@@ -43,7 +43,8 @@ func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMess
 // step's message to the step's action URL, once per message and person,
 // as the workflow's account reads it (chat's interaction.answered). A
 // message of no such step sends nothing, nor does a workflow whose calls
-// no session confirmed, whose owner cannot act, or that is gone.
+// no session confirmed, that is paused or off, whose owner cannot act, or
+// that is gone.
 func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUID) error {
 	ps, err := s.p.Store.PostOf(ctx, messageID)
 	if errors.Is(err, workflows.ErrNotFound) {
@@ -111,7 +112,8 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 		return w, "", nil //nolint:nilerr // as above
 	}
 	url, _ := step.Fields["actionUrl"].(string)
-	if url == "" || w.AccountID == (uuid.UUID{}) {
+	// A paused or disabled workflow sends nothing out, as its calls do not.
+	if url == "" || w.AccountID == (uuid.UUID{}) || !w.Acts() {
 		return w, "", nil
 	}
 	confirmed, err := s.p.Definitions.Confirmed(ctx, w, ps.Version)

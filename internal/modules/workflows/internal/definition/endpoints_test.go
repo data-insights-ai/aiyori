@@ -85,3 +85,16 @@ func TestAnObjectsFieldsAreTextsUnderItsPrefix(t *testing.T) {
 		}
 	}
 }
+
+// Outside text a run's data cannot hold (a NUL, invalid UTF-8) is made
+// storable instead of failing the run.
+func TestOutsideTextIsKeptAsARunCanStoreIt(t *testing.T) {
+	got := definition.OpenValues("steps.c.answer", []byte("{\"a\":\"x\\u0000y\"}\xff"))
+	if got["steps.c.answer"] != "{\"a\":\"x\\u0000y\"}�" {
+		t.Errorf("whole %q", got["steps.c.answer"])
+	}
+	got = definition.OpenValues("trigger.body", []byte(`{"a":"x\u0000y"}`))
+	if got["trigger.body.a"] != "xy" {
+		t.Errorf("field %q", got["trigger.body.a"])
+	}
+}
