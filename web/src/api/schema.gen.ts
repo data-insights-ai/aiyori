@@ -2568,7 +2568,7 @@ export interface paths {
         };
         /**
          * List what waits for the caller's decision, oldest first.
-         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), and a workflow's question to the caller (ask), which is answered at its message, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
          */
         get: operations["listProposals"];
         put?: never;
@@ -2614,7 +2614,7 @@ export interface paths {
         put?: never;
         /**
          * Accept a proposal, as proposed or with the caller's edits.
-         * @description The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
+         * @description The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm): they are confirmed with confirmWorkflow in a browser session. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
          */
         post: operations["acceptProposal"];
         delete?: never;
@@ -2636,7 +2636,7 @@ export interface paths {
         put?: never;
         /**
          * Reject a proposal; nothing of it takes effect.
-         * @description A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
+         * @description A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm), confirmed with confirmWorkflow in a browser session. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
          */
         post: operations["rejectProposal"];
         delete?: never;
@@ -7441,6 +7441,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{workflowId}/endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a workflow holds for its webhook trigger and its calls.
+         * @description Its webhook's URL once a token was issued (without the token), each URL its call steps and action URLs send to with whether a bearer token is set, and whether its current version's calls send without asking: confirmed in a browser session by its owner, for a workspace workflow by an admin (confirmWorkflow). Never a token or secret.
+         */
+        get: operations["getWorkflowEndpoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/webhook-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a workflow's webhook trigger a new token, shown once.
+         * @description The URL an outside system posts to (postWorkflowWebhook), with the new token; the token before stops working. Kept only as its SHA-256. 409 for a workflow without a webhook trigger. Audited as workflow.changed with part webhookToken.
+         */
+        post: operations["rotateWorkflowWebhookToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/signing-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a workflow a new signing secret, shown once.
+         * @description Its calls and the answers sent to its action URLs are signed with it from now on (X-Aiyori-Signature, as outgoing webhooks are), those still queued too. The secret is derived from the server's INTEGRATION_KEY, the workflow's id and a generation this counts up, so it is stored nowhere. Audited as workflow.changed with part signingSecret.
+         */
+        post: operations["rotateWorkflowSigningSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/bearer-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the bearer token a workflow sends to one of its URLs.
+         * @description For a receiver that takes a request only with `Authorization: Bearer <token>`, sent beside the signature. Sealed and bound to the URL, so a step that names another URL never sends it; an empty token removes it. 422 for a URL none of its steps names. Audited as workflow.changed with part bearerToken, never the token.
+         */
+        put: operations["setWorkflowBearerToken"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflowId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a workflow's calls send without asking.
+         * @description A call step and an action URL send data out of Aiyori: a version written or enabled with an API key waits at its first call until its owner (for a workspace workflow the admin who enabled it), who finds it among what waits for them (listProposals, kind callConfirm), confirms it here, in a browser session, so a leaked key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version in a browser session confirms it. Its runs that wait go on. 403 for anyone else. Audited as workflow.changed with part confirmed.
+         */
+        post: operations["confirmWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/{workflowId}/versions": {
         parameters: {
             query?: never;
@@ -7712,7 +7822,7 @@ export interface components {
          * @enum {string}
          */
         NotificationLevel: "all" | "mentions" | "nothing";
-        /** @description What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
+        /** @description What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
         NotificationSource: string;
         /** @description What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it. */
         NotificationSubject: {
@@ -7801,10 +7911,10 @@ export interface components {
             reactions: components["schemas"]["Notification"][];
         };
         /**
-         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message.
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
          * @enum {string}
          */
-        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask";
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm";
         /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
         Proposal: {
             /** Format: uuid */
@@ -7838,9 +7948,9 @@ export interface components {
              * @description When it stops waiting undecided, where it does.
              */
             expiresAt?: string;
-            /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message. */
+            /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow. */
             decidable: boolean;
-            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry; ask holds none. */
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none. */
             details: {
                 [key: string]: unknown;
             };
@@ -13466,6 +13576,14 @@ export interface components {
             /** @description The bots, by username, to bring in as service accounts. */
             bots?: string[];
         };
+        /** @description A body a workflow's webhook trigger took. */
+        WorkflowWebhookReceived: {
+            /**
+             * Format: uuid
+             * @description The body's id; each run it starts names it in its trigger key.
+             */
+            id: string;
+        };
         /** @description An external agent's webhook: where Aiyori sends the messages that reach the account (accountReached). */
         AccountWebhook: {
             /** Format: uuid */
@@ -15469,11 +15587,46 @@ export interface components {
             /** @description The problem in English, with its params put in. */
             message: string;
         };
+        /** @description A workflow's version whose calls wait for the caller to confirm them (listProposals, kind callConfirm): in a browser session, with confirmWorkflow, never through acceptProposal. */
+        WorkflowCallConfirmation: {
+            /** Format: uuid */
+            workflowId: string;
+            scope: components["schemas"]["WorkflowScope"];
+            name: string;
+            version: number;
+        };
+        WorkflowEndpoints: {
+            /** @description Where its webhook trigger takes posts, without the token; absent until a token was issued. */
+            webhookUrl?: string;
+            /** @description The URLs its steps send to, as its current version names them. */
+            calls: components["schemas"]["WorkflowCallUrl"][];
+            /** @description Its current version's calls send without asking (confirmWorkflow). */
+            callsConfirmed: boolean;
+        };
+        WorkflowCallUrl: {
+            url: string;
+            bearerTokenSet: boolean;
+        };
+        WorkflowWebhookToken: {
+            /** @description The URL with the token in its query, for a tool that can only call a URL. */
+            url: string;
+            /** @description The token, for the header X-Aiyori-Token. */
+            token: string;
+        };
+        WorkflowSigningSecret: {
+            signingSecret: string;
+        };
+        WorkflowBearerToken: {
+            /** @description A URL a call step or an action URL of the workflow names. */
+            url: string;
+            /** @description The token, with or without "Bearer "; empty removes it. */
+            bearerToken: string;
+        };
         /**
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "actionWithWebhook" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "eventTrigger" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -28417,6 +28570,130 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getWorkflowEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it holds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowEndpoints"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    rotateWorkflowWebhookToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The URL and token, shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowWebhookToken"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    rotateWorkflowSigningSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new secret, shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSigningSecret"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setWorkflowBearerToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowBearerToken"];
+            };
+        };
+        responses: {
+            /** @description What the workflow holds now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowEndpoints"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    confirmWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listWorkflowVersions: {
         parameters: {
             query?: {
@@ -28890,7 +29167,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
-export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];
@@ -29055,7 +29332,7 @@ export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<Flatten
 export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "eventTrigger", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];

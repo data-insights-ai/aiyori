@@ -53,6 +53,12 @@ func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
 	if err := q.UnnamePolicy(ctx, &userID); err != nil {
 		return err
 	}
+	if err := q.UnnameConfirmations(ctx, userID); err != nil {
+		return err
+	}
+	if err := q.UnnameEnablers(ctx, userID); err != nil {
+		return err
+	}
 	return q.UnnameChannelLimits(ctx, &userID)
 }
 
@@ -68,8 +74,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		if err != nil {
 			return err
 		}
-		// The questions that wait for them go: nobody is asked any more.
-		if err := q.EraseAsked(ctx, userID); err != nil {
+		if err := eraseWaiting(ctx, q, userID); err != nil {
 			return err
 		}
 		ids, err := q.WorkflowsOfPerson(ctx, userID)
@@ -118,4 +123,13 @@ func pauseOwned(ctx context.Context, q *gen.Queries, userID uuid.UUID, at time.T
 		paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
 	}
 	return paused, evs, nil
+}
+
+// eraseWaiting takes the questions and the calls that wait for userID:
+// nobody is asked any more.
+func eraseWaiting(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
+	if err := q.EraseAsked(ctx, userID); err != nil {
+		return err
+	}
+	return q.EraseUnconfirmed(ctx, userID)
 }

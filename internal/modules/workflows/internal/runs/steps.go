@@ -53,6 +53,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.remind(ctx, a)
 	case "agent":
 		return s.assistant(ctx, a)
+	case "call":
+		return s.call(ctx, a)
 	}
 	// The other kinds of the catalog run in a later part of this release.
 	return outcome{failed: workflows.ErrorUnavailable}, nil
@@ -85,7 +87,11 @@ func (s *Service) condition(a act) (outcome, error) {
 // post posts the step's text in its place as the workflow's service
 // account (postStep).
 func (s *Service) post(ctx context.Context, a act) (outcome, error) {
-	p, failed, err := s.postStep(ctx, a, "text", nil)
+	text, with, ok := s.postContent(a)
+	if !ok {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	p, failed, err := s.postText(ctx, a, text, with)
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
@@ -110,7 +116,12 @@ type posted struct {
 // ask's buttons). The message's id is the step's effect id, so a job that
 // runs twice posts once.
 func (s *Service) postStep(ctx context.Context, a act, field string, with func(*chat.NewMessage)) (posted, *outcome, error) {
-	place, msg, failed, err := s.message(a, field)
+	return s.postText(ctx, a, func() (string, error) { return s.fill(a, field) }, with)
+}
+
+// postText is postStep of the text text gives.
+func (s *Service) postText(ctx context.Context, a act, text func() (string, error), with func(*chat.NewMessage)) (posted, *outcome, error) {
+	place, msg, failed, err := s.ownerPosts(a, text)
 	if failed != nil && failed.lost {
 		// The owner lost the place: the workflow's account leaves it.
 		s.leave(ctx, a.w.AccountID, place)
@@ -163,12 +174,6 @@ func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.
 		return chat.MessageView{}, err
 	}
 	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
-}
-
-// message is the post a step makes of its field's text in its place,
-// once the owner may post it there (ownerPosts).
-func (s *Service) message(a act, field string) (uuid.UUID, chat.NewMessage, *outcome, error) {
-	return s.ownerPosts(a, func() (string, error) { return s.fill(a, field) })
 }
 
 // ownerPosts is the step's place and a message there of text, once the

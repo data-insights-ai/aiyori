@@ -42,6 +42,11 @@ type Event struct {
 	// UserID names the agent of RuntimeEvent, as the directory's events
 	// name an account.
 	UserID uuid.UUID
+	// WorkflowID, ReceivedID and DeliveryID name a workflow's webhook body
+	// and call (WebhookReceived, CallSettled).
+	WorkflowID uuid.UUID
+	ReceivedID uuid.UUID
+	DeliveryID uuid.UUID
 }
 
 // RuntimeEvent tells everyone signed in, on the directory, that the
@@ -85,6 +90,16 @@ func AccountDeliveryEvent(account identity.User, d Delivery) Event {
 	return Event{Type: DeliveryUpdated, Topic: AccountTopic(account), WebhookID: d.IntegrationID, AccountID: account.ID}
 }
 
+// ReceivedEvent tells the workflows module that a webhook trigger took r.
+func ReceivedEvent(r Received) Event {
+	return Event{Type: WebhookReceived, Topic: identity.ServerTopic, WorkflowID: r.WorkflowID, ReceivedID: r.ID}
+}
+
+// SettledEvent tells the workflows module that the call d ended.
+func SettledEvent(i Integration, d Delivery) Event {
+	return Event{Type: CallSettled, Topic: identity.ServerTopic, WorkflowID: i.WorkflowID, DeliveryID: d.ID}
+}
+
 // CommandsEvent goes to everyone signed in: every composer's menu lists
 // the commands.
 func CommandsEvent() Event { return Event{Type: CommandsChanged, Topic: publicTopic} }
@@ -93,7 +108,9 @@ func CommandsEvent() Event { return Event{Type: CommandsChanged, Topic: publicTo
 // {"type":"delivery.updated","channelId":"…","webhookId":"…"}.
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
-	for key, id := range map[string]uuid.UUID{"channelId": e.ChannelID, "webhookId": e.WebhookID, "accountId": e.AccountID, "userId": e.UserID} {
+	for key, id := range map[string]uuid.UUID{"channelId": e.ChannelID, "webhookId": e.WebhookID, "accountId": e.AccountID, "userId": e.UserID,
+		"workflowId": e.WorkflowID, "receivedId": e.ReceivedID, "deliveryId": e.DeliveryID,
+	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
 		}

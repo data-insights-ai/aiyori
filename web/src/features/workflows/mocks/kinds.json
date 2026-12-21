@@ -5,25 +5,13 @@
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "weekdays": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 7,
-          "items": {
-            "type": "string",
-            "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-          },
-          "x-order": 2,
-          "x-field-type": "weekdays",
-          "description": "the weekdays it fires on; every day when absent"
-        },
         "dayOfMonth": {
-          "minimum": 1,
-          "maximum": 31,
-          "x-order": 3,
           "x-field-type": "number",
           "description": "the day of the month it fires on, instead of weekdays",
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31,
+          "x-order": 3
         },
         "timeZone": {
           "x-field-type": "timeZone",
@@ -32,17 +20,18 @@
           "x-order": 4
         },
         "everyMinutes": {
-          "minimum": 1,
-          "maximum": 1440,
-          "x-order": 5,
           "x-field-type": "number",
           "description": "fire every N minutes instead of at times, at least the policy's shortest interval",
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440,
+          "x-order": 5
         },
         "kind": {
           "const": "schedule"
         },
         "times": {
+          "x-order": 1,
           "x-field-type": "times",
           "description": "times of day, HH:MM",
           "type": "array",
@@ -51,8 +40,19 @@
           "items": {
             "type": "string",
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        },
+        "weekdays": {
+          "x-field-type": "weekdays",
+          "description": "the weekdays it fires on; every day when absent",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "items": {
+            "type": "string",
+            "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
           },
-          "x-order": 1
+          "x-order": 2
         }
       }
     },
@@ -73,6 +73,27 @@
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
+        "pattern": {
+          "x-field-type": "pattern",
+          "description": "an RE2 pattern the message must match",
+          "type": "string",
+          "x-order": 3
+        },
+        "senderId": {
+          "x-order": 4,
+          "x-field-type": "person",
+          "description": "only this person's messages",
+          "type": "string"
+        },
+        "withFile": {
+          "description": "only messages with a file",
+          "type": "boolean",
+          "x-order": 5,
+          "x-field-type": "boolean"
+        },
+        "kind": {
+          "const": "message"
+        },
         "place": {
           "x-field-type": "place",
           "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
@@ -86,32 +107,11 @@
           "minItems": 1,
           "maxItems": 20,
           "items": {
-            "maxLength": 50,
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 50
           },
           "x-order": 2
-        },
-        "pattern": {
-          "type": "string",
-          "x-order": 3,
-          "x-field-type": "pattern",
-          "description": "an RE2 pattern the message must match"
-        },
-        "senderId": {
-          "x-field-type": "person",
-          "description": "only this person's messages",
-          "type": "string",
-          "x-order": 4
-        },
-        "withFile": {
-          "x-order": 5,
-          "x-field-type": "boolean",
-          "description": "only messages with a file",
-          "type": "boolean"
-        },
-        "kind": {
-          "const": "message"
         }
       }
     },
@@ -119,6 +119,9 @@
     "results": {
       "type": "object",
       "properties": {
+        "place": {
+          "x-value-type": "place"
+        },
         "text": {
           "x-value-type": "text"
         },
@@ -127,9 +130,6 @@
         },
         "author": {
           "x-value-type": "person"
-        },
-        "place": {
-          "x-value-type": "place"
         }
       }
     },
@@ -137,20 +137,20 @@
   },
   {
     "fields": {
-      "additionalProperties": false,
       "required": ["kind"],
       "properties": {
         "kind": {
           "const": "member"
         },
         "place": {
-          "x-field-type": "place",
-          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
           "type": "string",
-          "x-order": 1
+          "x-order": 1,
+          "x-field-type": "place",
+          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of"
         }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "kind": "member",
     "results": {
@@ -172,23 +172,23 @@
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": {
-          "const": "command"
-        },
         "command": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "x-order": 1,
           "x-field-type": "command",
           "description": "a slash command that starts it in the workflow's channel, without the slash",
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{0,31}$",
-          "x-order": 1
+          "type": "string"
         },
         "label": {
+          "minLength": 1,
           "maxLength": 80,
           "x-order": 2,
           "x-field-type": "text",
           "description": "the label of the web app's button",
-          "type": "string",
-          "minLength": 1
+          "type": "string"
+        },
+        "kind": {
+          "const": "command"
         }
       }
     },
@@ -211,7 +211,33 @@
   },
   {
     "fields": {
+      "properties": {
+        "kind": {
+          "const": "webhook"
+        }
+      },
       "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"]
+    },
+    "kind": "webhook",
+    "results": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "x-value-type": "text"
+        }
+      },
+      "patternProperties": {
+        "^body\\.[A-Za-z0-9_-]{1,64}$": {
+          "x-value-type": "text"
+        }
+      }
+    },
+    "role": "trigger"
+  },
+  {
+    "fields": {
       "additionalProperties": false,
       "required": ["kind", "change"],
       "properties": {
@@ -219,24 +245,24 @@
           "const": "recordChanged"
         },
         "place": {
+          "x-order": 1,
           "x-field-type": "place",
           "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
-          "type": "string",
-          "x-order": 1
+          "type": "string"
         },
         "change": {
+          "x-field-type": "choice",
+          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, or overdue: still open overdueMinutes after its time",
           "type": "string",
           "enum": ["written", "changed", "confirmed", "done", "overdue"],
-          "x-order": 2,
-          "x-field-type": "choice",
-          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, or overdue: still open overdueMinutes after its time"
+          "x-order": 2
         },
         "entryKind": {
-          "x-field-type": "choice",
-          "description": "only entries of this kind; any when absent",
           "type": "string",
           "enum": ["decision", "question", "actionItem"],
-          "x-order": 3
+          "x-order": 3,
+          "x-field-type": "choice",
+          "description": "only entries of this kind; any when absent"
         },
         "overdueMinutes": {
           "x-field-type": "number",
@@ -246,12 +272,19 @@
           "maximum": 43200,
           "x-order": 4
         }
-      }
+      },
+      "type": "object"
     },
     "kind": "recordChanged",
     "results": {
       "type": "object",
       "properties": {
+        "place": {
+          "x-value-type": "place"
+        },
+        "text": {
+          "x-value-type": "text"
+        },
         "owner": {
           "x-value-type": "person"
         },
@@ -270,12 +303,6 @@
         },
         "message": {
           "x-value-type": "message"
-        },
-        "place": {
-          "x-value-type": "place"
-        },
-        "text": {
-          "x-value-type": "text"
         }
       }
     },
@@ -288,16 +315,16 @@
       "required": ["kind", "id", "agentId", "instruction"],
       "properties": {
         "id": {
-          "x-order": 0,
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition"
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
         },
         "agentId": {
-          "x-order": 1,
-          "x-field-type": "agent",
           "description": "the agent that answers, one that runs in Aiyori",
-          "type": "string"
+          "type": "string",
+          "x-order": 1,
+          "x-field-type": "agent"
         },
         "place": {
           "x-field-type": "place",
@@ -314,11 +341,11 @@
           "x-order": 3
         },
         "thread": {
+          "type": "string",
           "enum": ["none", "trigger", "run"],
           "x-order": 4,
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
-          "type": "string"
+          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"
         },
         "onFailure": {
           "x-field-type": "choice",
@@ -328,17 +355,17 @@
           "x-order": 5
         },
         "recover": {
-          "maxItems": 1000,
           "items": {
-            "description": "a step",
             "required": ["kind", "id"],
-            "type": "object"
+            "type": "object",
+            "description": "a step"
           },
           "x-order": 6,
           "x-field-type": "steps",
           "description": "the steps that run when this one failed, with onFailure recover",
           "type": "array",
-          "minItems": 1
+          "minItems": 1,
+          "maxItems": 1000
         },
         "kind": {
           "const": "agent"
@@ -362,10 +389,37 @@
   {
     "fields": {
       "additionalProperties": false,
-      "required": ["kind", "id", "text"],
+      "required": ["kind", "id"],
       "properties": {
+        "recover": {
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "description": "a step",
+            "required": ["kind", "id"],
+            "type": "object"
+          },
+          "x-order": 7,
+          "x-field-type": "steps"
+        },
         "kind": {
           "const": "post"
+        },
+        "thread": {
+          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "type": "string",
+          "enum": ["none", "trigger", "run"],
+          "x-order": 5,
+          "x-field-type": "choice"
+        },
+        "onFailure": {
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 6
         },
         "id": {
           "type": "string",
@@ -374,45 +428,33 @@
           "x-order": 0
         },
         "place": {
-          "x-field-type": "place",
           "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
           "type": "string",
-          "x-order": 1
+          "x-order": 1,
+          "x-field-type": "place"
         },
         "text": {
-          "maxLength": 4000,
           "x-order": 2,
           "x-field-type": "text",
-          "description": "the message, in Markdown",
+          "description": "the message, in Markdown; needed unless message is webhook",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 4000
         },
-        "thread": {
+        "message": {
+          "x-order": 3,
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "description": "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it",
           "type": "string",
-          "enum": ["none", "trigger", "run"],
-          "x-order": 3
+          "enum": ["text", "webhook"]
         },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
-          "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 4
-        },
-        "recover": {
-          "x-order": 5,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 1000,
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          }
+        "actionUrl": {
+          "format": "uri",
+          "maxLength": 2048,
+          "x-order": 4,
+          "x-field-type": "url",
+          "description": "where the answers to the webhook message's buttons and form go, signed as a call sends",
+          "type": "string"
         }
       },
       "type": "object"
@@ -430,36 +472,19 @@
   },
   {
     "fields": {
-      "additionalProperties": false,
       "required": ["kind", "id", "people", "question", "actions"],
       "properties": {
-        "onFailure": {
+        "id": {
           "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 8,
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover"
-        },
-        "kind": {
-          "const": "ask"
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
         },
         "place": {
           "x-field-type": "place",
           "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
           "type": "string",
           "x-order": 1
-        },
-        "people": {
-          "x-order": 2,
-          "x-field-type": "people",
-          "description": "who is asked",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 50,
-          "items": {
-            "type": "string",
-            "x-field-type": "person"
-          }
         },
         "question": {
           "x-field-type": "text",
@@ -468,20 +493,60 @@
           "maxLength": 2000,
           "x-order": 3
         },
+        "actions": {
+          "x-field-type": "labels",
+          "description": "the buttons, 1 to 5 labels",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "x-order": 4
+        },
+        "deadlineMinutes": {
+          "x-field-type": "number",
+          "description": "stop waiting after N minutes; 7 days when absent",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 43200,
+          "x-order": 7
+        },
+        "people": {
+          "x-field-type": "people",
+          "description": "who is asked",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "x-field-type": "person"
+          },
+          "x-order": 2
+        },
         "mode": {
+          "description": "go on at the first answer (the default) or at everyone's",
           "type": "string",
           "enum": ["first", "all"],
           "x-order": 5,
-          "x-field-type": "choice",
-          "description": "go on at the first answer (the default) or at everyone's"
+          "x-field-type": "choice"
         },
         "remindMinutes": {
-          "x-field-type": "number",
-          "description": "remind who has not answered after N minutes",
           "type": "integer",
           "minimum": 15,
           "maximum": 10080,
-          "x-order": 6
+          "x-order": 6,
+          "x-field-type": "number",
+          "description": "remind who has not answered after N minutes"
+        },
+        "onFailure": {
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 8
         },
         "recover": {
           "minItems": 1,
@@ -496,35 +561,12 @@
           "description": "the steps that run when this one failed, with onFailure recover",
           "type": "array"
         },
-        "id": {
-          "x-order": 0,
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition"
-        },
-        "actions": {
-          "minItems": 1,
-          "maxItems": 5,
-          "items": {
-            "maxLength": 40,
-            "type": "string",
-            "minLength": 1
-          },
-          "x-order": 4,
-          "x-field-type": "labels",
-          "description": "the buttons, 1 to 5 labels",
-          "type": "array"
-        },
-        "deadlineMinutes": {
-          "x-order": 7,
-          "x-field-type": "number",
-          "description": "stop waiting after N minutes; 7 days when absent",
-          "type": "integer",
-          "minimum": 5,
-          "maximum": 43200
+        "kind": {
+          "const": "ask"
         }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "kind": "ask",
     "results": {
@@ -556,17 +598,38 @@
           "x-order": 1
         },
         "options": {
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "x-order": 3,
           "x-field-type": "labels",
           "description": "the options, 2 to 20 labels, each once",
           "type": "array",
-          "minItems": 2,
-          "maxItems": 20,
-          "items": {
-            "minLength": 1,
-            "maxLength": 40,
-            "type": "string"
-          },
-          "x-order": 3
+          "minItems": 2
+        },
+        "multiple": {
+          "x-field-type": "boolean",
+          "description": "people choose several options; one when absent",
+          "type": "boolean",
+          "x-order": 4
+        },
+        "votes": {
+          "type": "string",
+          "enum": ["changeable", "final"],
+          "x-order": 5,
+          "x-field-type": "choice",
+          "description": "a vote may change until the poll closes (the default), or is final"
+        },
+        "remindMinutes": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 43199,
+          "x-order": 6,
+          "x-field-type": "number",
+          "description": "remind who has not voted after N minutes, before the deadline"
         },
         "deadlineMinutes": {
           "x-field-type": "number",
@@ -576,12 +639,20 @@
           "maximum": 43200,
           "x-order": 7
         },
+        "question": {
+          "maxLength": 2000,
+          "x-order": 2,
+          "x-field-type": "text",
+          "description": "the question, in Markdown",
+          "type": "string",
+          "minLength": 1
+        },
         "thread": {
-          "x-order": 8,
           "x-field-type": "choice",
           "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["none", "trigger", "run"]
+          "enum": ["none", "trigger", "run"],
+          "x-order": 8
         },
         "onFailure": {
           "x-field-type": "choice",
@@ -591,17 +662,17 @@
           "x-order": 9
         },
         "recover": {
+          "x-order": 10,
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover",
           "type": "array",
           "minItems": 1,
           "maxItems": 1000,
           "items": {
-            "type": "object",
             "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 10,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover"
+            "required": ["kind", "id"],
+            "type": "object"
+          }
         },
         "kind": {
           "const": "poll"
@@ -611,35 +682,6 @@
           "x-order": 0,
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,39}$"
-        },
-        "question": {
-          "minLength": 1,
-          "maxLength": 2000,
-          "x-order": 2,
-          "x-field-type": "text",
-          "description": "the question, in Markdown",
-          "type": "string"
-        },
-        "multiple": {
-          "type": "boolean",
-          "x-order": 4,
-          "x-field-type": "boolean",
-          "description": "people choose several options; one when absent"
-        },
-        "votes": {
-          "x-field-type": "choice",
-          "description": "a vote may change until the poll closes (the default), or is final",
-          "type": "string",
-          "enum": ["changeable", "final"],
-          "x-order": 5
-        },
-        "remindMinutes": {
-          "x-order": 6,
-          "x-field-type": "number",
-          "description": "remind who has not voted after N minutes, before the deadline",
-          "type": "integer",
-          "minimum": 15,
-          "maximum": 43199
         }
       }
     },
@@ -647,6 +689,9 @@
     "results": {
       "type": "object",
       "properties": {
+        "message": {
+          "x-value-type": "message"
+        },
         "options": {
           "x-value-type": "text"
         },
@@ -664,9 +709,6 @@
         },
         "deleted": {
           "x-value-type": "yesNo"
-        },
-        "message": {
-          "x-value-type": "message"
         }
       }
     },
@@ -675,6 +717,43 @@
   {
     "fields": {
       "properties": {
+        "recover": {
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "required": ["kind", "id"],
+            "type": "object",
+            "description": "a step"
+          },
+          "x-order": 5,
+          "x-field-type": "steps"
+        },
+        "kind": {
+          "const": "wait"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
+        "minutes": {
+          "x-field-type": "number",
+          "description": "wait N minutes",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 43200,
+          "x-order": 1
+        },
+        "until": {
+          "x-order": 2,
+          "x-field-type": "timeOfDay",
+          "description": "wait until the next HH:MM, instead of minutes",
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
         "timeZone": {
           "description": "the time zone of until",
           "type": "string",
@@ -687,43 +766,6 @@
           "x-field-type": "choice",
           "description": "stop the run (the default), go on with the next step, or run the steps under recover",
           "type": "string"
-        },
-        "recover": {
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 1000,
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 5
-        },
-        "kind": {
-          "const": "wait"
-        },
-        "id": {
-          "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition",
-          "x-order": 0,
-          "type": "string"
-        },
-        "minutes": {
-          "description": "wait N minutes",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 43200,
-          "x-order": 1,
-          "x-field-type": "number"
-        },
-        "until": {
-          "x-field-type": "timeOfDay",
-          "description": "wait until the next HH:MM, instead of minutes",
-          "type": "string",
-          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
-          "x-order": 2
         }
       },
       "type": "object",
@@ -732,8 +774,8 @@
     },
     "kind": "wait",
     "results": {
-      "type": "object",
-      "properties": {}
+      "properties": {},
+      "type": "object"
     },
     "role": "step"
   },
@@ -743,15 +785,62 @@
       "additionalProperties": false,
       "required": ["kind", "id", "comparisons", "then"],
       "properties": {
+        "otherwise": {
+          "maxItems": 1000,
+          "items": {
+            "required": ["kind", "id"],
+            "type": "object",
+            "description": "a step"
+          },
+          "x-order": 4,
+          "x-field-type": "steps",
+          "type": "array",
+          "minItems": 1
+        },
+        "onFailure": {
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 5
+        },
+        "recover": {
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          },
+          "x-order": 6,
+          "x-field-type": "steps"
+        },
+        "kind": {
+          "const": "condition"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
         "match": {
+          "enum": ["all", "any"],
+          "x-order": 1,
           "x-field-type": "choice",
           "description": "all comparisons must hold (the default), or any",
-          "type": "string",
-          "enum": ["all", "any"],
-          "x-order": 1
+          "type": "string"
         },
         "comparisons": {
+          "x-order": 2,
+          "x-field-type": "comparisons",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
           "items": {
+            "type": "object",
             "required": ["value", "op"],
             "properties": {
               "value": {
@@ -766,67 +855,20 @@
                 "type": "string",
                 "maxLength": 500
               }
-            },
-            "type": "object"
-          },
-          "x-order": 2,
-          "x-field-type": "comparisons",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 10
+            }
+          }
         },
         "then": {
           "maxItems": 1000,
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 3,
-          "x-field-type": "steps",
-          "type": "array",
-          "minItems": 1
-        },
-        "otherwise": {
           "items": {
             "description": "a step",
             "required": ["kind", "id"],
             "type": "object"
           },
-          "x-order": 4,
+          "x-order": 3,
           "x-field-type": "steps",
           "type": "array",
-          "minItems": 1,
-          "maxItems": 1000
-        },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
-          "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 5
-        },
-        "recover": {
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 1000,
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 6
-        },
-        "kind": {
-          "const": "condition"
-        },
-        "id": {
-          "description": "the step's id, unique in the definition",
-          "x-order": 0,
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]{0,39}$"
+          "minItems": 1
         }
       }
     },
@@ -839,17 +881,20 @@
   },
   {
     "fields": {
+      "type": "object",
+      "additionalProperties": false,
       "required": ["kind", "id", "branches"],
       "properties": {
         "id": {
-          "x-order": 0,
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition"
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
         },
         "branches": {
+          "minItems": 2,
+          "maxItems": 20,
           "items": {
-            "type": "object",
             "description": "a branch",
             "required": ["steps"],
             "additionalProperties": false,
@@ -859,19 +904,18 @@
                 "minItems": 1,
                 "maxItems": 1000,
                 "items": {
+                  "required": ["kind", "id"],
                   "type": "object",
-                  "description": "a step",
-                  "required": ["kind", "id"]
+                  "description": "a step"
                 }
               }
-            }
+            },
+            "type": "object"
           },
           "x-order": 1,
           "x-field-type": "branches",
           "description": "the branches, each {\"steps\": [...]}, run side by side; at most the policy's branches per parallel step",
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 20
+          "type": "array"
         },
         "join": {
           "type": "string",
@@ -889,178 +933,11 @@
           "x-order": 3
         },
         "onFailure": {
+          "x-order": 4,
           "x-field-type": "choice",
           "description": "stop the run (the default), go on with the next step, or run the steps under recover",
           "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 4
-        },
-        "recover": {
-          "minItems": 1,
-          "maxItems": 1000,
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 5,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
-          "type": "array"
-        },
-        "kind": {
-          "const": "parallel"
-        }
-      },
-      "type": "object",
-      "additionalProperties": false
-    },
-    "kind": "parallel",
-    "results": {
-      "type": "object",
-      "properties": {
-        "ended": {
-          "x-value-type": "text"
-        },
-        "endedCount": {
-          "x-value-type": "number"
-        }
-      }
-    },
-    "role": "step"
-  },
-  {
-    "fields": {
-      "additionalProperties": false,
-      "required": ["kind", "id", "entryKind", "text"],
-      "properties": {
-        "kind": {
-          "const": "record"
-        },
-        "id": {
-          "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition",
-          "x-order": 0,
-          "type": "string"
-        },
-        "entryKind": {
-          "x-field-type": "choice",
-          "type": "string",
-          "enum": ["decision", "question", "actionItem"],
-          "x-order": 2
-        },
-        "ownerId": {
-          "x-field-type": "person",
-          "description": "who an action item or question is for",
-          "type": "string",
-          "x-order": 4
-        },
-        "wait": {
-          "x-field-type": "boolean",
-          "description": "wait until a person accepts or rejects the proposal; an entry in effect does not wait",
-          "type": "boolean",
-          "x-order": 5
-        },
-        "deadlineMinutes": {
-          "maximum": 43200,
-          "x-order": 6,
-          "x-field-type": "number",
-          "description": "with wait, stop waiting after N minutes; 7 days when absent",
-          "type": "integer",
-          "minimum": 5
-        },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
-          "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 7
-        },
-        "recover": {
-          "items": {
-            "type": "object",
-            "description": "a step",
-            "required": ["kind", "id"]
-          },
-          "x-order": 8,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 1000
-        },
-        "place": {
-          "x-field-type": "place",
-          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
-          "type": "string",
-          "x-order": 1
-        },
-        "text": {
-          "maxLength": 2000,
-          "x-order": 3,
-          "x-field-type": "text",
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "type": "object"
-    },
-    "kind": "record",
-    "results": {
-      "type": "object",
-      "properties": {
-        "entry": {
-          "x-value-type": "entry"
-        },
-        "message": {
-          "x-value-type": "message"
-        },
-        "inEffect": {
-          "x-value-type": "yesNo"
-        },
-        "decision": {
-          "x-value-type": "choice",
-          "enum": ["accepted", "rejected"]
-        },
-        "timedOut": {
-          "x-value-type": "yesNo"
-        }
-      }
-    },
-    "role": "step"
-  },
-  {
-    "fields": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kind", "id", "personId", "text"],
-      "properties": {
-        "personId": {
-          "x-field-type": "person",
-          "type": "string",
-          "x-order": 1
-        },
-        "text": {
-          "minLength": 1,
-          "maxLength": 500,
-          "x-order": 2,
-          "x-field-type": "text",
-          "type": "string"
-        },
-        "inMinutes": {
-          "description": "when, from the step on; at once when absent",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 525600,
-          "x-order": 3,
-          "x-field-type": "number"
-        },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
-          "type": "string",
-          "enum": ["stop", "continue", "recover"],
-          "x-order": 4
+          "enum": ["stop", "continue", "recover"]
         },
         "recover": {
           "maxItems": 1000,
@@ -1076,13 +953,265 @@
           "minItems": 1
         },
         "kind": {
+          "const": "parallel"
+        }
+      }
+    },
+    "kind": "parallel",
+    "results": {
+      "type": "object",
+      "properties": {
+        "endedCount": {
+          "x-value-type": "number"
+        },
+        "ended": {
+          "x-value-type": "text"
+        }
+      }
+    },
+    "role": "step"
+  },
+  {
+    "fields": {
+      "additionalProperties": false,
+      "required": ["kind", "id", "entryKind", "text"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
+        "ownerId": {
+          "x-field-type": "person",
+          "description": "who an action item or question is for",
+          "type": "string",
+          "x-order": 4
+        },
+        "wait": {
+          "x-field-type": "boolean",
+          "description": "wait until a person accepts or rejects the proposal; an entry in effect does not wait",
+          "type": "boolean",
+          "x-order": 5
+        },
+        "onFailure": {
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 7,
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover"
+        },
+        "recover": {
+          "x-order": 8,
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          }
+        },
+        "kind": {
+          "const": "record"
+        },
+        "place": {
+          "x-field-type": "place",
+          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
+          "type": "string",
+          "x-order": 1
+        },
+        "entryKind": {
+          "x-field-type": "choice",
+          "type": "string",
+          "enum": ["decision", "question", "actionItem"],
+          "x-order": 2
+        },
+        "text": {
+          "maxLength": 2000,
+          "x-order": 3,
+          "x-field-type": "text",
+          "type": "string",
+          "minLength": 1
+        },
+        "deadlineMinutes": {
+          "description": "with wait, stop waiting after N minutes; 7 days when absent",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 43200,
+          "x-order": 6,
+          "x-field-type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "kind": "record",
+    "results": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": ["accepted", "rejected"],
+          "x-value-type": "choice"
+        },
+        "timedOut": {
+          "x-value-type": "yesNo"
+        },
+        "entry": {
+          "x-value-type": "entry"
+        },
+        "message": {
+          "x-value-type": "message"
+        },
+        "inEffect": {
+          "x-value-type": "yesNo"
+        }
+      }
+    },
+    "role": "step"
+  },
+  {
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "url"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
+        "url": {
+          "x-order": 1,
+          "x-field-type": "url",
+          "description": "the URL, written here; https, or http to a host admins listed as internal",
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "body": {
+          "x-order": 2,
+          "x-field-type": "choice",
+          "description": "fields: a JSON object of the fields below (the default); event: the trigger's message or command as outgoing webhooks and slash commands send it",
+          "type": "string",
+          "enum": ["fields", "event"]
+        },
+        "fields": {
+          "maxProperties": 50,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "x-order": 3,
+          "x-field-type": "fields",
+          "description": "the body's fields, each a text",
+          "type": "object",
+          "minProperties": 1
+        },
+        "onFailure": {
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 4
+        },
+        "recover": {
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          },
+          "x-order": 5
+        },
+        "kind": {
+          "const": "call"
+        }
+      }
+    },
+    "kind": "call",
+    "results": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "x-value-type": "text"
+        },
+        "status": {
+          "x-value-type": "number"
+        }
+      },
+      "patternProperties": {
+        "^answer\\.[A-Za-z0-9_-]{1,64}$": {
+          "x-value-type": "text"
+        }
+      }
+    },
+    "role": "step"
+  },
+  {
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "personId", "text"],
+      "properties": {
+        "onFailure": {
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 4,
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover"
+        },
+        "recover": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          },
+          "x-order": 5,
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover"
+        },
+        "kind": {
           "const": "remind"
         },
         "id": {
-          "x-order": 0,
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,39}$",
-          "description": "the step's id, unique in the definition"
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
+        "personId": {
+          "x-order": 1,
+          "x-field-type": "person",
+          "type": "string"
+        },
+        "text": {
+          "x-field-type": "text",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "x-order": 2
+        },
+        "inMinutes": {
+          "maximum": 525600,
+          "x-order": 3,
+          "x-field-type": "number",
+          "description": "when, from the step on; at once when absent",
+          "type": "integer",
+          "minimum": 0
         }
       }
     },

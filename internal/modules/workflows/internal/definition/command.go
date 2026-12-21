@@ -31,3 +31,17 @@ func CommandOf(raw []byte) string {
 // UsesText reports whether a definition names the trigger's text, the
 // command's input after its name, so the menu hints at one.
 func UsesText(raw []byte) bool { return strings.Contains(string(raw), "trigger.text") }
+
+// TriggerKindOf is the kind of a stored definition's trigger, "" when it
+// has none.
+func TriggerKindOf(raw []byte) string {
+	var def struct {
+		Trigger struct {
+			Kind string `json:"kind"`
+		} `json:"trigger"`
+	}
+	if err := json.Unmarshal(raw, &def); err != nil {
+		return ""
+	}
+	return def.Trigger.Kind
+}

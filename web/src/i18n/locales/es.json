@@ -2482,7 +2482,8 @@
       "workflowRunFailed": "Una ejecución de un flujo de trabajo suyo falló",
       "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",
       "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos",
-      "reaction": "{{name}} ha reaccionado a su mensaje"
+      "reaction": "{{name}} ha reaccionado a su mensaje",
+      "workflowConfirm": "Un flujo de trabajo espera a que usted confirme sus llamadas"
     },
     "bell": {
       "toDo": "pendientes",
@@ -4831,7 +4832,8 @@
       "remind": "Recordar a alguien",
       "agent": "Preguntar a un agente",
       "record": "Añadir al registro",
-      "parallel": "Ejecutar ramas en paralelo"
+      "parallel": "Ejecutar ramas en paralelo",
+      "call": "Llamar a un sistema externo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -4976,7 +4978,9 @@
       "takesOver": "Al guardar los pasos cambiados, usted pasa a ser el propietario de este flujo de trabajo: se ejecuta entonces con sus permisos.",
       "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo.",
       "unknownAgent": "Un agente que usted no ve",
-      "newOwnTitle": "Nuevo flujo de trabajo propio"
+      "newOwnTitle": "Nuevo flujo de trabajo propio",
+      "fieldName": "Nombre del campo {{n}}",
+      "fieldValue": "Valor del campo {{n}}"
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5051,7 +5055,17 @@
       "joinN": "Va con «Cuando terminen tantas», solo con ello, y como máximo el número de ramas.",
       "policyBranches": "Como máximo {{max}} ramas, según permiten la política y los límites del canal.",
       "personPlace": "Elija un canal o una {{open}}referencia{{close}}: un flujo de trabajo propio no tiene canal propio.",
-      "personCommand": "Déjelo vacío: un flujo de trabajo propio se inicia con su botón; un comando de barra pertenece a un canal."
+      "personCommand": "Déjelo vacío: un flujo de trabajo propio se inicia con su botón; un comando de barra pertenece a un canal.",
+      "actionWithWebhook": "Solo con el mensaje del webhook, cuyos botones y formulario responde.",
+      "eventTrigger": "El evento del desencadenante solo se envía con un desencadenante de mensaje o de comando.",
+      "fieldName": "Un nombre de campo de letras, cifras, _ y -, de 64 caracteres como máximo.",
+      "fields": "De 1 a {{max}} campos.",
+      "fieldsWithEvent": "Solo con un contenido de campos, no con el evento del desencadenante.",
+      "https": "https; http solo a un host que los administradores registraron como interno.",
+      "internalHost": "Los administradores registraron este host como interno: solo lo llama un flujo de trabajo de un canal que pertenece a un administrador o un flujo de trabajo del espacio de trabajo; sus propios flujos de trabajo, nunca.",
+      "textOrWebhook": "Un texto o el mensaje del webhook.",
+      "url": "Una URL http o https de {{max}} caracteres como máximo, con host, sin usuario y sin {{open}}.",
+      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook."
     },
     "field": {
       "id": "Id del paso",
@@ -5097,7 +5111,12 @@
       "overdueMinutes": "Vencida tras … minutos",
       "branches": "Ramas",
       "join": "Continuar",
-      "n": "Ramas que esperar"
+      "n": "Ramas que esperar",
+      "url": "URL",
+      "body": "Contenido",
+      "fields": "Campos",
+      "message": "Mensaje",
+      "actionUrl": "URL de acción"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5117,7 +5136,10 @@
       "options": "De 2 a 20, cada una una vez.",
       "votes": "Vacío: modificable hasta que se cierre la encuesta.",
       "overdueMinutes": "Tras la fecha límite de una tarea o después de que una pregunta entrara en vigor; solo entradas que nombran a una persona.",
-      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe."
+      "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
+      "url": "Escrita aquí, nunca tomada de un valor: https, o http a un host que los administradores registraron como interno.",
+      "fields": "Cada campo es un texto; los valores del desencadenante y de pasos anteriores van entre llaves dobles.",
+      "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada."
     },
     "choice": {
       "thread": {
@@ -5173,6 +5195,14 @@
         "all": "Cuando terminen todas las ramas",
         "any": "Cuando termine una rama",
         "n": "Cuando terminen tantas"
+      },
+      "body": {
+        "fields": "Los campos de abajo",
+        "event": "El mensaje o comando del desencadenante, como lo envían los webhooks salientes"
+      },
+      "message": {
+        "text": "El texto de abajo",
+        "webhook": "El mensaje que describe el contenido del webhook"
       }
     },
     "value": {
@@ -5199,7 +5229,10 @@
       "entryKind": "tipo de entrada",
       "due": "fecha límite",
       "ended": "ramas que terminaron",
-      "endedCount": "número de ramas que terminaron"
+      "endedCount": "número de ramas que terminaron",
+      "body": "contenido",
+      "status": "estado",
+      "answer": "respuesta"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5259,7 +5292,8 @@
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
-      "recordChanged": "Cuando cambia el registro"
+      "recordChanged": "Cuando cambia el registro",
+      "webhook": "Cuando un sistema externo lo llama"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
@@ -5300,6 +5334,21 @@
       "movedTo": "Movido al final de {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
       "triggerTitle": "Qué lo inicia"
+    },
+    "endpoints": {
+      "title": "Webhook y llamadas",
+      "webhookUrl": "URL del webhook",
+      "noWebhookUrl": "Aún no hay URL. Cree una para que un sistema externo pueda iniciar este flujo de trabajo.",
+      "newToken": "Crear una URL nueva",
+      "newSecret": "Mostrar un secreto de firma nuevo",
+      "confirmed": "Sus llamadas se envían sin preguntar.",
+      "unconfirmed": "Sus llamadas esperan: esta versión se guardó con una clave de API. Confírmela para que sus ejecuciones puedan llamar.",
+      "confirm": "Confirmar llamadas",
+      "onlyOwner": "Solo el propietario del flujo de trabajo confirma sus llamadas.",
+      "callUrl": "Llama a",
+      "saveBearer": "Guardar el token para {{url}}",
+      "waiting": "{{name}} espera a que usted confirme sus llamadas",
+      "open": "Abrir el flujo de trabajo para confirmar"
     }
   },
   "agentRules": {

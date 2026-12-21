@@ -41,7 +41,7 @@ SELECT DISTINCT account_id FROM integrations.integrations
 WHERE account_id = ANY(sqlc.arg(ids)::uuid[]) AND kind <> 'account';
 
 -- name: WebhooksCreatedBy :many
-SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind <> 'command' ORDER BY id;
+SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind IN ('incoming', 'outgoing', 'account') ORDER BY id;
 
 -- name: WorkingWebhooks :many
 -- The webhooks that act on their creator's access: unprivileged and not

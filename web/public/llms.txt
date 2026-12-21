@@ -620,6 +620,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
 - `getChannelWorkflowLimits` (GET /api/v1/channels/{channelId}/workflow-limits, workflow:read): Get a channel's own workflow limits and run-data retention, with the workspace's.
 - `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
+- `getWorkflowEndpoints` (GET /api/v1/workflows/{workflowId}/endpoints, workflow:read): What a workflow holds for its webhook trigger and its calls.
 - `getWorkflowPolicy` (GET /api/v1/workflow-policy, workflow:admin-read): Get the workspace's policy for workflows, with the operator's ceilings.
 - `getWorkflowRun` (GET /api/v1/workflow-runs/{workflowRunId}, workflow:read): Get a workflow run with its steps.
 - `getWorkflowRunUse` (GET /api/v1/workflow-run-use, workflow:admin-read): Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
@@ -629,7 +630,10 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `listWorkflows` (GET /api/v1/workflows, workflow:read): List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
 - `resumeWorkflow` (POST /api/v1/workflows/{workflowId}/resume, workflow:write): Resume a workspace workflow in one channel it paused in alone.
 - `retryWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/retry, workflow:write): Go on with a failed workflow run from the step that failed.
+- `rotateWorkflowSigningSecret` (POST /api/v1/workflows/{workflowId}/signing-secret, workflow:write): Give a workflow a new signing secret, shown once.
+- `rotateWorkflowWebhookToken` (POST /api/v1/workflows/{workflowId}/webhook-token, workflow:write): Give a workflow's webhook trigger a new token, shown once.
 - `setChannelWorkflowLimits` (PUT /api/v1/channels/{channelId}/workflow-limits, workflow:write): Replace a channel's own workflow limits and run-data retention.
+- `setWorkflowBearerToken` (PUT /api/v1/workflows/{workflowId}/bearer-token, workflow:write): Set the bearer token a workflow sends to one of its URLs.
 - `setWorkflowPolicy` (PUT /api/v1/workflow-policy, workflow:admin-write): Replace the workspace's policy for workflows.
 - `startWorkflowRun` (POST /api/v1/workflows/{workflowId}/runs, workflow:write): Start a run of an enabled workflow whose trigger is a command.
 - `updateWorkflow` (PATCH /api/v1/workflows/{workflowId}, workflow:write): Change, enable or disable a workflow of a channel the caller manages.
@@ -639,6 +643,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 
 For other tools, without a key: the module verifies the request by its token or signature. MCP and `call_api` do not reach them.
 
+- `postWorkflowWebhook` (POST /api/v1/hooks/workflows/{workflowId}): Start a workflow through its webhook trigger.
 - `postWebhookMessage` (POST /api/v1/hooks/{webhookId}): Post a message through an incoming webhook.
 - `receiveMeetingEvent` (POST /api/v1/meeting-events/{tool}): Receive an event a meeting tool sends, at the URL its setup shows (eventUrl).
 - `connectChannelShare` (POST /api/v1/channel-shares/connect): Connect another Aiyori workspace to an invitation of this one.

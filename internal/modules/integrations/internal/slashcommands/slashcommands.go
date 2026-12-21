@@ -235,19 +235,6 @@ func (r registered) Names(ctx context.Context) ([]string, error) {
 	return out, err
 }
 
-// commandPayload is what a command's URL receives.
-type commandPayload struct {
-	Type         string    `json:"type"`
-	DeliveryID   uuid.UUID `json:"deliveryId"`
-	Command      string    `json:"command"`
-	Arguments    string    `json:"arguments"`
-	ChannelID    uuid.UUID `json:"channelId"`
-	ChannelName  string    `json:"channelName,omitempty"`
-	UserID       uuid.UUID `json:"userId"`
-	ThreadRootID uuid.UUID `json:"threadRootId,omitzero"`
-	Visibility   string    `json:"visibility"`
-}
-
 // Run implements CommandSource: it calls the command's URL, logs the
 // call without content and posts or returns the answer.
 func (r registered) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
@@ -318,7 +305,7 @@ func (r registered) call(
 	d := integrations.Delivery{
 		ID: uuid.NewV7(), IntegrationID: i.ID, ChannelID: at.Channel.ID, InvocationID: invocation, Attempts: 1, CreatedAt: now, UpdatedAt: now,
 	}
-	body, err := json.Marshal(commandPayload{
+	body, err := json.Marshal(integrations.SlashCommandPayload{
 		Type: "command", DeliveryID: d.ID, Command: i.Name, Arguments: run.Arguments, ChannelID: at.Channel.ID,
 		ChannelName: at.Channel.Name, UserID: at.Caller.UserID, ThreadRootID: run.ThreadRootID, Visibility: string(i.Visibility),
 	})

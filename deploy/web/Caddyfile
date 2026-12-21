@@ -317,6 +317,13 @@
 		request_body @postWebhookMessage {
 			max_size 262144
 		}
+		@postWorkflowWebhook {
+			path /api/v1/hooks/workflows/*
+			method POST
+		}
+		request_body @postWorkflowWebhook {
+			max_size 262144
+		}
 		@callMcp {
 			path /api/v1/mcp
 			method POST
@@ -510,6 +517,10 @@
 			}
 			not {
 				path /api/v1/hooks/*
+				method POST
+			}
+			not {
+				path /api/v1/hooks/workflows/*
 				method POST
 			}
 			not {

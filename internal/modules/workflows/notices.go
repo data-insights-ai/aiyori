@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"strconv"
 	"time"
 	"uuid"
 
@@ -19,6 +20,9 @@ const (
 	// SourceWorkflowRunFailed tells the owner that a run of their workflow
 	// failed.
 	SourceWorkflowRunFailed notify.Source = "workflowRunFailed"
+	// SourceWorkflowConfirm asks whoever confirms a workflow's calls to
+	// confirm a version written with an API key, whose calls wait for it.
+	SourceWorkflowConfirm notify.Source = "workflowConfirm"
 	// SubjectWorkflow is the subject kind of both: the workflow.
 	SubjectWorkflow = "workflow"
 	// PauseFailures is why a workflow paused after the policy's failed
@@ -131,4 +135,26 @@ func notice(w Workflow, source notify.Source, cause, purpose string, line notify
 		r.ChannelID = uuid.UUID{}
 	}
 	return []notify.Request{r}
+}
+
+var confirmLine = notify.Line{
+	"en": "A workflow in {place} waits for you to confirm its calls",
+	"de": "Ein Workflow in {place} wartet darauf, dass Sie seine Aufrufe bestätigen",
+	"es": "Un flujo de trabajo en {place} espera a que usted confirme sus llamadas",
+}
+
+// ConfirmNotice asks to, who confirms w's calls, to confirm version: its
+// runs in channelID wait at their first call until they do (ADR 0037,
+// "Autonomy"). Once per version and person, however many runs wait.
+func ConfirmNotice(w Workflow, to, channelID uuid.UUID, version int) []notify.Request {
+	if to == (uuid.UUID{}) {
+		return nil
+	}
+	return []notify.Request{{
+		ID:         notify.DerivedID(w.ID, "workflowConfirm "+strconv.Itoa(version), to),
+		ChannelID:  channelID,
+		Recipients: []notify.Recipient{{UserID: to, Source: SourceWorkflowConfirm}},
+		Subject:    notify.Subject{Kind: SubjectWorkflow, ID: w.ID},
+		Line:       confirmLine,
+	}}
 }

@@ -2482,7 +2482,8 @@
       "workflowRunFailed": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
       "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden",
-      "reaction": "{{name}} hat auf Ihre Nachricht reagiert"
+      "reaction": "{{name}} hat auf Ihre Nachricht reagiert",
+      "workflowConfirm": "Ein Workflow wartet darauf, dass Sie seine Aufrufe bestätigen"
     },
     "bell": {
       "toDo": "zu erledigen",
@@ -4831,7 +4832,8 @@
       "remind": "Jemanden erinnern",
       "agent": "Einen Agenten fragen",
       "record": "Ins Protokoll eintragen",
-      "parallel": "Zweige parallel ausführen"
+      "parallel": "Zweige parallel ausführen",
+      "call": "Externes System aufrufen"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -4976,7 +4978,9 @@
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
       "unknownAgent": "Ein Agent, den Sie nicht sehen",
-      "newOwnTitle": "Neuer eigener Workflow"
+      "newOwnTitle": "Neuer eigener Workflow",
+      "fieldName": "Name von Feld {{n}}",
+      "fieldValue": "Wert von Feld {{n}}"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5051,7 +5055,17 @@
       "joinN": "Gehört zu „Wenn so viele beendet sind“, nur dazu, und höchstens zur Zahl der Zweige.",
       "policyBranches": "Höchstens {{max}} Zweige, wie es die Richtlinie und die Grenzen des Kanals erlauben.",
       "personPlace": "Wählen Sie einen Kanal oder eine {{open}}Referenz{{close}}: Ein eigener Workflow hat keinen eigenen Kanal.",
-      "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal."
+      "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal.",
+      "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
+      "eventTrigger": "Das Ereignis des Auslösers wird nur bei einem Nachrichten- oder Befehlsauslöser gesendet.",
+      "fieldName": "Ein Feldname aus Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen.",
+      "fields": "1 bis {{max}} Felder.",
+      "fieldsWithEvent": "Nur bei einem Inhalt aus Feldern, nicht beim Ereignis des Auslösers.",
+      "https": "https; http nur zu einem Host, den Administratoren als intern eingetragen haben.",
+      "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow eines Kanals, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf, Ihre eigenen Workflows nie.",
+      "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
+      "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
+      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5097,7 +5111,12 @@
       "overdueMinutes": "Überfällig nach … Minuten",
       "branches": "Zweige",
       "join": "Weiter",
-      "n": "Abzuwartende Zweige"
+      "n": "Abzuwartende Zweige",
+      "url": "URL",
+      "body": "Inhalt",
+      "fields": "Felder",
+      "message": "Nachricht",
+      "actionUrl": "Aktions-URL"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5117,7 +5136,10 @@
       "options": "2 bis 20, jede einmal.",
       "votes": "Leer: änderbar, bis die Umfrage endet.",
       "overdueMinutes": "Nach dem Fälligkeitsdatum einer Aufgabe oder nachdem eine Frage wirksam wurde; nur Einträge, die eine Person nennen.",
-      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht."
+      "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht.",
+      "url": "Hier geschrieben, nie aus einem Wert übernommen: https, oder http zu einem Host, den Administratoren als intern eingetragen haben.",
+      "fields": "Jedes Feld ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern.",
+      "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf."
     },
     "choice": {
       "thread": {
@@ -5173,6 +5195,14 @@
         "all": "Wenn alle Zweige beendet sind",
         "any": "Wenn ein Zweig beendet ist",
         "n": "Wenn so viele beendet sind"
+      },
+      "body": {
+        "fields": "Die Felder unten",
+        "event": "Die Nachricht oder der Befehl des Auslösers, wie ausgehende Webhooks ihn senden"
+      },
+      "message": {
+        "text": "Der Text unten",
+        "webhook": "Die Nachricht, die der Inhalt des Webhooks beschreibt"
       }
     },
     "value": {
@@ -5199,7 +5229,10 @@
       "entryKind": "Art des Eintrags",
       "due": "Fälligkeitsdatum",
       "ended": "beendete Zweige",
-      "endedCount": "Anzahl beendeter Zweige"
+      "endedCount": "Anzahl beendeter Zweige",
+      "body": "Inhalt",
+      "status": "Status",
+      "answer": "Antwort"
     },
     "overview": {
       "title": "Workflows",
@@ -5259,7 +5292,8 @@
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
       "command": "Wenn mit einem Befehl gestartet",
-      "recordChanged": "Wenn sich das Protokoll ändert"
+      "recordChanged": "Wenn sich das Protokoll ändert",
+      "webhook": "Wenn ein externes System ihn aufruft"
     },
     "triggerLine": {
       "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
@@ -5300,6 +5334,21 @@
       "movedTo": "An das Ende von {{list}} verschoben.",
       "stepNamed": "{{kind}} {{id}}",
       "triggerTitle": "Was ihn startet"
+    },
+    "endpoints": {
+      "title": "Webhook und Aufrufe",
+      "webhookUrl": "Webhook-URL",
+      "noWebhookUrl": "Noch keine URL. Erstellen Sie eine, damit ein externes System diesen Workflow starten kann.",
+      "newToken": "Neue URL erstellen",
+      "newSecret": "Neues Signaturgeheimnis anzeigen",
+      "confirmed": "Seine Aufrufe senden ohne Rückfrage.",
+      "unconfirmed": "Seine Aufrufe warten: Diese Version wurde mit einem API-Schlüssel gespeichert. Bestätigen Sie sie, damit ihre Läufe aufrufen dürfen.",
+      "confirm": "Aufrufe bestätigen",
+      "onlyOwner": "Nur der Eigentümer des Workflows bestätigt seine Aufrufe.",
+      "callUrl": "Ruft auf",
+      "saveBearer": "Token für {{url}} speichern",
+      "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",
+      "open": "Workflow zum Bestätigen öffnen"
     }
   },
   "agentRules": {

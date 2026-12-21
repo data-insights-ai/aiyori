@@ -57,6 +57,20 @@ type WorkflowsChannelResume struct {
 	ResumedAt  time.Time
 }
 
+type WorkflowsConfirmation struct {
+	WorkflowID  uuid.UUID
+	Version     int32
+	ConfirmedBy uuid.UUID
+	ConfirmedAt time.Time
+}
+
+type WorkflowsEnabler struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	EnabledBy  uuid.UUID
+	EnabledAt  time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32
@@ -115,6 +129,16 @@ type WorkflowsSchedule struct {
 	WorkflowID uuid.UUID
 	Version    int32
 	DueAt      time.Time
+}
+
+type WorkflowsUnconfirmed struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	PersonID   uuid.UUID
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
 }
 
 type WorkflowsVersion struct {

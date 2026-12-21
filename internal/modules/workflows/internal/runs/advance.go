@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Advance moves a run one step at each of its positions (the run's own
@@ -71,7 +72,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	}
 	next := j.settle(s.p.Now())
 	ev := workflows.RunEventOf(next)
-	ev.Acted = j.acted
+	ev.Acted, ev.Notices, ev.Unconfirmed = j.acted, j.notices, j.unconfirmed
 	return settled(s.move(ctx, next, j.r, j.records, ev))
 }
 
@@ -152,6 +153,10 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// notices and unconfirmed go out with the step's move (a call that
+	// waits to be confirmed asks its confirmer).
+	notices     []notify.Request
+	unconfirmed []workflows.Unconfirmed
 	// hold keeps the position at the step without a time: a parallel
 	// step whose branches have not joined. spawned says it started them,
 	// which moves the run on.

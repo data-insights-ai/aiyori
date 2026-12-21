@@ -35,6 +35,7 @@ type world struct {
 	record                    *fakeRecord
 	accounts                  *fakeAccounts
 	labels                    *fakeLabels
+	integrations              *workflowstest.Integrations
 	audit                     *auditLog
 	now                       time.Time
 	owner, member, other, bot uuid.UUID
@@ -51,7 +52,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
-		admin: uuid.NewV7(), customer: uuid.NewV7(),
+		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{},
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
@@ -67,12 +68,13 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Held:       func(context.Context) (records.HeldScope, error) { return w.held, nil },
-		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
+		Integrations: w.integrations,
+		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
+		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations,
 	})
 	return w
 }

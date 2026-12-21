@@ -37,6 +37,11 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	more, err = s.checkURLs(ctx, r, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
 	// A channel's workflow under its channel's limits, which checkScope
 	// confirmed the caller reads; a workspace or a person's workflow under
 	// the workspace's, whatever channel the request names.

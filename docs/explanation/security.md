@@ -105,7 +105,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   is its own authorization server for `/api/v1/mcp` and accepts no
   other server's token; the protocol is rho-kit's
   `auth/oauth2/server`, consent, grants, scopes and audit are Aiyori's.
-  A connection is a grant: a key of the person's own service account
+  A connection is a grant: a key of the person's own external agent
   with the client named, so every key rule holds (scopes, channels, end
   date of at most a year, revocation, disabling). Consent needs a
   browser session with a recent sign-in and never grants admin scopes,
@@ -152,7 +152,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
 - Work a key starts (answers, commands, tasks, reminders, scheduled
   messages, scripts, imports) does only what the key may when it runs; a
   revoked key or disabled account stops what is queued.
-- A **person's own service account** (`@Grok` for their AI tool,
+- A **person's own external agent** (`@Grok` for their AI tool,
   `createAgent` with runtime `external` and owner `me`) is a member owned by them, shown
   as "App of" its owner; the workspace's `externalAgentCreation` allows
   it, at most 5 enabled and 25 in all each, never for guests. Only its
@@ -172,7 +172,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   each such account (**Administration → Agents**, or
   `disableUser`): its keys and grants end at once, its webhook sends
   nothing more, and its waiting proposals go within a round.
-- **Trust boundaries of a person's service account.** Anyone may open a
+- **Trust boundaries of a person's external agent.** Anyone may open a
   direct conversation with it or mention it where it is a member: what
   they write reaches its owner's outside tool, which the badge names.
   Only its owner adds it to a channel and it creates none, so it is in
@@ -187,8 +187,8 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   the transaction that stores the message: agent, asker, conversation,
   trigger, hops, grant, runtime, the webhook's host, outcome and cost,
   never text. What an account is is derived, never set: a person; an
-  agent, `hosted` (an assistant) or `external` (a person's or the
-  organization's service account); a workflow's account (a workflow's
+  agent, `hosted` (run in Aiyori) or `external` (a person's or the
+  organization's, reached with its own keys); a workflow's account (a workflow's
   or an integration's); or a system account (a provisioning
   connection's or a meeting feed's, shown with its connection's name).
   Only an agent is listed among agents (`listAgents`) or offered for a
@@ -211,7 +211,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   either runtime, and each step is the operation it replaced, with that
   operation's scope and rule: a hosted agent by the assistant module's
   (`assistant:read`/`assistant:write`), an external one by identity's
-  service accounts (`identity:read`/`identity:write`; created only from
+  external agents (`identity:read`/`identity:write`; created only from
   a browser session, disabled by its owner as their own or by an admin,
   enabled only by an admin). A key needs only that runtime's scope
   (`x-runtime-scopes`), no `agent:*` scope. What only one runtime has (a hosted agent's
@@ -255,7 +255,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     conversation every person says yes once per agent; until each has,
     a later member too, the grant stays at the asker's message, and a
     withdrawn yes ends that agent's open handles there. Only people
-    decide, never a service account. A guest is offered no agent that
+    decide, never an external agent. A guest is offered no agent that
     is no member and the server refuses one.
   - **Caps.** `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` and
     `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, for every runtime, in the
@@ -278,7 +278,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     switching off `integrations` ends them too and refuses new external
     invocations, switching off `assistant` refuses assistants in
     channels they are not in (`deploy/OPERATIONS.md`, Agents).
-- **A message a person's service account proposes** (`proposeMessage`)
+- **A message a person's external agent proposes** (`proposeMessage`)
   is kept for its owner alone (`users.owner_id` when it proposed), who
   sends it as the account, with an edit, or discards it; the account may
   read and take back its own but never send it. Sending posts with what
@@ -299,7 +299,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   is not enforced: a script or another tool that holds such a key of the
   owner's sends the proposals of every account they own, unread. A tool
   connected through OAuth (ADR 0035) cannot: its token is its own
-  service account's, never the owner's, and only the owner sends. It is
+  external agent's, never the owner's, and only the owner sends. It is
   in the owner's export and goes with the erasure of the owner or the
   account.
 - A person's own workflow (ADR 0037, scope `person`) acts as that
@@ -384,8 +384,11 @@ Annex A 8.9, 8.20, 8.21, 8.22, 8.24, 8.26. Held by
   signature names the release workflow and tag ([ADR 0028](../adr/0028-release-trust.md)).
 - **Browser requests**: the session cookie is `__Host-`, Secure,
   HttpOnly, SameSite=Strict, and every change must carry Aiyori's own
-  Origin. Routes without a session (incoming webhooks, provider logout,
-  Zoom events, shared channels) each need their own signed credential.
+  Origin. Routes without a session (incoming webhooks, a workflow's webhook,
+  provider logout, Zoom events, shared channels) each need their own
+  signed credential; a workflow's webhook token is kept as SHA-256, its
+  posts are rate limited per workflow and their body (at most 256 KiB, a
+  JSON object) is sealed at rest until the runs started.
 - **Response headers** (`deploy/web/Caddyfile`): HSTS, `nosniff`, a
   strict Content-Security-Policy, `Cross-Origin-Opener-Policy`,
   `Cross-Origin-Resource-Policy: same-origin`, and `Cache-Control:
@@ -429,8 +432,9 @@ redirect; private, link-local and cloud metadata addresses are refused.
 | Destination | Rule |
 |---|---|
 | AI provider | its fixed `https` host |
-| Webhooks, slash commands | public https; an admin may allow named internal hosts for admins' integrations. An optional bearer token goes with each request as for a service account's webhook (below), set by who may set the URL (of a webhook an admin set up only by an admin). Outgoing webhooks send each message's text, author and channel. |
-| A service account's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `externalAgentCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
+| Webhooks, slash commands | public https; an admin may allow named internal hosts for admins' integrations. An optional bearer token goes with each request as for a external agent's webhook (below), set by who may set the URL (of a webhook an admin set up only by an admin). Outgoing webhooks send each message's text, author and channel. |
+| A workflow's call and action URL | the URL written in the step (never one a run's data names): public https; a named internal host only for a workspace workflow or a channel's one an admin owns, never a person's own workflow, checked at save, when the call is queued and again on each attempt. Signed with the workflow's secret, derived from `INTEGRATION_KEY`, its id and a generation that rotating counts up; an optional bearer token per URL, sealed under `SECRETS_KEK` bound to the endpoint and its URL. The body (fields filled with the run's values, or the trigger's event as outgoing webhooks send it) and the answer are sealed at rest under `SECRETS_KEK`. A version written with an API key sends nothing until its owner (a person's own workflow its person alone; for a workspace workflow the admin who last wrote or enabled it, while still an admin) confirms it in a browser session; they are notified once per version. Token, secret and bearer token are never answered, logged or audited. |
+| An external agent's webhook | public https, set by the owner of a person's account, by an admin for the workspace's (only then a named internal host); set and rotated, like a key issued, only from a browser session signed in within 10 minutes, and a person's own while `serviceAccountCreation` lets them create one. An optional bearer token for receivers that require one (Grok Bot) is set, replaced and removed under the same rules, stored sealed under `SECRETS_KEK` bound to the webhook and its URL, sent as `Authorization: Bearer` beside the signature and never to another host (a new URL needs it again, a redirect to another host drops it), and never answered, logged or audited; it goes with the webhook, and with the erasure of the webhook's creator. Sends the ids of each direct message, mention and thread reply that reaches the account in a conversation it is a member of; the text only while one of the account's live keys has `chat:read` for that conversation, never of an end-to-end encrypted one. Messages of service accounts and assistants send nothing. Its news goes to the owner's or the admins' realtime topic, never the conversation's. |
 | Link previews | one cookieless GET to public https, bounded in redirects, time and size; keeps title, description, site name. Links that look like tokens and links in assistants' answers are not fetched. Admins, channel owners and each person can turn previews off ([ADR 0017](../adr/0017-shared-channels-and-link-previews.md)). |
 | Another Aiyori (shared channel) | one-time code, then signed events; only that channel's messages leave |
 | Sign-on providers, Zoom | https to the provider's hosts. Identity comes from the ID token alone. |
@@ -441,7 +445,7 @@ redirect; private, link-local and cloud metadata addresses are refused.
 | GIPHY | once an admin enabled it; gets the search text, never who searches; the server relays the GIFs |
 | Dictation service | once an admin chose it; gets recording and language, never who speaks, and keeps or logs neither; not for guests; non-admins see only its host name. Browser dictation sends audio from the browser to the browser maker. |
 
-Integrations post as their own service account with its rights.
+Integrations post as their own account with its rights.
 
 ## AI assistants
 

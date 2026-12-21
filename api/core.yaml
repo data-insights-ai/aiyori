@@ -4346,9 +4346,11 @@ paths:
         (kind message), a skill an assistant proposes in a scope the caller
         may write (skill), a tool call of an assistant the caller asked
         that waits for their yes, or its question (toolCall), an entry of
-        the record of a channel the caller may post in (recordEntry), and
-        a workflow's question to the caller (ask), which is answered at
-        its message, not here. Each module keeps its proposals and its
+        the record of a channel the caller may post in (recordEntry), a
+        workflow's question to the caller (ask), which is answered at its
+        message, not here, and a workflow's version whose calls wait for
+        the caller's confirmation (callConfirm), which is confirmed with
+        confirmWorkflow in a browser session, not here. Each module keeps its proposals and its
         rules; a module that is switched off lists none. A key limited to
         channels lists only the proposals there. A key with proposals:read
         lists every kind; one with a module's read scope instead (such
@@ -4434,7 +4436,9 @@ paths:
         (`callHash`); `always` needs a browser session. An entry of a
         channel's record counts, with the caller's edits; an action item
         needs an owner who reads the channel and a due date within a year.
-        A workflow's question (ask) is 409: it is answered at its message.
+        A workflow's question (ask) is 409: it is answered at its message;
+        so are a workflow's calls (callConfirm): they are confirmed with
+        confirmWorkflow in a browser session.
         A key with proposals:write decides every kind as proposed; one
         with a module's write scope instead (schedule:write,
         skill:write, assistant:write, memory:write) decides that
@@ -4476,8 +4480,9 @@ paths:
         a tool call refused or a question declined (the answer goes on
         without it), an entry of a channel's record removed. A workflow
         that waits on the entry goes on with the rejection. A workflow's
-        question (ask) is 409: it is answered at its message. A key with
-        proposals:write rejects every kind; one with a module's write
+        question (ask) is 409: it is answered at its message; so are a
+        workflow's calls (callConfirm), confirmed with confirmWorkflow in a
+        browser session. A key with proposals:write rejects every kind; one with a module's write
         scope instead rejects that module's kinds, 403 otherwise.
       tags: [proposals]
       x-guests: true
@@ -5362,7 +5367,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -5519,14 +5524,17 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask]
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
         assistant's tool call, or its question (tool ask_person), that waits
         for the person who asked (AgentConfirmation); recordEntry, an
         entry of a channel's record (ChannelEntry); ask, a workflow's
-        question to named people, answered at its message.
+        question to named people, answered at its message; callConfirm, a
+        workflow's version whose calls wait for the person who confirms
+        them (WorkflowCallConfirmation), with confirmWorkflow in a browser
+        session.
     Proposal:
       type: object
       additionalProperties: false
@@ -5573,7 +5581,8 @@ components:
           type: boolean
           description: >-
             Whether acceptProposal and rejectProposal decide it; false for a
-            workflow's question, which is answered at its message.
+            workflow's question, which is answered at its message, and a
+            workflow's calls, confirmed with confirmWorkflow.
         details:
           type: object
           additionalProperties: true
@@ -5581,8 +5590,8 @@ components:
             The kind's own description, as its module's operations have it:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
-            AgentConfirmation, recordEntry a ChannelEntry; ask holds
-            none.
+            AgentConfirmation, recordEntry a ChannelEntry, callConfirm a
+            WorkflowCallConfirmation; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false

@@ -45,7 +45,9 @@ function placeName(n: Notification, t: (key: string) => string) {
 /** A workflow's notice to its owner: of no conversation once the owner can
  * no longer reach the workflow's channel, which it then does not name. */
 function isWorkflowNotice(source: Notification['source'] | undefined) {
-  return source === 'workflowPaused' || source === 'workflowRunFailed';
+  return (
+    source === 'workflowPaused' || source === 'workflowRunFailed' || source === 'workflowConfirm'
+  );
 }
 
 /** The name of a conversation by id, as the sidebar shows it. */

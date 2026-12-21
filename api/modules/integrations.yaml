@@ -509,6 +509,60 @@ x-endpoints:
                 $ref: "#/components/schemas/Message"
         default:
           $ref: "#/components/responses/Problem"
+  /hooks/workflows/{workflowId}:
+    post:
+      operationId: postWorkflowWebhook
+      summary: Start a workflow through its webhook trigger.
+      description: >-
+        The workflow's token is the credential, as for an incoming webhook:
+        best in the header `X-Aiyori-Token`, or in the query (`?token=`, the
+        URL rotateWorkflowWebhookToken shows). The body is a JSON object;
+        each of its fields is a value of the run, as text
+        (`trigger.body.<field>`), and never names a place, a person or a URL
+        a step acts on. The run starts after the answer, so the answer only
+        acknowledges the body. 429 beyond 60 posts a minute per workflow;
+        a disabled workflow takes the post and starts nothing.
+      tags: [integrations]
+      x-access: signed
+      x-permission: workflow webhook token
+      x-idempotent: false
+      x-body-limit: 262144
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: token
+          in: query
+          description: The token, when the header is not used.
+          schema:
+            type: string
+            maxLength: 128
+        - name: X-Aiyori-Token
+          in: header
+          description: The token, when the query is not used.
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Any JSON object, at most 256 KiB.
+              additionalProperties: true
+      responses:
+        "202":
+          description: The body, taken; the runs start from it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowWebhookReceived"
+        default:
+          $ref: "#/components/responses/Problem"
 webhooks:
   accountInvoked:
     post:
@@ -679,6 +733,16 @@ components:
         type: string
         format: uuid
   schemas:
+    WorkflowWebhookReceived:
+      type: object
+      additionalProperties: false
+      description: A body a workflow's webhook trigger took.
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The body's id; each run it starts names it in its trigger key.
     AccountWebhook:
       type: object
       additionalProperties: false

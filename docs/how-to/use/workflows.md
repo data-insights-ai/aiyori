@@ -60,6 +60,7 @@ deleted.
 | `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
+| `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
 | `recordChanged` | **When the record changes** | when an entry of the **Channel**'s record (a decision, an open question, an action item) is **Written** (proposed or written in effect), **Changed** (its text, owner or due date, or reopened), **Confirmed** by a person, or **Done or answered**; or, with **Overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind |
 
 A schedule fires at most as often as the channel's shortest interval
@@ -88,7 +89,7 @@ someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 
 | Step | Does | Gives later steps |
 |---|---|---|
-| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel | the message |
+| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#add-a-webhook-to-a-channel) would post it; the answers to its buttons and form go to its **Action URL** | the message |
 | **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
@@ -96,6 +97,7 @@ someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 | **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
 
 **Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
@@ -115,6 +117,41 @@ step and of its own branch, not those of another branch. Steps nest up
 to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
+
+## Hear and call outside systems
+
+::: v-pre
+A workflow with the trigger **When an outside system posts to it** has
+its own webhook URL. Open the workflow, then under **Webhook and calls**
+choose **Create a new URL** and copy it: it is shown once, and a new one
+replaces it. The system posts a JSON object (at most 256 KiB) to it; each
+field is a value of the run as text, `{{trigger.body.<field>}}`, and the
+whole body is `{{trigger.body}}`. A value from the body never chooses a
+channel, a person, an agent or a URL.
+
+A **Call an outside system** step sends to the **URL** written in the
+step, never one a value names: https, or http to a host admins listed as
+internal, which only a workspace workflow or a channel's one an admin
+owns may call; your own workflows never do.
+Its **Fields** are texts that may hold values, such as
+`{{trigger.body.ticket}}`; its answer gives `{{steps.<id>.status}}` and
+each JSON field as `{{steps.<id>.answer.<field>}}`. Each request is
+signed as outgoing webhooks are (`X-Aiyori-Signature`) with the
+workflow's signing secret: **Show a new signing secret** shows a new
+one once. A receiver that wants a bearer token gets one per URL, sent
+only to that URL.
+:::
+
+A call sends data out of Aiyori, so saving or turning on a workflow in
+the browser confirms its calls. A version saved with an API key waits at
+its first call until its owner chooses **Confirm calls** in the browser;
+they get a notification once per version, and it waits for them in
+**Waiting for you** on the Activity page. Your own workflow waits for
+you alone. For a workspace workflow, the
+admin who last saved or turned on the version confirms, and their
+confirmation counts only while they are an admin. If the owner of a
+workflow that calls an internal host is no longer an admin, its calls
+there fail, also those already being retried.
 
 ## Use values between steps
 

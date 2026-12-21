@@ -30,7 +30,10 @@ type Ports struct {
 	Chat        Chat
 	// Labels find a workspace workflow's channels; without them no
 	// workspace workflow runs.
-	Labels    Labels
+	Labels Labels
+	// Calls send the call steps' requests and hand over the webhook
+	// triggers' bodies (integrations).
+	Calls     Calls
 	Accounts  Accounts
 	Reminders Reminders
 	Record    Record
@@ -62,6 +65,9 @@ func NewService(p Ports) *Service {
 	}
 	if p.Logger == nil {
 		p.Logger = slog.Default()
+	}
+	if p.Calls == nil {
+		p.Calls = noCalls{}
 	}
 	return &Service{p: p, m: workflows.Measures()}
 }
