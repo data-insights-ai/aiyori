@@ -292,14 +292,14 @@ notes() {
 notes_file() { printf 'build/release/notes-%s.md\n' "$version"; }
 
 # fits_release refuses notes a GitHub release cannot hold: it takes 125000
-# characters, and release.yml adds the version line and its footer. Once
+# characters, and release.yml appends its footer. Once
 # the tag is pushed its text is fixed, and a release workflow that failed
 # on it would need the next version.
 fits_release() {
 	local size
 	size=$(wc -c <"$1" | tr -d ' ')
 	[ "$size" -le 124000 ] || {
-		echo "release: $1 holds $size bytes; a GitHub release takes 125000 characters with the version and the workflow's footer: shorten the notes to 124000" >&2
+		echo "release: $1 holds $size bytes; a GitHub release takes 125000 characters with the workflow's footer: shorten the notes to 124000" >&2
 		exit 1
 	}
 }

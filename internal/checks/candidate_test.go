@@ -169,9 +169,11 @@ func TestNotesThatDoNotFitAGitHubReleaseAreRefused(t *testing.T) {
 			if err == nil || !strings.Contains(out, "a GitHub release takes 125000") {
 				t.Errorf("want refused for its length, got %v:\n%s", err, out)
 			}
-			_, err = r.try(r.origin, "git", "rev-parse", "-q", "--verify", "refs/tags/"+version)
-			if err == nil {
-				t.Error("pushed the tag")
+			for _, repo := range []string{r.work, r.origin} {
+				_, err = r.try(repo, "git", "rev-parse", "-q", "--verify", "refs/tags/"+version)
+				if err == nil {
+					t.Errorf("tagged %s in %s", version, repo)
+				}
 			}
 		})
 	}
