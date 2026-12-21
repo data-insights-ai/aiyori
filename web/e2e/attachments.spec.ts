@@ -5,7 +5,8 @@ import { expect, test } from './test';
 import { composerTool, send } from './chat';
 
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 /** A viewer is accessible once open, closes on Escape and gives the focus
  * back to what opened it. */

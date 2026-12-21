@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './test';
 import { chooseSegment, openAccountMenu, openConversation, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // A theme change fades its colours; axe and the eye judge the end of it.
 const settled = (page: Page) =>

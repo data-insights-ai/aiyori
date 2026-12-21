@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { chooseFilter, conversations, openPlace, openTab, searchMessages } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 const asGuest = { name: 'Your name', action: 'Create passkey and join' };
 

@@ -5,7 +5,8 @@ import { expect, test } from './test';
 import { formatting, messageButton, openPicker, send } from './chat';
 
 import { openConversation, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 /** A 1×1 PNG, the uploaded emoji. */
 const png = Buffer.from(
