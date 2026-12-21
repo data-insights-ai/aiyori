@@ -5,6 +5,7 @@ package workflows
 import (
 	"context"
 	"encoding/json/v2"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -49,6 +50,10 @@ type Event struct {
 	// workflow with a command), so module.SlashCommandsChanged goes out
 	// with it, to everyone, without ids.
 	Commands bool
+	// Review: the change is to a person's own workflow that waits for
+	// them to check it (ErrorReview), so their Waiting for you list hears
+	// of it (waiting.EventChanged, the workflow's id).
+	Review bool
 }
 
 // Each is the event once per list that shows the change: the workflow's
@@ -100,6 +105,7 @@ func eventOf(ws ...Workflow) Event {
 	ev := Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: HasCommand(ws...)}
 	if w.Personal() {
 		ev.PersonID = w.OwnerID
+		ev.Review = slices.ContainsFunc(ws, func(w Workflow) bool { return w.PausedReason == ErrorReview })
 	}
 	return ev
 }

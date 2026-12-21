@@ -5324,7 +5324,9 @@
       "none": "Aún no tiene flujos de trabajo propios",
       "noneBody": "Un flujo de trabajo suyo publica, pregunta o recuerda por usted según un horario, ante un mensaje o cuando usted lo inicia.",
       "off": "Sus administradores desactivaron los flujos de trabajo propios. Puede leer, renombrar, desactivar y eliminar los suyos, pero no crear uno, cambiar sus pasos, activarlo ni iniciarlo.",
-      "full": "Ya tiene tantos flujos de trabajo propios como se permiten."
+      "full": "Ya tiene tantos flujos de trabajo propios como se permiten.",
+      "review": "{{name}} espera a que usted lo revise",
+      "openReview": "Abrir el flujo de trabajo para revisarlo"
     },
     "ownWorkflow": "usted (su propio flujo de trabajo)",
     "builder": {

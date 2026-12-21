@@ -48,11 +48,24 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 			return nil
 		}
 		return q.InsertAccountPlace(ctx, gen.InsertAccountPlaceParams{AccountID: w.AccountID, ChannelID: c.Place})
-	})
+	}, copyEvent(c))
 	return added, err
 }
 
 // SettleCopy implements workflows.Store.
 func (s *Store) SettleCopy(ctx context.Context, id uuid.UUID, reason string) error {
 	return s.q(ctx).SettleCopy(ctx, gen.SettleCopyParams{ID: id, Reason: reason})
+}
+
+// copyEvent is what a copy tells: a person's own workflow paused for
+// review reaches their list of workflows, their Waiting for you list and,
+// with its notice, them.
+func copyEvent(c workflows.Copy) workflows.Event {
+	w := c.Workflow
+	if !w.Personal() {
+		return workflows.Event{Notices: c.Notices}
+	}
+	return workflows.Event{
+		WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
+	}
 }

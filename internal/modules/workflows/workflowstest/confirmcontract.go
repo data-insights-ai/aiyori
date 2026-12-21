@@ -173,3 +173,56 @@ func confirmedThenErased(
 		t.Errorf("with its run ended: %v", err)
 	}
 }
+
+// reviewed: a person's own copy paused for review waits for that person
+// alone, oldest first, until it is deleted.
+func reviewed(t *testing.T, s workflows.Store, newWorkflow maker) {
+	person, other := uuid.NewV7(), uuid.NewV7()
+	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	ids := copiedForReview(t, s, newWorkflow, person, at)
+	got, err := s.Reviewing(t.Context(), person, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(got) != 2 || got[0].WorkflowID != ids[0] || got[0].Name != "Report" || !got[0].CreatedAt.Equal(at) {
+		t.Fatalf("what waits for the person: %+v, %v", got, err)
+	}
+	if page, err := s.Reviewing(t.Context(), person, got[0].CreatedAt, got[0].WorkflowID, 10); err != nil || len(page) != 1 || page[0].WorkflowID != ids[1] {
+		t.Errorf("the next page: %+v, %v", page, err)
+	}
+	if theirs, err := s.Reviewing(t.Context(), other, time.Time{}, uuid.UUID{}, 10); err != nil || len(theirs) != 0 {
+		t.Errorf("another person's: %+v, %v", theirs, err)
+	}
+	if _, err := s.ReviewingOne(t.Context(), other, ids[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("another person's one: %v", err)
+	}
+	deletedReview(t, s, person, ids)
+}
+
+// deletedReview: the first of ids deleted waits no more, the second does.
+func deletedReview(t *testing.T, s workflows.Store, person uuid.UUID, ids []uuid.UUID) {
+	t.Helper()
+	if err := s.Delete(t.Context(), ids[0], NoHolds, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReviewingOne(t.Context(), person, ids[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("deleted, it still waits: %v", err)
+	}
+	if one, err := s.ReviewingOne(t.Context(), person, ids[1]); err != nil || one.Name != "Digest" {
+		t.Errorf("the other: %+v, %v", one, err)
+	}
+}
+
+// copiedForReview copies two of person's own workflows paused for review,
+// a minute apart from at, and returns their ids.
+func copiedForReview(t *testing.T, s workflows.Store, newWorkflow maker, person uuid.UUID, at time.Time) []uuid.UUID {
+	t.Helper()
+	var ids []uuid.UUID
+	for i, name := range []string{"Report", "Digest"} {
+		w := newWorkflow(uuid.UUID{}, person, name)
+		w.Scope, w.ChannelID, w.Enabled, w.PausedReason = workflows.ScopePerson, uuid.UUID{}, false, workflows.ErrorReview
+		w.CreatedAt = at.Add(time.Duration(i) * time.Minute)
+		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, w.ID)
+	}
+	return ids
+}

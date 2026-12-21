@@ -212,6 +212,11 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 		}
 		s.places[w.AccountID] = append(s.places[w.AccountID], c.Place)
 	}
+	if w.Personal() {
+		s.events = append(s.events, workflows.Event{
+			WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
+		})
+	}
 	return true, nil
 }
 

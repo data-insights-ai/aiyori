@@ -5524,7 +5524,7 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm, workflowReview]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
@@ -5534,7 +5534,9 @@ components:
         question to named people, answered at its message; callConfirm, a
         workflow's version whose calls wait for the person who confirms
         them (WorkflowCallConfirmation), with confirmWorkflow in a browser
-        session.
+        session; workflowReview, a person's own workflow copied
+        from a recurring task that waits for them to check and enable it
+        (WorkflowReview), decided by enabling or deleting it.
     Proposal:
       type: object
       additionalProperties: false
@@ -5591,7 +5593,8 @@ components:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
             AgentConfirmation, recordEntry a ChannelEntry, callConfirm a
-            WorkflowCallConfirmation; ask holds none.
+            WorkflowCallConfirmation, workflowReview a WorkflowReview; ask
+            holds none.
     ProposalList:
       type: object
       additionalProperties: false

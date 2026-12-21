@@ -112,22 +112,26 @@ gone:
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.
 
-- **Incoming and outgoing webhooks, event rules and recurring tasks
-  are workflows** (ADR 0037). The upgrade copies each into a workflow
-  of the same id, owned and paused as before; nobody has to do
-  anything. Webhook URLs, tokens and signing secrets stay the same. A
-  caller notices this:
-  - The webhooks' own operations (`updateWebhook`, `deleteWebhook` and the
-    others) refuse a copied webhook with `409`, and `listWebhooks` no
-    longer lists it. It is listed and changed as its workflow.
+- **Incoming and outgoing webhooks, slash commands, event rules and
+  recurring tasks are workflows** (ADR 0037). The upgrade copies each
+  into a workflow of the same id, owned and paused as before; nobody has
+  to do anything. Webhook URLs, tokens, signing secrets and payloads
+  stay the same: an incoming webhook still answers `201` with the
+  message, and a registered slash command becomes a workspace workflow
+  whose command works in every channel and direct conversation, calls
+  its service with the same payload and answers as before. A caller
+  notices this:
+  - The webhooks' and slash commands' own operations (`updateWebhook`,
+    `deleteWebhook` and the others) refuse a copied one with `409`, and
+    `listWebhooks` no longer lists it. It is listed and changed as its
+    workflow.
   - A recurring task an agent set without your yes, or one set with an
     API key or in a channel, is copied paused (`pausedReason` `review`):
-    as a workflow it would act on your full access. Check it, then
-    enable it.
+    as a workflow it would act on your full access. You are told, and
+    it waits in Waiting for you (kind `workflowReview`) until you check
+    and enable or delete it.
   - An integration's account keeps no API key: the keys an admin issued
     it are revoked.
-
-  Slash commands are not copied yet and work as before.
 
 ### Added
 

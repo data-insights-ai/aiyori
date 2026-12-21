@@ -5324,7 +5324,9 @@
       "none": "Noch keine eigenen Workflows",
       "noneBody": "Ein eigener Workflow schreibt, fragt oder erinnert für Sie nach Zeitplan, bei einer Nachricht oder wenn Sie ihn starten.",
       "off": "Ihre Admins haben eigene Workflows ausgeschaltet. Sie können Ihre lesen, umbenennen, ausschalten und löschen, aber keinen anlegen, seine Schritte ändern, einschalten oder starten.",
-      "full": "Sie haben so viele eigene Workflows, wie erlaubt sind."
+      "full": "Sie haben so viele eigene Workflows, wie erlaubt sind.",
+      "review": "{{name}} wartet darauf, dass Sie ihn prüfen",
+      "openReview": "Workflow zum Prüfen öffnen"
     },
     "ownWorkflow": "Sie (Ihr eigener Workflow)",
     "builder": {

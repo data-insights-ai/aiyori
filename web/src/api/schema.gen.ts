@@ -7911,10 +7911,10 @@ export interface components {
             reactions: components["schemas"]["Notification"][];
         };
         /**
-         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
          * @enum {string}
          */
-        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm";
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm" | "workflowReview";
         /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
         Proposal: {
             /** Format: uuid */
@@ -7950,7 +7950,7 @@ export interface components {
             expiresAt?: string;
             /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow. */
             decidable: boolean;
-            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none. */
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none. */
             details: {
                 [key: string]: unknown;
             };
@@ -15594,6 +15594,12 @@ export interface components {
             scope: components["schemas"]["WorkflowScope"];
             name: string;
             version: number;
+        };
+        /** @description A person's own workflow the upgrade copied paused from a recurring task with limits a workflow does not keep (pausedReason review), which waits for its person to check it (listProposals, kind workflowReview): it is decided by enabling or deleting it, never through acceptProposal. */
+        WorkflowReview: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
         };
         WorkflowEndpoints: {
             /** @description Where its webhook trigger takes posts, without the token; absent until a token was issued. */
@@ -29167,7 +29173,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
-export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm", "workflowReview"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];

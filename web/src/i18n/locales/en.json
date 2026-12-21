@@ -5324,7 +5324,9 @@
       "none": "No workflows of your own yet",
       "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it.",
       "off": "Your admins turned people's own workflows off. You can read, rename, turn off and delete yours, but not create one, change its steps, turn one on or start one.",
-      "full": "You keep as many workflows of your own as allowed."
+      "full": "You keep as many workflows of your own as allowed.",
+      "review": "{{name}} waits for you to check it",
+      "openReview": "Open the workflow to check it"
     },
     "ownWorkflow": "you (your own workflow)",
     "builder": {

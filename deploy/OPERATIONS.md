@@ -587,17 +587,22 @@ rollback; the release before then shows the open polls as forms, which
 their sender or a channel owner closes.
 
 From 0.5.0 on, the api copies every incoming and outgoing webhook,
-event rule and recurring task into a workflow by itself (ADR 0037): at
+registered slash command, event rule and recurring task into a workflow
+by itself (ADR 0037): at
 start and every 10 minutes, so nothing waits on the operator, and again
 for what a rollback's release added meanwhile. It logs `workflows
 copies` with how many it copied, and at error one it could not copy,
 which the next round tries again. A copy waits (`pausedReason`
 `copying`) until its source is marked copied, so the two never both
-fire. An integration's account keeps no key: the keys an admin issued it
-are revoked. After a rollback the release before fires its own rows
+fire. Clients notice nothing: URLs, tokens, signatures, payloads and
+answers stay as before. An integration's account keeps no key: the keys
+an admin issued it are revoked. A recurring task copied paused for its
+person to check (`review`) tells them and waits in their Waiting for
+you list. After a rollback the release before fires its own rows
 again; a workflow disabled or deleted since has paused or deleted its
-row (at once, and each round settles what that missed), and a rotated
-token or secret is the row's, so nothing fires that the workflow no
+row (at once, and each round settles what that missed; a slash
+command's row becomes its workflow's endpoint, which that release does
+not run), and a rotated token or secret is the row's, so nothing fires that the workflow no
 longer would. A key the upgrade revoked stays revoked.
 
 A backup taken before signed bundles holds only `images.env.previous`.

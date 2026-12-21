@@ -89,6 +89,11 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 			if err := s.notify(ctx, ev.Notices); err != nil {
 				return err
 			}
+			if ev.Review {
+				if err := s.tellChanged(ctx, ev.WorkflowID, []uuid.UUID{ev.PersonID}); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})

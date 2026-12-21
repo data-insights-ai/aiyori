@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // ModuleName is the module's name: its schema, fragment and kill switch.
@@ -350,4 +351,7 @@ type Copy struct {
 	// who registered a command; zero for one with an owner, who did.
 	By    uuid.UUID
 	Place uuid.UUID
+	// Notices go out with the copy, in its transaction: a recurring task's
+	// person is told that its copy waits for them to check it.
+	Notices []notify.Request
 }

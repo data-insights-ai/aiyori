@@ -190,7 +190,12 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 	case t.Bounded:
 		w.PausedReason = workflows.ErrorReview
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w}, s.p.Rules.MarkCopied)
+	c := workflows.Copy{Workflow: w}
+	if w.PausedReason == workflows.ErrorReview {
+		// Its person is told, and it waits in their Waiting for you list.
+		c.Notices = workflows.PausedNotice(w, workflows.ErrorReview, w.CreatedAt)
+	}
+	return s.settle(ctx, c, s.p.Rules.MarkCopied)
 }
 
 // direct is the person's direct conversation with the task's agent,

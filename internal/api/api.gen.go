@@ -4152,12 +4152,13 @@ func (e ProfileAvatarSource) Valid() bool {
 
 // Defines values for ProposalKind.
 const (
-	ProposalKindAsk         ProposalKind = "ask"
-	ProposalKindCallConfirm ProposalKind = "callConfirm"
-	ProposalKindMessage     ProposalKind = "message"
-	ProposalKindRecordEntry ProposalKind = "recordEntry"
-	ProposalKindSkill       ProposalKind = "skill"
-	ProposalKindToolCall    ProposalKind = "toolCall"
+	ProposalKindAsk            ProposalKind = "ask"
+	ProposalKindCallConfirm    ProposalKind = "callConfirm"
+	ProposalKindMessage        ProposalKind = "message"
+	ProposalKindRecordEntry    ProposalKind = "recordEntry"
+	ProposalKindSkill          ProposalKind = "skill"
+	ProposalKindToolCall       ProposalKind = "toolCall"
+	ProposalKindWorkflowReview ProposalKind = "workflowReview"
 )
 
 // Valid indicates whether the value is a known member of the ProposalKind enum.
@@ -4174,6 +4175,8 @@ func (e ProposalKind) Valid() bool {
 	case ProposalKindSkill:
 		return true
 	case ProposalKindToolCall:
+		return true
+	case ProposalKindWorkflowReview:
 		return true
 	default:
 		return false
@@ -12622,7 +12625,7 @@ type Proposal struct {
 	// Decidable Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow.
 	Decidable bool `json:"decidable"`
 
-	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none.
+	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none.
 	Details map[string]interface{} `json:"details"`
 
 	// ExpiresAt When it stops waiting undecided, where it does.
@@ -12646,7 +12649,7 @@ type ProposalAcceptance struct {
 	Edits *map[string]interface{} `json:"edits,omitempty"`
 }
 
-// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
+// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
 type ProposalKind string
 
 // ProposalList defines model for ProposalList.
@@ -14551,6 +14554,12 @@ type WorkflowRequest struct {
 type WorkflowResume struct {
 	// ChannelId The channel to resume the workspace workflow in.
 	ChannelId openapi_types.UUID `json:"channelId"`
+}
+
+// WorkflowReview A person's own workflow the upgrade copied paused from a recurring task with limits a workflow does not keep (pausedReason review), which waits for its person to check it (listProposals, kind workflowReview): it is decided by enabling or deleting it, never through acceptProposal.
+type WorkflowReview struct {
+	Name       string             `json:"name"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
 // WorkflowRun defines model for WorkflowRun.

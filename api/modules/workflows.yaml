@@ -1219,6 +1219,22 @@ components:
         version:
           type: integer
           minimum: 1
+    WorkflowReview:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name]
+      description: >-
+        A person's own workflow the upgrade copied paused from a recurring
+        task with limits a workflow does not keep (pausedReason review),
+        which waits for its person to check it (listProposals, kind
+        workflowReview): it is decided by enabling or deleting it, never
+        through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
 
     WorkflowEndpoints:
       type: object

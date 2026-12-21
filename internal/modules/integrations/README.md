@@ -109,6 +109,17 @@ composer; a workflow hears its own webhook and calls URLs through it
   the workflows module (`RetireCopy`) pauses or deletes it with the
   workflow, so the release before, after a rollback, fires nothing the
   workflow no longer would.
+- A registered slash command the upgrade copied keeps its row the same
+  way: it leaves `listSlashCommands` and the menu's registered commands,
+  its own operations refuse it, and its workflow (a workspace workflow
+  whose command works everywhere) calls its URL with today's payload and
+  signature in the request (`CallNow`, logged as a delivery of the row)
+  and answers as before. Each call is an invocation of the workflow's
+  account (`FireCommand`, `CommandDelivered`), limited in hops as the
+  registered command's was. A workflow that stops turns the row into
+  its `endpoint` (`RetireCopiedCommand`), as the release before ignores
+  a paused command, so after a rollback it runs no more; a re-enabled
+  workflow does not bring it back to that release.
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without
