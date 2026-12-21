@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -113,7 +114,10 @@ func (s *Service) Webhooks(ctx context.Context, channelID uuid.UUID) ([]integrat
 	if _, err := s.ManageChannel(ctx, channelID); err != nil {
 		return nil, err
 	}
-	return s.Store.IntegrationsOfChannel(ctx, channelID)
+	list, err := s.Store.IntegrationsOfChannel(ctx, channelID)
+	// A copied webhook is listed with the channel's workflows (ADR 0037),
+	// where it is changed.
+	return slices.DeleteFunc(list, func(i integrations.Integration) bool { return i.CopiedAt != nil }), err
 }
 
 // webhook loads a webhook whose channel the caller manages; anything else

@@ -16,20 +16,20 @@ import (
 
 // workflowRow is the workflow's row of kind with url, as the store's
 // unique indexes find it; for a workflow the upgrade copied from a
-// webhook, the webhook's own row stands in for its workflow row, and a
+// webhook, the webhook's own row stands in for its workflow row, first, and a
 // copied outgoing webhook's for its endpoint of its URL.
 func (s *Store) workflowRow(workflowID uuid.UUID, kind integrations.Kind, url string) (integrations.Integration, error) {
-	for _, i := range s.d.integrations {
-		if i.WorkflowID == workflowID && i.Kind == kind && i.URL == url {
-			return i, nil
-		}
-	}
 	if c, ok := s.d.integrations[workflowID]; ok && c.CopiedAt != nil {
 		switch {
 		case kind == integrations.KindWorkflow:
 			return c, nil
 		case kind == integrations.KindEndpoint && c.Kind == integrations.KindOutgoing && c.URL == url:
 			return c, nil
+		}
+	}
+	for _, i := range s.d.integrations {
+		if i.WorkflowID == workflowID && i.Kind == kind && i.URL == url {
+			return i, nil
 		}
 	}
 	return integrations.Integration{}, integrations.ErrNotFound

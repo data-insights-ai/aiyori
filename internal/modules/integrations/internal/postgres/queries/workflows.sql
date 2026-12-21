@@ -1,15 +1,17 @@
 -- name: WorkflowRow :one
 -- A workflow's own row; for one the upgrade copied from a webhook, that
--- webhook's row, which has the workflow's id and keeps its token and salt.
+-- webhook's row, which has the workflow's id and keeps its token and salt:
+-- it comes first, so a row made for the workflow before the copy was
+-- marked never takes its secret's place.
 SELECT * FROM integrations.integrations
 WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
-ORDER BY kind = 'workflow' DESC LIMIT 1;
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1;
 
 -- name: WorkflowEndpoint :one
 -- A copied outgoing webhook's row is its workflow's endpoint for its URL.
 SELECT * FROM integrations.integrations
 WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
-ORDER BY kind = 'endpoint' DESC LIMIT 1;
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1;
 
 -- name: WorkflowEndpoints :many
 SELECT * FROM integrations.integrations

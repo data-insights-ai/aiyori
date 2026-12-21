@@ -184,6 +184,9 @@ func TestTheOldOperationsLeaveACopiedWebhookAlone(t *testing.T) {
 	if err != nil || got.URL != "https://ci.example.org/hook" || got.Bearer != nil {
 		t.Errorf("the row changed: %+v %v", got, err)
 	}
+	if list, err := h.Webhooks.Webhooks(alice, w.ChannelID); err != nil || len(list) != 0 {
+		t.Errorf("the channel's webhooks list it: %+v %v", list, err)
+	}
 }
 
 // A call goes only to the URL it was queued for: one whose row's URL

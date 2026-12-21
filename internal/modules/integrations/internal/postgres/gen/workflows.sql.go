@@ -221,7 +221,7 @@ func (q *Queries) RotateWorkflowSecret(ctx context.Context, arg RotateWorkflowSe
 const workflowEndpoint = `-- name: WorkflowEndpoint :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
 WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
-ORDER BY kind = 'endpoint' DESC LIMIT 1
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
 
 type WorkflowEndpointParams struct {
@@ -312,11 +312,13 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 const workflowRow = `-- name: WorkflowRow :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
 WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
-ORDER BY kind = 'workflow' DESC LIMIT 1
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
 
 // A workflow's own row; for one the upgrade copied from a webhook, that
-// webhook's row, which has the workflow's id and keeps its token and salt.
+// webhook's row, which has the workflow's id and keeps its token and salt:
+// it comes first, so a row made for the workflow before the copy was
+// marked never takes its secret's place.
 func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowRow, workflowID)
 	var i IntegrationsIntegration
