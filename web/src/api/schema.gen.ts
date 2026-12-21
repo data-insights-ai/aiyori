@@ -5920,7 +5920,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List a channel's incoming and outgoing webhooks. */
+        /**
+         * List a channel's incoming and outgoing webhooks.
+         * @description One the upgrade to 0.5.0 copied into a workflow is not listed: it is listed and changed as its workflow.
+         */
         get: operations["listWebhooks"];
         put?: never;
         /**
@@ -6015,7 +6018,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the slash commands integrations registered. */
+        /**
+         * List the slash commands integrations registered.
+         * @description One the upgrade to 0.5.0 copied into a workflow is not listed: it is listed and changed as its workflow.
+         */
         get: operations["listSlashCommands"];
         put?: never;
         /**
@@ -6041,11 +6047,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a slash command. */
+        /**
+         * Remove a slash command.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
+         */
         delete: operations["deleteSlashCommand"];
         options?: never;
         head?: never;
-        /** Change a registered slash command. */
+        /**
+         * Change a registered slash command.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
+         */
         patch: operations["updateSlashCommand"];
         trace?: never;
     };
@@ -6081,7 +6093,7 @@ export interface paths {
         put?: never;
         /**
          * Replace a slash command's signing secret.
-         * @description The old one stops at once.
+         * @description The old one stops at once. 409 when the upgrade to 0.5.0 copied it into a workflow, whose secret is rotated instead.
          */
         post: operations["rotateSlashCommandSecret"];
         delete?: never;
@@ -6104,12 +6116,15 @@ export interface paths {
         post?: never;
         /**
          * Delete a webhook.
-         * @description Its token or secret stops working and its account leaves the channel.
+         * @description Its token or secret stops working and its account leaves the channel. 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
          */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
-        /** Change an outgoing webhook's URL or trigger words. */
+        /**
+         * Change an outgoing webhook's URL or trigger words.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
+         */
         patch: operations["updateWebhook"];
         trace?: never;
     };
@@ -6148,7 +6163,7 @@ export interface paths {
         put?: never;
         /**
          * Replace a webhook's token or signing secret.
-         * @description The old one stops working at once. Only an admin rotates a privileged webhook's (one an admin created or set the URL of).
+         * @description The old one stops working at once. Only an admin rotates a privileged webhook's (one an admin created or set the URL of). 409 when the upgrade to 0.5.0 copied it into a workflow, whose secret is rotated instead.
          */
         post: operations["rotateWebhookSecret"];
         delete?: never;
@@ -6170,7 +6185,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused webhook.
-         * @description A channel owner's webhook pauses when its creator's account is disabled or leaves the channel. Whoever resumes it becomes its creator, so it acts on their access from then on. 409 when it is not paused.
+         * @description A channel owner's webhook pauses when its creator's account is disabled or leaves the channel. Whoever resumes it becomes its creator, so it acts on their access from then on. 409 when it is not paused, or when the upgrade to 0.5.0 copied it into a workflow, which is enabled instead.
          */
         post: operations["resumeWebhook"];
         delete?: never;
