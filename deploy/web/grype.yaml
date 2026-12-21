@@ -3,5 +3,6 @@
 # (.github/workflows/release-image.yml). None is accepted. An entry names
 # one vulnerability in one package version and expires within a month;
 # internal/checks fails once it has expired, which stops the release
-# again. Remove an entry when the base image carries the fix.
+# again. Remove an entry once a fix can be taken (a package floor or a
+# newer base digest).
 ignore: []
