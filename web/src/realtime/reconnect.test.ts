@@ -9,13 +9,16 @@
 // then whether it still is.
 import type { Centrifuge, Options } from 'centrifuge';
 
-import { centrifugeSource, wakeCheck } from './centrifuge';
-import { downAfter, realtimeDown, resetRealtimeStatus } from './status';
-
 // Chromium's network information, which jsdom lacks: it tells of another
 // network, as a Wi-Fi that came back, without an offline event.
-const connection = new EventTarget();
+const connection = Object.assign(new EventTarget(), { type: 'wifi', effectiveType: '4g' });
 Object.defineProperty(navigator, 'connection', { value: connection, configurable: true });
+
+// Test files share modules (isolate: false): a fresh copy, so the page's
+// network events are made after the network information above.
+vi.resetModules();
+const { centrifugeSource, wakeCheck } = await import('./centrifuge');
+const { downAfter, realtimeDown, resetRealtimeStatus } = await import('./status');
 
 const options: Partial<Options>[] = [];
 type Handler = (ctx: { client?: string }) => void;
@@ -84,6 +87,9 @@ test('the client tries at once when the person returns to the tab or the browser
   window.dispatchEvent(new Event('online'));
   document.dispatchEvent(new Event('visibilitychange'));
   window.dispatchEvent(new Event('focus'));
+  // A new estimate of speed is no other network; another kind is.
+  connection.dispatchEvent(new Event('change'));
+  connection.type = 'ethernet';
   connection.dispatchEvent(new Event('change'));
   expect(heard).toEqual(['offline', 'online', 'online', 'online', 'online']);
 });
@@ -178,4 +184,19 @@ test('a page awake keeps its connection', () => {
   const client = connectedClient(() => Promise.resolve({}));
   vi.advanceTimersByTime(10 * wakeCheck.everyMs);
   expect(client.remade).toBe(0);
+});
+
+// A tab left in the background has its timers held back by the browser
+// (up to a minute): the first read after it is shown again sees a gap,
+// which is no sleep. Its return asks the server instead (focus).
+test('a tab shown again after the background keeps its connection', () => {
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const client = connectedClient(() => Promise.resolve({}));
+  vi.advanceTimersByTime(wakeCheck.everyMs);
+  vi.setSystemTime(Date.now() + 60_000);
+  visibility.mockReturnValue('visible');
+  vi.advanceTimersByTime(wakeCheck.everyMs);
+  expect(client.remade).toBe(0);
+  visibility.mockRestore();
 });

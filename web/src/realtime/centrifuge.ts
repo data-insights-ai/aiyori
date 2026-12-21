@@ -102,7 +102,18 @@ function networkEventsOf(): EventTarget {
   });
   document.addEventListener('visibilitychange', returned);
   window.addEventListener('focus', returned);
-  (navigator as { connection?: EventTarget }).connection?.addEventListener('change', returned);
+  // Chromium fires change for every new estimate of speed too; only another
+  // kind of network may have left a connection behind.
+  const connection = (
+    navigator as { connection?: EventTarget & { type?: string; effectiveType?: string } }
+  ).connection;
+  let kind = `${connection?.type ?? ''}/${connection?.effectiveType ?? ''}`;
+  connection?.addEventListener('change', () => {
+    const now = `${connection.type ?? ''}/${connection.effectiveType ?? ''}`;
+    if (now === kind) return;
+    kind = now;
+    returned();
+  });
   networkEvents = target;
   return target;
 }
@@ -127,7 +138,8 @@ export const wakeCheck = { everyMs: 5_000, gapMs: 15_000 };
  * its next ping, up to 35 s (the server pings every 25 s, the client
  * allows 10 s more), and the page misses every event meanwhile. Any answer
  * will do: the server offers no method to call, and its refusal comes on
- * the connection too. No answer within the client's timeout: the client
+ * the connection too (a no-op method and a shorter server ping wait for
+ * rho-kit, https://github.com/bds421/rho-kit/issues/181). No answer within the client's timeout: the client
  * connects anew, and the topics recover what they missed or refetch. One
  * question at a time.
  *
@@ -159,7 +171,10 @@ function checkConnection(c: Centrifuge, current: () => boolean) {
     void ask();
   };
   network.addEventListener('online', check);
+  // A jump counts only between two reads of a visible page: a hidden tab's
+  // timers are held back (up to a minute), and its return asks instead.
   let read = Date.now();
+  let wasVisible = document.visibilityState === 'visible';
   const tick = setInterval(() => {
     if (!current()) {
       clearInterval(tick);
@@ -167,9 +182,11 @@ function checkConnection(c: Centrifuge, current: () => boolean) {
       return;
     }
     const now = Date.now();
-    const woke = now - read > wakeCheck.gapMs;
+    const visible = document.visibilityState === 'visible';
+    const woke = wasVisible && visible && now - read > wakeCheck.gapMs;
     read = now;
-    if (woke && document.visibilityState === 'visible' && c.state === State.Connected) anew();
+    wasVisible = visible;
+    if (woke && c.state === State.Connected) anew();
   }, wakeCheck.everyMs);
 }
 
