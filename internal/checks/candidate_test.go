@@ -149,3 +149,30 @@ func TestACandidateFollowsABeta(t *testing.T) {
 		}
 	}
 }
+
+// Notes a GitHub release cannot hold are refused before the tag, a
+// candidate's and a release's CHANGELOG.md section alike: once pushed, the
+// tag's text is fixed.
+func TestNotesThatDoNotFitAGitHubReleaseAreRefused(t *testing.T) {
+	long := strings.Repeat("- a change\n", 12000)
+	for version, prepare := range map[string]func(r *releaseRepo){
+		"v1.1.0-rc.1": func(r *releaseRepo) { r.gate(r.work, "v1.1.0-rc.1", long) },
+		"v1.0.1": func(r *releaseRepo) {
+			r.gate(r.work, "v1.0.1", "")
+			r.write(r.work, "CHANGELOG.md", "## [1.0.1]\n\n"+long+"## [1.0.0]\n")
+		},
+	} {
+		t.Run(version, func(t *testing.T) {
+			r := candidateRepo(t)
+			prepare(r)
+			out, err := r.try(r.work, "bash", r.script, "tag", version)
+			if err == nil || !strings.Contains(out, "a GitHub release takes 125000") {
+				t.Errorf("want refused for its length, got %v:\n%s", err, out)
+			}
+			_, err = r.try(r.origin, "git", "rev-parse", "-q", "--verify", "refs/tags/"+version)
+			if err == nil {
+				t.Error("pushed the tag")
+			}
+		})
+	}
+}

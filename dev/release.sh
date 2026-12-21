@@ -291,6 +291,19 @@ notes() {
 # puts into its annotated tag.
 notes_file() { printf 'build/release/notes-%s.md\n' "$version"; }
 
+# fits_release refuses notes a GitHub release cannot hold: it takes 125000
+# characters, and release.yml adds the version line and its footer. Once
+# the tag is pushed its text is fixed, and a release workflow that failed
+# on it would need the next version.
+fits_release() {
+	local size
+	size=$(wc -c <"$1" | tr -d ' ')
+	[ "$size" -le 124000 ] || {
+		echo "release: $1 holds $size bytes; a GitHub release takes 125000 characters with the version and the workflow's footer: shorten the notes to 124000" >&2
+		exit 1
+	}
+}
+
 # The gate's steps whose result is a function of the commit and the
 # toolchain that ran them. Each pass is a line "step time key"
 # (step_key) in build/release/passes, and a rerun with the same key
@@ -494,10 +507,15 @@ tag() {
 		# release's text (release.yml). verbatim keeps the notes' "### "
 		# headings, which git's default cleanup takes for comments.
 		[ -s "$(notes_file)" ] || { echo "release: no notes in $(notes_file); make release-notes VERSION=$version writes them" >&2; exit 1; }
+		fits_release "$(notes_file)"
 		[ -z "$(git status --porcelain)" ] || { echo "release: a pre-release changes nothing; the working tree is not clean" >&2; exit 1; }
 		git tag -a --cleanup=verbatim -F - "$version" < <(printf '%s\n\n' "$version"; cat "$(notes_file)")
 	else
 		grep -q "^## \[${version#v}\]" CHANGELOG.md || { echo "release: CHANGELOG.md has no section [${version#v}]" >&2; exit 1; }
+		# The release's text is its section (release.yml, changelog notes).
+		mkdir -p build/release
+		awk -v head="## [${version#v}]" 'index($0, head) == 1 { p = 1; next } p && /^## \[/ { exit } p' CHANGELOG.md >"build/release/body-$version.md"
+		fits_release "build/release/body-$version.md"
 		[ -z "$(git status --porcelain -- ':!CHANGELOG.md')" ] || { echo "release: only CHANGELOG.md may be changed" >&2; exit 1; }
 		make docs
 		git add CHANGELOG.md
