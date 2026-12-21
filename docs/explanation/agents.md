@@ -111,9 +111,9 @@ a kind of its own.
   command, a call from outside) is a workflow's trigger, never an
   agent's.
 - Each call is an **invocation** (agent, asker, conversation, trigger,
-  hops). It replaces today's assistant run and today's delivery to an
-  agent's webhook as the one record, is written in the transaction that
-  stores the message, and is the audit row. A workflow's step that asks
+  hops). It is the one record of a call, for hosted and external agents
+  alike, is written in the transaction that stores the message, and is
+  the audit row. A workflow's step that asks
   an agent is an invocation with the workflow's owner as asker; the
   workflow's other steps are in its run history (ADR 0037).
 - **Mention without membership** lets an invocable agent answer where it
