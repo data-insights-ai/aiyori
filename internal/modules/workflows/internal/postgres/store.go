@@ -229,6 +229,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 				ID: w.ID, OwnerID: ownerIDOf(w), Name: w.Name, Enabled: w.Enabled,
 				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
 				PausedReason: maybe.Of(w.PausedReason),
+				NewVersion:   newVersion,
 			})
 			if err != nil {
 				return nameTaken(err)
@@ -290,7 +291,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
-		LabelID: orZero(r.LabelID),
+		LabelID: orZero(r.LabelID), CopyLimits: r.CopyLimits,
 	})
 	if w.Personal() {
 		// A person's workflow has its person in person_id, not owner_id,

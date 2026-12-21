@@ -1,6 +1,6 @@
 -- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1 AND w.deleted_at IS NULL
@@ -8,7 +8,7 @@ ORDER BY w.created_at, w.id;
 
 -- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1 AND w.deleted_at IS NULL;
@@ -17,7 +17,7 @@ WHERE w.id = $1 AND w.deleted_at IS NULL;
 -- The workspace's workflows for its admins, by id after a cursor; never a person's,
 -- which only that person sees.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id > sqlc.arg(after)::uuid AND w.scope <> 'person' AND w.deleted_at IS NULL
@@ -33,7 +33,7 @@ SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE
 -- name: OwnedWorkflows :many
 -- The workflows a person owns: the channels' they own, and their own.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE (w.owner_id = sqlc.arg(user_id)::uuid OR w.person_id = sqlc.arg(user_id)::uuid) AND w.deleted_at IS NULL
@@ -42,7 +42,7 @@ ORDER BY w.created_at, w.id;
 -- name: PersonWorkflows :many
 -- A person's own workflows.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.person_id = $1 AND w.deleted_at IS NULL
@@ -120,9 +120,11 @@ VALUES ($1, $2, $3, $4, $5);
 
 -- name: UpdateWorkflow :exec
 -- Enabling a disabled workflow records when (enabled_at, FailedInARow).
+-- A new version ends a copy's own limits (copy_limits).
 UPDATE workflows.workflows
 SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7, paused_reason = sqlc.narg(paused_reason),
-    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
+    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END,
+    copy_limits = copy_limits AND NOT sqlc.arg(new_version)::boolean
 WHERE id = $1;
 
 -- name: DeleteWorkflow :one
@@ -232,7 +234,7 @@ UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1;
 -- The enabled workflows whose current trigger is the command, of every
 -- scope.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text AND w.deleted_at IS NULL
@@ -272,9 +274,9 @@ ORDER BY 1;
 -- A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
 -- that runs again finds it there and adds nothing (ADR 0037).
 INSERT INTO workflows.workflows
-    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at)
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at, copy_limits)
 VALUES (@id, @scope, @channel_id, sqlc.narg(owner_id), sqlc.narg(person_id), @name, @enabled::boolean, 1, @created_at::timestamptz, @created_at::timestamptz,
-    sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at::timestamptz END)
+    sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at::timestamptz END, @copy_limits::boolean)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: SettleCopy :exec

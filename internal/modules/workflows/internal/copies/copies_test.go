@@ -308,7 +308,7 @@ func TestABoundedTaskIsCopiedForReview(t *testing.T) {
 
 // A registered command becomes a workspace workflow whose command works
 // in every channel, as it did, posting as its account, its calls
-// confirmed by the admin who registered it; it runs at once.
+// confirmed by the upgrade, as it ran before; it runs at once.
 func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 	store := &workflowstest.Store{}
 	admin, account, id := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -329,7 +329,7 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 		t.Errorf("definition %s: %+v", got.Definition, checked.Problems)
 	}
 	by, err := store.ConfirmedBy(t.Context(), id, 1)
-	if err != nil || !slices.Equal(by, []uuid.UUID{admin}) || !slices.Contains(src.copied, id) || !slices.Equal(src.adopted, []uuid.UUID{account}) {
+	if err != nil || !slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) || !slices.Contains(src.copied, id) || !slices.Equal(src.adopted, []uuid.UUID{account}) {
 		t.Errorf("confirmed by %v, copied %v, adopted %v: %v", by, src.copied, src.adopted, err)
 	}
 }

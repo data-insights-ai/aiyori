@@ -46,7 +46,7 @@ func (s *Store) TriggeredEverywhere(ctx context.Context, kind string, after uuid
 		w := toWorkflow(gen.WorkflowRow{
 			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled, Version: r.Version,
 			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID, Autonomy: r.Autonomy,
-			PausedReason: r.PausedReason, LabelID: r.LabelID, PersonID: r.PersonID,
+			PausedReason: r.PausedReason, LabelID: r.LabelID, PersonID: r.PersonID, CopyLimits: r.CopyLimits,
 		})
 		out[i] = workflows.Armed{Workflow: w, Since: r.Since}
 	}

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -179,5 +180,32 @@ func TestACommandThatWorksEverywhereIsPausedWhereItPaused(t *testing.T) {
 	listed, err = w.runs.Commands().Commands(w.as(w.owner), w.at(w.owner, w.second))
 	if err != nil || !slices.ContainsFunc(listed, func(c module.SlashCommand) bool { return c.Name == "deploy" }) {
 		t.Errorf("menu elsewhere %+v %v", listed, err)
+	}
+}
+
+// A copied command's calls are confirmed by the upgrade, as they ran
+// before it: one whose registering admin is no admin any more answers,
+// and nothing waits for them.
+func TestACopiedCommandAnswersThoughItsAdminIsGone(t *testing.T) {
+	w := newWorld(t)
+	id := uuid.NewV7()
+	wf := workflows.Workflow{
+		ID: id, Scope: workflows.ScopeWorkspace, Name: "Deploy", Definition: []byte(deployCommand("private")),
+		AccountID: uuid.NewV7(), CreatedAt: w.now, Enabled: false, PausedReason: workflows.ErrorCopying,
+	}
+	if _, err := w.store.InsertCopy(t.Context(), workflows.Copy{Workflow: wf, Confirmed: true, By: w.other}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.store.SettleCopy(t.Context(), id, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.integrations.Answer = integrations.CallOutcome{Delivered: true, StatusCode: 200, Answer: []byte(`{"text":"Deployed"}`)}
+	got, ok, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy"})
+	if err != nil || !ok || got.Markdown != "Deployed" {
+		t.Fatalf("run: %+v %v %v; want the answer, confirmed by the upgrade", got, ok, err)
+	}
+	waits, err := w.defs.Unconfirming(w.as(w.other), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(waits) != 0 {
+		t.Errorf("waits for the former admin: %+v %v", waits, err)
 	}
 }

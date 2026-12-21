@@ -326,7 +326,7 @@ func (s *Service) fireWorkspace(ctx context.Context, w workflows.Workflow, st wo
 			}
 			continue
 		}
-		pol, err := s.p.Definitions.ForChannel(ctx, channelID)
+		pol, err := s.policyIn(ctx, in, channelID)
 		if err != nil {
 			return nil, err
 		}

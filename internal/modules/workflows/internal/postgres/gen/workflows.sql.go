@@ -15,7 +15,7 @@ import (
 
 const allWorkflows = `-- name: AllWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id > $1::uuid AND w.scope <> 'person' AND w.deleted_at IS NULL
@@ -44,6 +44,7 @@ type AllWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The workspace's workflows for its admins, by id after a cursor; never a person's,
@@ -73,6 +74,7 @@ func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]A
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +189,7 @@ func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1 AND w.deleted_at IS NULL
@@ -210,6 +212,7 @@ type ChannelWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -237,6 +240,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -250,7 +254,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 
 const commandedWorkflows = `-- name: CommandedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = $1::text AND w.deleted_at IS NULL
@@ -273,6 +277,7 @@ type CommandedWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The enabled workflows whose current trigger is the command, of every
@@ -302,6 +307,7 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -436,9 +442,9 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 
 const insertCopiedWorkflow = `-- name: InsertCopiedWorkflow :execrows
 INSERT INTO workflows.workflows
-    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at)
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at, copy_limits)
 VALUES ($1, $2, $3, $4, $5, $6, $7::boolean, 1, $8::timestamptz, $8::timestamptz,
-    $9, $10, CASE WHEN $7::boolean THEN $8::timestamptz END)
+    $9, $10, CASE WHEN $7::boolean THEN $8::timestamptz END, $11::boolean)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -453,6 +459,7 @@ type InsertCopiedWorkflowParams struct {
 	CreatedAt    time.Time
 	AccountID    *uuid.UUID
 	PausedReason *string
+	CopyLimits   bool
 }
 
 // A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
@@ -469,6 +476,7 @@ func (q *Queries) InsertCopiedWorkflow(ctx context.Context, arg InsertCopiedWork
 		arg.CreatedAt,
 		arg.AccountID,
 		arg.PausedReason,
+		arg.CopyLimits,
 	)
 	if err != nil {
 		return 0, err
@@ -714,7 +722,7 @@ func (q *Queries) MarkResumedIn(ctx context.Context, arg MarkResumedInParams) er
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE (w.owner_id = $1::uuid OR w.person_id = $1::uuid) AND w.deleted_at IS NULL
@@ -737,6 +745,7 @@ type OwnedWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The workflows a person owns: the channels' they own, and their own.
@@ -765,6 +774,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, userID uuid.UUID) ([]Owned
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -865,7 +875,7 @@ func (q *Queries) PausedIn(ctx context.Context, arg PausedInParams) (bool, error
 
 const personWorkflows = `-- name: PersonWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.person_id = $1 AND w.deleted_at IS NULL
@@ -888,6 +898,7 @@ type PersonWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // A person's own workflows.
@@ -916,6 +927,7 @@ func (q *Queries) PersonWorkflows(ctx context.Context, personID *uuid.UUID) ([]P
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -1224,7 +1236,8 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 UPDATE workflows.workflows
 SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7, paused_reason = $8,
-    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
+    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END,
+    copy_limits = copy_limits AND NOT $9::boolean
 WHERE id = $1
 `
 
@@ -1237,9 +1250,11 @@ type UpdateWorkflowParams struct {
 	UpdatedAt    time.Time
 	Autonomy     string
 	PausedReason *string
+	NewVersion   bool
 }
 
 // Enabling a disabled workflow records when (enabled_at, FailedInARow).
+// A new version ends a copy's own limits (copy_limits).
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) error {
 	_, err := q.db.Exec(ctx, updateWorkflow,
 		arg.ID,
@@ -1250,6 +1265,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.UpdatedAt,
 		arg.Autonomy,
 		arg.PausedReason,
+		arg.NewVersion,
 	)
 	return err
 }
@@ -1334,7 +1350,7 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 
 const workflow = `-- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1 AND w.deleted_at IS NULL
@@ -1356,6 +1372,7 @@ type WorkflowRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -1377,6 +1394,7 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.PausedReason,
 		&i.LabelID,
 		&i.PersonID,
+		&i.CopyLimits,
 	)
 	return i, err
 }

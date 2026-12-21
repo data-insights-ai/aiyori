@@ -195,7 +195,7 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 			return false, workflows.ErrNameTaken
 		}
 	}
-	w.Version, w.UpdatedAt = 1, w.CreatedAt
+	w.Version, w.UpdatedAt, w.CopyLimits = 1, w.CreatedAt, true
 	s.workflows = append(s.workflows, clone(w))
 	if s.versions == nil {
 		s.versions = map[uuid.UUID][]workflows.Version{}
@@ -203,8 +203,12 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
 	by := cmp.Or(w.OwnerID, c.By)
 	s.setEnabler(w.ID, 1, by)
-	if c.Confirmed && by != (uuid.UUID{}) {
-		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: 1, by: by})
+	confirmer := by
+	if w.Workspace() {
+		confirmer = workflows.ByUpgrade
+	}
+	if c.Confirmed && confirmer != (uuid.UUID{}) {
+		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: 1, by: confirmer})
 	}
 	if c.Place != (uuid.UUID{}) && w.AccountID != (uuid.UUID{}) {
 		if s.places == nil {
@@ -242,4 +246,14 @@ func (f *Integrations) CallNow(ctx context.Context, c integrations.Call) (integr
 	out := f.Answer
 	out.Settled = true
 	return out, nil
+}
+
+// KeepCopyLimits makes the workflow id one the upgrade copied, which keeps
+// its source's limits (Workflow.CopyLimits), as a test sets it.
+func (s *Store) KeepCopyLimits(id uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 {
+		s.workflows[i].CopyLimits = true
+	}
 }

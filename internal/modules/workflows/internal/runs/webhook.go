@@ -270,7 +270,7 @@ func orElse(err, otherwise error) error {
 // startHeld inserts a held run of w that never waits in the queue: the
 // request moves it at once, and the runs per hour bound it as any.
 func (s *Service) startHeld(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return workflows.Run{}, err
 	}

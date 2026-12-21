@@ -226,3 +226,33 @@ func copiedForReview(t *testing.T, s workflows.Store, newWorkflow maker, person 
 	}
 	return ids
 }
+
+// copyLimited: a copy keeps its source's limits through a change that
+// writes no version, and loses them with the first version written.
+func copyLimited(t *testing.T, s workflows.Store, newWorkflow maker) {
+	owner := uuid.NewV7()
+	w := newWorkflow(uuid.NewV7(), owner, "Copied")
+	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := s.Workflow(t.Context(), w.ID)
+	if err != nil || !read.CopyLimits {
+		t.Fatalf("the copy: %+v %v; want its source's limits", read, err)
+	}
+	renamed := read
+	renamed.Name = "Renamed"
+	if err := s.Update(t.Context(), renamed, read, false, owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if read, err = s.Workflow(t.Context(), w.ID); err != nil || !read.CopyLimits {
+		t.Fatalf("renamed: %+v %v; want its source's limits still", read, err)
+	}
+	edited := read
+	edited.Version++
+	if err := s.Update(t.Context(), edited, read, true, owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Workflow(t.Context(), w.ID); err != nil || got.CopyLimits {
+		t.Errorf("a version written: %+v %v; want the policy's limits", got, err)
+	}
+}

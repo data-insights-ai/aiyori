@@ -151,7 +151,9 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 // command copies a registered slash command into a workspace workflow
 // whose command works in every channel, as the command did, with no
 // owner, as every workspace workflow, posting as the command's account,
-// whose keys go; its calls confirmed by the admin who registered it.
+// whose keys go; enabled by the admin who registered it, its calls
+// confirmed by the upgrade (ByUpgrade): they ran before, whoever is
+// admin now.
 func (s *Service) command(ctx context.Context, i integrations.Integration) error {
 	w := s.workflow(i.ID, i.Description, commandDefinition(i))
 	w.Scope, w.AccountID, w.Enabled = workflows.ScopeWorkspace, i.AccountID, true

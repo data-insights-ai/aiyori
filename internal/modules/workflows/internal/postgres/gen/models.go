@@ -166,4 +166,5 @@ type WorkflowsWorkflow struct {
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
 	DeletedAt    *time.Time
+	CopyLimits   bool
 }

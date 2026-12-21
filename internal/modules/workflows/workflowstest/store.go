@@ -173,6 +173,8 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 	// comes as it ran in one channel.
 	w.Manageable, w.AccountID = false, s.workflows[i].AccountID
 	w.ChannelID, w.LabelID = s.workflows[i].ChannelID, s.workflows[i].LabelID
+	// A new version ends a copy's own limits, as in postgres.
+	w.CopyLimits = s.workflows[i].CopyLimits && !newVersion
 	if w.Enabled && !s.workflows[i].Enabled {
 		if s.enabledAt == nil {
 			s.enabledAt = map[uuid.UUID]time.Time{}

@@ -210,9 +210,12 @@ func (s *Service) endAt(ctx context.Context, w workflows.Workflow, from, at work
 	if err := s.fail(ctx, w, from, at, records, code, acted...); err != nil {
 		return err
 	}
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return err
+	}
+	if pol.Limits.FailuresBeforePause == 0 {
+		return nil // a copy, whose source never paused after failures
 	}
 	n, err := s.p.Store.FailedInARow(ctx, w.ID, from.ChannelID, pol.Limits.FailuresBeforePause)
 	if err != nil || n < pol.Limits.FailuresBeforePause {
@@ -285,7 +288,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 // lowered it) fails the run, so no step acts on more than it allows.
 // stop says Advance ends, with err.
 func (s *Service) beyondPolicy(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (workflows.Policy, bool, error) {
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	switch {
 	case err != nil:
 		return pol, true, err

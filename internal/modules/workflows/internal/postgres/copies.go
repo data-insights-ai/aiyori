@@ -23,6 +23,7 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 		n, err := q.InsertCopiedWorkflow(ctx, gen.InsertCopiedWorkflowParams{
 			ID: w.ID, Scope: string(w.Scope), ChannelID: rowChannel(w), OwnerID: ownerID, PersonID: personID, Name: w.Name,
 			Enabled: w.Enabled, CreatedAt: w.CreatedAt, AccountID: nullable(w.AccountID), PausedReason: maybe.Of(w.PausedReason),
+			CopyLimits: true,
 		})
 		if err != nil || n == 0 {
 			return nameTaken(err)
@@ -38,8 +39,12 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 		if err := setEnabler(ctx, q, w, by, w.CreatedAt); err != nil {
 			return err
 		}
-		if c.Confirmed && by != (uuid.UUID{}) {
-			err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: 1, ConfirmedBy: by, ConfirmedAt: w.CreatedAt})
+		confirmer := by
+		if w.Workspace() {
+			confirmer = workflows.ByUpgrade
+		}
+		if c.Confirmed && confirmer != (uuid.UUID{}) {
+			err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: 1, ConfirmedBy: confirmer, ConfirmedAt: w.CreatedAt})
 			if err != nil {
 				return err
 			}

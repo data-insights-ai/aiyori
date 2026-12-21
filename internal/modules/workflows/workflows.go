@@ -94,8 +94,11 @@ type Workflow struct {
 	// error code), kept while it stays disabled; empty while enabled or
 	// after a person enabled or disabled it.
 	PausedReason string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CopyLimits: the upgrade copied it from an integration, whose limits
+	// it keeps (CopiedLimits) until a version of it is written.
+	CopyLimits bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 	// PausedChannels is how many channels a workspace workflow paused in
@@ -336,6 +339,12 @@ func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 	return fmt.Errorf("%w: the workflow's account is disabled; an admin enables it again", ErrConflict)
 }
 
+// ByUpgrade confirms the calls of a workspace workflow the upgrade copied
+// from a registered command: they ran before it, so nothing waits for
+// the admin who registered it, who may be gone. Any admin manages the
+// workflow; a new version needs an admin's confirmation again.
+var ByUpgrade = uuid.UUID{15: 1}
+
 // Copy is a workflow the upgrade to 0.5.0 copies from an incoming or
 // outgoing webhook, an event rule or a recurring task (ADR 0037,
 // "Integrations, event rules and recurring tasks become workflows"):
@@ -347,8 +356,10 @@ func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 type Copy struct {
 	Workflow  Workflow
 	Confirmed bool
-	// By is who enabled and confirmed a copy without an owner: the admin
-	// who registered a command; zero for one with an owner, who did.
+	// By is who enabled a copy without an owner: the admin who registered
+	// a command; zero for one with an owner, who did. Such a copy's calls
+	// are confirmed by the upgrade (ByUpgrade), as they ran before it,
+	// whether By is still an admin or not.
 	By    uuid.UUID
 	Place uuid.UUID
 	// Notices go out with the copy, in its transaction: a recurring task's
