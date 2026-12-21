@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 
 import { api } from '../../../api/client';
 import { useTopic } from '../../../realtime/useTopic';
@@ -45,5 +45,8 @@ test('a copied task waits in Waiting for you until its person deletes it', async
   await act(async () => {
     await api.DELETE('/workflows/{workflowId}', { params: { path: { workflowId: report.id } } });
   });
-  await waitForElementToBeRemoved(item);
+  // The delete's own event may remove the item before act returns.
+  await waitFor(() => {
+    expect(item).not.toBeInTheDocument();
+  });
 });
