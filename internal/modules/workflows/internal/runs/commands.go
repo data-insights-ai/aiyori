@@ -18,7 +18,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -233,9 +232,7 @@ func (c Commands) answerNow(
 		return module.SlashResult{}, err
 	}
 	invocation := uuid.NewV7()
-	fired, err := s.p.Invocations.Fire(ctx, invocations.Firing{
-		ID: invocation, Agent: w.AccountID, Asker: at.Caller.UserID, Channel: at.Channel.ID, Trigger: invocations.TriggerCommand,
-	})
+	fired, err := s.p.Invocations.FireCommand(ctx, invocation, w.AccountID, at.Caller.UserID, at.Channel.ID)
 	if err != nil {
 		return module.SlashResult{}, err
 	}
@@ -248,7 +245,7 @@ func (c Commands) answerNow(
 	// canceled request: an open firing would raise the depth of the
 	// account's messages for good.
 	defer func() {
-		err = errors.Join(err, s.p.Invocations.Delivered(context.WithoutCancel(ctx), invocation, cmd.delivered))
+		err = errors.Join(err, s.p.Invocations.CommandDelivered(context.WithoutCancel(ctx), invocation, cmd.delivered))
 	}()
 	return c.runNow(ctx, here, cmd)
 }

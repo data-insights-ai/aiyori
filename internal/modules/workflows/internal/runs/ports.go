@@ -11,7 +11,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -124,15 +123,19 @@ type Audit interface {
 // Invocations log a command that works everywhere as an invocation of
 // its workflow's account (ADR 0040), as its registered command was: Fire
 // refuses one past the chain of agents' depth, and the firing stays open
-// while the answer posts, so the answer counts its hops, until Delivered.
+// while the answer posts, so the answer counts its hops, until
+// CommandDelivered. The integrations module answers it, which holds the
+// registered commands' invocations.
 type Invocations interface {
-	Fire(ctx context.Context, f invocations.Firing) (bool, error)
-	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
+	FireCommand(ctx context.Context, id, agent, asker, channel uuid.UUID) (bool, error)
+	CommandDelivered(ctx context.Context, id uuid.UUID, delivered bool) error
 }
 
 // noInvocations lets every firing out, in tests without the module.
 type noInvocations struct{}
 
-func (noInvocations) Fire(context.Context, invocations.Firing) (bool, error) { return true, nil }
+func (noInvocations) FireCommand(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
 
-func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }
+func (noInvocations) CommandDelivered(context.Context, uuid.UUID, bool) error { return nil }

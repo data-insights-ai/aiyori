@@ -15,7 +15,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -103,18 +102,21 @@ func TestACommandThatWorksEverywhereAnswersPrivately(t *testing.T) {
 type fakeInvocations struct {
 	mu        sync.Mutex
 	refuse    bool
-	fired     []invocations.Firing
+	fired     []firing
 	delivered map[uuid.UUID]bool
 }
 
-func (f *fakeInvocations) Fire(_ context.Context, firing invocations.Firing) (bool, error) {
+// firing is a command's invocation as FireCommand opened it.
+type firing struct{ ID, Agent, Asker, Channel uuid.UUID }
+
+func (f *fakeInvocations) FireCommand(_ context.Context, id, agent, asker, channel uuid.UUID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.fired = append(f.fired, firing)
+	f.fired = append(f.fired, firing{id, agent, asker, channel})
 	return !f.refuse, nil
 }
 
-func (f *fakeInvocations) Delivered(_ context.Context, id uuid.UUID, delivered bool) error {
+func (f *fakeInvocations) CommandDelivered(_ context.Context, id uuid.UUID, delivered bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.delivered == nil {
@@ -141,7 +143,7 @@ func TestACommandThatWorksEverywhereIsAnInvocation(t *testing.T) {
 		t.Fatalf("fired %+v", inv.fired)
 	}
 	f := inv.fired[0]
-	if f.Agent != wf.AccountID || f.Asker != w.member || f.Channel != w.channel || f.Trigger != invocations.TriggerCommand {
+	if f.Agent != wf.AccountID || f.Asker != w.member || f.Channel != w.channel {
 		t.Errorf("firing %+v", f)
 	}
 	if delivered, closed := inv.delivered[f.ID]; !closed || !delivered {

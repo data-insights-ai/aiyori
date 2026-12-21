@@ -29,7 +29,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -73,7 +72,7 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, invocations.ModuleName},
+		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -94,12 +93,6 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		return module.Provides{}, err
 	}
 	calls, err := module.Need[*integrations.Service](core, integrations.ModuleName)
-	if err != nil {
-		return module.Provides{}, err
-	}
-	// A command that works everywhere is an invocation of its account, as
-	// the registered command it was copied from (ADR 0040).
-	inv, err := module.Need[*invocations.Service](core, invocations.ModuleName)
 	if err != nil {
 		return module.Provides{}, err
 	}
@@ -126,8 +119,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Entries: record, Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
-		Costs:       core.RunCosts,
-		Invocations: inv,
+		Costs: core.RunCosts,
+		// A command that works everywhere is an invocation of its account,
+		// as the registered command it was copied from (ADR 0040).
+		Invocations: calls,
 	})
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
