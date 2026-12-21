@@ -337,23 +337,36 @@ func reowned(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 }
 
-// dropped: a held copy whose source went is deleted, and listed held no
-// more; one a person enabled stays.
-func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
-	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
-	for _, w := range []workflows.Workflow{held, enabled} {
+// insertHeld stores each of ws as a copy held to run.
+func insertHeld(t *testing.T, s workflows.Store, ws ...workflows.Workflow) {
+	t.Helper()
+	for _, w := range ws {
 		w.Enabled, w.PausedReason = false, workflows.ErrorCopying
 		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 2 {
+	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != len(ws) {
 		t.Fatalf("held copies %v %v", ids, err)
 	}
+}
+
+// dropped: a held copy whose source went is deleted, and listed held no
+// more; one a person enabled, or one whose source was marked, stays.
+func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
+	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
+	marked := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Marked")
+	insertHeld(t, s, held, enabled, marked)
 	if err := s.SettleCopy(t.Context(), enabled.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []workflows.Workflow{held, enabled} {
+	if err := s.MarkCopySource(t.Context(), marked.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(ids, []uuid.UUID{held.ID}) {
+		t.Errorf("held copies %v %v; want only %v", ids, err, held.ID)
+	}
+	for _, w := range []workflows.Workflow{held, enabled, marked} {
 		if err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
 			t.Fatal(err)
 		}
@@ -363,6 +376,9 @@ func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 	if got, err := s.Workflow(t.Context(), enabled.ID); err != nil || !got.Enabled {
 		t.Errorf("the enabled copy: %+v %v; want it kept", got, err)
+	}
+	if _, err := s.Workflow(t.Context(), marked.ID); err != nil {
+		t.Errorf("the copy whose source was marked: %v; want it kept", err)
 	}
 	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 0 {
 		t.Errorf("held copies after %v %v", ids, err)

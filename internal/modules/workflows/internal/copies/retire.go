@@ -43,6 +43,9 @@ func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(contex
 	} else if err != nil {
 		return err
 	}
+	if err := s.p.Store.MarkCopySource(ctx, c.Workflow.ID); err != nil {
+		return err
+	}
 	if !run {
 		return nil
 	}
@@ -103,6 +106,11 @@ func (s *Service) reconcile(ctx context.Context) (int, error) {
 	changed := 0
 	settle := func(ctx context.Context, id uuid.UUID) error {
 		w, err := s.p.Store.Workflow(ctx, id)
+		if err == nil {
+			// Its source is marked: the sweep below leaves it, though
+			// retiring a task deletes the task.
+			err = s.p.Store.MarkCopySource(ctx, id)
+		}
 		switch {
 		case errors.Is(err, workflows.ErrNotFound):
 			err = s.Retire(ctx, id, true)

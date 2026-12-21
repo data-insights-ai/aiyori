@@ -289,9 +289,11 @@ func (c copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// CopySourceThere: without the assistant module nothing says a rule or
+// task went, so a held copy stays.
 func (c copies) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
 	if p := c.provider(); p != nil {
 		return p.CopySourceThere(ctx, id)
 	}
-	return false, nil
+	return true, nil
 }

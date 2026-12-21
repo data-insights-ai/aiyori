@@ -34,6 +34,7 @@ type Store interface {
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
 	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	MarkCopySource(ctx context.Context, id uuid.UUID) error
 }
 
 // Webhooks hands over the incoming and outgoing webhooks; the

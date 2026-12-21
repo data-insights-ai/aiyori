@@ -386,6 +386,8 @@ type CopyStore interface {
 	// it (as RefreshCopy checks): its source went before it was marked.
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) error
 	// HeldCopies returns up to limit of the copies only the copy wrote,
-	// by id after after.
+	// whose source was never marked (MarkCopySource), by id after after.
 	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// MarkCopySource records that a copy's source is marked copied.
+	MarkCopySource(ctx context.Context, id uuid.UUID) error
 }

@@ -389,7 +389,7 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 
 const heldCopies = `-- name: HeldCopies :many
 SELECT id FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > $1
+WHERE NOT enabled AND copy_limits AND NOT copy_marked AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > $1
 ORDER BY id LIMIT $2
 `
 
@@ -421,7 +421,7 @@ func (q *Queries) HeldCopies(ctx context.Context, arg HeldCopiesParams) ([]uuid.
 }
 
 const heldCopyForRefresh = `-- name: HeldCopyForRefresh :one
-SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason FROM workflows.workflows
+SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked FROM workflows.workflows
 WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE
 `
@@ -430,6 +430,7 @@ type HeldCopyForRefreshRow struct {
 	Version      int32
 	Owner        *uuid.UUID
 	PausedReason *string
+	CopyMarked   bool
 }
 
 // Locks a copy only the copy has written: not running, paused as the copy
@@ -439,7 +440,12 @@ type HeldCopyForRefreshRow struct {
 func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (HeldCopyForRefreshRow, error) {
 	row := q.db.QueryRow(ctx, heldCopyForRefresh, id)
 	var i HeldCopyForRefreshRow
-	err := row.Scan(&i.Version, &i.Owner, &i.PausedReason)
+	err := row.Scan(
+		&i.Version,
+		&i.Owner,
+		&i.PausedReason,
+		&i.CopyMarked,
+	)
 	return i, err
 }
 
@@ -740,6 +746,16 @@ SELECT pg_advisory_xact_lock(hashtextextended('workflows:' || $1::uuid::text, 0)
 // counting and adding is one step on every replica.
 func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockChannelWorkflows, channelID)
+	return err
+}
+
+const markCopySource = `-- name: MarkCopySource :exec
+UPDATE workflows.workflows SET copy_marked = true WHERE id = $1 AND NOT copy_marked
+`
+
+// The copy's source is marked copied: the round's sweep leaves it alone.
+func (q *Queries) MarkCopySource(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markCopySource, id)
 	return err
 }
 

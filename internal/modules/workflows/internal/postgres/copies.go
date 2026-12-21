@@ -66,7 +66,7 @@ func (s *Store) SettleCopy(ctx context.Context, id uuid.UUID, reason string) err
 func copyEvent(c workflows.Copy) workflows.Event {
 	w := c.Workflow
 	if !w.Personal() {
-		return workflows.Event{Notices: c.Notices}
+		return workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Notices: c.Notices, Commands: w.Command() != ""}
 	}
 	return workflows.Event{
 		WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
@@ -115,7 +115,8 @@ func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 		}
 		ev := copyEvent(c)
 		if maybe.Value(held.PausedReason) == workflows.ErrorReview {
-			ev.Notices = nil // told when it was first held for review
+			ev.Notices = nil                         // told when it was first held for review
+			ev.Review = ev.PersonID != (uuid.UUID{}) // and leaves Waiting for you if no longer held so
 		}
 		return s.tell(ctx, ev)
 	})
@@ -170,8 +171,8 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 		if err := q.LockWorkflowRuns(ctx, id); err != nil {
 			return err
 		}
-		if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-			return nil
+		if held, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) || err == nil && held.CopyMarked {
+			return nil // touched by a person, or its source was marked
 		} else if err != nil {
 			return err
 		}
@@ -192,4 +193,9 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 // HeldCopies implements workflows.Store.
 func (s *Store) HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return s.q(ctx).HeldCopies(ctx, gen.HeldCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
+}
+
+// MarkCopySource implements workflows.Store.
+func (s *Store) MarkCopySource(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).MarkCopySource(ctx, id)
 }

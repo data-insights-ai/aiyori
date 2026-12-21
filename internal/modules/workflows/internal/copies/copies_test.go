@@ -283,6 +283,8 @@ func (s *sources) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) er
 		s.retired = map[uuid.UUID]bool{}
 	}
 	s.retired[id] = s.retired[id] || deleted
+	// A task has no pause: it goes, as in the assistant's store.
+	s.tasks = slices.DeleteFunc(s.tasks, func(t module.CopiedTask) bool { return t.ID == id })
 	return nil
 }
 

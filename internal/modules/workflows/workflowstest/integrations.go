@@ -222,6 +222,8 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 		s.events = append(s.events, workflows.Event{
 			WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
 		})
+	} else {
+		s.events = append(s.events, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Notices: c.Notices, Commands: w.Command() != ""})
 	}
 	return true, nil
 }
@@ -269,12 +271,13 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 		return nil // running, gone, or touched by a person, as in postgres
 	}
 	w := &s.workflows[i]
-	ev := workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Review: c.Workflow.PausedReason == workflows.ErrorReview}
+	ev := workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Commands: w.Command() != "", Notices: c.Notices}
 	if w.Personal() {
 		ev.ChannelID, ev.PersonID = uuid.UUID{}, w.OwnerID
+		ev.Review = c.Workflow.PausedReason == workflows.ErrorReview || w.PausedReason == workflows.ErrorReview
 	}
-	if w.PausedReason != workflows.ErrorReview {
-		ev.Notices = c.Notices // told once, when first held for review
+	if w.PausedReason == workflows.ErrorReview {
+		ev.Notices = nil // told once, when first held for review
 	}
 	s.events = append(s.events, ev)
 	w.PausedReason = c.Workflow.PausedReason
@@ -315,7 +318,7 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
-	if i < 0 || !heldCopy(s.workflows[i]) {
+	if i < 0 || !heldCopy(s.workflows[i]) || s.sourceMarked[id] {
 		return nil
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
@@ -332,10 +335,21 @@ func (s *Store) HeldCopies(_ context.Context, after uuid.UUID, limit int) ([]uui
 	defer s.mu.Unlock()
 	var out []uuid.UUID
 	for _, w := range s.workflows {
-		if heldCopy(w) && after.Compare(w.ID) < 0 {
+		if heldCopy(w) && after.Compare(w.ID) < 0 && !s.sourceMarked[w.ID] {
 			out = append(out, w.ID)
 		}
 	}
 	slices.SortFunc(out, uuid.UUID.Compare)
 	return out[:min(limit, len(out))], nil
+}
+
+// MarkCopySource implements workflows.Store.
+func (s *Store) MarkCopySource(_ context.Context, id uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sourceMarked == nil {
+		s.sourceMarked = map[uuid.UUID]bool{}
+	}
+	s.sourceMarked[id] = true
+	return nil
 }

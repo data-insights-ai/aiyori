@@ -24,6 +24,8 @@ import (
 type Store struct {
 	mu   sync.Mutex
 	asks []askRow
+	// sourceMarked are the copies whose source was marked copied.
+	sourceMarked map[uuid.UUID]bool
 	// unconfirmed are the versions whose calls wait for a person.
 	unconfirmed []workflows.Unconfirmed
 	// Told are the people told what waits for them changed (SetAsked,

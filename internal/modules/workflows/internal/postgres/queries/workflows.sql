@@ -293,7 +293,7 @@ WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND
 -- left it (copying, or a pause it copied: ownerLost, review), and with no
 -- version a person wrote (copy_limits; a person's enable or disable
 -- clears paused_reason). Anything else a person touched is left alone.
-SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason FROM workflows.workflows
+SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked FROM workflows.workflows
 WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE;
 
@@ -308,7 +308,12 @@ WHERE id = @id AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 
 
 -- name: HeldCopies :many
 -- The copies only the copy has written (as HeldCopyForRefresh), by id
--- after @after: the round drops each whose source went.
+-- after @after, whose source was never marked: the round drops each whose
+-- source went.
 SELECT id FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > @after
+WHERE NOT enabled AND copy_limits AND NOT copy_marked AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > @after
 ORDER BY id LIMIT @lim;
+
+-- name: MarkCopySource :exec
+-- The copy's source is marked copied: the round's sweep leaves it alone.
+UPDATE workflows.workflows SET copy_marked = true WHERE id = $1 AND NOT copy_marked;
