@@ -1,6 +1,6 @@
 # previews
 
-Link previews (ADR 0017): the title, description and site name of the
+Link previews (docs/explanation/shared-channels.md): the title, description and site name of the
 pages the first links of a message lead to, fetched by the server and
 shown with the message as text, never an image. A feature module (ADR
 0018) behind the core port `chat.Previews`: it hears message changes

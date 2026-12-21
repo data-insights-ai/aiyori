@@ -1,13 +1,9 @@
-# 0015 Single sign-on
-
-## Context
+# Single sign-on
 
 Organisations with an identity provider want to sign in with it.
 Aiyori keeps its own sessions (ADR 0008).
 
-## Decision
-
-### Providers
+## Providers
 
 Several providers, each with kind, issuer, client, secret and sign-up
 domains. Adding and changing one needs a browser session; listing and
@@ -26,7 +22,7 @@ Secrets and SAML signing keys are envelope-encrypted under
 `SECRETS_KEK`, never returned, logged or audited. Provider calls go
 through the egress client (ADR 0013).
 
-### OpenID Connect
+## OpenID Connect
 
 rho-kit's `auth/oauth2.Flow`: code flow with PKCE (S256), state and
 nonce. A per-state `__Host-` binding cookie (SameSite=Lax) stops login
@@ -34,7 +30,7 @@ CSRF; the state is single-use, 10 minutes in Redis. Mix-up is refused
 by redirect URI, configured issuer and RFC 9207 `iss`. Entra's subject
 is the `oid`, which SAML's NameID and SCIM's `externalId` also name.
 
-### SAML 2.0
+## SAML 2.0
 
 rho-kit's `auth/saml.Flow` (gosaml2); a signing key (RSA 3072, ten
 years) per provider; metadata pasted or fetched daily over https, and
@@ -53,7 +49,7 @@ refused if it names another entity ID.
 - No encrypted assertions (RSA PKCS#1 v1.5 and more XML parsing for no
   gain on TLS), no single logout.
 
-### Accounts
+## Accounts
 
 - A person is found by provider and subject only, never by address. An
   issuer already used by the other protocol is refused (409). A disabled
@@ -66,7 +62,7 @@ refused if it names another entity ID.
   passkey and no link (an import), taken over once, audited; never an
   admin's or a disabled account.
 
-### Sessions and logout
+## Sessions and logout
 
 - A sign-on session stores its provider, link and hashed `sid`.
   Removing a link or provider ends its sessions in the same transaction,
@@ -83,7 +79,7 @@ refused if it names another entity ID.
   refusals as `invalid`, `replayed` or `rate_limited` are audited;
   refusals before verification are not.
 
-### SSO only
+## SSO only
 
 A workspace rule leaves single sign-on as the only way in, except for
 one or two **emergency accounts** (admins with a passkey) and guests.
@@ -107,7 +103,7 @@ one or two **emergency accounts** (admins with a passkey) and guests.
 - A SAML signing key cannot be rotated; a new key needs a new provider.
 - Without `xms_edov`, nobody signs up through Entra.
 
-## Alternatives
+## Alternatives weighed
 
 - **Front-channel logout**: needs the cookie in a cross-site frame.
 - **rho-kit `app/oidc`**: one provider fixed at start.

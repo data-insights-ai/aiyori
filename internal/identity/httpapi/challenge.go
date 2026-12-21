@@ -25,7 +25,7 @@ type Challenges interface {
 // Challenged points an MCP client from the MCP endpoint's 401, and from
 // its 403 insufficient_scope, to the endpoint's protected resource
 // metadata (RFC 9728 section 5.1), where it finds the authorization
-// server to sign in with (ADR 0035); a 401 for a token that was presented
+// server to sign in with (docs/explanation/mcp-oauth.md); a 401 for a token that was presented
 // says error="invalid_token", so the client refreshes or signs in again
 // rather than retrying it. The 401 comes from the key middleware before
 // the module runs, so the app wraps its whole handler in it.

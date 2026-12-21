@@ -72,8 +72,7 @@ type CopiedSourcesParams struct {
 }
 
 // The copied rules and recurring tasks, paused or not, a page after the
-// cursor id: the workflows module keeps each as its workflow is (ADR
-// 0037, "Rollback widens nothing").
+// cursor id: the workflows module keeps each as its workflow is (docs/explanation/workflows.md, "Rollback widens nothing").
 func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, copiedSources, arg.Lim, arg.After)
 	if err != nil {

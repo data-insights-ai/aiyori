@@ -1,36 +1,34 @@
-# 0040 One participant model for agents
+# Agents
 
-## Context
+The decision is [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
-Aiyori has four kinds of non-human account, each with its own rules for
-being asked, reading and paying:
+Before 0.5.0, Aiyori had four kinds of non-human account, each with its
+own rules for being asked, reading and paying:
 
-- an **assistant** (ADR 0005, kind `assistant`) runs in Aiyori. In a
-  channel only a member answers a mention, and reads the thread or the
-  channel. In a direct conversation of people it is no member and reads
-  the whole conversation up to the message while its answer is open
+- an **assistant** ([How assistants are built](../explanation/assistants.md#who-pays), kind `assistant`) ran in Aiyori. In a
+  channel only a member answered a mention, and read the thread or the
+  channel. In a direct conversation of people it was no member and read
+  the whole conversation up to the message while its answer was open
   (`chat.Access.Answering`, found through `AnswersIn`);
 - a **person's service account** (kind `service`) for an outside tool
-  gets ids, and text while its key reads the conversation, through its
-  webhook, only where it is a member, and is in no channel its owner is
-  not (security.md);
+  got ids, and text while its key read the conversation, through its
+  webhook, only where it was a member, and was in no channel its owner
+  was not (security.md);
 - an **integration** (incoming and outgoing webhooks, slash commands)
-  posts as a service account of the workspace;
-- a **workflow's account** (ADR 0037) posts without a key.
+  posted as a service account of the workspace;
+- a **workflow's account** (ADR 0037) posted without a key.
 
-So an outside agent must join a channel to be asked, and then reads
-everything posted there. A run is recorded in `assistant.runs`, a
+So an outside agent had to join a channel to be asked, and then read
+everything posted there. A run was recorded in `assistant.runs`, a
 webhook delivery in `integrations`, and their limits, consent and log
-differ. Each new kind of agent would add a fifth set, and people meet
+differed. Each new kind of agent would have added a fifth set, and people met
 three names (assistant, service account, integration) for what is
 either someone they ask or something that happens on its own.
 
-## Decision
-
-Two things act without being a person:
+## Two things act without being a person
 
 - an **agent** is someone people ask: it answers and acts, in Aiyori
-  or outside (this ADR);
+  or outside (this page);
 - a **workflow** is something that happens on its own: when a trigger
   fires, it runs its steps (ADR 0037). Incoming and outgoing webhooks,
   slash commands, event rules and recurring tasks are workflows; a
@@ -40,7 +38,8 @@ The accounts Aiyori runs for a connection of the workspace (a
 provisioning connection's, a meeting feed's) are neither: kind `system`,
 never asked, never listed among agents, shown with the connection's
 name.
-### Words
+
+## Words
 
 | Word | Means |
 |---|---|
@@ -51,7 +50,7 @@ name.
 | read handle | the credential an external agent adds to its own to read within one invocation's grant |
 | asker | the person whose message started the invocation, or the owner of the workflow whose step did |
 
-### One thing: the agent
+## One thing: the agent
 
 An agent is one thing in the web app and the API. "Assistant" and
 "service account" leave both; how an agent runs is a property of it, not
@@ -104,7 +103,7 @@ a kind of its own.
   "assistant" means a hosted agent and "service account" one that runs
   outside.
 
-### Addressing is the same for every agent
+## Addressing is the same for every agent
 
 - An agent is reached by **mention, direct conversation and
   membership**, by **observe mode** where the operator allows it, and
@@ -112,9 +111,9 @@ a kind of its own.
   command, a call from outside) is a workflow's trigger, never an
   agent's.
 - Each call is an **invocation** (agent, asker, conversation, trigger,
-  hops). It replaces today's assistant run and today's delivery to an
-  agent's webhook as the one record, is written in the transaction that
-  stores the message, and is the audit row. A workflow's step that asks
+  hops). It is the one record of a call, for hosted and external agents
+  alike, is written in the transaction that stores the message, and is
+  the audit row. A workflow's step that asks
   an agent is an invocation with the workflow's owner as asker; the
   workflow's other steps are in its run history (ADR 0037).
 - **Mention without membership** lets an invocable agent answer where it
@@ -132,29 +131,29 @@ a kind of its own.
     behaviour: a member answers as today, and a mention in a direct
     conversation of people reads that conversation, now as a grant,
     whether or not the assistant's owner is in it (its run uses the
-    asker's connections, ADR 0010). In a channel, a hosted agent that is
+    asker's connections, [Agent tools and sandbox](../explanation/agent-tools.md)). In a channel, a hosted agent that is
     no member answers only behind the same workspace switch and
     conversation policy as an external one, with the thread as its
-    default grant; the channel side pays (ADR 0005), and its tools in
-    that channel are only those ADR 0010 allows the channel (the asker's
+    default grant; the channel side pays ([How assistants are built](../explanation/assistants.md#who-pays)), and its tools in
+    that channel are only those [Agent tools and sandbox](../explanation/agent-tools.md) allows the channel (the asker's
     connections, the channel's shared ones, organization connections an
     admin allowed for it). A channel with assistants off admits none.
   - never for a **guest** asker: the mention picker offers a guest no
-    agent that is no member, and the check refuses it (ADR 0019).
+    agent that is no member, and the check refuses it ([Guests](../explanation/guests.md)).
 - **Hops and loops.** Every message an agent account posts has a depth:
   the highest hops of its open invocations in that conversation, and at
   least 1 when it has none. An invocation started by a message counts
-  that message's depth plus one; past `chat.MaxAgentDepth` (3, ADR 0010)
+  that message's depth plus one; past `chat.MaxAgentDepth` (3, [Agent tools and sandbox](../explanation/agent-tools.md))
   it is refused, for every runtime. A person's message has depth 0.
 
-### The context grant
+## The context grant
 
 Per invocation, one of: **ids only**, **the message**, **the thread**,
-**the conversation**, or one of these **plus documents** (ADR 0038). The
+**the conversation**, or one of these **plus documents** ([Record, documents and polls](../explanation/documents-and-polls.md)). The
 default is the thread for a hosted agent and the message for an
 external one. A grant never reaches beyond what the asker reads, for a
 person's external agent beyond what its owner reads, and in a
-conversation with a guest beyond what the guest reads (ADR 0019). An
+conversation with a guest beyond what the guest reads ([Guests](../explanation/guests.md)). An
 end-to-end encrypted conversation (ADR 0006) is refused for every
 runtime, at every grant.
 
@@ -163,11 +162,11 @@ invocation and its grant, which `Access.CanRead` and the writes consult,
 and it does not reuse `AnswersIn` or an open answer as proof. A member's
 access stays as it is.
 
-### The runtime
+## The runtime
 
 | Runtime | When | Answers |
 |---|---|---|
-| `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules (ADR 0005, 0010, 0031) | the run streams into the invocation's reply, as today |
+| `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules ([How assistants are built](../explanation/assistants.md#who-pays), [Agent tools and sandbox](../explanation/agent-tools.md), [Trust rules](../explanation/trust-rules.md)) | the run streams into the invocation's reply, as today |
 | `external` | an agent made to run outside: keys or OAuth grants, and a webhook if it wants to be told | as a member, today's `accountReached` payloads at its webhook; where it is no member, once its owner opted in to the envelope, Aiyori sends an invocation envelope; the agent reads within the grant with the read handle and answers into the invocation's reply |
 
 - **The runtime is chosen when the agent is made and never changes.**
@@ -194,7 +193,7 @@ access stays as it is.
   at the handle's end.
 - **The read handle** is a token bound to one invocation: its agent,
   conversation, grant and open reply. It is modelled on
-  `Aiyori-Owner-Access` (ADR 0035) and the skill run key (ADR 0010).
+  `Aiyori-Owner-Access` ([OAuth for MCP clients](../explanation/mcp-oauth.md)) and the skill run key ([Agent tools and sandbox](../explanation/agent-tools.md)).
   - It is valid only together with a live credential of the same agent
     account: an API key or an OAuth grant, both. It is never combined
     with `Aiyori-Owner-Access` or with a key's channel limit into a
@@ -228,12 +227,12 @@ access stays as it is.
   invoked, never in the agents list or the mention picker, and keeps
   every rule of ADR 0037.
 
-### Inside and outside differ, and Aiyori says so
+## Inside and outside differ, and Aiyori says so
 
 - **Custody.** What an external agent received is beyond Aiyori's
-  retention, erasure and legal hold (ADR 0016, 0023). They cover only
+  retention, erasure and legal hold (ADR 0016, [Legal holds and eDiscovery](../explanation/legal-holds.md)). They cover only
   what was sent (recorded by id, never text) and the answer.
-- **Enforcement.** Taint, confirmations and held answers (ADR 0031)
+- **Enforcement.** Taint, confirmations and held answers ([Trust rules](../explanation/trust-rules.md))
   exist only for hosted agents. For an external one the levers are the
   context grant, what it may post (reply, react, propose), and
   proposals (security.md) where its owner wants to read first.
@@ -250,7 +249,7 @@ access stays as it is.
 
 The web app never shows a hosted-only control for an external agent.
 
-### Consent
+## Consent
 
 | Who | Decides |
 |---|---|
@@ -264,7 +263,7 @@ The web app never shows a hosted-only control for an external agent.
   turns it on, each conversation has a switch that can only turn it off
   there.
 - **In a channel** its owners set the grant per agent. The change posts a
-  system message (ADR 0024) naming the agent and the grant, and a banner
+  system message ([System messages](../explanation/system-messages.md)) naming the agent and the grant, and a banner
   above the messages says which outside agents read more than the
   asker's message.
 - **In a direct or group conversation** every member says yes once per
@@ -278,7 +277,7 @@ The web app never shows a hosted-only control for an external agent.
 - Guests' conversations get no more than what the guest reads;
   encrypted conversations nothing.
 
-### The invocation log
+## The invocation log
 
 One log for every runtime: asker, agent, conversation, trigger, time,
 hops, outcome and cost where known, never text.
@@ -315,7 +314,7 @@ hops, outcome and cost where known, never text.
   | `switches.off_by` | the switches they turned off | the nil id; the switch stays off |
 
   Erasure takes the advisory lock `chat.holds` shared and asks
-  `chat.Holds` in its transaction (ADR 0023). In a held conversation it
+  `chat.Holds` in its transaction ([Legal holds and eDiscovery](../explanation/legal-holds.md)). In a held conversation it
   keeps the invocations and the consents, policies and switches as they
   were, for the hold; it deletes notices and nils the other columns only
   outside held conversations. A consent kept for a hold is marked erased
@@ -326,7 +325,7 @@ hops, outcome and cost where known, never text.
   askers, setters and switchers become the nil id and the kept consents
   are deleted.
 
-### Ownership
+## Ownership
 
 A new feature module `invocations` (ADR 0018) owns the invocation
 table, grants and handles, the conversation policies and yeses, the
@@ -393,7 +392,7 @@ invocations.notices      person_id, agent_id, host, shown_at
 invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 ```
 
-### Compatibility and the path
+## Compatibility and the path
 
 - **The breaks of 0.5.0** (ADR 0033, a new minor), each marked `BREAKING
   CHANGE` with what a client calls instead: a user's `kind`;
@@ -409,15 +408,13 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   release reads as an open answer (`AnswersIn`), and the previous
   release knows no read handle. So a rollback widens no access: it ends
   every mention without membership of an external agent.
-- **The steps**, each releasable on its own (tickets AGT-1 to AGT-3):
-  1. the shared invocation table, the context grant, the read handle,
-     the envelope and mention without membership;
-  2. one settings page and one set of operations for every agent;
-  3. the agent as one thing in the web app and the API (above), and
-     integrations, event rules and recurring tasks as workflows (ADR
-     0037), with the other breaks of 0.5.0 (Compatibility, above).
+- **Built in steps.** The invocation table, the context grant, the read
+  handle, the envelope and mention without membership came first, then
+  one settings page and one set of operations for every agent, then the
+  agent as one thing, integrations as workflows and the other breaks of
+  0.5.0.
 
-### Where it shows
+## Where it shows
 
 - **Settings → Agents** replaces Settings → AI → Assistants
   (`settings/ai/assistants`) and Settings → Security → Service
@@ -453,7 +450,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - Hosted-only safeguards stay hosted-only; the documentation and the web
   app say which apply to which agent.
 
-## Alternatives
+## Alternatives weighed
 
 - **Two words for the two runtimes** ("assistant", "service account"):
   people see two things where there is one, choose between two "New"
@@ -477,7 +474,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   the outside agent stays a member that could read the whole
   conversation, and the run log, limits and consent stay apart.
 - **Outside agents only as A2A connectors behind an internal
-  assistant** (ADR 0010): every call costs a hosted model run and a
+  assistant** ([Agent tools and sandbox](../explanation/agent-tools.md)): every call costs a hosted model run and a
   provider key, the outside agent cannot be mentioned or answer under
   its own name, and its owner cannot see its invocations.
 - **One runtime for all, with hosted controls on external agents**:

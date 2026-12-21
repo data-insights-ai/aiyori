@@ -12,7 +12,7 @@ import (
 )
 
 // An outgoing webhook's firing is an invocation of its account, an agent
-// of runtime none (ADR 0040, step 3): logged once however often the
+// of runtime none (ADR 0040): logged once however often the
 // outbox brings the message, with its asker and conversation, and closed
 // as its delivery ended. It sends today's payload, never an envelope.
 func TestAnOutgoingWebhooksFiringIsAnInvocationOfItsAgent(t *testing.T) {

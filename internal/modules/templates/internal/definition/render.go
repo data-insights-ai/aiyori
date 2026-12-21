@@ -16,7 +16,7 @@ import (
 // as written, for the workflow's engine to resolve in each run. A text
 // whose references differ once the values are in is refused: a value's
 // single braces, beside the text's or another value's, would make a
-// reference to a run's data (ADR 0039, "Rendering").
+// reference to a run's data (docs/explanation/templates.md, "Rendering").
 func (c *checker) put(values map[string]any) visit {
 	return func(_ string, s slot, v any) any {
 		str, ok := v.(string)
@@ -162,7 +162,7 @@ func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem
 // WithAssistant is a rendered workflow part's fields with the template's
 // assistant, {"example": "<label>"} where the definition names it, as
 // the assistant's id: applying fills it once the assistant exists, or
-// with an existing one before the preview (ADR 0039).
+// with an existing one before the preview (docs/explanation/templates.md).
 func WithAssistant(p Part, id string, cat Catalog) map[string]any {
 	if p.Kind != KindWorkflow {
 		return p.Fields

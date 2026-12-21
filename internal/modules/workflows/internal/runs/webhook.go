@@ -23,7 +23,7 @@ import (
 // channel's workflow's channel, once its owner may act there, one in each
 // channel a workspace workflow's label is on. The body's fields are
 // values of the run as text (trigger.body.<field>) and never name a
-// target (ADR 0037, "Data fills text, never targets"). It may run again:
+// target (docs/explanation/workflows.md, "Data fills text, never targets"). It may run again:
 // a body starts one run per channel, and is forgotten once they started.
 func (s *Service) WebhookReceived(ctx context.Context, workflowID, receivedID uuid.UUID) error {
 	body, err := s.p.Calls.ReceivedBody(ctx, receivedID)
@@ -87,7 +87,7 @@ func (s *Service) startFromWebhook(ctx context.Context, workflowID, receivedID u
 // A post step posts its text, or the message a webhook trigger's body
 // describes in today's incoming webhook payload; the answers to that
 // message's buttons and form go to the step's action URL, sent as a call
-// sends (ADR 0037, "Steps").
+// sends (docs/explanation/workflows.md, "Steps").
 
 // postContent is what a post step posts: its text, or the webhook's
 // message with its cards, buttons and form. The body is data, so its
@@ -119,7 +119,7 @@ func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMess
 }
 
 // An incoming webhook the upgrade copied answers its old URL as it did
-// before (ADR 0037, "Integrations, event rules and recurring tasks become
+// before (docs/explanation/workflows.md, "Integrations, event rules and recurring tasks become
 // workflows": nothing outside notices): its workflow's leading post of
 // the webhook's message runs in the request, with what the old URL takes
 // beside the message, and the request answers with that message. The run

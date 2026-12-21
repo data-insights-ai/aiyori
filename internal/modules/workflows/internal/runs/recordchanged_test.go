@@ -173,7 +173,7 @@ func TestAnEntryOfARunFiresDeeper(t *testing.T) {
 	}
 }
 
-// A run keeps the entry's id, never its text (ADR 0037, "Messages are
+// A run keeps the entry's id, never its text (docs/explanation/workflows.md, "Messages are
 // read, not copied"): a step reads the text as it is when it acts, an
 // edited one new, a removed one as none.
 func TestARunReadsTheEntrysTextWhenItActs(t *testing.T) {

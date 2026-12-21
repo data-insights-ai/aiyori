@@ -88,7 +88,7 @@ DELETE FROM chat.thread_reads WHERE user_id = $1;
 -- name: VisitorMessages :many
 -- A demo visitor's messages and the assistants' answers to them, but
 -- those whose thread (a reply's: the reply) a hold covers in any message,
--- which stay and are never chosen again (ADR 0023). It locks them, so no
+-- which stay and are never chosen again (docs/explanation/legal-holds.md). It locks them, so no
 -- reply joins their threads until the transaction ends; HeldThreads then
 -- checks again.
 SELECT m.id, m.channel_id FROM chat.messages m

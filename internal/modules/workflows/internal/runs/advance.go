@@ -192,7 +192,7 @@ func settled(err error) error {
 }
 
 // end fails the run at its position, and pauses the workflow after
-// the policy's failed runs in a row (ADR 0037, "Limits"). acted is the
+// the policy's failed runs in a row (docs/explanation/workflows.md, "Limits"). acted is the
 // audit entry of what the step did before it failed.
 func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, records []workflows.StepRun, code string, acted ...audit.Entry) error {
 	return s.endAt(ctx, w, r, r, records, code, acted...)
@@ -225,7 +225,7 @@ func (s *Service) endAt(ctx context.Context, w workflows.Workflow, from, at work
 }
 
 // lost fails the run and pauses the workflow: its owner may no longer do
-// what the step needs (ADR 0037, "Identity": a step whose place the owner
+// what the step needs (docs/explanation/workflows.md, "Identity": a step whose place the owner
 // no longer reaches fails that run and pauses the workflow).
 func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, records []workflows.StepRun, code string) error {
 	return s.lostAt(ctx, w, r, r, records, code)

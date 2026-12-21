@@ -931,7 +931,7 @@ For clients of the REST API and of MCP's `call_api`:
 ### Added
 
 - **MCP and AI tools:**
-  - **AI tools connect over MCP with a sign-in** (ADR 0035). An MCP
+  - **AI tools connect over MCP with a sign-in** (docs/explanation/mcp-oauth.md). An MCP
     client needs only `https://<host>/api/v1/mcp`: it opens Aiyori, the
     person picks which of their own service accounts it acts as, unticks
     what it should not do, may limit channels and sets an end, and no

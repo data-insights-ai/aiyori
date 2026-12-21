@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package connections is a person's own connections to a meeting tool
-// (Google), which the connectors module keeps with their tokens (ADR
-// 0029: Google is a built-in connector there, connected under Settings →
+// (Google), which the connectors module keeps with their tokens
+// (docs/explanation/connectors.md: Google is a built-in connector there,
+// connected under Settings →
 // Connectors): the connection to act with, picked by account, and its
 // access token for the calls made in their name and the transcripts
 // followed with it.

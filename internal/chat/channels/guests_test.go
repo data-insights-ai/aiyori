@@ -13,7 +13,7 @@ import (
 )
 
 // A guest reads the channels it is in and no public channel besides
-// (ADR 0019): not by id, not in the directory, which lists only its
+// (docs/explanation/guests.md): not by id, not in the directory, which lists only its
 // private channels, and it cannot join one.
 func TestAGuestReadsOnlyItsChannels(t *testing.T) {
 	h := newHarness(t)

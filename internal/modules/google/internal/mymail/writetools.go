@@ -64,7 +64,7 @@ func (t Tools) write(ctx context.Context, at module.AssistantToolContext, name s
 
 // Recipients implements module.AssistantRecipients: whom my_mail_send
 // reaches, the people of the mail a reply answers with those its input
-// names, as the assistant's rules check them before it runs (ADR 0031).
+// names, as the assistant's rules check them before it runs (docs/explanation/trust-rules.md).
 // module.ErrUnknownTool for another tool.
 func (t Tools) Recipients(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) ([]string, error) {
 	if name != SendTool {

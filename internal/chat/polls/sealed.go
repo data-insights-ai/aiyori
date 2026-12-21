@@ -14,7 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 )
 
-// Sealed polls (ADR 0038, "Polls, sealed"): in an end-to-end encrypted
+// Sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"): in an end-to-end encrypted
 // channel the poll's question and options are sealed in its message, and
 // each ballot is a ciphertext of the channel's group that names the poll
 // inside. The server cannot read either, so it bounds what it can: one
@@ -42,7 +42,7 @@ type BallotBoxSealed interface {
 
 // ErrAnonymousSealed refuses an anonymous poll in an encrypted channel:
 // its ballots need blind signatures, which wait for an outside review of
-// their design (ADR 0006, "Polls and documents").
+// their design (docs/explanation/encryption.md, "Polls and documents").
 var ErrAnonymousSealed = fmt.Errorf(
 	"%w: sealedPoll.ballot: anonymous polls come to end-to-end encrypted channels only after an outside review of their design; open ballots work",
 	chat.ErrInvalidInput)

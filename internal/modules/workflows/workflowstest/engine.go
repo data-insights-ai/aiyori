@@ -5,7 +5,7 @@ package workflowstest
 // The engine in memory: the workflows module's definitions and runs on
 // the fake store, with chat (enginechat.go) and accounts in memory and a
 // clock the test moves, so a module that creates workflows (templates,
-// ADR 0039) runs what it created as the engine would.
+// docs/explanation/templates.md) runs what it created as the engine would.
 
 import (
 	"context"

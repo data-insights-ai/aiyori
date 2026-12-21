@@ -24,7 +24,7 @@ const ownRoute = createRoute({
   component: lazyRouteComponent(() => import('./own'), 'OwnWorkflows'),
 });
 
-// The builder, a page of its own (ADR 0037, "Authoring").
+// The builder, a page of its own (docs/explanation/workflows.md, "Authoring").
 const newWorkflowRoute = createRoute({
   getParentRoute: () => signedInRoute,
   path: '/workflows/new',

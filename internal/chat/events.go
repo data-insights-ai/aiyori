@@ -97,7 +97,7 @@ const (
 	// InteractionUpdated: the sender changed or closed the interaction.
 	InteractionUpdated EventType = "interaction.updated"
 	// PollClosed: a poll closed, by hand or at its time; it goes out once,
-	// so memory and workflows hear the result (ADR 0038). A sealed poll's
+	// so memory and workflows hear the result (docs/explanation/documents-and-polls.md). A sealed poll's
 	// goes out only when closed by hand, as nothing closes it at closesAt
 	// (browsers stop offering a vote then by their own clock), and carries
 	// no result the server could read: memory finds no outcome for it.

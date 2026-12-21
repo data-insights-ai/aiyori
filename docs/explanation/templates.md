@@ -1,6 +1,6 @@
-# 0039 Assistant templates
+# Templates
 
-## Context
+The decision is part of [ADR 0037](../adr/0037-workflows.md); this page holds how it works and why.
 
 A new workspace has channels and an AI key, and no assistant that does
 anything by itself. Setting one up takes an assistant with a model and
@@ -10,9 +10,7 @@ each. Teams should see within minutes what Aiyori does beyond a chat,
 and a team that built a setup that works should be able to hand it to
 the next team.
 
-## Decision
-
-### A template is a bundle and owns no engine
+## A template is a bundle and owns no engine
 
 A **template** is a definition that names, for one use, an assistant
 and the **parts** around it:
@@ -24,7 +22,7 @@ and the **parts** around it:
 | `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
 | `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
 | `skill` | an Agent Skills folder bound to the assistant | `createSkill`, `approveSkill` |
-| `document` | a new document, or text for a section of the channel's document | ADR 0038's create and edit operations |
+| `document` | a new document, or text for a section of the channel's document | [Record, documents and polls](../explanation/documents-and-polls.md)'s create and edit operations |
 
 Triggers, schedules, waiting, retries and steps belong to workflows
 (ADR 0037). A template holds none: once applied, its workflow is an
@@ -34,14 +32,14 @@ other is. No run reads a template's tables, and removing the templates
 module changes nothing that was applied.
 
 Trust rules and observe mode are never parts: a trust rule needs a
-browser session (ADR 0031), and observe mode spends the channel side's
+browser session ([Trust rules](../explanation/trust-rules.md)), and observe mode spends the channel side's
 money on every message. Both stay a step a person takes by hand. AI
 keys, connector sign-ins and policies are no part kinds either: they
 create access (ADR 0009), and applying has to work with an API key. A
 guest invitation creates access too: it is part of applying only in an
 admin's browser session (below).
 
-### Definition
+## Definition
 
 One document with one schema, whoever wrote it: `id`, `version` (a
 whole number that rises with every change), title, summary and
@@ -87,7 +85,7 @@ service (`validateWorkflow`, the skill format, the assistant's limits).
 The same check runs in a unit test over every shipped definition, so a
 broken one fails `make test`.
 
-### Shipped and written templates
+## Shipped and written templates
 
 | Source | Kept | Texts | Changed by |
 |---|---|---|---|
@@ -116,7 +114,7 @@ broken one fails `make test`.
   `assistantTemplates`). Erasing the author deletes their `person`
   templates and takes their name off `workspace` ones (ADR 0016).
 
-### Applying
+## Applying
 
 Applying runs each part's operation as the applier, in the order of
 the table above. A template has no permission of its own and adds no
@@ -129,7 +127,7 @@ asks for.
   customer or project with a guest, its assistant and its workflows in
   one step. The applier needs the right to create a channel of that
   kind and to add each member. Guests are invited by address through
-  the existing guest invitation, limited to that channel (ADR 0019),
+  the existing guest invitation, limited to that channel ([Guests](../explanation/guests.md)),
   only when an admin applies in a browser session, and last, after
   every other part succeeded, since a sent invitation cannot be taken
   back. Applied by anyone else or with an API key, the channel is
@@ -171,9 +169,9 @@ the template changed since; it is refused while a part is refused. A part that f
 those in reverse, and the answer names it.
 
 Billing is unchanged: `billing.ResolvePayer` decides for each run
-(ADR 0005, ADR 0037).
+([How assistants are built](../explanation/assistants.md#who-pays), ADR 0037).
 
-### Policy and limits
+## Policy and limits
 
 `getAssistantTemplatePolicy` and `setAssistantTemplatePolicy` (admins)
 narrow what is open by default: who may apply, who may write `person`
@@ -183,7 +181,7 @@ templates per person, 500 in the workspace, 256 KiB and 30 parts per
 definition, 10 channels in a `channels` parameter. What a template
 creates counts against the bounds of workflows, skills and documents.
 
-### Applied templates
+## Applied templates
 
 Applying stores one row, `templates.applied`: the template's id,
 source and version, the parameter values, the applier, the owner (a
@@ -224,7 +222,7 @@ An applied template of a person is their personal data (export field
 keeps its row and loses the applier's id. Erasing an account also takes
 its id out of every applied row's parameter values (ADR 0016).
 
-### Operations, audit, realtime
+## Operations, audit, realtime
 
 Tag `template`, scopes `template:read` and `template:write`, and
 `template:admin-read` and `template:admin-write` for the policy
@@ -250,14 +248,14 @@ or `workspace` template and to the author for a `person` one;
 `applied-assistant-template.changed` to the owner, or the admins. Clients
 refetch.
 
-### Module
+## Module
 
 A module `templates`: its schema, contract fragment and kill switch
 have its name. It imports the
 roots of `assistant` (assistants and skills), `workflows` and
 `documents`, and chat's channels and membership; none of them imports it (ADR 0018, ADR 0037).
 
-### Web app
+## Web app
 
 **Assistants → Templates**: a gallery of shipped, workspace and own
 templates; a template opens with its parameter form built from
@@ -267,19 +265,19 @@ above) and "Remove". An assistant's page offers "Save as template",
 the gallery "Import" and each written template "Export". English,
 German and Spanish, at phone width, WCAG 2.2 AA.
 
-## Release plan
+## Shipped templates
 
-| Release | Templates | Needs |
-|---|---|---|
-| 0.5.0 | Daily standup: preview, apply and undo of shipped templates, their gallery | 0.5.0 of ADR 0037 |
-| 0.5.x | Support triage and Onboarding buddy without documents; the `channel` part; update and remove; written templates, save as template, export and import; the policy | 0.5.0 of ADR 0037 |
-| 0.6.0 | the `document` part; Support triage and Onboarding buddy with the channel's document; Incident companion, Weekly digest | 0.6.0 of ADR 0037: `repeat`, a person's workflows; ADR 0038's documents |
+Daily standup is shipped. Support triage and Onboarding buddy (without
+documents), the `channel` part, update and remove, written templates,
+save as template, export and import and the policy are tickets TPL-2 to
+TPL-11; the `document` part and the templates that need documents or
+the workflow kinds of WF-18 are TPL-12.
 
 | Template | Workflow | Other parts |
 |---|---|---|
 | Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
-| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record; optional `record` for an action item. From 0.6.0 the answer draws on the channel's document too | agent, membership |
-| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description and record and answers in that thread. From 0.6.0 it welcomes with the channel's document too | agent, membership; from 0.6.0 `document`: the channel's purpose, when its section is empty |
+| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record; optional `record` for an action item. With documents the answer draws on the channel's document too | agent, membership |
+| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description and record and answers in that thread. With documents it welcomes with the channel's document too | agent, membership; with documents `document`: the channel's purpose, when its section is empty |
 | Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
 | Weekly digest | a `person` workflow, `schedule` weekly: `agent` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own agent |
 
@@ -298,7 +296,7 @@ German and Spanish, at phone width, WCAG 2.2 AA.
   would: what creates access or sends data out needs a browser
   session.
 
-## Alternatives
+## Alternatives weighed
 
 - **Templates configure assistants only**: the standup and the incident
   companion are a schedule and steps, which instructions alone cannot

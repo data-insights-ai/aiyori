@@ -68,7 +68,7 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 // ForVisitor fits tools to an assistant that answers j in a direct
 // conversation without being a member (chat.Access.Answering), which
 // reads that conversation only up to the message that asked and writes
-// only its answer (ADR 0005):
+// only its answer (docs/explanation/assistants.md#who-pays):
 //
 //   - It reacts to nothing, proposes nothing for the record or a skill,
 //     and shows no form and sets no follow-up or task: each would wake
@@ -77,7 +77,7 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //   - It does not search the workspace: while it answers, the search
 //     reads the whole conversation as it, later messages too, and its
 //     hits have no cursor to bound.
-//   - It keeps no files (ADR 0030): a workspace would outlive its answer
+//   - It keeps no files (docs/explanation/agent-tools.md#the-workspace): a workspace would outlive its answer
 //     in a conversation it is not part of.
 //   - Every other tool refuses a message after the ask (a target
 //     messages/<id>, its own answer aside): read_thread, a script's
@@ -131,7 +131,7 @@ func offers(chain runs.Chain, asked chat.Asking, name string, t Tool) bool {
 
 // Unattended says a run nobody asked for may still call the writing tool
 // name: a workflow's assistant step, for its owner, under a trust rule
-// marked "also unattended" (ADR 0037, "Autonomy"). An observer's answer
+// marked "also unattended" (docs/explanation/workflows.md, "Autonomy"). An observer's answer
 // and an event rule's run never write.
 func Unattended(chain runs.Chain, asked chat.Asking, name string) bool {
 	return asked == chat.AskedByWorkflow && chain.Unattended(name)

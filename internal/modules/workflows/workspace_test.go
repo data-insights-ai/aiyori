@@ -170,7 +170,7 @@ func TestAWorkspaceRequestShowsTheWorkspacesPolicyAlone(t *testing.T) {
 
 // A channel's owners see a workspace workflow's runs in their channel;
 // managing them (cancel, retry, start-time data) stays with the admins
-// (ADR 0037, "A label as a place").
+// (docs/explanation/workflows.md, "A label as a place").
 func TestOwnersSeeAWorkspaceWorkflowsRunsAndAdminsManageThem(t *testing.T) {
 	w := newWorld(t)
 	created, err := w.s.Create(w.as(w.admin), w.workspace(report))

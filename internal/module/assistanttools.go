@@ -87,23 +87,23 @@ type AssistantTool struct {
 	// Writes says it changes something in the person's account (an
 	// event, a file, a mail): a call asks the person to confirm first,
 	// unless an organization rule lets it run without asking (the hook
-	// action trust, ADR 0031).
+	// action trust, docs/explanation/trust-rules.md).
 	Writes bool `json:"writes,omitempty"`
 	// Sends says its input may reach people besides the person (a mail's
 	// recipients, an event's attendees, a file or document others may
 	// share or open): after any tool result in the same answer it asks the
 	// person unless a trust rule lifts it past the countermeasures, as what
-	// the model read may steer it to send that on (ADR 0031).
+	// the model read may steer it to send that on (docs/explanation/trust-rules.md).
 	Sends bool `json:"sends,omitempty"`
 	// GuardWhen names boolean inputs that, set, make the call a guarded
-	// action, which asks the person under every personal rule (ADR 0031):
+	// action, which asks the person under every personal rule (docs/explanation/trust-rules.md):
 	// sheets_edit's formulas, which fetch URLs. Guards are the guarded
 	// actions every call of the tool is.
 	GuardWhen map[string]Guard `json:"guardWhen,omitempty"`
 	Guards    []Guard          `json:"guards,omitempty"`
 	// Destinations name the inputs that say where a call sends (a mail's
 	// recipients, an event's attendees, a folder), which trust rules and
-	// the destination check match (ADR 0031).
+	// the destination check match (docs/explanation/trust-rules.md).
 	Destinations []ToolDestination `json:"destinations,omitempty"`
 	// Group is what it reads (the person's calendar, files, documents or
 	// mail). Every assistant is offered it wherever a
@@ -229,7 +229,7 @@ const (
 	// MissingScope: the API key the person asked with lacks Scope.
 	MissingScope MissingReason = "scope"
 	// MissingRestricted: the assistant's owner limited it to other
-	// connectors (ADR 0029).
+	// connectors (docs/explanation/connectors.md).
 	MissingRestricted MissingReason = "restricted"
 )
 
@@ -281,7 +281,7 @@ func (s AssistantToolSources) Call(ctx context.Context, at AssistantToolContext,
 // does not list: a reply goes to its thread's people, a changed event to
 // its attendees. Recipients names them for a call of name with input, as
 // addresses the tool would send to (lower case), so the assistant's rules
-// and checks see them before the call runs (ADR 0031). ErrUnknownTool for
+// and checks see them before the call runs (docs/explanation/trust-rules.md). ErrUnknownTool for
 // a tool it does not have.
 type AssistantRecipients interface {
 	Recipients(ctx context.Context, at AssistantToolContext, name string, input jsontext.Value) ([]string, error)
@@ -304,7 +304,7 @@ func (s AssistantToolSources) Recipients(ctx context.Context, at AssistantToolCo
 }
 
 // Guard is an action that asks the person even under a rule that allows
-// every outbound tool, unless an organization rule names it (ADR 0031).
+// every outbound tool, unless an organization rule names it (docs/explanation/trust-rules.md).
 type Guard string
 
 // The guarded actions.
@@ -330,7 +330,7 @@ const (
 	// DestinationThread is the mail a reply answers, DestinationEvent an
 	// event a change tells its attendees of: their recipients are the
 	// thread's or the event's, which the call does not name, so a rule
-	// counts them as unknown and outside the organization (ADR 0031).
+	// counts them as unknown and outside the organization (docs/explanation/trust-rules.md).
 	DestinationThread DestinationKind = "thread"
 	DestinationEvent  DestinationKind = "event"
 )

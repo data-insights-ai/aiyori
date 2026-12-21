@@ -242,7 +242,7 @@ export function streamedOf(key: QueryKey): { channelId: string; messageId: strin
 const streaming = new WeakMap<QueryClient, Map<string, AbortController>>();
 
 /** An answer that streams in a channel's own list (a direct conversation
- * with an assistant, ADR 0005): one request for that message (getMessage),
+ * with an assistant, docs/explanation/assistants.md#who-pays): one request for that message (getMessage),
  * patched into the loaded pages, instead of the newest page at every
  * flush. The latest request wins: it aborts the one before, whose answer
  * is then dropped. A message the pages do not hold yet, or a failed

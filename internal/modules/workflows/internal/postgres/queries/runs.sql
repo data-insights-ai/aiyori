@@ -89,7 +89,7 @@ ORDER BY id;
 -- name: EraseRunsOf :exec
 -- Takes a person out of the runs that name them: who started them, and
 -- every trigger value that names or quotes them, but in the runs a legal
--- hold keeps (ADR 0023). updated_at moves, so a job that read the run
+-- hold keeps (docs/explanation/legal-holds.md). updated_at moves, so a job that read the run
 -- before writes nothing back over it.
 UPDATE workflows.runs r
 SET started_by = CASE WHEN r.started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE r.started_by END,

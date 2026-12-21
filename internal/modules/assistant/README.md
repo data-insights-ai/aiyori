@@ -4,7 +4,7 @@ AI assistants: users of kind `assistant` with a model and instructions,
 owned by the organization or by one person. They answer mentions and
 direct messages, observe channels, run slash commands, act later and call
 tools. It owns the schema `assistant`. Overview:
-`docs/explanation/assistants.md`; decisions: ADR 0005, 0010, 0029, 0030,
+`docs/explanation/assistants.md`; decisions: docs/explanation/assistants.md#who-pays, docs/explanation/agent-tools.md, docs/explanation/connectors.md, docs/explanation/agent-tools.md#the-workspace,
 0031. A feature module (`docs/adr/0018-feature-modules.md`); what each
 file holds is in its package doc comment.
 
@@ -18,7 +18,7 @@ file holds is in its package doc comment.
 | `internal/reading/` | what an answer reads, within its budget, and its compaction |
 | `internal/tools/` | the built-in tools (`Kit`) and tools loaded on demand |
 | `internal/tools/searching/` | the search tools: `search_workspace` and `search_handbook` |
-| `internal/trust/` | the countermeasures a trust rule lifts (ADR 0031) |
+| `internal/trust/` | the countermeasures a trust rule lifts (docs/explanation/trust-rules.md) |
 | `internal/hooks/` | the rules every tool call passes |
 | `internal/review/` | a person's review of a held answer |
 | `internal/summaries/` | stored summaries of conversations |
@@ -26,11 +26,11 @@ file holds is in its package doc comment.
 | `internal/billing/` | who pays (`ResolvePayer`), provider keys, limits, spend |
 | `internal/skills/`, `internal/skills/proposals/` | skills and proposed skills |
 | `internal/sandbox/` | scripts, the browser and commands in sandboxes |
-| `internal/workfiles/` | conversations' workspaces (ADR 0030) |
+| `internal/workfiles/` | conversations' workspaces (docs/explanation/agent-tools.md#the-workspace) |
 | `internal/web/` | `web_search` and page reads |
 | `internal/tasks/` | follow-ups, recurring tasks an assistant set (`schedule_task`; no operation creates one, and `listAgentTasks` leaves out those copied into workflows), connectors' long jobs |
 | `internal/rules/` | the event rules 0.4.9 left: firing those not copied into workflows yet, a person's export and erasure; no operation creates or changes one (`InsertRule` stores one for tests) |
-| `internal/capabilities/` | what an assistant can do (ADR 0029) |
+| `internal/capabilities/` | what an assistant can do (docs/explanation/connectors.md) |
 | `internal/handbook/` | the handbook search |
 | `internal/embeddings/` | the workspace search's embeddings |
 | `internal/feedback/` | ratings, versions, evaluations |

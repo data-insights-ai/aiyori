@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package optins is the owner's opt-in to the invocation envelope (ADR
-// 0040, "The runtime"): with it and a webhook a service account is
+// Package optins is the owner's opt-in to the invocation envelope (docs/explanation/agents.md, "The runtime"): with it and a webhook a service account is
 // external, so an opt-in decides the runtime, and an opt-out takes it
 // away with the handles it gave.
 package optins

@@ -85,7 +85,7 @@ func (rd *Reader) remembered(ctx context.Context, j chat.AnswerJob, people runs.
 // recordItem is an entry in effect as the model reads it: Confirmed says
 // whether a person confirmed it, and By names what wrote an entry in
 // effect unconfirmed (an assistant, a workflow, a closed poll), so the
-// model never takes automation's entry for the people's word (ADR 0038,
+// model never takes automation's entry for the people's word (docs/explanation/documents-and-polls.md,
 // "Autonomy").
 type recordItem struct {
 	Kind      string `json:"kind"`

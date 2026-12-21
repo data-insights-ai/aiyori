@@ -82,8 +82,7 @@ UPDATE assistant.event_rules SET paused = false, updated_at = @at, copied_at = c
 
 -- name: CopiedSources :many
 -- The copied rules and recurring tasks, paused or not, a page after the
--- cursor id: the workflows module keeps each as its workflow is (ADR
--- 0037, "Rollback widens nothing").
+-- cursor id: the workflows module keeps each as its workflow is (docs/explanation/workflows.md, "Rollback widens nothing").
 SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND r.id > @after
 UNION ALL
 SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.kind = 'recurring' AND t.id > @after

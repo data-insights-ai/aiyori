@@ -31,7 +31,7 @@ const (
 	ScopeSkillWrite         = "skill:write"
 	// ScopeAssistantConfirmationWrite approves an assistant's call that
 	// waits for the person, on top of assistant:write (hooks.Service.Decide):
-	// no preset grants it (ADR 0031).
+	// no preset grants it (docs/explanation/trust-rules.md).
 	ScopeAssistantConfirmationWrite = "assistant-confirmation:write"
 	ScopeConnectorRead              = "connector:read"
 	ScopeConnectorWrite             = "connector:write"

@@ -21,7 +21,7 @@ import (
 )
 
 // Workspaces implements workfiles.Store and workfiles.CommandRuns on the
-// schema assistant, for the api (ADR 0030).
+// schema assistant, for the api (docs/explanation/agent-tools.md#the-workspace).
 type Workspaces struct {
 	pool *pgxbackend.Pool
 	held sandbox.Holds

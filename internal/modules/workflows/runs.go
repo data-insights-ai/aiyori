@@ -10,7 +10,7 @@ import (
 // RunState is where a workflow run is.
 type RunState string
 
-// The states of a run (ADR 0037, "Durable state"). Queued waits for a
+// The states of a run (docs/explanation/workflows.md, "Durable state"). Queued waits for a
 // place among the runs at once, skipped was past the runs per hour and
 // never started; the last four end a run.
 const (
@@ -114,7 +114,7 @@ type StepRun struct {
 	EndedAt   time.Time
 }
 
-// RunLimits bound the runs of one workflow (ADR 0037, "Limits").
+// RunLimits bound the runs of one workflow (docs/explanation/workflows.md, "Limits").
 type RunLimits struct {
 	PerHour int
 	AtOnce  int

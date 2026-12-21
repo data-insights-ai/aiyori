@@ -167,7 +167,7 @@ func (s *Service) recordChange(ctx context.Context, id uuid.UUID, revive bool, d
 // them. Whoever signs in as that subject is the account from then on, so
 // an admin's or a compliance account's link never moves by the
 // provider's token: a leaked token would otherwise take it over with a
-// subject of its choosing (ADR 0020); an admin re-adopts it. Any other
+// subject of its choosing (docs/explanation/provisioning.md); an admin re-adopts it. Any other
 // account's sessions and keys end, as they came from the old subject.
 func relink(ctx context.Context, tx Store, u identity.User, issuer string, m identity.Managed, external string, k identity.Kernel) error {
 	if u.Role == identity.RoleAdmin || u.Role == identity.RoleCompliance {

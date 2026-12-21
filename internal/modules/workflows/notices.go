@@ -10,7 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
-// The notices a workflow's owner gets (ADR 0037, "Audit and
+// The notices a workflow's owner gets (docs/explanation/workflows.md, "Audit and
 // observability"): a paused workflow and a failed run, once per cause and
 // day. They go with the change that causes them, in its transaction.
 const (
@@ -152,7 +152,7 @@ var confirmLine = notify.Line{
 }
 
 // ConfirmNotice asks to, who confirms w's calls, to confirm version: its
-// runs in channelID wait at their first call until they do (ADR 0037,
+// runs in channelID wait at their first call until they do (docs/explanation/workflows.md,
 // "Autonomy"). Once per version and person, however many runs wait.
 func ConfirmNotice(w Workflow, to, channelID uuid.UUID, version int) []notify.Request {
 	if to == (uuid.UUID{}) {

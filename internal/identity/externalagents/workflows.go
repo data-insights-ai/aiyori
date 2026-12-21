@@ -11,7 +11,7 @@ import (
 )
 
 // AdoptForWorkflow makes the service account of an integration the
-// upgrade copied into a workflow that workflow's (ADR 0037, "Who it acts
+// upgrade copied into a workflow that workflow's (docs/explanation/workflows.md, "Who it acts
 // for"): keyless from now on, so a key or grant an admin issued it
 // authenticates nothing, and each of them revoked as the release before
 // honors it (revoked_at), so a rollback lets in no one this release

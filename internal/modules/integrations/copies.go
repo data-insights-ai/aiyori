@@ -16,7 +16,7 @@ import (
 )
 
 // The upgrade to 0.5.0 copies every incoming and outgoing webhook into a
-// workflow of the webhook's id (ADR 0037, "Integrations, event rules and
+// workflow of the webhook's id (docs/explanation/workflows.md, "Integrations, event rules and
 // recurring tasks become workflows"); the workflows module copies, this
 // module hands over its rows. The workflow keeps the webhook's row as its
 // own (WorkflowStore.WorkflowRow): the URL, the token and the salt its
@@ -78,7 +78,7 @@ func (s *Service) CopySource(ctx context.Context, id uuid.UUID) (module.CopySour
 }
 
 // SetCopySource makes the webhook or command of id what its copy says
-// (ADR 0037, "Rollback widens nothing"), marked copied, so after a
+// (docs/explanation/workflows.md, "Rollback widens nothing"), marked copied, so after a
 // rollback the release before fires it as the workflow fires: active
 // resumes a webhook as by, who owns the workflow, as the release
 // before's own resume makes them its creator, reaching internal hosts

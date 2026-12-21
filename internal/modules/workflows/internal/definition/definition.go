@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package definition is a workflow's definition (ADR 0037, "Definition"):
+// Package definition is a workflow's definition (docs/explanation/workflows.md, "Definition"):
 // the catalog of trigger and step kinds with their fields and results,
 // and the check of a definition against it. The kinds are data: the
 // contract carries a definition as JSON, and the catalog's JSON Schema is

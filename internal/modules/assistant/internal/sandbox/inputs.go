@@ -44,7 +44,7 @@ type Files interface {
 }
 
 // ScriptInputs serves the api's internal route that gives the work role
-// a running script's input file (ADR 0010): the work role holds no
+// a running script's input file (docs/explanation/agent-tools.md): the work role holds no
 // storage key, and the file is read with the rights of the person who
 // asked, as they have them now.
 type ScriptInputs struct {

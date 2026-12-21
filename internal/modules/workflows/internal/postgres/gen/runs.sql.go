@@ -543,7 +543,7 @@ type EraseRunsOfParams struct {
 
 // Takes a person out of the runs that name them: who started them, and
 // every trigger value that names or quotes them, but in the runs a legal
-// hold keeps (ADR 0023). updated_at moves, so a job that read the run
+// hold keeps (docs/explanation/legal-holds.md). updated_at moves, so a job that read the run
 // before writes nothing back over it.
 func (q *Queries) EraseRunsOf(ctx context.Context, arg EraseRunsOfParams) error {
 	_, err := q.db.Exec(ctx, eraseRunsOf,

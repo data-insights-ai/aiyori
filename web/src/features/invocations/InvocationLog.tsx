@@ -24,7 +24,7 @@ const tones = {
 
 /**
  * A log of agents' invocations, newest first, by ids and never text
- * (ADR 0040, "The invocation log"): how each ended, the agent, who asked
+ * (docs/explanation/agents.md, "The invocation log"): how each ended, the agent, who asked
  * (absent once forgotten, or another's in an owner's log), the trigger,
  * the grant, the hops and where an outside agent sent it. Older pages load
  * as the end comes into view.

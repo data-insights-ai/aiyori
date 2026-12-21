@@ -64,7 +64,7 @@ func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
 
 // ErasePerson implements workflows.Store: the delete, the pause, the
 // unnaming and every changed workflow's event commit together, under
-// chat.holds shared: what a legal hold keeps stays (ADR 0023). It first takes the
+// chat.holds shared: what a legal hold keeps stays (docs/explanation/legal-holds.md). It first takes the
 // runs lock of every workflow it changes, in the order of their ids, as
 // a move of their runs takes it before any row.
 func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds) (paused, deleted []workflows.Workflow, err error) {

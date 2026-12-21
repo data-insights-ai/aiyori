@@ -3073,7 +3073,7 @@ paths:
       x-channels: true
       summary: List the ballots of a sealed poll, sealed, for members' devices to tally.
       description: >-
-        A sealed poll (Message.sealedPoll) is a poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its ballots are open: every reader of the channel lists who voted, when, and the ballot as their device sealed it, which only the members' devices open and tally. One ballot per voter, its latest; sorted by account. 404 for a message that is no sealed poll, or is deleted.
+        A sealed poll (Message.sealedPoll) is a poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its ballots are open: every reader of the channel lists who voted, when, and the ballot as their device sealed it, which only the members' devices open and tally. One ballot per voter, its latest; sorted by account. 404 for a message that is no sealed poll, or is deleted.
       tags: [chat]
       x-guests: true
       x-permission: whoever reads the channel
@@ -5349,7 +5349,7 @@ paths:
       operationId: getAgentTrustPolicy
       summary: Get the organization's caps on what people let assistants do without asking.
       description: >-
-        The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (ADR 0031). Everyone signed in reads it; without one set, the defaults. A change is agent_trust_policy.changed to everyone.
+        The highest always-allow level per tool group, whether a rule may cover every outbound tool, mail only to the organization's domains, how long a personal rule holds, the default rate caps and whether a rule holds in runs nobody waits on (docs/explanation/trust-rules.md). Everyone signed in reads it; without one set, the defaults. A change is agent_trust_policy.changed to everyone.
       tags: [assistant]
       x-permission: signed-in
       responses:
@@ -5460,7 +5460,7 @@ paths:
       operationId: createAgentHook
       summary: Add a rule hook to a scope the caller manages.
       description: >-
-        Any active hook that fails a call denies it, so no scope lifts the organization's denial. A scope holds at most 50 hooks; a name taken in the scope is 409, but a trust rule replaces the one of its name. A trust rule (always allow) needs a browser session: it decides that the person's confirmation is not needed, so no API key, and no agent holding one, creates it (ADR 0031); keys list and remove them.
+        Any active hook that fails a call denies it, so no scope lifts the organization's denial. A scope holds at most 50 hooks; a name taken in the scope is 409, but a trust rule replaces the one of its name. A trust rule (always allow) needs a browser session: it decides that the person's confirmation is not needed, so no API key, and no agent holding one, creates it (docs/explanation/trust-rules.md); keys list and remove them.
       tags: [assistant]
       x-permission: signed-in
       requestBody:
@@ -5513,7 +5513,7 @@ paths:
       operationId: deleteAgentHook
       summary: Remove a rule hook of a scope the caller manages.
       description: >-
-        An API key removes trust rules (always allow) only: removing any other rule lets assistants do more, so it needs a browser session (403 with a key), as creating a trust rule does (ADR 0031).
+        An API key removes trust rules (always allow) only: removing any other rule lets assistants do more, so it needs a browser session (403 with a key), as creating a trust rule does (docs/explanation/trust-rules.md).
       tags: [assistant]
       x-permission: signed-in
       responses:
@@ -9858,7 +9858,7 @@ paths:
       x-runtime-scopes: [assistant, identity]
       summary: What an agent can do when the caller asks it.
       description: >-
-        For a hosted agent (`hosted`) the effective setup of a run asked by the caller (ADR 0029): a summary of Aiyori's own rules, whether the organization set instructions for every agent, the agent's instructions, its switches, the skills, connectors and rules (hooks) that would apply, each with whether it is active and why not. For an external agent (`external`) what a call reads where it is no member (its grant) and what it may post with its keys. Without `channelId` as in a direct conversation with it; with it as when mentioned in that channel, which the caller must be a member of (404 otherwise), and then with the channel's skills, connectors, rules and grant. It names only the caller's own connections, never another person's, nor a rule's targets or pattern; a skill the run would not read (not approved, or in another's place) and a rule's name only to whoever manages their scope. A key without `connector:read` gets the connectors without accounts, one without `skill:read` no skills (`withheld`).
+        For a hosted agent (`hosted`) the effective setup of a run asked by the caller (docs/explanation/connectors.md): a summary of Aiyori's own rules, whether the organization set instructions for every agent, the agent's instructions, its switches, the skills, connectors and rules (hooks) that would apply, each with whether it is active and why not. For an external agent (`external`) what a call reads where it is no member (its grant) and what it may post with its keys. Without `channelId` as in a direct conversation with it; with it as when mentioned in that channel, which the caller must be a member of (404 otherwise), and then with the channel's skills, connectors, rules and grant. It names only the caller's own connections, never another person's, nor a rule's targets or pattern; a skill the run would not read (not approved, or in another's place) and a rule's name only to whoever manages their scope. A key without `connector:read` gets the connectors without accounts, one without `skill:read` no skills (`withheld`).
       tags: [agent]
       x-permission: signed-in for the organization's, owner or admin for a person's
       parameters:
@@ -11816,7 +11816,7 @@ paths:
       operationId: confirmWorkflow
       summary: Let a workflow's calls send without asking.
       description: >-
-        A call step and an action URL send data out of Aiyori: a version written or enabled with an API key waits at its first call until its owner (for a workspace workflow the admin who enabled it), who finds it among what waits for them (listProposals, kind callConfirm), confirms it here, in a browser session, so a leaked key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version in a browser session confirms it. Its runs that wait go on. 403 for anyone else. Audited as workflow.changed with part confirmed.
+        A call step and an action URL send data out of Aiyori: a version written or enabled with an API key waits at its first call until its owner (for a workspace workflow the admin who enabled it), who finds it among what waits for them (listProposals, kind callConfirm), confirms it here, in a browser session, so a leaked key cannot give itself a standing pass (docs/explanation/workflows.md, "Autonomy"). Writing or enabling a version in a browser session confirms it. Its runs that wait go on. 403 for anyone else. Audited as workflow.changed with part confirmed.
       tags: [workflow]
       x-permission: the workflow's owner; a workspace workflow an admin
       x-api-key: false
@@ -11993,7 +11993,7 @@ paths:
       operationId: getWorkflowPolicy
       summary: Get the workspace's policy for workflows, with the operator's ceilings.
       description: >-
-        Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), the shortest interval as at least its floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
+        Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (docs/explanation/workflows.md, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), the shortest interval as at least its floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
       tags: [workflow]
       x-permission: admin
       responses:
@@ -12057,7 +12057,7 @@ paths:
       operationId: getChannelWorkflowLimits
       summary: Get a channel's own workflow limits and run-data retention, with the workspace's.
       description: >-
-        A channel's owners narrow each limit of the workspace's policy and the retention of run data for their channel (ADR 0037, "Limits", "Retention"); a value they did not set follows the workspace's. `effective` is what the channel's workflows and runs are held to: each of the channel's values within the workspace's, so a workspace value lowered below a channel's holds at once. Every member of the channel reads them; `manageable` says whether the caller may change them.
+        A channel's owners narrow each limit of the workspace's policy and the retention of run data for their channel (docs/explanation/workflows.md, "Limits", "Retention"); a value they did not set follows the workspace's. `effective` is what the channel's workflows and runs are held to: each of the channel's values within the workspace's, so a workspace value lowered below a channel's holds at once. Every member of the channel reads them; `manageable` says whether the caller may change them.
       tags: [workflow]
       x-permission: whoever reads the channel
       x-channels: true
@@ -12583,7 +12583,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -13229,7 +13229,7 @@ components:
             $ref: "#/components/schemas/ExportedMembership"
         channelRemovals:
           type: array
-          description: The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (ADR 0014).
+          description: The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (docs/explanation/user-groups.md).
           items:
             $ref: "#/components/schemas/ExportedChannelRemoval"
         channelPosting:
@@ -13324,7 +13324,7 @@ components:
             $ref: "#/components/schemas/ExportedAiProvider"
         aiRules:
           type: array
-          description: The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
+          description: The rules the person set for assistants, those that allow calls without asking among them (docs/explanation/trust-rules.md).
           items:
             $ref: "#/components/schemas/ExportedAiRule"
         aiEventRules:
@@ -13354,7 +13354,7 @@ components:
             $ref: "#/components/schemas/ExportedSkillProposal"
         aiWorkspaceFiles:
           type: array
-          description: The files of assistants' workspaces that a run the person asked for wrote last (ADR 0030), with their text when they are text.
+          description: The files of assistants' workspaces that a run the person asked for wrote last (docs/explanation/agent-tools.md#the-workspace), with their text when they are text.
           items:
             $ref: "#/components/schemas/ExportedWorkspaceFile"
         connectors:
@@ -13399,7 +13399,7 @@ components:
             $ref: "#/components/schemas/ExportedEncryption"
         groups:
           type: array
-          description: The groups the account is a member of (ADR 0014).
+          description: The groups the account is a member of (docs/explanation/user-groups.md).
           items:
             $ref: "#/components/schemas/ExportedGroup"
         legalHolds:
@@ -13766,7 +13766,7 @@ components:
           format: date-time
         groupIds:
           type: array
-          description: The linked groups the membership came through; none for one by hand (ADR 0014).
+          description: The linked groups the membership came through; none for one by hand (docs/explanation/user-groups.md).
           items:
             type: string
             format: uuid
@@ -14427,7 +14427,7 @@ components:
       additionalProperties: false
       required: [mode]
       description: >-
-        What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
+        What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (docs/explanation/assistants.md#who-pays). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
       properties:
         mode:
           $ref: "#/components/schemas/AgentMode"
@@ -14654,7 +14654,7 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+        What a system message records (docs/explanation/system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
       properties:
         kind:
           type: string
@@ -14920,7 +14920,7 @@ components:
       additionalProperties: false
       required: [options]
       description: >-
-        A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
+        A poll (docs/explanation/documents-and-polls.md). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
       properties:
         options:
           type: array
@@ -14962,7 +14962,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        A poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
+        A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
       properties:
         closesAt:
           type: string
@@ -14972,7 +14972,7 @@ components:
           $ref: "#/components/schemas/PollVotes"
         ballot:
           $ref: "#/components/schemas/PollBallot"
-          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents").
+          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
     SealedPoll:
       type: object
       additionalProperties: false
@@ -15020,7 +15020,7 @@ components:
       minLength: 4
       maxLength: 4096
       description: >-
-        A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
+        A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (docs/explanation/documents-and-polls.md, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
     SealedBallot:
       type: object
       additionalProperties: false
@@ -15327,14 +15327,14 @@ components:
             Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), the agent could not be reached: its module is switched off or the chain of agents is too deep (agentUnreachable), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
     InvocationGrant:
       type: string
-      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+      description: How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
       enum: [ids, message, thread, conversation]
     ReplyGrant:
       type: object
       additionalProperties: false
       required: [grant, documents]
       description: >-
-        What the call of an agent that is no member of the conversation could read there to write this reply (ADR 0040, "The context grant"): the grant it was admitted with, never more than the person who asked reads.
+        What the call of an agent that is no member of the conversation could read there to write this reply (docs/explanation/agents.md, "The context grant"): the grant it was admitted with, never more than the person who asked reads.
       properties:
         grant:
           $ref: "#/components/schemas/InvocationGrant"
@@ -16123,7 +16123,7 @@ components:
     Role:
       type: string
       enum: [admin, member, guest, compliance]
-      description: A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+      description: A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
     ApiKey:
       type: object
       additionalProperties: false
@@ -16414,7 +16414,7 @@ components:
       type: object
       additionalProperties: false
       required: [providerId, providerName]
-      description: The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
+      description: The provisioning (SCIM) connection a service account calls for (docs/explanation/provisioning.md); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
       properties:
         providerId:
           type: string
@@ -16457,7 +16457,7 @@ components:
           description: True for a disabled account (getDirectoryEntries only); absent otherwise.
         guest:
           type: boolean
-          description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+          description: True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
         runtime:
           $ref: "#/components/schemas/AgentRuntime"
           readOnly: true
@@ -16528,7 +16528,7 @@ components:
           description: Whether the caller may open a direct conversation with it; as addable, and true for any service account.
         guest:
           type: boolean
-          description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+          description: True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
     ProfileChange:
       type: object
       additionalProperties: false
@@ -17305,7 +17305,7 @@ components:
           type: integer
         linkPreviews:
           type: boolean
-          description: Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (ADR 0017); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
+          description: Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (docs/explanation/shared-channels.md); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
         encryptedChannels:
           type: boolean
           description: Whether members may create end-to-end encrypted private channels (ADR 0006); off by default. Turning it off keeps the encrypted channels there are.
@@ -17318,7 +17318,7 @@ components:
           description: The hosts of client ID metadata documents whose clients may connect while mcpOAuth is hosts; the client ID is the document's https URL.
         mcpOwnerReading:
           type: boolean
-          description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation.
+          description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (docs/explanation/mcp-oauth.md); on by default. Turning it off ends every open delegation.
         defaultAutonomy:
           $ref: "#/components/schemas/Autonomy"
           description: The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
@@ -17418,11 +17418,11 @@ components:
       type: string
       enum: [act, propose]
       description: >-
-        Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+        Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (docs/explanation/documents-and-polls.md).
     OAuthClientSummary:
       type: object
       additionalProperties: false
-      description: The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+      description: The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
       required: [id, name, provenHost, confirmed, source]
       properties:
         id:
@@ -17754,7 +17754,7 @@ components:
       type: string
       enum: ["off", "on", hosts]
       description: >-
-        Whether MCP clients may sign in with OAuth (ADR 0035): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
+        Whether MCP clients may sign in with OAuth (docs/explanation/mcp-oauth.md): off refuses new consents and every token (grants there are stop working until it is on again), hosts allows only clients registered in advance and clients whose metadata document's host is in mcpOAuthHosts, never a dynamically registered one. On by default.
     WorkspaceStatistics:
       type: object
       additionalProperties: false
@@ -18380,7 +18380,7 @@ components:
       type: string
       enum: [allow, deny, confirm, trust, redact, cap]
       description: >-
-        On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, ADR 0031), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
+        On the request: allow passes only the tools and targets it names, deny fails those it names (a destination target such as mail:@example.com fails a call that sends there), confirm makes the call wait for the person who asked. A writing tool, and a call that sends out after a tool result in the same answer or, beyond the person's own words, in a run that read text they did not write, wait for the person by default; trust (always allow, docs/explanation/trust-rules.md), the person's or the organization's, lets the calls of its level run without asking, never past a deny or a confirm, a guarded action (unless the organization's rule names it in guards) or a call that always asks (a question, a script that reads the conversation, a task), and a tainted call to a new destination only past the judge and the rate caps. On the response, by priority: redact replaces what pattern matches with [redacted], cap cuts a result to maxChars.
     AgentTrustLevel:
       type: string
       enum: [conversation, target, tool, all]
@@ -18640,7 +18640,7 @@ components:
       additionalProperties: false
       required: [reason, levels, destinations]
       description: >-
-        Why the call asks and what the person may allow from now on (ADR 0031): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
+        Why the call asks and what the person may allow from now on (docs/explanation/trust-rules.md): the levels the organization lets them choose for it, and where it sends, each known (in their own words) or new.
       properties:
         reason:
           type: string
@@ -18745,7 +18745,7 @@ components:
           additionalProperties: false
           required: [level]
           description: >-
-            Allow such calls from now on, as a trust rule of the caller (ADR 0031), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
+            Allow such calls from now on, as a trust rule of the caller (docs/explanation/trust-rules.md), at a level the confirmation's ask.levels offers; for target, targets that each match one of its destinations. Needs a browser session (403 for an API key).
           properties:
             level:
               $ref: "#/components/schemas/AgentTrustLevel"
@@ -18878,7 +18878,7 @@ components:
         provider:
           type: string
           maxLength: 60
-          description: The provider of the model; its key pays (ADR 0005).
+          description: The provider of the model; its key pays (docs/explanation/assistants.md#who-pays).
         model:
           type: string
           maxLength: 200
@@ -18889,13 +18889,13 @@ components:
           description: The system prompt; absent for none.
         browser:
           type: boolean
-          description: Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
+          description: Let it use a browser in a sandbox that reaches public addresses (docs/explanation/agent-tools.md); false when absent.
         workspace:
           type: boolean
-          description: Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
+          description: Let it keep files in the conversation's workspace and run commands over them in a sandbox (docs/explanation/agent-tools.md#the-workspace); false when absent.
         web:
           type: boolean
-          description: Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
+          description: Let it fetch web pages and search the web, and let its commands reach public addresses (docs/explanation/agent-tools.md#the-workspace); false when absent.
         connectorLimit:
           $ref: "#/components/schemas/AgentConnectorLimit"
           description: The connectors it may use; absent for every one its asker connected.
@@ -18904,7 +18904,7 @@ components:
       additionalProperties: false
       required: [limited, connectors]
       description: >-
-        Which connectors of the catalog (listConnectorServers) an assistant may use (ADR 0029). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
+        Which connectors of the catalog (listConnectorServers) an assistant may use (docs/explanation/connectors.md). Not limited, every one the person who asks connected; limited, only those of `connectors` among them, none when it is empty. It only narrows what the asker connected and the rules allow, never widens it: a limited connector's tools are neither offered nor callable, and the assistant says its owner limited it. An id that is not in the catalog allows nothing. Not counted in `version`.
       properties:
         limited:
           type: boolean
@@ -19000,7 +19000,7 @@ components:
           description: It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
         workspace:
           type: boolean
-          description: It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
+          description: It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (docs/explanation/agent-tools.md#the-workspace).
         web:
           type: boolean
           description: It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
@@ -23082,7 +23082,7 @@ components:
             What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
         documents:
           type: boolean
-          description: The grant reads the documents (ADR 0038) of what it reaches too.
+          description: The grant reads the documents (docs/explanation/documents-and-polls.md) of what it reaches too.
         hops:
           type: integer
           description: How many agents' messages led to this call.
@@ -23634,7 +23634,7 @@ components:
       additionalProperties: false
       required: [mentionWithoutMembership, invocationsPerAskerPerHour, invocationsPerChannelPerHour]
       description: >-
-        The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
+        The workspace's switch, and the caps the operator set for every runtime (docs/explanation/agents.md, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
       properties:
         mentionWithoutMembership:
           type: boolean
@@ -24350,7 +24350,7 @@ components:
           items:
             $ref: "#/components/schemas/ChannelEntryForeignInput"
           description: >-
-            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
+            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (docs/explanation/documents-and-polls.md). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -25293,7 +25293,7 @@ components:
       additionalProperties: false
       required: [id, version, texts, parts]
       description: >-
-        A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+        A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
       properties:
         id:
           type: string
@@ -26328,7 +26328,7 @@ components:
           type: string
           enum: [channel, personal]
           description: >-
-            channel the channel side of the run's channel, whichever place the step acts in; personal the personal side of a person's own workflow's owner (ADR 0005, ADR 0037).
+            channel the channel side of the run's channel, whichever place the step acts in; personal the personal side of a person's own workflow's owner (docs/explanation/assistants.md#who-pays, ADR 0037).
         channelId:
           type: string
           format: uuid
@@ -26773,7 +26773,7 @@ components:
           schema:
             $ref: "#/components/schemas/ConnectorProblem"
 # The cores' routes outside the contract (ADR 0003), by core: identity's
-# OAuth protocol endpoints (ADR 0035). A client calls them without a
+# OAuth protocol endpoints (docs/explanation/mcp-oauth.md). A client calls them without a
 # session or key, with PKCE, its client id and the per-address limits as
 # its proof; the RFCs are their contract, and they carry no tag, so they
 # add no scopes. The authorization endpoint is the web app's consent page

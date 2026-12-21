@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package runs runs workflows (ADR 0037, "Durable state"): the triggers
+// Package runs runs workflows (docs/explanation/workflows.md, "Durable state"): the triggers
 // that start a run of a workflow's current version, the job that moves a
 // run one step at a time on the version it started with, and the run
 // history with its cancel and retry. Every step acts for the workflow's
@@ -89,7 +89,7 @@ type Detail struct {
 
 // Start starts a run of a workflow whose trigger is a command, by the
 // caller, in the workflow's own channel, where they must be able to post
-// (ADR 0037, "Triggers": the command's place is always that channel).
+// (docs/explanation/workflows.md, "Triggers": the command's place is always that channel).
 // text is the command's input.
 func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) (Detail, error) {
 	return s.StartIn(ctx, workflowID, uuid.UUID{}, text)

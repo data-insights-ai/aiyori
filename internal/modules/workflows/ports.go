@@ -87,7 +87,7 @@ type Store interface {
 	// Delete removes a workflow with its versions and runs and, in the same
 	// transaction, enqueues the job that retires its service account: it
 	// leaves its places and is disabled. Under chat's holds lock, with the
-	// holds held reads, the runs a legal hold keeps stay (ADR 0023), and
+	// holds held reads, the runs a legal hold keeps stay (docs/explanation/legal-holds.md), and
 	// so does the workflow, deleted for every reader, until PurgeDeleted.
 	Delete(ctx context.Context, id uuid.UUID, held Holds, ev Event) error
 	// Versions returns up to limit versions below before, the newest first.

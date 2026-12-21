@@ -1,13 +1,11 @@
-# 0019 Guests
-
-## Context
+# Guests
 
 Contractors and customers need a few channels for a few months and
 nothing else. Many chat queries let everyone read public channels in
 their SQL; a filter after the query would still leak a public channel
 through a count, a page boundary or a search ranking.
 
-## Decision
+## Overview
 
 A role `guest` beside `admin` and `member`. An admin invites a guest
 from a browser session to 1 to 20 channels the admin reads (no direct
@@ -41,11 +39,11 @@ marks guests with a "Guest" badge and above a channel's messages.
 A new query that reads public channels must take `public_reads`; a new
 operation is closed to guests until it declares `x-guests`.
 
-## Alternatives
+## Alternatives weighed
 
 - **Filtering after the query**: leaks through counts and rankings.
 - **A list of closed operations**: new operations would start open.
 - **Channel-limited API keys** (ADR 0009): a person needs the web app,
   a passkey and notifications.
-- **A shared channel per partner** (ADR 0017): needs an Aiyori on the
+- **A shared channel per partner** ([Shared channels and link previews](../explanation/shared-channels.md)): needs an Aiyori on the
   other side.

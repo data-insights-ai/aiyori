@@ -47,7 +47,7 @@ func (s *Service) Delivered(ctx context.Context, deliveryID uuid.UUID) error {
 // for the delivery without a process: integrations' call.settled wakes
 // it. The delivery's id is the step's effect id, so a job that runs twice
 // sends once. A version whose calls no session confirmed waits for that
-// first (ADR 0037, "Autonomy": a standing yes is given in a browser).
+// first (docs/explanation/workflows.md, "Autonomy": a standing yes is given in a browser).
 func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	confirmed, err := s.p.Definitions.Confirmed(ctx, a.w, a.r.Version)
 	if err != nil {

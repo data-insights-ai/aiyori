@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package rules is what decides whether an agent that is no member may be
-// asked (ADR 0040, "Consent"): the workspace's and the conversations'
+// asked (docs/explanation/agents.md, "Consent"): the workspace's and the conversations'
 // switches, the channels' grants per agent and the members' yeses. Each
 // change that takes access away runs as a revocation (internal/revoke),
 // which ends the read handles it gave and closes their calls in its

@@ -39,18 +39,17 @@ const defaultBrowserImage = "mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2df
 // sandboxConfig is where the work role runs skills' scripts: the
 // OpenSandbox servers per network a skill may declare, each running one
 // sandbox at a time on a network of its own, with the key of their
-// network, the image, and the limits of admission (ADR 0010). A skill
+// network, the image, and the limits of admission (docs/explanation/agent-tools.md). A skill
 // whose network has no server is never offered; with none, no script
 // runs.
 type sandboxConfig struct {
 	servers opensandbox.Servers
 	limits  sandbox.SandboxLimits
-	// browser is the image and what one browser run needs (ADR 0010).
+	// browser is the image and what one browser run needs (docs/explanation/agent-tools.md).
 	browser runs.Browser
-	// command is what one command needs (SANDBOX_COMMAND_*, ADR 0030).
+	// command is what one command needs (SANDBOX_COMMAND_*, docs/explanation/agent-tools.md#the-workspace).
 	command runs.Resources
-	// inputsURL is the api, which serves runs' input files and keys (ADR
-	// 0010).
+	// inputsURL is the api, which serves runs' input files and keys (docs/explanation/agent-tools.md).
 	inputsURL string
 	// proxySecret signs the sandbox-proxy credential of a run that may read
 	// its channel (SANDBOX_PROXY_SECRET), shared with the proxy.
@@ -65,7 +64,7 @@ type sandboxConfig struct {
 // SANDBOX_INTERNET_PROXY the proxy each internet server's sandboxes
 // reach, in the same order. Each server has its own API key
 // (SANDBOX_API_KEY_<n>, SANDBOX_INTERNET_API_KEY_<n>, n from 1 in the
-// list's order), so one server's key opens no other (ADR 0010).
+// list's order), so one server's key opens no other (docs/explanation/agent-tools.md).
 func loadSandboxConfig(env *module.Env) sandboxConfig {
 	c := sandboxConfig{servers: opensandbox.Servers{}, limits: sandbox.SandboxLimits{
 		Capacity: runs.Resources{
@@ -80,7 +79,7 @@ func loadSandboxConfig(env *module.Env) sandboxConfig {
 		urls := env.List(prefix + "URL")
 		var proxies []string
 		if network == "internet" {
-			// The internet sandboxes' only way out (ADR 0010); without it
+			// The internet sandboxes' only way out (docs/explanation/agent-tools.md); without it
 			// they reach nothing, so each server needs its own. Without a
 			// server they go unused: Compose names them whether or not the
 			// sandbox profile runs.

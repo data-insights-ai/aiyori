@@ -19,7 +19,7 @@ import {
 import { afterRemoval, afterSwap, useSelection } from './selection';
 import { StepRow } from './StepRow';
 
-// The builder's list (ADR 0037, "Authoring"): "When" and "Then" in
+// The builder's list (docs/explanation/workflows.md, "Authoring"): "When" and "Then" in
 // reading order, a step's own lists indented under their headings
 // ("Branch 2 of 3"), and "Add step" at each drop point. It is the
 // definition the graph beside it draws, and the phone's only view.

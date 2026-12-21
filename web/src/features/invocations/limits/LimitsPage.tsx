@@ -7,7 +7,7 @@ import { slot } from '../../slots';
 import { InvocationLimits } from './InvocationLimits';
 
 /**
- * Administration → Limits (ADR 0040, "Cost"): every limit on what agents
+ * Administration → Limits (docs/explanation/agents.md, "Cost"): every limit on what agents
  * use, in one place, each with what the busiest used of it: the
  * invocations per asker and conversation, then what other features add
  * (slot limits): the runs per person and the money per person on the AI

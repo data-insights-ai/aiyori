@@ -2,7 +2,7 @@
 
 package runs
 
-// A command trigger as a slash command (ADR 0037, "Triggers"): the
+// A command trigger as a slash command (docs/explanation/workflows.md, "Triggers"): the
 // composer's menu in a channel lists the commands of its enabled
 // workflows, and typing one starts a run as startWorkflowRun does.
 

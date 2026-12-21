@@ -1,5 +1,5 @@
 # The invocations module's part of the contract (internal/modules/invocations,
-# docs/adr/0040-one-participant-model-for-agents.md); make generate bundles
+# docs/adr/0040-agents.md); make generate bundles
 # it into api/openapi.yaml: what agents that are no member of a
 # conversation may do there, the owners' opt-ins and notices, and the log.
 tags:
@@ -226,7 +226,7 @@ paths:
       summary: What an agent can do when the caller asks it.
       description: >-
         For a hosted agent (`hosted`) the effective setup of a run asked by
-        the caller (ADR 0029): a summary of Aiyori's own rules, whether the
+        the caller (docs/explanation/connectors.md): a summary of Aiyori's own rules, whether the
         organization set instructions for every agent, the agent's
         instructions, its switches, the skills, connectors and rules
         (hooks) that would apply, each with whether it is active and why
@@ -738,7 +738,7 @@ components:
       required: [mentionWithoutMembership, invocationsPerAskerPerHour, invocationsPerChannelPerHour]
       description: >-
         The workspace's switch, and the caps the operator set for every
-        runtime (ADR 0040, "Cost"): how many invocations one person and one
+        runtime (docs/explanation/agents.md, "Cost"): how many invocations one person and one
         conversation start in an hour. A delivery to an agent that is a
         member, an outgoing webhook's firing and a slash command are not
         counted.

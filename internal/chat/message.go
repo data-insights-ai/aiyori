@@ -329,7 +329,7 @@ func AnswerClosedEvent(m Message) Event {
 }
 
 // shown reports whether the message counts as unread in its channel: one
-// shown there, and no system line (ADR 0024).
+// shown there, and no system line (docs/explanation/system-messages.md).
 func (m Message) shown() bool {
 	return m.System == nil && (!m.Reply() || m.AlsoInChannel)
 }

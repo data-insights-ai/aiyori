@@ -7,7 +7,7 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `limits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them, and `RunUse`, the busiest workflows beside the limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`, `Integrations`); `endpoints.go`: `EndpointsOf`, `IssueWebhookToken`, `RotateSigningSecret`, `SetBearerToken`, `Confirm`, types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, docs/explanation/templates.md); `limits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them, and `RunUse`, the busiest workflows beside the limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`, `Integrations`); `endpoints.go`: `EndpointsOf`, `IssueWebhookToken`, `RotateSigningSecret`, `SetBearerToken`, `Confirm`, types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
@@ -16,7 +16,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), what waits for a person in notify's `/proposals` (`asks.go`): the asks as kind `ask` (the root's `Asking`, on the table `asks` the ask step keeps) and the versions whose calls wait as kind `callConfirm` (the root's `Unconfirming`, on the table `unconfirmed` a run's move keeps and `Confirm` empties), and a person's own copy paused for review as kind `workflowReview` (the root's `Reviewing`, on the workflows themselves; each change of one tells the list, `Event.Review`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store`, its `StoreContract` and `RunStoreContract`, and `Queue`, which records the jobs a postgres store enqueues |
-| `internal/copies/` | the upgrade to 0.5.0 (ADR 0037, "Integrations, event rules and recurring tasks become workflows"): `Service.Copy` copies each incoming and outgoing webhook, registered slash command (a workspace workflow whose command works everywhere, managed by any current admin and confirmed by the upgrade, `ByUpgrade`), event rule and recurring task not copied yet into a workflow of its id; a recurring task copied paused for review tells its person (`PausedNotice`) (`definitions.go`: the table's definitions), owned and paused as its source (a paused rule held as `sourcePaused`), its source marked copied in the transaction that stores it, under the copy lock of its id, so the two never both fire; it runs again safely and goes on past a source it cannot copy. A source is what its copy is, by one rule (`reconcile.go`: `decide`), set at once on each change of the copy (`Retiring`, `Rotating`) and by each round for every copy and copied source; a deleted copy keeps its id until its source is deleted |
+| `internal/copies/` | the upgrade to 0.5.0 (docs/explanation/workflows.md, "Integrations, event rules and recurring tasks become workflows"): `Service.Copy` copies each incoming and outgoing webhook, registered slash command (a workspace workflow whose command works everywhere, managed by any current admin and confirmed by the upgrade, `ByUpgrade`), event rule and recurring task not copied yet into a workflow of its id; a recurring task copied paused for review tells its person (`PausedNotice`) (`definitions.go`: the table's definitions), owned and paused as its source (a paused rule held as `sourcePaused`), its source marked copied in the transaction that stores it, under the copy lock of its id, so the two never both fire; it runs again safely and goes on past a source it cannot copy. A source is what its copy is, by one rule (`reconcile.go`: `decide`), set at once on each change of the copy (`Retiring`, `Rotating`) and by each round for every copy and copied source; a deleted copy keeps its id until its source is deleted |
 | `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; the copy at start and every 10 minutes; `wire/wiretest` builds it on `workflowstest` |
 
 - A definition is JSON: `trigger` and `steps`, each with a `kind` and
@@ -34,7 +34,7 @@ versions, checks them against the catalog of kinds, and runs them.
   `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `record`,
   `remind`, `call`, and the engine runs each; a step of a kind this
   release does not know (a newer version's) fails its run as
-  `stepUnavailable`. `document` follows with ADR 0038's documents.
+  `stepUnavailable`. `document` follows with docs/explanation/documents-and-polls.md's documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
   Whoever writes a version must read every place it names, and every
@@ -144,7 +144,7 @@ versions, checks them against the catalog of kinds, and runs them.
 - A workflow's autonomy (`act`, the default, or `propose`) is its
   managers' to set with `updateWorkflow`, audited as a change; with
   `propose`, what it writes is a proposal in every channel, as in a
-  channel that proposes (ADR 0037, "Autonomy").
+  channel that proposes (docs/explanation/workflows.md, "Autonomy").
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
 - A workflow the engine paused keeps why (`PausedReason`: `failures` or
@@ -253,7 +253,7 @@ versions, checks them against the catalog of kinds, and runs them.
   are reminded of the message, once (`run.reminded.<step>`). An answer
   that comes while the step acts makes its move to wait fail, and the
   wake's own job acts again.
-- `poll` asks the channel (ADR 0038, "In a workflow"): it posts its
+- `poll` asks the channel (docs/explanation/documents-and-polls.md, "In a workflow"): it posts its
   question with a poll of its options (chat's polls: 2 to 20, single or
   `multiple` choice, `votes` changeable or final, the ballot open) as a
   `post` does, closing at its deadline (`deadlineMinutes`, 7 days unless
@@ -336,7 +336,7 @@ versions, checks them against the catalog of kinds, and runs them.
   it, every message the run holds, the messages before each agent
   step's answer, which its assistant read, and the run's other values;
   an entry with a URL or mention only those carry where no person who
-  may post there wrote it is a proposal in every channel (ADR 0038). An
+  may post there wrote it is a proposal in every channel (docs/explanation/documents-and-polls.md). An
   action item or a question may name its owner, as `remind` names a
   person; the definition chose it, not automation. The entry's id
   derives from the step's effect id, so a job that runs again proposes
@@ -441,8 +441,8 @@ versions, checks them against the catalog of kinds, and runs them.
   through `Entries.Entry` as its actor when it acts, and an agent step
   hands its assistant no entry text. An entry a workflow run wrote, or an
   assistant answering for one (its answer's `WorkflowRun`), starts the
-  next one level deeper (ADR 0037, "Loops"). A document's update, the
-  trigger's other case, follows with ADR 0038's documents (WF-15).
+  next one level deeper (docs/explanation/workflows.md, "Loops"). A document's update, the
+  trigger's other case, follows with docs/explanation/documents-and-polls.md's documents (WF-15).
 - A person's export lists every run that names them (started it, wrote
   the message, joined, or owns the entry), with a command's text; erasing them takes
   their id and every trigger value that names or quotes them
@@ -452,7 +452,7 @@ versions, checks them against the catalog of kinds, and runs them.
   channel's own), the policy's `retentionDays` and the channel owners'
   period for workflows (`ChannelRetentions`), a batch
   at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
-  times and steps stay. A legal hold keeps a run (ADR 0023, the SQL
+  times and steps stay. A legal hold keeps a run (docs/explanation/legal-holds.md, the SQL
   function `workflows.run_held`): one on its channel, on a custodian who
   started it, owns it or whom its data names, and for a person's own
   workflow's run one on a channel it acted in. Every removal of runs
@@ -482,5 +482,5 @@ integrations service's and the assistant's `SetCopySource`; a deleted
 copy keeps its id (`copy_tombstones`) until its source is deleted. Each
 round visits every copy and every copied source and repairs what a
 crash or a failure left, so the release before, after a rollback,
-fires nothing the workflow no longer would (ADR 0037, "Rollback widens
+fires nothing the workflow no longer would (docs/explanation/workflows.md, "Rollback widens
 nothing").

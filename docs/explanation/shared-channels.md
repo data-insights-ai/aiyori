@@ -1,6 +1,4 @@
-# 0017 Shared channels and link previews
-
-## Context
+# Shared channels and link previews
 
 Two organizations that work together want one conversation, each
 keeping its own people, permissions, retention and audit log. Each
@@ -10,9 +8,7 @@ A link preview tells readers what is behind a pasted link. Fetching a
 URL an author chose is the same request forgery risk as an outgoing
 webhook (ADR 0013).
 
-## Decision
-
-### Shared channels
+## Shared channels
 
 - A channel is shared with one other instance, connected by a one-time
   invitation code that an admin creates and the other side's admin
@@ -29,7 +25,7 @@ webhook (ADR 0013).
   retention; deleting an account here asks it to remove the name (ADR
   0016).
 
-### Link previews
+## Link previews
 
 - The api fetches previews of a message's https links through the
   egress client (ADR 0013), never in an encrypted channel. The
@@ -57,9 +53,9 @@ webhook (ADR 0013).
 - A partner older than 0.2.0, or a modified one, may still fetch
   previews of links the sending side turned previews off for.
 
-## Alternatives
+## Alternatives weighed
 
-- **Guest accounts** (ADR 0019) for a whole organization: their
+- **Guest accounts** ([Guests](../explanation/guests.md)) for a whole organization: their
   organization could not remove their access or data.
 - **Matrix federation or Slack Connect's model**: far more than one
   channel between two organizations needs.

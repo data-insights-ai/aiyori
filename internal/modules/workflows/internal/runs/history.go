@@ -189,7 +189,7 @@ func (s *Service) reachesVersion(ctx context.Context, p identity.Principal, w wo
 const expireBatch = 500
 
 // Retain empties the data of runs that ended before their channel's
-// retention, for the compliance sweep (ADR 0037, "Retention"): a run's
+// retention, for the compliance sweep (docs/explanation/workflows.md, "Retention"): a run's
 // data follows the shortest of the retention of the channel it belongs
 // to, the policy's period for workflows and the channel owners' period
 // for them; its state, times and steps stay, and a legal hold keeps its
@@ -217,7 +217,7 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 		return out, workflows.ErrNoHolds
 	}
 	// The workflows deleted while a hold kept some of their runs go once
-	// no hold keeps any (ADR 0023).
+	// no hold keeps any (docs/explanation/legal-holds.md).
 	for after := (uuid.UUID{}); ; {
 		n, next, err := s.p.Store.PurgeDeleted(ctx, s.p.Held, after, expireBatch)
 		out["deletedWorkflows"] += n

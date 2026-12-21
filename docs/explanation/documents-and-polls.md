@@ -1,6 +1,6 @@
-# 0038 Documents, the channel document and polls
+# Record, documents and polls
 
-## Context
+The decision is [Record, documents and polls](../explanation/documents-and-polls.md) for documents and [ADR 0037](../adr/0037-workflows.md) for autonomy; this page holds how it works and why.
 
 A channel's state is spread over its messages. The record (decisions,
 open questions, action items; `internal/modules/memory`) holds single
@@ -12,7 +12,7 @@ asking everyone, which is a message and a count of reactions: no single
 choice, no deadline, no result. Polls were postponed as a plugin;
 there is no plugin runtime (ADR 0018).
 
-Four principles hold for this ADR and for ADR 0037 and ADR 0039:
+Four principles hold for the record, documents and polls, for workflows (ADR 0037) and for templates ([Templates](../explanation/templates.md)):
 
 - **Automation acts.** An assistant or a workflow changes things
   directly where the effect is reversible, visible and attributed. A
@@ -22,13 +22,14 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   narrow; nobody has to widen first.
 - **Limits are defaults** an admin sets, under ceilings the operator
   sets.
-- **Releases.** 0.5.0 brings polls. 0.6.0 brings documents that people,
-  assistants and workflows edit, and their automatic upkeep on the
-  workflow engine. Nothing stands in for the engine.
+- **One engine.** The upkeep of documents runs on the workflow engine;
+  nothing stands in for it.
 
-## Decision
+Polls, the record and its autonomy are built. Documents, the channel
+document, upkeep and sealed documents are planned (tickets CDOC-1 and
+CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
 
-### Words
+## Words
 
 | Word | Means |
 |---|---|
@@ -43,9 +44,9 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 | proposal | a change by automation in a channel set to `propose`, or from foreign input (see Autonomy): shown, not yet in effect, until a person accepts or rejects it |
 | confirmation | a person's mark on an entry that it is right (`state: confirmed`). Only a person gives it. An entry by automation in a channel set to `act` is in effect without it, unless it is from foreign input (see Autonomy); a proposal is confirmed by accepting it |
 | approval | a named person's yes or no that lets a run or a workflow go on, for an effect that cannot be undone or leaves Aiyori (ADR 0037) |
-| tool confirmation | the asker's yes to one tool call (ADR 0031) |
+| tool confirmation | the asker's yes to one tool call ([Trust rules](../explanation/trust-rules.md)) |
 
-### Autonomy
+## Autonomy
 
 - **A channel's autonomy** is a setting of the conversation in chat,
   which `memory`, `documents`, `assistant` and `workflows` read. With
@@ -73,8 +74,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   proposals by the channel's setting and the foreign-input rule.
 - **Writing tools inside the conversation.** `propose_entries`,
   `create_document` and `edit_document` change only the conversation's
-  record and documents, marked, shown and undone as above. Under ADR
-  0031 they are reversible writes inside the conversation: they ask
+  record and documents, marked, shown and undone as above. Under [Trust rules](../explanation/trust-rules.md) they are reversible writes inside the conversation: they ask
   nobody, follow the channel's autonomy instead of trust rules, and run
   in unattended runs (a task, upkeep, a workflow's `agent` step).
 - **Foreign input does not act unseen.** In an `act` channel, an entry
@@ -99,10 +99,10 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   automation keeps a visible mark ("by assistant Ann's helper") in the
   rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as
-  reversible and visible. Nothing in this ADR needs an approval; ADR
+  reversible and visible. Nothing on this page needs an approval; ADR
   0037 names the steps that do.
 
-### Documents
+## Documents
 
 - **A module `documents`** (its schema, contract fragment and kill switch
   have its name): it owns data and
@@ -185,11 +185,11 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   below (ADR 0016).
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
-  and thread, under the holds lock (ADR 0023). The channel document
+  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)). The channel document
   cannot be deleted, only replaced with `setChannelDocument`. Only the
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
-- **Legal holds and eDiscovery** follow ADR 0023: a held document is
+- **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and update, each removal takes the holds lock
   shared and asks in its transaction, and the new slot `module.Held`
   lets the holds module ask `documents` and `memory` for what they keep
@@ -197,11 +197,11 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 - **Personal data.** A person's export lists the documents they
   created and the updates they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.
-- **Not an assistant's workspace file** (ADR 0030): that stays a file
+- **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
   its result creates a document.
 
-### Collaboration engine
+## Collaboration engine
 
 The choice was between Yjs and operations the server orders (insert,
 move, delete or replace a block, each given the document's next
@@ -268,14 +268,14 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   sender's update under it, so nobody writes inside the CRDT under
   someone else's id.
 
-### The channel document
+## The channel document
 
 - **Every channel has one**, created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
-  replied to (ADR 0024). The message is posted with the document, in
+  replied to ([System messages](../explanation/system-messages.md)). The message is posted with the document, in
   the name of the person who first opens it, whose action created it.
   Owners change the layout like any document and may set another
   document of the channel in its place (`setChannelDocument`).
@@ -288,7 +288,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   after it was last edited, like a message, so a purpose nobody touched
   disappears; or the current text stays while the channel exists and
   only its history (older versions and updates) expires after 90
-  days. This ADR takes the second: the document is the channel's
+  days. Aiyori takes the second: the document is the channel's
   description, like its name and topic, which retention does not
   touch, and a page that empties itself helps no new member. A person
   who writes into it what must expire removes it there, and the removed
@@ -297,7 +297,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   channel document; the replaced one follows the period again, counted
   from then.
 
-### Upkeep (0.6.0)
+## Upkeep
 
 - **A built-in workflow** (ADR 0037): the trigger `quiet` and one
   `agent` step of the run kind `upkeep`. `documents` and `memory`
@@ -324,7 +324,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **The channel side pays** (`billing.ResolvePayer`, as observe mode).
   At a cap or a billing refusal it pauses and says why.
 
-### Polls
+## Polls
 
 - **A poll is a message with a form** (chat's `forms`), in a part
   `polls` of chat, not a module: it is posted in the message's
@@ -364,7 +364,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   second answer is 409, as for every form. It replaces the earlier
   vote. On an open poll a legal hold covers, each replaced vote leaves
   the chat for the hold with its time, as a reaction taken back does
-  (ADR 0023): the hold has the whole sequence, the chat the current
+  ([Legal holds and eDiscovery](../explanation/legal-holds.md)): the hold has the whole sequence, the chat the current
   vote.
 - **An open poll's vote** is an answer like any form's:
   `interaction.answered` to the conversation, the answer to the sender
@@ -464,14 +464,14 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   it: the work role, where assistants answer, writes only their
   answers. The question names the poll's choice; the answer's text is
   what the assistant writes. One poll per answer, and none beside a
-  form. It follows ADR 0031 as posting a message does.
+  form. It follows [Trust rules](../explanation/trust-rules.md) as posting a message does.
 - **Accessibility and phone.** Options are a radio or checkbox group in
   a `fieldset` named by the question; each result is text ("3 of 7
   votes, 43 %") beside its bar; a count that changes is announced
   politely; the dialog and the poll use the design system's components
   and stack at phone width.
 
-### End-to-end encrypted channels
+## End-to-end encrypted channels
 
 The server cannot read these (ADR 0006), so each feature is done by the
 members' devices, with the server storing and bounding ciphertext.
@@ -623,18 +623,10 @@ members' devices, with the server storing and bounding ciphertext.
 - **Review first.** The anonymous sealed poll ships only after an
   outside review of its design.
 
-**Phases.**
+Until a feature comes to encrypted channels, it shows there that it
+is coming, not that it is missing for good.
 
-| Release | Encrypted channels get |
-|---|---|
-| 0.5.0 | sealed polls with open ballots, changeable or final |
-| 0.6.0 | sealed documents with snapshots per epoch |
-| after the review | anonymous sealed polls |
-
-Until its phase a feature shows in an encrypted channel when it comes,
-not that it is missing for good.
-
-### Limits
+## Limits
 
 Each is a default an admin changes, up to a ceiling from the operator's
 configuration: a poll's in chat's workspace settings, a document's
@@ -651,7 +643,7 @@ with `setDocumentPolicy`.
 whoever may post). Who creates polls (the same default) and the
 default autonomy are chat's workspace settings.
 
-### API, compatibility and rollback
+## API, compatibility and rollback
 
 Every function is an operation, usable with an API key and through MCP
 `call_api`, among them `getDocument`, `editDocument`,
@@ -677,21 +669,6 @@ close-anonymous-polls`: Compose's `deploy.sh rollback` and the
 Kubernetes `deploy.sh` on its way back or to an older version. A
 closing that fails warns and never stops the rollback.
 
-## Phases
-
-1. **0.5.0, polls**: the part in chat, all four modes, the dialog,
-   `/poll`, `create_poll`, the decision on closing, sealed polls with
-   open ballots. The channel's autonomy and the record's `by` and
-   `inEffect` come with ADR 0037's 0.5.0, for its `record` step and
-   the poll's decision.
-2. **0.6.0, documents**: first the spike that picks the Yjs engine;
-   then the module, updates and versions, comments, live blocks, the
-   channel document, autonomy in documents (suggestions, foreign
-   input, undo of one change), search, retention, `module.Held`.
-3. **0.6.0, upkeep and sealed documents**: upkeep on the workflow
-   engine with `recent`; sealed documents.
-4. **After the review**: anonymous sealed polls.
-
 ## Consequences
 
 - `BACKLOG.md` and the product page lose polls from what is postponed.
@@ -700,7 +677,7 @@ closing that fails warns and never stops the rollback.
   undoes it, unless it is from foreign input (see Autonomy), so the `by` mark, the history and the undo carry the trust
   the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
-  parts of the core, which ADR 0037 and ADR 0039 use too.
+  parts of the core, which ADR 0037 and [Templates](../explanation/templates.md) use too.
 - The api gets a Yjs implementation as a dependency that parses what
   clients send. The ports that exist are young and rest on one person
   each; the port in `documents`, our own cross-test and fuzzing, and
@@ -711,9 +688,9 @@ closing that fails warns and never stops the rollback.
   refused where someone changed the block since.
 - Anonymous sealed polls wait for a review we must commission.
 
-## Alternatives
+## Alternatives weighed
 
-- **Operations ordered by the server instead of Yjs** (this ADR's
+- **Operations ordered by the server instead of Yjs** (the second
   second draft, on the wrong belief that Go had no Yjs): see the
   comparison under "Collaboration engine".
 - **Yjs with the server storing updates it cannot read**, trusting a
@@ -721,7 +698,7 @@ closing that fails warns and never stops the rollback.
   on what a client claims.
 - **A Node sidecar (Hocuspocus) or yjs in V8**: a second runtime
   beside the api, or inside it.
-- **The channel document as sections in `memory`** (this ADR's first
+- **The channel document as sections in `memory`** (the first
   draft): a second kind of page beside the documents people ask for
   anyway.
 - **Documents as files or as an assistant's workspace files**: no

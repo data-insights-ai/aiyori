@@ -18,7 +18,7 @@ import (
 // requestFor runs the request phase on p's call. It marks a script's read
 // of the run's channel granted when the person confirmed the call and let
 // it read, and a browser run confirmed when the person said yes to it.
-// A call a trust rule lifts passes its countermeasures first (ADR 0031),
+// A call a trust rule lifts passes its countermeasures first (docs/explanation/trust-rules.md),
 // each of which asks the person when it fails.
 func (r *looping) requestFor(ctx context.Context, c *runs.ToolCall, hc runs.HookCall, t tools.Tool, p *tools.ToolArgs, tr *trust.Trace) runs.Verdict {
 	if hc.Confirmed && p.AsksRead {
@@ -94,7 +94,7 @@ func (r *looping) described(hc runs.HookCall, c runs.ToolCall, t tools.Tool, p t
 	return hc
 }
 
-// taint names what taints a call of input to ds (ADR 0031): the tools
+// taint names what taints a call of input to ds (docs/explanation/trust-rules.md): the tools
 // whose results the run read, and what of its context the person did not
 // write (Foreign), unless the call sends only their own words
 // (trust.Named).

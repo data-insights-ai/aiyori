@@ -242,7 +242,7 @@ func (s *Service) Channel(ctx context.Context, id uuid.UUID) (ChannelView, error
 // Autonomy is the autonomy in effect in a channel the caller may read:
 // its own, or the workspace's default, and propose wherever the
 // workspace holds every channel to it (identity.Workspace.AutonomyOf).
-// The modules whose automation writes there read it (ADR 0038).
+// The modules whose automation writes there read it (docs/explanation/documents-and-polls.md).
 func (s *Service) Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error) {
 	a, err := s.introduced(ctx, channelID)
 	if err != nil {

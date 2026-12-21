@@ -83,7 +83,7 @@ type serveConfig struct {
 	kek envelope.KEK
 	// aiKeysKEK seals the AI provider keys and the remote connectors'
 	// tokens with the AI keys' public key (AI_KEYS_PUBLIC_KEY) and opens
-	// none: only the work role holds the private key (ADR 0005).
+	// none: only the work role holds the private key (docs/explanation/assistants.md#who-pays).
 	aiKeysKEK envelope.KEK
 
 	// searchTimeout bounds one search in the database (SEARCH_TIMEOUT),

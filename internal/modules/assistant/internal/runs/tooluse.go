@@ -74,7 +74,7 @@ type Turn struct {
 	Results []ToolResult `json:"results"`
 	// JudgeStreak is how many calls the judge denied in a row up to the
 	// end of this turn, so three in an answer stop its rules across a
-	// confirmation (ADR 0031).
+	// confirmation (docs/explanation/trust-rules.md).
 	JudgeStreak int `json:"judgeStreak,omitzero"`
 }
 
@@ -105,7 +105,7 @@ func RepeatsID(calls []ToolCall) bool {
 }
 
 // Hooks are the rules every tool call of a run passes, before the call
-// and after it (ADR 0010); internal/modules/assistant/internal/hooks answers it.
+// and after it (docs/explanation/agent-tools.md); internal/modules/assistant/internal/hooks answers it.
 type Hooks interface {
 	// Chain returns the hooks bound to the run's scopes, the
 	// organization's first.
@@ -114,16 +114,16 @@ type Hooks interface {
 
 // RunScope is what a run's hooks are bound to: the organization always,
 // the assistant, and the channel of a channel run or the person of a
-// personal run (ADR 0010: the trigger decides).
+// personal run (docs/explanation/agent-tools.md: the trigger decides).
 type RunScope struct {
 	AssistantID uuid.UUID
 	// ChannelID is set for a mention, PersonID for a direct conversation.
 	ChannelID uuid.UUID
 	PersonID  uuid.UUID
 	// AskerID is the person who asked, in a mention too: their trust
-	// rules hold wherever they ask (ADR 0031); zero for a run nobody asked.
+	// rules hold wherever they ask (docs/explanation/trust-rules.md); zero for a run nobody asked.
 	AskerID uuid.UUID
-	// Guests says a guest is in the run's conversation (ADR 0019): the run
+	// Guests says a guest is in the run's conversation (docs/explanation/guests.md): the run
 	// then offers only the connectors bound to that channel, signed in with
 	// the channel's own connection, never the organization's.
 	Guests bool
@@ -160,12 +160,12 @@ type Chain interface {
 	// applies them where the chain cannot run.
 	Gate(tool string) Gate
 	// Levels are the trust levels a person may choose for call within the
-	// organization's caps (ADR 0031).
+	// organization's caps (docs/explanation/trust-rules.md).
 	Levels(call HookCall) []Level
 	// Unattended reports whether a trust rule may let tool run in a run
 	// nobody waits on (a level-target rule marked "also unattended").
 	Unattended(tool string) bool
-	// Current is the chain under the trust policy as stored now (ADR 0031).
+	// Current is the chain under the trust policy as stored now (docs/explanation/trust-rules.md).
 	Current(ctx context.Context) (Chain, error)
 }
 
@@ -180,7 +180,7 @@ type HookCall struct {
 	Writes  bool
 	// Asks says the call asks the person by default (a writing tool, a
 	// page the person did not name, a command with internet): a trust rule
-	// lifts it (ADR 0031).
+	// lifts it (docs/explanation/trust-rules.md).
 	Asks bool
 	// Outbound says the call's input leaves Aiyori; Tainted that the
 	// answer read a tool result before it. Both together ask, unless a
@@ -191,7 +191,7 @@ type HookCall struct {
 	// with internet): a broad rule lifts it only past the judge, tainted or
 	// not. Payload says its destination carries data of its own (a URL
 	// with a path or a query): a target rule lifts it, once tainted, only
-	// past the judge (ADR 0031).
+	// past the judge (docs/explanation/trust-rules.md).
 	Opaque, Payload bool
 	// Destinations are where the call sends, Guards the guarded actions it
 	// is (module.Guard), Group its tool group for the organization's caps.
@@ -229,7 +229,7 @@ type Verdict struct {
 	Applied []Applied
 	// Trust is the rule that lifted the question with OutcomePass; Ask why
 	// it asks with OutcomeConfirm. Cleared says the chain found that the
-	// call needs no question (ADR 0031): without it a call that asks by
+	// call needs no question (docs/explanation/trust-rules.md): without it a call that asks by
 	// default, sends out after a result or is a guarded action asks, so a
 	// chain that knows nothing of trust (NoHooks) lifts nothing.
 	Trust   *Trusted
@@ -286,7 +286,7 @@ type Confirmation struct {
 	Target string
 	HookID uuid.UUID
 	State  ConfirmationState
-	// Ask is why it asks and what the card offers (ADR 0031).
+	// Ask is why it asks and what the card offers (docs/explanation/trust-rules.md).
 	Ask Ask
 	// ReadsChannel: the person is also asked whether the call's script may
 	// read the run's channel through a key made for its run;
@@ -345,11 +345,11 @@ type Confirmations interface {
 }
 
 // HookScopeOf is what the hooks of j's run are bound to: a mention is the
-// channel side's, a direct conversation the person's (ADR 0010).
+// channel side's, a direct conversation the person's (docs/explanation/agent-tools.md).
 func HookScopeOf(j chat.AnswerJob) RunScope {
 	s := RunScope{AssistantID: j.AssistantID}
 	// A workflow's step runs for its owner, whose trust rules marked "also
-	// unattended" hold there (ADR 0037, "Autonomy").
+	// unattended" hold there (docs/explanation/workflows.md, "Autonomy").
 	if !j.Asked.Unasked() || j.Asked == chat.AskedByWorkflow {
 		s.AskerID = j.RequestedBy
 	}

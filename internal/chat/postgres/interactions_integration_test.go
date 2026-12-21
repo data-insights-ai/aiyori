@@ -81,7 +81,7 @@ func TestInteractionsAgainstPostgreSQL(t *testing.T) {
 		t.Errorf("after erasure %+v", data.Answers)
 	}
 	// With the line that bob joined, which retention treats as any message
-	// of its author (docs/adr/0024-system-messages.md).
+	// of its author (docs/explanation/system-messages.md).
 	if n, err := kept.ExpireMessages(context.Background(), records.Expiry{Before: now.Add(time.Hour)}); err != nil || n != 2 {
 		t.Fatalf("expire: %d, %v; want the form gone with its answers", n, err)
 	}

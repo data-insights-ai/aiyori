@@ -14,7 +14,7 @@ import (
 
 // parallel starts the step's branches, each a position of the run at its
 // first step, and holds the run's own position there until they join: all
-// of them ended, any one, or n (ADR 0037, "Steps"). The join cancels the
+// of them ended, any one, or n (docs/explanation/workflows.md, "Steps"). The join cancels the
 // branches still open, with the branches inside them, and closes their
 // forms; it gives the numbers of the branches that ended, from one.
 func (s *Service) parallel(ctx context.Context, a act) (outcome, error) {

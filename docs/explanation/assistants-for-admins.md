@@ -103,7 +103,7 @@ It waits for the yes of the person who asked before it:
 - does anything an AI rule marks as needing confirmation.
 
 A person may give a lasting yes within the levels the organization
-allows ([ADR 0031](../adr/0031-always-allow.md)).
+allows ([Trust rules](../explanation/trust-rules.md)).
 
 A run nobody waits on (observe mode, an event rule, a workflow's
 assistant step, a slash command, a due follow-up) refuses such a call.

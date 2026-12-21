@@ -13,7 +13,7 @@ import {
 import { type Workflow, type WorkflowKind, useWorkflowKinds } from '../queries';
 
 // A workflow's draft in the builder: changes stay a draft until "Save
-// version" (ADR 0037, "Authoring"). It is kept beyond the page, which
+// version" (docs/explanation/workflows.md, "Authoring"). It is kept beyond the page, which
 // the phone and desk layouts mount anew as a window resizes or a phone
 // turns, and when the person leaves and comes back.
 

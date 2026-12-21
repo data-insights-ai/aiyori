@@ -7,7 +7,7 @@ import "strings"
 // ValueType is the type of a value a trigger or step gives later steps.
 type ValueType string
 
-// The value types (ADR 0037, "Data between steps"). A place, a person, a
+// The value types (docs/explanation/workflows.md, "Data between steps"). A place, a person, a
 // message and an entry the engine produces are ids; only they may fill a
 // field that names a target.
 const (
@@ -37,7 +37,7 @@ type Kind struct {
 	check func(n node, c *checker)
 }
 
-// The steps' shared fields: what happens when a step fails (ADR 0037,
+// The steps' shared fields: what happens when a step fails (docs/explanation/workflows.md,
 // "Steps run in order").
 var failureFields = []Field{
 	{Name: "onFailure", Type: FieldChoice, Values: []string{"stop", "continue", "recover"},
@@ -49,7 +49,7 @@ var failureFields = []Field{
 // workflow's own channel when absent.
 var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel; the workflow's channel when absent, which a person's workflow has none of"}
 
-// Triggers are the trigger kinds of this release (ADR 0037, "Releases").
+// Triggers are the trigger kinds of this release (docs/explanation/workflows.md).
 var Triggers = []Kind{
 	{Name: "schedule", Fields: []Field{
 		{Name: "times", Type: FieldTimes, Doc: "times of day, HH:MM"},
@@ -114,7 +114,7 @@ var Triggers = []Kind{
 var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue"}
 
 // Steps are the step kinds of this release whose owning module exists;
-// document follows with ADR 0038's documents.
+// document follows with docs/explanation/documents-and-polls.md's documents.
 var Steps = []Kind{
 	{Name: "agent", Fields: []Field{
 		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
@@ -146,7 +146,7 @@ var Steps = []Kind{
 		{Name: "remindMinutes", Type: FieldNumber, Min: 15, Max: 10080, Doc: "remind who has not answered after N minutes"},
 		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "stop waiting after N minutes; 7 days when absent"},
 	}, Results: map[string]ValueType{"answeredBy": ValuePerson, "action": ValueChoice, "timedOut": ValueYesNo}},
-	// A poll asks the channel (ADR 0038, "In a workflow"): its question is
+	// A poll asks the channel (docs/explanation/documents-and-polls.md, "In a workflow"): its question is
 	// the message's text, its ballot always open, as chat's polls are.
 	{Name: "poll", Fields: []Field{
 		placeField,
@@ -206,7 +206,7 @@ var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"non
 		"beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)"}
 
 // The fixed bounds of this release, which protect the server whatever the
-// operator configures. The policy's limits (ADR 0037, "Limits") on
+// operator configures. The policy's limits (docs/explanation/workflows.md, "Limits") on
 // steps and intervals are checked against a definition by the module
 // (Checked.Steps, Checked.Interval): MaxSteps bounds their ceiling, and a
 // schedule fires at least daily.

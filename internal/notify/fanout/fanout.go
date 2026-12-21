@@ -346,7 +346,7 @@ func userIDs(recipients []notify.Recipient) []uuid.UUID {
 	return ids
 }
 
-// toolReadings tells identity of a posted message (ADR 0035): its direct
+// toolReadings tells identity of a posted message (docs/explanation/mcp-oauth.md): its direct
 // and mentioned recipients may be the author's own connected tool, which
 // then reads for its owner in the conversation, and its author may be a
 // tool that answered. Identity decides; only the owner's own message to

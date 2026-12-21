@@ -72,7 +72,7 @@ type InteractionAnswer struct {
 	Values     map[string]rich.FieldValue
 	AnsweredAt time.Time
 	// ReplacedAt is when a later vote on a poll replaced it, for an answer
-	// only a legal hold keeps (ADR 0023); zero for any other.
+	// only a legal hold keeps (docs/explanation/legal-holds.md); zero for any other.
 	ReplacedAt time.Time
 	// Kept marks an answer that left the chat, with its message or its
 	// erased author, and only a legal hold keeps (records.HeldMessage).

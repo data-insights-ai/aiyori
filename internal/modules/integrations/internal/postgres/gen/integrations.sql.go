@@ -239,8 +239,7 @@ type CopiedSourcesParams struct {
 }
 
 // The copied webhooks and commands, paused or not, a page after the
-// cursor id: the workflows module keeps each as its workflow is (ADR
-// 0037, "Rollback widens nothing"). A retired command is its workflow's
+// cursor id: the workflows module keeps each as its workflow is (docs/explanation/workflows.md, "Rollback widens nothing"). A retired command is its workflow's
 // endpoint.
 func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, copiedSources, arg.ID, arg.Limit)
@@ -859,7 +858,7 @@ SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, 
 
 // The webhooks that act on their creator's access: unprivileged and not
 // paused. A copied one's row pauses too, so a rollback to the release
-// before lets in nobody who lost access (ADR 0037, "Rollback widens
+// before lets in nobody who lost access (docs/explanation/workflows.md, "Rollback widens
 // nothing"); its workflow checks its own owner.
 func (q *Queries) WorkingWebhooks(ctx context.Context) ([]IntegrationsIntegration, error) {
 	rows, err := q.db.Query(ctx, workingWebhooks)

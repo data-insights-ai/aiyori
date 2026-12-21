@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// A run has one position per open branch (ADR 0037, "Durable state"):
+// A run has one position per open branch (docs/explanation/workflows.md, "Durable state"):
 // Position is the run's own, and each branch of a parallel step the run
 // started keeps where it is in the run's data, under BranchKey, as the
 // run keeps its thread and its reminders there. The value is the path of

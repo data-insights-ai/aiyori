@@ -70,7 +70,7 @@ type Wake struct {
 	// workflow's, which acts as its own account): it counts in no
 	// person's runs of the hour, only in the paying channel's.
 	Unowned bool `json:"unowned,omitzero"`
-	// Personal is a person's own workflow's step (ADR 0037, "Billing"):
+	// Personal is a person's own workflow's step (docs/explanation/workflows.md, "Billing"):
 	// the personal side of its owner pays, within their own runs of the
 	// hour, and no channel does (BilledChannelID is zero).
 	Personal bool `json:"personal,omitzero"`

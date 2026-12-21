@@ -49,7 +49,7 @@ type Ports struct {
 	// compliance.Hold too; chat keeps nothing back without it.
 	Holds chat.Holds
 	// EncryptionPolicy answers whether the organization forbids new end-to-end
-	// encrypted channels (holds module, ADR 0023); nothing forbids them
+	// encrypted channels (holds module, docs/explanation/legal-holds.md); nothing forbids them
 	// without it.
 	EncryptionPolicy chat.EncryptionPolicy
 	// Epochs is the MLS delivery service chat asks before it takes an

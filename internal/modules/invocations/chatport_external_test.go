@@ -176,7 +176,7 @@ func keepErased(t *testing.T, store *invocationstest.Store, yes invocations.Cons
 
 // With a guest among the members an agent that is no member reads no
 // more than the guest does: the conversation, but none of its documents,
-// which no operation open to a guest reads (ADR 0019); without a guest
+// which no operation open to a guest reads (docs/explanation/guests.md); without a guest
 // the policy's documents stay, and the asker's own reads cap it either
 // way.
 func TestThePortCapsAGrantByWhatAGuestReads(t *testing.T) {

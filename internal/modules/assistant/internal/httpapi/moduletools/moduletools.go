@@ -281,7 +281,7 @@ func Handler(p Ports) http.Handler {
 		to, err := Local(p.Sources).Recipients(r.Context(), run.at, c.Name, c.Input)
 		if err != nil {
 			// The assistant counts the call's recipients as unknown and
-			// outside: a failure here only makes it ask (ADR 0031).
+			// outside: a failure here only makes it ask (docs/explanation/trust-rules.md).
 			p.Log.LogAttrs(r.Context(), slog.LevelWarn, "a module tool's recipients", slog.String("tool", c.Name), slog.Any("error", err))
 			write(w, recipientsAnswer{Unknown: true})
 			return

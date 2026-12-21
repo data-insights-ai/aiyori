@@ -56,7 +56,7 @@ func (s *Service) UseWorkflowPrivileges(p WorkflowPrivileges) {
 
 // CallTarget is whether the endpoint h's call may be sent now, with the
 // privilege it is sent with: a retry checks the internal hosts again, so a
-// workflow whose owner is no longer an admin reaches none (ADR 0037,
+// workflow whose owner is no longer an admin reaches none (docs/explanation/workflows.md,
 // "Who it acts for").
 func (s *Service) CallTarget(ctx context.Context, h Integration) (bool, error) {
 	privileged := false

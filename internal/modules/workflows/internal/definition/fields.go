@@ -15,7 +15,7 @@ type FieldType string
 
 // The field types. Place, person, people and assistant name a target:
 // an id written in the definition, or a whole-value reference to an id
-// the engine produced, never text (ADR 0037, "Data fills text, never
+// the engine produced, never text (docs/explanation/workflows.md, "Data fills text, never
 // targets").
 const (
 	FieldText        FieldType = "text"
@@ -277,7 +277,7 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 }
 
 // example is a target written as {"example": "<label>"}: a shipped
-// template's stand-in for an id its applier gives (ADR 0037, "API and
+// template's stand-in for an id its applier gives (docs/explanation/workflows.md, "API and
 // MCP"). It is checked for its form only; the service refuses to store
 // one.
 func (c *checker) example(path string, t FieldType, m map[string]any) {

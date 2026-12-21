@@ -60,7 +60,7 @@ func closedAs(t *testing.T, store *invocationstest.Store, want invocations.Outco
 }
 
 // A slash command's call is an invocation of the command's account, an
-// agent of runtime none (ADR 0040, step 3): asked by the caller in the
+// agent of runtime none (ADR 0040): asked by the caller in the
 // conversation, one hop deep for a person, and closed as its call ended.
 func TestACommandsCallIsAnInvocationOfItsAgent(t *testing.T) {
 	h, store, alice, c, cmd := calling(t, func(egress.Request) (egress.Response, error) {

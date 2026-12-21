@@ -16,7 +16,7 @@ const choices: readonly Choice[] = ['workspace', 'act', 'propose'];
 
 /**
  * Whether what assistants and workflows change in a channel counts at
- * once or waits for a person (ADR 0038, "Autonomy"). Owners and admins
+ * once or waits for a person (docs/explanation/documents-and-polls.md, "Autonomy"). Owners and admins
  * choose (Edit, then Save: WCAG 3.2.2), everyone else reads it; a
  * workspace its admins hold to propose shows it locked, with why. A
  * direct conversation has none, an end-to-end encrypted channel nothing

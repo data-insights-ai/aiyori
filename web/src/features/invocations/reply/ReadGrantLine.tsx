@@ -8,7 +8,7 @@ type Message = components['schemas']['Message'];
 
 /**
  * The "read: …" line under the reply of an agent that was asked where it
- * is no member (ADR 0040, "Where it shows"): what its call could read
+ * is no member (docs/explanation/agents.md, "Where it shows"): what its call could read
  * there, so every reader sees how much of the conversation went to it.
  * Nothing on any other message.
  */

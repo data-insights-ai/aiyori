@@ -48,7 +48,7 @@ SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind IN ('inco
 -- name: WorkingWebhooks :many
 -- The webhooks that act on their creator's access: unprivileged and not
 -- paused. A copied one's row pauses too, so a rollback to the release
--- before lets in nobody who lost access (ADR 0037, "Rollback widens
+-- before lets in nobody who lost access (docs/explanation/workflows.md, "Rollback widens
 -- nothing"); its workflow checks its own owner.
 SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id;
 
@@ -123,8 +123,7 @@ WHERE id = $1 AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NU
 
 -- name: CopiedSources :many
 -- The copied webhooks and commands, paused or not, a page after the
--- cursor id: the workflows module keeps each as its workflow is (ADR
--- 0037, "Rollback widens nothing"). A retired command is its workflow's
+-- cursor id: the workflows module keeps each as its workflow is (docs/explanation/workflows.md, "Rollback widens nothing"). A retired command is its workflow's
 -- endpoint.
 SELECT id FROM integrations.integrations
 WHERE copied_at IS NOT NULL AND (kind IN ('incoming', 'outgoing', 'command') OR (kind = 'endpoint' AND workflow_id = id)) AND id > $1

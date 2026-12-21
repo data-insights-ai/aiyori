@@ -15,7 +15,7 @@ import {
 } from '../queries';
 
 /**
- * An outside agent's part in its dialog (ADR 0040, "The runtime"): its
+ * An outside agent's part in its dialog (docs/explanation/agents.md, "The runtime"): its
  * owner's opt-in to the invocation envelope, which with a webhook lets
  * people ask it where it is no member (askable), and out again, which
  * closes its open calls there; and its invocations. The opt-in is changed

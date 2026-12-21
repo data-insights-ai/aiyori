@@ -205,7 +205,7 @@ type BuiltinTool struct {
 // marked copied, so there is nothing to copy.
 var ErrCopySourceGone = errors.New("module: the copied source is gone")
 
-// CopySource is what a source of the upgrade's copies is (ADR 0037,
+// CopySource is what a source of the upgrade's copies is (docs/explanation/workflows.md,
 // "Rollback widens nothing"): gone (""), not copied yet, copied and
 // firing after a rollback (active), or copied and firing nothing then
 // (paused: a paused webhook or rule, a command that became its

@@ -6,7 +6,7 @@
 // deleted, for the integrations module. Messages are relayed with Post
 // (NewMessage.Origin), EditRelayed and Delete as the account the other
 // organization posts as, so this side's rules hold for them as for anyone
-// (docs/adr/0017-shared-channels-and-link-previews.md). It builds on
+// (docs/explanation/shared-channels.md). It builds on
 // chat's kernel (chat.Kernel).
 package relayed
 

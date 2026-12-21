@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package proxy is the only way out of the sandboxes of internet
-// skills (ADR 0010): an HTTP proxy on their network and on egress that
+// skills (docs/explanation/agent-tools.md): an HTTP proxy on their network and on egress that
 // connects to public addresses only, checked after DNS on every
 // connection by rho-kit's guard, so neither a name nor a redirect leads a
 // script to Aiyori, the host, a private or a metadata address. Only a

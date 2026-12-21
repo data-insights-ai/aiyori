@@ -2,7 +2,7 @@
 
 package postgres
 
-// What legal holds keep of the workflows (ADR 0023): every removal of
+// What legal holds keep of the workflows (docs/explanation/legal-holds.md): every removal of
 // runs takes chat.holds shared, reads the holds in its transaction and
 // removes only the runs no hold keeps (workflows.run_held). A workflow
 // whose runs a hold keeps is deleted as a row no reader sees, with those

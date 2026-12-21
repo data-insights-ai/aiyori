@@ -1,15 +1,13 @@
-# 0020 SCIM provisioning
-
-## Context
+# Provisioning over SCIM
 
 Without provisioning, people from an identity provider (Okta, Entra ID)
 are invited and removed by hand, and a leaver keeps their account. Both
 provision over SCIM 2.0 with a bearer token, a credential that creates
 and removes access (ADR 0009).
 
-## Decision
+## Overview
 
-- **One connection per sign-on provider** (ADR 0015).
+- **One connection per sign-on provider** ([Single sign-on](../explanation/sign-on.md)).
   `createScimConnection` makes a service account `SCIM: <provider>` with
   a key (`scim:read`, `scim:write`, at most one year) shown once;
   `rotateScimToken` replaces it. Both need an admin's browser session;
@@ -40,7 +38,7 @@ and removes access (ADR 0009).
   when disabling (the last admin stays), the account
   (`waysin.Of`). An emergency account is refused while the
   workspace is SSO only.
-- **Groups** from the provider are user groups (ADR 0014) marked
+- **Groups** from the provider are user groups ([User groups](../explanation/user-groups.md)) marked
   `groups.groups.managed_by`, changed only through SCIM, with only its
   managed accounts as members. The service account's key operations
   answer 409.

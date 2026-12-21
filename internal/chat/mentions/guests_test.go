@@ -12,7 +12,7 @@ import (
 )
 
 // In a public channel everyone may be mentioned, but a guest only while it
-// is a member: it reads no public channel besides (ADR 0019).
+// is a member: it reads no public channel besides (docs/explanation/guests.md).
 func TestAPublicChannelMentionsAGuestOnlyAsAMember(t *testing.T) {
 	h := chattest.NewStack(t)
 	ada, _ := h.Person(identity.RoleAdmin)

@@ -1,15 +1,13 @@
-# 0031 Always allow
+# Trust rules
 
-## Context
+The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 By default an assistant asks before every writing tool and every
-outbound call after a tool result (ADR 0010), which tires people out. A
+outbound call after a tool result ([Agent tools and sandbox](../explanation/agent-tools.md)), which tires people out. A
 person may take the risk; Aiyori adds countermeasures and does not
 refuse what the person allowed, as comparable assistants do.
 
-## Decision
-
-### Levels
+## Levels
 
 A confirmation offers, besides yes and no, within the organization's
 caps:
@@ -32,7 +30,7 @@ deny (or an allow that leaves the call out) wins over every trust, a
 `confirm` rule always asks, and among trust rules the most specific
 lifts: target, conversation, tool, all.
 
-### What always asks
+## What always asks
 
 Unless an organization `trust` rule names the guarded action
 (`guards`), even level 5 asks for: credentials typed in the browser,
@@ -44,7 +42,7 @@ with a key, and a task others read always ask; so does a
 `propose_skill` that tells people outside the conversation, whatever
 the rules.
 
-### Countermeasures
+## Countermeasures
 
 Each failure asks the person; none refuses.
 
@@ -99,11 +97,11 @@ Each failure asks the person; none refuses.
    0037). Runs nobody asked for (observe, event rules) get no writing
    tool.
 
-### Writes inside the conversation
+## Writes inside the conversation
 
 `propose_entries`, `create_document` and `edit_document` change only
 the conversation's own record and documents, marked with their `by`,
-shown in its history and undone in one action (ADR 0038). They are not
+shown in its history and undone in one action ([Record, documents and polls](../explanation/documents-and-polls.md)). They are not
 writing tools in the sense above: they ask nobody, follow the channel's
 autonomy instead of these levels, and run in unattended runs where the
 trigger offers them. An edit that adds a URL or mention appearing only
@@ -112,7 +110,7 @@ a message relayed from a shared channel, a file, a tool result, an
 assistant's own earlier output) becomes a proposal that names its
 source.
 
-### Admin caps
+## Admin caps
 
 `getAgentTrustPolicy` and `setAgentTrustPolicy` hold the highest
 level per tool group (calendar, Drive, documents, mail, web, browser,
@@ -122,7 +120,7 @@ lifetime of personal rules, default rate caps, and unattended use. A
 personal rule beyond the caps lifts nothing and is not offered.
 Organization rules are not capped.
 
-### Creation, audit and receipts
+## Creation, audit and receipts
 
 A trust rule creates access, so only a browser session creates one
 (`createAgentHook` with `trust`, a decision with `always`). The
@@ -169,7 +167,7 @@ others in the conversation see only that a rule allowed it.
   level-3 rules and rate caps bound that, receipts and audit show it.
 - The judge costs one small model call per judged call, paid by the run.
 
-## Alternatives
+## Alternatives weighed
 
 - **Keep refusing after a tool result**: takes the choice from the
   person.

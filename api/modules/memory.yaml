@@ -269,7 +269,7 @@ components:
             The URLs and mentions that made an assistant's or a workflow's
             entry a proposal in a channel that acts: what its run read carried
             them only in text no person who may post in the channel wrote
-            (ADR 0038). A poll's decision carries every URL and mention of a
+            (docs/explanation/documents-and-polls.md). A poll's decision carries every URL and mention of a
             poll no person sent, from the poll's message. Absent when there
             were none.
         text:

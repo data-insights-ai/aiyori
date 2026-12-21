@@ -11,7 +11,7 @@ import (
 )
 
 // Hold is what one legal hold keeps (the holds module,
-// docs/adr/0023-legal-hold-and-ediscovery.md): every message of its
+// docs/explanation/legal-holds.md): every message of its
 // channels, and every message its custodians wrote or that was written in
 // a direct conversation they are in, each only when written within
 // [From, To); a zero bound is open.

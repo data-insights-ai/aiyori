@@ -4,7 +4,7 @@ package definition
 
 // A workspace workflow's command may work in every channel and direct
 // conversation (everywhere), as an admin's registered command did before
-// 0.5.0 (ADR 0037, "Integrations, event rules and recurring tasks become
+// 0.5.0 (docs/explanation/workflows.md, "Integrations, event rules and recurring tasks become
 // workflows"): its leading calls and the post that answers the command
 // run in the request, so the answer comes as the command's did.
 

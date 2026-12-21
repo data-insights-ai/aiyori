@@ -1,4 +1,4 @@
--- Legal hold (docs/adr/0023-legal-hold-and-ediscovery.md). The holds
+-- Legal hold (docs/explanation/legal-holds.md). The holds
 -- come flattened as kinds, ids, froms and tos (heldArgs), which
 -- chat.held reads.
 

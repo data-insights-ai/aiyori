@@ -299,7 +299,7 @@ Channel owners and admins link and unlink groups:
 A guest never joins through a group. A channel cannot be made private
 while it has a link its owner could not make in a private channel;
 remove that link first. More in
-[ADR 0014](../../adr/0014-user-groups.md).
+[User groups](../../explanation/user-groups.md).
 
 ## Make an announcement channel
 

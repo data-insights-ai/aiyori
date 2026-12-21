@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package capabilities answers what an assistant can do when the caller
-// asks it (ADR 0029, getAssistantCapabilities): the effective setup of
+// asks it (docs/explanation/connectors.md, getAssistantCapabilities): the effective setup of
 // such a run, each skill, connector, rule and switch with whether it is
 // active and why not. It reads only what the caller may: an assistant
 // they see, a channel they are a member of, their own connections, and
@@ -221,8 +221,7 @@ func (s *Service) member(ctx context.Context, channelID uuid.UUID) error {
 	}
 }
 
-// guests reports a guest among the members of r's conversation (ADR
-// 0019), with whom a run uses only the connectors and connections that
+// guests reports a guest among the members of r's conversation (docs/explanation/guests.md), with whom a run uses only the connectors and connections that
 // conversation's own, as the answer's roster decides it: a channel's
 // members, or a direct conversation's, the asker and the assistant, so a
 // guest asking directly is one.

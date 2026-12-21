@@ -5,7 +5,7 @@ status: open
 depends: [TPL-10, WF-4]
 ---
 
-ADR 0039, "Release plan", in its 0.5.x form: it answers from the
+docs/explanation/templates.md, "Shipped templates", in its 0.5.x form: it answers from the
 record only; the channel's document joins in 0.6.0.
 
 Done when:

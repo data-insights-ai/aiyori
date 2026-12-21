@@ -20,7 +20,7 @@ SELECT * FROM invocations.invocations WHERE agent_id = ANY(sqlc.arg(agents)::uui
 -- name: ForgetAskers :exec
 -- Erased askers' invocations keep agent, conversation, trigger,
 -- outcome and cost and name nobody; a held conversation, or a hold naming
--- the asker as custodian, keeps them (ADR 0023). The caller holds
+-- the asker as custodian, keeps them (docs/explanation/legal-holds.md). The caller holds
 -- chat.HoldsLock shared and read the holds in its transaction.
 UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
 WHERE asker_id = ANY(sqlc.arg(people)::uuid[]) AND NOT asker_id = ANY(sqlc.arg(custodians)::uuid[])

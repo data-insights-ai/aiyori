@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package labels is channel labels (ADR 0037, "A label as a place"):
+// Package labels is channel labels (docs/explanation/workflows.md, "A label as a place"):
 // admins keep the set of labels, a channel's owners and admins put them
 // on the channel and take them off, and a workspace workflow that names a
 // label reaches every channel with it. It builds on chat's kernel.
@@ -55,7 +55,7 @@ func (s *Service) Label(ctx context.Context, id uuid.UUID) (Label, error) {
 }
 
 // insider is the caller unless a guest, who sees only the channels of
-// its invitation and not how the workspace sorts its channels (ADR 0019).
+// its invitation and not how the workspace sorts its channels (docs/explanation/guests.md).
 func insider(ctx context.Context) error {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {

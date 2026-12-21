@@ -10,7 +10,7 @@ import { type TrustPolicy, trustGroups, useSetTrustPolicy, useTrustPolicy } from
 const levels = ['ask', 'conversation', 'target', 'tool', 'all'] as const;
 
 /** Administration → AI → Rules: how far people may let assistants act
- * without asking (ADR 0031). The judge of risky calls has no switch. */
+ * without asking (docs/explanation/trust-rules.md). The judge of risky calls has no switch. */
 export function TrustPolicyPanel() {
   const { t } = useTranslation();
   const policy = useTrustPolicy();

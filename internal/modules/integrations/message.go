@@ -12,7 +12,7 @@ import (
 )
 
 // WebhookMessage is the message a body in today's incoming webhook
-// payload describes, as a workflow's post step posts it (ADR 0037,
+// payload describes, as a workflow's post step posts it (docs/explanation/workflows.md,
 // "Steps"): its text, its cards, buttons and a form, and the display
 // name and emoji it asks to show under, which only a webhook trigger that
 // allows overrides takes (PersonaOf). What would name a target is left

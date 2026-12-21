@@ -522,7 +522,7 @@ type VisitorMessagesRow struct {
 
 // A demo visitor's messages and the assistants' answers to them, but
 // those whose thread (a reply's: the reply) a hold covers in any message,
-// which stay and are never chosen again (ADR 0023). It locks them, so no
+// which stay and are never chosen again (docs/explanation/legal-holds.md). It locks them, so no
 // reply joins their threads until the transaction ends; HeldThreads then
 // checks again.
 func (q *Queries) VisitorMessages(ctx context.Context, arg VisitorMessagesParams) ([]VisitorMessagesRow, error) {

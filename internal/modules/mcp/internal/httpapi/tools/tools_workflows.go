@@ -12,7 +12,7 @@ import (
 
 // workflowTools list a channel's workflows and start one by its command,
 // through listWorkflows and startWorkflowRun: the same checks as over
-// REST, a key limited to channels included (ADR 0037, "API and MCP").
+// REST, a key limited to channels included (docs/explanation/workflows.md, "API and MCP").
 func workflowTools(o *ops, logger *slog.Logger) []httpapi.TaskTool {
 	return []httpapi.TaskTool{
 		{Name: "list_workflows", Register: httpapi.Handler(logger, o.listWorkflows),

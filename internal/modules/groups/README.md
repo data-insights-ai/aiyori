@@ -1,6 +1,6 @@
 # groups
 
-User groups (ADR 0014) such as `@backend`: a unique handle, a display
+User groups (docs/explanation/user-groups.md) such as `@backend`: a unique handle, a display
 name and people as members, mentioned as `<@group:id>`, added to a
 channel at once or linked to it, so the channel follows the group. A
 feature module (ADR 0018) behind the core port `chat.Groups`; chat never
@@ -15,8 +15,7 @@ imports it, and without the module a group mention reaches nobody.
 | `groupstest/` | the in-memory store and enabled people for tests |
 | `wire/` | `Module()`: the build and its `Provides` with `Ports.Groups` and `Ports.GroupClaims` (which changes no group while the module is switched off), the events it emits and hears (`Emits`, `Hears`), and chat's `GroupLinks` as its `Channels` |
 
-- A group is managed by hand, by an identity provider over SCIM (ADR
-  0020), or by a sign-on provider's group claim, never by two; a managed
+- A group is managed by hand, by an identity provider over SCIM (docs/explanation/provisioning.md), or by a sign-on provider's group claim, never by two; a managed
   group's members change only through its manager (409 otherwise).
 - Every change of members writes `group.member_added` or
   `group.member_removed` to the outbox; the module hears them and has

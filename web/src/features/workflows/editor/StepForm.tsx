@@ -12,7 +12,7 @@ import './editor.css';
 // The form of the trigger or of one step, built from its kind's schema.
 // A step's own lists of steps (a condition's branches, a parallel step's
 // branches, the steps that recover from its failure) are not fields of
-// its form: the builder's list and graph show them (ADR 0037,
+// its form: the builder's list and graph show them (docs/explanation/workflows.md,
 // "Authoring"). A parallel step's form adds and removes its branches.
 
 /** What a node's kind is called: a trigger's or a step's word, or the

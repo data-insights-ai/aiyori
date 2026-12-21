@@ -1,4 +1,4 @@
--- Sealed polls (ADR 0038, "Polls, sealed"): a poll of an end-to-end
+-- Sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"): a poll of an end-to-end
 -- encrypted channel and its ballots as the voters' devices sealed them.
 
 -- name: InsertSealedPoll :exec

@@ -52,7 +52,7 @@ type CallURL struct {
 }
 
 // Privileged reports whether w may reach a host admins listed as
-// internal: a workspace workflow, or a channel's an admin owns (ADR 0037,
+// internal: a workspace workflow, or a channel's an admin owns (docs/explanation/workflows.md,
 // "Who it acts for"); a person's own never, as it acts as the person
 // alone. owner is the owner as they authenticate now.
 func Privileged(w Workflow, owner identity.Principal) bool {
@@ -176,7 +176,7 @@ func (s *Service) SetBearerToken(ctx context.Context, id uuid.UUID, url, token s
 }
 
 // Confirm lets the current version's calls send without asking, from a
-// browser session (ADR 0037, "Autonomy"): its owner's, for a workspace
+// browser session (docs/explanation/workflows.md, "Autonomy"): its owner's, for a workspace
 // workflow the admin's who enabled the version. Its runs that wait for
 // it go on.
 func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
@@ -203,7 +203,7 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
 }
 
 // confirmIn confirms a version p wrote or enabled from a browser
-// session: writing it there is the confirmation (ADR 0037, "Autonomy").
+// session: writing it there is the confirmation (docs/explanation/workflows.md, "Autonomy").
 // The save recorded p as its enabler (Store.Insert, Event.Enables), so a
 // confirmation that fails to be written leaves the runs waiting with p
 // asked, never silent.

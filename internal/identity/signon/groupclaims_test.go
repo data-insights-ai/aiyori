@@ -46,7 +46,7 @@ func TestASignInAppliesTheGroupClaim(t *testing.T) {
 }
 
 // A guest's sign-in applies no group claim, whatever the claim lists, so
-// no group, and through it no channel, takes them (ADR 0014).
+// no group, and through it no channel, takes them (docs/explanation/user-groups.md).
 func TestAGuestsSignInAppliesNoGroupClaim(t *testing.T) {
 	s := newSignOnHarness(t)
 	c := &claimed{}

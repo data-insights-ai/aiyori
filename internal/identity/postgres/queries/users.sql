@@ -120,7 +120,7 @@ ORDER BY id;
 -- What a realtime connection stands on, in one read (ADR 0032): the
 -- account, its guest term, and the key or session its token names, each
 -- only when it is the account's. A key or session not asked for, or not
--- found, comes back empty; key_client_id names a grant (ADR 0035), which
+-- found, comes back empty; key_client_id names a grant (docs/explanation/mcp-oauth.md), which
 -- no connection stands on.
 SELECT sqlc.embed(u), g.expires_at AS guest_ends_at,
     k.id AS key_id, k.expires_at AS key_expires_at, k.revoked_at AS key_revoked_at, k.client_id AS key_client_id,

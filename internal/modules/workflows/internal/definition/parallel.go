@@ -8,7 +8,7 @@ import "maps"
 // configures: each open branch is acted on in every job of its run.
 const MaxBranches = 20
 
-// parallelKind runs its branches side by side and joins them (ADR 0037,
+// parallelKind runs its branches side by side and joins them (docs/explanation/workflows.md,
 // "Steps"). A branch is {"steps": [...]}; it reads the values of the
 // steps before the parallel step and its own, and the steps after the
 // join read every branch's (a branch the join canceled gave none).

@@ -61,8 +61,7 @@ func (s *Service) withKey(ctx context.Context, a identity.ProvisioningAccount) (
 
 // Connect creates a provider's provisioning: a service account "SCIM:
 // <provider>" and its key, with the scim scopes for the longest a key
-// may last, shown once. Only admins may, from a fresh browser session (ADR
-// 0020); identity.ErrConflict when the provider has one.
+// may last, shown once. Only admins may, from a fresh browser session (docs/explanation/provisioning.md); identity.ErrConflict when the provider has one.
 func (s *Service) Connect(ctx context.Context, providerID uuid.UUID) (Connected, error) {
 	p, err := s.kernel.RequireFreshAdminSession(ctx)
 	if err != nil {

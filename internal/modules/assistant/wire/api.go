@@ -102,7 +102,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	p.skills = told.skills(st.Skills, core.Chat, p.assistants, core.Audit, core.Logger)
 	skillsService := p.skills
 	// Templates apply skill parts through the service they are offered
-	// (ADR 0039), which skills build on, so the binding comes after.
+	// (docs/explanation/templates.md), which skills build on, so the binding comes after.
 	p.assistants.UseSkillParts(skills.ForTemplates{Service: skillsService})
 	p.proposals = told.apiProposals(st.Proposals, skillsService, core.Audit)
 	connectorService, err := module.Need[*connectors.Service](core, connectors.ModuleName)
@@ -242,7 +242,7 @@ func sweepRunKeys(logger *slog.Logger, identities module.Accounts) func(context.
 // assistantService is the assistants' service in the api, which starts
 // translations through the commands it returns too: they check what they
 // can as the caller, record the run and hand it to the work role, which
-// answers (ADR 0005, ADR 0013).
+// answers (docs/explanation/assistants.md#who-pays, ADR 0013).
 func assistantService(core module.Core, st APIStores, cfg aiConfig, bills *billing.Service, queue *jobQueue) (*assistant.Service, *commands.Commands) {
 	store := st.Assistants
 	answers := commandAnswers(core.Redis, cfg)

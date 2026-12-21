@@ -150,7 +150,7 @@ func ResultsRead(turns []runs.Turn) []memory.Material {
 }
 
 // rosterOf reads, once a call needs it, the directory as the conversation
-// of channelID names it, with its members: beside a guest (ADR 0019) the
+// of channelID names it, with its members: beside a guest (docs/explanation/guests.md) the
 // members alone, so an owner is never someone the guest does not see.
 func rosterOf(people runs.Directory, members ChannelMembers, channelID uuid.UUID) func(context.Context) (runs.Roster, error) {
 	return func(ctx context.Context) (runs.Roster, error) {
@@ -264,7 +264,7 @@ func ownerNamed(people runs.Roster, raw string) (uuid.UUID, error) {
 var errNoOwner = refusal{"Nobody has that ref or exact name; leave the owner out and a person sets it."}
 
 // ambiguous is the answer for a name several people have; beside a guest
-// (ADR 0019) it is errNoOwner, so the answers tell the guest nothing about
+// (docs/explanation/guests.md) it is errNoOwner, so the answers tell the guest nothing about
 // who exists.
 func ambiguous(people runs.Roster) error {
 	if people.Guests() {
