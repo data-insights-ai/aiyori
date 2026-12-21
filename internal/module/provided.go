@@ -229,6 +229,9 @@ type Copies interface {
 	// ResumeCopy undoes RetireCopy's pause of a rule once its workflow runs
 	// again; a task it deleted stays gone.
 	ResumeCopy(ctx context.Context, id uuid.UUID) error
+	// CopySourceThere reports whether a rule or a task of id is there,
+	// copied or not.
+	CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // CopiedRule is a channel's event rule as the copy reads it: Kind is

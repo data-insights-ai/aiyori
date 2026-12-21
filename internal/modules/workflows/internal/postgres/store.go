@@ -83,20 +83,27 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 			return err
 		}
 		for _, ev := range evs {
-			if err := writeChanged(ctx, s.events, ev); err != nil {
+			if err := s.tell(ctx, ev); err != nil {
 				return err
-			}
-			if err := s.notify(ctx, ev.Notices); err != nil {
-				return err
-			}
-			if ev.Review {
-				if err := s.tellChanged(ctx, ev.WorkflowID, []uuid.UUID{ev.PersonID}); err != nil {
-					return err
-				}
 			}
 		}
 		return nil
 	})
+}
+
+// tell writes ev in ctx's transaction: the lists' event, its notices
+// and, for a review, the person's Waiting for you.
+func (s *Store) tell(ctx context.Context, ev workflows.Event) error {
+	if err := writeChanged(ctx, s.events, ev); err != nil {
+		return err
+	}
+	if err := s.notify(ctx, ev.Notices); err != nil {
+		return err
+	}
+	if !ev.Review {
+		return nil
+	}
+	return s.tellChanged(ctx, ev.WorkflowID, []uuid.UUID{ev.PersonID})
 }
 
 // writeCommandsChanged tells every composer that its menu may have

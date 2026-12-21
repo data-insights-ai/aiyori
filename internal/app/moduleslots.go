@@ -288,3 +288,10 @@ func (c copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
 	}
 	return nil
 }
+
+func (c copies) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
+	if p := c.provider(); p != nil {
+		return p.CopySourceThere(ctx, id)
+	}
+	return false, nil
+}

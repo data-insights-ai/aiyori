@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
@@ -93,48 +94,63 @@ func confirmCopy(ctx context.Context, q *gen.Queries, c workflows.Copy, version 
 }
 
 // RefreshCopy implements workflows.Store: a copy only the copy wrote and
-// that does not run yet takes c's definition, when it differs, as a new
-// version, and c's pause. One a person enabled, disabled or wrote a
-// version of stays theirs: it gets no version and no confirmation.
+// that does not run yet takes c's definition, when it differs or its
+// owner changed, as a new version, and c's owner and pause. One a person
+// enabled, disabled or wrote a version of stays theirs: it gets no
+// version and no confirmation. Its lists hear of it, and a copy newly
+// held for review tells its person, as InsertCopy does.
 func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 	w := c.Workflow
-	return s.inTx(ctx, func(q *gen.Queries) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
 		held, err := q.HeldCopyForRefresh(ctx, w.ID)
-		version := held.Version
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // running, gone, or touched by a person: theirs now
 		}
 		if err != nil {
 			return err
 		}
-		def, err := q.VersionOf(ctx, gen.VersionOfParams{WorkflowID: w.ID, Version: version})
-		if err != nil {
+		if err := s.refresh(ctx, q, c, held); err != nil {
 			return err
 		}
-		ownerID, _ := rowOwner(w)
-		params := gen.RefreshCopiedWorkflowParams{
-			ID: w.ID, Version: version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
-			OwnerID: ownerID, AccountID: nullable(w.AccountID),
+		ev := copyEvent(c)
+		if maybe.Value(held.PausedReason) == workflows.ErrorReview {
+			ev.Notices = nil // told when it was first held for review
 		}
-		// A new owner (a webhook resumed in the release before) enables and
-		// confirms a version of their own, as the copy of their webhook.
-		if sameJSON(def, w.Definition) && maybe.Value(held.Owner) == w.OwnerID {
-			_, err := q.RefreshCopiedWorkflow(ctx, params)
-			return err
-		}
-		next, now := int(version)+1, w.CreatedAt
-		err = q.InsertVersion(ctx, gen.InsertVersionParams{
-			WorkflowID: w.ID, Version: version32(next), Definition: w.Definition, CreatedBy: nullable(w.OwnerID), CreatedAt: now,
-		})
-		if err != nil {
-			return err
-		}
-		params.Version = version32(next)
-		if _, err := q.RefreshCopiedWorkflow(ctx, params); err != nil {
-			return err
-		}
-		return confirmCopy(ctx, q, c, next, now)
+		return s.tell(ctx, ev)
 	})
+}
+
+// refresh writes c into the held copy read as held.
+func (s *Store) refresh(ctx context.Context, q *gen.Queries, c workflows.Copy, held gen.HeldCopyForRefreshRow) error {
+	w := c.Workflow
+	def, err := q.VersionOf(ctx, gen.VersionOfParams{WorkflowID: w.ID, Version: held.Version})
+	if err != nil {
+		return err
+	}
+	ownerID, _ := rowOwner(w)
+	params := gen.RefreshCopiedWorkflowParams{
+		ID: w.ID, Version: held.Version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
+		OwnerID: ownerID, AccountID: nullable(w.AccountID),
+	}
+	// A new owner (a webhook resumed in the release before) enables and
+	// confirms a version of their own, as the copy of their webhook.
+	if sameJSON(def, w.Definition) && maybe.Value(held.Owner) == w.OwnerID {
+		_, err := q.RefreshCopiedWorkflow(ctx, params)
+		return err
+	}
+	next, now := int(held.Version)+1, w.CreatedAt
+	err = q.InsertVersion(ctx, gen.InsertVersionParams{
+		WorkflowID: w.ID, Version: version32(next), Definition: w.Definition, CreatedBy: nullable(w.OwnerID), CreatedAt: now,
+	})
+	if err != nil {
+		return err
+	}
+	params.Version = version32(next)
+	if _, err := q.RefreshCopiedWorkflow(ctx, params); err != nil {
+		return err
+	}
+	return confirmCopy(ctx, q, c, next, now)
 }
 
 // sameJSON reports whether a and b hold the same JSON value, as jsonb
@@ -145,25 +161,35 @@ func sameJSON(a, b []byte) bool {
 }
 
 // DropHeldCopy implements workflows.Store: a copy only the copy wrote
-// (HeldCopyForRefresh), which never ran, goes as Delete takes a workflow;
-// one a person enabled, disabled or wrote a version of meanwhile stays.
+// (HeldCopyForRefresh), which never ran, goes as Delete takes a workflow,
+// with ev; one a person enabled, disabled or wrote a version of meanwhile
+// stays, and nothing is told.
 func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		if err := s.q(ctx).LockWorkflowRuns(ctx, id); err != nil {
+		q := s.q(ctx)
+		if err := q.LockWorkflowRuns(ctx, id); err != nil {
 			return err
 		}
-		return s.inTx(ctx, func(q *gen.Queries) error {
-			if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			} else if err != nil {
-				return err
-			}
-			accounts, err := removeWorkflows(ctx, q, []uuid.UUID{id}, records.HeldScope{})
-			if err != nil || len(accounts) == 0 {
-				return err
-			}
+		if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		accounts, err := removeWorkflows(ctx, q, []uuid.UUID{id}, records.HeldScope{})
+		if err != nil {
+			return err
+		}
+		if len(accounts) > 0 {
 			tx, _ := pgxbackend.TxFromContext(ctx)
-			return s.queue.RetireTx(ctx, tx, accounts[0], id)
-		}, ev)
+			if err := s.queue.RetireTx(ctx, tx, accounts[0], id); err != nil {
+				return err
+			}
+		}
+		return s.tell(ctx, ev)
 	})
+}
+
+// HeldCopies implements workflows.Store.
+func (s *Store) HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).HeldCopies(ctx, gen.HeldCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
 }

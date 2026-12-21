@@ -33,6 +33,7 @@ type Store interface {
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
+	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
 // Webhooks hands over the incoming and outgoing webhooks; the
@@ -43,6 +44,7 @@ type Webhooks interface {
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
 	ResumeCopy(ctx context.Context, id, by uuid.UUID) error
+	CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a

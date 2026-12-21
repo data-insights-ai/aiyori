@@ -126,6 +126,14 @@ func (s *Service) reconcile(ctx context.Context) (int, error) {
 		_, rulesErr := each(ctx, "copied rule or task", s.p.Rules.ActiveCopies, self, settle)
 		err = errors.Join(err, rulesErr)
 	}
+	_, droppedErr := each(ctx, "held copy", s.p.Store.HeldCopies, self, func(ctx context.Context, id uuid.UUID) error {
+		dropped, err := s.orphan(ctx, id)
+		if dropped {
+			changed++
+		}
+		return err
+	})
+	err = errors.Join(err, droppedErr)
 	return changed, err
 }
 
@@ -214,4 +222,18 @@ func (s *Service) drop(ctx context.Context, id uuid.UUID) error {
 		ev.ChannelID, ev.PersonID = uuid.UUID{}, w.OwnerID
 	}
 	return s.p.Store.DropHeldCopy(ctx, id, ev)
+}
+
+// orphan drops a held copy whose source went after a mark failed (it
+// changed, then was deleted before the next round), which no round would
+// list again.
+func (s *Service) orphan(ctx context.Context, id uuid.UUID) (bool, error) {
+	there, err := s.p.Webhooks.CopySourceThere(ctx, id)
+	if err == nil && !there && s.p.Rules != nil {
+		there, err = s.p.Rules.CopySourceThere(ctx, id)
+	}
+	if err != nil || there {
+		return false, err
+	}
+	return true, s.drop(ctx, id)
 }

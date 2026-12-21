@@ -4,6 +4,7 @@ package integrations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"uuid"
 
@@ -135,4 +136,14 @@ func (s *Service) PostCopied(ctx context.Context, id uuid.UUID, body []byte, wit
 		return chat.MessageView{}, fmt.Errorf("%w: the webhook's workflow does not run here", ErrUnavailable)
 	}
 	return p.PostCopied(ctx, id, body, with)
+}
+
+// CopySourceThere reports whether the webhook or command of id is there,
+// copied or not: a held copy whose source went goes too.
+func (s *Service) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, err := s.p.Store.IntegrationByID(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }

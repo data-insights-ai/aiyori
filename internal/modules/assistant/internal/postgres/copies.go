@@ -143,3 +143,9 @@ func (c *Copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) err
 func (c *Copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
 	return c.q(ctx).ResumeCopiedRule(ctx, gen.ResumeCopiedRuleParams{ID: id, At: c.now()})
 }
+
+// CopySourceThere implements module.Copies.
+func (c *Copies) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
+	there, err := c.q(ctx).CopySourceExists(ctx, id)
+	return there.Bool, err
+}

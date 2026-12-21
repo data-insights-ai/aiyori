@@ -269,6 +269,14 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 		return nil // running, gone, or touched by a person, as in postgres
 	}
 	w := &s.workflows[i]
+	ev := workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Review: c.Workflow.PausedReason == workflows.ErrorReview}
+	if w.Personal() {
+		ev.ChannelID, ev.PersonID = uuid.UUID{}, w.OwnerID
+	}
+	if w.PausedReason != workflows.ErrorReview {
+		ev.Notices = c.Notices // told once, when first held for review
+	}
+	s.events = append(s.events, ev)
 	w.PausedReason = c.Workflow.PausedReason
 	sameOwner := w.OwnerID == c.Workflow.OwnerID
 	if !w.Personal() && c.Workflow.OwnerID != (uuid.UUID{}) {
@@ -316,4 +324,18 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	s.remove(i, records.HeldScope{})
 	s.events = append(s.events, ev)
 	return nil
+}
+
+// HeldCopies implements workflows.Store.
+func (s *Store) HeldCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []uuid.UUID
+	for _, w := range s.workflows {
+		if heldCopy(w) && after.Compare(w.ID) < 0 {
+			out = append(out, w.ID)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
 }
