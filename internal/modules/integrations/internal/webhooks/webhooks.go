@@ -126,6 +126,11 @@ func (s *Service) webhook(ctx context.Context, id uuid.UUID) (integrations.Integ
 	if i.Kind == integrations.KindCommand {
 		return integrations.Integration{}, integrations.Managed{}, integrations.ErrNotFound
 	}
+	// A copied webhook's row is its workflow's (ADR 0037): only the workflows
+	// module changes it, after its own check of the workflow's managers.
+	if i.CopiedAt != nil {
+		return integrations.Integration{}, integrations.Managed{}, fmt.Errorf("%w: this webhook is a workflow now", integrations.ErrConflict)
+	}
 	m, err := s.ManageChannel(ctx, i.ChannelID)
 	if errors.Is(err, chat.ErrNotFound) {
 		return integrations.Integration{}, integrations.Managed{}, integrations.ErrNotFound

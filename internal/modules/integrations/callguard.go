@@ -18,9 +18,16 @@ func dataBinding(kind string, id uuid.UUID) []string {
 	return []string{"workflow-" + kind, id.String()}
 }
 
-// OpenCallBody is what the call d sends.
-func (s *Service) OpenCallBody(ctx context.Context, d Delivery) ([]byte, error) {
-	return s.p.Sealer.Open(ctx, d.Body, dataBinding("call", d.ID)...)
+// OpenCallBody is what the call d sends to url.
+func (s *Service) OpenCallBody(ctx context.Context, d Delivery, url string) ([]byte, error) {
+	return s.p.Sealer.Open(ctx, d.Body, callBinding(d.ID, url)...)
+}
+
+// callBinding binds a call's body to its id and the URL it was queued
+// for: a row whose URL changed since sends nothing, as its body no longer
+// opens.
+func callBinding(id uuid.UUID, url string) []string {
+	return append(dataBinding("call", id), url)
 }
 
 // SealAnswer seals what the receiver of the call d answered.

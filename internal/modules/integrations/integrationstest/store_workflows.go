@@ -101,7 +101,7 @@ func (s *Store) DeleteWorkflowRows(_ context.Context, workflowID uuid.UUID) erro
 	defer s.lock()()
 	gone := map[uuid.UUID]bool{}
 	maps.DeleteFunc(s.d.integrations, func(id uuid.UUID, i integrations.Integration) bool {
-		gone[id] = i.WorkflowID == workflowID
+		gone[id] = i.WorkflowID == workflowID || id == workflowID && i.CopiedAt != nil
 		return gone[id]
 	})
 	maps.DeleteFunc(s.d.deliveries, func(_ uuid.UUID, d integrations.Delivery) bool { return gone[d.IntegrationID] })

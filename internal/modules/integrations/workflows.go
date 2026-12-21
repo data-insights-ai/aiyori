@@ -273,7 +273,10 @@ func (s *Service) Call(ctx context.Context, c Call) error {
 	if err != nil {
 		return err
 	}
-	if e.Privileged != c.Privileged {
+	// A copied webhook's row keeps the privilege the release before
+	// gave it: a rollback inherits none from the workflow, whose privilege
+	// each attempt derives again (CallTarget).
+	if e.Privileged != c.Privileged && e.CopiedAt == nil {
 		e.Privileged = c.Privileged
 		if err := s.p.Store.UpdateIntegration(ctx, e); err != nil {
 			return err
@@ -286,7 +289,7 @@ func (s *Service) Call(ctx context.Context, c Call) error {
 	if len(body) > MaxCallBody {
 		return Invalid("body", fmt.Sprintf("at most %d bytes", MaxCallBody))
 	}
-	sealedBody, err := s.p.Sealer.Seal(ctx, body, dataBinding("call", c.ID)...)
+	sealedBody, err := s.p.Sealer.Seal(ctx, body, callBinding(c.ID, e.URL)...)
 	if err != nil {
 		return err
 	}

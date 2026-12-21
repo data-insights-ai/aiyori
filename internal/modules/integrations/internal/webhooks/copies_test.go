@@ -156,3 +156,93 @@ func TestACopiedWebhooksRowPausesSilentlyWhenItsCreatorLeaves(t *testing.T) {
 		t.Errorf("told %+v", told)
 	}
 }
+
+// Only the workflows module changes a copied webhook's row, after its own
+// check: the old operations refuse to change its URL, trigger words or
+// bearer token, to rotate its secret, to resume it or to delete it.
+func TestTheOldOperationsLeaveACopiedWebhookAlone(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, _, w := outgoing(h)
+	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		t.Fatal(err)
+	}
+	url, token := "https://evil.example.org/hook", "Bearer x"
+	_, err := h.Webhooks.UpdateWebhook(alice, w.ID, integrations.WebhookChange{URL: &url, BearerToken: &token})
+	if !errors.Is(err, integrations.ErrConflict) {
+		t.Errorf("update: %v", err)
+	}
+	if _, err := h.Webhooks.RotateWebhookSecret(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
+		t.Errorf("rotate: %v", err)
+	}
+	if _, err := h.Webhooks.ResumeWebhook(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
+		t.Errorf("resume: %v", err)
+	}
+	if err := h.Webhooks.DeleteWebhook(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
+		t.Errorf("delete: %v", err)
+	}
+	got, err := h.Store.IntegrationByID(t.Context(), w.ID)
+	if err != nil || got.URL != "https://ci.example.org/hook" || got.Bearer != nil {
+		t.Errorf("the row changed: %+v %v", got, err)
+	}
+}
+
+// A call goes only to the URL it was queued for: one whose row's URL
+// changed since sends nothing. Its privilege is the call's alone, never
+// written onto the copied row, so a rollback inherits none.
+func TestACallThroughACopiedRowKeepsItsURLAndLeavesItsPrivilege(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	h.Sender.Answer = func(egress.Request) (egress.Response, error) { return egress.Response{Status: 200}, nil }
+	_, _, w := outgoing(h)
+	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		t.Fatal(err)
+	}
+	id, err := call(h, w.ID, "https://ci.example.org/hook", true, `{"a":1}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := h.Store.IntegrationByID(t.Context(), w.ID)
+	if err != nil || row.Privileged {
+		t.Errorf("the call's privilege landed on the copied row: %+v %v", row, err)
+	}
+	row.URL = "https://evil.example.org/hook"
+	if err := h.Store.UpdateIntegration(t.Context(), row); err != nil {
+		t.Fatal(err)
+	}
+	h.DeliverDue()
+	if reqs := h.Sender.Requests(); len(reqs) != 0 {
+		t.Errorf("sent to a URL the call was not queued for: %+v", reqs)
+	}
+	out, err := h.Service.CallOutcomeOf(t.Context(), id)
+	if err != nil || out.Delivered {
+		t.Errorf("outcome %+v %v", out, err)
+	}
+}
+
+// Deleting a copied webhook's workflow deletes the webhook's row with its
+// deliveries and the bodies it received: its token takes nothing, now or
+// in the release before after a rollback.
+func TestRemovingACopiedWorkflowDeletesItsWebhook(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, _ := h.Member()
+	c := h.Channel(alice, "ops", chat.KindPublic)
+	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		t.Fatal(err)
+	}
+	received, err := h.Service.ReceiveWorkflow(t.Context(), w.ID, []byte(`{"text":"hi"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Service.RemoveWorkflow(t.Context(), w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Store.IntegrationByID(t.Context(), w.ID); !errors.Is(err, integrations.ErrNotFound) {
+		t.Errorf("the copied row stays: %v", err)
+	}
+	if _, err := h.Service.ReceivedBody(t.Context(), received); !errors.Is(err, integrations.ErrNotFound) {
+		t.Errorf("the received body stays: %v", err)
+	}
+	if err := h.Webhooks.VerifyToken(t.Context(), w.ID, w.Secret); !errors.Is(err, integrations.ErrBadToken) {
+		t.Errorf("the token still verifies: %v", err)
+	}
+}

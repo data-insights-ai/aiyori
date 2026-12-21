@@ -29,7 +29,7 @@ func (s *Service) attemptCall(ctx context.Context, h integrations.Integration, d
 		return s.outcome(d, 0, err)
 	}
 	h.Privileged = privileged
-	body, err := s.OpenCallBody(ctx, d)
+	body, err := s.OpenCallBody(ctx, d, h.URL)
 	if err != nil {
 		return s.outcome(d, 0, err)
 	}
