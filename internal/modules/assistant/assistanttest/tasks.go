@@ -122,7 +122,7 @@ func (s *Tasks) AssistantTasksOf(_ context.Context, userID, assistantID, after u
 	var out []tasks.AssistantTask
 	for _, t := range s.data().tasks {
 		mine := assistantID == (uuid.UUID{}) && t.UserID == userID || assistantID != (uuid.UUID{}) && t.AssistantID == assistantID
-		if mine && t.ID.Compare(after) > 0 {
+		if mine && !t.Copied && t.ID.Compare(after) > 0 {
 			out = append(out, t)
 		}
 	}

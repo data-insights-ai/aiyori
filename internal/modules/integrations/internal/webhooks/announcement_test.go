@@ -19,7 +19,7 @@ func TestAnIncomingWebhookPostsInAnAnnouncementChannelAsAPoster(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "releases", chat.KindPrivate)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy bot"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy bot"})
 	if _, err := h.Parts.UpdateChannel(alice, c.ID, channels.ChannelChange{PostingMode: new(chat.PostingAnnouncement)}); err != nil {
 		t.Fatal(err)
 	}

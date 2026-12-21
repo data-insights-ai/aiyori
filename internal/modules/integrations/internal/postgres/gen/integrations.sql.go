@@ -632,8 +632,8 @@ type ResumeCopiedParams struct {
 
 // Marks a webhook or command copied and resumes a webhook whose copy runs
 // as it was copied, so after a rollback it runs as its workflow does: as
-// the person who owns the workflow, as the release before's own resume
-// (ResumeWebhook) makes them its creator; one an admin made reaches
+// the person who owns the workflow, as the release before.s own resume
+// (its resumeWebhook) makes them its creator; one an admin made reaches
 // internal hosts only while the workflow still may (may_reach_internal).
 func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
 	_, err := q.db.Exec(ctx, resumeCopied,
@@ -643,23 +643,6 @@ func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) erro
 		arg.ID,
 	)
 	return err
-}
-
-const resumeWebhook = `-- name: ResumeWebhook :execrows
-UPDATE integrations.integrations SET paused_at = NULL, paused_notified = '{}', created_by = $2 WHERE id = $1
-`
-
-type ResumeWebhookParams struct {
-	ID        uuid.UUID
-	CreatedBy uuid.UUID
-}
-
-func (q *Queries) ResumeWebhook(ctx context.Context, arg ResumeWebhookParams) (int64, error) {
-	result, err := q.db.Exec(ctx, resumeWebhook, arg.ID, arg.CreatedBy)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const retireCopiedCommand = `-- name: RetireCopiedCommand :exec

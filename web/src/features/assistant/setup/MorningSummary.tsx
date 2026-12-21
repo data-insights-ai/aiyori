@@ -1,55 +1,64 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Notice, NoticeTitle, Panel, Stack, TextField } from '@data-insights-ai/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTimeZone } from '../../people';
-import { addDays, atDayTime, dayIn, wallClock } from '../../../ui/when';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
-import { assistantTaskKeys } from '../tasks';
-import { ChannelField } from '..';
 
-/** The next weekday at the time of day "HH:MM" in `zone`, which keeps
- * the day: the first run of a task on weekdays. */
-function nextWeekday(time: string, zone: string, now = new Date()): Date {
-  const [h = 8, m = 0] = time.split(':').map(Number);
-  for (let ahead = 0; ; ahead++) {
-    const at = atDayTime(addDays(dayIn(now, zone), ahead), h, m, zone) ?? now;
-    const weekday = wallClock(at, zone).weekday;
-    if (at > now && weekday !== 0 && weekday !== 6) return at;
-  }
-}
+/** The weekdays of a workflow's schedule trigger. */
+const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
 
+/** Sets up the summary as the person's own workflow (ADR 0037): on
+ * weekdays at the time in their zone, the agent answers in their direct
+ * conversation with it, which opens first. Settings → Workflows lists it,
+ * and workflow.changed tells the list. */
 function useSetMorningSummary() {
-  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: {
+    mutationFn: async (s: {
       agentId: string;
+      name: string;
       instruction: string;
-      firstRunAt: string;
+      time: string;
       timeZone: string;
-      channelId?: string;
     }) => {
-      const { data, error, response } = await api.POST('/agent-tasks', {
-        body: { ...body, repeat: 'weekdays' },
+      const direct = await api.POST('/direct-channels', { body: { userIds: [s.agentId] } });
+      if (direct.error) fail(direct.error, direct.response);
+      const { data, error, response } = await api.POST('/workflows', {
+        body: {
+          scope: 'person',
+          name: s.name,
+          definition: {
+            trigger: { kind: 'schedule', times: [s.time], timeZone: s.timeZone, weekdays },
+            steps: [
+              {
+                id: 'summary',
+                kind: 'agent',
+                agentId: s.agentId,
+                place: direct.data.id,
+                instruction: s.instruction,
+                thread: 'none',
+              },
+            ],
+          },
+        },
       });
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: assistantTaskKeys }),
   });
 }
 
 /**
- * Offers a person who just set up their own assistant a ready recurring
- * task: a summary on weekdays at a time, of a channel they read if they
- * choose one, answered in their direct conversation with it and paid as
- * their own use. The instruction is in their language, so the assistant
- * answers in it. Nothing runs unless they set it up.
+ * Offers a person who just set up their own assistant a ready workflow of
+ * their own: a summary on weekdays at a time, answered in their direct
+ * conversation with it and paid as their own use. The instruction is in
+ * their language, so the assistant answers in it. Nothing runs unless
+ * they set it up.
  */
 export function MorningSummary({ agentId, name }: { agentId: string; name: string }) {
   const { t } = useTranslation();
@@ -57,7 +66,6 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
   const id = useId();
   const set = useSetMorningSummary();
   const [time, setTime] = useState('08:00');
-  const [channelId, setChannelId] = useState('');
   if (set.data)
     return (
       <Notice tone="ok" variant="line">
@@ -71,10 +79,10 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
           event.preventDefault();
           set.mutate({
             agentId,
+            name: t('agents.morning.workflow', { name }),
             instruction: t('agents.morning.instruction'),
-            firstRunAt: nextWeekday(time, zone).toISOString(),
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            ...(channelId ? { channelId } : {}),
+            time,
+            timeZone: zone,
           });
         }}
       >
@@ -89,12 +97,6 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
             onChange={(event) => {
               setTime(event.target.value);
             }}
-          />
-          <ChannelField
-            id={`${id}-channel`}
-            label={t('agents.morning.channel')}
-            value={channelId}
-            onChange={setChannelId}
           />
           <div>
             <Button type="submit" loading={set.isPending}>

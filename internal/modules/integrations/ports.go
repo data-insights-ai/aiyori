@@ -47,8 +47,6 @@ type Store interface {
 	// if it still works, is not privileged and creator still created it;
 	// false when it did not pause.
 	PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, notified []uuid.UUID, creator uuid.UUID) (bool, error)
-	// ResumeWebhook makes a webhook work again on createdBy's access.
-	ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error
 	// UpdateSecret stores a new token hash or secret salt.
 	UpdateSecret(ctx context.Context, id uuid.UUID, tokenHash, salt []byte) error
 	DeleteIntegration(ctx context.Context, id uuid.UUID) error
@@ -149,11 +147,10 @@ type BodyReader interface {
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
-// Accounts creates the service accounts integrations post as and disables
-// them when an integration goes, and tells of the service account an
+// Accounts disables the service accounts integrations post as
+// when an integration goes, and tells of the service account an
 // account webhook sends for; the identity service answers it.
 type Accounts interface {
-	CreateIntegrationAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 	// ServiceAccount is a service account, disabled ones too;
 	// identity.ErrNotFound for any other id and for a workflow's, which

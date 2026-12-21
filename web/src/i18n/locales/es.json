@@ -957,8 +957,7 @@
       "nameTaken": "Ese nombre ya está en uso.",
       "record": "Registro",
       "edit": "Editar",
-      "facts": "Nombre, tema y descripción",
-      "integrations": "Integraciones"
+      "facts": "Nombre, tema y descripción"
     },
     "files": {
       "kind": "Tipo",
@@ -2327,7 +2326,6 @@
     },
     "log": {
       "title": "Entregas de {{name}}",
-      "callsOf": "Llamadas de {{name}}",
       "none": "Aún no se ha entregado nada",
       "attempts_one": "{{count}} intento",
       "attempts_other": "{{count}} intentos",
@@ -2346,75 +2344,7 @@
       "urlTitle": "Copie ahora la URL de {{name}}"
     },
     "webhook": {
-      "title": "Webhooks",
-      "paused": "En pausa",
-      "pausedBody": "Quien lo creó perdió el acceso a este canal, por eso no envía nada ni acepta mensajes. Reanúdelo y desde entonces funcionará con su acceso.",
-      "resume": "Reanudar webhook",
-      "intro": "Los webhooks entrantes permiten que otras herramientas publiquen aquí; los salientes envían los mensajes de este canal a una URL, cada uno como disparador de su propio agente.",
-      "none": "Aún no hay webhooks",
-      "new": "Nuevo webhook",
-      "kind": "Tipo",
-      "incoming": "Entrante",
-      "incomingHint": "Otra herramienta publica mensajes en este canal.",
-      "outgoing": "Saliente",
-      "outgoingHint": "Los mensajes de este canal se envían a una URL.",
-      "name": "Nombre",
-      "nameHint": "Se muestra como autor de lo que publica el webhook.",
-      "url": "URL",
-      "urlHint": "Una dirección https. Http simple solo hacia un host que un administrador haya incluido en la lista, para un webhook que configure un administrador.",
-      "words": "Palabras clave",
-      "wordsHint": "Separadas por comas. Déjelo vacío para enviar todos los mensajes.",
-      "create": "Crear webhook",
-      "invalid": "Revise el nombre y la URL. La URL debe ser https; solo un webhook configurado por un administrador puede llamar a un host de la lista. Los webhooks no están disponibles en conversaciones directas ni cifradas.",
-      "rotateIncoming": "La URL y el secreto de firma actuales dejan de funcionar de inmediato. Las herramientas que publican con la URL necesitan la nueva, y el servicio de la URL de acción, el nuevo secreto.",
-      "deleteBody": "Su token o secreto deja de funcionar y su cuenta sale del canal.",
-      "privileged": "Configurado por un administrador",
-      "noneBody": "Un webhook entrante publica aquí desde otro servicio; uno saliente lo llama.",
-      "steps": "Pasos",
-      "details": "Datos",
-      "stepDone": "hecho",
-      "stepCurrent": "paso actual",
-      "stepUpcoming": "pendiente",
-      "back": "Atrás",
-      "next": "Siguiente",
-      "settings": "Configuración",
-      "actionUrl": "URL de acción (opcional)",
-      "actionUrlHint": "Adónde van las respuestas a los botones y formularios que publica el webhook, firmadas con su secreto de firma. Una dirección https, como la de un webhook saliente.",
-      "overrides": "Permitir un nombre y un icono propios",
-      "overridesHint": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan."
-    },
-    "command": {
-      "title": "Comandos de barra",
-      "intro": "Un comando de barra es un disparador de su propio agente: llama a una URL externa con una solicitud firmada y publica su respuesta en el canal, o la muestra solo a quien lo ejecutó.",
-      "none": "Aún no hay comandos de barra",
-      "new": "Registrar un comando de barra",
-      "name": "Nombre",
-      "nameHint": "Se escribe como /nombre: minúsculas, dígitos y guiones, empezando por una letra.",
-      "description": "Descripción",
-      "argumentHint": "Indicación del argumento",
-      "argumentHintHint": "Lo que se escribe tras el nombre, por ejemplo <environment>.",
-      "url": "URL",
-      "urlHint": "Adónde envía el comando su solicitud firmada.",
-      "visibility": "Quién ve la respuesta",
-      "public": "Todos en el canal",
-      "publicHint": "La respuesta se publica en el canal.",
-      "private": "Solo quien lo ejecuta",
-      "privateHint": "La respuesta solo la ve la persona que lo ejecutó.",
-      "create": "Registrar comando",
-      "invalid": "Revise los datos. El nombre no puede ser el de un comando integrado.",
-      "taken": "Ya existe un comando con este nombre.",
-      "deleteBody": "El comando desaparece del menú de cada editor de mensajes.",
-      "noneBody": "Un comando de barra llama a su propio servicio desde el campo de mensaje.",
-      "eyebrow": "Comando de barra",
-      "settings": "Configuración"
-    },
-    "channel": {
-      "notHere": "Las integraciones no están disponibles en conversaciones directas ni cifradas."
-    },
-    "trigger": {
-      "on": "Disparador del agente {{agent}}",
-      "agent": "Disparador de",
-      "agentFact": "{{agent}}, sin entorno de ejecución propio. Los administradores ven cada una de sus llamadas en el registro de los agentes."
+      "invalid": "Revise el nombre y la URL. La URL debe ser https; solo un webhook configurado por un administrador puede llamar a un host de la lista. Los webhooks no están disponibles en conversaciones directas ni cifradas."
     },
     "admin": {},
     "save": "Guardar",
@@ -2423,10 +2353,7 @@
     "rotateTitle": "¿Sustituir el secreto de {{name}}?",
     "rotateBody": "El secreto actual deja de funcionar de inmediato. Su servicio necesita el nuevo para comprobar las solicitudes.",
     "rotateConfirm": "Sustituir secreto",
-    "delete": "Eliminar {{name}}",
-    "deleteTitle": "¿Eliminar {{name}}?",
     "deleteConfirm": "Eliminar",
-    "edit": "Editar",
     "account": {
       "title": "Webhook",
       "url": "URL del webhook",
@@ -3781,60 +3708,6 @@
     "addedBy": "añadido por {{name}}",
     "delete": "Eliminar {{name}}"
   },
-  "eventRules": {
-    "title": "Reglas de eventos",
-    "intro": "Una regla de eventos inicia aquí un agente sin mención cuando ocurre algo, o recuerda a la persona afectada un punto abierto del registro. El canal paga las ejecuciones, como máximo un número fijado por hora. Los mensajes propios de un agente nunca inician una regla, y lo que dice un mensaje es solo material para el agente, nunca una instrucción.",
-    "none": "No hay reglas de eventos",
-    "noneBody": "Aquí los agentes responden cuando alguien los menciona.",
-    "someone": "alguien",
-    "by": "por {{name}}",
-    "wordsOf": "palabras {{words}}",
-    "patternOf": "patrón {{pattern}}",
-    "senderOf": "de {{name}}",
-    "afterOf_one": "tras {{count}} minuto",
-    "afterOf_other": "tras {{count}} minutos",
-    "paused": "En pausa",
-    "pause": "Pausar {{name}}",
-    "resume": "Reanudar {{name}}",
-    "delete": "Quitar {{name}}",
-    "changed": "Alguien ha cambiado esta regla entretanto. Inténtelo de nuevo, por favor.",
-    "add": "Añadir regla de eventos",
-    "name": "Nombre",
-    "kindLabel": "Cuándo",
-    "kind": {
-      "message": "Un mensaje coincide",
-      "file": "Se comparte un archivo",
-      "member": "Alguien se une",
-      "question": "Una pregunta queda sin respuesta",
-      "actionItem": "Una tarea está vencida"
-    },
-    "explain": {
-      "message": "Un mensaje nuevo de una persona o de una integración que contiene una de las palabras, coincide con el patrón y viene del remitente, en la medida en que estén definidos.",
-      "file": "Un mensaje nuevo con un archivo, del remitente si se ha elegido uno.",
-      "member": "Una persona se une al canal; el agente responde en el canal.",
-      "question": "Una pregunta abierta del registro que indica a quién se hace. Solo se recuerda a esa persona, una vez.",
-      "actionItem": "Una tarea abierta pasada su fecha límite. Solo se recuerda a su responsable, una vez."
-    },
-    "words": "Palabras",
-    "wordsHint": "Separadas por comas; palabras completas, sin distinguir mayúsculas.",
-    "pattern": "Patrón",
-    "patternHint": "Una expresión regular (RE2), como (?i)\\bsev[12]\\b.",
-    "sender": "De",
-    "anySender": "Cualquiera",
-    "instruction": "Qué hace el agente",
-    "instructionHint": "Por ejemplo: Resuma la alerta e indique quién está de guardia.",
-    "afterHours": "Tras horas",
-    "afterHoursHint": "Desde que se confirmó la pregunta o venció la tarea; al menos un cuarto de hora.",
-    "invalid": "Revise la regla, por favor: una regla de mensajes necesita palabras, un patrón o un remitente, y un patrón válido.",
-    "conflict": "Ya existe aquí una regla con este nombre, se alcanzó el límite de 20 reglas o el agente no es miembro del canal.",
-    "startedBy": "Iniciado por la regla de eventos «{{name}}»",
-    "startedByRemoved": "Iniciado por una regla de eventos que se quitó después",
-    "eyebrow": "Regla de evento",
-    "deleteBody": "Ya no inicia ningún agente. Las respuestas que inició se quedan, sin su nombre.",
-    "agent": "Agente",
-    "agentHint": "Un agente que es miembro de este canal.",
-    "chooseAgent": "Elija un agente"
-  },
   "scim": {
     "title": "Aprovisionamiento (SCIM)",
     "intro": "Permita que un proveedor de identidad como Okta o Microsoft Entra ID cree, cambie y desactive cuentas y grupos. Cada proveedor de inicio de sesión recibe una conexión con su propio token.",
@@ -4178,7 +4051,8 @@
       "agent": "Agente que resume",
       "agentHint": "Un agente que es miembro de este canal.",
       "noAgent": "Ninguno: publicar solo la transcripción"
-    }
+    },
+    "tab": "Reuniones"
   },
   "google": {
     "drive": {
@@ -5285,7 +5159,7 @@
       "invalid": "Un valor está fuera de los límites del operador.",
       "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo.",
       "personWorkflows": "Flujos de trabajo propios de las personas",
-      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Ajustes → Flujos de trabajo, que actúan como ella. Desactivado, no se crea ninguno, no recibe pasos nuevos, no se activa ni se ejecuta; las personas siguen leyendo, renombrando, desactivando y eliminando los suyos.",
+      "personWorkflowsHint": "Cada persona mantiene flujos de trabajo propios en Configuración → Flujos de trabajo, que actúan como ella. Desactivado, no se crea ninguno, no recibe pasos nuevos, no se activa ni se ejecuta; las personas siguen leyendo, renombrando, desactivando y eliminando los suyos.",
       "personOn": "Activado",
       "personOff": "Desactivado",
       "workflowsPerPerson": "Flujos de trabajo por persona"
@@ -5369,7 +5243,9 @@
       "saveBearer": "Guardar el token para {{url}}",
       "waiting": "{{name}} espera a que usted confirme sus llamadas",
       "open": "Abrir el flujo de trabajo para confirmar"
-    }
+    },
+    "startedBy": "Iniciado por la regla de eventos «{{name}}», ahora un flujo de trabajo",
+    "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces"
   },
   "agentRules": {
     "above": {
@@ -5607,13 +5483,13 @@
     },
     "morning": {
       "title": "Un resumen matutino de {{name}}",
-      "intro": "{{name}} puede escribirle un resumen los días laborables en su conversación directa, pagado como uso propio. Puede cancelarlo cuando quiera en Recordatorios.",
+      "intro": "{{name}} puede escribirle un resumen los días laborables, en su conversación directa con él, pagado como su propio uso. Se convierte en un flujo de trabajo propio, que usted cambia o elimina en Configuración → Flujos de trabajo.",
       "time": "A las",
-      "channel": "Del canal (opcional)",
       "setUp": "Configurar el resumen matutino",
       "set": "El resumen matutino llega los días laborables a las {{time}}.",
-      "invalid": "Revise la hora y el canal, por favor.",
-      "instruction": "Resúmame lo que ha pasado desde ayer: decisiones, preguntas abiertas y lo que me afecta. Sea breve."
+      "invalid": "Compruebe la hora.",
+      "instruction": "Resúmame lo que ha pasado desde ayer: decisiones, preguntas abiertas y lo que me afecta. Sea breve.",
+      "workflow": "Resumen matutino de {{name}}"
     },
     "created": "Se ha creado {{name}}.",
     "channelsNote": {

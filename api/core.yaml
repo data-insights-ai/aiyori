@@ -7925,7 +7925,8 @@ components:
           format: uuid
           description: >-
             The event rule of the channel that started the answer, without a
-            mention (listAgentEventRules); absent for any other answer.
+            mention; since 0.5.0 it is the workflow of the same id
+            (getWorkflow), unless deleted. Absent for any other answer.
         forId:
           type: string
           format: uuid

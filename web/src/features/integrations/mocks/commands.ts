@@ -9,15 +9,12 @@ import { mockMeetOn } from '../../meetings/mocks/calls';
 import { mockRunWorkflowCommand, mockWorkflowCommandsIn } from '../../workflows/mocks/runs';
 import { bindMockOtherCommands } from '../../workflows/mocks/workflowState';
 import { http } from '../../../mocks/http';
-import { bearerAfter } from './bearer';
-import { addCommand, integrations, logDelivery, secret } from './integrationState';
+import { integrable, integrations, mayManage, type RegisteredCommand } from './integrationState';
 import { mockRealtime } from '../../../mocks/realtime';
-import { deliveryPage, integrable, mayManage } from './webhooks';
 import { problem } from '../../../mocks/problem';
 
 type Command = components['schemas']['Command'];
 type CommandResult = components['schemas']['CommandResult'];
-type SlashCommand = components['schemas']['SlashCommand'];
 
 // Slash commands as the server runs them: the built-ins (/topic only for
 // a channel's owners and admins, /gif while GIF search is on, /meet while
@@ -219,8 +216,12 @@ function runPersonal(name: string, args: string): CommandResult | undefined {
   };
 }
 
-function runRegistered(channelId: string, command: SlashCommand, args: string, thread?: string) {
-  logDelivery(integrations.commandDeliveries, command.id, 'delivered');
+function runRegistered(
+  channelId: string,
+  command: RegisteredCommand,
+  args: string,
+  thread?: string,
+) {
   if (command.visibility === 'private')
     return {
       visibility: 'private' as const,
@@ -265,70 +266,9 @@ const runHandler = http.post(
   },
 );
 
-const commandsChanged = () => {
-  mockRealtime.emit('public-channels', { type: 'commands.changed' });
-};
-const findCommand = (id: string) => integrations.commands.find((c) => c.id === id);
-
-const slashCommandHandlers = [
-  http.get('/slash-commands', ({ response }) =>
-    response(200).json({
-      items: [...integrations.commands].sort((a, b) => a.name.localeCompare(b.name)),
-    }),
-  ),
-  http.post('/slash-commands', async ({ request, response }) => {
-    const body = await request.json();
-    if (!/^[a-z][a-z0-9-]{0,31}$/.test(body.name) || builtins.some((b) => b.name === body.name))
-      return response('default').json(problem(422), { status: 422 });
-    if (integrations.commands.some((c) => c.name === body.name))
-      return response('default').json(problem(409), { status: 409 });
-    const bearer = bearerAfter(false, undefined, body.url, body.bearerToken);
-    if (typeof bearer !== 'boolean')
-      return response('default').json(problem(422, bearer.refused), { status: 422 });
-    const command = addCommand(body, undefined, bearer);
-    commandsChanged();
-    return response(201).json({ command, secret: secret() });
-  }),
-  http.patch('/slash-commands/{commandId}', async ({ params, request, response }) => {
-    const command = findCommand(params.commandId);
-    if (!command) return response('default').json(problem(404), { status: 404 });
-    const { bearerToken, ...change } = await request.json();
-    const bearer = bearerAfter(
-      command.bearerTokenSet,
-      command.url,
-      change.url ?? command.url,
-      bearerToken,
-    );
-    if (typeof bearer !== 'boolean')
-      return response('default').json(problem(422, bearer.refused), { status: 422 });
-    Object.assign(command, change, { bearerTokenSet: bearer });
-    commandsChanged();
-    return response(200).json(command);
-  }),
-  http.delete('/slash-commands/{commandId}', ({ params, response }) => {
-    integrations.commands = integrations.commands.filter((c) => c.id !== params.commandId);
-    commandsChanged();
-    return response(204).empty();
-  }),
-  http.post('/slash-commands/{commandId}/secret', ({ params, response }) => {
-    const command = findCommand(params.commandId);
-    if (!command) return response('default').json(problem(404), { status: 404 });
-    return response(200).json({ command, secret: secret() });
-  }),
-  http.get('/slash-commands/{commandId}/deliveries', ({ params, request, response }) =>
-    response(200).json(
-      deliveryPage(
-        integrations.commandDeliveries.get(params.commandId) ?? [],
-        new URL(request.url).searchParams,
-      ),
-    ),
-  ),
-];
-
 export const commandHandlers = [
   http.get('/channels/{channelId}/commands', ({ params, response }) =>
     response(200).json({ items: commandsIn(params.channelId) }),
   ),
   runHandler,
-  ...slashCommandHandlers,
 ];

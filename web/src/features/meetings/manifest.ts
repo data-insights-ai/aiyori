@@ -2,11 +2,13 @@
 // Meetings in the app: the meeting tools in the administration (Google
 // Meet's settings show on the google feature's Google Workspace page), /meet in the composer (with the person's Google
 // accounts from Settings → Connectors), the tools' sign-in pages, and
-// their events. A channel's feeds show in its
-// integrations tab.
+// their events. A channel's feeds show on its
+// Meetings tab, for its owners and admins.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, signedInRoute } from '../../app/baseRoutes';
+import { manages } from '../chat/channels';
+import { integrable } from '../integrations';
 import type { FeatureManifest } from '../slots';
 import { connectSearch } from './connections/connectSearch';
 import { meetingEventKeys } from './realtime';
@@ -42,6 +44,14 @@ export const meetings = {
       label: 'meetings.app.title',
       route: meetingToolsRoute,
       after: 'google.workspace.title',
+    },
+  ],
+  channelTabs: [
+    {
+      id: 'meetings',
+      label: 'meetings.tab',
+      shown: (channel, admin) => manages(channel, admin) && integrable(channel),
+      Tab: lazyRouteComponent(() => import('./feeds'), 'ChannelMeetingsTab'),
     },
   ],
   composerActions: [() => import('./connections/composerAction').then((m) => m.meetAction)],

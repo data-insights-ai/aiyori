@@ -140,11 +140,6 @@ func (s *Store) PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, no
 	return rows > 0, mapErr(err)
 }
 
-// ResumeWebhook implements integrations.Store.
-func (s *Store) ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error {
-	return one(s.q(ctx).ResumeWebhook(ctx, gen.ResumeWebhookParams{ID: id, CreatedBy: createdBy}))
-}
-
 // AccountWebhooks implements integrations.Store.
 func (s *Store) AccountWebhooks(ctx context.Context) ([]integrations.Integration, error) {
 	return toIntegrations(s.q(ctx).AccountWebhooks(ctx))

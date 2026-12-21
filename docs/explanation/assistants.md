@@ -64,7 +64,7 @@ provider, model, instructions and settings.
 | Held answers reviewed by the asker | `assistant/internal/review` |
 | Billing: payer, keys, limits, spend | `assistant/internal/billing`, `assistant/internal/redis` |
 | Slash commands, translation, draft revision | `assistant/internal/commands` |
-| Event rules | `assistant/internal/rules` |
+| Event rules 0.4.9 left until their copy | `assistant/internal/rules` |
 | Follow-ups, recurring tasks, long jobs | `assistant/internal/tasks` |
 | Workspace search | `assistant/internal/embeddings`, `internal/chat/search` |
 | Handbook search | `assistant/internal/handbook`, `docs/handbook.go` |
@@ -294,8 +294,11 @@ accounts start no decision.
 
 ## Event rules
 
-Up to 20 per channel (`/agent-event-rules`), heard from
-`message.posted` and `member.added` as River jobs.
+Since 0.5.0 an event rule is a workflow (ADR 0037): no operation
+creates or changes one. The rules 0.4.9 left fire as described here
+until the upgrade copies them into workflows of the same id; a copied
+rule fires no more. They are heard from `message.posted` and
+`member.added` as River jobs.
 
 | Kind | Fires on | Does |
 |---|---|---|
@@ -315,7 +318,9 @@ api's tasks round.
 `create_reminder` goes through the reminders module. `schedule_followup`
 and `schedule_task` store rows in `assistant.tasks`; the api's tasks
 round opens a queued answer when one is due. A woken run asks nobody and
-sets at most one follow-up; a chain ends at three. A connector's MCP
+sets at most one follow-up; a chain ends at three. A recurring task
+`schedule_task` sets becomes a workflow of the person in the next copy
+round and then leaves `listAgentTasks`. A connector's MCP
 task or unfinished A2A task is a long job in the same table, followed by
 the work role.
 

@@ -80,7 +80,7 @@ func TestACopiedIncomingWebhookKeepsItsTokenForItsWorkflow(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
 	copied, err := h.Webhooks.Copied(t.Context(), w.ID.String())
 	if err != nil || copied {
 		t.Fatalf("copied before the upgrade: %v %v", copied, err)
@@ -116,7 +116,7 @@ func TestACopiedIncomingWebhookPostsNothingItself(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
 	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestACopiedWebhooksRowPausesSilentlyWhenItsCreatorLeaves(t *testing.T) {
 	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: bobID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
 		t.Fatal(err)
 	}
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
+	in := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
 	if err := h.MarkCopied(in.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -154,38 +154,6 @@ func TestACopiedWebhooksRowPausesSilentlyWhenItsCreatorLeaves(t *testing.T) {
 	}
 	if told := h.Store.Notified(); len(told) != 0 {
 		t.Errorf("told %+v", told)
-	}
-}
-
-// Only the workflows module changes a copied webhook's row, after its own
-// check: the old operations refuse to change its URL, trigger words or
-// bearer token, to rotate its secret, to resume it or to delete it.
-func TestTheOldOperationsLeaveACopiedWebhookAlone(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, _, w := outgoing(h)
-	if err := h.MarkCopied(w.ID); err != nil {
-		t.Fatal(err)
-	}
-	url, token := "https://evil.example.org/hook", "Bearer x"
-	_, err := h.Webhooks.UpdateWebhook(alice, w.ID, integrations.WebhookChange{URL: &url, BearerToken: &token})
-	if !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("update: %v", err)
-	}
-	if _, err := h.Webhooks.RotateWebhookSecret(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("rotate: %v", err)
-	}
-	if _, err := h.Webhooks.ResumeWebhook(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("resume: %v", err)
-	}
-	if err := h.Webhooks.DeleteWebhook(alice, w.ID); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("delete: %v", err)
-	}
-	got, err := h.Store.IntegrationByID(t.Context(), w.ID)
-	if err != nil || got.URL != "https://ci.example.org/hook" || got.Bearer != nil {
-		t.Errorf("the row changed: %+v %v", got, err)
-	}
-	if list, err := h.Webhooks.Webhooks(alice, w.ChannelID); err != nil || len(list) != 0 {
-		t.Errorf("the channel's webhooks list it: %+v %v", list, err)
 	}
 }
 
@@ -255,7 +223,7 @@ func TestRemovingACopiedWorkflowDeletesItsWebhook(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
 	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -274,28 +242,5 @@ func TestRemovingACopiedWorkflowDeletesItsWebhook(t *testing.T) {
 	}
 	if err := h.Webhooks.VerifyToken(t.Context(), w.ID, w.Secret); !errors.Is(err, integrations.ErrBadToken) {
 		t.Errorf("the token still verifies: %v", err)
-	}
-}
-
-// Who does not manage a copied webhook's channel learns nothing of it:
-// the old operations answer as for any webhook they do not manage (not
-// found in a channel they cannot read, not allowed in one they can),
-// never that it is a workflow now.
-func TestACopiedWebhookIsNotFoundForWhoDoesNotManageIt(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, _ := h.Member()
-	stranger, _ := h.Member()
-	for kind, want := range map[chat.Kind]error{chat.KindPrivate: integrations.ErrNotFound, chat.KindPublic: integrations.ErrForbidden} {
-		c := h.Channel(alice, "ops-"+string(kind), kind)
-		w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
-		if err := h.MarkCopied(w.ID); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := h.Webhooks.RotateWebhookSecret(stranger, w.ID); !errors.Is(err, want) {
-			t.Errorf("%s: rotate by a stranger: %v; want %v", kind, err, want)
-		}
-		if err := h.Webhooks.DeleteWebhook(stranger, w.ID); !errors.Is(err, want) {
-			t.Errorf("%s: delete by a stranger: %v; want %v", kind, err, want)
-		}
 	}
 }

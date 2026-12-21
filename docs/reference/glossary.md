@@ -19,7 +19,7 @@ Aiyori's own words and the package that owns each. Where the rest lives:
 | emergency account | an admin who keeps passkeys under "SSO only" (ADR 0015) | `internal/identity/emergency` |
 | entry | one thing a channel's record keeps: a decision, a question or an action item, marked with who made it; `proposed` or `confirmed` | `internal/modules/memory` (`Entry`) |
 | envelope | what Aiyori sends an external agent's webhook for an invocation (`InvocationEnvelope`), once the agent's owner opted in (ADR 0040) | `internal/modules/invocations` (`Envelope`) |
-| event rule | a channel's rule that starts an assistant without a mention | `internal/modules/assistant/internal/rules` |
+| event rule | before 0.5.0, a channel's rule that started an assistant without a mention; the upgrade copies each into a workflow | `internal/modules/assistant/internal/rules` |
 | foreign input | a URL or mention in automation's change that only text no person of the channel wrote contains; the change waits as a proposal even where the channel acts (ADR 0038) | `internal/modules/memory` (`foreign.go`) |
 | fragment | a module's part of the API contract, `api/modules/<name>.yaml` (ADR 0003) | `api/modules` |
 | grant | what an agent that is no member may read where it is asked: the channel's policy for it, the members' yes and the caps (ADR 0040) | `internal/modules/invocations/internal/grants` |

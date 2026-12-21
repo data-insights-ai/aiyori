@@ -7,17 +7,20 @@ channel's messages to a URL and may answer; a service account's webhook
 sends what reaches the account (a direct message, a mention, a reply in
 a thread it follows) to its tool; slash commands call a URL from the
 composer; a workflow hears its own webhook and calls URLs through it
-(`docs/adr/0013-egress.md` for the way out).
+(`docs/adr/0013-egress.md` for the way out). Since 0.5.0 incoming and
+outgoing webhooks and slash commands are workflows (ADR 0037): no
+operation creates or changes one here; the rows 0.4.9 left serve until
+the upgrade copies them, and then as their workflows' endpoints.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`), an account's webhook as invocations derives its runtime from it (`invocations.go`, `WebhooksOf`, handed to invocations by `wire`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
-| `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`), a workflow's calls (`calls.go`, guarded by `callguard.go` in the root: sealing and the internal hosts checked on each attempt) and the core events it hears (`hears.go`) |
-| `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`; the registered ones are the module's `Provides.SlashCommands` too, for the other modules' names), and the registered commands (`slashcommands.go`), whose name no other source may have (`module.SlashCommands.Names`) |
+| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`), an account's webhook as invocations derives its runtime from it (`invocations.go`, `WebhooksOf`, handed to invocations by `wire`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
+| `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`), a workflow's calls (`calls.go`, guarded by `callguard.go` in the root: sealing and the internal hosts checked on each attempt) and the core events it hears (`hears.go`) |
+| `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`), and the registered commands 0.4.9 left (`slashcommands.go`), which are the module's `Provides.SlashCommands` too, so no other source takes their names (`module.SlashCommands.Names`) |
 | `internal/postgres/` | `Store` on the schema `integrations`; migrations, sqlc queries, generated `gen/`, `rights.txt` |
 | `internal/httpapi/` | the operations of `api/modules/integrations.yaml`, the endpoint of incoming webhooks and workflows' webhooks (`Endpoint`: `VerifyToken` or `VerifyWorkflowToken` in its `Verify`) and the part of a person's data |
 | `wire/` | the module's composition root; `wiretest/` builds it on `integrationstest` |
-| `integrationstest/` | in-memory fakes of `Store` and `Fetcher`, `Harness`, the module with both parts on the fakes for its tests, and `RoundTrip`, which checks a payload against the contract (`egresstest.Sender` sends, `identitytest.IntegrationAccounts` creates the accounts); tests take a real `chat.Service` on `chattest` |
+| `integrationstest/` | in-memory fakes of `Store` and `Fetcher`, `Harness`, the module with both parts on the fakes for its tests, which stores webhooks and commands as 0.4.9 created them (`legacy.go`), and `RoundTrip`, which checks a payload against the contract (`egresstest.Sender` sends); tests take a real `chat.Service` on `chattest` |
 
 - Every integration posts as its own service account, through chat's
   permission checks like anyone.
@@ -25,11 +28,11 @@ composer; a workflow hears its own webhook and calls URLs through it
   (`paused_at`; `webhooks/paused.go`) when identity disables the creator
   or chat removes them from its channel (a round every 15 minutes,
   `PauseOrphaned`, pauses what those jobs missed; an enabled admin keeps
-  access, as `ManageChannel` lets admins manage every channel's
-  webhooks), and then neither delivers nor accepts posts; the channel's
-  other owners are told (notify source `webhookPaused`), and the owner
-  or admin who resumes it becomes its creator. A privileged webhook is
-  the workspace's and never pauses.
+  access, as admins managed every channel's webhooks), and then neither
+  delivers nor accepts posts; the channel's other owners are told
+  (notify source `webhookPaused`), and its copy resumes it as the
+  workflow does. A privileged webhook is the workspace's and never
+  pauses.
 - Only a privileged integration (one an admin set up, and every slash
   command) may call a host admins listed or mention a whole channel;
   every other URL is https to a public address.
@@ -99,8 +102,7 @@ composer; a workflow hears its own webhook and calls URLs through it
   workflow (ADR 0037, `copies.go`) keeps its row, marked `copied_at`, and
   that row is the workflow's endpoint: its URL, token hash and salt, so
   its old URL, token and signing secret stay. The workflow's id is the
-  row's. From then on only the workflow fires it: its own operations
-  refuse it (409, after the check of who manages its channel), a
+  row's. From then on only the workflow fires it: a
   message triggers it no more, and its legacy route posts through the
   workflow in the request (`PostCopied`): the workflow's leading post of
   the webhook's message runs before the response, with the thread, the
@@ -111,8 +113,7 @@ composer; a workflow hears its own webhook and calls URLs through it
   active, paused or gone), so the release before, after a rollback, fires nothing the
   workflow no longer would.
 - A registered slash command the upgrade copied keeps its row the same
-  way: it leaves `listSlashCommands` and the menu's registered commands,
-  its own operations refuse it, and its workflow (a workspace workflow
+  way: it leaves the menu's registered commands, and its workflow (a workspace workflow
   whose command works everywhere) calls its URL with today's payload and
   signature in the request (`CallNow`, logged as a delivery of the row)
   and answers as before. Each call is an invocation of the workflow's

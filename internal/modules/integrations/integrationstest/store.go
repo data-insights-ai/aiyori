@@ -243,13 +243,6 @@ func (s *Store) PauseWebhook(_ context.Context, id uuid.UUID, at time.Time, noti
 	return true, nil
 }
 
-// ResumeWebhook implements integrations.Store.
-func (s *Store) ResumeWebhook(_ context.Context, id uuid.UUID, createdBy uuid.UUID) error {
-	return s.update(id, func(stored *integrations.Integration) {
-		stored.PausedAt, stored.PauseNotified, stored.CreatedBy = nil, nil, createdBy
-	})
-}
-
 // DeleteIntegration implements integrations.Store; its deliveries go too.
 func (s *Store) DeleteIntegration(_ context.Context, id uuid.UUID) error {
 	defer s.lock()()

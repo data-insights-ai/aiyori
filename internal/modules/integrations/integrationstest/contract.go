@@ -202,19 +202,6 @@ func paused(t *testing.T, s integrations.Store) {
 		t.Errorf("a second pause: %v, %v", paused, err)
 	}
 	working()
-	if err := s.ResumeWebhook(ctx, hook.ID, resumer); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := s.IntegrationByID(ctx, hook.ID); got.PausedAt != nil || len(got.PauseNotified) != 0 || got.CreatedBy != resumer {
-		t.Errorf("resumed: %+v, told %v, by %s", got.PausedAt, got.PauseNotified, got.CreatedBy)
-	}
-	// A late pause decided on the creator before the resume finds another.
-	if paused, err := s.PauseWebhook(ctx, hook.ID, now, told, hook.CreatedBy); err != nil || paused {
-		t.Errorf("a late pause: %v, %v", paused, err)
-	}
-	if err := s.ResumeWebhook(ctx, uuid.NewV7(), resumer); !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("a resume of none: %v", err)
-	}
 }
 
 // delivery is a new pending delivery of message for hook, due at.

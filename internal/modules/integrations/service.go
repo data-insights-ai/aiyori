@@ -156,47 +156,6 @@ func AsAccount(ctx context.Context, accountID uuid.UUID) context.Context {
 	return identity.WithPrincipal(ctx, identity.Principal{UserID: accountID, Role: identity.RoleMember})
 }
 
-// Managed is a channel the caller manages.
-type Managed struct {
-	Caller  identity.Principal
-	Channel chat.ChannelView
-}
-
-// ManageChannel checks that the caller may manage the channel's webhooks:
-// its owners and admins, in a channel (not a direct conversation) whose
-// text the server can read.
-func (s *Service) ManageChannel(ctx context.Context, channelID uuid.UUID) (Managed, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return Managed{}, err
-	}
-	c, err := s.p.Chat.Channel(ctx, channelID)
-	if err != nil {
-		return Managed{}, err
-	}
-	if c.Kind == chat.KindDirect || c.Encrypted {
-		return Managed{}, fmt.Errorf("%w: channelId: webhooks need a channel that is not direct or end-to-end encrypted", ErrInvalidInput)
-	}
-	if c.Role != chat.RoleOwner && !p.ActsAsAdmin() {
-		return Managed{}, ErrForbidden
-	}
-	return Managed{Caller: p, Channel: c}, nil
-}
-
-// RequireAdmin is the caller when they act as an admin, ErrForbidden
-// otherwise: what is not bound to a channel, such as a command, only an
-// admin manages.
-func RequireAdmin(ctx context.Context) (identity.Principal, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !p.ActsAsAdmin() {
-		return identity.Principal{}, ErrForbidden
-	}
-	return p, nil
-}
-
 // Emit writes the change and its event in one transaction.
 func (s *Service) Emit(ctx context.Context, e Event, fn func(context.Context, Store) error) error {
 	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
@@ -291,21 +250,6 @@ func MayNotify(i Integration, markdown string) error {
 		return ErrNotifyAllRefused
 	}
 	return nil
-}
-
-// DropAccount ends an integration's account: it leaves the channel and is
-// disabled, so nothing posts or reads as it any more. Its messages stay.
-func (s *Service) DropAccount(ctx context.Context, i Integration) error {
-	var errs []error
-	if i.ChannelID != (uuid.UUID{}) {
-		if err := s.p.Chat.RemoveMember(ctx, i.ChannelID, i.AccountID); err != nil && !errors.Is(err, chat.ErrNotFound) {
-			errs = append(errs, err)
-		}
-	}
-	if err := s.p.Accounts.DisableIntegrationAccount(ctx, i.AccountID); err != nil {
-		errs = append(errs, fmt.Errorf("disable the integration's account: %w", err))
-	}
-	return errors.Join(errs...)
 }
 
 // Deliveries pages the deliveries of the integration id, as a webhook's

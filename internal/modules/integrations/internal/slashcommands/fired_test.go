@@ -183,7 +183,7 @@ func TestADeletedCommandClosesItsOpenCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = h.Commands.DeleteCommand(admin, cmd.ID)
+	err = h.Service.Delete(admin, integrations.CommandsEvent(), cmd.Integration)
 	if err != nil {
 		t.Fatal(err)
 	}

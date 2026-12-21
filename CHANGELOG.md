@@ -129,13 +129,8 @@ on its message) 409.
   whose command works in every channel and direct conversation, calls
   its service with the same payload and answers as before. A caller
   notices this:
-  - The webhooks' and slash commands' own operations (`updateWebhook`,
-    `deleteWebhook` and the others) refuse a copied one with `409`, and
-    `listWebhooks` no longer lists it. It is listed and changed as its
-    workflow.
-  - `updateAgentEventRule`, `deleteAgentEventRule` and `cancelAgentTask`
-    refuse a copied event rule or recurring task with `409`: it is
-    changed or deleted as its workflow.
+  - `cancelAgentTask` refuses a copied recurring task with `409`: it is
+    deleted as its workflow.
   - A copy keeps its source's limits (no runs per hour, no pause after
     failed runs) until a version of it is written; then the workflow
     policy applies. A copied incoming webhook whose workflow was edited
@@ -156,6 +151,41 @@ on its message) 409.
     and enable or delete it.
   - An integration's account keeps no API key: the keys an admin issued
     it are revoked.
+
+- **The operations of webhooks, slash commands, event rules and
+  recurring tasks are gone** (ADR 0037). Since the upgrade copies each
+  into a workflow, a client manages them through the workflow
+  operations. Webhook URLs, tokens, signatures and payloads, the
+  composer's commands (`listCommands`, `runCommand`) and an outside
+  agent's webhook stay. A client calls instead:
+
+  | Before | Now |
+  |---|---|
+  | `GET`, `POST /channels/{channelId}/webhooks` (`listWebhooks`, `createWebhook`) | `GET`, `POST /workflows` (`listWorkflows`, `createWorkflow`) with the `channelId`, trigger `webhook` and a `post` step for an incoming webhook, trigger `message` and a `call` step for an outgoing one |
+  | `PATCH /webhooks/{webhookId}` (`updateWebhook`) | `PATCH /workflows/{workflowId}` (`updateWorkflow`) |
+  | `DELETE /webhooks/{webhookId}` (`deleteWebhook`) | `DELETE /workflows/{workflowId}` (`deleteWorkflow`) |
+  | `POST /webhooks/{webhookId}/secret` (`rotateWebhookSecret`) | `POST /workflows/{workflowId}/webhook-token` (`rotateWorkflowWebhookToken`) for an incoming webhook's URL, `POST /workflows/{workflowId}/signing-secret` (`rotateWorkflowSigningSecret`) for a signing secret |
+  | `POST /webhooks/{webhookId}/resume` (`resumeWebhook`) | `POST /workflows/{workflowId}/resume` (`resumeWorkflow`) |
+  | `GET /webhooks/{webhookId}/deliveries`, `GET /slash-commands/{commandId}/deliveries` (`listWebhookDeliveries`, `listSlashCommandDeliveries`) | `GET /workflows/{workflowId}/runs` (`listWorkflowRuns`) |
+  | `GET`, `POST /slash-commands` (`listSlashCommands`, `createSlashCommand`) | `GET`, `POST /workflows` (`listWorkflows`, `createWorkflow`) with scope `workspace`, trigger `command` and a `call` step |
+  | `PATCH`, `DELETE /slash-commands/{commandId}` (`updateSlashCommand`, `deleteSlashCommand`) | `PATCH`, `DELETE /workflows/{workflowId}` (`updateWorkflow`, `deleteWorkflow`) |
+  | `POST /slash-commands/{commandId}/secret` (`rotateSlashCommandSecret`) | `POST /workflows/{workflowId}/signing-secret` (`rotateWorkflowSigningSecret`) |
+  | `GET`, `POST /agent-event-rules` (`listAgentEventRules`, `createAgentEventRule`) | `GET`, `POST /workflows` (`listWorkflows`, `createWorkflow`) with the `channelId`, trigger `message`, `member` or `recordChanged` and an `agent` or `remind` step |
+  | `PATCH`, `DELETE /agent-event-rules/{eventRuleId}` (`updateAgentEventRule`, `deleteAgentEventRule`) | `PATCH`, `DELETE /workflows/{workflowId}` (`updateWorkflow`, `deleteWorkflow`) |
+  | `POST /agent-tasks` (`createAgentTask`) | `POST /workflows` (`createWorkflow`) with scope `person`, trigger `schedule` and an `agent` step |
+
+  A copy has its source's id, so `/workflows/{workflowId}` takes the id
+  a client kept. `listAgentTasks` no longer lists a recurring task once
+  it is copied, and an answer's `eventRuleId` names the workflow of that
+  id. The matching MCP tools are gone too.
+
+  In the web app, a channel's **Details → Integrations** tab,
+  **Administration → Slash commands** and the event rules on a
+  channel's **Agents** tab are gone: their webhooks, commands and rules
+  are listed under the channel's **Workflows** and the admins'
+  **Administration → Workflows**. A channel's meeting feeds moved to its
+  own **Meetings** tab. The morning summary a new assistant offers is a
+  workflow of the person's own.
 
 ### Added
 

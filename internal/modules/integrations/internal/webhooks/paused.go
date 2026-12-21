@@ -125,43 +125,6 @@ func (s *Service) pause(ctx context.Context, i integrations.Integration) (bool, 
 	return paused, err
 }
 
-// ResumeWebhook resumes a paused webhook for an owner of its channel or
-// an admin, who becomes its creator: the webhook acts on the resumer's
-// access from now on.
-func (s *Service) ResumeWebhook(ctx context.Context, id uuid.UUID) (integrations.Integration, error) {
-	i, m, err := s.webhook(ctx, id)
-	if err != nil {
-		return integrations.Integration{}, err
-	}
-	if i.PausedAt == nil {
-		return integrations.Integration{}, fmt.Errorf("%w: the webhook is not paused", integrations.ErrConflict)
-	}
-	pausedAt, told := *i.PausedAt, i.PauseNotified
-	i.PausedAt, i.PauseNotified, i.CreatedBy = nil, nil, m.Caller.UserID
-	err = s.Store.InTx(ctx, func(ctx context.Context, tx integrations.Store) error {
-		if err := tx.LockUncopied(ctx, i.ID); err != nil {
-			return err
-		}
-		if err := tx.ResumeWebhook(ctx, i.ID, i.CreatedBy); err != nil {
-			return err
-		}
-		// Whom the pause told has nothing left to do, owner or member still
-		// or not.
-		for _, o := range told {
-			err := tx.Notify(ctx, notify.Gone{UserID: o, ChannelID: i.ChannelID, RequestID: pausedRequest(i.ID, pausedAt, o)})
-			if err != nil {
-				return err
-			}
-		}
-		return tx.Emit(ctx, integrations.WebhooksEvent(i.ChannelID))
-	})
-	if err != nil {
-		return integrations.Integration{}, err
-	}
-	s.RecordIntegration(ctx, audit.WebhookResumed, i)
-	return i, nil
-}
-
 // pausedRequest is the notification of the pause at of webhook id for
 // owner: one per pause and owner, which the resume settles.
 func pausedRequest(id uuid.UUID, at time.Time, owner uuid.UUID) uuid.UUID {
@@ -187,8 +150,8 @@ func (s *Service) owners(ctx context.Context, i integrations.Integration) ([]uui
 // PauseOrphaned pauses the working webhooks whose creator lost the access
 // a webhook acts on, and says how many: an account disabled, or one that
 // is no admin and no longer a member of the webhook's channel (an admin
-// manages every channel's webhooks, ManageChannel, so one who resumed a
-// webhook from outside its channel keeps it working). It catches what
+// managed every channel's webhooks, so one who resumed a webhook from
+// outside its channel before 0.5.0 keeps it working). It catches what
 // the account.disabled and member.removed jobs missed, a creator who lost access before webhooks paused at all
 // or a job discarded after its retries. A webhook whose own account is
 // no member any more posts nothing and stays as it is. Each channel's

@@ -11,7 +11,6 @@ import (
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/data-insights-ai/aiyori/internal/maybe"
@@ -30,21 +29,6 @@ type EventRules struct {
 func NewEventRules(db *pgxbackend.Pool, opts ...Option,
 ) *EventRules {
 	return &EventRules{changes: newChanges(db, opts)}
-}
-
-// RulesOf implements rules.Store.
-func (s *EventRules) RulesOf(ctx context.Context, channelID uuid.UUID) ([]rules.Rule, error) {
-	rows, err := s.q(ctx).EventRulesOfChannel(ctx, channelID)
-	return toEventRules(rows), err
-}
-
-// Rule implements rules.Store.
-func (s *EventRules) Rule(ctx context.Context, id uuid.UUID) (rules.Rule, error) {
-	row, err := s.q(ctx).EventRule(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return rules.Rule{}, assistant.ErrNotFound
-	}
-	return toEventRule(row), err
 }
 
 // InsertRule implements rules.Store: it counts the channel's rules
@@ -67,47 +51,6 @@ func (s *EventRules) InsertRule(ctx context.Context, r rules.Rule, limit int, ev
 			Paused: r.Paused, CreatedBy: nullable(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		}))
 	})
-}
-
-// UpdateRule implements rules.Store.
-func (s *EventRules) UpdateRule(ctx context.Context, r rules.Rule, readAt time.Time, ev assistant.Event) error {
-	return s.changes.inTx(ctx, ev, func(q *gen.Queries) error {
-		n, err := q.UpdateEventRule(ctx, gen.UpdateEventRuleParams{
-			ID: r.ID, Name: r.Name, Words: orNone(r.Words), Pattern: r.Pattern, Instruction: r.Instruction,
-			AfterMinutes: minutes(r.AfterMinutes), Paused: r.Paused, UpdatedAt: r.UpdatedAt, ReadAt: readAt,
-		})
-		if err != nil {
-			return ruleNameTaken(err)
-		}
-		if n == 0 {
-			return unchanged(ctx, q, r.ID, fmt.Errorf("%w: version: the rule changed meanwhile; read it again", assistant.ErrConflict))
-		}
-		return nil
-	})
-}
-
-// DeleteRule implements rules.Store.
-func (s *EventRules) DeleteRule(ctx context.Context, id uuid.UUID, ev assistant.Event) error {
-	return s.changes.inTx(ctx, ev, func(q *gen.Queries) error {
-		n, err := q.DeleteEventRule(ctx, id)
-		if err == nil && n == 0 {
-			return unchanged(ctx, q, id, assistant.ErrNotFound)
-		}
-		return err
-	})
-}
-
-// unchanged is why a write to the rule of id changed nothing: the upgrade
-// copied it since it was read, or else other.
-func unchanged(ctx context.Context, q *gen.Queries, id uuid.UUID, other error) error {
-	row, err := q.EventRule(ctx, id)
-	switch {
-	case err == nil && row.CopiedAt != nil:
-		return rules.ErrCopied
-	case err != nil && !errors.Is(err, pgx.ErrNoRows):
-		return err
-	}
-	return other
 }
 
 // ActiveRules implements rules.Store.

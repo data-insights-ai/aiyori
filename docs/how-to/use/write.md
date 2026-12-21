@@ -329,8 +329,8 @@ Who counts as a poster:
 - A group's members post while they are in the group, also a group
   synced from Google Workspace or your identity provider.
 - A guest posts only when named as a poster, never through a group.
-- An assistant answers, runs tasks and event rules in the channel only
-  when named as a poster.
+- An assistant answers, runs tasks and workflow steps in the channel
+  only when named as a poster.
 - An API key, an integration, an incoming webhook, a slash command's
   answer, a shared channel's other side and a meeting's transcript post
   as their account, so only when that account is a poster.

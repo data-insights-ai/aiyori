@@ -111,7 +111,7 @@ type AssistantTask struct {
 	// SetByRun is the run that set a follow-up or a recurring task, whose
 	// grant the api checks before it grants a wake the person's module
 	// tools; PersonSet marks a recurring task the person set through the
-	// API, which the work role cannot write.
+	// API before 0.5.0, which the work role cannot write.
 	SetByRun  uuid.UUID
 	PersonSet bool
 	// ConfirmedBy is the person who confirmed in a card the call of an
@@ -233,37 +233,11 @@ func (s *Service) Recurring(ctx context.Context, in NewRecurring) (AssistantTask
 	if err != nil {
 		return AssistantTask{}, err
 	}
-	return s.recurring(ctx, a, in, false)
+	return s.recurring(ctx, a, in)
 }
 
-// SetRecurring stores a recurring task of one of the caller's own
-// assistants for them, as the assistant would (Recurring): the web app
-// offers a morning summary so when a person sets their assistant up. The
-// task answers in a direct conversation: a key limited to channels sets
-// none, and a key needs chat:write, which the task's run needs too.
-// Someone else's assistant answers ErrNotFound.
-func (s *Service) SetRecurring(ctx context.Context, assistantID uuid.UUID, in NewRecurring) (AssistantTask, error) {
-	p, err := caller(ctx)
-	if err != nil {
-		return AssistantTask{}, err
-	}
-	if p.Limited() {
-		return AssistantTask{}, fmt.Errorf("%w: a key limited to channels sets no recurring task", ErrForbidden)
-	}
-	if !p.Allows(identity.ScopeChatWrite) {
-		return AssistantTask{}, fmt.Errorf("%w: the task answers in a direct conversation, which needs chat:write", ErrForbidden)
-	}
-	a, err := s.Accounts.AssistantAccount(ctx, assistantID)
-	if err != nil || a.OwnerID == nil || *a.OwnerID != p.UserID {
-		return AssistantTask{}, ErrNotFound
-	}
-	in.For, in.KeyID, in.RunID = p.UserID, p.KeyID, uuid.UUID{}
-	return s.recurring(ctx, a, in, true)
-}
-
-// recurring stores in as a recurring task of the assistant a for its owner;
-// personSet when the owner set it themself (AssistantTask.PersonSet).
-func (s *Service) recurring(ctx context.Context, a identity.User, in NewRecurring, personSet bool) (AssistantTask, error) {
+// recurring stores in as a recurring task of the assistant a for its owner.
+func (s *Service) recurring(ctx context.Context, a identity.User, in NewRecurring) (AssistantTask, error) {
 	if a.OwnerID == nil || *a.OwnerID != in.For {
 		return AssistantTask{}, fmt.Errorf("%w: only a person's own assistant runs tasks for them", ErrForbidden)
 	}
@@ -288,7 +262,7 @@ func (s *Service) recurring(ctx context.Context, a identity.User, in NewRecurrin
 	t := AssistantTask{
 		ID: uuid.NewV7(), Kind: KindRecurring, AssistantID: a.ID, UserID: in.For, KeyID: in.KeyID, ChannelID: in.ChannelID,
 		Asked: chat.AskedByDirect, Instruction: text, RunAt: in.First, Repeat: in.Repeat, TimeZone: in.TimeZone, AgentDepth: in.AgentDepth, CreatedAt: s.Now(),
-		SetByRun: in.RunID, PersonSet: personSet, ConfirmedBy: in.ConfirmedBy,
+		SetByRun: in.RunID, ConfirmedBy: in.ConfirmedBy,
 	}
 	return t, s.insertTask(ctx, t)
 }

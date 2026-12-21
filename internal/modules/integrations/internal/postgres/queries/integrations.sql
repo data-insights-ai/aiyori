@@ -59,9 +59,6 @@ SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') A
 UPDATE integrations.integrations SET paused_at = $2, paused_notified = $3
 WHERE id = $1 AND paused_at IS NULL AND created_by = $4 AND NOT privileged;
 
--- name: ResumeWebhook :execrows
-UPDATE integrations.integrations SET paused_at = NULL, paused_notified = '{}', created_by = $2 WHERE id = $1;
-
 -- name: AccountWebhooks :many
 SELECT * FROM integrations.integrations WHERE kind = 'account' ORDER BY id;
 
@@ -100,8 +97,8 @@ WHERE id = sqlc.arg(id) AND copied_at IS NULL
 -- name: ResumeCopied :exec
 -- Marks a webhook or command copied and resumes a webhook whose copy runs
 -- as it was copied, so after a rollback it runs as its workflow does: as
--- the person who owns the workflow, as the release before's own resume
--- (ResumeWebhook) makes them its creator; one an admin made reaches
+-- the person who owns the workflow, as the release before.s own resume
+-- (its resumeWebhook) makes them its creator; one an admin made reaches
 -- internal hosts only while the workflow still may (may_reach_internal).
 UPDATE integrations.integrations SET copied_at = coalesce(copied_at, sqlc.arg(at)::timestamptz),
     paused_at = CASE WHEN kind = 'command' THEN paused_at END,

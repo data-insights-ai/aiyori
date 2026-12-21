@@ -34,8 +34,8 @@ func TestACopiedIncomingWebhookPostsThroughItsWorkflow(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	plain := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
-	named := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Builds", Overrides: true})
+	plain := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	named := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Builds", Overrides: true})
 	in := webhooks.IncomingMessage{Markdown: "built", ThreadRootID: uuid.NewV7(), Persona: chat.Persona{Name: "CI"}}
 	if _, err := h.Webhooks.ReceiveCopied(t.Context(), plain.ID, []byte(`{}`), in); !errors.Is(err, integrations.ErrBadToken) {
 		t.Errorf("a webhook not copied: %v", err)
@@ -79,9 +79,9 @@ func TestACopiedWebhookMentionsTheChannelAsBefore(t *testing.T) {
 	alice, _ := h.Member()
 	c := h.Channel(admin, "ops", chat.KindPublic)
 	mine := h.Channel(alice, "alerts", chat.KindPublic)
-	adminHook := h.Webhook(admin, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Pager"})
-	ownerHook := h.Webhook(alice, mine.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
-	twin := h.Webhook(alice, mine.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Twin"})
+	adminHook := h.Webhook(admin, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Pager"})
+	ownerHook := h.Webhook(alice, mine.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	twin := h.Webhook(alice, mine.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Twin"})
 	all := webhooks.IncomingMessage{Markdown: "<@channel> down"}
 	_, before := h.Webhooks.Receive(t.Context(), twin.ID, all)
 	for _, w := range []integrations.Issued{adminHook, ownerHook} {

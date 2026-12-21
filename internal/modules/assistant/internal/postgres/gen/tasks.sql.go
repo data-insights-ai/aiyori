@@ -95,7 +95,7 @@ func (q *Queries) AssistantTaskForUpdate(ctx context.Context, id uuid.UUID) (Ass
 const assistantTasksOf = `-- name: AssistantTasksOf :many
 SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at
 FROM assistant.tasks
-WHERE id > $1::uuid
+WHERE id > $1::uuid AND copied_at IS NULL
   AND (CASE WHEN $2::uuid = '00000000-0000-0000-0000-000000000000'::uuid
             THEN user_id = $3::uuid ELSE assistant_id = $2::uuid END)
 ORDER BY id LIMIT $4
@@ -108,7 +108,8 @@ type AssistantTasksOfParams struct {
 	RowLimit    int32
 }
 
-// A person's own (assistant_id zero), or one assistant's, by id.
+// A person's own (assistant_id zero), or one assistant's, by id; not a
+// recurring task the upgrade copied, which is listed as its workflow.
 func (q *Queries) AssistantTasksOf(ctx context.Context, arg AssistantTasksOfParams) ([]AssistantTask, error) {
 	rows, err := q.db.Query(ctx, assistantTasksOf,
 		arg.After,
