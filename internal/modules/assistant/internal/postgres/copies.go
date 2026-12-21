@@ -112,6 +112,7 @@ func taskRead(t gen.AssistantTask) string {
 	return fmt.Sprintf("%q %q %q %s %v %v %t %v", t.Instruction, maybe.Value(t.Repeat), t.TimeZone, at.Format(layout),
 		maybe.Value(t.KeyID), maybe.Value(t.ChannelID), t.PersonSet, maybe.Value(t.ConfirmedBy))
 }
+
 // ActiveCopies implements module.Copies.
 func (c *Copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return c.q(ctx).ActiveCopies(ctx, gen.ActiveCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
