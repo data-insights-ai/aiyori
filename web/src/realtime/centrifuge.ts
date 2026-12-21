@@ -33,13 +33,15 @@ const serverSide = (topic: string) => topic.startsWith('user:') || topic === con
 /** Hears the connection's own news while it is the current one: that it
  * opened or failed to (status.ts), with its client id (connection.opened, which the page names the
  * people it shows for), and the messages the server sends it on no topic
- * (presence.states). */
+ * (presence.states); and notices a connection the network dropped unseen
+ * (checkConnection). */
 function hearConnection(
   c: Centrifuge,
   current: () => boolean,
   opened: (id: string | undefined) => void,
   tell: (event: RealtimeEvent) => void,
 ) {
+  checkConnection(c, current);
   c.on('connected', (ctx) => {
     if (!current()) return;
     connectionUp();
@@ -77,10 +79,12 @@ let networkEvents: EventTarget | undefined;
 /** The browser's online and offline events for the client, and an online
  * one when the person comes back to the tab (visible or focused). On
  * online, centrifuge-js tries to connect at once instead of waiting out
- * its delay, if it is connecting; when it is up, nothing happens. A tab
- * whose laptop slept, or whose network changed without an offline event
- * (a Wi-Fi switch, a VPN), is back the moment the person looks. One target
- * for every client: the client removes its listeners when it is closed. */
+ * its delay, if it is connecting; when it is up, checkConnection asks
+ * whether it still is. A tab whose laptop slept, or whose network changed
+ * without an offline event (a Wi-Fi switch, a VPN), is back the moment the
+ * person looks, or in Chromium the moment the browser sees another network
+ * (navigator.connection). One target for every client: the client removes
+ * its listeners when it is closed. */
 function networkEventsOf(): EventTarget {
   if (networkEvents) return networkEvents;
   const target = new EventTarget();
@@ -98,8 +102,75 @@ function networkEventsOf(): EventTarget {
   });
   document.addEventListener('visibilitychange', returned);
   window.addEventListener('focus', returned);
+  (navigator as { connection?: EventTarget }).connection?.addEventListener('change', returned);
   networkEvents = target;
   return target;
+}
+
+/** centrifuge-js's code for a call the server did not answer in time. */
+const unanswered = 1;
+
+/** How often the page reads the clock to notice it slept (tests move a
+ * fake clock past it), and how far the clock may move between two reads
+ * before the page counts it as a wake. A sleeping laptop's timers stand
+ * still while its clock goes on, so the first read after a wake sees the
+ * jump. The gap stays well above a busy page's delays. Hidden tabs are not
+ * asked: the browser holds their timers back up to a minute, and their
+ * return to view asks anyway. */
+export const wakeCheck = { everyMs: 5_000, gapMs: 15_000 };
+
+/** Asks the server whether a connection the client counts as up still
+ * carries anything, when the browser comes back online or the person to
+ * the tab (the online events of networkEventsOf). A network that went away
+ * without an offline event (a Wi-Fi that came back, a VPN, a new address)
+ * leaves a connection the server has dropped while the client waits for
+ * its next ping, up to 35 s (the server pings every 25 s, the client
+ * allows 10 s more), and the page misses every event meanwhile. Any answer
+ * will do: the server offers no method to call, and its refusal comes on
+ * the connection too. No answer within the client's timeout: the client
+ * connects anew, and the topics recover what they missed or refetch. One
+ * question at a time.
+ *
+ * A laptop that slept and woke, perhaps on another network, may tell the
+ * page nothing at all, and the client's own wait for the ping stood still
+ * with its timers: the page then connects anew as soon as it sees the
+ * clock jump (wakeCheck), without asking, as a connection that slept that
+ * long is gone. After a sleep longer than the server keeps history, the
+ * topics cannot recover and refetch (resync). */
+function checkConnection(c: Centrifuge, current: () => boolean) {
+  const network = networkEventsOf();
+  const anew = () => {
+    c.disconnect();
+    c.connect();
+  };
+  let asking = false;
+  const ask = async () => {
+    if (asking || !current() || c.state !== State.Connected) return;
+    asking = true;
+    try {
+      await c.rpc('alive', null);
+    } catch (error) {
+      if ((error as { code?: number }).code === unanswered && current()) anew();
+    } finally {
+      asking = false;
+    }
+  };
+  const check = () => {
+    void ask();
+  };
+  network.addEventListener('online', check);
+  let read = Date.now();
+  const tick = setInterval(() => {
+    if (!current()) {
+      clearInterval(tick);
+      network.removeEventListener('online', check);
+      return;
+    }
+    const now = Date.now();
+    const woke = now - read > wakeCheck.gapMs;
+    read = now;
+    if (woke && document.visibilityState === 'visible' && c.state === State.Connected) anew();
+  }, wakeCheck.everyMs);
 }
 
 /** Hears the topics the server subscribed the connection to: their events

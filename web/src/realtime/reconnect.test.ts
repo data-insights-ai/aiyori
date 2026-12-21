@@ -4,25 +4,48 @@
 // back online, should not wait for the next attempt: the client tries at
 // once. Its own online handler does that (centrifuge-js tries at once on
 // online while it is connecting), so the source hands it the browser's
-// events and an online one when the person returns.
+// events and an online one when the person returns or the browser sees
+// another network. A connection the client still counts as up is asked
+// then whether it still is.
 import type { Centrifuge, Options } from 'centrifuge';
 
-import { centrifugeSource } from './centrifuge';
+import { centrifugeSource, wakeCheck } from './centrifuge';
 import { downAfter, realtimeDown, resetRealtimeStatus } from './status';
+
+// Chromium's network information, which jsdom lacks: it tells of another
+// network, as a Wi-Fi that came back, without an offline event.
+const connection = new EventTarget();
+Object.defineProperty(navigator, 'connection', { value: connection, configurable: true });
 
 const options: Partial<Options>[] = [];
 type Handler = (ctx: { client?: string }) => void;
 const handlers = new Map<string, Handler[]>();
+const clients: FakeCentrifuge[] = [];
 class FakeCentrifuge {
   state = 'connecting';
+  /** How the server answers a call. */
+  answer: () => Promise<unknown> = () => Promise.resolve({});
+  asked: Promise<unknown>[] = [];
+  remade = 0;
   constructor(_url: string, opts: Partial<Options>) {
     options.push(opts);
+    clients.push(this);
   }
   on(event: string, handler: Handler) {
     handlers.set(event, [...(handlers.get(event) ?? []), handler]);
   }
+  rpc() {
+    const asked = this.answer();
+    this.asked.push(asked);
+    return asked;
+  }
+  disconnect() {
+    this.state = 'disconnected';
+  }
   connect() {
     // The test plays the server.
+    if (this.state === 'disconnected') this.remade++;
+    this.state = 'connecting';
   }
   getSubscription() {
     return null;
@@ -34,6 +57,7 @@ class FakeCentrifuge {
 
 function connect() {
   options.length = 0;
+  clients.length = 0;
   handlers.clear();
   centrifugeSource(FakeCentrifuge as unknown as typeof Centrifuge).subscribe(
     'user:ada',
@@ -54,13 +78,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test('the client tries at once when the person returns to the tab or the browser goes online', () => {
+test('the client tries at once when the person returns to the tab or the browser to a network', () => {
   const heard = connect();
   window.dispatchEvent(new Event('offline'));
   window.dispatchEvent(new Event('online'));
   document.dispatchEvent(new Event('visibilitychange'));
   window.dispatchEvent(new Event('focus'));
-  expect(heard).toEqual(['offline', 'online', 'online', 'online']);
+  connection.dispatchEvent(new Event('change'));
+  expect(heard).toEqual(['offline', 'online', 'online', 'online', 'online']);
 });
 
 test('the wait between attempts stays short enough to come back soon after the server', () => {
@@ -90,4 +115,67 @@ test('a client stopped for good stops the clock of the notice', () => {
   for (const handler of handlers.get('disconnected') ?? []) handler({});
   vi.advanceTimersByTime(downAfter.ms);
   expect(realtimeDown.get()).toBe(false);
+});
+
+/** The fake client, connected, with the server answering as answer says. */
+function connectedClient(answer: () => Promise<unknown>) {
+  connect();
+  const client = clients[0];
+  if (!client) throw new Error('no client');
+  client.state = 'connected';
+  client.answer = answer;
+  return client;
+}
+
+/** centrifuge-js's error of a call, with its code. */
+const refusal = (code: number, message: string) => Object.assign(new Error(message), { code });
+
+/** Waits until the client's calls are answered, and what follows them ran. */
+async function answered(client: FakeCentrifuge) {
+  await Promise.allSettled(client.asked);
+  await Promise.resolve();
+}
+
+// A network that went away without the browser saying so (a Wi-Fi that
+// came back, a VPN, a new address) leaves a connection the client still
+// counts as up while the server has dropped it: nothing arrives until the
+// client misses the server's ping, up to 35 s later. When the person comes
+// back to the tab or the browser online, the client asks the server, and a
+// connection that does not answer is made anew and recovers what it missed.
+test('a connection that no longer answers is made anew when the person returns', async () => {
+  const client = connectedClient(() => Promise.reject(refusal(1, 'timeout')));
+  window.dispatchEvent(new Event('focus'));
+  await answered(client);
+  expect(client.asked).toHaveLength(1);
+  expect(client.remade).toBe(1);
+});
+
+test('a connection that answers is kept, whatever the answer', async () => {
+  // The server offers no method to call: its refusal is an answer too.
+  const client = connectedClient(() => Promise.reject(refusal(108, 'not available')));
+  window.dispatchEvent(new Event('online'));
+  await answered(client);
+  expect(client.asked).toHaveLength(1);
+  expect(client.remade).toBe(0);
+});
+
+// A laptop that slept (its timers stood still, its wall clock went on) and
+// woke on another network keeps a connection the client counts as up,
+// though the server dropped it long ago, and the tab may say nothing: no
+// focus, no visibility change, no online event. The client sees the jump
+// of the clock and connects anew at once; the topics then recover what
+// they missed, or refetch when the server's history no longer has it.
+test('a page that wakes from sleep connects anew at once', () => {
+  vi.useFakeTimers();
+  const client = connectedClient(() => Promise.resolve({}));
+  vi.setSystemTime(Date.now() + 15 * 60_000);
+  vi.advanceTimersByTime(wakeCheck.everyMs);
+  expect(client.remade).toBe(1);
+});
+
+test('a page awake keeps its connection', () => {
+  vi.useFakeTimers();
+  const client = connectedClient(() => Promise.resolve({}));
+  vi.advanceTimersByTime(10 * wakeCheck.everyMs);
+  expect(client.remade).toBe(0);
 });

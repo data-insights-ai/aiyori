@@ -126,7 +126,14 @@ check pass.
   (ESLint refuses `refetchInterval`). The realtime client tries to
   connect again at once when the person returns to the tab or the
   browser comes back online, and waits at most 5 s between attempts
-  otherwise. Lost for 10 s, realtime counts as down
+  otherwise. A connection it still counts as up is asked then (and in
+  Chromium when the browser sees another network) whether it still
+  carries anything; one the network dropped without an offline event
+  does not answer within 5 s and is made anew, instead of waiting up
+  to 35 s for the server's next ping. A visible page that sees its clock
+  jump (a laptop that slept) connects anew at once; after a sleep longer
+  than the server's history, its topics refetch. Lost for 10 s, realtime
+  counts as down
   (`src/realtime/status.ts`): the page says so and refetches when the
   person returns to the tab or the browser comes back online. Once it is
   back, each topic recovers what it missed from the server's history; a
