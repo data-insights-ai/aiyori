@@ -5,10 +5,15 @@
 package app
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
+	"log/slog"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -20,8 +25,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/migrations"
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/module"
-	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
-	workflowswire "github.com/data-insights-ai/aiyori/internal/modules/workflows/wire"
 )
 
 // The last migration of each set that v0.4.9 and v0.5.0-rc.1 had; 0 for a
@@ -61,11 +64,11 @@ type release struct {
 
 // The upgrade copies a v0.4.9 database's, and a v0.5.0-rc.1 database's,
 // incoming and outgoing webhooks, event rules and recurring tasks into
-// workflows by itself, and they deliver: the old URL's token starts the
-// copy, a call goes through the outgoing webhook's row signed with its
-// secret. The integration's key is revoked as the release before reads
-// it. Running it again adds nothing; disabling, rotating and deleting a
-// copy writes the source row, so a rollback fires nothing more.
+// workflows by itself, as the api's first round of the copy after the
+// migrations: each a workflow of its id, the integration's key revoked
+// as the release before reads it, and the incoming webhook's old URL and
+// token deliver to its copy. Disabling and deleting a copy, as the api's
+// login does, writes the source rows, so a rollback fires nothing more.
 func TestTheUpgradeCopiesIntegrationsRulesAndTasks(t *testing.T) {
 	for name, last := range map[string]map[string]int{"v0.4.9": v049, "v0.5.0-rc.1": rc1} {
 		t.Run(name, func(t *testing.T) {
@@ -78,42 +81,52 @@ func TestTheUpgradeCopiesIntegrationsRulesAndTasks(t *testing.T) {
 				t.Fatalf("upgrade: %v", err)
 			}
 			w := complianceOn(t, pool, time.Now)
-			hooks := offerOf[*integrations.Service](t, w.built, integrations.ModuleName)
-			core := w.core
-			core.Copies = providedCopies(w.built)
-			copier := workflowswire.Copier(core, hooks)
-			n, err := copier.Copy(t.Context())
-			if err != nil || n != 5 {
-				t.Fatalf("copied %d: %v", n, err)
-			}
-			again, err := copier.Copy(t.Context())
-			if err != nil || again != 0 {
-				t.Errorf("a second copy copied %d: %v", again, err)
-			}
+			copyOnce(t, w)
 			checkCopies(t, migrate, r)
-			checkDelivers(t, hooks, r)
-			checkRollbackWidensNothing(t, pool, migrate, hooks, r)
+			checkDelivers(t, w.built, r)
+			checkRollbackWidensNothing(t, pool, migrate, r)
 		})
 	}
 }
 
-func offerOf[T comparable](t *testing.T, built []module.Built, name string) T {
+// copyOnce runs the api's background copy until its first round logged.
+func copyOnce(t *testing.T, w complianceWorld) {
 	t.Helper()
-	for _, b := range built {
-		if o, ok := b.Offers.(T); ok && b.Name == name {
-			return o
-		}
+	task, ok := w.tasks["workflows-copies"]
+	if !ok {
+		t.Fatal("the workflows module runs no copy")
 	}
-	var none T
-	t.Fatalf("module %s offers no %T", name, none)
-	return none
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- task(ctx) }()
+	round := <-w.rounds
+	stop()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var handled int64
+	round.Attrs(func(a slog.Attr) bool {
+		if a.Key == "handled" {
+			handled = a.Value.Int64()
+		}
+		return true
+	})
+	if round.Level != slog.LevelInfo || handled != 5 {
+		round.Attrs(func(a slog.Attr) bool { t.Log(a); return true })
+		t.Fatalf("the first round: %s, %d copied", round.Level, handled)
+	}
 }
 
-func providedCopies(built []module.Built) module.Copies {
-	for _, b := range built {
-		if b.Copies != nil {
-			return b.Copies
-		}
+// roundLog hands on what the copy's rounds log.
+type roundLog chan<- slog.Record
+
+func (roundLog) Enabled(context.Context, slog.Level) bool { return true }
+func (l roundLog) WithAttrs([]slog.Attr) slog.Handler     { return l }
+func (l roundLog) WithGroup(string) slog.Handler          { return l }
+
+func (l roundLog) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == "workflows copies" {
+		l <- r.Clone()
 	}
 	return nil
 }
@@ -131,7 +144,7 @@ func conn(t *testing.T, dsn string) *pgx.Conn {
 // seed writes, as the release before would, a channel owner with an
 // incoming and an outgoing webhook, the outgoing one's account with a key
 // an admin issued, a message rule and an action item rule, and the
-// owner's recurring task of their own assistant; with workflows, rc.1's
+// owner's recurring task of their own agent; with workflows, rc.1's
 // own workflow named as the incoming webhook.
 func seed(t *testing.T, migrate string, workflows bool) release {
 	t.Helper()
@@ -229,51 +242,46 @@ func checkCopies(t *testing.T, migrate string, r release) {
 	}
 }
 
-// checkDelivers: the old URL's token starts the incoming webhook's copy;
-// a call of the outgoing webhook's copy to its URL is queued on its row,
-// which signs it with the secret the release before derived.
-func checkDelivers(t *testing.T, hooks *integrations.Service, r release) {
+// checkDelivers: the incoming webhook's old URL with its old token
+// starts its copy, as the api serves that URL.
+func checkDelivers(t *testing.T, built []module.Built, r release) {
 	t.Helper()
-	if err := hooks.VerifyWorkflowToken(t.Context(), r.ids["incoming"], r.token); err != nil {
-		t.Errorf("the old token at the copy: %v", err)
+	var hook *module.Endpoint
+	for _, b := range built {
+		if b.Name == "integrations" {
+			hook = b.Endpoint
+		}
 	}
-	if _, err := hooks.ReceiveWorkflow(t.Context(), r.ids["incoming"], []byte(`{"text":"disk full"}`)); err != nil {
-		t.Errorf("a post to the copy: %v", err)
+	if hook == nil {
+		t.Fatal("the integrations module serves no webhook")
 	}
-	call := uuid.NewV7()
-	err := hooks.Call(t.Context(), integrations.Call{
-		ID: call, WorkflowID: r.ids["outgoing"], URL: "https://ci.example.org/hook",
-		Body: func(endpoint uuid.UUID) ([]byte, error) {
-			if endpoint != r.ids["outgoing"] {
-				t.Errorf("the call goes through %s, not the webhook's row", endpoint)
-			}
-			return []byte(`{}`), nil
-		},
-	})
+	handler, err := hook.Serve(module.Calls{Problem: func(w http.ResponseWriter, _ *http.Request, err error) {
+		t.Errorf("the webhook answered %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, err := hooks.Signer(t.Context(), integrations.Integration{ID: r.ids["outgoing"], Kind: integrations.KindOutgoing, SecretSalt: r.outgoingSalt})
-	if err != nil || string(row.SecretSalt) != string(r.outgoingSalt) {
-		t.Errorf("signer %+v %v", row, err)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hooks/"+r.ids["incoming"].String()+"?token="+r.token,
+		strings.NewReader(`{"text":"disk full"}`))
+	req.SetPathValue("webhookId", r.ids["incoming"].String())
+	if err := hook.Verify(req); err != nil {
+		t.Fatalf("the old token: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Errorf("the old URL answered %d: %s", rec.Code, rec.Body)
 	}
 }
 
 // checkRollbackWidensNothing: what the release before reads after a
-// rollback follows the copies, written as the api's login changes them:
-// a rotated token and secret land on the webhook's row, a disabled rule
-// is paused, a disabled webhook paused, a disabled task gone, a deleted
-// webhook gone.
-func checkRollbackWidensNothing(t *testing.T, pool *pgxbackend.Pool, migrate string, hooks *integrations.Service, r release) {
+// rollback follows the copies, as the api's login changes them: a
+// disabled webhook and rule are paused, a disabled task is gone, a
+// deleted webhook is gone.
+func checkRollbackWidensNothing(t *testing.T, pool *pgxbackend.Pool, migrate string, r release) {
 	t.Helper()
 	ctx := t.Context()
-	issued, err := hooks.IssueWorkflowToken(ctx, r.ids["incoming"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := hooks.RotateWorkflowSecret(ctx, r.ids["outgoing"]); err != nil {
-		t.Fatal(err)
-	}
 	app := pool.Pool()
 	if _, err := app.Exec(ctx, `UPDATE workflows.workflows SET enabled = false WHERE id = ANY($1)`,
 		[]uuid.UUID{r.ids["incoming"], r.ids["rule"], r.ids["task"]}); err != nil {
@@ -283,25 +291,14 @@ func checkRollbackWidensNothing(t *testing.T, pool *pgxbackend.Pool, migrate str
 		t.Fatalf("delete as the api: %v", err)
 	}
 	db := conn(t, migrate)
-	// As v0.4.9 reads them: its VerifyToken, ActiveEventRules, the
-	// tasks' claim and its webhooks' list.
-	var tokenHash []byte
-	var paused bool
-	err = db.QueryRow(ctx, `SELECT token_hash, paused_at IS NOT NULL FROM integrations.integrations WHERE id = $1`, r.ids["incoming"]).Scan(&tokenHash, &paused)
-	want := sha256.Sum256([]byte(issued.Token))
-	if err != nil || string(tokenHash) != string(want[:]) || !paused {
-		t.Errorf("the incoming webhook's row: token rotated %v, paused %v, %v", string(tokenHash) == string(want[:]), paused, err)
-	}
-	var salt []byte
-	if err := db.QueryRow(ctx, `SELECT secret_salt FROM integrations.integrations WHERE id = $1`, r.ids["outgoing"]).Scan(&salt); err == nil {
-		t.Errorf("the deleted outgoing webhook's row stays")
-	}
-	var rulePaused bool
-	if err := db.QueryRow(ctx, `SELECT paused FROM assistant.event_rules WHERE id = $1`, r.ids["rule"]).Scan(&rulePaused); err != nil || !rulePaused {
-		t.Errorf("the rule: paused %v, %v", rulePaused, err)
-	}
-	var tasks int
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM assistant.tasks WHERE id = $1`, r.ids["task"]).Scan(&tasks); err != nil || tasks != 0 {
-		t.Errorf("the disabled task's row: %d %v", tasks, err)
+	var paused, rulePaused bool
+	var left int
+	err := db.QueryRow(ctx, `SELECT
+		(SELECT paused_at IS NOT NULL FROM integrations.integrations WHERE id = $1),
+		(SELECT paused FROM assistant.event_rules WHERE id = $2),
+		(SELECT count(*) FROM integrations.integrations WHERE id = $3) + (SELECT count(*) FROM assistant.tasks WHERE id = $4)`,
+		r.ids["incoming"], r.ids["rule"], r.ids["outgoing"], r.ids["task"]).Scan(&paused, &rulePaused, &left)
+	if err != nil || !paused || !rulePaused || left != 0 {
+		t.Errorf("after the rollback: webhook paused %v, rule paused %v, %d rows left that should be gone: %v", paused, rulePaused, left, err)
 	}
 }

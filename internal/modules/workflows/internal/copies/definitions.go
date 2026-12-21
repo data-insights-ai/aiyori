@@ -74,7 +74,7 @@ func firstWord(words []string) string {
 	return `(?i)^\s*(?:` + strings.Join(quoted, "|") + `)\pP*(?:\s|$)`
 }
 
-// rule: a message, file or member rule asks its assistant with its
+// rule: a message, file or member rule asks its agent with its
 // instruction, a message's in its thread; a question or action item
 // rule reminds the entry's owner once it is overdue.
 func rule(r module.CopiedRule) []byte {
@@ -104,14 +104,14 @@ func rule(r module.CopiedRule) []byte {
 }
 
 func agent(r module.CopiedRule, thread string) object {
-	return object{"id": "agent", "kind": "agent", "agentId": r.AssistantID.String(), "instruction": r.Instruction, "thread": thread}
+	return object{"id": "agent", "kind": "agent", "agentId": r.AgentID.String(), "instruction": r.Instruction, "thread": thread}
 }
 
 // weekdays are the schedule's names of the days, from Sunday as Go's.
 var weekdays = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 
 // task: at its time of day in its zone, daily, on weekdays or weekly on
-// its next run's weekday, its assistant answers in the person's direct
+// its next run's weekday, its agent answers in the person's direct
 // conversation with it (dm).
 func task(t module.CopiedTask, dm string) []byte {
 	zone := t.TimeZone
@@ -127,7 +127,7 @@ func task(t module.CopiedTask, dm string) []byte {
 	case "weekly":
 		trigger["weekdays"] = []string{weekdays[at.Weekday()]}
 	}
-	step := object{"id": "agent", "kind": "agent", "agentId": t.AssistantID.String(), "instruction": t.Instruction, "thread": "none"}
+	step := object{"id": "agent", "kind": "agent", "agentId": t.AgentID.String(), "instruction": t.Instruction, "thread": "none"}
 	if dm != "" {
 		step["place"] = dm
 	}

@@ -35,7 +35,7 @@ func (c *Copies) UncopiedRules(ctx context.Context, after uuid.UUID, limit int) 
 	out := make([]module.CopiedRule, len(rows))
 	for i, r := range rows {
 		out[i] = module.CopiedRule{
-			ID: r.ID, ChannelID: r.ChannelID, AssistantID: r.AssistantID, CreatedBy: maybe.Value(r.CreatedBy), SenderID: maybe.Value(r.SenderID),
+			ID: r.ID, ChannelID: r.ChannelID, AgentID: r.AssistantID, CreatedBy: maybe.Value(r.CreatedBy), SenderID: maybe.Value(r.SenderID),
 			Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Instruction: r.Instruction, Words: r.Words,
 			AfterMinutes: int(r.AfterMinutes), Paused: r.Paused,
 		}
@@ -49,7 +49,7 @@ func (c *Copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) 
 	out := make([]module.CopiedTask, len(rows))
 	for i, r := range rows {
 		out[i] = module.CopiedTask{
-			ID: r.ID, AssistantID: r.AssistantID, UserID: r.UserID, Instruction: r.Instruction, Repeat: maybe.Value(r.Repeat),
+			ID: r.ID, AgentID: r.AssistantID, UserID: r.UserID, Instruction: r.Instruction, Repeat: maybe.Value(r.Repeat),
 			TimeZone: r.TimeZone, RunAt: maybe.Value(r.RunAt),
 		}
 	}

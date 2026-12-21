@@ -74,7 +74,7 @@ func (s *sources) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.
 	return identity.Principal{UserID: userID}, nil
 }
 
-// dms are the direct conversations opened, by assistant.
+// dms are the direct conversations opened, by agent.
 var dms = map[uuid.UUID]uuid.UUID{}
 
 func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
@@ -109,7 +109,7 @@ func ids(n int) []uuid.UUID {
 // its workflow's, and adopted.
 func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	id := ids(12)
-	channel, owner, account, assistantID, person := id[0], id[1], id[2], id[3], id[4]
+	channel, owner, account, agentID, person := id[0], id[1], id[2], id[3], id[4]
 	src := &sources{
 		hooks: []integrations.Integration{
 			{ID: id[5], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: account,
@@ -118,13 +118,13 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 				TriggerWords: []string{"deploy", "c++"}, CreatedBy: owner, PausedAt: &now},
 		},
 		rules: []module.CopiedRule{
-			{ID: id[7], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Triage", Kind: "message", Words: []string{"bug"},
+			{ID: id[7], ChannelID: channel, AgentID: agentID, CreatedBy: owner, Name: "Triage", Kind: "message", Words: []string{"bug"},
 				Pattern: "^err", SenderID: person, Instruction: "Triage it."},
-			{ID: id[8], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Files", Kind: "file", Instruction: "Sum it up."},
-			{ID: id[9], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Welcome", Kind: "member", Instruction: "Greet.", Paused: true},
-			{ID: id[10], ChannelID: channel, AssistantID: assistantID, Name: "Chase", Kind: "actionItem", AfterMinutes: 60},
+			{ID: id[8], ChannelID: channel, AgentID: agentID, CreatedBy: owner, Name: "Files", Kind: "file", Instruction: "Sum it up."},
+			{ID: id[9], ChannelID: channel, AgentID: agentID, CreatedBy: owner, Name: "Welcome", Kind: "member", Instruction: "Greet.", Paused: true},
+			{ID: id[10], ChannelID: channel, AgentID: agentID, Name: "Chase", Kind: "actionItem", AfterMinutes: 60},
 		},
-		tasks: []module.CopiedTask{{ID: id[11], AssistantID: assistantID, UserID: person, Instruction: "Plan my week\nin detail",
+		tasks: []module.CopiedTask{{ID: id[11], AgentID: agentID, UserID: person, Instruction: "Plan my week\nin detail",
 			Repeat: "weekly", TimeZone: "Europe/Vienna", RunAt: time.Date(2026, 12, 21, 7, 30, 0, 0, time.UTC)}},
 	}
 	store := &workflowstest.Store{}
@@ -163,7 +163,7 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	if !slices.Equal(src.adopted, []uuid.UUID{account, account}) {
 		t.Errorf("adopted %v", src.adopted)
 	}
-	checkTask(t, store, id[11], dms[assistantID])
+	checkTask(t, store, id[11], dms[agentID])
 }
 
 // checkTask: a weekly task at 07:30 UTC on a Monday runs Mondays at 08:30
@@ -230,7 +230,7 @@ func TestACopyRunsAgainAndTakesAFreeName(t *testing.T) {
 // paused, as it ran no more for them.
 func TestATaskOfAPersonGoneIsCopiedPaused(t *testing.T) {
 	id := ids(3)
-	src := &sources{gone: id[1], tasks: []module.CopiedTask{{ID: id[0], AssistantID: id[2], UserID: id[1], Instruction: "Report", Repeat: "daily", RunAt: now}}}
+	src := &sources{gone: id[1], tasks: []module.CopiedTask{{ID: id[0], AgentID: id[2], UserID: id[1], Instruction: "Report", Repeat: "daily", RunAt: now}}}
 	store := &workflowstest.Store{}
 	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
 		t.Fatal(err)

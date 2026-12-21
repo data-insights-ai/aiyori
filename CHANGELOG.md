@@ -112,6 +112,26 @@ gone:
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.
 
+- **Incoming and outgoing webhooks, event rules and recurring tasks
+  are workflows** (ADR 0037). The upgrade copies each into a workflow
+  of the same id, owned and paused as before; nobody has to do
+  anything. Webhook URLs, tokens and signing secrets stay the same. A
+  caller notices this:
+  - A post to an incoming webhook's URL answers `202` with the id of
+    what it received, instead of `201` with the message. The message
+    is posted as the webhook's account at the top of the channel.
+    `threadRootId`, files, `username` and `icon_emoji` are no longer
+    used.
+  - An outgoing webhook's answer is posted in the thread of the message
+    that triggered it.
+  - The webhooks' own operations (`updateWebhook`, `deleteWebhook` and the
+    others) refuse a copied webhook with `409`. It is changed as its
+    workflow.
+  - An integration's account keeps no API key: the keys an admin issued
+    it are revoked.
+
+  Slash commands are not copied yet and work as before.
+
 ### Added
 
 - **Activity → Waiting for you** lists, oldest first and counted, what

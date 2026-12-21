@@ -51,7 +51,7 @@ type Directs interface {
 	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 }
 
-// Ports are what the copy uses. Rules may be nil: without the assistant
+// Ports are what the copy uses. Rules may be nil: without the assistant module
 // module nothing of it waits.
 type Ports struct {
 	Store    Store
@@ -153,7 +153,7 @@ func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
 }
 
 // task copies a recurring task into its person's own workflow, whose
-// agent answers in their direct conversation with the assistant, as the
+// agent answers in their direct conversation with the agent, as the
 // task did. A person who can no longer open it gets the workflow paused,
 // as the task ran no more for them.
 func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
@@ -172,7 +172,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 	return s.p.Rules.MarkCopied(ctx, t.ID)
 }
 
-// direct is the person's direct conversation with the task's assistant,
+// direct is the person's direct conversation with the task's agent,
 // opened as they would; "" when they may no longer open it.
 func (s *Service) direct(ctx context.Context, t module.CopiedTask) (string, error) {
 	p, err := s.p.Accounts.PrincipalOf(ctx, t.UserID, zero)
@@ -182,7 +182,7 @@ func (s *Service) direct(ctx context.Context, t module.CopiedTask) (string, erro
 	if err != nil {
 		return "", err
 	}
-	c, err := s.p.Directs.OpenDirect(identity.WithPrincipal(ctx, p), []uuid.UUID{t.AssistantID})
+	c, err := s.p.Directs.OpenDirect(identity.WithPrincipal(ctx, p), []uuid.UUID{t.AgentID})
 	if refused(err) {
 		return "", nil
 	}

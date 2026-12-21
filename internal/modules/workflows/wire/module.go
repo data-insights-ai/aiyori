@@ -328,14 +328,8 @@ func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) modu
 	}
 }
 
-// Copier is the upgrade's copy of webhooks, event rules and recurring
-// tasks into workflows (ADR 0037) on core's database and the integrations
-// module's service, as each api replica runs it; the upgrade's test runs
-// it once.
-func Copier(core module.Core, hooks *integrations.Service) *copies.Service {
-	return copier(core, postgres.NewStore(core.Pool, core.Events, &jobs.Queue{}, core.Audit), hooks)
-}
-
+// copier is the upgrade's copy of webhooks, event rules and recurring
+// tasks into workflows (ADR 0037), as each api replica runs it.
 func copier(core module.Core, store workflows.Store, hooks *integrations.Service) *copies.Service {
 	return copies.NewService(copies.Ports{
 		Store: store, Webhooks: hooks, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Now: time.Now,

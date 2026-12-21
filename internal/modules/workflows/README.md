@@ -16,7 +16,8 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), what waits for a person in notify's `/proposals` (`asks.go`): the asks as kind `ask` (the root's `Asking`, on the table `asks` the ask step keeps) and the versions whose calls wait as kind `callConfirm` (the root's `Unconfirming`, on the table `unconfirmed` a run's move keeps and `Confirm` empties) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store`, its `StoreContract` and `RunStoreContract`, and `Queue`, which records the jobs a postgres store enqueues |
-| `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; `wire/wiretest` builds it on `workflowstest` |
+| `internal/copies/` | the upgrade to 0.5.0 (ADR 0037, "Integrations, event rules and recurring tasks become workflows"): `Service.Copy` copies each incoming and outgoing webhook, event rule and recurring task not copied yet into a workflow of its id (`definitions.go`: the table's definitions), owned and paused as its source, and marks the source copied; it runs again safely, and goes on past a source it cannot copy |
+| `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; the copy at start and every 10 minutes; `wire/wiretest` builds it on `workflowstest` |
 
 - A definition is JSON: `trigger` and `steps`, each with a `kind` and
   the fields `listWorkflowKinds` gives for it, each field with its type
@@ -459,4 +460,9 @@ versions, checks them against the catalog of kinds, and runs them.
 
 `Accounts` is answered by identity, `Chat` by the chat service and
 its messages and channels parts, `Integrations` and `runs.Calls` by the
-integrations module; the module reads no other schema.
+integrations module; the module reads no other schema. One trigger
+(migration `00026_copies.sql`) writes two: when a workflow the upgrade
+copied is disabled or deleted, by whatever path, it pauses or deletes
+the source row of the same id in `integrations.integrations`,
+`assistant.event_rules` or `assistant.tasks`, which only the release
+before reads after a rollback (ADR 0037, "A rollback widens nothing").

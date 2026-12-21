@@ -205,11 +205,8 @@ type Core struct {
 	// assistant module; bound late as SlashCommands, it knows none while
 	// that module is not built or switched off.
 	RunCosts RunCosts
-	// Copies are the event rules and recurring tasks the upgrade to 0.5.0
-	// copies into workflows (the assistant module's Provides.Copies), for
-	// the workflows module; bound late as RunCosts, whether that module is
-	// switched on or not, since its rows wait to be copied either way; none
-	// while it is not built.
+	// Copies: the agents' event rules and tasks the upgrade copies into
+	// workflows (Provides.Copies), bound late even while switched off.
 	Copies Copies
 	// Agents are the hosted agents (the assistant module's Provides.Agents)
 	// for the invocations module's /agents; bound late as RunCosts, none
@@ -301,9 +298,7 @@ type Provides struct {
 	// RunCosts tells what the assistant runs of workflow runs cost
 	// (assistant module), which Core.RunCosts hands the workflows module.
 	RunCosts RunCosts
-	// Copies are the event rules and recurring tasks the upgrade copies into
-	// workflows (assistant module), which Core.Copies hands the workflows
-	// module.
+	// Copies: the rules and tasks to copy (assistant), for Core.Copies.
 	Copies Copies
 	// Agents: the hosted agents (assistant), for Core.Agents.
 	Agents Agents
