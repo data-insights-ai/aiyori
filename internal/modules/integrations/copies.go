@@ -9,7 +9,6 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
-	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // The upgrade to 0.5.0 copies every incoming and outgoing webhook into a
@@ -52,15 +51,15 @@ func (s *Service) MarkCopiedAsRead(ctx context.Context, i Integration) error {
 	return fmt.Errorf("%w: %s changed while it was copied", ErrConflict, i.ID)
 }
 
-// ResumeCopy undoes RetireCopy for a copy whose workflow runs again: its
-// webhook resumes, and a command, given the visibility it answers with,
-// is a command again, so after a rollback the release before runs it as
-// the workflow does. Another id changes nothing.
-func (s *Service) ResumeCopy(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
-	if err := s.p.Store.ResumeCopied(ctx, id); err != nil || visibility == "" {
+// ResumeCopy undoes RetireCopy for a copy whose workflow runs again as
+// it was copied: its webhook resumes, and a command is a command again
+// with the visibility it was copied with, so after a rollback the release
+// before runs it as the workflow does. Another id changes nothing.
+func (s *Service) ResumeCopy(ctx context.Context, id uuid.UUID) error {
+	if err := s.p.Store.ResumeCopied(ctx, id); err != nil {
 		return err
 	}
-	return s.p.Store.RestoreCopiedCommand(ctx, id, visibility)
+	return s.p.Store.RestoreCopiedCommand(ctx, id)
 }
 
 // ActiveCopies are up to limit copied webhooks that would fire after a

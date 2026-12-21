@@ -19,16 +19,9 @@ function MyTopic() {
 
 function seedReview() {
   const { workflows, runs } = seedWorkflows();
-  const digest = workflows.find((w) => w.scope === 'person' && w.name === 'Morning digest');
-  if (!digest) throw new Error('no own workflow seeded');
-  const report = {
-    ...digest,
-    id: crypto.randomUUID(),
-    name: 'Weekly report',
-    enabled: false,
-    pausedReason: 'review',
-  };
-  resetWorkflowsMock([...workflows, report], runs);
+  resetWorkflowsMock(workflows, runs);
+  const report = workflows.find((w) => w.name === 'Plan my week');
+  if (!report) throw new Error('no copy for review seeded');
   return report;
 }
 
@@ -41,7 +34,7 @@ test('a copied task waits in Waiting for you until its person deletes it', async
     </>
   ));
   const item = await screen.findByRole('region', {
-    name: 'Weekly report waits for you to check it',
+    name: 'Plan my week waits for you to check it',
   });
   // Decided at the workflow: the item leads there and decides nothing.
   expect(within(item).queryByRole('button')).not.toBeInTheDocument();

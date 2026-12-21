@@ -100,9 +100,10 @@ WHERE id = $1 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL;
 
 -- name: RestoreCopiedCommand :exec
 -- A copied command whose workflow was enabled again is a command again
--- (RetireCopiedCommand undone), so after a rollback it runs.
-UPDATE integrations.integrations SET kind = 'command', workflow_id = NULL, visibility = sqlc.arg(visibility)
-WHERE id = sqlc.arg(id) AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NULL;
+-- (RetireCopiedCommand undone), with the visibility it was copied with,
+-- so after a rollback it runs.
+UPDATE integrations.integrations SET kind = 'command', workflow_id = NULL, visibility = copied_visibility
+WHERE id = $1 AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NULL AND copied_visibility IS NOT NULL;
 
 -- name: ActiveCopies :many
 -- The copied webhooks that would fire after a rollback, a page after the
@@ -124,5 +125,5 @@ WHERE id = sqlc.arg(id) AND kind IN ('incoming', 'outgoing');
 -- command row whatever its pause, so after a rollback it runs this one no
 -- more, while the workflow keeps the row's salt and bearer token.
 UPDATE integrations.integrations
-SET kind = 'endpoint', workflow_id = id, generation = 0, visibility = NULL, copied_at = coalesce(copied_at, sqlc.arg(at))
+SET kind = 'endpoint', workflow_id = id, generation = 0, copied_visibility = visibility, visibility = NULL, copied_at = coalesce(copied_at, sqlc.arg(at))
 WHERE id = sqlc.arg(id) AND kind = 'command';

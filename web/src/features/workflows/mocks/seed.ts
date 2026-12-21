@@ -143,8 +143,15 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
   });
   const digest = own(owner, 'Morning digest');
   const theirs = own(mockAccounts()[1]?.id, 'Their reminder');
+  // Ada's recurring task the upgrade copied paused for her to check it,
+  // which waits in Waiting for you.
+  const report: Workflow = {
+    ...own(owner, 'Plan my week'),
+    enabled: false,
+    pausedReason: 'review',
+  };
   return {
-    workflows: [standup, welcome, help, checkIn, digest, theirs],
+    workflows: [standup, welcome, help, checkIn, digest, theirs, report],
     runs: standupRuns(standup, newestIn(general.id)),
   };
 }

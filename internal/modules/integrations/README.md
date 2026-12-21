@@ -119,8 +119,11 @@ composer; a workflow hears its own webhook and calls URLs through it
   account (`FireCommand`, `CommandDelivered`), limited in hops as the
   registered command's was. A workflow that stops turns the row into
   its `endpoint` (`RetireCopiedCommand`), as the release before ignores
-  a paused command, so after a rollback it runs no more; a re-enabled
-  workflow does not bring it back to that release.
+  a paused command, so after a rollback it runs no more. Enabling the
+  workflow again unchanged (no version a person wrote) makes it a command
+  again with the visibility it was copied with (`copied_visibility`,
+  `ResumeCopy`); a changed workflow leaves it retired. The copy marks a
+  source copied only as it read it (`MarkCopiedAsRead`).
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without

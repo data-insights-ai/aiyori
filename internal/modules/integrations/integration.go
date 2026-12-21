@@ -94,6 +94,9 @@ type Integration struct {
 	// its id (ADR 0037), which keeps this row as its own; it fires only as
 	// that workflow. Nil for every other row.
 	CopiedAt *time.Time
+	// CopiedVisibility is a retired copied command's visibility as it was
+	// copied, which ResumeCopy restores.
+	CopiedVisibility module.SlashVisibility
 }
 
 // Issued is an integration with its new secrets, which are shown only

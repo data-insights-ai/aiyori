@@ -90,29 +90,31 @@ func confirmCopy(ctx context.Context, q *gen.Queries, c workflows.Copy, version 
 	return q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: version32(version), ConfirmedBy: confirmer, ConfirmedAt: at})
 }
 
-// RefreshCopy implements workflows.Store: a copy not running yet takes
-// c's definition, when it differs, as a new version, and c's pause.
+// RefreshCopy implements workflows.Store: a copy only the copy wrote and
+// that does not run yet takes c's definition, when it differs, as a new
+// version, and c's pause. One a person enabled, disabled or wrote a
+// version of stays theirs: it gets no version and no confirmation.
 func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 	w := c.Workflow
 	return s.inTx(ctx, func(q *gen.Queries) error {
-		at, err := q.WorkflowForUpdate(ctx, w.ID)
-		if errors.Is(err, pgx.ErrNoRows) || err == nil && at.Enabled {
-			return nil
+		version, err := q.HeldCopyForRefresh(ctx, w.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // running, gone, or touched by a person: theirs now
 		}
 		if err != nil {
 			return err
 		}
-		def, err := q.VersionOf(ctx, gen.VersionOfParams{WorkflowID: w.ID, Version: at.Version})
+		def, err := q.VersionOf(ctx, gen.VersionOfParams{WorkflowID: w.ID, Version: version})
 		if err != nil {
 			return err
 		}
 		if sameJSON(def, w.Definition) {
 			_, err := q.RefreshCopiedWorkflow(ctx, gen.RefreshCopiedWorkflowParams{
-				ID: w.ID, Version: at.Version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
+				ID: w.ID, Version: version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
 			})
 			return err
 		}
-		next, now := int(at.Version)+1, w.CreatedAt
+		next, now := int(version)+1, w.CreatedAt
 		err = q.InsertVersion(ctx, gen.InsertVersionParams{
 			WorkflowID: w.ID, Version: version32(next), Definition: w.Definition, CreatedBy: nullable(w.OwnerID), CreatedAt: now,
 		})

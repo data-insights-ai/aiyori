@@ -134,7 +134,8 @@ func received(t *testing.T, s integrations.Store, wf uuid.UUID) {
 }
 
 // copiedRows: a source is marked copied only as read; a retired copied
-// command and a paused copied webhook come back with their workflow.
+// command comes back with the visibility it was copied with, and a
+// paused copied webhook resumes.
 func copiedRows(t *testing.T, s integrations.Store) {
 	hook, cmd := webhook(integrations.KindOutgoing, uuid.NewV7(), uuid.NewV7()), command("deploy")
 	insert(t, s, hook, cmd)
@@ -157,7 +158,7 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	if err := s.ResumeCopied(t.Context(), hook.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID, module.SlashPrivate); err != nil {
+	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.IntegrationByID(t.Context(), hook.ID)
@@ -165,7 +166,7 @@ func copiedRows(t *testing.T, s integrations.Store) {
 		t.Errorf("the webhook resumed: %+v %v", got, err)
 	}
 	got, err = s.IntegrationByID(t.Context(), cmd.ID)
-	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPrivate || got.WorkflowID != (uuid.UUID{}) {
+	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPublic || got.WorkflowID != (uuid.UUID{}) {
 		t.Errorf("the command restored: %+v %v", got, err)
 	}
 }

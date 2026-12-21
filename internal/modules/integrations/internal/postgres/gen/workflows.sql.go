@@ -220,7 +220,7 @@ func (q *Queries) RotateWorkflowSecret(ctx context.Context, arg RotateWorkflowSe
 }
 
 const workflowEndpoint = `-- name: WorkflowEndpoint :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
 WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))) AND url = $2
 ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
@@ -258,12 +258,13 @@ func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointPara
 		&i.WorkflowID,
 		&i.Generation,
 		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }
 
 const workflowEndpoints = `-- name: WorkflowEndpoints :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
 WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))
 ORDER BY url
 `
@@ -300,6 +301,7 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 			&i.WorkflowID,
 			&i.Generation,
 			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -312,7 +314,7 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 }
 
 const workflowRow = `-- name: WorkflowRow :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
 WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
 ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
@@ -347,6 +349,7 @@ func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (Integ
 		&i.WorkflowID,
 		&i.Generation,
 		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }

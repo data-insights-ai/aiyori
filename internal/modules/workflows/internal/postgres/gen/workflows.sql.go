@@ -387,6 +387,23 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const heldCopyForRefresh = `-- name: HeldCopyForRefresh :one
+SELECT version FROM workflows.workflows
+WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
+FOR UPDATE
+`
+
+// Locks a copy only the copy has written: not running, paused as the copy
+// left it (copying, or a pause it copied: ownerLost, review), and with no
+// version a person wrote (copy_limits; a person's enable or disable
+// clears paused_reason). Anything else a person touched is left alone.
+func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, heldCopyForRefresh, id)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
+}
+
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
@@ -985,7 +1002,7 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 
 const refreshCopiedWorkflow = `-- name: RefreshCopiedWorkflow :execrows
 UPDATE workflows.workflows SET version = $1, paused_reason = $2, updated_at = $3
-WHERE id = $4 AND NOT enabled AND deleted_at IS NULL
+WHERE id = $4 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 `
 
 type RefreshCopiedWorkflowParams struct {

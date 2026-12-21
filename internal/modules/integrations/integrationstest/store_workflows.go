@@ -12,7 +12,6 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
-	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 )
 
@@ -200,6 +199,7 @@ func copiedKind(k integrations.Kind) bool {
 func (s *Store) RetireCopiedCommand(_ context.Context, id uuid.UUID, at time.Time) error {
 	defer s.lock()()
 	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindCommand {
+		i.CopiedVisibility = i.Visibility
 		i.Kind, i.WorkflowID, i.Generation, i.Visibility, i.CopiedAt = integrations.KindEndpoint, id, 0, "", cmp.Or(i.CopiedAt, &at)
 		s.d.integrations[id] = i
 	}
@@ -237,10 +237,10 @@ func (s *Store) ResumeCopied(_ context.Context, id uuid.UUID) error {
 }
 
 // RestoreCopiedCommand implements integrations.Store.
-func (s *Store) RestoreCopiedCommand(_ context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
+func (s *Store) RestoreCopiedCommand(_ context.Context, id uuid.UUID) error {
 	defer s.lock()()
-	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindEndpoint && i.WorkflowID == id && i.CopiedAt != nil {
-		i.Kind, i.WorkflowID, i.Visibility = integrations.KindCommand, uuid.UUID{}, visibility
+	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindEndpoint && i.WorkflowID == id && i.CopiedAt != nil && i.CopiedVisibility != "" {
+		i.Kind, i.WorkflowID, i.Visibility = integrations.KindCommand, uuid.UUID{}, i.CopiedVisibility
 		s.d.integrations[id] = i
 	}
 	return nil

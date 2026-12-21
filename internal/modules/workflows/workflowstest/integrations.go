@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"uuid"
@@ -263,8 +264,8 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(c.Workflow.ID)
-	if i < 0 || s.workflows[i].Enabled {
-		return nil
+	if i < 0 || !heldCopy(s.workflows[i]) {
+		return nil // running, gone, or touched by a person, as in postgres
 	}
 	w := &s.workflows[i]
 	w.PausedReason = c.Workflow.PausedReason
@@ -286,4 +287,11 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: w.Version, by: confirmer})
 	}
 	return nil
+}
+
+// heldCopy reports whether only the copy wrote w: not running, paused as
+// the copy left it, and with no version a person wrote.
+func heldCopy(w workflows.Workflow) bool {
+	return !w.Enabled && w.CopyLimits &&
+		slices.Contains([]string{workflows.ErrorCopying, workflows.ErrorOwnerLost, workflows.ErrorReview}, w.PausedReason)
 }

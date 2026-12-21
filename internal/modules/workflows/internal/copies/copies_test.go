@@ -101,7 +101,7 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
 	return copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
+		Store: store, Webhooks: src, Rules: src, Accounts: src, Directs: src, Now: func() time.Time { return now },
 	})
 }
 
@@ -364,17 +364,8 @@ func (s *sources) MarkCopied(_ context.Context, id uuid.UUID, read string) (bool
 	return true, s.mark(id)
 }
 
-func (s *sources) ResumeCopy(_ context.Context, id uuid.UUID, _ module.SlashVisibility) error {
+func (s *sources) ResumeCopy(_ context.Context, id uuid.UUID) error {
 	s.resumed = append(s.resumed, id)
-	return nil
-}
-
-// rulesOf is the sources as module.Copies, whose ResumeCopy takes no
-// visibility.
-type rulesOf struct{ *sources }
-
-func (r rulesOf) ResumeCopy(_ context.Context, id uuid.UUID) error {
-	r.resumed = append(r.resumed, id)
 	return nil
 }
 

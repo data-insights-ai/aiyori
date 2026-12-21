@@ -5,6 +5,7 @@ package workflowstest
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -254,5 +255,47 @@ func copyLimited(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 	if got, err := s.Workflow(t.Context(), w.ID); err != nil || got.CopyLimits {
 		t.Errorf("a version written: %+v %v; want the policy's limits", got, err)
+	}
+}
+
+// refreshed: a held copy takes its source as it is now, in a new version
+// the upgrade confirms; one a person disabled or wrote a version of stays
+// as they left it, with no version and no confirmation of the upgrade.
+func refreshed(t *testing.T, s workflows.Store, newWorkflow maker) {
+	admin := uuid.NewV7()
+	copyOf := func(name string) workflows.Workflow {
+		w := newWorkflow(uuid.UUID{}, uuid.UUID{}, name)
+		w.Scope, w.ChannelID, w.OwnerID, w.Enabled, w.PausedReason = workflows.ScopeWorkspace, uuid.UUID{}, uuid.UUID{}, false, workflows.ErrorCopying
+		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true, By: admin}); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	held, touched := copyOf("Held"), copyOf("Touched")
+	read, err := s.Workflow(t.Context(), touched.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := read
+	mine.PausedReason, mine.Version = "", read.Version+1
+	if err := s.Update(t.Context(), mine, read, true, admin, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []workflows.Workflow{held, touched} {
+		w.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":2}]}`)
+		if err := s.RefreshCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true, By: admin}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Workflow(t.Context(), held.ID)
+	by, byErr := s.ConfirmedBy(t.Context(), held.ID, got.Version)
+	if err != nil || byErr != nil || got.Version != 2 || !strings.Contains(strings.ReplaceAll(string(got.Definition), " ", ""), `"minutes":2`) ||
+		!slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) {
+		t.Errorf("the held copy: %+v %s, confirmed by %v: %v %v", got, got.Definition, by, err, byErr)
+	}
+	got, err = s.Workflow(t.Context(), touched.ID)
+	by, byErr = s.ConfirmedBy(t.Context(), touched.ID, got.Version)
+	if err != nil || byErr != nil || got.Version != 2 || strings.Contains(strings.ReplaceAll(string(got.Definition), " ", ""), `"minutes":2`) || slices.Contains(by, workflows.ByUpgrade) {
+		t.Errorf("the copy a person changed: %+v %s, confirmed by %v: %v %v", got, got.Definition, by, err, byErr)
 	}
 }

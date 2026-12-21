@@ -41,6 +41,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a version waits for its confirmer while a run of it is open", func(t *testing.T) { waitsToConfirm(t, open(t)) })
 	t.Run("a person's copy waits for their review", func(t *testing.T) { reviewed(t, open(t), newWorkflow) })
 	t.Run("a copy keeps its source's limits until a version is written", func(t *testing.T) { copyLimited(t, open(t), newWorkflow) })
+	t.Run("a held copy refreshed from its source, never one a person changed", func(t *testing.T) { refreshed(t, open(t), newWorkflow) })
 	t.Run("a person's own workflows: theirs alone, counted per person, erased with them", func(t *testing.T) {
 		personal(t, open(t), newWorkflow)
 	})

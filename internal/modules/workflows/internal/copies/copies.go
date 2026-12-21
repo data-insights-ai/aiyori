@@ -41,7 +41,7 @@ type Webhooks interface {
 	MarkCopiedAsRead(ctx context.Context, i integrations.Integration) error
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
-	ResumeCopy(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error
+	ResumeCopy(ctx context.Context, id uuid.UUID) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a

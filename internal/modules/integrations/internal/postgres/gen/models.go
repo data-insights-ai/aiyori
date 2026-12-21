@@ -31,28 +31,29 @@ type IntegrationsDelivery struct {
 }
 
 type IntegrationsIntegration struct {
-	ID             uuid.UUID
-	Kind           string
-	Name           string
-	ChannelID      *uuid.UUID
-	AccountID      uuid.UUID
-	Url            *string
-	TriggerWords   []string
-	Description    string
-	ArgumentHint   string
-	Visibility     *string
-	TokenHash      []byte
-	SecretSalt     []byte
-	Privileged     bool
-	CreatedBy      uuid.UUID
-	CreatedAt      time.Time
-	Overrides      bool
-	PausedAt       *time.Time
-	PausedNotified []uuid.UUID
-	Bearer         []byte
-	WorkflowID     *uuid.UUID
-	Generation     pgtype.Int4
-	CopiedAt       *time.Time
+	ID               uuid.UUID
+	Kind             string
+	Name             string
+	ChannelID        *uuid.UUID
+	AccountID        uuid.UUID
+	Url              *string
+	TriggerWords     []string
+	Description      string
+	ArgumentHint     string
+	Visibility       *string
+	TokenHash        []byte
+	SecretSalt       []byte
+	Privileged       bool
+	CreatedBy        uuid.UUID
+	CreatedAt        time.Time
+	Overrides        bool
+	PausedAt         *time.Time
+	PausedNotified   []uuid.UUID
+	Bearer           []byte
+	WorkflowID       *uuid.UUID
+	Generation       pgtype.Int4
+	CopiedAt         *time.Time
+	CopiedVisibility *string
 }
 
 type IntegrationsReceived struct {

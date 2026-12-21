@@ -9,9 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
-	catalog "github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // A rollback widens nothing (ADR 0037): a copy that stops or goes pauses
@@ -75,15 +73,17 @@ func (s *Service) Retire(ctx context.Context, id uuid.UUID, deleted bool) error 
 	return err
 }
 
-// Resume undoes Retire for a copied workflow enabled again: its webhook
-// or rule runs again and its command is a command again, so a rollback
-// after it keeps it working. A task Retire deleted stays gone.
+// Resume undoes Retire for a copied workflow enabled again as it was
+// copied (CopyLimits: no person wrote a version of it): its webhook or
+// rule runs again and its command is a command again, with what the
+// source held, so a rollback after it keeps it working. A workflow a
+// person changed leaves its source retired: the release before would run
+// what no longer matches it. A task Retire deleted stays gone.
 func (s *Service) Resume(ctx context.Context, w workflows.Workflow) error {
-	var visibility module.SlashVisibility
-	if on, v := catalog.EverywhereOf(w.Definition); on {
-		visibility = module.SlashVisibility(v)
+	if !w.CopyLimits {
+		return nil
 	}
-	err := s.p.Webhooks.ResumeCopy(ctx, w.ID, visibility)
+	err := s.p.Webhooks.ResumeCopy(ctx, w.ID)
 	if s.p.Rules != nil {
 		err = errors.Join(err, s.p.Rules.ResumeCopy(ctx, w.ID))
 	}

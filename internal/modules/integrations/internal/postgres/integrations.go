@@ -23,6 +23,7 @@ func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
 		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
 		Bearer:     r.Bearer,
 		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32), CopiedAt: r.CopiedAt,
+		CopiedVisibility: module.SlashVisibility(maybe.Value(r.CopiedVisibility)),
 	}
 }
 
@@ -199,7 +200,6 @@ func (s *Store) ResumeCopied(ctx context.Context, id uuid.UUID) error {
 }
 
 // RestoreCopiedCommand implements integrations.Store.
-func (s *Store) RestoreCopiedCommand(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
-	v := string(visibility)
-	return s.q(ctx).RestoreCopiedCommand(ctx, gen.RestoreCopiedCommandParams{ID: id, Visibility: &v})
+func (s *Store) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).RestoreCopiedCommand(ctx, id)
 }

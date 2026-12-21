@@ -267,3 +267,43 @@ func TestARuleEditedWhileCopiedIsCopiedAgain(t *testing.T) {
 		t.Errorf("the next round: %+v %s %v", got, got.Definition, err)
 	}
 }
+
+// A copy a person changed while it was stopped leaves its source retired
+// when they enable it again: after a rollback the source would run what
+// the workflow no longer does.
+func TestEnablingAChangedCopyLeavesItsSourceRetired(t *testing.T) {
+	src, hook := webhooks(1)
+	base := &workflowstest.Store{}
+	c := newCopy(base, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	store := copies.Retiring{Store: base, Copies: c, Logger: slog.New(slog.DiscardHandler)}
+	on, err := store.Workflow(t.Context(), hook[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := on
+	off.Enabled = false
+	if err := store.Update(t.Context(), off, on, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	edited := off
+	edited.Version, edited.CopyLimits = off.Version+1, false
+	edited.Definition = []byte(`{"trigger":{"kind":"webhook"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	if err := store.Update(t.Context(), edited, off, true, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := store.Workflow(t.Context(), hook[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := read
+	again.Enabled = true
+	if err := store.Update(t.Context(), again, read, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(src.resumed) != 0 {
+		t.Errorf("resumed %v; want the source left retired", src.resumed)
+	}
+}

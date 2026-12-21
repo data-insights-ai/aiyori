@@ -288,8 +288,17 @@ UPDATE workflows.workflows SET enabled = sqlc.arg(reason)::text = '', paused_rea
     enabled_at = CASE WHEN sqlc.arg(reason)::text = '' THEN now() ELSE enabled_at END, updated_at = now()
 WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND (sqlc.arg(reason)::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL OR scope = 'workspace');
 
+-- name: HeldCopyForRefresh :one
+-- Locks a copy only the copy has written: not running, paused as the copy
+-- left it (copying, or a pause it copied: ownerLost, review), and with no
+-- version a person wrote (copy_limits; a person's enable or disable
+-- clears paused_reason). Anything else a person touched is left alone.
+SELECT version FROM workflows.workflows
+WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
+FOR UPDATE;
+
 -- name: RefreshCopiedWorkflow :execrows
 -- A copy whose source changed before it was marked takes the source as
 -- it is now, in a new version, still held as the copy holds it.
 UPDATE workflows.workflows SET version = @version, paused_reason = sqlc.narg(paused_reason), updated_at = @updated_at
-WHERE id = @id AND NOT enabled AND deleted_at IS NULL;
+WHERE id = @id AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL;

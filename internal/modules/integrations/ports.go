@@ -11,7 +11,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -80,9 +79,10 @@ type Store interface {
 	// false when it changed meanwhile, or was marked before.
 	MarkCopiedAsRead(ctx context.Context, i Integration, at time.Time) (bool, error)
 	// ResumeCopied resumes a copied webhook, RestoreCopiedCommand makes a
-	// retired copied command a command again, once its workflow runs again.
+	// retired copied command a command again, with the visibility it was
+	// copied with, once its workflow runs again.
 	ResumeCopied(ctx context.Context, id uuid.UUID) error
-	RestoreCopiedCommand(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error
+	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.
