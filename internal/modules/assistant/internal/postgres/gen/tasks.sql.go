@@ -167,6 +167,8 @@ const claimAssistantTask = `-- name: ClaimAssistantTask :one
 WITH due AS (
     SELECT id FROM assistant.tasks
     WHERE run_at IS NOT NULL AND run_at <= now() AND (claimed_until IS NULL OR claimed_until <= now())
+        -- A recurring task the upgrade copied runs only as its workflow.
+        AND copied_at IS NULL
     ORDER BY run_at LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
@@ -433,6 +435,20 @@ func (q *Queries) LongJobsBefore(ctx context.Context, arg LongJobsBeforeParams) 
 	return items, nil
 }
 
+const markTaskCopied = `-- name: MarkTaskCopied :exec
+UPDATE assistant.tasks SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL
+`
+
+type MarkTaskCopiedParams struct {
+	ID       uuid.UUID
+	CopiedAt *time.Time
+}
+
+func (q *Queries) MarkTaskCopied(ctx context.Context, arg MarkTaskCopiedParams) error {
+	_, err := q.db.Exec(ctx, markTaskCopied, arg.ID, arg.CopiedAt)
+	return err
+}
+
 const setAssistantTaskStatus = `-- name: SetAssistantTaskStatus :execrows
 UPDATE assistant.tasks SET status = $2 WHERE id = $1
 `
@@ -449,6 +465,66 @@ func (q *Queries) SetAssistantTaskStatus(ctx context.Context, arg SetAssistantTa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const uncopiedRecurringTasks = `-- name: UncopiedRecurringTasks :many
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE kind = 'recurring' AND copied_at IS NULL AND id > $1 ORDER BY id LIMIT $2
+`
+
+type UncopiedRecurringTasksParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The recurring tasks the upgrade to 0.5.0 has not copied into workflows
+// yet (ADR 0037), a page after the cursor id.
+func (q *Queries) UncopiedRecurringTasks(ctx context.Context, arg UncopiedRecurringTasksParams) ([]AssistantTask, error) {
+	rows, err := q.db.Query(ctx, uncopiedRecurringTasks, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssistantTask{}
+	for rows.Next() {
+		var i AssistantTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AssistantID,
+			&i.UserID,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.Asked,
+			&i.Instruction,
+			&i.Depth,
+			&i.RunAt,
+			&i.Repeat,
+			&i.TimeZone,
+			&i.AttemptID,
+			&i.ClaimedUntil,
+			&i.ReplyID,
+			&i.ServerID,
+			&i.Tool,
+			&i.RemoteID,
+			&i.Status,
+			&i.Canceled,
+			&i.CreatedAt,
+			&i.AgentDepth,
+			&i.Guests,
+			&i.KeyID,
+			&i.SetByRun,
+			&i.PersonSet,
+			&i.ConfirmedBy,
+			&i.CopiedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateAssistantTask = `-- name: UpdateAssistantTask :execrows

@@ -41,12 +41,13 @@ DELETE FROM assistant.event_rules WHERE id = $1;
 
 -- name: ActiveEventRules :many
 -- The rules of a channel that fire on an event of kind, not paused.
-SELECT * FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY(sqlc.arg(kinds)::text[]) AND NOT paused ORDER BY created_at, id;
+-- A rule the upgrade copied into a workflow fires only as that workflow.
+SELECT * FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY(sqlc.arg(kinds)::text[]) AND NOT paused AND copied_at IS NULL ORDER BY created_at, id;
 
 -- name: FollowUpRules :many
--- The follow-up rules not paused, a page after the cursor id.
+-- The follow-up rules not paused nor copied, a page after the cursor id.
 SELECT * FROM assistant.event_rules
-WHERE kind IN ('question', 'actionItem') AND NOT paused AND id > @after
+WHERE kind IN ('question', 'actionItem') AND NOT paused AND copied_at IS NULL AND id > @after
 ORDER BY id LIMIT @lim;
 
 -- name: InsertEventRuleFiring :execrows
@@ -77,3 +78,11 @@ DELETE FROM assistant.event_rules WHERE id = ANY(@ids::uuid[]);
 -- name: EraseEventRuleFirings :exec
 -- A firing for a person who joined names them.
 DELETE FROM assistant.event_rule_firings WHERE subject_id = $1;
+
+-- name: UncopiedEventRules :many
+-- The rules the upgrade to 0.5.0 has not copied into workflows yet (ADR
+-- 0037), a page after the cursor id.
+SELECT * FROM assistant.event_rules WHERE copied_at IS NULL AND id > @after ORDER BY id LIMIT @lim;
+
+-- name: MarkEventRuleCopied :exec
+UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;

@@ -13,7 +13,7 @@ import (
 )
 
 const activeEventRules = `-- name: ActiveEventRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused AND copied_at IS NULL ORDER BY created_at, id
 `
 
 type ActiveEventRulesParams struct {
@@ -22,6 +22,7 @@ type ActiveEventRulesParams struct {
 }
 
 // The rules of a channel that fire on an event of kind, not paused.
+// A rule the upgrade copied into a workflow fires only as that workflow.
 func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesParams) ([]AssistantEventRule, error) {
 	rows, err := q.db.Query(ctx, activeEventRules, arg.ChannelID, arg.Kinds)
 	if err != nil {
@@ -290,7 +291,7 @@ func (q *Queries) EventRulesOfPerson(ctx context.Context, createdBy *uuid.UUID) 
 
 const followUpRules = `-- name: FollowUpRules :many
 SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules
-WHERE kind IN ('question', 'actionItem') AND NOT paused AND id > $1
+WHERE kind IN ('question', 'actionItem') AND NOT paused AND copied_at IS NULL AND id > $1
 ORDER BY id LIMIT $2
 `
 
@@ -299,7 +300,7 @@ type FollowUpRulesParams struct {
 	Lim   int32
 }
 
-// The follow-up rules not paused, a page after the cursor id.
+// The follow-up rules not paused nor copied, a page after the cursor id.
 func (q *Queries) FollowUpRules(ctx context.Context, arg FollowUpRulesParams) ([]AssistantEventRule, error) {
 	rows, err := q.db.Query(ctx, followUpRules, arg.After, arg.Lim)
 	if err != nil {
@@ -426,6 +427,20 @@ func (q *Queries) LockEventRules(ctx context.Context, dollar_1 string) error {
 	return err
 }
 
+const markEventRuleCopied = `-- name: MarkEventRuleCopied :exec
+UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL
+`
+
+type MarkEventRuleCopiedParams struct {
+	ID       uuid.UUID
+	CopiedAt *time.Time
+}
+
+func (q *Queries) MarkEventRuleCopied(ctx context.Context, arg MarkEventRuleCopiedParams) error {
+	_, err := q.db.Exec(ctx, markEventRuleCopied, arg.ID, arg.CopiedAt)
+	return err
+}
+
 const pruneEventRuleRuns = `-- name: PruneEventRuleRuns :exec
 DELETE FROM assistant.event_rule_runs WHERE opened_at <= $1
 `
@@ -433,6 +448,53 @@ DELETE FROM assistant.event_rule_runs WHERE opened_at <= $1
 func (q *Queries) PruneEventRuleRuns(ctx context.Context, openedAt time.Time) error {
 	_, err := q.db.Exec(ctx, pruneEventRuleRuns, openedAt)
 	return err
+}
+
+const uncopiedEventRules = `-- name: UncopiedEventRules :many
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE copied_at IS NULL AND id > $1 ORDER BY id LIMIT $2
+`
+
+type UncopiedEventRulesParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The rules the upgrade to 0.5.0 has not copied into workflows yet (ADR
+// 0037), a page after the cursor id.
+func (q *Queries) UncopiedEventRules(ctx context.Context, arg UncopiedEventRulesParams) ([]AssistantEventRule, error) {
+	rows, err := q.db.Query(ctx, uncopiedEventRules, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssistantEventRule{}
+	for rows.Next() {
+		var i AssistantEventRule
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AssistantID,
+			&i.Name,
+			&i.Kind,
+			&i.Words,
+			&i.Pattern,
+			&i.SenderID,
+			&i.Instruction,
+			&i.AfterMinutes,
+			&i.Paused,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CopiedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateEventRule = `-- name: UpdateEventRule :execrows

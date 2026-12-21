@@ -53,6 +53,8 @@ SELECT count(*)::integer FROM assistant.tasks WHERE assistant_id = $1;
 WITH due AS (
     SELECT id FROM assistant.tasks
     WHERE run_at IS NOT NULL AND run_at <= now() AND (claimed_until IS NULL OR claimed_until <= now())
+        -- A recurring task the upgrade copied runs only as its workflow.
+        AND copied_at IS NULL
     ORDER BY run_at LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
@@ -71,3 +73,11 @@ ORDER BY created_at, id LIMIT sqlc.arg(row_limit);
 -- Deleting a person's account deletes the tasks for them
 -- (docs/adr/0016-retention-and-personal-data.md).
 DELETE FROM assistant.tasks WHERE user_id = $1;
+
+-- name: UncopiedRecurringTasks :many
+-- The recurring tasks the upgrade to 0.5.0 has not copied into workflows
+-- yet (ADR 0037), a page after the cursor id.
+SELECT * FROM assistant.tasks WHERE kind = 'recurring' AND copied_at IS NULL AND id > @after ORDER BY id LIMIT @lim;
+
+-- name: MarkTaskCopied :exec
+UPDATE assistant.tasks SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;

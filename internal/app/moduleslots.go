@@ -171,3 +171,38 @@ func proposalSources(built []module.Built, on func(string) bool) []waiting.Sourc
 	}
 	return out
 }
+
+// copies is Core.Copies, bound late as webhooks: the rows of the first
+// module that provides them (the assistant module), whether it is on or
+// not; without one, nothing waits to be copied.
+type copies struct{ built *[]module.Built }
+
+func (c copies) provider() module.Copies {
+	for _, b := range *c.built {
+		if b.Copies != nil {
+			return b.Copies
+		}
+	}
+	return nil
+}
+
+func (c copies) UncopiedRules(ctx context.Context, after uuid.UUID, limit int) ([]module.CopiedRule, error) {
+	if p := c.provider(); p != nil {
+		return p.UncopiedRules(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+func (c copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]module.CopiedTask, error) {
+	if p := c.provider(); p != nil {
+		return p.UncopiedTasks(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+func (c copies) MarkCopied(ctx context.Context, id uuid.UUID) error {
+	if p := c.provider(); p != nil {
+		return p.MarkCopied(ctx, id)
+	}
+	return nil
+}
