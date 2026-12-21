@@ -3,6 +3,7 @@
 package runs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -23,6 +24,7 @@ import (
 // signs, guards the way out and retries (ADR 0037, Consequences).
 type Calls interface {
 	Call(ctx context.Context, c integrations.Call) error
+	CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error)
 	CallOutcomeOf(ctx context.Context, id uuid.UUID) (integrations.CallOutcome, error)
 	ReceivedBody(ctx context.Context, id uuid.UUID) (integrations.Received, error)
 	ForgetReceived(ctx context.Context, id uuid.UUID) error
@@ -65,7 +67,15 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {
-		return s.send(ctx, a)
+		if commandOf(ctx) == nil {
+			return s.send(ctx, a)
+		}
+		// A command that works everywhere answers from its call in the
+		// request, as a registered command did.
+		var failed *outcome
+		if out, failed, err = s.sendNow(ctx, a); failed != nil {
+			return *failed, err
+		}
 	}
 	switch {
 	case err != nil:
@@ -77,6 +87,7 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	}
 	values := definition.OpenValues("steps."+a.step.ID+".answer", out.Answer)
 	values["steps."+a.step.ID+".status"] = strconv.Itoa(out.StatusCode)
+	values["steps."+a.step.ID+".reply"] = replyOf(out.Answer)
 	return outcome{values: values, acted: acted(a, a.r.ChannelID, map[string]string{"deliveryId": a.claim.EffectID.String()})}, nil
 }
 
@@ -88,18 +99,56 @@ func (s *Service) send(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
+	if err := s.p.Calls.Call(ctx, s.callOf(a, owner)); err != nil {
+		return callRefused(err)
+	}
+	return outcome{waitUntil: a.now.Add(callRecheck)}, nil
+}
+
+// sendNow sends the step's request in the request that waits for it and
+// returns its outcome, or the step's when it could not be sent.
+func (s *Service) sendNow(ctx context.Context, a act) (integrations.CallOutcome, *outcome, error) {
+	owner, err := identity.PrincipalFrom(a.owner)
+	if err != nil {
+		return integrations.CallOutcome{}, &outcome{}, err
+	}
+	out, err := s.p.Calls.CallNow(ctx, s.callOf(a, owner))
+	if err != nil {
+		failed, err := callRefused(err)
+		return out, &failed, err
+	}
+	return out, nil, nil
+}
+
+func (s *Service) callOf(a act, owner identity.Principal) integrations.Call {
 	url, _ := a.step.Fields["url"].(string)
-	err = s.p.Calls.Call(ctx, integrations.Call{
+	return integrations.Call{
 		ID: a.claim.EffectID, WorkflowID: a.w.ID, URL: url, Privileged: workflows.Privileged(a.w, owner),
 		Body: func(endpointID uuid.UUID) ([]byte, error) { return s.callBody(a, endpointID) },
-	})
+	}
+}
+
+// callRefused fails the step for a call it may no longer send (an
+// internal host of an owner no longer admin, demo mode, an event gone);
+// any other error may pass.
+func callRefused(err error) (outcome, error) {
 	if errors.Is(err, integrations.ErrInvalidInput) || errors.Is(err, integrations.ErrForbidden) || errors.Is(err, errNoEvent) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
-	if err != nil {
-		return outcome{}, err
+	return outcome{}, err
+}
+
+// replyOf is what an outside service answered to post: its markdown,
+// else its text, as outgoing webhooks and commands read it.
+func replyOf(answer []byte) string {
+	var r struct {
+		Markdown string `json:"markdown"`
+		Text     string `json:"text"`
 	}
-	return outcome{waitUntil: a.now.Add(callRecheck)}, nil
+	if json.Unmarshal(answer, &r) != nil {
+		return ""
+	}
+	return cmp.Or(r.Markdown, r.Text)
 }
 
 // callBody is what a call sends: its fields filled with the run's values
@@ -134,6 +183,9 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 	place, err := uuid.Parse(a.r.Data["trigger.place"])
 	if err != nil {
 		return nil, errNoEvent
+	}
+	if name, ok := a.r.Data[commandPlaceName]; ok {
+		return s.everywhereEvent(a, place, name)
 	}
 	c, err := s.p.Chat.Channel(a.owner, place)
 	if refused(err) {
@@ -178,6 +230,10 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 type noCalls struct{}
 
 func (noCalls) Call(context.Context, integrations.Call) error { return integrations.ErrForbidden }
+
+func (noCalls) CallNow(context.Context, integrations.Call) (integrations.CallOutcome, error) {
+	return integrations.CallOutcome{}, integrations.ErrForbidden
+}
 
 func (noCalls) CallOutcomeOf(context.Context, uuid.UUID) (integrations.CallOutcome, error) {
 	return integrations.CallOutcome{}, integrations.ErrNotFound

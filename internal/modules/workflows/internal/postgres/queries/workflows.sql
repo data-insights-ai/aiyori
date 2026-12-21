@@ -247,6 +247,15 @@ FROM workflows.workflows w
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = w.id AND cr.channel_id = sqlc.arg(channel_id)::uuid
 WHERE w.id = sqlc.arg(workflow_id)::uuid;
 
+-- name: EverywhereCommands :many
+-- The enabled workspace workflows whose command works in every channel,
+-- as the registered commands they were copied from did.
+SELECT w.id FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND w.scope = 'workspace' AND w.deleted_at IS NULL
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' -> 'everywhere' = 'true'::jsonb
+ORDER BY w.id;
+
 -- name: WorkspaceCommandNames :many
 -- The commands of the enabled workspace workflows, which an admin's
 -- integration command may not take. A channel's workflow reserves none:
@@ -271,7 +280,8 @@ ON CONFLICT (id) DO NOTHING;
 -- name: SettleCopy :exec
 -- A copy the upgrade held back until its source was marked copied runs
 -- from now on, or pauses for reason (ADR 0037); one without an owner
--- never runs, and an owner's erasure turned it ownerLost (PauseOwned).
+-- never runs but a workspace workflow, which has none, and an owner's
+-- erasure turned it ownerLost (PauseOwned).
 UPDATE workflows.workflows SET enabled = sqlc.arg(reason)::text = '', paused_reason = nullif(sqlc.arg(reason)::text, ''),
     enabled_at = CASE WHEN sqlc.arg(reason)::text = '' THEN now() ELSE enabled_at END, updated_at = now()
-WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND (sqlc.arg(reason)::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL);
+WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND (sqlc.arg(reason)::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL OR scope = 'workspace');

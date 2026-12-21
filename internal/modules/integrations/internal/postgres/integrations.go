@@ -177,3 +177,8 @@ func (s *Store) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([
 func (s *Store) PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error {
 	return s.q(ctx).PauseCopied(ctx, gen.PauseCopiedParams{ID: id, At: &at})
 }
+
+// RetireCopiedCommand implements integrations.Store.
+func (s *Store) RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).RetireCopiedCommand(ctx, gen.RetireCopiedCommandParams{ID: id, At: &at})
+}

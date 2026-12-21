@@ -296,3 +296,31 @@ func TestABoundedTaskIsCopiedForReview(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 }
+
+// A registered command becomes a workspace workflow whose command works
+// in every channel, as it did, posting as its account, its calls
+// confirmed by the admin who registered it; it runs at once.
+func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
+	store := &workflowstest.Store{}
+	admin, account, id := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	src := &sources{hooks: []integrations.Integration{{
+		ID: id, Kind: integrations.KindCommand, Name: "deploy", Description: "Deploy a branch", AccountID: account,
+		URL: "https://ci.example.org/deploy", Visibility: module.SlashPrivate, CreatedBy: admin, Privileged: true,
+	}}}
+	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), id)
+	if err != nil || !got.Workspace() || !got.Enabled || got.AccountID != account || got.OwnerID != (uuid.UUID{}) || got.Name != "Deploy a branch" {
+		t.Fatalf("the command's workflow: %+v %v", got, err)
+	}
+	checked := definition.Check(got.Definition)
+	on, visibility := definition.EverywhereOf(got.Definition)
+	if len(checked.Problems) != 0 || !on || visibility != "private" || definition.CommandOf(got.Definition) != "deploy" {
+		t.Errorf("definition %s: %+v", got.Definition, checked.Problems)
+	}
+	by, err := store.ConfirmedBy(t.Context(), id, 1)
+	if err != nil || !slices.Equal(by, []uuid.UUID{admin}) || !slices.Contains(src.copied, id) || !slices.Equal(src.adopted, []uuid.UUID{account}) {
+		t.Errorf("confirmed by %v, copied %v, adopted %v: %v", by, src.copied, src.adopted, err)
+	}
+}

@@ -4,7 +4,10 @@ package integrations
 
 import (
 	"context"
+	"fmt"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/egress"
 )
 
 // What guards a workflow's call beyond its URL: its data sealed at rest,
@@ -64,4 +67,91 @@ func (s *Service) CallTarget(ctx context.Context, h Integration) (bool, error) {
 		}
 	}
 	return privileged, s.CheckTarget(ctx, "url", h.URL, privileged)
+}
+
+// prepareCall checks a workflow's call and builds its body for the
+// endpoint it goes through, made at its first need.
+func (s *Service) prepareCall(ctx context.Context, c Call) (Integration, []byte, error) {
+	u, err := CheckURL("url", c.URL)
+	if err != nil {
+		return Integration{}, nil, err
+	}
+	if err := s.CheckTarget(ctx, "url", u, c.Privileged); err != nil {
+		return Integration{}, nil, err
+	}
+	e, err := s.endpoint(ctx, c.WorkflowID, u)
+	if err != nil {
+		return Integration{}, nil, err
+	}
+	// A copied webhook's row keeps the privilege the release before
+	// gave it: a rollback inherits none from the workflow, whose privilege
+	// each attempt derives again (CallTarget).
+	if e.Privileged != c.Privileged && e.CopiedAt == nil {
+		e.Privileged = c.Privileged
+		if err := s.p.Store.UpdateIntegration(ctx, e); err != nil {
+			return Integration{}, nil, err
+		}
+	}
+	body, err := c.Body(e.ID)
+	if err != nil {
+		return Integration{}, nil, err
+	}
+	if len(body) > MaxCallBody {
+		return Integration{}, nil, Invalid("body", fmt.Sprintf("at most %d bytes", MaxCallBody))
+	}
+	return e, body, nil
+}
+
+// CallNow sends a workflow's call at once, in the request that waits for
+// its answer (a command that works everywhere, as a registered command
+// answered): once, without a retry, logged as the command's call was,
+// and its outcome returned rather than kept.
+func (s *Service) CallNow(ctx context.Context, c Call) (CallOutcome, error) {
+	if err := s.RefuseInDemo("a call"); err != nil {
+		return CallOutcome{}, err
+	}
+	e, body, err := s.prepareCall(ctx, c)
+	if err != nil {
+		return CallOutcome{}, err
+	}
+	e.Privileged = c.Privileged
+	resp, err := s.Send(ctx, e, body, c.ID)
+	now := s.p.Now()
+	d := Delivery{
+		ID: c.ID, IntegrationID: e.ID, Status: egress.DeliveryDelivered, StatusCode: resp.Status, Attempts: 1, CreatedAt: now, UpdatedAt: now,
+	}
+	out := CallOutcome{Settled: true, Delivered: err == nil, StatusCode: resp.Status, Answer: []byte{}}
+	switch {
+	case err != nil:
+		d.Status, d.Error = egress.DeliveryFailed, egress.Failure(resp.Status, err)
+		out.Error = d.Error
+	case len(resp.Body) <= MaxAnswer:
+		out.Answer = resp.Body
+	}
+	_, err = s.p.Store.InsertDelivery(ctx, d)
+	return out, err
+}
+
+// Send POSTs body signed with the integration's secret and, when it has
+// one, with its bearer token (ChangeBearer). Only the request carries the
+// token: the egress client drops it on a redirect to another host, and
+// neither the delivery log nor the audit log holds it.
+func (s *Service) Send(ctx context.Context, h Integration, body []byte, deliveryID uuid.UUID) (egress.Response, error) {
+	signer, err := s.Signer(ctx, h)
+	if err != nil {
+		return egress.Response{}, err
+	}
+	headers, err := egress.Signed(s.p.SecretOf(signer.SecretSalt), body, s.p.Now, deliveryID.String())
+	if err != nil {
+		return egress.Response{}, err
+	}
+	auth, err := s.Authorization(ctx, h)
+	if err != nil {
+		return egress.Response{}, err
+	}
+	if auth != "" {
+		headers["Authorization"] = auth
+	}
+	// An answer outside 2xx is egress.ErrStatus, which a delivery retries.
+	return egress.Accepted(s.p.Sender.Send(ctx, egress.Request{URL: h.URL, Body: body, Headers: headers, Internal: h.Privileged, Receiver: h.ID.String()}))
 }

@@ -207,35 +207,6 @@ func (s *Service) payload(ctx context.Context, h integrations.Integration, d int
 	return body, m.ThreadRootID, err
 }
 
-// Send POSTs body signed with the integration's secret and, when it has
-// one, with its bearer token (integrations.ChangeBearer). Only the
-// request carries the token: the egress client drops it on a redirect to
-// another host, and neither the delivery log nor the audit log holds it.
-func (s *Service) Send(ctx context.Context, h integrations.Integration, body []byte, deliveryID uuid.UUID) (egress.Response, error) {
-	signer, err := s.Signer(ctx, h)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	headers, err := egress.Signed(s.SecretOf(signer.SecretSalt), body, s.Now, deliveryID.String())
-	if err != nil {
-		return egress.Response{}, err
-	}
-	auth, err := s.Authorization(ctx, h)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	if auth != "" {
-		headers["Authorization"] = auth
-	}
-	return s.deliver(ctx, egress.Request{URL: h.URL, Body: body, Headers: headers, Internal: h.Privileged, Receiver: h.ID.String()})
-}
-
-// deliver sends a signed request of a webhook, a command or a share; an
-// answer outside 2xx is egress.ErrStatus, which a delivery retries.
-func (s *Service) deliver(ctx context.Context, r egress.Request) (egress.Response, error) {
-	return egress.Accepted(s.Sender.Send(ctx, r))
-}
-
 // postReply posts the answer an outgoing webhook gave, in the thread of
 // the message it answers; an empty or unreadable answer posts nothing.
 func (s *Service) postReply(ctx context.Context, h integrations.Integration, threadRootID uuid.UUID, body []byte) error {

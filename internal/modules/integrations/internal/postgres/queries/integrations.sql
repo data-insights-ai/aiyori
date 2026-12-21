@@ -14,10 +14,11 @@ SELECT * FROM integrations.integrations WHERE channel_id = $1 ORDER BY id;
 SELECT * FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' AND copied_at IS NULL ORDER BY id;
 
 -- name: Commands :many
-SELECT * FROM integrations.integrations WHERE kind = 'command' ORDER BY name;
+-- The registered commands; one the upgrade copied is its workflow's.
+SELECT * FROM integrations.integrations WHERE kind = 'command' AND copied_at IS NULL ORDER BY name;
 
 -- name: CommandByName :one
-SELECT * FROM integrations.integrations WHERE kind = 'command' AND name = $1;
+SELECT * FROM integrations.integrations WHERE kind = 'command' AND name = $1 AND copied_at IS NULL;
 
 -- name: UpdateIntegration :execrows
 UPDATE integrations.integrations
@@ -71,10 +72,10 @@ SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = 
 SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
 
 -- name: Uncopied :many
--- The incoming and outgoing webhooks the upgrade to 0.5.0 has not copied
--- into a workflow yet (ADR 0037), oldest first.
+-- The incoming and outgoing webhooks and the commands the upgrade to
+-- 0.5.0 has not copied into a workflow yet (ADR 0037), oldest first.
 SELECT * FROM integrations.integrations
-WHERE kind IN ('incoming', 'outgoing') AND copied_at IS NULL AND id > $1
+WHERE kind IN ('incoming', 'outgoing', 'command') AND copied_at IS NULL AND id > $1
 ORDER BY id LIMIT $2;
 
 -- name: MarkCopied :exec
@@ -85,7 +86,7 @@ UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at 
 -- cursor id: the workflows module pauses or deletes each whose workflow
 -- no longer runs (ADR 0037, "A rollback widens nothing").
 SELECT id FROM integrations.integrations
-WHERE copied_at IS NOT NULL AND paused_at IS NULL AND id > $1
+WHERE copied_at IS NOT NULL AND paused_at IS NULL AND kind IN ('incoming', 'outgoing', 'command') AND id > $1
 ORDER BY id LIMIT $2;
 
 -- name: PauseCopied :exec
@@ -93,3 +94,12 @@ ORDER BY id LIMIT $2;
 -- stopped before its copy marked it is never copied again.
 UPDATE integrations.integrations SET paused_at = coalesce(paused_at, sqlc.arg(at)), copied_at = coalesce(copied_at, sqlc.arg(at))
 WHERE id = sqlc.arg(id) AND kind IN ('incoming', 'outgoing');
+
+-- name: RetireCopiedCommand :exec
+-- A copied command whose workflow stopped becomes that workflow's
+-- endpoint for its URL, marked copied: the release before runs every
+-- command row whatever its pause, so after a rollback it runs this one no
+-- more, while the workflow keeps the row's salt and bearer token.
+UPDATE integrations.integrations
+SET kind = 'endpoint', workflow_id = id, generation = 0, visibility = NULL, copied_at = coalesce(copied_at, sqlc.arg(at))
+WHERE id = sqlc.arg(id) AND kind = 'command';

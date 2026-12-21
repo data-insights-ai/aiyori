@@ -133,3 +133,17 @@ func task(t module.CopiedTask, dm string) []byte {
 	}
 	return definition(trigger, step)
 }
+
+// commandDefinition: the command, the same name, works in every channel
+// and calls with today's payload, and the reply answers it there or the
+// caller alone, as the command answered.
+func commandDefinition(i integrations.Integration) []byte {
+	trigger := object{"kind": "command", "command": i.Name, "everywhere": true}
+	if i.Visibility == module.SlashPrivate {
+		trigger["visibility"] = "private"
+	}
+	return definition(trigger,
+		object{"id": "call", "kind": "call", "url": i.URL, "body": "event"},
+		object{"id": "answer", "kind": "post", "text": "{{steps.call.reply}}", "answer": true},
+	)
+}

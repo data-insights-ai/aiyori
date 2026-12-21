@@ -38,15 +38,20 @@ func (s *Service) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) 
 	return s.p.Store.ActiveCopies(ctx, after, limit)
 }
 
-// RetireCopy pauses the copied webhook of a workflow that stopped, or
-// removes it with the workflow's rows when the workflow went, so the
-// release before fires it no more after a rollback. Another id changes
-// nothing.
+// RetireCopy pauses the copied webhook of a workflow that stopped, makes
+// a copied command its endpoint, or removes either with the workflow's
+// rows when the workflow went, so the release before fires it no more
+// after a rollback. Another id changes nothing.
 func (s *Service) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
 	if deleted {
 		return s.RemoveWorkflow(ctx, id)
 	}
-	return s.p.Store.PauseCopied(ctx, id, s.p.Now())
+	if err := s.p.Store.PauseCopied(ctx, id, s.p.Now()); err != nil {
+		return err
+	}
+	// The release before runs a command whatever its pause: it becomes
+	// the workflow's endpoint, which keeps its secret and bearer token.
+	return s.p.Store.RetireCopiedCommand(ctx, id, s.p.Now())
 }
 
 // rotateCopied gives a copied webhook's row a new salt, so its workflow

@@ -45,6 +45,8 @@ func (s *Service) release(ctx context.Context, w workflows.Workflow) error {
 	reason := ""
 	_, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, zero)
 	switch {
+	case w.Workspace():
+		return s.p.Store.SettleCopy(ctx, w.ID, "") // no owner: its account acts, as the command's did
 	case w.OwnerID == zero || refused(err):
 		reason = workflows.ErrorOwnerLost
 	case err != nil:

@@ -346,5 +346,8 @@ func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 type Copy struct {
 	Workflow  Workflow
 	Confirmed bool
-	Place     uuid.UUID
+	// By is who enabled and confirmed a copy without an owner: the admin
+	// who registered a command; zero for one with an owner, who did.
+	By    uuid.UUID
+	Place uuid.UUID
 }

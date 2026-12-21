@@ -46,7 +46,7 @@ func (q *Queries) DeleteWorkflowReceived(ctx context.Context, workflowID uuid.UU
 const deleteWorkflowRows = `-- name: DeleteWorkflowRows :execrows
 DELETE FROM integrations.integrations
 WHERE (workflow_id = $1::uuid AND kind IN ('workflow', 'endpoint'))
-    OR (id = $1::uuid AND kind IN ('incoming', 'outgoing'))
+    OR (id = $1::uuid AND kind IN ('incoming', 'outgoing', 'command'))
 `
 
 // A copied webhook's row goes with its workflow, so the release before
@@ -221,7 +221,7 @@ func (q *Queries) RotateWorkflowSecret(ctx context.Context, arg RotateWorkflowSe
 
 const workflowEndpoint = `-- name: WorkflowEndpoint :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
-WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
+WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))) AND url = $2
 ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
 
@@ -230,7 +230,8 @@ type WorkflowEndpointParams struct {
 	Url        *string
 }
 
-// A copied outgoing webhook's row is its workflow's endpoint for its URL.
+// A copied outgoing webhook's or command's row is its workflow's
+// endpoint for its URL.
 func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointParams) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowEndpoint, arg.WorkflowID, arg.Url)
 	var i IntegrationsIntegration
@@ -263,7 +264,7 @@ func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointPara
 
 const workflowEndpoints = `-- name: WorkflowEndpoints :many
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
-WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')
+WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))
 ORDER BY url
 `
 

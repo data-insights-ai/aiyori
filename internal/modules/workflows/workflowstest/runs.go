@@ -220,10 +220,11 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 	}
 	was := s.runs[i]
 	s.runs[i] = cloneRun(next)
+	s.runs[i].Held = false // as the database keeps it
 	for _, st := range steps {
 		s.putStep(next.ID, st)
 	}
-	if next.State == workflows.RunRunning {
+	if next.State == workflows.RunRunning && !next.Held {
 		s.enqueued = append(s.enqueued, next.ID)
 	}
 	if s.Audit != nil {

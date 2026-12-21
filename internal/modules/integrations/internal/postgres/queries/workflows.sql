@@ -8,14 +8,15 @@ WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT 
 ORDER BY copied_at IS NOT NULL DESC LIMIT 1;
 
 -- name: WorkflowEndpoint :one
--- A copied outgoing webhook's row is its workflow's endpoint for its URL.
+-- A copied outgoing webhook's or command's row is its workflow's
+-- endpoint for its URL.
 SELECT * FROM integrations.integrations
-WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
+WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))) AND url = $2
 ORDER BY copied_at IS NOT NULL DESC LIMIT 1;
 
 -- name: WorkflowEndpoints :many
 SELECT * FROM integrations.integrations
-WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')
+WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))
 ORDER BY url;
 
 -- name: InsertWorkflowRow :execrows
@@ -37,7 +38,7 @@ WHERE workflow_id = $1 AND kind = 'workflow';
 -- copy has a webhook's id, marked copied or not yet.
 DELETE FROM integrations.integrations
 WHERE (workflow_id = sqlc.arg(workflow_id)::uuid AND kind IN ('workflow', 'endpoint'))
-    OR (id = sqlc.arg(workflow_id)::uuid AND kind IN ('incoming', 'outgoing'));
+    OR (id = sqlc.arg(workflow_id)::uuid AND kind IN ('incoming', 'outgoing', 'command'));
 
 -- name: InsertReceived :exec
 INSERT INTO integrations.received (id, workflow_id, body, created_at) VALUES ($1, $2, $3, $4);

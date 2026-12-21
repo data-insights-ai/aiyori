@@ -71,6 +71,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 		}
 	}
 	next := j.settle(s.p.Now())
+	next.Held = holding(ctx) // the request that runs a command moves it on itself
 	ev := workflows.RunEventOf(next)
 	ev.Acted, ev.Notices, ev.Unconfirmed = j.acted, j.notices, j.unconfirmed
 	return settled(s.move(ctx, next, j.r, j.records, ev))

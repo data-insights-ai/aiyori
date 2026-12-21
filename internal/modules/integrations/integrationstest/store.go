@@ -188,7 +188,7 @@ func (s *Store) OutgoingOfChannel(_ context.Context, channelID uuid.UUID) ([]int
 
 // Commands implements integrations.Store.
 func (s *Store) Commands(context.Context) ([]integrations.Integration, error) {
-	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand },
+	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand && i.CopiedAt == nil },
 		func(a, b integrations.Integration) int { return cmp.Compare(a.Name, b.Name) }), nil
 }
 

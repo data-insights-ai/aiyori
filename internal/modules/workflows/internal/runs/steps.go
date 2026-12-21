@@ -87,6 +87,9 @@ func (s *Service) condition(a act) (outcome, error) {
 // post posts the step's text in its place as the workflow's service
 // account (postStep).
 func (s *Service) post(ctx context.Context, a act) (outcome, error) {
+	if answer, _ := a.step.Fields["answer"].(bool); answer {
+		return s.answerCommand(ctx, a)
+	}
 	text, with, ok := s.postContent(a)
 	if !ok {
 		return outcome{failed: workflows.ErrorStepFailed}, nil

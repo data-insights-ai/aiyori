@@ -24,7 +24,7 @@ func (s *Store) workflowRow(workflowID uuid.UUID, kind integrations.Kind, url st
 		switch {
 		case kind == integrations.KindWorkflow:
 			return c, nil
-		case kind == integrations.KindEndpoint && c.Kind == integrations.KindOutgoing && c.URL == url:
+		case kind == integrations.KindEndpoint && (c.Kind == integrations.KindOutgoing || c.Kind == integrations.KindCommand) && c.URL == url:
 			return c, nil
 		}
 	}
@@ -39,7 +39,7 @@ func (s *Store) workflowRow(workflowID uuid.UUID, kind integrations.Kind, url st
 // Uncopied implements integrations.Store.
 func (s *Store) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
 	list := s.list(func(i integrations.Integration) bool {
-		return (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) && i.CopiedAt == nil && after.Compare(i.ID) < 0
+		return copiedKind(i.Kind) && i.CopiedAt == nil && after.Compare(i.ID) < 0
 	}, byID)
 	return list[:min(limit, len(list))], nil
 }
@@ -57,7 +57,7 @@ func (s *Store) MarkCopied(_ context.Context, id uuid.UUID, at time.Time) error 
 // ActiveCopies implements integrations.Store.
 func (s *Store) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	list := s.list(func(i integrations.Integration) bool {
-		return i.CopiedAt != nil && i.PausedAt == nil && after.Compare(i.ID) < 0
+		return copiedKind(i.Kind) && i.CopiedAt != nil && i.PausedAt == nil && after.Compare(i.ID) < 0
 	}, byID)
 	ids := make([]uuid.UUID, 0, len(list))
 	for _, i := range list[:min(limit, len(list))] {
@@ -92,7 +92,7 @@ func (s *Store) WorkflowEndpoint(_ context.Context, workflowID uuid.UUID, url st
 func (s *Store) WorkflowEndpoints(_ context.Context, workflowID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
 		return i.WorkflowID == workflowID && i.Kind == integrations.KindEndpoint ||
-			i.ID == workflowID && i.CopiedAt != nil && i.Kind == integrations.KindOutgoing
+			i.ID == workflowID && i.CopiedAt != nil && (i.Kind == integrations.KindOutgoing || i.Kind == integrations.KindCommand)
 	}, func(a, b integrations.Integration) int { return strings.Compare(a.URL, b.URL) }), nil
 }
 
@@ -124,7 +124,7 @@ func (s *Store) DeleteWorkflowRows(_ context.Context, workflowID uuid.UUID) erro
 	defer s.lock()()
 	gone := map[uuid.UUID]bool{}
 	maps.DeleteFunc(s.d.integrations, func(id uuid.UUID, i integrations.Integration) bool {
-		gone[id] = i.WorkflowID == workflowID || id == workflowID && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing)
+		gone[id] = i.WorkflowID == workflowID || id == workflowID && copiedKind(i.Kind)
 		return gone[id]
 	})
 	maps.DeleteFunc(s.d.deliveries, func(_ uuid.UUID, d integrations.Delivery) bool { return gone[d.IntegrationID] })
@@ -188,4 +188,19 @@ func (s *Store) DeliveryByID(_ context.Context, id uuid.UUID) (integrations.Deli
 		return integrations.Delivery{}, integrations.ErrNotFound
 	}
 	return d, nil
+}
+
+// copiedKind is a kind the upgrade copies into a workflow.
+func copiedKind(k integrations.Kind) bool {
+	return k == integrations.KindIncoming || k == integrations.KindOutgoing || k == integrations.KindCommand
+}
+
+// RetireCopiedCommand implements integrations.Store.
+func (s *Store) RetireCopiedCommand(_ context.Context, id uuid.UUID, at time.Time) error {
+	defer s.lock()()
+	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindCommand {
+		i.Kind, i.WorkflowID, i.Generation, i.Visibility, i.CopiedAt = integrations.KindEndpoint, id, 0, "", cmp.Or(i.CopiedAt, &at)
+		s.d.integrations[id] = i
+	}
+	return nil
 }

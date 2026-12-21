@@ -4,6 +4,7 @@ package workflowstest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"strings"
 	"sync"
@@ -25,6 +26,8 @@ type Integrations struct {
 	calls    map[uuid.UUID]SentCall
 	outcomes map[uuid.UUID]integrations.CallOutcome
 	removed  []uuid.UUID
+	// Answer is what a call sent at once answers (CallNow).
+	Answer integrations.CallOutcome
 }
 
 // SentCall is a call as the fake queued it.
@@ -198,9 +201,10 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 		s.versions = map[uuid.UUID][]workflows.Version{}
 	}
 	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
-	s.setEnabler(w.ID, 1, w.OwnerID)
-	if c.Confirmed {
-		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: 1, by: w.OwnerID})
+	by := cmp.Or(w.OwnerID, c.By)
+	s.setEnabler(w.ID, 1, by)
+	if c.Confirmed && by != (uuid.UUID{}) {
+		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: 1, by: by})
 	}
 	if c.Place != (uuid.UUID{}) && w.AccountID != (uuid.UUID{}) {
 		if s.places == nil {
@@ -215,8 +219,22 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 func (s *Store) SettleCopy(_ context.Context, id uuid.UUID, reason string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if i := s.index(id); i >= 0 && s.workflows[i].PausedReason == workflows.ErrorCopying && (reason != "" || s.workflows[i].OwnerID != uuid.UUID{}) {
+	// One without an owner never runs, but a workspace workflow, which has none.
+	if i := s.index(id); i >= 0 && s.workflows[i].PausedReason == workflows.ErrorCopying &&
+		(reason != "" || s.workflows[i].OwnerID != uuid.UUID{} || s.workflows[i].Workspace()) {
 		s.workflows[i].Enabled, s.workflows[i].PausedReason = reason == "", reason
 	}
 	return nil
+}
+
+// CallNow implements runs.Calls: sent at once, it answers Answer, and is
+// kept as a call it sent.
+func (f *Integrations) CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error) {
+	if err := f.Call(ctx, c); err != nil {
+		return integrations.CallOutcome{}, err
+	}
+	defer f.lock()()
+	out := f.Answer
+	out.Settled = true
+	return out, nil
 }

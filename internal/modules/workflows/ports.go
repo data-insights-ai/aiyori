@@ -73,6 +73,9 @@ type Store interface {
 	// WorkspaceCommandNames are the commands of the enabled workspace
 	// workflows whose current trigger has one, each once.
 	WorkspaceCommandNames(ctx context.Context) ([]string, error)
+	// Everywhere are the enabled workspace workflows whose command works in
+	// every channel.
+	Everywhere(ctx context.Context) ([]Workflow, error)
 	// LabelsChanged writes module.SlashCommandsChanged when a workspace
 	// workflow's trigger is a command: a label on or off a channel brings
 	// or takes its command there.

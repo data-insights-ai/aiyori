@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"uuid"
 
@@ -33,11 +34,12 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 		if err != nil {
 			return err
 		}
-		if err := setEnabler(ctx, q, w, w.OwnerID, w.CreatedAt); err != nil {
+		by := cmp.Or(w.OwnerID, c.By)
+		if err := setEnabler(ctx, q, w, by, w.CreatedAt); err != nil {
 			return err
 		}
-		if c.Confirmed && w.OwnerID != (uuid.UUID{}) {
-			err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: 1, ConfirmedBy: w.OwnerID, ConfirmedAt: w.CreatedAt})
+		if c.Confirmed && by != (uuid.UUID{}) {
+			err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: 1, ConfirmedBy: by, ConfirmedAt: w.CreatedAt})
 			if err != nil {
 				return err
 			}

@@ -73,6 +73,8 @@ type Store interface {
 	// PauseCopied pauses one.
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error
+	// RetireCopiedCommand makes a copied command its workflow's endpoint.
+	RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.

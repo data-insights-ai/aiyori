@@ -262,32 +262,9 @@ func (s *Service) Call(ctx context.Context, c Call) error {
 	if err := s.RefuseInDemo("a call"); err != nil {
 		return err
 	}
-	u, err := CheckURL("url", c.URL)
+	e, body, err := s.prepareCall(ctx, c)
 	if err != nil {
 		return err
-	}
-	if err := s.CheckTarget(ctx, "url", u, c.Privileged); err != nil {
-		return err
-	}
-	e, err := s.endpoint(ctx, c.WorkflowID, u)
-	if err != nil {
-		return err
-	}
-	// A copied webhook's row keeps the privilege the release before
-	// gave it: a rollback inherits none from the workflow, whose privilege
-	// each attempt derives again (CallTarget).
-	if e.Privileged != c.Privileged && e.CopiedAt == nil {
-		e.Privileged = c.Privileged
-		if err := s.p.Store.UpdateIntegration(ctx, e); err != nil {
-			return err
-		}
-	}
-	body, err := c.Body(e.ID)
-	if err != nil {
-		return err
-	}
-	if len(body) > MaxCallBody {
-		return Invalid("body", fmt.Sprintf("at most %d bytes", MaxCallBody))
 	}
 	sealedBody, err := s.p.Sealer.Seal(ctx, body, callBinding(c.ID, e.URL)...)
 	if err != nil {

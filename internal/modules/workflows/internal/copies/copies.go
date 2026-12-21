@@ -128,6 +128,9 @@ func each[T any](
 // up in a session. Only then it is marked copied: until then it fires
 // itself.
 func (s *Service) webhook(ctx context.Context, i integrations.Integration) error {
+	if i.Kind == integrations.KindCommand {
+		return s.command(ctx, i)
+	}
 	def := incoming(i)
 	if i.Kind == integrations.KindOutgoing {
 		def = outgoing(i)
@@ -143,6 +146,19 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 		return err
 	}
 	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, s.p.Webhooks.MarkCopied)
+}
+
+// command copies a registered slash command into a workspace workflow
+// whose command works in every channel, as the command did, with no
+// owner, as every workspace workflow, posting as the command's account,
+// whose keys go; its calls confirmed by the admin who registered it.
+func (s *Service) command(ctx context.Context, i integrations.Integration) error {
+	w := s.workflow(i.ID, i.Description, commandDefinition(i))
+	w.Scope, w.AccountID, w.Enabled = workflows.ScopeWorkspace, i.AccountID, true
+	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
+		return err
+	}
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, By: i.CreatedBy}, s.p.Webhooks.MarkCopied)
 }
 
 // rule copies an event rule into a workflow of its channel, owned by its

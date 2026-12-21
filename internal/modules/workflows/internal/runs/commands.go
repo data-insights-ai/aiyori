@@ -8,15 +8,19 @@ package runs
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
 // textHint is the menu's hint for a workflow that reads the command's
@@ -40,18 +44,23 @@ func (s *Service) Commands() Commands { return Commands{s} }
 // workflows the caller reads in the channel, each described by the
 // workflow's name.
 func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]module.SlashCommand, error) {
+	every, err := c.everywhere(ctx, at)
+	if err != nil {
+		return nil, err
+	}
 	ws, err := c.commanding(ctx, at)
 	if err != nil {
 		return nil, err
 	}
 	var out []module.SlashCommand
-	for _, w := range ws {
+	for _, w := range append(every, ws...) {
 		name := w.Command()
 		if !w.Acts() || slices.ContainsFunc(out, func(o module.SlashCommand) bool { return o.Name == name }) {
 			continue
 		}
 		hint := ""
-		if definition.UsesText(w.Definition) {
+		// A command that works everywhere sends its text in its event.
+		if on, _ := definition.EverywhereOf(w.Definition); on || definition.UsesText(w.Definition) {
 			hint = textHint
 		}
 		out = append(out, module.SlashCommand{Name: name, Description: w.Name, ArgumentHint: hint, Source: module.SlashWorkflow})
@@ -76,6 +85,14 @@ func (c Commands) Names(ctx context.Context) ([]string, error) {
 // the name as its input. One only disabled or paused here is refused as
 // startWorkflowRun refuses it; a name none has is another source's.
 func (c Commands) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
+	every, err := c.everywhere(ctx, at)
+	if err != nil {
+		return module.SlashResult{}, false, err
+	}
+	if i := slices.IndexFunc(every, func(w workflows.Workflow) bool { return w.Command() == run.Name }); i >= 0 {
+		result, err := c.answerNow(ctx, every[i], at, run)
+		return result, true, err
+	}
 	ws, err := c.commanding(ctx, at)
 	if err != nil {
 		return module.SlashResult{}, false, err
@@ -122,4 +139,179 @@ func (c Commands) commanding(ctx context.Context, at module.SlashContext) ([]wor
 		return nil, nil
 	}
 	return slices.DeleteFunc(ws, func(w workflows.Workflow) bool { return w.Command() == "" }), err
+}
+
+// A workspace workflow's command may work everywhere, as a registered
+// command did before the upgrade copied it (ADR 0037: nothing outside
+// notices): listed for whoever may post in a channel or direct
+// conversation that takes commands, its leading calls and the post that
+// answers it run in the request, whose caller's rights decide as the
+// command's did, and the answer comes as the command's came.
+
+// maxInline bounds the steps a command runs in its request: its calls
+// before its answer.
+const maxInline = 8
+
+// commanded is a command that works everywhere, in the request that runs
+// it: where and by whom it was typed, and its answer once a post gave it.
+// hold keeps the run's job from being queued while the request moves it.
+type commanded struct {
+	caller     context.Context
+	at         module.SlashContext
+	run        module.SlashRun
+	visibility string
+	answer     *module.SlashResult
+	hold       bool
+}
+
+type commandKey struct{}
+
+// commandOf is the command a request runs, nil in a job.
+func commandOf(ctx context.Context) *commanded {
+	c, _ := ctx.Value(commandKey{}).(*commanded)
+	return c
+}
+
+// holding reports whether a move of the request's run queues no job.
+func holding(ctx context.Context) bool {
+	c := commandOf(ctx)
+	return c != nil && c.hold && c.answer == nil
+}
+
+// The run's data of the command's place as the caller saw it and its
+// thread, which the event sends: a definition cannot name them.
+const (
+	commandPlaceName = "command.placeName"
+	commandThread    = "command.threadRootId"
+)
+
+// everywhere are the workflows whose command works in every
+// conversation that takes commands.
+func (c Commands) everywhere(ctx context.Context, at module.SlashContext) ([]workflows.Workflow, error) {
+	if at.Channel.Encrypted || at.Channel.Archived() {
+		return nil, nil
+	}
+	return c.s.p.Store.Everywhere(ctx)
+}
+
+// answerNow runs an everywhere command's workflow in the request: the
+// caller must be able to post there (and in the thread), as for a
+// registered command; the run belongs to where it was typed, and its
+// steps go on until one answers.
+func (c Commands) answerNow(ctx context.Context, w workflows.Workflow, at module.SlashContext, run module.SlashRun) (module.SlashResult, error) {
+	s := c.s
+	if err := s.p.Chat.CanPost(ctx, at.Channel.ID, chat.NewMessage{ThreadRootID: run.ThreadRootID}); err != nil {
+		return module.SlashResult{}, forbidden(err)
+	}
+	_, visibility := definition.EverywhereOf(w.Definition)
+	data := map[string]string{
+		"trigger.person": at.Caller.UserID.String(), "trigger.place": at.Channel.ID.String(), commandPlaceName: at.Channel.Name,
+	}
+	if run.ThreadRootID != (uuid.UUID{}) {
+		data[commandThread] = run.ThreadRootID.String()
+	}
+	if run.Arguments != "" {
+		data["trigger.text"] = run.Arguments
+	}
+	st := workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: at.Caller.UserID, Data: data}
+	r, err := s.startHeld(ctx, w.InChannel(at.Channel.ID), st)
+	if err != nil {
+		return module.SlashResult{}, err
+	}
+	if r.State == workflows.RunSkipped {
+		return module.SlashResult{}, fmt.Errorf("%w: /%s ran too often this hour", workflows.ErrConflict, run.Name)
+	}
+	cmd := &commanded{caller: ctx, at: at, run: run, visibility: visibility}
+	inRequest := context.WithValue(ctx, commandKey{}, cmd)
+	for n := 0; n < maxInline && cmd.answer == nil; n++ {
+		// The last move the request makes queues the job of what is left.
+		cmd.hold = n < maxInline-1
+		if err := s.Advance(inRequest, r.ID); err != nil {
+			return module.SlashResult{}, err
+		}
+		if r, err = s.p.Store.Run(ctx, r.ID); err != nil || r.State != workflows.RunRunning {
+			break
+		}
+	}
+	if err != nil {
+		return module.SlashResult{}, err
+	}
+	if cmd.answer == nil {
+		return module.SlashResult{}, fmt.Errorf("%w: /%s did not answer", integrations.ErrUnavailable, run.Name)
+	}
+	return *cmd.answer, nil
+}
+
+// answerCommand posts a command's answer as its registered command did:
+// to the caller alone for a private command, an empty text or a direct
+// conversation, else in the conversation as the workflow's account, in
+// the caller's thread; the account joins it, added by the caller, at its
+// first answer there. Its text is the reply as written. Outside the
+// request that runs the command the step fails: nothing answers it later.
+func (s *Service) answerCommand(ctx context.Context, a act) (outcome, error) {
+	cmd := commandOf(ctx)
+	if cmd == nil {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	raw, _ := a.step.Fields["text"].(string)
+	text, err := engine.Fill(raw, s.resolver(a))
+	if err != nil {
+		return outcome{}, err
+	}
+	place := cmd.at.Channel.ID
+	if cmd.visibility == string(module.SlashPrivate) || text == "" || cmd.at.Channel.Kind == chat.KindDirect {
+		cmd.answer = &module.SlashResult{Visibility: module.SlashPrivate, Markdown: text}
+		return outcome{acted: acted(a, place, nil)}, nil
+	}
+	if failed, err := s.joinAsCaller(ctx, cmd, a, place); failed != nil || err != nil {
+		return deref(failed), err
+	}
+	m, err := s.p.Chat.Post(a.owner, place, chat.NewMessage{ID: a.claim.EffectID, Markdown: text, ThreadRootID: cmd.run.ThreadRootID})
+	if refused(err) {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if err != nil {
+		return outcome{}, err
+	}
+	cmd.answer = &module.SlashResult{Visibility: module.SlashPublic, MessageID: m.ID}
+	return outcome{
+		values: map[string]string{"steps." + a.step.ID + ".message": m.ID.String()},
+		acted:  acted(a, place, map[string]string{"messageId": m.ID.String()}),
+	}, nil
+}
+
+// joinAsCaller adds the workflow's account to the place, as the caller,
+// unless it is a member, and keeps the place, so the account leaves it
+// with the workflow.
+func (s *Service) joinAsCaller(ctx context.Context, cmd *commanded, a act, place uuid.UUID) (*outcome, error) {
+	joined, err := s.p.Chat.Channel(a.owner, place)
+	if err != nil && !refused(err) {
+		return nil, err
+	}
+	if err != nil || joined.Role == "" {
+		if _, err := s.p.Chat.AddMember(cmd.caller, place, a.w.AccountID); err != nil {
+			if refused(err) {
+				return &outcome{failed: workflows.ErrorStepFailed}, nil
+			}
+			return nil, err
+		}
+	}
+	err = s.p.Store.JoinPlace(ctx, a.w.ID, a.w.AccountID, place)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return &outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	return nil, err
+}
+
+// everywhereEvent is a command that works everywhere in today's payload,
+// with the place as its caller saw it and their thread, as a registered
+// command sent it.
+func (s *Service) everywhereEvent(a act, place uuid.UUID, placeName string) ([]byte, error) {
+	person, _ := uuid.Parse(a.r.Data["trigger.person"])
+	thread, _ := uuid.Parse(a.r.Data[commandThread])
+	_, visibility := definition.EverywhereOf(a.w.Definition)
+	return json.Marshal(integrations.SlashCommandPayload{
+		Type: "command", DeliveryID: a.claim.EffectID, Command: definition.CommandOf(a.w.Definition), Arguments: a.r.Data["trigger.text"],
+		ChannelID: place, ChannelName: placeName, UserID: person, ThreadRootID: thread, Visibility: visibility,
+	})
 }

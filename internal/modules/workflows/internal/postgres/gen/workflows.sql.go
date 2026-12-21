@@ -351,6 +351,36 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
+const everywhereCommands = `-- name: EverywhereCommands :many
+SELECT w.id FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND w.scope = 'workspace' AND w.deleted_at IS NULL
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' -> 'everywhere' = 'true'::jsonb
+ORDER BY w.id
+`
+
+// The enabled workspace workflows whose command works in every channel,
+// as the registered commands they were copied from did.
+func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, everywhereCommands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
@@ -1026,7 +1056,7 @@ func (q *Queries) ResumedSince(ctx context.Context, arg ResumedSinceParams) (boo
 const settleCopy = `-- name: SettleCopy :exec
 UPDATE workflows.workflows SET enabled = $1::text = '', paused_reason = nullif($1::text, ''),
     enabled_at = CASE WHEN $1::text = '' THEN now() ELSE enabled_at END, updated_at = now()
-WHERE id = $2 AND paused_reason = 'copying' AND deleted_at IS NULL AND ($1::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL)
+WHERE id = $2 AND paused_reason = 'copying' AND deleted_at IS NULL AND ($1::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL OR scope = 'workspace')
 `
 
 type SettleCopyParams struct {
@@ -1036,7 +1066,8 @@ type SettleCopyParams struct {
 
 // A copy the upgrade held back until its source was marked copied runs
 // from now on, or pauses for reason (ADR 0037); one without an owner
-// never runs, and an owner's erasure turned it ownerLost (PauseOwned).
+// never runs but a workspace workflow, which has none, and an owner's
+// erasure turned it ownerLost (PauseOwned).
 func (q *Queries) SettleCopy(ctx context.Context, arg SettleCopyParams) error {
 	_, err := q.db.Exec(ctx, settleCopy, arg.Reason, arg.ID)
 	return err

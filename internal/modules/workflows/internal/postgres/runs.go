@@ -271,7 +271,7 @@ func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []w
 				return err
 			}
 		}
-		if next.State == workflows.RunRunning {
+		if next.State == workflows.RunRunning && !next.Held {
 			tx, _ := pgxbackend.TxFromContext(ctx)
 			if err := s.queue.EnqueueTx(ctx, tx, next.ID); err != nil {
 				return err
