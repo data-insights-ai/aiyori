@@ -589,8 +589,7 @@ their sender or a channel owner closes.
 From 0.5.0 on, the api copies every incoming and outgoing webhook,
 registered slash command, event rule and recurring task into a workflow
 by itself (ADR 0037): at
-start and every 10 minutes, so nothing waits on the operator, and again
-for what a rollback's release added meanwhile. It logs `workflows
+start and every 10 minutes, so nothing waits on the operator. It logs `workflows
 copies` with how many it copied, and at error one it could not copy,
 which the next round tries again. A source is marked copied in the
 transaction that stores its workflow, so the two never both fire, and

@@ -34,7 +34,7 @@ import (
 // does not run it.
 var apiRecords = map[audit.Action]string{
 	audit.AccountMailFailed:      "invitation mails (api: the hear of invite_mail.queued, Background invite-mails and invite-mails-failed)",
-	audit.APIKeyRevoked:          "assistant run-key sweep (api Background)",
+	audit.APIKeyRevoked:          "assistant run-key sweep and workflows copies round (api Background)",
 	audit.AssistantAnswerStopped: "workflows advance queue and round (api) cancel an answer nothing waits for",
 	audit.ChannelCreated:         "assistant tasks round (api Background) opens the direct conversation",
 	audit.ChannelGroupUnlinked:   "groups and chat (api requests)",
