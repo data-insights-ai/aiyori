@@ -16,10 +16,11 @@ export async function expectAccessible(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-/** Waits until no message of a feed has changed its size for three
- * frames. The feed measures a row in the frame after it resized
- * (useMessageFeed), so for that frame a grown row lies over the next one,
- * and axe would measure a target its neighbour covers. */
+/** Waits until no message of a feed has appeared or changed its size for
+ * three frames. The feed measures a row in the frame after it resized or
+ * was added (useMessageFeed), so for that frame the row lies over the next
+ * one, and axe would measure a target its neighbour covers. A feed that
+ * never settles is a bug of its own, which the test's deadline catches. */
 async function feedsSettled(page: Page) {
   await page.evaluate(
     () =>
@@ -28,8 +29,19 @@ async function feedsSettled(page: Page) {
         const rows = new ResizeObserver(() => {
           still = 0;
         });
-        for (const row of document.querySelectorAll('[role=feed] article')) rows.observe(row);
+        const watched = new WeakSet<Element>();
+        // A row the feed adds while it settles is observed too: observing
+        // reports its first size, which starts the count again.
+        const watchNew = () => {
+          for (const row of document.querySelectorAll('[role=feed] article')) {
+            if (watched.has(row)) continue;
+            watched.add(row);
+            rows.observe(row);
+          }
+        };
+        watchNew();
         const frame = () => {
+          watchNew();
           still += 1;
           if (still < 3) {
             requestAnimationFrame(frame);
