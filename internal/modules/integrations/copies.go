@@ -30,6 +30,23 @@ func (s *Service) MarkCopied(ctx context.Context, id uuid.UUID) error {
 	return s.p.Store.MarkCopied(ctx, id, s.p.Now())
 }
 
+// ActiveCopies are up to limit copied webhooks that would fire after a
+// rollback, by id after after.
+func (s *Service) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.p.Store.ActiveCopies(ctx, after, limit)
+}
+
+// RetireCopy pauses the copied webhook of a workflow that stopped, or
+// removes it with the workflow's rows when the workflow went, so the
+// release before fires it no more after a rollback. Another id changes
+// nothing.
+func (s *Service) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+	if deleted {
+		return s.RemoveWorkflow(ctx, id)
+	}
+	return s.p.Store.PauseCopied(ctx, id, s.p.Now())
+}
+
 // rotateCopied gives a copied webhook's row a new salt, so its workflow
 // and, after a rollback, the release before sign with the new secret.
 func (s *Service) rotateCopied(ctx context.Context, i Integration) (string, error) {

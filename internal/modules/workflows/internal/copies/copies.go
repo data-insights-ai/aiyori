@@ -29,6 +29,8 @@ import (
 // Store keeps the copies; the workflows store is one.
 type Store interface {
 	InsertCopy(ctx context.Context, c workflows.Copy) (bool, error)
+	EnableCopy(ctx context.Context, id uuid.UUID) error
+	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 }
 
 // Webhooks hands over the incoming and outgoing webhooks; the
@@ -36,6 +38,8 @@ type Store interface {
 type Webhooks interface {
 	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error)
 	MarkCopied(ctx context.Context, id uuid.UUID) error
+	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a
@@ -73,8 +77,15 @@ const page = 100
 
 var zero uuid.UUID
 
-// Copy copies what is not copied yet and returns how many it copied.
+// Copy copies what is not copied yet, then settles the copies with their
+// sources (reconcile), and returns how many it copied or settled.
 func (s *Service) Copy(ctx context.Context) (int, error) {
+	n, err := s.copy(ctx)
+	settled, settleErr := s.reconcile(ctx)
+	return n + settled, errors.Join(err, settleErr)
+}
+
+func (s *Service) copy(ctx context.Context) (int, error) {
 	hooks, err := each(ctx, "webhook", s.p.Webhooks.Uncopied, func(i integrations.Integration) uuid.UUID { return i.ID }, s.webhook)
 	if s.p.Rules == nil {
 		return hooks, err
@@ -127,14 +138,11 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 	if !w.Enabled {
 		w.PausedReason = workflows.ErrorOwnerLost
 	}
-	if err := s.insert(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}); err != nil {
+	// Its account keeps no key before the copy counts: one gone has none.
+	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 		return err
 	}
-	err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID)
-	if err != nil && !errors.Is(err, identity.ErrNotFound) && !errors.Is(err, identity.ErrForbidden) {
-		return err
-	}
-	return s.p.Webhooks.MarkCopied(ctx, i.ID)
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, s.p.Webhooks.MarkCopied)
 }
 
 // rule copies an event rule into a workflow of its channel, owned by its
@@ -146,10 +154,7 @@ func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
 	if r.CreatedBy == zero {
 		w.PausedReason = workflows.ErrorOwnerLost
 	}
-	if err := s.insert(ctx, workflows.Copy{Workflow: w}); err != nil {
-		return err
-	}
-	return s.p.Rules.MarkCopied(ctx, r.ID)
+	return s.settle(ctx, workflows.Copy{Workflow: w}, s.p.Rules.MarkCopied)
 }
 
 // task copies a recurring task into its person's own workflow, whose
@@ -166,10 +171,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 	if dm == "" {
 		w.PausedReason = workflows.ErrorOwnerLost
 	}
-	if err := s.insert(ctx, workflows.Copy{Workflow: w}); err != nil {
-		return err
-	}
-	return s.p.Rules.MarkCopied(ctx, t.ID)
+	return s.settle(ctx, workflows.Copy{Workflow: w}, s.p.Rules.MarkCopied)
 }
 
 // direct is the person's direct conversation with the task's agent,

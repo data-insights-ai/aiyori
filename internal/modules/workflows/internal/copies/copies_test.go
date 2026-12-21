@@ -5,6 +5,7 @@ package copies_test
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -25,12 +26,14 @@ var now = time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
 // sources is what the release before left: webhooks, rules and tasks,
 // with what the copy marked copied.
 type sources struct {
-	hooks   []integrations.Integration
-	rules   []module.CopiedRule
-	tasks   []module.CopiedTask
-	copied  []uuid.UUID
-	adopted []uuid.UUID
-	gone    uuid.UUID // a person who may no longer sign in
+	hooks    []integrations.Integration
+	rules    []module.CopiedRule
+	tasks    []module.CopiedTask
+	copied   []uuid.UUID
+	adopted  []uuid.UUID
+	retired  map[uuid.UUID]bool // true: deleted
+	failMark int                // how many marks fail, as an interrupted copy
+	gone     uuid.UUID          // a person who may no longer sign in
 }
 
 func (s *sources) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
@@ -56,6 +59,10 @@ func uncopied[T any](all []T, copied []uuid.UUID, after uuid.UUID, limit int, id
 }
 
 func (s *sources) MarkCopied(_ context.Context, id uuid.UUID) error {
+	if s.failMark > 0 {
+		s.failMark--
+		return errInterrupted
+	}
 	if !slices.Contains(s.copied, id) {
 		s.copied = append(s.copied, id)
 	}
@@ -129,8 +136,10 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	}
 	store := &workflowstest.Store{}
 	n, err := newCopy(store, src).Copy(t.Context())
-	if err != nil || n != 7 {
-		t.Fatalf("copied %d: %v", n, err)
+	// Seven copied, and the rule of an erased creator, copied paused, pauses
+	// its source.
+	if err != nil || n != 8 || len(src.retired) != 1 || src.retired[id[10]] {
+		t.Fatalf("copied %d, retired %v: %v", n, src.retired, err)
 	}
 	want := map[uuid.UUID]struct {
 		trigger string
@@ -239,4 +248,34 @@ func TestATaskOfAPersonGoneIsCopiedPaused(t *testing.T) {
 	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost || !slices.Contains(src.copied, id[0]) {
 		t.Errorf("%+v %v", got, err)
 	}
+}
+
+var errInterrupted = errors.New("interrupted")
+
+func (s *sources) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, id := range s.copied {
+		if _, gone := s.retired[id]; !gone && !s.paused(id) && after.Compare(id) < 0 {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// paused is a source paused at the release before, which fires nothing.
+func (s *sources) paused(id uuid.UUID) bool {
+	return slices.ContainsFunc(s.hooks, func(i integrations.Integration) bool { return i.ID == id && i.PausedAt != nil }) ||
+		slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id && r.Paused })
+}
+
+func (s *sources) RetireCopy(_ context.Context, id uuid.UUID, deleted bool) error {
+	if !slices.Contains(s.copied, id) {
+		return nil
+	}
+	if s.retired == nil {
+		s.retired = map[uuid.UUID]bool{}
+	}
+	s.retired[id] = s.retired[id] || deleted
+	return nil
 }

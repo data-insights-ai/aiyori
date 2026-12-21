@@ -53,6 +53,28 @@ func (s *Store) MarkCopied(_ context.Context, id uuid.UUID, at time.Time) error 
 	return nil
 }
 
+// ActiveCopies implements integrations.Store.
+func (s *Store) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	list := s.list(func(i integrations.Integration) bool {
+		return i.CopiedAt != nil && i.PausedAt == nil && after.Compare(i.ID) < 0
+	}, byID)
+	ids := make([]uuid.UUID, 0, len(list))
+	for _, i := range list[:min(limit, len(list))] {
+		ids = append(ids, i.ID)
+	}
+	return ids, nil
+}
+
+// PauseCopied implements integrations.Store.
+func (s *Store) PauseCopied(_ context.Context, id uuid.UUID, at time.Time) error {
+	defer s.lock()()
+	if i, ok := s.d.integrations[id]; ok && i.CopiedAt != nil && i.PausedAt == nil {
+		i.PausedAt = &at
+		s.d.integrations[id] = i
+	}
+	return nil
+}
+
 // WorkflowRow implements integrations.Store.
 func (s *Store) WorkflowRow(_ context.Context, workflowID uuid.UUID) (integrations.Integration, error) {
 	defer s.lock()()

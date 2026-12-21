@@ -86,3 +86,22 @@ SELECT * FROM assistant.event_rules WHERE copied_at IS NULL AND id > @after ORDE
 
 -- name: MarkEventRuleCopied :exec
 UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;
+
+-- name: ActiveCopies :many
+-- The copied rules and recurring tasks that would fire after a rollback,
+-- a page after the cursor id: the workflows module pauses or deletes
+-- each whose workflow no longer runs (ADR 0037, "A rollback widens
+-- nothing").
+SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND NOT r.paused AND r.id > @after
+UNION ALL
+SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.id > @after
+ORDER BY 1 LIMIT @lim;
+
+-- name: PauseCopiedRule :exec
+UPDATE assistant.event_rules SET paused = true, updated_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND NOT paused;
+
+-- name: DeleteCopiedRule :exec
+DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NOT NULL;
+
+-- name: DeleteCopiedTask :exec
+DELETE FROM assistant.tasks WHERE id = $1 AND copied_at IS NOT NULL;

@@ -212,6 +212,13 @@ type Copies interface {
 	UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]CopiedTask, error)
 	// MarkCopied marks a rule or a task copied; again, it changes nothing.
 	MarkCopied(ctx context.Context, id uuid.UUID) error
+	// ActiveCopies are the copied rules and tasks that would fire after a
+	// rollback, by id after after. RetireCopy pauses a copied rule, or
+	// deletes it, and deletes a copied task, once its workflow stopped or
+	// went (ADR 0037, "A rollback widens nothing"); another id changes
+	// nothing.
+	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
 }
 
 // CopiedRule is a channel's event rule as the copy reads it: Kind is

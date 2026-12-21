@@ -147,9 +147,12 @@ func Limited(r Run, lastHour, open int, l RunLimits) Run {
 // The codes of why a run failed or was skipped, as getWorkflowRun gives
 // them.
 const (
-	ErrorPerHour     = "perHour"
-	ErrorStepFailed  = "stepFailed"
-	ErrorOwnerLost   = "ownerLost"
+	ErrorPerHour    = "perHour"
+	ErrorStepFailed = "stepFailed"
+	ErrorOwnerLost  = "ownerLost"
+	// ErrorCopying holds a workflow the upgrade copied back until its
+	// source is marked copied, so the two never both fire (copies).
+	ErrorCopying     = "copying"
 	ErrorPlaceLost   = "placeLost"
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"

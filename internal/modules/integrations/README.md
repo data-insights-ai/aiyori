@@ -103,7 +103,7 @@ composer; a workflow hears its own webhook and calls URLs through it
   refuse it (409, after the check of who manages its channel), a
   message triggers it no more, and its legacy route hands the body to
   the workflow (202). Rotating its token or secret writes the row, and
-  the trigger of the workflows module pauses or deletes it with the
+  the workflows module (`RetireCopy`) pauses or deletes it with the
   workflow, so the release before, after a rollback, fires nothing the
   workflow no longer would.
 - Every change is audited with ids only, never a URL or secret.

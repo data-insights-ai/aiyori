@@ -267,3 +267,17 @@ func (c copies) MarkCopied(ctx context.Context, id uuid.UUID) error {
 	}
 	return nil
 }
+
+func (c copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if p := c.provider(); p != nil {
+		return p.ActiveCopies(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+func (c copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+	if p := c.provider(); p != nil {
+		return p.RetireCopy(ctx, id, deleted)
+	}
+	return nil
+}

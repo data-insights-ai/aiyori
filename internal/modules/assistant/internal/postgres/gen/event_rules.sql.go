@@ -12,6 +12,42 @@ import (
 	"uuid"
 )
 
+const activeCopies = `-- name: ActiveCopies :many
+SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND NOT r.paused AND r.id > $2
+UNION ALL
+SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.id > $2
+ORDER BY 1 LIMIT $1
+`
+
+type ActiveCopiesParams struct {
+	Lim   int32
+	After uuid.UUID
+}
+
+// The copied rules and recurring tasks that would fire after a rollback,
+// a page after the cursor id: the workflows module pauses or deletes
+// each whose workflow no longer runs (ADR 0037, "A rollback widens
+// nothing").
+func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeCopies, arg.Lim, arg.After)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeEventRules = `-- name: ActiveEventRules :many
 SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused AND copied_at IS NULL ORDER BY created_at, id
 `
@@ -68,6 +104,24 @@ func (q *Queries) CountEventRules(ctx context.Context, channelID uuid.UUID) (int
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const deleteCopiedRule = `-- name: DeleteCopiedRule :exec
+DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NOT NULL
+`
+
+func (q *Queries) DeleteCopiedRule(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCopiedRule, id)
+	return err
+}
+
+const deleteCopiedTask = `-- name: DeleteCopiedTask :exec
+DELETE FROM assistant.tasks WHERE id = $1 AND copied_at IS NOT NULL
+`
+
+func (q *Queries) DeleteCopiedTask(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCopiedTask, id)
+	return err
 }
 
 const deleteEventRule = `-- name: DeleteEventRule :execrows
@@ -438,6 +492,20 @@ type MarkEventRuleCopiedParams struct {
 
 func (q *Queries) MarkEventRuleCopied(ctx context.Context, arg MarkEventRuleCopiedParams) error {
 	_, err := q.db.Exec(ctx, markEventRuleCopied, arg.ID, arg.CopiedAt)
+	return err
+}
+
+const pauseCopiedRule = `-- name: PauseCopiedRule :exec
+UPDATE assistant.event_rules SET paused = true, updated_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND NOT paused
+`
+
+type PauseCopiedRuleParams struct {
+	ID        uuid.UUID
+	UpdatedAt time.Time
+}
+
+func (q *Queries) PauseCopiedRule(ctx context.Context, arg PauseCopiedRuleParams) error {
+	_, err := q.db.Exec(ctx, pauseCopiedRule, arg.ID, arg.UpdatedAt)
 	return err
 }
 

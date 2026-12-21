@@ -267,3 +267,9 @@ INSERT INTO workflows.workflows
 VALUES (@id, @scope, @channel_id, sqlc.narg(owner_id), sqlc.narg(person_id), @name, @enabled::boolean, 1, @created_at::timestamptz, @created_at::timestamptz,
     sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at::timestamptz END)
 ON CONFLICT (id) DO NOTHING;
+
+-- name: EnableCopy :exec
+-- A copy the upgrade held back until its source was marked copied runs
+-- from now on (ADR 0037).
+UPDATE workflows.workflows SET enabled = true, paused_reason = NULL, enabled_at = now(), updated_at = now()
+WHERE id = $1 AND paused_reason = 'copying' AND deleted_at IS NULL;

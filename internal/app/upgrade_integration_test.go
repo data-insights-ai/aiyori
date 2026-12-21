@@ -81,16 +81,17 @@ func TestTheUpgradeCopiesIntegrationsRulesAndTasks(t *testing.T) {
 				t.Fatalf("upgrade: %v", err)
 			}
 			w := complianceOn(t, pool, time.Now)
-			copyOnce(t, w)
+			copyOnce(t, w, 5)
 			checkCopies(t, migrate, r)
 			checkDelivers(t, w.built, r)
-			checkRollbackWidensNothing(t, pool, migrate, r)
+			checkRollbackWidensNothing(t, w, pool, migrate, r)
 		})
 	}
 }
 
-// copyOnce runs the api's background copy until its first round logged.
-func copyOnce(t *testing.T, w complianceWorld) {
+// copyOnce runs the api's background copy until its first round logged
+// that it copied or settled want.
+func copyOnce(t *testing.T, w complianceWorld, want int64) {
 	t.Helper()
 	task, ok := w.tasks["workflows-copies"]
 	if !ok {
@@ -111,7 +112,7 @@ func copyOnce(t *testing.T, w complianceWorld) {
 		}
 		return true
 	})
-	if round.Level != slog.LevelInfo || handled != 5 {
+	if round.Level != slog.LevelInfo || handled != want {
 		round.Attrs(func(a slog.Attr) bool { t.Log(a); return true })
 		t.Fatalf("the first round: %s, %d copied", round.Level, handled)
 	}
@@ -276,10 +277,10 @@ func checkDelivers(t *testing.T, built []module.Built, r release) {
 }
 
 // checkRollbackWidensNothing: what the release before reads after a
-// rollback follows the copies, as the api's login changes them: a
-// disabled webhook and rule are paused, a disabled task is gone, a
-// deleted webhook is gone.
-func checkRollbackWidensNothing(t *testing.T, pool *pgxbackend.Pool, migrate string, r release) {
+// rollback follows the copies, even changed past the module, as the next
+// round of the copy settles them: a disabled webhook and rule are
+// paused, a disabled task is gone, a deleted webhook is gone.
+func checkRollbackWidensNothing(t *testing.T, w complianceWorld, pool *pgxbackend.Pool, migrate string, r release) {
 	t.Helper()
 	ctx := t.Context()
 	app := pool.Pool()
@@ -290,6 +291,7 @@ func checkRollbackWidensNothing(t *testing.T, pool *pgxbackend.Pool, migrate str
 	if _, err := app.Exec(ctx, `DELETE FROM workflows.workflows WHERE id = $1`, r.ids["outgoing"]); err != nil {
 		t.Fatalf("delete as the api: %v", err)
 	}
+	copyOnce(t, w, 4)
 	db := conn(t, migrate)
 	var paused, rulePaused bool
 	var left int

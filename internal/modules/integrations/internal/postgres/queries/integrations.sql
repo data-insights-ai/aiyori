@@ -79,3 +79,14 @@ ORDER BY id LIMIT $2;
 
 -- name: MarkCopied :exec
 UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;
+
+-- name: ActiveCopies :many
+-- The copied webhooks that would fire after a rollback, a page after the
+-- cursor id: the workflows module pauses or deletes each whose workflow
+-- no longer runs (ADR 0037, "A rollback widens nothing").
+SELECT id FROM integrations.integrations
+WHERE copied_at IS NOT NULL AND paused_at IS NULL AND id > $1
+ORDER BY id LIMIT $2;
+
+-- name: PauseCopied :exec
+UPDATE integrations.integrations SET paused_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND paused_at IS NULL;

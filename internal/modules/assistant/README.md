@@ -68,7 +68,7 @@ file holds is in its package doc comment.
 
 - An event rule or a recurring task the upgrade to 0.5.0 copied into a
   workflow (`Provides.Copies`, `postgres/copies.go`) is marked
-  `copied_at` and fires no more here; the workflows module's trigger
+  `copied_at` and fires no more here; the workflows module (`RetireCopy`)
   pauses or deletes it with its workflow, for the release before after a
   rollback.
 - An assistant answers through the chat service with its own account

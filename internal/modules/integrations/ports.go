@@ -69,6 +69,10 @@ type Store interface {
 	// copied (ADR 0037).
 	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]Integration, error)
 	MarkCopied(ctx context.Context, id uuid.UUID, at time.Time) error
+	// ActiveCopies lists the copied webhooks not paused, by id after after;
+	// PauseCopied pauses one.
+	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.

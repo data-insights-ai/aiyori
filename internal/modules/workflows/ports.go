@@ -35,6 +35,9 @@ type Store interface {
 	// when a workflow of its id is there already. ErrNameTaken when its
 	// channel or person has a workflow of its name.
 	InsertCopy(ctx context.Context, c Copy) (bool, error)
+	// EnableCopy enables a copy held back as ErrorCopying; another
+	// workflow, or one a person disabled meanwhile, stays as it is.
+	EnableCopy(ctx context.Context, id uuid.UUID) error
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
 	// is disabled with the pause's reason.

@@ -66,3 +66,24 @@ func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID) error {
 		return c.q(ctx).MarkTaskCopied(ctx, gen.MarkTaskCopiedParams{ID: id, CopiedAt: &at})
 	})
 }
+
+// ActiveCopies implements module.Copies.
+func (c *Copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return c.q(ctx).ActiveCopies(ctx, gen.ActiveCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
+}
+
+// RetireCopy implements module.Copies: a stopped rule pauses, as a person
+// who paused it; a task has no pause and goes.
+func (c *Copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+	return c.db.InTx(ctx, func(ctx context.Context) error {
+		q := c.q(ctx)
+		err := q.PauseCopiedRule(ctx, gen.PauseCopiedRuleParams{ID: id, UpdatedAt: c.now()})
+		if deleted {
+			err = q.DeleteCopiedRule(ctx, id)
+		}
+		if err != nil {
+			return err
+		}
+		return q.DeleteCopiedTask(ctx, id)
+	})
+}

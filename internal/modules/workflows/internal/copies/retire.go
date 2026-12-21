@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package copies
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// A rollback widens nothing (ADR 0037): a copy that stops or goes pauses
+// or deletes its source, which only the release before reads. Each path
+// that stops one does so at once (Retiring); the copy's round settles
+// what that missed (reconcile).
+
+// settle stores c, held back while it is to run, marks its source with
+// mark, then lets it run: until the source is marked only the source
+// fires, never both. One stopped in between is let run by the next
+// round (reconcile).
+func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(context.Context, uuid.UUID) error) error {
+	run := c.Workflow.Enabled
+	if run {
+		c.Workflow.Enabled, c.Workflow.PausedReason = false, workflows.ErrorCopying
+	}
+	if err := s.insert(ctx, c); err != nil {
+		return err
+	}
+	if err := mark(ctx, c.Workflow.ID); err != nil {
+		return err
+	}
+	if !run {
+		return nil
+	}
+	return s.p.Store.EnableCopy(ctx, c.Workflow.ID)
+}
+
+// Retire pauses the source of a copied workflow that stopped, or deletes
+// it when the workflow went; a workflow that is no copy has none.
+func (s *Service) Retire(ctx context.Context, id uuid.UUID, deleted bool) error {
+	err := s.p.Webhooks.RetireCopy(ctx, id, deleted)
+	if s.p.Rules != nil {
+		err = errors.Join(err, s.p.Rules.RetireCopy(ctx, id, deleted))
+	}
+	return err
+}
+
+// reconcile settles each copied source that would fire after a rollback
+// with its workflow: one held back runs now that its source is marked,
+// one disabled pauses its source, one gone deletes it. It returns how
+// many it changed.
+func (s *Service) reconcile(ctx context.Context) (int, error) {
+	changed := 0
+	settle := func(ctx context.Context, id uuid.UUID) error {
+		w, err := s.p.Store.Workflow(ctx, id)
+		switch {
+		case errors.Is(err, workflows.ErrNotFound):
+			err = s.Retire(ctx, id, true)
+		case err != nil:
+			return err
+		case w.PausedReason == workflows.ErrorCopying:
+			err = s.p.Store.EnableCopy(ctx, id)
+		case !w.Enabled:
+			err = s.Retire(ctx, id, false)
+		default:
+			return nil
+		}
+		if err == nil {
+			changed++
+		}
+		return err
+	}
+	self := func(id uuid.UUID) uuid.UUID { return id }
+	_, err := each(ctx, "copied webhook", s.p.Webhooks.ActiveCopies, self, settle)
+	if s.p.Rules != nil {
+		_, rulesErr := each(ctx, "copied rule or task", s.p.Rules.ActiveCopies, self, settle)
+		err = errors.Join(err, rulesErr)
+	}
+	return changed, err
+}
+
+// Retiring is the workflows store on which disabling or deleting a
+// workflow, by a person, the engine or an erasure, retires its copied
+// source at once (Retire). A source it could not retire is logged and
+// left to the copy's round.
+type Retiring struct {
+	workflows.Store
+	Copies *Service
+	Logger *slog.Logger
+}
+
+var _ workflows.Store = Retiring{}
+
+// Update implements workflows.Store.
+func (r Retiring) Update(ctx context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error {
+	if err := r.Store.Update(ctx, w, read, newVersion, by, ev); err != nil {
+		return err
+	}
+	if read.Enabled && !w.Enabled {
+		r.retire(ctx, w.ID, false)
+	}
+	return nil
+}
+
+// Delete implements workflows.Store.
+func (r Retiring) Delete(ctx context.Context, id uuid.UUID, held workflows.Holds, ev workflows.Event) error {
+	if err := r.Store.Delete(ctx, id, held, ev); err != nil {
+		return err
+	}
+	r.retire(ctx, id, true)
+	return nil
+}
+
+// ErasePerson implements workflows.Store.
+func (r Retiring) ErasePerson(
+	ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds,
+) (paused, deleted []workflows.Workflow, err error) {
+	paused, deleted, err = r.Store.ErasePerson(ctx, userID, at, held)
+	if err != nil {
+		return paused, deleted, err
+	}
+	for _, w := range paused {
+		r.retire(ctx, w.ID, false)
+	}
+	for _, w := range deleted {
+		r.retire(ctx, w.ID, true)
+	}
+	return paused, deleted, nil
+}
+
+func (r Retiring) retire(ctx context.Context, id uuid.UUID, deleted bool) {
+	if err := r.Copies.Retire(ctx, id, deleted); err != nil {
+		r.Logger.LogAttrs(ctx, slog.LevelError, "workflows copies: retire the source", slog.String("workflowId", id.String()), slog.Any("error", err))
+	}
+}

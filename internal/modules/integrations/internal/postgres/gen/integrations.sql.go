@@ -140,6 +140,40 @@ func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]Int
 	return items, nil
 }
 
+const activeCopies = `-- name: ActiveCopies :many
+SELECT id FROM integrations.integrations
+WHERE copied_at IS NOT NULL AND paused_at IS NULL AND id > $1
+ORDER BY id LIMIT $2
+`
+
+type ActiveCopiesParams struct {
+	ID    uuid.UUID
+	Limit int32
+}
+
+// The copied webhooks that would fire after a rollback, a page after the
+// cursor id: the workflows module pauses or deletes each whose workflow
+// no longer runs (ADR 0037, "A rollback widens nothing").
+func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeCopies, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commandByName = `-- name: CommandByName :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations WHERE kind = 'command' AND name = $1
 `
@@ -463,6 +497,20 @@ func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const pauseCopied = `-- name: PauseCopied :exec
+UPDATE integrations.integrations SET paused_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND paused_at IS NULL
+`
+
+type PauseCopiedParams struct {
+	ID       uuid.UUID
+	PausedAt *time.Time
+}
+
+func (q *Queries) PauseCopied(ctx context.Context, arg PauseCopiedParams) error {
+	_, err := q.db.Exec(ctx, pauseCopied, arg.ID, arg.PausedAt)
+	return err
 }
 
 const pauseWebhook = `-- name: PauseWebhook :execrows

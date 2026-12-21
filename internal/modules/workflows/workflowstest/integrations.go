@@ -210,3 +210,13 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	}
 	return true, nil
 }
+
+// EnableCopy implements workflows.Store.
+func (s *Store) EnableCopy(_ context.Context, id uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 && s.workflows[i].PausedReason == workflows.ErrorCopying {
+		s.workflows[i].Enabled, s.workflows[i].PausedReason = true, ""
+	}
+	return nil
+}

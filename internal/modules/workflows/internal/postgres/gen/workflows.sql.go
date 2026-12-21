@@ -351,6 +351,18 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
+const enableCopy = `-- name: EnableCopy :exec
+UPDATE workflows.workflows SET enabled = true, paused_reason = NULL, enabled_at = now(), updated_at = now()
+WHERE id = $1 AND paused_reason = 'copying' AND deleted_at IS NULL
+`
+
+// A copy the upgrade held back until its source was marked copied runs
+// from now on (ADR 0037).
+func (q *Queries) EnableCopy(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, enableCopy, id)
+	return err
+}
+
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
