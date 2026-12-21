@@ -3,7 +3,7 @@
 The decision is part of [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
 An AI tool reaches Aiyori over `/api/v1/mcp` with an API key (ADR 0009,
-[Agent tools and sandbox](../explanation/agent-tools.md)). A person creates a service account of their own, issues it a
+[Agent tools and sandbox](../explanation/agent-tools.md)). A person creates an external agent of their own, issues it a
 key in the browser and pastes the key into the tool. That is four steps,
 a secret in the clipboard and in the tool's settings file, and a key
 that lives up to a year whether the tool is still used or not.
@@ -89,7 +89,7 @@ defaults to on.
   recent sign-in (the same 10 minutes as creating an API key), so ADR
   0009's rule holds: what creates access needs a browser session. The
   tool never sees the person's session.
-- **The tool is always a service account of the person's own**: an
+- **The tool is always an external agent of the person's own**: an
   existing one, or a new one created on the same page and named after
   the client. It appears as "App of" the person, with that account's
   member role and memberships, and everything it writes is posted as
@@ -186,7 +186,7 @@ Into the audit log (ADR 0011), naming the person, the account, the
 `client_id` and the redirect host; never the client's name, which
 anyone chooses:
 
-- consent given (scopes and channels) or refused, a service account
+- consent given (scopes and channels) or refused, an external agent
   created on the way, scopes added later;
 - a client registered in advance, changed or deleted, and by whom;
 - the owner's reading asked for, given (for one request or standing) or
@@ -235,7 +235,7 @@ it is a metric with an alert on a burst.
 
 - **Keys only (today)**: four steps and a pasted secret per tool.
 - **An outside authorization server** (the sign-on provider): not every
-  workspace has one, and scopes, service accounts and channel limits
+  workspace has one, and scopes, external agents and channel limits
   are Aiyori's.
 - **JWT access tokens**: no lookup, but a revoked grant keeps working
   until its token expires.

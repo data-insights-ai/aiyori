@@ -17,4 +17,4 @@ Done when:
   Onboarding buddy writes the channel's purpose when its section is
   empty.
 - Incident companion and Weekly digest are shipped in en/de/es and pass
-  `validateAssistantTemplate` in `make test`.
+  `validateAgentTemplate` in `make test`.

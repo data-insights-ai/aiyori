@@ -14,13 +14,16 @@ channel. Templates and the document's upkeep both need such a thing and
 must not each build one.
 
 Built: the engine with its definition, versions, run history, policy,
-limits and autonomy; channel and workspace (by label) workflows; the triggers `schedule`, `message`, `member` and `command`
-and the steps `agent`, `post`, `ask`, `poll`, `wait`, `condition`,
-`record` and `remind`. Integrations as workflows (`webhook`,
-`recordChanged`, `call`) and a person's workflows are WF-11, the builder and `parallel` WF-12,
-the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
-`repeat`, `start`; upkeep) WF-18, `propose_workflow` and asking an agent
-that runs outside WF-19.
+limits and autonomy; channel, workspace (by label) and a person's own
+workflows; the triggers `schedule`, `message`, `member`, `command`,
+`webhook` and `recordChanged` on the record; the steps `agent`, `post`,
+`ask`, `poll`, `wait`, `condition`, `parallel`, `record`, `remind` and
+`call`; the builder; and integrations, event rules and recurring tasks
+as workflows, copied by the upgrade. Open: the builder's run view
+(WF-12), a post for the person who started the run alone (WF-13),
+`recordChanged` on documents (WF-15), the kinds of 0.6.0 (`quiet`,
+`form`, `poll`; `document`, `connector`, `repeat`, `start`; upkeep)
+WF-18, `propose_workflow` and asking an agent that runs outside WF-19.
 
 ## Words
 
@@ -182,7 +185,7 @@ project channel.
 
 ## Identity
 
-- A channel or workspace workflow acts as **a service account of its
+- A channel or workspace workflow acts as **an account of its
   own**, shown as a workflow, so people see that a workflow wrote and
   not a colleague. Chat checks each step as the owner at that moment
   (may they post there), and the account then posts as itself, as
@@ -204,7 +207,7 @@ project channel.
   authenticates nothing, as a request or through `PrincipalOf`. No
   outgoing webhook is set, read or deleted for it, an admin's neither,
   and none delivers what reaches it: identity does not hand it to the
-  integrations module as a service account. It has no session, no
+  integrations module as an external agent. It has no session, no
   owner who could use it as their own, and no export of its own. Only
   the workflows module acts as it, without a key. So its memberships
   let nobody read or post through it. It leaves a place when its owner
@@ -634,7 +637,7 @@ proposal in the builder.
   deliveries.
 - **Workflows act as their creator**: messages would read as typed by a
   colleague, and every workflow would end with a person's account.
-- **A service account alone, without the owner's ceiling**: a workflow
+- **Its own account alone, without the owner's ceiling**: a workflow
   would keep reading a channel its creator was removed from.
 - **A workflow bound to the API key that enabled it** (ADR 0009's rule
   for later work): every key expires, so every workflow an agent set up

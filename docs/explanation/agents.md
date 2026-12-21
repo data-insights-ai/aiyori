@@ -2,32 +2,30 @@
 
 The decision is [ADR 0040](../adr/0040-agents.md); this page holds how it works and why.
 
-Aiyori has four kinds of non-human account, each with its own rules for
-being asked, reading and paying:
+Before 0.5.0, Aiyori had four kinds of non-human account, each with its
+own rules for being asked, reading and paying:
 
-- an **assistant** ([How assistants are built](../explanation/assistants.md#who-pays), kind `assistant`) runs in Aiyori. In a
-  channel only a member answers a mention, and reads the thread or the
-  channel. In a direct conversation of people it is no member and reads
-  the whole conversation up to the message while its answer is open
+- an **assistant** ([How assistants are built](../explanation/assistants.md#who-pays), kind `assistant`) ran in Aiyori. In a
+  channel only a member answered a mention, and read the thread or the
+  channel. In a direct conversation of people it was no member and read
+  the whole conversation up to the message while its answer was open
   (`chat.Access.Answering`, found through `AnswersIn`);
 - a **person's service account** (kind `service`) for an outside tool
-  gets ids, and text while its key reads the conversation, through its
-  webhook, only where it is a member, and is in no channel its owner is
-  not (security.md);
+  got ids, and text while its key read the conversation, through its
+  webhook, only where it was a member, and was in no channel its owner
+  was not (security.md);
 - an **integration** (incoming and outgoing webhooks, slash commands)
-  posts as a service account of the workspace;
-- a **workflow's account** (ADR 0037) posts without a key.
+  posted as a service account of the workspace;
+- a **workflow's account** (ADR 0037) posted without a key.
 
-So an outside agent must join a channel to be asked, and then reads
-everything posted there. A run is recorded in `assistant.runs`, a
+So an outside agent had to join a channel to be asked, and then read
+everything posted there. A run was recorded in `assistant.runs`, a
 webhook delivery in `integrations`, and their limits, consent and log
-differ. Each new kind of agent would add a fifth set, and people meet
+differed. Each new kind of agent would have added a fifth set, and people met
 three names (assistant, service account, integration) for what is
 either someone they ask or something that happens on its own.
 
 ## Two things act without being a person
-
-Two things act without being a person:
 
 - an **agent** is someone people ask: it answers and acts, in Aiyori
   or outside (this page);
@@ -40,6 +38,7 @@ The accounts Aiyori runs for a connection of the workspace (a
 provisioning connection's, a meeting feed's) are neither: kind `system`,
 never asked, never listed among agents, shown with the connection's
 name.
+
 ## Words
 
 | Word | Means |
@@ -411,9 +410,9 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   every mention without membership of an external agent.
 - **Built in steps.** The invocation table, the context grant, the read
   handle, the envelope and mention without membership came first, then
-  one settings page and one set of operations for every agent; the agent
-  as one thing and integrations as workflows are tickets AGT-4 and WF-11,
-  with the other breaks of 0.5.0 in AGT-5 and AGT-6.
+  one settings page and one set of operations for every agent, then the
+  agent as one thing, integrations as workflows and the other breaks of
+  0.5.0.
 
 ## Where it shows
 

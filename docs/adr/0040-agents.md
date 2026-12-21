@@ -47,7 +47,7 @@ reads may carry instructions it must not follow.
   instructions: a writing or tainted call asks the person, who may lift
   that with **trust rules** that only a browser session creates, under
   the organization's caps and a judge.
-- **An MCP client** connects with OAuth 2.1 as a service account of the
+- **An MCP client** connects with OAuth 2.1 as an external agent of the
   person's own, with consent per scope; Aiyori is its own authorization
   server for `/api/v1/mcp` only.
 - **The module `invocations`** owns invocations, grants, handles,

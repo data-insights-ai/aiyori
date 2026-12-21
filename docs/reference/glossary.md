@@ -56,6 +56,7 @@ Aiyori's own words and the package that owns each. Where the rest lives:
 | round | one pass of a background loop at a fixed interval | `internal/module` (`Round`, `Every`) |
 | run | one answer of an assistant: model calls, tools, confirmations, payer | `assistant/internal/runs` |
 | runtime | where an agent's work runs, derived from its account: `hosted` (an assistant), `external` (askable with a webhook and its owner's opt-in) or `none` (ADR 0040) | `internal/modules/invocations/internal/runtime` |
+| service account | the older word for an external agent's account, in ADRs and migrations written before ADR 0040 | `internal/identity/externalagents` |
 | shared channel | a channel relayed to another Aiyori instance ([Shared channels and link previews](../explanation/shared-channels.md)) | `internal/modules/shares` |
 | side | whose bill a run is on: the channel's or the person's | `assistant/internal/billing` (`Policy`) |
 | skill | a folder in the Agent Skills format that teaches an assistant a task | `assistant/internal/skills` |
