@@ -145,7 +145,7 @@ on its message) 409.
   - A channel's workflow may not take the name of a copied slash
     command, which works in every channel.
   - A recurring task an agent set without your yes, or one set with an
-    API key or in a channel, is copied paused (`pausedReason` `review`):
+    API key, is copied paused (`pausedReason` `review`):
     as a workflow it would act on your full access. You are told, and
     it waits in Waiting for you (kind `workflowReview`) until you check
     and enable or delete it.
@@ -185,9 +185,18 @@ on its message) 409.
   are listed under the channel's **Workflows** and the admins'
   **Administration → Workflows**. A channel's meeting feeds moved to its
   own **Meetings** tab. The morning summary a new assistant offers is a
-  workflow of the person's own.
+  workflow of the person's own, and an assistant's `schedule_task`
+  sets up such a workflow instead of a recurring task.
 
 ### Added
+
+- **A webhook workflow may post under a name of its own**: its trigger's
+  `overrides` (**Allow a name and icon of its own**) lets the body's
+  `username` and `icon_emoji` name the message, as an incoming webhook
+  that allowed it did. An `agent` step of a person's own workflow may
+  read a channel beside where it answers (`reads`), as the person may
+  read it when it runs; a recurring task that read a channel is copied
+  reading it.
 
 - **Activity → Waiting for you** lists, oldest first and counted, what
   waits for your yes: messages your agents propose, skills assistants

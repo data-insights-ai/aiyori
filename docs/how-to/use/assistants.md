@@ -300,10 +300,13 @@ removes.
 2. Enter a **Name**, a **Model** and **Instructions**, then choose
    **Create assistant**.
 3. Under **A morning summary from** its name, choose the time under
-   **At** and choose **Set up the morning summary**.
+   **At**, if you like a channel under **Of channel**, and choose
+   **Set up the morning summary**.
 
 It writes to you in your direct conversation with it on weekdays, paid
-as your own use. It is a workflow of your own: change or delete it under
+as your own use, reading the channel you chose as you may read it then.
+Your own assistant sets up the same when you ask it in your direct
+conversation for something on a schedule, once you say yes. It is a workflow of your own: change or delete it under
 **Settings → Workflows** ([Workflows](workflows.md#your-own-workflows)).
 
 ## Work with files, commands and the web

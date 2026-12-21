@@ -54,7 +54,13 @@ type Source struct {
 	Workflows Workflows
 	Accounts  Accounts
 	Directs   Directs
+	// Now is the clock the first run is bounded by; nil is time.Now.
+	Now func() time.Time
 }
+
+// maxAhead is how far ahead the first run may be, as for a recurring
+// task.
+const maxAhead = 366 * 24 * time.Hour
 
 var _ module.AssistantTools = Source{}
 
@@ -77,7 +83,9 @@ var tool = module.AssistantTool{
 		"required":             []string{"at", "instruction", "repeat", "timeZone"},
 		"additionalProperties": false,
 	},
-	Needs: identity.ScopeWorkflowWrite, Writes: true, Group: group,
+	// The person says yes to every call, whatever their trust rules, and a
+	// rule of either channel, where it answers and what it reads, matches.
+	Needs: identity.ScopeWorkflowWrite, Writes: true, Confirm: true, ChannelInputs: []string{"channel"}, Group: group,
 }
 
 // Tools implements module.AssistantTools: the tool, only in a run the
@@ -176,6 +184,9 @@ func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (module
 	if err != nil {
 		return module.CopiedTask{}, errors.New("at: a time, RFC 3339 with offset")
 	}
+	if now := s.now(); !first.After(now) || first.After(now.Add(maxAhead)) {
+		return module.CopiedTask{}, errors.New("at: a time after now and within a year")
+	}
 	zone, err := time.LoadLocation(in.TimeZone)
 	if in.TimeZone == "" || err != nil {
 		return module.CopiedTask{}, errors.New("timeZone: an IANA time zone")
@@ -212,4 +223,11 @@ func orElse(err, otherwise error) error {
 		return err
 	}
 	return otherwise
+}
+
+func (s Source) now() time.Time {
+	if s.Now == nil {
+		return time.Now()
+	}
+	return s.Now()
 }

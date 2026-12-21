@@ -90,11 +90,11 @@ test('the administration opens at People, and the sidebar names only its two pag
     [
       'Integrations and audit',
       [
+        'Google Workspace',
+        'Meeting tools',
         'GIF search',
         'Dictation',
         'Malware scanning',
-        'Google Workspace',
-        'Meeting tools',
         'Audit log',
       ],
     ],

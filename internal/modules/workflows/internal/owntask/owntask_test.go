@@ -7,8 +7,10 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -57,7 +59,8 @@ func (f *fakes) OpenDirect(_ context.Context, others []uuid.UUID) (chat.ChannelV
 
 func newFakes() (*fakes, owntask.Source) {
 	f := &fakes{person: uuid.NewV7(), mine: uuid.NewV7(), others: uuid.NewV7(), dm: uuid.NewV7(), taken: map[string]bool{}}
-	return f, owntask.Source{Workflows: f, Accounts: f, Directs: f}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	return f, owntask.Source{Workflows: f, Accounts: f, Directs: f, Now: func() time.Time { return now }}
 }
 
 // The tool is offered only to a person's own assistant, in their direct
@@ -79,6 +82,11 @@ func TestScheduleTaskIsOfferedToTheOwnAssistantInItsDirectConversation(t *testin
 		offer, err := s.Tools(t.Context(), c.at)
 		if err != nil || (len(offer.Tools) == 1) != c.want {
 			t.Errorf("%s: %+v %v", name, offer, err)
+		}
+		// Every call asks the person, whatever their trust rules, and names
+		// the channel it reads for a channel's rule.
+		if c.want && (!offer.Tools[0].Confirm || !slices.Equal(offer.Tools[0].ChannelInputs, []string{"channel"})) {
+			t.Errorf("%s: the tool %+v", name, offer.Tools[0])
 		}
 	}
 }
@@ -123,13 +131,16 @@ func TestScheduleTaskSetsUpThePersonsOwnWorkflow(t *testing.T) {
 	}
 }
 
-// A call the model got wrong, or one outside the person's own run, is
+// A call the model got wrong (a first run past or more than a year
+// ahead among it), or one outside the person's own run, is
 // refused in words it may read, and sets up nothing.
 func TestScheduleTaskRefusesAWrongCall(t *testing.T) {
 	f, s := newFakes()
 	at := module.AssistantToolContext{PersonID: f.person, AssistantID: f.mine, ChannelID: f.dm}
 	for _, input := range []string{
 		`{"at":"tomorrow","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
+		`{"at":"2026-12-20T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
+		`{"at":"2028-01-01T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
 		`{"at":"2026-12-21T07:30:00Z","instruction":"x","repeat":"hourly","timeZone":"UTC"}`,
 		`{"at":"2026-12-21T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"Mars/Olympus"}`,
 	} {

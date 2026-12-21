@@ -138,3 +138,25 @@ func TestAnotherSourcesFailureLeavesAGroupsToolsAlone(t *testing.T) {
 func (*fakeModuleTools) Recipients(context.Context, module.AssistantToolContext, string, jsontext.Value) ([]string, error) {
 	return nil, module.ErrUnknownTool
 }
+
+// A module tool that must be confirmed asks whatever the rules say, in the
+// work role and as the api checks it, and a call names the run's
+// conversation and each channel its input names, so a channel's rule
+// matches it.
+func TestAModuleToolThatMustBeConfirmedNamesItsChannels(t *testing.T) {
+	t.Parallel()
+	at := module.AssistantToolContext{PersonID: uuid.NewV7(), AssistantID: uuid.NewV7(), ChannelID: uuid.NewV7()}
+	named := uuid.NewV7()
+	tool := module.AssistantTool{Name: "schedule_task", Writes: true, Confirm: true, ChannelInputs: []string{"channel"}, Group: "workflows"}
+	args, err := ModuleCall(t.Context(), nil, at, tool, map[string]any{"channel": "<#" + named.String() + ">"})
+	want := []string{"tools/schedule_task", "channels/" + at.ChannelID.String(), "channels/" + named.String()}
+	if err != nil || !slices.Equal(args.Targets, want) {
+		t.Fatalf("targets %v %v", args.Targets, err)
+	}
+	if hc := ModuleHookCall(tool, args, at.ChannelID, false); !hc.Confirm || !hc.Asks {
+		t.Errorf("hook call %+v", hc)
+	}
+	if _, err := ModuleCall(t.Context(), nil, at, tool, map[string]any{"channel": "general"}); !errors.Is(err, ErrToolInput) {
+		t.Errorf("a channel that is no id: %v", err)
+	}
+}

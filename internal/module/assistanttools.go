@@ -75,6 +75,14 @@ type AssistantTool struct {
 	// Needs is the scope the API key that asked for the run must hold
 	// (the module's operation's tag), empty for none.
 	Needs string `json:"needs,omitempty"`
+	// Confirm asks the person before every call, whatever the rules say:
+	// no trust rule lifts it (runs.HookCall.Confirm), as for a tool that
+	// sets up what acts later in their name.
+	Confirm bool `json:"confirm,omitempty"`
+	// ChannelInputs name the inputs that hold a channel's id (or <#id>):
+	// a call's targets name each, beside the run's own conversation, so a
+	// rule of a channel matches it.
+	ChannelInputs []string `json:"channelInputs,omitempty"`
 	// Writes says it changes something in the person's account (an
 	// event, a file, a mail): a call asks the person to confirm first,
 	// unless an organization rule lets it run without asking (the hook

@@ -100,7 +100,7 @@ func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.T
 		}
 		run.Tools[t.Name] = Tool{
 			Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, From: groupSource(t, offer.Groups),
-			Writes: t.Writes, ConfirmByDefault: t.Writes, ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
+			Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: t.Writes, ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
 			Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
 				return ModuleCall(ctx, mt, at, t, call.Input)
 			},
@@ -163,8 +163,12 @@ func ModuleCall(ctx context.Context, mt ModuleTools, at module.AssistantToolCont
 	if err != nil {
 		return ToolArgs{}, err
 	}
+	targets, err := channelTargets(t, at, input)
+	if err != nil {
+		return ToolArgs{}, err
+	}
 	return ToolArgs{
-		input: input, Targets: []string{"tools/" + t.Name},
+		input: input, Targets: append([]string{"tools/" + t.Name}, targets...),
 		Destinations: resolved(ctx, mt, at, t.Name, input, ds), Guards: guardsOf(t, input),
 	}, nil
 }
@@ -176,6 +180,7 @@ func ModuleCall(ctx context.Context, mt ModuleTools, at module.AssistantToolCont
 func ModuleHookCall(t module.AssistantTool, p ToolArgs, channelID uuid.UUID, unattended bool) runs.HookCall {
 	hc := runs.HookCall{
 		Tool: t.Name, Writes: t.Writes, Asks: t.Writes, Outbound: t.Sends, Group: t.Group, ChannelID: channelID, Unattended: unattended,
+		Confirm:      t.Confirm,
 		Destinations: p.Destinations, Guards: p.Guards, Targets: slices.Clone(p.Targets),
 	}
 	for _, d := range p.Destinations {
@@ -287,4 +292,30 @@ func resolved(
 		}
 	}
 	return out
+}
+
+// channelTargets are the channels a call of t names
+// (module.AssistantTool.ChannelInputs) and the run's conversation, as
+// channels/<id>, so a rule of a channel matches the call; none for a
+// tool that names no channel.
+func channelTargets(t module.AssistantTool, at module.AssistantToolContext, input map[string]any) ([]string, error) {
+	if len(t.ChannelInputs) == 0 {
+		return nil, nil
+	}
+	var out []string
+	if at.ChannelID != (uuid.UUID{}) {
+		out = append(out, "channels/"+at.ChannelID.String())
+	}
+	for _, name := range t.ChannelInputs {
+		raw, _ := input[name].(string)
+		if raw == "" {
+			continue
+		}
+		id, err := uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(raw, "<#"), ">"))
+		if err != nil {
+			return nil, ErrToolInput
+		}
+		out = append(out, "channels/"+id.String())
+	}
+	return out, nil
 }

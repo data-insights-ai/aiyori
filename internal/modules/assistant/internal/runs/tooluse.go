@@ -203,6 +203,9 @@ type HookCall struct {
 	ChannelID  uuid.UUID
 	Unattended bool
 	Confirmed  bool
+	// Confirm asks the person whatever the rules say: no trust rule lifts
+	// it (a module tool's AssistantTool.Confirm, such as schedule_task).
+	Confirm bool
 }
 
 // Outcome is what the request phase decided.

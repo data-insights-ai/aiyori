@@ -4999,7 +4999,8 @@
       "visibility": "Quién ve la respuesta",
       "answer": "Responde al comando",
       "argumentHint": "Qué recibe",
-      "overrides": "Permitir un nombre y un icono propios"
+      "overrides": "Permitir un nombre y un icono propios",
+      "reads": "Lee"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5027,7 +5028,8 @@
       "visibility": "El canal, si está vacío.",
       "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
       "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch].",
-      "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan."
+      "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan.",
+      "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio."
     },
     "choice": {
       "thread": {
