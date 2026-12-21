@@ -202,3 +202,18 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 		t.Errorf("confirmed by %v, copied %v, adopted %v: %v", by, src.copied, src.adopted, err)
 	}
 }
+
+// A rule's copy whose owner reads its public channel as no member keeps
+// running, and so does its source: only a webhook pauses for a creator who
+// is no member.
+func TestARulesSourceStaysActiveForAnOwnerWhoIsNoMember(t *testing.T) {
+	src, id := pausedRule()
+	src.rules[0].Paused = false
+	c, _, _ := copied(t, src)
+	src.outside = []uuid.UUID{src.rules[0].CreatedBy}
+	round(t, c)
+	round(t, c)
+	if got := src.state(id); got != module.CopySourceActive {
+		t.Errorf("%q; want it active", got)
+	}
+}

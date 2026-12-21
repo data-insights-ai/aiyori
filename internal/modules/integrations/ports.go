@@ -75,8 +75,9 @@ type Store interface {
 	// RetireCopiedCommand makes a copied command its workflow's endpoint.
 	RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error
 	// LockUncopied locks an integration for a change through its own
-	// operations: ErrConflict when the upgrade copied it, as its workflow's
-	// row now, ErrNotFound when there is none. Only inside InTx.
+	// operations: ErrCopied (an ErrConflict) when the upgrade copied it, as
+	// its workflow's row now, ErrNotFound when there is none. Only inside
+	// InTx.
 	LockUncopied(ctx context.Context, id uuid.UUID) error
 	// MarkCopiedAsRead marks i copied only while it is as the copy read it;
 	// false when it changed meanwhile, or was marked before.

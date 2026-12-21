@@ -156,11 +156,11 @@ func (s *Service) follow(ctx context.Context, id uuid.UUID) (step, error) {
 	if err != nil {
 		return stepNone, err
 	}
-	c, err := s.running(ctx, st)
+	src, webhook, err := s.source(ctx, id)
 	if err != nil {
 		return stepNone, err
 	}
-	src, err := s.source(ctx, id)
+	c, err := s.running(ctx, st, webhook)
 	if err != nil {
 		return stepNone, err
 	}
@@ -193,22 +193,28 @@ func (s *Service) follow(ctx context.Context, id uuid.UUID) (step, error) {
 	return stepNone, nil
 }
 
-// source is what the webhook, command, rule or task of id is.
-func (s *Service) source(ctx context.Context, id uuid.UUID) (module.CopySource, error) {
-	src, err := s.p.Webhooks.CopySource(ctx, id)
-	if err != nil || src != module.CopySourceGone || s.p.Rules == nil {
-		return src, err
+// source is what the webhook, command, rule or task of id is; webhook
+// when it is the integrations module's (a webhook or a command).
+func (s *Service) source(ctx context.Context, id uuid.UUID) (src module.CopySource, webhook bool, err error) {
+	src, err = s.p.Webhooks.CopySource(ctx, id)
+	if err != nil || src != module.CopySourceGone {
+		return src, err == nil, err
 	}
-	return s.p.Rules.CopySource(ctx, id)
+	if s.p.Rules == nil {
+		return src, false, nil
+	}
+	src, err = s.p.Rules.CopySource(ctx, id)
+	return src, false, err
 }
 
 // running is the state of the copy st, but a copy enabled for an owner who
 // may no longer sign in, or no longer reach its channel, is off: it pauses
 // at its next run (ownerLost), as runs.actor decides, and its source fires
-// nothing for them meanwhile. So is one whose owner, no admin, reads its
-// public channel as no member: the integrations module pauses a webhook
-// whose creator is no member, and a resume here would undo it each round.
-func (s *Service) running(ctx context.Context, st workflows.CopyState) (copyState, error) {
+// nothing for them meanwhile. So is a webhook's copy whose owner, no admin,
+// reads its public channel as no member: the integrations module pauses a
+// webhook whose creator is no member, and a resume here would undo it each
+// round. A rule's source keeps firing as its workflow does.
+func (s *Service) running(ctx context.Context, st workflows.CopyState, webhook bool) (copyState, error) {
 	c, w := stateOf(st), st.Workflow
 	if c != copyOn || w.Workspace() {
 		return c, nil
@@ -217,7 +223,7 @@ func (s *Service) running(ctx context.Context, st workflows.CopyState) (copyStat
 	if err == nil && !w.Personal() && s.p.Channels != nil {
 		var ch chat.ChannelView
 		ch, err = s.p.Channels.Channel(identity.WithPrincipal(ctx, p), w.ChannelID)
-		if err == nil && (ch.Kind == chat.KindDirect || ch.Encrypted || ch.Role == "" && p.Role != identity.RoleAdmin) {
+		if err == nil && (ch.Kind == chat.KindDirect || ch.Encrypted || webhook && ch.Role == "" && p.Role != identity.RoleAdmin) {
 			return copyOff, nil
 		}
 	}
