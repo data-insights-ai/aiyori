@@ -4849,7 +4849,9 @@
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
       "agentLost": "Its agent is gone.",
-      "agentLimit": "Its agent reached a limit."
+      "agentLimit": "Its agent reached a limit.",
+      "copying": "It is being set up from an earlier integration.",
+      "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it."
     },
     "record": {
       "eyebrow": "Workflow",

@@ -4849,7 +4849,9 @@
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
-      "agentLimit": "Sein Agent hat eine Grenze erreicht."
+      "agentLimit": "Sein Agent hat eine Grenze erreicht.",
+      "copying": "Er wird aus einer früheren Integration eingerichtet.",
+      "review": "Er wurde aus einer wiederkehrenden Aufgabe mit Grenzen kopiert, die ein Workflow nicht kennt. Prüfen Sie ihn und aktivieren Sie ihn dann."
     },
     "record": {
       "eyebrow": "Workflow",

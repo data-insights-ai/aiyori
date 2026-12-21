@@ -33,10 +33,11 @@ WHERE workflow_id = $1 AND kind = 'workflow';
 
 -- name: DeleteWorkflowRows :execrows
 -- A copied webhook's row goes with its workflow, so the release before
--- honors it no more after a rollback; its deliveries go with it.
+-- honors it no more after a rollback; its deliveries go with it. Only a
+-- copy has a webhook's id, marked copied or not yet.
 DELETE FROM integrations.integrations
 WHERE (workflow_id = sqlc.arg(workflow_id)::uuid AND kind IN ('workflow', 'endpoint'))
-    OR (id = sqlc.arg(workflow_id)::uuid AND copied_at IS NOT NULL);
+    OR (id = sqlc.arg(workflow_id)::uuid AND kind IN ('incoming', 'outgoing'));
 
 -- name: InsertReceived :exec
 INSERT INTO integrations.received (id, workflow_id, body, created_at) VALUES ($1, $2, $3, $4);

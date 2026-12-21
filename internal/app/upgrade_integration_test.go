@@ -185,8 +185,8 @@ func seed(t *testing.T, migrate string, workflows bool) release {
 		{`INSERT INTO assistant.event_rules (id, channel_id, assistant_id, name, kind, after_minutes, created_by, created_at, updated_at)
 			VALUES ($1, $2, $3, 'Chase', 'actionItem', 60, $4, $5, $5)`,
 			[]any{r.ids["followUp"], r.ids["channel"], r.ids["assistant"], r.ids["owner"], r.before}},
-		{`INSERT INTO assistant.tasks (id, kind, assistant_id, user_id, asked, instruction, run_at, repeat, time_zone, created_at)
-			VALUES ($1, 'recurring', $2, $3, 'direct', 'Plan my day', $4, 'daily', 'Europe/Vienna', $5)`,
+		{`INSERT INTO assistant.tasks (id, kind, assistant_id, user_id, asked, instruction, run_at, repeat, time_zone, created_at, person_set)
+			VALUES ($1, 'recurring', $2, $3, 'direct', 'Plan my day', $4, 'daily', 'Europe/Vienna', $5, true)`,
 			[]any{r.ids["task"], r.ids["assistant"], r.ids["owner"], r.before.Add(2 * time.Hour), r.before}},
 	}
 	if workflows {
@@ -213,7 +213,7 @@ func checkCopies(t *testing.T, migrate string, r release) {
 		var name string
 		var enabled bool
 		err := db.QueryRow(t.Context(), `SELECT name, enabled FROM workflows.workflows WHERE id = $1`, r.ids[k]).Scan(&name, &enabled)
-		if err != nil || !enabled && k != "followUp" {
+		if err != nil || !enabled {
 			t.Errorf("%s: workflow enabled %v: %v", k, enabled, err)
 		}
 	}

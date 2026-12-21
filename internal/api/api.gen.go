@@ -14253,7 +14253,7 @@ type Workflow struct {
 	// PausedChannels A workspace workflow in the admins' overview (scope workspace): how many channels it paused in alone, while it stays enabled elsewhere; enabling it (updateWorkflow) resumes them. Absent while it paused in none.
 	PausedChannels *int `json:"pausedChannels,omitempty"`
 
-	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
+	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; copying while the upgrade to 0.5.0 sets it up from an integration, event rule or recurring task, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
 	PausedReason *string `json:"pausedReason,omitempty"`
 
 	// Pauses A workspace workflow's pauses in one channel alone: in the admins' overview (scope workspace) those in the channels the admin reads, in a channel's list the one in that channel. resumeWorkflow ends one. Absent while there is none.

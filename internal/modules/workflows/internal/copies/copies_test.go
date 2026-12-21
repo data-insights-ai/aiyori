@@ -269,13 +269,30 @@ func (s *sources) paused(id uuid.UUID) bool {
 		slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id && r.Paused })
 }
 
-func (s *sources) RetireCopy(_ context.Context, id uuid.UUID, deleted bool) error {
-	if !slices.Contains(s.copied, id) {
-		return nil
+func (s *sources) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+	// A source is retired by its id, marked copied or not, and marked so.
+	if err := s.MarkCopied(ctx, id); err != nil {
+		return err
 	}
 	if s.retired == nil {
 		s.retired = map[uuid.UUID]bool{}
 	}
 	s.retired[id] = s.retired[id] || deleted
 	return nil
+}
+
+// A recurring task an agent set without the person's yes, or one a key or
+// a channel bounded, is copied paused for them to check: as a workflow
+// it would act on their full access.
+func TestABoundedTaskIsCopiedForReview(t *testing.T) {
+	id := ids(3)
+	src := &sources{tasks: []module.CopiedTask{{ID: id[0], AgentID: id[2], UserID: id[1], Instruction: "Report", Repeat: "daily", RunAt: now, Bounded: true}}}
+	store := &workflowstest.Store{}
+	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), id[0])
+	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorReview {
+		t.Errorf("%+v %v", got, err)
+	}
 }

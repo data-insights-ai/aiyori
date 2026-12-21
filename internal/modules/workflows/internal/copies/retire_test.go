@@ -3,6 +3,7 @@
 package copies_test
 
 import (
+	"errors"
 	"log/slog"
 	"slices"
 	"testing"
@@ -117,5 +118,61 @@ func TestDisablingOrDeletingACopyRetiresItsSource(t *testing.T) {
 				t.Errorf("retired %v", src.retired)
 			}
 		})
+	}
+}
+
+// A copy deleted while it is held back, before its source was marked,
+// deletes its source, so no round brings it back; one disabled so pauses
+// its source.
+func TestACopyRemovedWhileHeldNeverComesBack(t *testing.T) {
+	src, hook := webhooks(2)
+	src.failMark = 2
+	base := &workflowstest.Store{}
+	c := newCopy(base, src)
+	if _, err := c.Copy(t.Context()); err == nil {
+		t.Fatal("the interrupted copy reported nothing")
+	}
+	store := copies.Retiring{Store: base, Copies: c, Logger: slog.New(slog.DiscardHandler)}
+	held, err := store.Workflow(t.Context(), hook[0])
+	if err != nil || held.PausedReason != workflows.ErrorCopying {
+		t.Fatalf("held %+v %v", held, err)
+	}
+	off := held
+	off.PausedReason = ""
+	if err := store.Update(t.Context(), off, held, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(t.Context(), hook[1], workflowstest.NoHolds, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := base.Workflow(t.Context(), hook[0])
+	if err != nil || got.Enabled || src.retired[hook[0]] || !src.retired[hook[1]] {
+		t.Errorf("disabled %+v (%v), retired %v", got, err, src.retired)
+	}
+	if _, err := base.Workflow(t.Context(), hook[1]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("the deleted copy came back: %v", err)
+	}
+}
+
+// A held copy whose owner may no longer sign in by the next round pauses
+// as ownerLost instead of running.
+func TestAHeldCopyOfAnOwnerGonePauses(t *testing.T) {
+	src, hook := webhooks(1)
+	src.failMark = 1
+	store := &workflowstest.Store{}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err == nil {
+		t.Fatal("the interrupted copy reported nothing")
+	}
+	src.gone = src.hooks[0].CreatedBy
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), hook[0])
+	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost {
+		t.Errorf("%+v %v", got, err)
 	}
 }

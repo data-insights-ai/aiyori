@@ -351,18 +351,6 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
-const enableCopy = `-- name: EnableCopy :exec
-UPDATE workflows.workflows SET enabled = true, paused_reason = NULL, enabled_at = now(), updated_at = now()
-WHERE id = $1 AND paused_reason = 'copying' AND deleted_at IS NULL
-`
-
-// A copy the upgrade held back until its source was marked copied runs
-// from now on (ADR 0037).
-func (q *Queries) EnableCopy(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, enableCopy, id)
-	return err
-}
-
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
@@ -790,7 +778,7 @@ WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $2 FOR UPDATE
 )
 UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = $1,
-    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
+    paused_reason = CASE WHEN owned.enabled OR w.paused_reason = 'copying' THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled
 `
@@ -1033,6 +1021,25 @@ func (q *Queries) ResumedSince(ctx context.Context, arg ResumedSinceParams) (boo
 	var resumed bool
 	err := row.Scan(&resumed)
 	return resumed, err
+}
+
+const settleCopy = `-- name: SettleCopy :exec
+UPDATE workflows.workflows SET enabled = $1::text = '', paused_reason = nullif($1::text, ''),
+    enabled_at = CASE WHEN $1::text = '' THEN now() ELSE enabled_at END, updated_at = now()
+WHERE id = $2 AND paused_reason = 'copying' AND deleted_at IS NULL AND ($1::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL)
+`
+
+type SettleCopyParams struct {
+	Reason string
+	ID     uuid.UUID
+}
+
+// A copy the upgrade held back until its source was marked copied runs
+// from now on, or pauses for reason (ADR 0037); one without an owner
+// never runs, and an owner's erasure turned it ownerLost (PauseOwned).
+func (q *Queries) SettleCopy(ctx context.Context, arg SettleCopyParams) error {
+	_, err := q.db.Exec(ctx, settleCopy, arg.Reason, arg.ID)
+	return err
 }
 
 const unnameChannelLimits = `-- name: UnnameChannelLimits :exec

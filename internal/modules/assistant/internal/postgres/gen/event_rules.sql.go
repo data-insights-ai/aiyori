@@ -107,7 +107,7 @@ func (q *Queries) CountEventRules(ctx context.Context, channelID uuid.UUID) (int
 }
 
 const deleteCopiedRule = `-- name: DeleteCopiedRule :exec
-DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NOT NULL
+DELETE FROM assistant.event_rules WHERE id = $1
 `
 
 func (q *Queries) DeleteCopiedRule(ctx context.Context, id uuid.UUID) error {
@@ -116,7 +116,7 @@ func (q *Queries) DeleteCopiedRule(ctx context.Context, id uuid.UUID) error {
 }
 
 const deleteCopiedTask = `-- name: DeleteCopiedTask :exec
-DELETE FROM assistant.tasks WHERE id = $1 AND copied_at IS NOT NULL
+DELETE FROM assistant.tasks WHERE id = $1 AND kind = 'recurring'
 `
 
 func (q *Queries) DeleteCopiedTask(ctx context.Context, id uuid.UUID) error {
@@ -496,16 +496,18 @@ func (q *Queries) MarkEventRuleCopied(ctx context.Context, arg MarkEventRuleCopi
 }
 
 const pauseCopiedRule = `-- name: PauseCopiedRule :exec
-UPDATE assistant.event_rules SET paused = true, updated_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND NOT paused
+UPDATE assistant.event_rules SET paused = true, updated_at = $1, copied_at = coalesce(copied_at, $1) WHERE id = $2
 `
 
 type PauseCopiedRuleParams struct {
-	ID        uuid.UUID
-	UpdatedAt time.Time
+	At time.Time
+	ID uuid.UUID
 }
 
+// Only a copy has a rule's or a task's id; one stopped before its copy
+// marked its source is marked now, so it is never copied again.
 func (q *Queries) PauseCopiedRule(ctx context.Context, arg PauseCopiedRuleParams) error {
-	_, err := q.db.Exec(ctx, pauseCopiedRule, arg.ID, arg.UpdatedAt)
+	_, err := q.db.Exec(ctx, pauseCopiedRule, arg.At, arg.ID)
 	return err
 }
 

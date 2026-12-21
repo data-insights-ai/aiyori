@@ -29,7 +29,7 @@ import (
 // Store keeps the copies; the workflows store is one.
 type Store interface {
 	InsertCopy(ctx context.Context, c workflows.Copy) (bool, error)
-	EnableCopy(ctx context.Context, id uuid.UUID) error
+	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 }
 
@@ -167,9 +167,12 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 		return err
 	}
 	w := s.workflow(t.ID, taskName(t.Instruction), task(t, dm))
-	w.Scope, w.OwnerID, w.Enabled = workflows.ScopePerson, t.UserID, dm != ""
-	if dm == "" {
+	w.Scope, w.OwnerID, w.Enabled = workflows.ScopePerson, t.UserID, dm != "" && !t.Bounded
+	switch {
+	case dm == "":
 		w.PausedReason = workflows.ErrorOwnerLost
+	case t.Bounded:
+		w.PausedReason = workflows.ErrorReview
 	}
 	return s.settle(ctx, workflows.Copy{Workflow: w}, s.p.Rules.MarkCopied)
 }

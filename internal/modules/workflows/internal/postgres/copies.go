@@ -50,7 +50,7 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 	return added, err
 }
 
-// EnableCopy implements workflows.Store.
-func (s *Store) EnableCopy(ctx context.Context, id uuid.UUID) error {
-	return s.q(ctx).EnableCopy(ctx, id)
+// SettleCopy implements workflows.Store.
+func (s *Store) SettleCopy(ctx context.Context, id uuid.UUID, reason string) error {
+	return s.q(ctx).SettleCopy(ctx, gen.SettleCopyParams{ID: id, Reason: reason})
 }

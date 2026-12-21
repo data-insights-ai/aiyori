@@ -240,4 +240,8 @@ type CopiedTask struct {
 	Instruction, Repeat string
 	TimeZone            string
 	RunAt               time.Time
+	// Bounded is a task a workflow cannot run as it ran: set with a key,
+	// which bounds what its agent reads, in a channel, whose scope bounds
+	// it, or by an agent without the person's yes.
+	Bounded bool
 }

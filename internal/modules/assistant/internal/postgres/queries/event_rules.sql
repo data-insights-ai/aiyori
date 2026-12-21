@@ -98,10 +98,12 @@ SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.id > @aft
 ORDER BY 1 LIMIT @lim;
 
 -- name: PauseCopiedRule :exec
-UPDATE assistant.event_rules SET paused = true, updated_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND NOT paused;
+-- Only a copy has a rule's or a task's id; one stopped before its copy
+-- marked its source is marked now, so it is never copied again.
+UPDATE assistant.event_rules SET paused = true, updated_at = @at, copied_at = coalesce(copied_at, @at) WHERE id = @id;
 
 -- name: DeleteCopiedRule :exec
-DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NOT NULL;
+DELETE FROM assistant.event_rules WHERE id = $1;
 
 -- name: DeleteCopiedTask :exec
-DELETE FROM assistant.tasks WHERE id = $1 AND copied_at IS NOT NULL;
+DELETE FROM assistant.tasks WHERE id = $1 AND kind = 'recurring';

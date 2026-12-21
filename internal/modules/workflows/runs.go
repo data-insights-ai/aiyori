@@ -152,7 +152,11 @@ const (
 	ErrorOwnerLost  = "ownerLost"
 	// ErrorCopying holds a workflow the upgrade copied back until its
 	// source is marked copied, so the two never both fire (copies).
-	ErrorCopying     = "copying"
+	ErrorCopying = "copying"
+	// ErrorReview pauses a copy of a recurring task an agent set without
+	// the person's yes, or with a key or in a channel that bounded it: as
+	// a workflow it would act on their full access, so they enable it.
+	ErrorReview      = "review"
 	ErrorPlaceLost   = "placeLost"
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"

@@ -89,4 +89,7 @@ WHERE copied_at IS NOT NULL AND paused_at IS NULL AND id > $1
 ORDER BY id LIMIT $2;
 
 -- name: PauseCopied :exec
-UPDATE integrations.integrations SET paused_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND paused_at IS NULL;
+-- Pauses the webhook of a copy that stopped, and marks it copied: one
+-- stopped before its copy marked it is never copied again.
+UPDATE integrations.integrations SET paused_at = coalesce(paused_at, sqlc.arg(at)), copied_at = coalesce(copied_at, sqlc.arg(at))
+WHERE id = sqlc.arg(id) AND kind IN ('incoming', 'outgoing');

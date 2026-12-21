@@ -500,16 +500,19 @@ func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) (
 }
 
 const pauseCopied = `-- name: PauseCopied :exec
-UPDATE integrations.integrations SET paused_at = $2 WHERE id = $1 AND copied_at IS NOT NULL AND paused_at IS NULL
+UPDATE integrations.integrations SET paused_at = coalesce(paused_at, $1), copied_at = coalesce(copied_at, $1)
+WHERE id = $2 AND kind IN ('incoming', 'outgoing')
 `
 
 type PauseCopiedParams struct {
-	ID       uuid.UUID
-	PausedAt *time.Time
+	At *time.Time
+	ID uuid.UUID
 }
 
+// Pauses the webhook of a copy that stopped, and marks it copied: one
+// stopped before its copy marked it is never copied again.
 func (q *Queries) PauseCopied(ctx context.Context, arg PauseCopiedParams) error {
-	_, err := q.db.Exec(ctx, pauseCopied, arg.ID, arg.PausedAt)
+	_, err := q.db.Exec(ctx, pauseCopied, arg.At, arg.ID)
 	return err
 }
 

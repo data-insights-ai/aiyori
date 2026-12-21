@@ -51,6 +51,7 @@ func (c *Copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) 
 		out[i] = module.CopiedTask{
 			ID: r.ID, AgentID: r.AssistantID, UserID: r.UserID, Instruction: r.Instruction, Repeat: maybe.Value(r.Repeat),
 			TimeZone: r.TimeZone, RunAt: maybe.Value(r.RunAt),
+			Bounded: r.KeyID != nil || r.ChannelID != nil || !r.PersonSet && maybe.Value(r.ConfirmedBy) != r.UserID,
 		}
 	}
 	return out, err
@@ -77,7 +78,7 @@ func (c *Copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) (
 func (c *Copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
 	return c.db.InTx(ctx, func(ctx context.Context) error {
 		q := c.q(ctx)
-		err := q.PauseCopiedRule(ctx, gen.PauseCopiedRuleParams{ID: id, UpdatedAt: c.now()})
+		err := q.PauseCopiedRule(ctx, gen.PauseCopiedRuleParams{ID: id, At: c.now()})
 		if deleted {
 			err = q.DeleteCopiedRule(ctx, id)
 		}

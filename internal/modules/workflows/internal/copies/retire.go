@@ -35,7 +35,22 @@ func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(contex
 	if !run {
 		return nil
 	}
-	return s.p.Store.EnableCopy(ctx, c.Workflow.ID)
+	return s.release(ctx, c.Workflow)
+}
+
+// release lets a held copy run, its owner checked again as the copy
+// checked it: one who left, was erased or may no longer sign in
+// meanwhile gets it paused as ownerLost.
+func (s *Service) release(ctx context.Context, w workflows.Workflow) error {
+	reason := ""
+	_, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, zero)
+	switch {
+	case w.OwnerID == zero || refused(err):
+		reason = workflows.ErrorOwnerLost
+	case err != nil:
+		return err
+	}
+	return s.p.Store.SettleCopy(ctx, w.ID, reason)
 }
 
 // Retire pauses the source of a copied workflow that stopped, or deletes
@@ -62,7 +77,7 @@ func (s *Service) reconcile(ctx context.Context) (int, error) {
 		case err != nil:
 			return err
 		case w.PausedReason == workflows.ErrorCopying:
-			err = s.p.Store.EnableCopy(ctx, id)
+			err = s.release(ctx, w)
 		case !w.Enabled:
 			err = s.Retire(ctx, id, false)
 		default:
@@ -99,7 +114,9 @@ func (r Retiring) Update(ctx context.Context, w, read workflows.Workflow, newVer
 	if err := r.Store.Update(ctx, w, read, newVersion, by, ev); err != nil {
 		return err
 	}
-	if read.Enabled && !w.Enabled {
+	// One stopped while held back for its copy (ErrorCopying) retires its
+	// source too, marked copied or not, so it never comes back.
+	if !w.Enabled && w.PausedReason != workflows.ErrorCopying && (read.Enabled || read.PausedReason == workflows.ErrorCopying) {
 		r.retire(ctx, w.ID, false)
 	}
 	return nil

@@ -143,7 +143,7 @@ WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = sqlc.arg(owner_id) FOR UPDATE
 )
 UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = sqlc.arg(at),
-    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
+    paused_reason = CASE WHEN owned.enabled OR w.paused_reason = 'copying' THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled;
 
@@ -268,8 +268,10 @@ VALUES (@id, @scope, @channel_id, sqlc.narg(owner_id), sqlc.narg(person_id), @na
     sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at::timestamptz END)
 ON CONFLICT (id) DO NOTHING;
 
--- name: EnableCopy :exec
+-- name: SettleCopy :exec
 -- A copy the upgrade held back until its source was marked copied runs
--- from now on (ADR 0037).
-UPDATE workflows.workflows SET enabled = true, paused_reason = NULL, enabled_at = now(), updated_at = now()
-WHERE id = $1 AND paused_reason = 'copying' AND deleted_at IS NULL;
+-- from now on, or pauses for reason (ADR 0037); one without an owner
+-- never runs, and an owner's erasure turned it ownerLost (PauseOwned).
+UPDATE workflows.workflows SET enabled = sqlc.arg(reason)::text = '', paused_reason = nullif(sqlc.arg(reason)::text, ''),
+    enabled_at = CASE WHEN sqlc.arg(reason)::text = '' THEN now() ELSE enabled_at END, updated_at = now()
+WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND (sqlc.arg(reason)::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL);

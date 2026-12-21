@@ -46,11 +46,12 @@ func (q *Queries) DeleteWorkflowReceived(ctx context.Context, workflowID uuid.UU
 const deleteWorkflowRows = `-- name: DeleteWorkflowRows :execrows
 DELETE FROM integrations.integrations
 WHERE (workflow_id = $1::uuid AND kind IN ('workflow', 'endpoint'))
-    OR (id = $1::uuid AND copied_at IS NOT NULL)
+    OR (id = $1::uuid AND kind IN ('incoming', 'outgoing'))
 `
 
 // A copied webhook's row goes with its workflow, so the release before
-// honors it no more after a rollback; its deliveries go with it.
+// honors it no more after a rollback; its deliveries go with it. Only a
+// copy has a webhook's id, marked copied or not yet.
 func (q *Queries) DeleteWorkflowRows(ctx context.Context, workflowID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteWorkflowRows, workflowID)
 	if err != nil {

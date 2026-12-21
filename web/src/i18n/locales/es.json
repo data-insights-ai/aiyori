@@ -4849,7 +4849,9 @@
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
       "agentLost": "Su agente ya no existe.",
-      "agentLimit": "Su agente ha alcanzado un límite."
+      "agentLimit": "Su agente ha alcanzado un límite.",
+      "copying": "Se está configurando a partir de una integración anterior.",
+      "review": "Se copió de una tarea recurrente con límites que un flujo de trabajo no conserva. Revíselo y luego actívelo."
     },
     "record": {
       "eyebrow": "Flujo de trabajo",

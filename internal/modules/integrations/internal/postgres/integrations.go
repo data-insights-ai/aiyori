@@ -175,5 +175,5 @@ func (s *Store) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([
 
 // PauseCopied implements integrations.Store.
 func (s *Store) PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error {
-	return s.q(ctx).PauseCopied(ctx, gen.PauseCopiedParams{ID: id, PausedAt: &at})
+	return s.q(ctx).PauseCopied(ctx, gen.PauseCopiedParams{ID: id, At: &at})
 }

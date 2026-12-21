@@ -3,6 +3,7 @@
 package integrationstest
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -68,8 +69,8 @@ func (s *Store) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]u
 // PauseCopied implements integrations.Store.
 func (s *Store) PauseCopied(_ context.Context, id uuid.UUID, at time.Time) error {
 	defer s.lock()()
-	if i, ok := s.d.integrations[id]; ok && i.CopiedAt != nil && i.PausedAt == nil {
-		i.PausedAt = &at
+	if i, ok := s.d.integrations[id]; ok && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) {
+		i.PausedAt, i.CopiedAt = cmp.Or(i.PausedAt, &at), cmp.Or(i.CopiedAt, &at)
 		s.d.integrations[id] = i
 	}
 	return nil
@@ -123,7 +124,7 @@ func (s *Store) DeleteWorkflowRows(_ context.Context, workflowID uuid.UUID) erro
 	defer s.lock()()
 	gone := map[uuid.UUID]bool{}
 	maps.DeleteFunc(s.d.integrations, func(id uuid.UUID, i integrations.Integration) bool {
-		gone[id] = i.WorkflowID == workflowID || id == workflowID && i.CopiedAt != nil
+		gone[id] = i.WorkflowID == workflowID || id == workflowID && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing)
 		return gone[id]
 	})
 	maps.DeleteFunc(s.d.deliveries, func(_ uuid.UUID, d integrations.Delivery) bool { return gone[d.IntegrationID] })
