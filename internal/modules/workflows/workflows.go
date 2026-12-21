@@ -382,9 +382,8 @@ type CopyStore interface {
 	// for reason when it is not "": another workflow, one a person or an
 	// erasure changed meanwhile, or one without an owner stays as it is.
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
-	// DropHeldCopy deletes a copy whose source went, with ev, only while only
-	// the copy wrote it (as RefreshCopy checks), and never a person's copy
-	// of a recurring task marked copied, whose task the copy retired.
+	// DropHeldCopy deletes, with ev, a copy only the copy wrote whose source
+	// went; never a person's marked one, whose task the copy retired.
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) error
 	// HeldCopies returns up to limit of the copies only the copy wrote, by
 	// id after after.
