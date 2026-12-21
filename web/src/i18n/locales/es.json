@@ -874,7 +874,7 @@
         "propose_entries": "Propuso entradas para el registro",
         "create_reminder": "Creó un recordatorio",
         "schedule_followup": "Programó un seguimiento",
-        "schedule_task": "Programó una tarea periódica",
+        "schedule_task": "Configuró un flujo de trabajo programado",
         "other": "Usó {{tool}}"
       }
     },

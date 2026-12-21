@@ -35,6 +35,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/owntask"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
@@ -151,6 +152,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Personal:  httpapi.Personal(s, r),
 		// The templates module checks its workflow parts with the catalog.
 		Offers: s,
+		// A person's own assistant sets up their own workflow on a schedule.
+		AssistantTools: owntask.Source{Workflows: s, Accounts: core.Accounts(), Directs: core.ChatParts.Channels},
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },

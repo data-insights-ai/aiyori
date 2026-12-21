@@ -227,7 +227,8 @@ func TestACopiedTaskWaitsForItsPersonsReview(t *testing.T) {
 func TestOnlyAPersonsAgentStepReadsAChannel(t *testing.T) {
 	w := newWorld(t)
 	def := []byte(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[
-	  {"id":"sum","kind":"agent","agentId":"` + w.bot.String() + `","place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","instruction":"Sum up the day."}]}`)
+	  {"id":"sum","kind":"agent","agentId":"` + w.bot.String() + `",
+	  "place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","instruction":"Sum up the day."}]}`)
 	got, err := w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Digest", Definition: def})
 	if err != nil || len(got.Problems) != 0 {
 		t.Fatalf("a person's: %+v %v", got.Problems, err)

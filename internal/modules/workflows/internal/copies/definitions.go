@@ -115,10 +115,10 @@ func agent(r module.CopiedRule, thread string) object {
 // weekdays are the schedule's names of the days, from Sunday as Go's.
 var weekdays = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
 
-// task: at its time of day in its zone, daily, on weekdays or weekly on
+// TaskDefinition: at its time of day in its zone, daily, on weekdays or weekly on
 // its next run's weekday, its agent answers in the person's direct
 // conversation with it (dm).
-func task(t module.CopiedTask, dm string) []byte {
+func TaskDefinition(t module.CopiedTask, dm string) []byte {
 	zone := t.TimeZone
 	loc, err := time.LoadLocation(zone)
 	if zone == "" || err != nil {

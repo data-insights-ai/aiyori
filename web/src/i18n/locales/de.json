@@ -874,7 +874,7 @@
         "propose_entries": "Einträge für das Protokoll vorgeschlagen",
         "create_reminder": "Eine Erinnerung gesetzt",
         "schedule_followup": "Eine Nachverfolgung gesetzt",
-        "schedule_task": "Eine wiederkehrende Aufgabe gesetzt",
+        "schedule_task": "Einen Workflow nach Zeitplan eingerichtet",
         "other": "{{tool}} benutzt"
       }
     },

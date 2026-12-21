@@ -874,7 +874,7 @@
         "propose_entries": "Proposed entries for the record",
         "create_reminder": "Set a reminder",
         "schedule_followup": "Set a follow-up",
-        "schedule_task": "Set a recurring task",
+        "schedule_task": "Set up a workflow on a schedule",
         "other": "Used {{tool}}"
       }
     },

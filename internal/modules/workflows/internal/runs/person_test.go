@@ -81,7 +81,8 @@ func TestAPersonsWorkflowIsPaidByThemAndRemindsThem(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
 	wf := w.own(`{"trigger":{"kind":"command"},"steps":[
-	  {"id":"ask","kind":"agent","place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","agentId":"` + w.bot.String() + `","instruction":"Sum up."},
+	  {"id":"ask","kind":"agent","place":"` + w.channel.String() + `",
+	  "reads":"` + w.channel.String() + `","agentId":"` + w.bot.String() + `","instruction":"Sum up."},
 	  {"id":"r","kind":"remind","personId":"` + w.owner.String() + `","text":"Read it"}]}`)
 	started, err := w.runs.Start(w.as(w.owner), wf.ID, "")
 	if err != nil {

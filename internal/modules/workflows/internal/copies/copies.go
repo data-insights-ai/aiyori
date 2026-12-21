@@ -202,7 +202,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 	if err != nil {
 		return err
 	}
-	w := s.workflow(t.ID, taskName(t.Instruction), task(t, dm))
+	w := s.workflow(t.ID, TaskName(t.Instruction), TaskDefinition(t, dm))
 	w.Scope, w.OwnerID, w.Enabled = workflows.ScopePerson, t.UserID, dm != "" && !t.Bounded
 	switch {
 	case dm == "":
@@ -266,7 +266,7 @@ const maxSuffixes = 100
 func (s *Service) insert(ctx context.Context, c workflows.Copy) (bool, error) {
 	base := strings.TrimSpace(c.Workflow.Name)
 	for n := 1; n <= maxSuffixes; n++ {
-		c.Workflow.Name = numbered(base, n)
+		c.Workflow.Name = Numbered(base, n)
 		added, err := s.p.Store.InsertCopy(ctx, c)
 		if !errors.Is(err, workflows.ErrNameTaken) {
 			return added, err
@@ -275,8 +275,8 @@ func (s *Service) insert(ctx context.Context, c workflows.Copy) (bool, error) {
 	return false, fmt.Errorf("%w: no free name for %q", workflows.ErrConflict, base)
 }
 
-// numbered is name, or name with " (n)" after it, within the longest name.
-func numbered(name string, n int) string {
+// Numbered is name, or name with " (n)" after it, within the longest name.
+func Numbered(name string, n int) string {
 	suffix := ""
 	if n > 1 {
 		suffix = fmt.Sprintf(" (%d)", n)
@@ -288,9 +288,9 @@ func numbered(name string, n int) string {
 	return name + suffix
 }
 
-// taskName names a recurring task's workflow by the start of its
+// TaskName names a recurring task's workflow by the start of its
 // instruction.
-func taskName(instruction string) string {
+func TaskName(instruction string) string {
 	first, _, _ := strings.Cut(strings.TrimSpace(instruction), "\n")
 	if first == "" {
 		return "Recurring task"

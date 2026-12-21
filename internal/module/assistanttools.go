@@ -40,6 +40,12 @@ type AssistantToolContext struct {
 	PersonID    uuid.UUID `json:"personId"`
 	AssistantID uuid.UUID `json:"assistantId"`
 	ChannelID   uuid.UUID `json:"channelId,omitzero"`
+	// KeyID is the API key the person asked with, zero for a session;
+	// a tool that acts as them acts within it.
+	KeyID uuid.UUID `json:"keyId,omitzero"`
+	// Unattended is a run nobody waits on (a wake, a command), which a
+	// tool that sets up what acts later is not offered.
+	Unattended bool `json:"unattended,omitzero"`
 }
 
 // The groups of the modules' tools (AssistantTool.Group): what they read,
