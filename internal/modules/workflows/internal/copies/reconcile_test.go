@@ -122,7 +122,7 @@ func TestTheRoundSetsTheSourceOfACopyChangedElsewhere(t *testing.T) {
 	}
 }
 
-// Finding 4: a version written to an enabled copy pauses its source, so
+// A version written to an enabled copy pauses its source, so
 // after a rollback the release before fires nothing the workflow no
 // longer does (an old call URL); enabling it again leaves it paused.
 func TestAVersionWrittenToARunningCopyPausesItsSource(t *testing.T) {
@@ -140,7 +140,7 @@ func TestAVersionWrittenToARunningCopyPausesItsSource(t *testing.T) {
 	}
 }
 
-// Finding 2: deleting a copy whose source cannot be deleted fails. One
+// Deleting a copy whose source cannot be deleted fails. One
 // deleted past that (an erasure, a crash) never comes back, though its
 // source is still uncopied, and the round deletes the source.
 func TestADeletedCopyNeverComesBackAndItsSourceGoes(t *testing.T) {
@@ -168,7 +168,7 @@ func TestADeletedCopyNeverComesBackAndItsSourceGoes(t *testing.T) {
 	}
 }
 
-// Finding 3: a paused source whose copy was deleted past the module (an
+// A paused source whose copy was deleted past the module (an
 // erasure, a crash) is deleted by the next round, so a rollback cannot resume it.
 func TestThePausedSourceOfADeletedCopyGoesAtTheNextRound(t *testing.T) {
 	src, hook := webhooks(1)
@@ -195,7 +195,7 @@ func pausedRule() (*sources, uuid.UUID) {
 	}}}, id[0]
 }
 
-// Finding 1: a paused rule is copied held (sourcePaused). Deleted while
+// A paused rule is copied held (sourcePaused). Deleted while
 // it is copied it leaves no copy; deleted later (after a rollback) it
 // takes its held copy; edited while it is copied, it is copied again as
 // it is now.
@@ -370,16 +370,24 @@ func TestARunningCopysSourceFollowsItsOwnersAccess(t *testing.T) {
 	}
 }
 
-// A running copy whose owner left its channel pauses its webhook, as the
-// workflow pauses at its next run, and the round leaves it paused.
+// A running copy whose owner left its channel, or reads the public channel
+// as no member, pauses its webhook as the integrations module's round
+// does, and the round leaves it paused.
 func TestARunningCopyWhoseOwnerLeftPausesItsSource(t *testing.T) {
-	src, hook := webhooks(1)
-	c, _, _ := copied(t, src)
-	src.left = []uuid.UUID{src.hooks[0].CreatedBy}
-	src.hooks[0].PausedAt = &now // the integrations module's own round
-	round(t, c)
-	round(t, c)
-	if got := src.state(hook[0]); got != module.CopySourcePaused {
-		t.Errorf("its owner left: %q; want it paused", got)
+	for name, leave := range map[string]func(*sources, uuid.UUID){
+		"left":      func(s *sources, id uuid.UUID) { s.left = []uuid.UUID{id} },
+		"no member": func(s *sources, id uuid.UUID) { s.outside = []uuid.UUID{id} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			src, hook := webhooks(1)
+			c, _, _ := copied(t, src)
+			leave(src, src.hooks[0].CreatedBy)
+			src.hooks[0].PausedAt = &now // the integrations module's own round
+			round(t, c)
+			round(t, c)
+			if got := src.state(hook[0]); got != module.CopySourcePaused {
+				t.Errorf("%q; want it paused", got)
+			}
+		})
 	}
 }

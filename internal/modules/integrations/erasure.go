@@ -49,18 +49,35 @@ func (s *Service) RemoveWebhooksOf(ctx context.Context, creatorID uuid.UUID) err
 			s.RecordIntegration(ctx, audit.WebhookDeleted, i)
 			continue
 		}
-		if err := s.Delete(ctx, WebhooksEvent(i.ChannelID), i); err != nil {
+		left, err := s.removeChannelWebhook(ctx, i)
+		if err != nil {
 			return err
 		}
-		if err := s.p.Chat.DropMember(ctx, i.ChannelID, i.AccountID); err != nil && !errors.Is(err, chat.ErrNotFound) {
-			errs = append(errs, err)
-		}
-		if err := s.p.Accounts.DisableIntegrationAccount(ctx, i.AccountID); err != nil {
-			errs = append(errs, fmt.Errorf("disable the integration's account: %w", err))
-		}
-		s.RecordIntegration(ctx, audit.WebhookDeleted, i)
+		errs = append(errs, left)
 	}
 	return errors.Join(errs...)
+}
+
+// removeChannelWebhook deletes a channel's webhook i; its account leaves the
+// channel and is disabled, and what of that failed is left. One the upgrade
+// copied since it was read stays, as in RemoveWebhooksOf.
+func (s *Service) removeChannelWebhook(ctx context.Context, i Integration) (left, err error) {
+	err = s.Delete(ctx, WebhooksEvent(i.ChannelID), i)
+	if errors.Is(err, ErrCopied) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var errs []error
+	if err := s.p.Chat.DropMember(ctx, i.ChannelID, i.AccountID); err != nil && !errors.Is(err, chat.ErrNotFound) {
+		errs = append(errs, err)
+	}
+	if err := s.p.Accounts.DisableIntegrationAccount(ctx, i.AccountID); err != nil {
+		errs = append(errs, fmt.Errorf("disable the integration's account: %w", err))
+	}
+	s.RecordIntegration(ctx, audit.WebhookDeleted, i)
+	return errors.Join(errs...), nil
 }
 
 // AccountWebhooksCreatedBy lists the service accounts' webhooks a person

@@ -205,7 +205,9 @@ func (s *Service) source(ctx context.Context, id uuid.UUID) (module.CopySource, 
 // running is the state of the copy st, but a copy enabled for an owner who
 // may no longer sign in, or no longer reach its channel, is off: it pauses
 // at its next run (ownerLost), as runs.actor decides, and its source fires
-// nothing for them meanwhile.
+// nothing for them meanwhile. So is one whose owner, no admin, reads its
+// public channel as no member: the integrations module pauses a webhook
+// whose creator is no member, and a resume here would undo it each round.
 func (s *Service) running(ctx context.Context, st workflows.CopyState) (copyState, error) {
 	c, w := stateOf(st), st.Workflow
 	if c != copyOn || w.Workspace() {
@@ -215,7 +217,7 @@ func (s *Service) running(ctx context.Context, st workflows.CopyState) (copyStat
 	if err == nil && !w.Personal() && s.p.Channels != nil {
 		var ch chat.ChannelView
 		ch, err = s.p.Channels.Channel(identity.WithPrincipal(ctx, p), w.ChannelID)
-		if err == nil && (ch.Kind == chat.KindDirect || ch.Encrypted) {
+		if err == nil && (ch.Kind == chat.KindDirect || ch.Encrypted || ch.Role == "" && p.Role != identity.RoleAdmin) {
 			return copyOff, nil
 		}
 	}

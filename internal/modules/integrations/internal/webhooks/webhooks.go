@@ -141,7 +141,7 @@ func (s *Service) webhook(ctx context.Context, id uuid.UUID) (integrations.Integ
 	// module changes it, after its own check of the workflow's managers.
 	// Only one who manages the channel learns that it is one.
 	if i.CopiedAt != nil {
-		return integrations.Integration{}, integrations.Managed{}, fmt.Errorf("%w: this webhook is a workflow now", integrations.ErrConflict)
+		return integrations.Integration{}, integrations.Managed{}, integrations.ErrCopied
 	}
 	return i, m, nil
 }

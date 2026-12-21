@@ -140,7 +140,7 @@ func (s *Service) command(ctx context.Context, id uuid.UUID) (integrations.Integ
 	}
 	// One the upgrade copied is changed as its workflow (ADR 0037).
 	if err == nil && i.CopiedAt != nil {
-		err = fmt.Errorf("%w: the command is a workflow now", integrations.ErrConflict)
+		err = integrations.ErrCopied
 	}
 	return i, err
 }

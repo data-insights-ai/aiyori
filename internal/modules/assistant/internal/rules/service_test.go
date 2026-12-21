@@ -328,4 +328,13 @@ func TestACopiedRuleIsChangedAsItsWorkflow(t *testing.T) {
 	if !errors.Is(err, assistant.ErrConflict) {
 		t.Errorf("a copied rule deleted: %v", err)
 	}
+	// The copy may mark it between an operation's read and its write.
+	err = h.store.UpdateRule(t.Context(), rule, rule.UpdatedAt, assistant.Event{})
+	if !errors.Is(err, rules.ErrCopied) {
+		t.Errorf("a copied rule changed as read before: %v", err)
+	}
+	err = h.store.DeleteRule(t.Context(), rule.ID, assistant.Event{})
+	if !errors.Is(err, rules.ErrCopied) {
+		t.Errorf("a copied rule deleted as read before: %v", err)
+	}
 }

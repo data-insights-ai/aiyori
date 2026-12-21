@@ -35,6 +35,7 @@ type sources struct {
 	gone     uuid.UUID          // a person who may no longer sign in
 	admins   []uuid.UUID        // the people who are admins
 	left     []uuid.UUID        // the people who left every channel
+	outside  []uuid.UUID        // the people who read every public channel as no member
 	onMark   func()             // an edit through the source's own operations, before its next mark
 }
 
@@ -319,11 +320,16 @@ func (r rulesOf) CopiedSources(_ context.Context, after uuid.UUID, limit int) ([
 var _ copies.Webhooks = (*sources)(nil)
 var _ module.Copies = rulesOf{}
 
-// Channel implements copies.Channels: a person who left reaches none.
+// Channel implements copies.Channels: a public channel, which a person
+// who left reaches none of.
 func (s *sources) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil || slices.Contains(s.left, p.UserID) {
 		return chat.ChannelView{}, chat.ErrNotFound
 	}
-	return chat.ChannelView{ID: id, Kind: chat.KindPublic}, nil
+	v := chat.ChannelView{ID: id, Kind: chat.KindPublic, Role: chat.RoleMember}
+	if slices.Contains(s.outside, p.UserID) {
+		v.Role = ""
+	}
+	return v, nil
 }

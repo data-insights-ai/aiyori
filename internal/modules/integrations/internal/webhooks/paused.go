@@ -139,6 +139,9 @@ func (s *Service) ResumeWebhook(ctx context.Context, id uuid.UUID) (integrations
 	pausedAt, told := *i.PausedAt, i.PauseNotified
 	i.PausedAt, i.PauseNotified, i.CreatedBy = nil, nil, m.Caller.UserID
 	err = s.Store.InTx(ctx, func(ctx context.Context, tx integrations.Store) error {
+		if err := tx.LockUncopied(ctx, i.ID); err != nil {
+			return err
+		}
 		if err := tx.ResumeWebhook(ctx, i.ID, i.CreatedBy); err != nil {
 			return err
 		}

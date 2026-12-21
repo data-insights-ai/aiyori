@@ -30,14 +30,16 @@ VALUES (@id, @channel_id, @assistant_id, @name, @kind, @words, @pattern, sqlc.na
 
 -- name: UpdateEventRule :execrows
 -- Only a rule as it was read is changed (updated_at), so two editors do
--- not overwrite each other.
+-- not overwrite each other, and only one the upgrade has not copied: the
+-- copy marks it under the same row lock.
 UPDATE assistant.event_rules
 SET name = @name, words = @words, pattern = @pattern, instruction = @instruction, after_minutes = @after_minutes,
     paused = @paused, updated_at = @updated_at
-WHERE id = @id AND updated_at = @read_at;
+WHERE id = @id AND updated_at = @read_at AND copied_at IS NULL;
 
 -- name: DeleteEventRule :execrows
-DELETE FROM assistant.event_rules WHERE id = $1;
+-- Not one the upgrade copied, as UpdateEventRule.
+DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL;
 
 -- name: ActiveEventRules :many
 -- The rules of a channel that fire on an event of kind, not paused.

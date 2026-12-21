@@ -165,7 +165,10 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	if marked, err := s.MarkCopiedAsRead(t.Context(), handed, now); err != nil || marked {
 		t.Errorf("marked as read though another person's now: %v %v", marked, err)
 	}
+	locked(t, s, hook.ID, nil)
 	retired(t, s, hook, cmd)
+	locked(t, s, hook.ID, integrations.ErrCopied)
+	locked(t, s, uuid.NewV7(), integrations.ErrNotFound)
 	resumer := uuid.NewV7()
 	if err := s.ResumeCopied(t.Context(), hook.ID, resumer, false, now); err != nil {
 		t.Fatal(err)
@@ -180,5 +183,14 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	got, err = s.IntegrationByID(t.Context(), cmd.ID)
 	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPublic || got.WorkflowID != (uuid.UUID{}) {
 		t.Errorf("the command restored: %+v %v", got, err)
+	}
+}
+
+// locked checks that LockUncopied of id gives want.
+func locked(t *testing.T, s integrations.Store, id uuid.UUID, want error) {
+	t.Helper()
+	err := s.LockUncopied(t.Context(), id)
+	if !errors.Is(err, want) || (want == nil) != (err == nil) {
+		t.Errorf("lock %v: %v; want %v", id, err, want)
 	}
 }

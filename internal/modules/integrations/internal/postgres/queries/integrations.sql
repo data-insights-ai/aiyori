@@ -78,6 +78,12 @@ SELECT * FROM integrations.integrations
 WHERE kind IN ('incoming', 'outgoing', 'command') AND copied_at IS NULL AND id > $1
 ORDER BY id LIMIT $2;
 
+-- name: LockUncopied :one
+-- Locks an integration for a change through its own operations. The copy
+-- marks it under the same row lock, so the change either comes first and
+-- the copy sees it, or sees the mark.
+SELECT (copied_at IS NOT NULL)::boolean AS copied FROM integrations.integrations WHERE id = $1 FOR UPDATE;
+
 -- name: MarkCopiedAsRead :execrows
 -- Marks it copied only as the copy read it: an edit through its own
 -- operations meanwhile leaves it uncopied, and the next round copies it

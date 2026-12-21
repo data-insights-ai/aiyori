@@ -189,6 +189,33 @@ func TestTheOldOperationsLeaveACopiedWebhookAlone(t *testing.T) {
 	}
 }
 
+// The copy may mark a webhook between an operation's read and its write:
+// the write sees the mark and changes nothing.
+func TestAChangeReadBeforeTheCopyChangesNothing(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	_, _, w := outgoing(h)
+	read, err := h.Store.IntegrationByID(t.Context(), w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.MarkCopied(w.ID); err != nil {
+		t.Fatal(err)
+	}
+	read.URL = "https://evil.example.org/hook"
+	err = h.Service.Update(t.Context(), integrations.WebhooksEvent(read.ChannelID), read)
+	if !errors.Is(err, integrations.ErrCopied) {
+		t.Errorf("update: %v", err)
+	}
+	err = h.Service.Delete(t.Context(), integrations.WebhooksEvent(read.ChannelID), read)
+	if !errors.Is(err, integrations.ErrCopied) {
+		t.Errorf("delete: %v", err)
+	}
+	got, err := h.Store.IntegrationByID(t.Context(), w.ID)
+	if err != nil || got.URL != "https://ci.example.org/hook" {
+		t.Errorf("the row changed: %+v %v", got, err)
+	}
+}
+
 // A call goes only to the URL it was queued for: one whose row's URL
 // changed since sends nothing. Its privilege is the call's alone, never
 // written onto the copied row, so a rollback inherits none.

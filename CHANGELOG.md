@@ -11,6 +11,14 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Upgrade
+
+- The upgrade from 0.4.9 stops the api and the work role before the
+  migrations (`STOP=v0.5.0`), with the backup and `BACKUP_IDENTITY` such
+  an upgrade needs: a 0.4.9 replica beside the new one would fire a
+  webhook, event rule or recurring task its workflow fires as well, and
+  change what the upgrade copied.
+
 ### Breaking
 
 - **An agent is one thing in the API** (ADR 0040). `/agents` is the one

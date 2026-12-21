@@ -179,6 +179,18 @@ func (s *Store) RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.T
 	return s.q(ctx).RetireCopiedCommand(ctx, gen.RetireCopiedCommandParams{ID: id, At: &at})
 }
 
+// LockUncopied implements integrations.Store.
+func (s *Store) LockUncopied(ctx context.Context, id uuid.UUID) error {
+	copied, err := s.q(ctx).LockUncopied(ctx, id)
+	if err != nil {
+		return mapErr(err)
+	}
+	if copied {
+		return integrations.ErrCopied
+	}
+	return nil
+}
+
 // MarkCopiedAsRead implements integrations.Store.
 func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration, at time.Time) (bool, error) {
 	n, err := s.q(ctx).MarkCopiedAsRead(ctx, gen.MarkCopiedAsReadParams{

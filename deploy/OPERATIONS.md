@@ -593,8 +593,11 @@ start and every 10 minutes, so nothing waits on the operator, and again
 for what a rollback's release added meanwhile. It logs `workflows
 copies` with how many it copied, and at error one it could not copy,
 which the next round tries again. A source is marked copied in the
-transaction that stores its workflow, so the two never both fire. A
-paused event rule is copied paused (`pausedReason` `sourcePaused`).
+transaction that stores its workflow, so the two never both fire, and
+the upgrade to 0.5.0 stops the api and the work role of 0.4.9 before the
+migrations (`STOP=v0.5.0`): an old replica beside a new one would fire
+and change what is copied. A paused event rule is copied paused
+(`pausedReason` `sourcePaused`).
 Clients notice nothing: URLs, tokens, signatures, payloads and answers
 stay as before. An integration's account keeps no key: the keys
 an admin issued it are revoked. A recurring task copied paused for its

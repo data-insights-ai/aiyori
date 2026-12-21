@@ -446,6 +446,20 @@ func (q *Queries) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID)
 	return exists, err
 }
 
+const lockUncopied = `-- name: LockUncopied :one
+SELECT (copied_at IS NOT NULL)::boolean AS copied FROM integrations.integrations WHERE id = $1 FOR UPDATE
+`
+
+// Locks an integration for a change through its own operations. The copy
+// marks it under the same row lock, so the change either comes first and
+// the copy sees it, or sees the mark.
+func (q *Queries) LockUncopied(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockUncopied, id)
+	var copied bool
+	err := row.Scan(&copied)
+	return copied, err
+}
+
 const markCopiedAsRead = `-- name: MarkCopiedAsRead :execrows
 UPDATE integrations.integrations SET copied_at = $1
 WHERE id = $2 AND copied_at IS NULL

@@ -142,9 +142,10 @@ func (q *Queries) DeleteCopiedTask(ctx context.Context, id uuid.UUID) error {
 }
 
 const deleteEventRule = `-- name: DeleteEventRule :execrows
-DELETE FROM assistant.event_rules WHERE id = $1
+DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL
 `
 
+// Not one the upgrade copied, as UpdateEventRule.
 func (q *Queries) DeleteEventRule(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteEventRule, id)
 	if err != nil {
@@ -633,7 +634,7 @@ const updateEventRule = `-- name: UpdateEventRule :execrows
 UPDATE assistant.event_rules
 SET name = $1, words = $2, pattern = $3, instruction = $4, after_minutes = $5,
     paused = $6, updated_at = $7
-WHERE id = $8 AND updated_at = $9
+WHERE id = $8 AND updated_at = $9 AND copied_at IS NULL
 `
 
 type UpdateEventRuleParams struct {
@@ -649,7 +650,8 @@ type UpdateEventRuleParams struct {
 }
 
 // Only a rule as it was read is changed (updated_at), so two editors do
-// not overwrite each other.
+// not overwrite each other, and only one the upgrade has not copied: the
+// copy marks it under the same row lock.
 func (q *Queries) UpdateEventRule(ctx context.Context, arg UpdateEventRuleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateEventRule,
 		arg.Name,

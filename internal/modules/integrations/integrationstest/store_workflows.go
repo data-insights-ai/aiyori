@@ -197,6 +197,19 @@ func (s *Store) RetireCopiedCommand(_ context.Context, id uuid.UUID, at time.Tim
 	return nil
 }
 
+// LockUncopied implements integrations.Store.
+func (s *Store) LockUncopied(_ context.Context, id uuid.UUID) error {
+	defer s.lock()()
+	i, ok := s.d.integrations[id]
+	switch {
+	case !ok:
+		return integrations.ErrNotFound
+	case i.CopiedAt != nil:
+		return integrations.ErrCopied
+	}
+	return nil
+}
+
 // MarkCopiedAsRead implements integrations.Store.
 func (s *Store) MarkCopiedAsRead(_ context.Context, read integrations.Integration, at time.Time) (bool, error) {
 	defer s.lock()()

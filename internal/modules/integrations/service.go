@@ -212,16 +212,26 @@ func (s *Service) Insert(ctx context.Context, e Event, i Integration) error {
 	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.InsertIntegration(ctx, i) })
 }
 
-// Update stores a changed integration with its event e in one transaction.
+// Update stores a changed integration with its event e in one
+// transaction; ErrCopied when the upgrade copied it since it was read.
 func (s *Service) Update(ctx context.Context, e Event, i Integration) error {
-	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.UpdateIntegration(ctx, i) })
+	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error {
+		if err := tx.LockUncopied(ctx, i.ID); err != nil {
+			return err
+		}
+		return tx.UpdateIntegration(ctx, i)
+	})
 }
 
 // Delete removes the webhook or command i with its event e in one
 // transaction, which also closes its agent's firings still open
-// (Invocations.Removed): its queued deliveries go with it.
+// (Invocations.Removed): its queued deliveries go with it. ErrCopied
+// when the upgrade copied it since it was read.
 func (s *Service) Delete(ctx context.Context, e Event, i Integration) error {
 	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error {
+		if err := tx.LockUncopied(ctx, i.ID); err != nil {
+			return err
+		}
 		if err := tx.DeleteIntegration(ctx, i.ID); err != nil {
 			return err
 		}
