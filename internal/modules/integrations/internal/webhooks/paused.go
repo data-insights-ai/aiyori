@@ -100,7 +100,7 @@ func (s *Service) pause(ctx context.Context, i integrations.Integration) (bool, 
 	}
 	paused := false
 	// The database keeps microseconds; the notifications' ids derive from
-	// the time it keeps, so the resume finds them (pausedRequest).
+	// the time it keeps, so the resume finds them (integrations.PausedNotice).
 	at := s.Now().Truncate(time.Microsecond)
 	err = s.Store.InTx(ctx, func(ctx context.Context, tx integrations.Store) error {
 		var err error
@@ -112,7 +112,7 @@ func (s *Service) pause(ctx context.Context, i integrations.Integration) (bool, 
 		}
 		for _, o := range owners {
 			err := tx.Notify(ctx, notify.Request{
-				ID: pausedRequest(i.ID, at, o), ChannelID: i.ChannelID,
+				ID: integrations.PausedNotice(i.ID, at, o), ChannelID: i.ChannelID,
 				Recipients: []notify.Recipient{{UserID: o, Source: SourceWebhookPaused}},
 				Subject:    notify.Subject{Kind: SubjectWebhook, ID: i.ID}, Line: pausedLine,
 			})
@@ -123,12 +123,6 @@ func (s *Service) pause(ctx context.Context, i integrations.Integration) (bool, 
 		return nil
 	})
 	return paused, err
-}
-
-// pausedRequest is the notification of the pause at of webhook id for
-// owner: one per pause and owner, which the resume settles.
-func pausedRequest(id uuid.UUID, at time.Time, owner uuid.UUID) uuid.UUID {
-	return notify.DerivedID(id, "webhookPaused "+at.UTC().Format(time.RFC3339Nano), owner)
 }
 
 // owners are the owners of the webhook's channel but its creator, read as

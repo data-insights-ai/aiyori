@@ -31,7 +31,7 @@ the upgrade copies them, and then as their workflows' endpoints.
   access, as admins managed every channel's webhooks), and then neither
   delivers nor accepts posts; the channel's other owners are told
   (notify source `webhookPaused`), and its copy resumes it as the
-  workflow does. A privileged webhook is the workspace's and never
+  workflow does, which settles those notices (`copies.go`). A privileged webhook is the workspace's and never
   pauses.
 - Only a privileged integration (one an admin set up, and every slash
   command) may call a host admins listed or mention a whole channel;

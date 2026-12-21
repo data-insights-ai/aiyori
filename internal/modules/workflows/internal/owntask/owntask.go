@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 
@@ -198,7 +197,7 @@ func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (defini
 		AgentID: at.AssistantID, Instruction: in.Instruction, Repeat: in.Repeat, TimeZone: in.TimeZone, First: first.In(zone), Place: at.ChannelID,
 	}
 	if in.Channel != "" {
-		if t.Reads, err = uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(in.Channel, "<#"), ">")); err != nil {
+		if t.Reads, err = module.ChannelInput(in.Channel); err != nil {
 			return definition.ScheduledAgent{}, errors.New("channel: a channel's id")
 		}
 	}

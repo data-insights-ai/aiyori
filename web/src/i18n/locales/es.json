@@ -2404,7 +2404,7 @@
       "groupLeft": "Ha dejado el canal con {{group}}",
       "groupUnlinked": "Su vínculo con {{group}} se quitó: ya no gestiona el grupo",
       "skillProposal": "{{name}} le propone una habilidad para revisar",
-      "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Reanúdelo en la configuración del canal.",
+      "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Vuelve a funcionar con su flujo de trabajo.",
       "workflowPaused": "Un flujo de trabajo suyo se pausó",
       "workflowRunFailed": "Una ejecución de un flujo de trabajo suyo falló",
       "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",

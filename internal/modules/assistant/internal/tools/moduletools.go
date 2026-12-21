@@ -311,7 +311,7 @@ func channelTargets(t module.AssistantTool, at module.AssistantToolContext, inpu
 		if raw == "" {
 			continue
 		}
-		id, err := uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(raw, "<#"), ">"))
+		id, err := module.ChannelInput(raw)
 		if err != nil {
 			return nil, ErrToolInput
 		}

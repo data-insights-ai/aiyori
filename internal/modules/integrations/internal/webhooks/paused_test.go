@@ -4,10 +4,12 @@ package webhooks_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
@@ -51,6 +53,21 @@ func TestACreatorsWebhooksPauseWhenTheyLeave(t *testing.T) {
 		if r.Recipients[0] != (notify.Recipient{UserID: bobID, Source: webhooks.SourceWebhookPaused}) || r.ChannelID != c.ID {
 			t.Errorf("request %+v", r)
 		}
+	}
+	// Its workflow running again resumes it and settles bob's notice of it:
+	// nobody has a webhook left to resume.
+	if err := h.Service.SetCopySource(t.Context(), in.ID, module.CopySourceActive, bobID, false); err != nil {
+		t.Fatal(err)
+	}
+	settled := h.Store.Notified()[len(told):]
+	var want notify.Gone
+	for _, m := range told {
+		if r := m.(notify.Request); r.Subject.ID == in.ID {
+			want = notify.Gone{UserID: bobID, ChannelID: c.ID, RequestID: r.ID}
+		}
+	}
+	if !slices.ContainsFunc(settled, func(m notify.Message) bool { return m == want }) {
+		t.Errorf("settled %+v, want %+v", settled, want)
 	}
 }
 

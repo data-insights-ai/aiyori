@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"slices"
+	"strings"
 	"uuid"
 )
 
@@ -342,4 +343,11 @@ type ToolDestination struct {
 	// Format is how the module's provider writes the ids of this kind;
 	// none for DestinationMail, as an address is one everywhere.
 	Format IDFormat `json:"format,omitzero"`
+}
+
+// ChannelInput is the channel an input of AssistantTool.ChannelInputs
+// names, by its id or as <#id>: the one reading of it, so what a call's
+// targets name for the trust rules is what the tool acts on.
+func ChannelInput(raw string) (uuid.UUID, error) {
+	return uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(raw, "<#"), ">"))
 }

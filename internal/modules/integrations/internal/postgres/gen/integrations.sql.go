@@ -632,9 +632,10 @@ type ResumeCopiedParams struct {
 
 // Marks a webhook or command copied and resumes a webhook whose copy runs
 // as it was copied, so after a rollback it runs as its workflow does: as
-// the person who owns the workflow, as the release before.s own resume
-// (its resumeWebhook) makes them its creator; one an admin made reaches
-// internal hosts only while the workflow still may (may_reach_internal).
+// the person who owns the workflow, whom it makes its creator, as the
+// release before's own resume of a webhook did; one an admin made
+// reaches internal hosts only while the workflow still may
+// (may_reach_internal).
 func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
 	_, err := q.db.Exec(ctx, resumeCopied,
 		arg.At,

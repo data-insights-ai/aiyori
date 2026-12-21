@@ -1490,7 +1490,8 @@ components:
             The JSON Schema of the kind's fields. Each field's x-field-type
             names how it is written (text, place, person, steps, …) and its
             x-order its place in a form, as JSON Schema's properties have no
-            order.
+            order. A field with x-scope only a workflow of that scope may set
+            (overrides: channel; reads: person).
         results:
           type: object
           additionalProperties: true
