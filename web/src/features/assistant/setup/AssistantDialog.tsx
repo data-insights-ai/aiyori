@@ -26,7 +26,7 @@ import { sameLimit, useLimitText } from './ConnectorLimit';
 import { type Assistant, useSetAssistantDisabled, useUpdateAssistant } from '..';
 import '../assistant.css';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 /** The label of an assistant's model in the catalog, else its id. */
 export function modelLabel(assistant: Assistant, models: Model[]) {
@@ -61,16 +61,16 @@ export function AssistantDialog({
   return (
     <SideDialog
       size="lg"
-      eyebrow={t('assistants.eyebrow')}
+      eyebrow={t('agents.eyebrow')}
       title={assistant.displayName}
       lede={[modelLabel(assistant, models), owner].filter(Boolean).join(' · ')}
       onClose={onClose}
     >
       <Stack gap={24}>
         {(assistant.disabled || assistant.default) && (
-          <Toolbar label={t('assistants.state')}>
-            {assistant.default && <StatusPill tone="ok">{t('assistants.default')}</StatusPill>}
-            {assistant.disabled && <StatusPill tone="warn">{t('assistants.disabled')}</StatusPill>}
+          <Toolbar label={t('agents.state')}>
+            {assistant.default && <StatusPill tone="ok">{t('agents.default')}</StatusPill>}
+            {assistant.disabled && <StatusPill tone="warn">{t('agents.disabled')}</StatusPill>}
           </Toolbar>
         )}
         {manage && <Actions assistant={assistant} />}
@@ -90,7 +90,7 @@ function Actions({ assistant }: { assistant: Assistant }) {
   const name = assistant.displayName;
   return (
     <Stack gap={12}>
-      <Toolbar label={t('assistants.actions', { name })}>
+      <Toolbar label={t('agents.actions', { name })}>
         <Button
           variant="secondary"
           size="sm"
@@ -99,7 +99,7 @@ function Actions({ assistant }: { assistant: Assistant }) {
             mark.mutate({ default: !assistant.default });
           }}
         >
-          {t(assistant.default ? 'assistants.clearDefault' : 'assistants.makeDefault', { name })}
+          {t(assistant.default ? 'agents.clearDefault' : 'agents.makeDefault', { name })}
         </Button>
         <Button
           variant={assistant.disabled ? 'secondary' : 'danger'}
@@ -109,7 +109,7 @@ function Actions({ assistant }: { assistant: Assistant }) {
             setDisabled.mutate(!assistant.disabled);
           }}
         >
-          {t(assistant.disabled ? 'assistants.enable' : 'assistants.disable', { name })}
+          {t(assistant.disabled ? 'agents.enable' : 'agents.disable', { name })}
         </Button>
       </Toolbar>
       <ErrorText error={mark.error} />
@@ -149,27 +149,27 @@ function Settings({
   const limitText = useLimitText(assistant.connectorLimit);
   return (
     <SettingsSection
-      title={t('assistants.settings')}
-      editLabel={manage ? t('assistants.edit') : ''}
-      saveLabel={t('assistants.save')}
+      title={t('agents.settings')}
+      editLabel={manage ? t('agents.edit') : ''}
+      saveLabel={t('agents.save')}
       facts={
         <>
           <FactList layout="stacked">
-            <Fact label={t('assistants.form.model')}>{modelLabel(assistant, models)}</Fact>
-            <Fact label={t('assistants.form.initials')}>{assistant.initials}</Fact>
-            <Fact label={t('assistants.form.browser')}>
-              {t(assistant.browser ? 'assistants.yes' : 'assistants.no')}
+            <Fact label={t('agents.form.model')}>{modelLabel(assistant, models)}</Fact>
+            <Fact label={t('agents.form.initials')}>{assistant.initials}</Fact>
+            <Fact label={t('agents.form.browser')}>
+              {t(assistant.browser ? 'agents.yes' : 'agents.no')}
             </Fact>
-            <Fact label={t('assistants.form.workspace')}>
-              {t(assistant.workspace ? 'assistants.yes' : 'assistants.no')}
+            <Fact label={t('agents.form.workspace')}>
+              {t(assistant.workspace ? 'agents.yes' : 'agents.no')}
             </Fact>
-            <Fact label={t('assistants.form.web')}>
-              {t(assistant.web ? 'assistants.yes' : 'assistants.no')}
+            <Fact label={t('agents.form.web')}>
+              {t(assistant.web ? 'agents.yes' : 'agents.no')}
             </Fact>
-            <Fact label={t('assistants.connectors.legend')}>{limitText}</Fact>
-            <Fact label={t('assistants.form.instructions')} wide>
+            <Fact label={t('agents.connectors.legend')}>{limitText}</Fact>
+            <Fact label={t('agents.form.instructions')} wide>
               <span className="assistant-instructions">
-                {assistant.instructions || t('assistants.noInstructions')}
+                {assistant.instructions || t('agents.noInstructions')}
               </span>
             </Fact>
           </FactList>
@@ -202,8 +202,8 @@ function Settings({
       />
       <ErrorText
         error={update.error}
-        invalid={t('assistants.invalid')}
-        conflict={t('assistants.conflict')}
+        invalid={t('agents.invalid')}
+        conflict={t('agents.conflict')}
       />
     </SettingsSection>
   );
@@ -222,21 +222,21 @@ function Insights({ assistant, models }: { assistant: Assistant; models: Model[]
       <Opened title={t('agentRules.of', { name })}>
         {() => <ScopeRules scope="agent" ownerId={assistant.id} name={name} />}
       </Opened>
-      <Opened title={t('assistants.capabilities.of', { name })}>
-        {() => <Capabilities assistantId={assistant.id} />}
+      <Opened title={t('agents.capabilities.of', { name })}>
+        {() => <Capabilities agentId={assistant.id} />}
       </Opened>
-      <Opened title={t('assistants.results.of', { name })}>
+      <Opened title={t('agents.results.of', { name })}>
         {() => <AssistantResults assistant={assistant} />}
       </Opened>
-      <Opened title={t('assistants.evaluations.of', { name })}>
+      <Opened title={t('agents.evaluations.of', { name })}>
         {() => <AssistantEvaluations assistant={assistant} models={models} />}
       </Opened>
-      <Opened title={t('assistants.tasksOf', { name })}>
-        {() => <AssistantTasks assistantId={assistant.id} />}
+      <Opened title={t('agents.tasksOf', { name })}>
+        {() => <AssistantTasks agentId={assistant.id} />}
       </Opened>
       {own && (
         <Opened title={t('memory.notes.of', { name })}>
-          {() => <AssistantNotes assistantId={assistant.id} />}
+          {() => <AssistantNotes agentId={assistant.id} />}
         </Opened>
       )}
     </Stack>

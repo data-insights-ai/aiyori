@@ -40,7 +40,7 @@ func member() context.Context {
 	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember})
 }
 
-// Every shipped template passes validateAssistantTemplate, so a broken
+// Every shipped template passes validateAgentTemplate, so a broken
 // one fails make test.
 func TestEveryShippedTemplateIsValid(t *testing.T) {
 	s, err := service(t, definitions.FS)

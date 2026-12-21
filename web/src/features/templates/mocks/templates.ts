@@ -3,8 +3,8 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 
-type Definition = components['schemas']['AssistantTemplateDefinition'];
-type Problem = components['schemas']['AssistantTemplateProblem'];
+type Definition = components['schemas']['AgentTemplateDefinition'];
+type Problem = components['schemas']['AgentTemplateProblem'];
 
 // The shipped templates as the server serves them: the daily standup,
 // shortened. The mock checks a definition's top-level fields only; the
@@ -35,7 +35,7 @@ const standup: Definition = {
     { name: 'questions', type: 'text', maxLength: 2000, example: 'What blocks you?' },
   ],
   parts: [
-    { kind: 'assistant', displayName: 'Standup', instructions: 'Sum up the answers.' },
+    { kind: 'agent', displayName: 'Standup', instructions: 'Sum up the answers.' },
     { kind: 'membership', channelId: '{{params.channel}}' },
     {
       kind: 'workflow',
@@ -73,7 +73,7 @@ function problems(definition: Record<string, unknown>): Problem[] {
 }
 
 export const templateHandlers = [
-  http.get('/assistant-templates', ({ response }) =>
+  http.get('/agent-templates', ({ response }) =>
     response(200).json({
       items: shipped.map((d) => ({
         id: d.id,
@@ -83,13 +83,13 @@ export const templateHandlers = [
       })),
     }),
   ),
-  http.get('/assistant-templates/{templateId}', ({ params, response }) => {
+  http.get('/agent-templates/{templateId}', ({ params, response }) => {
     const d = shipped.find((t) => t.id === params.templateId);
     return d
       ? response(200).json({ id: d.id, version: d.version, source: 'shipped', definition: d })
       : response('default').json(problem(404), { status: 404 });
   }),
-  http.post('/assistant-template-validations', async ({ request, response }) => {
+  http.post('/agent-template-validations', async ({ request, response }) => {
     const found = problems((await request.json()).definition);
     return response(200).json({ valid: found.length === 0, problems: found });
   }),

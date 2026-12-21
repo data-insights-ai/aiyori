@@ -57,7 +57,7 @@ func Invocation(i invocations.Invocation) api.ExportedInvocation {
 		MessageId: optionalID(i.MessageID), ReplyId: optionalID(i.ReplyID),
 		Trigger: api.ExportedInvocationTrigger(i.Trigger), Hops: i.Hops,
 		Grant: api.InvocationGrant(i.Grant.Reach), Documents: i.Grant.Documents,
-		Runtime: api.ExportedInvocationRuntime(i.Runtime), Host: i.Host, CostUsd: i.Cost,
+		Runtime: shownRuntime(i), Host: i.Host, CostUsd: i.Cost,
 		CreatedAt: i.CreatedAt, ClosedAt: optionalTime(i.ClosedAt),
 	}
 	if i.Outcome != "" {
@@ -102,4 +102,19 @@ func optionalTime(t time.Time) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+// shownRuntime is the runtime of the agent an invocation called, as the
+// API shows it: the log stores none for a call where the agent could not
+// be asked without membership, which is an external agent reached as a
+// member, and for an integration's firing, whose account is no agent and
+// shows none.
+func shownRuntime(i invocations.Invocation) *api.AgentRuntime {
+	switch {
+	case i.Runtime == invocations.RuntimeHosted:
+		return new(api.AgentRuntimeHosted)
+	case i.Runtime == invocations.RuntimeExternal, i.Trigger == invocations.TriggerMembership:
+		return new(api.AgentRuntimeExternal)
+	}
+	return nil
 }

@@ -42,7 +42,7 @@ test('a disabled assistant says so instead of staying silent, until dismissed', 
     const helper = mockReleaseHelper();
     if (helper) helper.disabled = true;
   });
-  expect(await feed.findByText('An assistant is disabled and did not answer.')).toBeInTheDocument();
+  expect(await feed.findByText('An agent is disabled and did not answer.')).toBeInTheDocument();
   expect(feed.queryByRole('button', { name: 'Add to #engineering' })).toBeNull();
   await userEvent.click(feed.getByRole('button', { name: 'Dismiss' }));
   expect(feed.queryByText('Only visible to you')).toBeNull();

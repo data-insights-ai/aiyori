@@ -19,18 +19,18 @@ export function OrganizationInstructions({ manage }: { manage: boolean }) {
   const [text, setText] = useState('');
   return (
     <SettingsSection
-      title={t('assistants.organizationInstructions.title')}
+      title={t('agents.organizationInstructions.title')}
       editLabel={
-        manage && stored.data !== undefined ? t('assistants.organizationInstructions.edit') : ''
+        manage && stored.data !== undefined ? t('agents.organizationInstructions.edit') : ''
       }
-      saveLabel={t('assistants.organizationInstructions.save')}
+      saveLabel={t('agents.organizationInstructions.save')}
       facts={
         <>
-          <p>{t('assistants.organizationInstructions.intro')}</p>
+          <p>{t('agents.organizationInstructions.intro')}</p>
           <ErrorText error={stored.error} />
           {stored.data !== undefined && (
             <p className="assistant-instructions">
-              {stored.data || t('assistants.organizationInstructions.none')}
+              {stored.data || t('agents.organizationInstructions.none')}
             </p>
           )}
         </>
@@ -46,8 +46,8 @@ export function OrganizationInstructions({ manage }: { manage: boolean }) {
     >
       <TextArea
         id={`${id}-instructions`}
-        label={t('assistants.organizationInstructions.label')}
-        hint={t('assistants.organizationInstructions.hint')}
+        label={t('agents.organizationInstructions.label')}
+        hint={t('agents.organizationInstructions.hint')}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -55,7 +55,7 @@ export function OrganizationInstructions({ manage }: { manage: boolean }) {
         rows={8}
         maxLength={20000}
       />
-      <ErrorText error={set.error} invalid={t('assistants.organizationInstructions.invalid')} />
+      <ErrorText error={set.error} invalid={t('agents.organizationInstructions.invalid')} />
     </SettingsSection>
   );
 }

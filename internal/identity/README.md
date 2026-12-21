@@ -22,7 +22,7 @@ It owns the schema `identity`.
 | `provisioning/` | accounts an identity provider manages over SCIM (ADR 0020); the scim module speaks the protocol |
 | `signon/` | single sign-on: providers, links, rules, the flow, SAML, back-channel logout; `oidc/` and `saml/` are its flows on rho-kit |
 | `pictures/` | avatars, the workspace logo, its squares in any size (`Logo`) and the installed app's name and icons |
-| `serviceaccounts/` | service accounts (the workspace's and people's own), assistants' accounts, a script run's keys |
+| `externalagents/` | the accounts of agents that run outside (service accounts, the workspace's and people's own), assistants' accounts, a script run's keys |
 | `people/` | directory, profiles, preferences, the admins' account list |
 | `records/` | export and erasure of an account, the people an import brings |
 | `visitors/` | demo mode's visitors and personas |

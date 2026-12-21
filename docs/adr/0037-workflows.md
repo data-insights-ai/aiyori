@@ -276,7 +276,7 @@ undoes them, from the item itself.
   the targets written in the step, the same as a level-3 trust rule
   marked "also unattended" (ADR 0031), listed with the person's rules
   and revoked with the workflow. It is held to the organization's caps:
-  it is offered and runs only where `setAssistantTrustPolicy` allows
+  it is offered and runs only where `setAgentTrustPolicy` allows
   level 3 and unattended use for the tool's group, and otherwise asks
   its owner on each run. A `call` step sends data out of Aiyori and is
   a standing yes for its endpoint the same way. Both are given in a
@@ -495,7 +495,7 @@ workflow, by itself, with no step of the operator's:
   v0.4.9 reads; the kind check of that table is widened `NOT VALID`
   for the workflows' new endpoints.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
-  `/assistant-event-rules`, the recurring tasks' and the
+  `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names
   the workflow operation for each. Follow-ups an assistant set itself
   and connectors' long jobs stay tasks; observe mode is an agent's

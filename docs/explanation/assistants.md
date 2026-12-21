@@ -226,7 +226,7 @@ itself (`moduletools.cleared`): it prepares the call as the work role
 does (`tools.ModuleCall`) and runs the same evaluator (`hooks.Chain`)
 on the rules and the policy it reads from its database. A denial
 refuses the write. One that asks runs only on a yes that
-`decideAssistantConfirmation` wrote (`confirmations.confirmed_by`,
+`acceptProposal` of the call wrote (`confirmations.confirmed_by`,
 which the work role cannot write), for this run and exactly this tool
 and input (`callHash`), and only once (`spent_at`); one a trust rule
 lifts runs when the api finds that rule holds and the call stays within
@@ -273,7 +273,7 @@ compared in one form (`module.Disguised`,
 `module.ToolDestination.Format`, `module.IDFormat`).
 
 A call to confirm stores the rounds so far and the answer waits.
-`decideAssistantConfirmation` decides only while the stored call still
+`acceptProposal` decides a call only while the stored call still
 has the `callHash` the person was shown, else 409, and enqueues the job
 once. An answer gets no link preview, as a link could carry out what the
 assistant read.
@@ -294,7 +294,7 @@ accounts start no decision.
 
 ## Event rules
 
-Up to 20 per channel (`/assistant-event-rules`), heard from
+Up to 20 per channel (`/agent-event-rules`), heard from
 `message.posted` and `member.added` as River jobs.
 
 | Kind | Fires on | Does |
@@ -441,11 +441,19 @@ Chat calls its port `chat.Invocations` in the transaction that stores
 the message or the wake; without the module chat's default refuses
 every mention without membership.
 
-| Runtime | Account | Where it is no member |
+| Agent | Account | Where it is no member |
 |---|---|---|
 | `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors ADR 0010 allows that channel |
-| `external` | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
-| `none` | every other account, whatever keys it holds | never asked; reached as a member as before |
+| `external`, askable | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
+| `external`, not askable | such a service account without the webhook or the opt-in | never asked; reached as a member as before |
+
+A workflow's account (a workflow's or an integration's) and a system
+account (a provisioning connection's or a meeting feed's) are no agents:
+never listed among them, never asked where they are no member, whatever
+keys they hold. `/agents` is the one collection of agents of both
+runtimes (ADR 0040, "One thing: the agent"); a hosted agent's settings,
+versions, evaluations and notes are under it, and so are an external
+one's keys, webhook and envelope.
 
 - **A member** answers as before and is logged with trigger
   `membership`, uncapped; a service account that is a member gets

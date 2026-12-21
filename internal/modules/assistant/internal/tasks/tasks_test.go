@@ -116,7 +116,7 @@ func TestARecurringTaskRunsInItsOwnersDirectConversation(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || !page.Items[0].RunAt.Equal(first.Add(24*time.Hour)) {
 		t.Fatalf("tasks = %+v (%v), want the next run a day later", page.Items, err)
 	}
-	if err := h.Service.CancelAssistantTask(ada, task.ID); err != nil {
+	if err := h.Service.CancelAgentTask(ada, task.ID); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	if page, _ := h.Service.AssistantTasks(ada, uuid.UUID{}, uuid.UUID{}, 10); len(page.Items) != 0 {
@@ -153,7 +153,7 @@ func TestTheAssistantsOwnerListsAndCancelsItsTasks(t *testing.T) {
 	if err := h.Service.LongJobProgress(t.Context(), job.ID, "half done"); err != nil {
 		t.Fatalf("progress: %v", err)
 	}
-	if err := h.Service.CancelAssistantTask(ada, job.ID); err != nil {
+	if err := h.Service.CancelAgentTask(ada, job.ID); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	got, err := h.Service.LongJob(t.Context(), job.ID)
@@ -161,7 +161,7 @@ func TestTheAssistantsOwnerListsAndCancelsItsTasks(t *testing.T) {
 		t.Fatalf("long job = %+v (%v), want canceled", got, err)
 	}
 	if len(h.Store.Events()) == 0 {
-		t.Fatal("no assistant-tasks.changed")
+		t.Fatal("no agent-tasks.changed")
 	}
 	if err := h.Service.EndLongJob(t.Context(), job.ID); err != nil {
 		t.Fatalf("end: %v", err)
@@ -230,7 +230,7 @@ func TestTheAssistantsOwnerSeesAnotherPersonsItemOnlyWhereTheyRead(t *testing.T)
 	if page, _ := h.Service.AssistantTasks(ada, botID, uuid.UUID{}, 10); page.Items[0].Withheld || page.Items[0].Instruction != "Compare the salaries." {
 		t.Fatalf("a member's list = %+v", page.Items)
 	}
-	if err := h.Service.CancelAssistantTask(ada, f.ID); err != nil {
+	if err := h.Service.CancelAgentTask(ada, f.ID); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 }

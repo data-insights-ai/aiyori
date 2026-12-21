@@ -29,25 +29,25 @@ func TestTemplatesWorkWithAnAPIKeyAndThroughMCP(t *testing.T) {
 	t.Parallel()
 	w := newKeyWorld(t)
 	reader := w.templateKey(t, identity.ScopeTemplateRead)
-	if rec := w.callWith(t, reader, http.MethodGet, "/assistant-templates", ""); rec.Code != http.StatusOK {
-		t.Errorf("listAssistantTemplates: %d %s", rec.Code, rec.Body)
+	if rec := w.callWith(t, reader, http.MethodGet, "/agent-templates", ""); rec.Code != http.StatusOK {
+		t.Errorf("listAgentTemplates: %d %s", rec.Code, rec.Body)
 	}
-	if rec := w.callWith(t, w.templateKey(t, identity.ScopeWorkflowRead), http.MethodGet, "/assistant-templates", ""); rec.Code != http.StatusForbidden {
+	if rec := w.callWith(t, w.templateKey(t, identity.ScopeWorkflowRead), http.MethodGet, "/agent-templates", ""); rec.Code != http.StatusForbidden {
 		t.Errorf("without template:read: %d", rec.Code)
 	}
-	got := w.tool(t, reader, "call_api", map[string]any{"operation": "getAssistantTemplate",
+	got := w.tool(t, reader, "call_api", map[string]any{"operation": "getAgentTemplate",
 		"arguments": map[string]any{"templateId": "daily-standup"}})
 	body, _ := got["body"].(map[string]any)
 	if got["status"] != 200.0 || body["definition"] == nil {
-		t.Fatalf("getAssistantTemplate: %v", got)
+		t.Fatalf("getAgentTemplate: %v", got)
 	}
-	validate := map[string]any{"operation": "validateAssistantTemplate",
+	validate := map[string]any{"operation": "validateAgentTemplate",
 		"arguments": map[string]any{"body": map[string]any{"definition": body["definition"]}}}
 	if refused := w.tool(t, reader, "call_api", validate); refused["status"] != 403.0 {
 		t.Errorf("validate without template:write: %v", refused)
 	}
 	checked := w.tool(t, w.templateKey(t, identity.ScopeTemplateRead, identity.ScopeTemplateWrite), "call_api", validate)
 	if answer, _ := checked["body"].(map[string]any); checked["status"] != 200.0 || answer["valid"] != true {
-		t.Errorf("validateAssistantTemplate: %v", checked)
+		t.Errorf("validateAgentTemplate: %v", checked)
 	}
 }

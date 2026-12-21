@@ -22,7 +22,7 @@ const filters = {
   mentions: ['mention'],
   direct: ['direct'],
   threads: ['thread'],
-  later: ['reminder', 'actionItem', 'poll', 'assistant'],
+  later: ['reminder', 'actionItem', 'poll', 'agent'],
   channels: ['channel', 'membership'],
   reactions: ['reaction'],
 } satisfies Record<string, Kind[] | undefined>;

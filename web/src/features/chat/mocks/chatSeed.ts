@@ -167,7 +167,7 @@ function seedReleaseHelper(channelId: string, createdAt: string) {
   state.members.get(channelId)?.add(helper.id);
   // It observes the channel, so the header shows that an assistant reads it.
   const c = state.channels.find((x) => x.id === channelId);
-  if (c) Object.assign(c, { assistantMode: 'observe', observerId: helper.id });
+  if (c) Object.assign(c, { agentMode: 'observe', observerId: helper.id });
   addMessage(
     channelId,
     helper.id,

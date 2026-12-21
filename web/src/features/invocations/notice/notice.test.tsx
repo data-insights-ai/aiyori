@@ -26,7 +26,7 @@ test('the mention list offers an outside agent that is no member, marked as one'
   await userEvent.type(await screen.findByLabelText('Message #research'), '@Rese');
   const list = await screen.findByRole('listbox', { name: 'People to mention' });
   expect(await within(list).findByRole('option', { name: /Research agent/ })).toHaveTextContent(
-    'outside agent, answers here without joining',
+    'agent outside, answers here without joining',
   );
 });
 

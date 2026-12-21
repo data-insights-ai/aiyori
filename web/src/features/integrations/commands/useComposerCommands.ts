@@ -13,14 +13,14 @@ type CommandResult = components['schemas']['CommandResult'];
 /** A command's answer that only the caller sees: its text, and for an
  * assistant's command who answers and why it gave none. `writing` while
  * the assistant's text still streams; `gone` once it is no longer kept. */
-export type PrivateCommandAnswer = Pick<CommandResult, 'assistantId' | 'problem' | 'answerId'> & {
+export type PrivateCommandAnswer = Pick<CommandResult, 'agentId' | 'problem' | 'answerId'> & {
   markdown: string;
   writing?: boolean;
   gone?: boolean;
 };
 
 /** The private result of a command; an assistant's names its answer. */
-type PrivateResult = Pick<CommandResult, 'assistantId' | 'problem' | 'answerId' | 'markdown'>;
+type PrivateResult = Pick<CommandResult, 'agentId' | 'problem' | 'answerId' | 'markdown'>;
 
 /**
  * What a composer needs for slash commands: the `/` menu (`completion`),
@@ -87,7 +87,7 @@ export function useComposerCommands(
 function useShownAnswer(result: PrivateResult | undefined): PrivateCommandAnswer | undefined {
   const streamed = useCommandAnswer(result?.answerId);
   if (!result) return undefined;
-  const by = result.assistantId === undefined ? {} : { assistantId: result.assistantId };
+  const by = result.agentId === undefined ? {} : { agentId: result.agentId };
   if (result.answerId === undefined) {
     const problem = result.problem === undefined ? {} : { problem: result.problem };
     return { markdown: result.markdown ?? '', ...by, ...problem };

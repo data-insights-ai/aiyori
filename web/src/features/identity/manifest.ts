@@ -58,7 +58,7 @@ const workspaceRoute = createRoute({
   component: lazyRouteComponent(() => import('./accounts/AdminPage'), 'WorkspaceAdminPage'),
 });
 
-const serviceAccounts = () => import('./serviceaccounts');
+const serviceAccounts = () => import('./externalagents');
 
 const signOnRoute = createRoute({
   getParentRoute: () => adminRoute,
@@ -73,13 +73,12 @@ export const identity = {
     { group: 'security', label: 'sections.settings.devices', route: devicesRoute, guests: true },
     { group: 'security', label: 'sections.settings.apiKeys', route: apiKeysRoute },
   ],
-  // The service accounts, on the Agents pages.
+  // The agents that run outside, on the Agents pages.
   agentKinds: [
     {
-      kind: 'service',
-      Dialog: lazyRouteComponent(serviceAccounts, 'ServiceAccountDialog'),
-      New: lazyRouteComponent(serviceAccounts, 'NewServiceAccountAction'),
-      Lead: lazyRouteComponent(serviceAccounts, 'ServiceAccountsLead'),
+      runtime: 'external',
+      Dialog: lazyRouteComponent(serviceAccounts, 'ExternalAgentDialog'),
+      New: lazyRouteComponent(serviceAccounts, 'NewExternalAgent'),
     },
   ],
   admin: [

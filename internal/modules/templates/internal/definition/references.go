@@ -225,7 +225,7 @@ func (c *checker) reference(params []Parameter) visit {
 		str, isText := v.(string)
 		switch {
 		case s.example:
-			c.templateAssistant(path, v)
+			c.templateAgent(path, v)
 			return v
 		case s.whole && (!isText || !wholeParam.MatchString(str)),
 			s.target && (!isText || !strings.Contains(str, "{{")):
@@ -250,12 +250,12 @@ func (c *checker) reference(params []Parameter) visit {
 	}
 }
 
-// templateAssistant is where the template's assistant goes:
+// templateAgent is where the template's assistant goes:
 // {"example": "<label>"}.
-func (c *checker) templateAssistant(path string, v any) {
+func (c *checker) templateAgent(path string, v any) {
 	label, ok := exampleLabel(v)
 	if !ok || strings.TrimSpace(label) == "" || utf8.RuneCountInString(label) > maxExampleLabel || strings.Contains(label, "{{") {
-		c.add(path, CodeTemplateAssistant, workflows.Params{"max": maxExampleLabel})
+		c.add(path, CodeTemplateAgent, workflows.Params{"max": maxExampleLabel})
 	}
 }
 

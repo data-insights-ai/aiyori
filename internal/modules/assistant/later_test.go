@@ -280,7 +280,7 @@ func TestARecurringTaskRunsAndAnswersPrivately(t *testing.T) {
 	if err != nil || len(tasks.Items) != 1 || !tasks.Items[0].RunAt.Equal(time.Date(2026, 11, 29, 8, 0, 0, 0, time.UTC)) {
 		t.Fatalf("tasks %+v (%v)", tasks.Items, err)
 	}
-	if err := l.tasks.CancelAssistantTask(l.ada, tasks.Items[0].ID); err != nil {
+	if err := l.tasks.CancelAgentTask(l.ada, tasks.Items[0].ID); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	if woken := l.due(time.Date(2026, 11, 29, 8, 1, 0, 0, time.UTC)); len(woken) != 0 {

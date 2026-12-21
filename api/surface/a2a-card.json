@@ -11,8 +11,8 @@
   "defaultOutputModes": [
     "text/markdown"
   ],
-  "description": "An assistant of this Aiyori workspace. It answers in a conversation of the workspace as the API key's account: a channel or thread the key reaches (contextId channel:<id> or thread:<channel>:<message>), else the account's direct conversation with it.",
-  "name": "An assistant",
+  "description": "An agent of this Aiyori workspace. It answers in a conversation of the workspace as the API key's account: a channel or thread the key reaches (contextId channel:<id> or thread:<channel>:<message>), else the account's direct conversation with it.",
+  "name": "An agent",
   "securityRequirements": [
     {
       "schemes": {
@@ -25,7 +25,7 @@
   "securitySchemes": {
     "aiyoriApiKey": {
       "httpAuthSecurityScheme": {
-        "description": "An Aiyori API key: the assistant acts with its scopes and channels.",
+        "description": "An Aiyori API key: the agent acts with its scopes and channels.",
         "scheme": "Bearer"
       }
     }
@@ -44,7 +44,7 @@
     {
       "protocolBinding": "JSONRPC",
       "protocolVersion": "1.0",
-      "url": "https://aiyori.example/api/v1/a2a/assistants/{assistantId}"
+      "url": "https://aiyori.example/api/v1/a2a/agents/{agentId}"
     }
   ],
   "version": "1"

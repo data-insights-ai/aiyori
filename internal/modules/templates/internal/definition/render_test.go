@@ -24,7 +24,7 @@ func joined(t testing.TB, pre, mid, post string) (definition.Definition, []defin
 			map[string]any{"name": "a", "type": "text", "maxLength": 100, "example": "x"},
 			map[string]any{"name": "b", "type": "text", "maxLength": 100, "example": "y"},
 		},
-		"parts": []any{map[string]any{"kind": "assistant", "displayName": "Joined", "instructions": pre + "{{params.a}}" + mid + "{{params.b}}" + post}},
+		"parts": []any{map[string]any{"kind": "agent", "displayName": "Joined", "instructions": pre + "{{params.a}}" + mid + "{{params.b}}" + post}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 		"texts":      map[string]any{"en": map[string]any{"title": "Filled", "summary": "Fills.", "parameters": map[string]any{"channel": "C"}}},
 		"parameters": []any{map[string]any{"name": "channel", "type": "channel", "example": "Team"}},
 		"parts": []any{
-			map[string]any{"kind": "assistant", "displayName": "Bot"},
+			map[string]any{"kind": "agent", "displayName": "Bot"},
 			map[string]any{"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Ask", "definition": map[string]any{
 				"trigger": map[string]any{"kind": "member"},
 				"steps":   []any{map[string]any{"id": "a", "kind": "agent", "agentId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},

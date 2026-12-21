@@ -39,7 +39,7 @@ function WithTopics() {
 }
 
 const button = async (scope?: HTMLElement) =>
-  (await openAdd(scope)).getByRole('button', { name: 'Revise with assistant…' });
+  (await openAdd(scope)).getByRole('button', { name: 'Revise with agent…' });
 
 async function openMenu() {
   await userEvent.click(await button());
@@ -113,7 +113,7 @@ test('an own instruction is asked for in a dialog', async () => {
   await userEvent.click(within(menu).getByRole('menuitem', { name: 'Your own instruction…' }));
   const dialog = await screen.findByRole('dialog', { name: 'Revise the draft' });
   await userEvent.type(
-    within(dialog).getByRole('textbox', { name: /What should your assistant do/ }),
+    within(dialog).getByRole('textbox', { name: /What should your agent do/ }),
     'say it kindly',
   );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Revise' }));

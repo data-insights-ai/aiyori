@@ -3,7 +3,6 @@
 package chat
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -145,35 +144,6 @@ func RootOf(root Message, err error, channelID uuid.UUID) error {
 		return ErrSystemMessage
 	}
 	return nil
-}
-
-// withAuthors adds what each author is. An id identity does not know, a
-// deleted account's, shows as a person, the plain mark.
-func (s *Service) withAuthors(ctx context.Context, views []MessageView) error {
-	ids := make([]uuid.UUID, 0, len(views))
-	for _, v := range views {
-		ids = append(ids, v.AuthorID)
-	}
-	slices.SortFunc(ids, uuid.UUID.Compare)
-	kinds, err := s.accounts.Kinds(ctx, slices.Compact(ids))
-	if err != nil {
-		return fmt.Errorf("look up authors: %w", err)
-	}
-	for i := range views {
-		views[i].AuthorKind = cmp.Or(kinds[views[i].AuthorID], identity.KindPerson)
-	}
-	return nil
-}
-
-// authorKind is what the caller is, for the echo of Post and Edit; asked
-// before the change, so a failed lookup never answers an error for a
-// message that was saved.
-func (s *Service) authorKind(ctx context.Context, id uuid.UUID) (identity.Kind, error) {
-	views := []MessageView{{AuthorID: id}}
-	if err := s.withAuthors(ctx, views); err != nil {
-		return "", err
-	}
-	return views[0].AuthorKind, nil
 }
 
 // withSaved marks the views the caller saved, so a client shows each

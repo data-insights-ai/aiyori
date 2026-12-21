@@ -60,7 +60,7 @@ parameters:
       2. What are you working on today?
       3. Is anything blocking you?
 parts:
-  - kind: assistant
+  - kind: agent
     displayName: Standup
     instructions: >-
       You run the team's daily standup. When asked for a summary, read the

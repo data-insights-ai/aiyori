@@ -39,9 +39,9 @@ func (s *Service) EvaluationSets(ctx context.Context, assistantID uuid.UUID) ([]
 	return s.store.EvaluationSets(ctx, assistantID)
 }
 
-// CreateEvaluationSet saves example questions for an assistant the caller
+// CreateAgentEvaluationSet saves example questions for an assistant the caller
 // manages, at most maxSets of them.
-func (s *Service) CreateEvaluationSet(ctx context.Context, assistantID uuid.UUID, in NewEvaluationSet) (EvaluationSet, error) {
+func (s *Service) CreateAgentEvaluationSet(ctx context.Context, assistantID uuid.UUID, in NewEvaluationSet) (EvaluationSet, error) {
 	if _, err := s.assistants.Managed(ctx, assistantID); err != nil {
 		return EvaluationSet{}, err
 	}
@@ -65,9 +65,9 @@ func (s *Service) CreateEvaluationSet(ctx context.Context, assistantID uuid.UUID
 	return set, s.store.InsertEvaluationSet(ctx, set, ev)
 }
 
-// UpdateEvaluationSet replaces a set's name and questions; evaluations
+// UpdateAgentEvaluationSet replaces a set's name and questions; evaluations
 // started before keep the questions they had.
-func (s *Service) UpdateEvaluationSet(ctx context.Context, assistantID, setID uuid.UUID, in NewEvaluationSet) (EvaluationSet, error) {
+func (s *Service) UpdateAgentEvaluationSet(ctx context.Context, assistantID, setID uuid.UUID, in NewEvaluationSet) (EvaluationSet, error) {
 	set, err := s.managedSet(ctx, assistantID, setID)
 	if err != nil {
 		return EvaluationSet{}, err
@@ -80,11 +80,11 @@ func (s *Service) UpdateEvaluationSet(ctx context.Context, assistantID, setID uu
 	if err != nil {
 		return EvaluationSet{}, err
 	}
-	return set, s.store.UpdateEvaluationSet(ctx, set, ev)
+	return set, s.store.UpdateAgentEvaluationSet(ctx, set, ev)
 }
 
-// DeleteEvaluationSet deletes a set; its evaluations stay.
-func (s *Service) DeleteEvaluationSet(ctx context.Context, assistantID, setID uuid.UUID) error {
+// DeleteAgentEvaluationSet deletes a set; its evaluations stay.
+func (s *Service) DeleteAgentEvaluationSet(ctx context.Context, assistantID, setID uuid.UUID) error {
 	set, err := s.managedSet(ctx, assistantID, setID)
 	if err != nil {
 		return err
@@ -93,7 +93,7 @@ func (s *Service) DeleteEvaluationSet(ctx context.Context, assistantID, setID uu
 	if err != nil {
 		return err
 	}
-	return s.store.DeleteEvaluationSet(ctx, set.ID, ev)
+	return s.store.DeleteAgentEvaluationSet(ctx, set.ID, ev)
 }
 
 // managedSet is a set of an assistant the caller manages; one of another
@@ -137,11 +137,11 @@ func (in NewEvaluationSet) checked() (NewEvaluationSet, error) {
 	return in, nil
 }
 
-// StartEvaluation compares two versions of an assistant the caller
+// StartAgentEvaluation compares two versions of an assistant the caller
 // manages on a set's questions: each side, a saved version or a
 // candidate, answers every question in the work role, paid by the
 // assistant's owner (the organization for its own). It is audited.
-func (s *Service) StartEvaluation(ctx context.Context, assistantID uuid.UUID, in NewEvaluation) (Evaluation, error) {
+func (s *Service) StartAgentEvaluation(ctx context.Context, assistantID uuid.UUID, in NewEvaluation) (Evaluation, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Evaluation{}, err
@@ -168,7 +168,7 @@ func (s *Service) StartEvaluation(ctx context.Context, assistantID uuid.UUID, in
 	}
 	if err := s.queue.EnqueueEvaluation(ctx, e.ID); err != nil {
 		// Nothing answers it: it goes, while its start still counts.
-		return Evaluation{}, errors.Join(err, s.store.DeleteEvaluation(context.WithoutCancel(ctx), e.ID, ev))
+		return Evaluation{}, errors.Join(err, s.store.DeleteAgentEvaluation(context.WithoutCancel(ctx), e.ID, ev))
 	}
 	s.audit.Record(ctx, audit.Entry{
 		Action: audit.AssistantEvaluated, Target: "evaluations/" + e.ID.String(), Details: map[string]string{
@@ -195,7 +195,7 @@ func (s *Service) side(ctx context.Context, assistantID uuid.UUID, c SideChoice)
 		v := *c.Candidate
 		v.Instructions = strings.TrimSpace(v.Instructions)
 		if _, ok := s.models.Catalog().Model(v.Provider, v.Model); !ok {
-			return Side{}, fmt.Errorf("%w: candidate model: not one of listAssistantModels for its provider", assistant.ErrInvalidInput)
+			return Side{}, fmt.Errorf("%w: candidate model: not one of listAgentModels for its provider", assistant.ErrInvalidInput)
 		}
 		if utf8.RuneCountInString(v.Instructions) > maxInstructions {
 			return Side{}, fmt.Errorf("%w: candidate instructions: at most %d characters", assistant.ErrInvalidInput, maxInstructions)
@@ -255,9 +255,9 @@ func (s *Service) Evaluation(ctx context.Context, assistantID, id uuid.UUID) (Ev
 	return e, nil
 }
 
-// DeleteEvaluation deletes a finished evaluation; its runs stay for
+// DeleteAgentEvaluation deletes a finished evaluation; its runs stay for
 // billing. A running one is ErrConflict.
-func (s *Service) DeleteEvaluation(ctx context.Context, assistantID, id uuid.UUID) error {
+func (s *Service) DeleteAgentEvaluation(ctx context.Context, assistantID, id uuid.UUID) error {
 	e, err := s.Evaluation(ctx, assistantID, id)
 	if err != nil {
 		return err
@@ -269,5 +269,5 @@ func (s *Service) DeleteEvaluation(ctx context.Context, assistantID, id uuid.UUI
 	if err != nil {
 		return err
 	}
-	return s.store.DeleteEvaluation(ctx, id, ev)
+	return s.store.DeleteAgentEvaluation(ctx, id, ev)
 }

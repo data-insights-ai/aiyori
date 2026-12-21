@@ -113,8 +113,8 @@ function importMeeting(feed: MeetingFeed, meetingId: string): MeetingImport {
 /** Whether settings only take from what a feed does, as the server lets
  * someone other than its creator change it: keep or drop the assistant,
  * keep the meeting or limit every meeting to one. */
-function narrows(feed: MeetingFeed, to: { assistantId?: string; meetingId?: string }) {
-  const assistant = to.assistantId === undefined || to.assistantId === feed.assistantId;
+function narrows(feed: MeetingFeed, to: { agentId?: string; meetingId?: string }) {
+  const assistant = to.agentId === undefined || to.agentId === feed.agentId;
   const meeting =
     to.meetingId === feed.meetingId || (feed.meetingId === undefined && to.meetingId !== undefined);
   return assistant && meeting;

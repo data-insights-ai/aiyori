@@ -40,10 +40,10 @@ func handlers(t *testing.T) *Handlers {
 }
 
 // validate checks definition and its answer against the contract.
-func validate(t *testing.T, h *Handlers, definition map[string]any) (api.ValidateAssistantTemplateResponseObject, error) {
+func validate(t *testing.T, h *Handlers, definition map[string]any) (api.ValidateAgentTemplateResponseObject, error) {
 	t.Helper()
-	body := &api.AssistantTemplateValidationRequest{Definition: definition}
-	answer, err := h.ValidateAssistantTemplate(member(), api.ValidateAssistantTemplateRequestObject{Body: body})
+	body := &api.AgentTemplateValidationRequest{Definition: definition}
+	answer, err := h.ValidateAgentTemplate(member(), api.ValidateAgentTemplateRequestObject{Body: body})
 	apitest.Answer(t, answer)
 	return answer, err
 }
@@ -56,21 +56,21 @@ func member() context.Context {
 // definition, as the contract's schema has it, which validates again.
 func TestTheShippedTemplatesAreListedReadAndValid(t *testing.T) {
 	h := handlers(t)
-	list, err := h.ListAssistantTemplates(member(), api.ListAssistantTemplatesRequestObject{})
+	list, err := h.ListAgentTemplates(member(), api.ListAgentTemplatesRequestObject{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, list)
-	items := list.(api.ListAssistantTemplates200JSONResponse).Items
-	if len(items) == 0 || items[0].Texts.De == nil || items[0].Source != api.AssistantTemplateSourceShipped {
+	items := list.(api.ListAgentTemplates200JSONResponse).Items
+	if len(items) == 0 || items[0].Texts.De == nil || items[0].Source != api.AgentTemplateSourceShipped {
 		t.Fatalf("listed %+v", items)
 	}
-	got, err := h.GetAssistantTemplate(member(), api.GetAssistantTemplateRequestObject{TemplateId: items[0].Id})
+	got, err := h.GetAgentTemplate(member(), api.GetAgentTemplateRequestObject{TemplateId: items[0].Id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, got)
-	def := got.(api.GetAssistantTemplate200JSONResponse).Definition
+	def := got.(api.GetAgentTemplate200JSONResponse).Definition
 	raw, err := json.Marshal(def)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestTheShippedTemplatesAreListedReadAndValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := checked.(api.ValidateAssistantTemplate200JSONResponse); !v.Valid {
+	if v := checked.(api.ValidateAgentTemplate200JSONResponse); !v.Valid {
 		t.Errorf("the definition as read: %+v", v.Problems)
 	}
 }
@@ -98,14 +98,14 @@ func TestAProblemIsAtItsPathInTheRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := map[string]string{}
-	for _, p := range checked.(api.ValidateAssistantTemplate200JSONResponse).Problems {
-		code, _ := p.Code.AsAssistantTemplateProblemCode()
+	for _, p := range checked.(api.ValidateAgentTemplate200JSONResponse).Problems {
+		code, _ := p.Code.AsAgentTemplateProblemCode()
 		got[p.Path] = string(code)
 		if p.Path == "/definition/texts" && (p.Params == nil || (*p.Params)["languages"] != "en, de, es") {
 			t.Errorf("languages %+v", p.Params)
 		}
 	}
-	if got["/definition/color"] != string(api.WorkflowProblemCodeUnknownField) || got["/definition/texts"] != string(api.AssistantTemplateProblemCodeLanguages) {
+	if got["/definition/color"] != string(api.WorkflowProblemCodeUnknownField) || got["/definition/texts"] != string(api.AgentTemplateProblemCodeLanguages) {
 		t.Errorf("problems %v", got)
 	}
 }
@@ -114,14 +114,14 @@ func TestAProblemIsAtItsPathInTheRequest(t *testing.T) {
 // is one of the two lists, never both.
 func TestEveryCodeIsTheContracts(t *testing.T) {
 	for _, c := range definition.Codes() {
-		if !api.AssistantTemplateProblemCode(c).Valid() || api.WorkflowProblemCode(c).Valid() {
+		if !api.AgentTemplateProblemCode(c).Valid() || api.WorkflowProblemCode(c).Valid() {
 			t.Errorf("%s is not only in AssistantTemplateProblemCode", c)
 		}
 	}
 }
 
 func TestAnUnknownTemplateIsNotFound(t *testing.T) {
-	answer, err := handlers(t).GetAssistantTemplate(member(), api.GetAssistantTemplateRequestObject{TemplateId: "nothing"})
+	answer, err := handlers(t).GetAgentTemplate(member(), api.GetAgentTemplateRequestObject{TemplateId: "nothing"})
 	apitest.Answer(t, answer)
 	if status, ok := Status(err); !errors.Is(err, templates.ErrNotFound) || !ok || status != http.StatusNotFound {
 		t.Errorf("got %v", err)

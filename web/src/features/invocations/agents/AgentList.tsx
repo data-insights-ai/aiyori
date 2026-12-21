@@ -21,10 +21,11 @@ import { Avatar } from '../../people/profile';
 import { type AgentKind, type AgentPlace, slot } from '../../slots';
 import { grantKey } from '../grants';
 import { type Agent, invocationKeys, useAgents } from '../queries';
+import { NewAgent } from './NewAgent';
 
 type Scope = 'mine' | 'organization' | 'people';
 
-const kindOrder: readonly AgentKind['kind'][] = ['assistant', 'service'];
+const runtimeOrder: readonly AgentKind['runtime'][] = ['hosted', 'external'];
 
 /** The scopes of each page: in the settings one's own agents, then the
  * organization's; in the administration the organization's, then the
@@ -41,8 +42,8 @@ const createdIn: Record<AgentPlace, Scope> = { settings: 'mine', admin: 'organiz
 /**
  * Every agent the person sees on an Agents page, whatever its runtime,
  * as listAgents gives them: each row names how it runs and what it reads
- * where it is no member, and opens its kind's own dialog (slot
- * agentKinds); each kind adds its "New …" where the person creates one.
+ * where it is no member, and opens its runtime's own dialog (slot
+ * agentKinds); one "New agent" asks where a new one runs.
  */
 export function AgentList({ place }: { place: AgentPlace }) {
   const agents = useAgents();
@@ -50,9 +51,9 @@ export function AgentList({ place }: { place: AgentPlace }) {
   const me = useMe().data?.id;
   const queryClient = useQueryClient();
   const changed = () => queryClient.invalidateQueries({ queryKey: invocationKeys.agents });
-  // Assistants first, as most agents are, then the service accounts.
+  // Hosted agents first, as most agents are, then the outside ones.
   const kinds = [...slot('agentKinds')].sort(
-    (a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind),
+    (a, b) => runtimeOrder.indexOf(a.runtime) - runtimeOrder.indexOf(b.runtime),
   );
   const inScope = (scope: Scope) => (a: Agent) =>
     scope === 'organization'
@@ -62,9 +63,9 @@ export function AgentList({ place }: { place: AgentPlace }) {
         : a.ownerId !== undefined;
   return (
     <Stack gap={16}>
-      {kinds.map(({ kind, Lead }) =>
+      {kinds.map(({ runtime, Lead }) =>
         Lead ? (
-          <PartBoundary key={kind}>
+          <PartBoundary key={runtime}>
             <Lead place={place} />
           </PartBoundary>
         ) : null,
@@ -74,13 +75,7 @@ export function AgentList({ place }: { place: AgentPlace }) {
           <Stack gap={16}>
             {scope === createdIn[place] && (
               <Toolbar>
-                {kinds.map(({ kind, New }) =>
-                  New ? (
-                    <PartBoundary key={kind}>
-                      <New place={place} onCreated={() => void changed()} />
-                    </PartBoundary>
-                  ) : null,
-                )}
+                <NewAgent place={place} kinds={kinds} onCreated={() => void changed()} />
               </Toolbar>
             )}
             <Rows
@@ -98,7 +93,7 @@ export function AgentList({ place }: { place: AgentPlace }) {
   );
 }
 
-/** One scope's agents, each row opening its kind's dialog. */
+/** One scope's agents, each row opening its runtime's dialog. */
 function Rows({
   scope,
   place,
@@ -117,7 +112,7 @@ function Rows({
   const { t } = useTranslation();
   const opened = useOpened<string>();
   const open = items.find((a) => a.id === opened.opened);
-  const Dialog = kinds.find((k) => k.kind === open?.kind)?.Dialog;
+  const Dialog = kinds.find((k) => k.runtime === open?.runtime)?.Dialog;
   return (
     <>
       <Collection
@@ -140,7 +135,7 @@ function Rows({
             key={a.id}
             agent={a}
             owner={scope === 'people'}
-            detail={kinds.find((k) => k.kind === a.kind)?.Detail}
+            detail={kinds.find((k) => k.runtime === a.runtime)?.Detail}
             onOpen={() => {
               opened.open(a.id);
             }}
@@ -165,7 +160,7 @@ function Rows({
 }
 
 /** An agent's row: its initials, name, how it runs, what it reads where
- * it is no member, its owner among the people's, what its kind adds, and
+ * it is no member (and an outside one's host), its owner among the people's, what its runtime adds, and
  * whether it is disabled. */
 function AgentRow({
   agent: a,
@@ -182,6 +177,7 @@ function AgentRow({
   const name = useNames();
   const facts = [
     t(`invocations.runtime.${a.runtime}`),
+    a.host,
     a.grant
       ? t('invocations.list.reads', { grant: t(grantKey(a.grant)) })
       : t('invocations.list.membersOnly'),
@@ -190,7 +186,7 @@ function AgentRow({
   return (
     <RecordRow title={a.displayName} onOpen={onOpen}>
       <RecordMark>
-        {/* Every row has one, so the names line up: an assistant's own
+        {/* Every row has one, so the names line up: a hosted agent's own
             initials, any other agent's from its name; decoration, the
             name stands beside it. */}
         <Avatar name={a.displayName} initials={a.initials} />

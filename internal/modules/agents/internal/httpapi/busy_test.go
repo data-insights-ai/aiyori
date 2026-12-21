@@ -25,7 +25,7 @@ func TestABusyKeyIsRefusedBeforeItPosts(t *testing.T) {
 	go func() {
 		defer close(done)
 		body := `{"threadId":"t","runId":"r","messages":[{"role":"user","content":"Think long"}]}`
-		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/ag-ui/assistants/"+f.assistant.String(), strings.NewReader(body))
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/ag-ui/agents/"+f.assistant.String(), strings.NewReader(body))
 		h.ServeHTTP(httptest.NewRecorder(), req)
 	}()
 	defer func() { cancel(); <-done }()

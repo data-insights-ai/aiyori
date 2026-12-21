@@ -11,19 +11,19 @@ import { scheduleKeys } from '../../scheduledmessages';
 // with them.
 export const assistantTaskKeys = [...scheduleKeys.all, 'assistant-tasks'] as const;
 
-export type AssistantTask = components['schemas']['AssistantTask'];
+export type AssistantTask = components['schemas']['AgentTask'];
 
-/** What assistants do later: the person's own (no assistantId), or every
+/** What assistants do later: the person's own (no agentId), or every
  * one of an assistant they manage. One page holds them all: the server
- * bounds a person's to 100. assistant-tasks.changed refetches. */
-export function useAssistantTasks(assistantId?: string) {
+ * bounds a person's to 100. agent-tasks.changed refetches. */
+export function useAssistantTasks(agentId?: string) {
   const guest = useIsGuest();
   return useQuery({
-    queryKey: [...assistantTaskKeys, assistantId ?? 'mine'],
+    queryKey: [...assistantTaskKeys, agentId ?? 'mine'],
     enabled: !guest,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-tasks', {
-        params: { query: { limit: 200, ...(assistantId ? { assistantId } : {}) } },
+      const { data, error, response } = await api.GET('/agent-tasks', {
+        params: { query: { limit: 200, ...(agentId ? { agentId } : {}) } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -35,8 +35,8 @@ export function useCancelAssistantTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error, response } = await api.DELETE('/assistant-tasks/{assistantTaskId}', {
-        params: { path: { assistantTaskId: id } },
+      const { error, response } = await api.DELETE('/agent-tasks/{agentTaskId}', {
+        params: { path: { agentTaskId: id } },
       });
       if (error) fail(error, response);
     },

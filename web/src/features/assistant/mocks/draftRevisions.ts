@@ -35,10 +35,10 @@ export const draftRevisionHandlers = [
     if (!channel) return response('default').json(problem(404), { status: 404 });
     if (channel.encrypted) return response('default').json(problem(409), { status: 409 });
     const assistant =
-      body.assistantId === undefined ? mockCommandAssistant(me()) : mockAssistant(body.assistantId);
-    if (!assistant) return response(200).json({ problem: 'noAssistant' });
-    if (channel.assistantMode === 'off')
-      return response(200).json({ assistantId: assistant.id, problem: 'off' });
+      body.agentId === undefined ? mockCommandAssistant(me()) : mockAssistant(body.agentId);
+    if (!assistant) return response(200).json({ problem: 'noAgent' });
+    if (channel.agentMode === 'off')
+      return response(200).json({ agentId: assistant.id, problem: 'off' });
     const calendar = body.context?.includes('calendar') ?? false;
     if (body.draft.trim() === '' && !calendar)
       return response('default').json(problem(422), { status: 422 });
@@ -48,7 +48,7 @@ export const draftRevisionHandlers = [
       ? `${body.draft} I am free from 11:00 to 14:00 and after 15:00.`.trim()
       : revised(body.draft, body.preset, body.language, body.instruction);
     return response(200).json({
-      assistantId: assistant.id,
+      agentId: assistant.id,
       answerId: streamCommandAnswer(assistant.id, markdown),
     });
   }),

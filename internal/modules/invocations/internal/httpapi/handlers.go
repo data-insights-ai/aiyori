@@ -13,8 +13,10 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -25,11 +27,23 @@ import (
 type Handlers struct {
 	s      *invocations.Service
 	agents *roster.Service
+	one    *agents.Service
+	// runtimes tell a hosted agent the caller manages from no agent, for
+	// the operations only an external one has; nil: none is.
+	runtimes identity.RuntimeTeller
 }
 
-// NewHandlers returns the handlers on s and agents.
-func NewHandlers(s *invocations.Service, agents *roster.Service) *Handlers {
-	return &Handlers{s: s, agents: agents}
+// NewHandlers returns the handlers on s, the list of every agent and the
+// agent as one thing; runtimes answer whether an id is a hosted agent.
+func NewHandlers(s *invocations.Service, list *roster.Service, one *agents.Service, runtimes identity.RuntimeTeller) *Handlers {
+	return &Handlers{s: s, agents: list, one: one, runtimes: runtimes}
+}
+
+// external is err of an operation only an external agent has (ADR 0040):
+// a hosted agent the caller manages is identity.ErrWrongRuntime instead
+// of not found; anyone else's and any other error stay as they are.
+func (h *Handlers) external(ctx context.Context, agentID types.UUID, err error) error {
+	return identity.OrWrongRuntime(ctx, h.runtimes, uuid.UUID(agentID), identity.RuntimeExternal, err, invocations.ErrNotFound)
 }
 
 // ListAgents implements api.InvocationsOperations.
@@ -48,19 +62,19 @@ func (h *Handlers) ListAgents(ctx context.Context, r api.ListAgentsRequestObject
 	return out, nil
 }
 
-// GetAgent implements api.InvocationsOperations.
-func (h *Handlers) GetAgent(ctx context.Context, r api.GetAgentRequestObject) (api.GetAgentResponseObject, error) {
-	a, err := h.agents.Get(ctx, uuid.UUID(r.AgentId))
-	if err != nil {
-		return nil, err
-	}
-	return api.GetAgent200JSONResponse(toAgent(a)), nil
-}
-
 func toAgent(a roster.Agent) api.Agent {
 	out := api.Agent{
-		Id: types.UUID(a.ID), Kind: api.Kind(a.Kind), DisplayName: a.DisplayName, Disabled: a.Disabled,
+		Id: types.UUID(a.ID), DisplayName: a.DisplayName, Disabled: a.Disabled,
 		Runtime: api.AgentRuntime(a.Runtime), Addressing: make([]api.AgentAddressing, len(a.Addressing)), LogVisible: a.LogVisible,
+	}
+	if a.Runtime == identity.RuntimeExternal {
+		out.Askable = new(a.Askable)
+	}
+	if a.Host != "" {
+		out.Host = &a.Host
+	}
+	if a.Hosted != nil {
+		out.Hosted = a.Hosted.Settings
 	}
 	for i, way := range a.Addressing {
 		out.Addressing[i] = api.AgentAddressing(way)
@@ -192,9 +206,9 @@ func (h *Handlers) GetAgentEnvelope(ctx context.Context, r api.GetAgentEnvelopeR
 	e, ok, err := h.s.EnvelopeFor(ctx, uuid.UUID(r.AgentId))
 	switch {
 	case err != nil:
-		return nil, err
+		return nil, h.external(ctx, r.AgentId, err)
 	case !ok:
-		return nil, invocations.ErrNotFound
+		return nil, h.external(ctx, r.AgentId, invocations.ErrNotFound)
 	}
 	return api.GetAgentEnvelope200JSONResponse(envelope(e)), nil
 }
@@ -203,7 +217,7 @@ func (h *Handlers) GetAgentEnvelope(ctx context.Context, r api.GetAgentEnvelopeR
 func (h *Handlers) OptInToAgentEnvelope(ctx context.Context, r api.OptInToAgentEnvelopeRequestObject) (api.OptInToAgentEnvelopeResponseObject, error) {
 	e, err := h.s.OptIn(ctx, uuid.UUID(r.AgentId), r.Body.Version)
 	if err != nil {
-		return nil, err
+		return nil, h.external(ctx, r.AgentId, err)
 	}
 	return api.OptInToAgentEnvelope200JSONResponse(envelope(e)), nil
 }
@@ -211,7 +225,7 @@ func (h *Handlers) OptInToAgentEnvelope(ctx context.Context, r api.OptInToAgentE
 // OptOutOfAgentEnvelope implements api.InvocationsOperations.
 func (h *Handlers) OptOutOfAgentEnvelope(ctx context.Context, r api.OptOutOfAgentEnvelopeRequestObject) (api.OptOutOfAgentEnvelopeResponseObject, error) {
 	if err := h.s.OptOut(ctx, uuid.UUID(r.AgentId)); err != nil {
-		return nil, err
+		return nil, h.external(ctx, r.AgentId, err)
 	}
 	return api.OptOutOfAgentEnvelope204Response{}, nil
 }

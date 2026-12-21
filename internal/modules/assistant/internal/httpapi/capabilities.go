@@ -12,27 +12,23 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/capabilities"
 )
 
-// GetAssistantCapabilities implements api.StrictServerInterface.
-func (h *Handlers) GetAssistantCapabilities(
-	ctx context.Context, r api.GetAssistantCapabilitiesRequestObject,
-) (api.GetAssistantCapabilitiesResponseObject, error) {
-	var channel uuid.UUID
-	if r.Params.ChannelId != nil {
-		channel = uuid.UUID(*r.Params.ChannelId)
-	}
-	v, err := h.capabilities.View(ctx, uuid.UUID(r.AssistantId), channel)
+// HostedCapabilities is what a hosted agent can do when the caller asks
+// it, for getAgentCapabilities: as in a direct conversation with it, or
+// as mentioned in channel unless it is the nil id.
+func (h *Handlers) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error) {
+	v, err := h.capabilities.View(ctx, id, channel)
 	if err != nil {
-		return nil, err
+		return api.HostedAgentCapabilities{}, err
 	}
-	return api.GetAssistantCapabilities200JSONResponse(toCapabilities(v)), nil
+	return toCapabilities(v), nil
 }
 
-func toCapabilities(v capabilities.View) api.AssistantCapabilities {
-	out := api.AssistantCapabilities{
-		AssistantId: types.UUID(v.AssistantID), Instructions: v.Instructions,
+func toCapabilities(v capabilities.View) api.HostedAgentCapabilities {
+	out := api.HostedAgentCapabilities{
+		AgentId: types.UUID(v.AssistantID), Instructions: v.Instructions,
 		AiyoriRules: make([]api.AiyoriRule, len(v.Rules)), Switches: make([]api.CapabilitySwitch, len(v.Switches)),
 		Skills: make([]api.CapabilitySkill, len(v.Skills)), Connectors: make([]api.CapabilityConnector, len(v.Connectors)),
-		Rules: make([]api.CapabilityRule, len(v.Hooks)), Withheld: make([]api.AssistantCapabilitiesWithheld, len(v.Withheld)),
+		Rules: make([]api.CapabilityRule, len(v.Hooks)), Withheld: make([]api.HostedAgentCapabilitiesWithheld, len(v.Withheld)),
 	}
 	out.OrganizationInstructions.Present = v.OrganizationInstructions
 	if v.ChannelID != (uuid.UUID{}) {
@@ -69,11 +65,11 @@ func toCapabilities(v capabilities.View) api.AssistantCapabilities {
 			out.Rules[i].Id, out.Rules[i].Name = new(types.UUID(h.ID)), new(h.Name)
 		}
 		if h.Trust.Level != "" {
-			out.Rules[i].Level = new(api.AssistantTrustLevel(h.Trust.Level))
+			out.Rules[i].Level = new(api.AgentTrustLevel(h.Trust.Level))
 		}
 	}
 	for i, w := range v.Withheld {
-		out.Withheld[i] = api.AssistantCapabilitiesWithheld(w)
+		out.Withheld[i] = api.HostedAgentCapabilitiesWithheld(w)
 	}
 	return out
 }

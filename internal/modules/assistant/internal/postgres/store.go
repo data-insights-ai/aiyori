@@ -53,7 +53,7 @@ func NewStore(db *pgxbackend.Pool, opts ...Option) *Store {
 	return &Store{db: db, changes: newChanges(db, opts)}
 }
 
-// assistantsChanged is assistants.changed of one assistant, for everyone
+// assistantsChanged is agents.changed of one assistant, for everyone
 // signed in, who list the assistants.
 func assistantsChanged(id uuid.UUID) assistant.Event {
 	return assistant.Event{Type: assistant.AssistantsChanged, ID: id, Topics: []string{chat.PublicChannels}}

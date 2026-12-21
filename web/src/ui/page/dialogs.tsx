@@ -27,7 +27,7 @@ export function SideDialog({
   children,
 }: {
   title: string;
-  /** The kind of record, such as "Assistant". */
+  /** The kind of record, such as "HostedAgent". */
   eyebrow?: string | undefined;
   lede?: string | undefined;
   /** `lg` for a record that holds tables of its own. */

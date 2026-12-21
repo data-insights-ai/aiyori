@@ -14,7 +14,7 @@ import {
 } from './feedbackQueries';
 import type { Assistant } from '..';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 const candidate = 'candidate';
 
@@ -26,7 +26,7 @@ interface Candidate {
 
 /** Compares two versions on a set: a saved one (first side) with another
  * one or a candidate that starts from the current settings. */
-export function StartEvaluation({
+export function StartAgentEvaluation({
   assistant,
   models,
   set,
@@ -49,14 +49,14 @@ export function StartEvaluation({
   const id = `evaluation-start-${assistant.id}`;
   const options = versions.map((v) => (
     <option key={v.version} value={String(v.version)}>
-      {t('assistants.evaluations.versionOption', { version: v.version, model: v.model })}
+      {t('agents.evaluations.versionOption', { version: v.version, model: v.model })}
     </option>
   ));
   return (
     <FormDialog
-      title={t('assistants.evaluations.compareOn', { name: set.name })}
-      lede={t('assistants.evaluations.paid')}
-      submitLabel={t('assistants.evaluations.start')}
+      title={t('agents.evaluations.compareOn', { name: set.name })}
+      lede={t('agents.evaluations.paid')}
+      submitLabel={t('agents.evaluations.start')}
       pending={start.isPending}
       onClose={onClose}
       onSubmit={() => {
@@ -68,7 +68,7 @@ export function StartEvaluation({
     >
       <Pick
         id={`${id}-first`}
-        label={t('assistants.evaluations.first')}
+        label={t('agents.evaluations.first')}
         value={first}
         onChange={setFirst}
       >
@@ -76,11 +76,11 @@ export function StartEvaluation({
       </Pick>
       <Pick
         id={`${id}-second`}
-        label={t('assistants.evaluations.second')}
+        label={t('agents.evaluations.second')}
         value={second}
         onChange={setSecond}
       >
-        <option value={candidate}>{t('assistants.evaluations.candidate')}</option>
+        <option value={candidate}>{t('agents.evaluations.candidate')}</option>
         {options}
       </Pick>
       {second === candidate && (
@@ -98,9 +98,9 @@ function StartError({ error }: { error: Error | null }) {
   return (
     <ErrorText
       error={error}
-      invalid={t('assistants.evaluations.invalidStart')}
-      conflict={t('assistants.evaluations.busy')}
-      limited={t('assistants.evaluations.limited')}
+      invalid={t('agents.evaluations.invalidStart')}
+      conflict={t('agents.evaluations.busy')}
+      limited={t('agents.evaluations.limited')}
     />
   );
 }
@@ -158,7 +158,7 @@ function CandidateFields({
     <>
       <Select
         id={`${id}-model`}
-        label={t('assistants.form.model')}
+        label={t('agents.form.model')}
         value={draft.model}
         onChange={(e) => {
           onChange({ ...draft, model: e.target.value });
@@ -173,7 +173,7 @@ function CandidateFields({
       </Select>
       <TextArea
         id={`${id}-instructions`}
-        label={t('assistants.form.instructions')}
+        label={t('agents.form.instructions')}
         value={draft.instructions}
         onChange={(e) => {
           onChange({ ...draft, instructions: e.target.value });

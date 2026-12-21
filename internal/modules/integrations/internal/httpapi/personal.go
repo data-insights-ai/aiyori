@@ -27,7 +27,7 @@ func Personal(s *integrations.Service) module.Personal {
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
 			hooks, err := s.AccountWebhooksCreatedBy(ctx, me)
 			return func(w module.ExportWriter) {
-				w.Items("serviceAccountWebhooks", module.All(hooks, func(i integrations.Integration) api.ExportedAccountWebhook {
+				w.Items("agentWebhooks", module.All(hooks, func(i integrations.Integration) api.ExportedAccountWebhook {
 					return api.ExportedAccountWebhook{AccountId: types.UUID(i.AccountID), Url: i.URL, CreatedAt: i.CreatedAt}
 				}))
 			}, err

@@ -132,8 +132,9 @@ func builder(newStore func(module.Core) meetings.Store, newStates func(module.Co
 		}
 		var worker *batchworker.Worker
 		googleClient := google.New(googleService)
+		store := newStore(core)
 		ports := portsOf(portSources{
-			core: core, store: newStore(core), google: googleClient, client: client, connector: connector,
+			core: core, store: store, google: googleClient, client: client, connector: connector,
 			wake: func() {
 				if worker != nil {
 					worker.Wake()
@@ -165,6 +166,8 @@ func builder(newStore func(module.Core) meetings.Store, newStates func(module.Co
 			Personal:      httpapi.Personal(feedParts, connParts),
 			SlashCommands: calls.NewCommands(callParts),
 			Hears:         map[module.CoreEvent]module.Hear{connectors.InstallationAppChanged: appChanged(service)},
+			// The accounts feeds and calls post as are system accounts, no agents.
+			Systems: store,
 		}, nil
 	}
 }

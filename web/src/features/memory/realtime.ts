@@ -13,7 +13,7 @@ export function memoryEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
     event.channelId
   )
     return [memoryKeys.entries(event.channelId)];
-  if (event.type === 'assistant-notes.changed')
-    return [event.assistantId ? memoryKeys.notes(event.assistantId) : memoryKeys.allNotes];
+  if (event.type === 'agent-notes.changed')
+    return [event.agentId ? memoryKeys.notes(event.agentId) : memoryKeys.allNotes];
   return undefined;
 }

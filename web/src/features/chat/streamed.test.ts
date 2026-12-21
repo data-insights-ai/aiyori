@@ -13,7 +13,7 @@ const answer: Message = {
   id: '0193a5d0-0000-7000-9000-0000000000c2',
   channelId,
   authorId: '0193a5d0-0000-7000-8000-0000000000e2',
-  authorKind: 'assistant',
+  authorKind: 'agent',
   createdAt: '2026-11-27T09:00:00Z',
   deleted: false,
   markdown: '',

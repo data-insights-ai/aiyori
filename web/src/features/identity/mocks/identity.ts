@@ -164,9 +164,9 @@ export function mockSignInAs(userId: string) {
 
 const colleagues = generatedPeople(bob);
 
-/** Every account with its disabled flag: colleagues, service accounts,
- * assistants, integration accounts and outside agents too, each agent
- * with the runtime the server derives. */
+/** Every account with its disabled flag: colleagues, agents in
+ * Aiyori and outside, provisioning connections', workflows' and
+ * integrations' accounts, each agent with what the server derives. */
 export function mockAllAccounts(): User[] {
   return [
     ...mockAccounts(),
@@ -195,16 +195,16 @@ function withTerms(u: User): User {
   return until === undefined ? rest : { ...rest, guestUntil: until };
 }
 
-/** As on the server: another person's assistant is addable only for its
- * owner and admins, another person's service account for its owner only. */
+/** As on the server: another person's hosted agent is addable only for
+ * its owner and admins, another person's outside agent for its owner only. */
 export function mockAddable(u: User): boolean {
   if (u.ownerId === undefined || u.ownerId === state.user.id) return true;
-  return u.kind !== 'service' && state.user.role === 'admin';
+  return u.runtime !== 'external' && state.user.role === 'admin';
 }
 
-/** As on the server: as addable, and anyone writes to a service account. */
+/** As on the server: as addable, and anyone writes to an outside agent. */
 export function mockDirectable(u: User): boolean {
-  return mockAddable(u) || u.kind === 'service';
+  return mockAddable(u) || u.runtime === 'external';
 }
 
 /** The enabled accounts the directory lists, or finds for q as the server

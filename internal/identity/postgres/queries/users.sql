@@ -22,14 +22,14 @@ SELECT * FROM identity.users WHERE email = $1 AND deleted_at IS NULL;
 SELECT * FROM identity.users WHERE deleted_at IS NULL ORDER BY display_name, id;
 
 -- name: UsersPage :many
--- The accounts by name; kind and pattern (LIKE wildcards escaped) narrow
+-- The accounts by name; kinds and pattern (LIKE wildcards escaped) narrow
 -- them when set. With continues, the page goes on behind the cursor's key
 -- (after_name, after_id), compared and never looked up. The pattern
 -- matches as the trigram indexes are built (users_name_search on
 -- lower(display_name), users_email_search on email), so they serve it.
 SELECT * FROM identity.users
 WHERE deleted_at IS NULL
-    AND (sqlc.arg(kind)::text = '' OR kind = sqlc.arg(kind)::text)
+    AND (cardinality(sqlc.arg(kinds)::text[]) = 0 OR kind = ANY(sqlc.arg(kinds)::text[]))
     AND (sqlc.arg(role)::text = '' OR role = sqlc.arg(role)::text)
     AND (sqlc.arg(pattern)::text = '' OR lower(display_name) LIKE lower(sqlc.arg(pattern)::text) OR email ILIKE sqlc.arg(pattern)::text)
     AND (NOT sqlc.arg(continues)::boolean OR (display_name, id) > (sqlc.arg(after_name)::text, sqlc.arg(after_id)::uuid))

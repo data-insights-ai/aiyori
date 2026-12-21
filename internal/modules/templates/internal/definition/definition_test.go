@@ -25,7 +25,7 @@ const standup = `{
   {"name": "zone", "type": "timeZone", "example": "Europe/Vienna"},
   {"name": "questions", "type": "text", "maxLength": 500, "example": "What blocks you?"}],
  "parts": [
-  {"kind": "assistant", "displayName": "Standup", "instructions": "Ask: {{params.questions}} Keep {{trigger.x}}."},
+  {"kind": "agent", "displayName": "Standup", "instructions": "Ask: {{params.questions}} Keep {{trigger.x}}."},
   {"kind": "membership", "channelId": "{{params.channel}}"},
   {"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Standup at {{ params.at }}", "definition": {
    "trigger": {"kind": "schedule", "times": ["{{params.at}}"], "weekdays": "{{params.days}}", "timeZone": "{{params.zone}}"},
@@ -54,7 +54,7 @@ func TestTheCheckNamesEachProblemAtItsField(t *testing.T) {
 	const (
 		flow = "/parts/2/definition/"
 		anID = "0190a1b2-0000-7000-8000-000000000000"
-		two  = definition.CodeAssistantPart
+		two  = definition.CodeAgentPart
 	)
 	for name, c := range map[string]struct {
 		from, to string
@@ -69,8 +69,8 @@ func TestTheCheckNamesEachProblemAtItsField(t *testing.T) {
 		"an id where a place goes":      {`"channelId": "{{params.channel}}"}`, `"channelId": "` + anID + `"}`, "/parts/1/channelId", definition.CodeParameterType},
 		"a place where text goes":       {`Ask: {{params.questions}}`, `Ask in {{params.channel}}`, "/parts/0/instructions", definition.CodeParameterType},
 		"a parameter where none goes":   {`"id": "ask"`, `"id": "{{params.questions}}"`, flow + "steps/0/id", definition.CodeNoParameter},
-		"the assistant as an id":        {`{"example": "Standup"}`, `"` + anID + `"`, flow + "steps/1/agentId", definition.CodeTemplateAssistant},
-		"a second assistant":            {`{"kind": "membership",`, `{"kind": "assistant", "displayName": "Two"}, {"kind": "membership",`, "/parts", two},
+		"the assistant as an id":        {`{"example": "Standup"}`, `"` + anID + `"`, flow + "steps/1/agentId", definition.CodeTemplateAgent},
+		"a second assistant":            {`{"kind": "membership",`, `{"kind": "agent", "displayName": "Two"}, {"kind": "membership",`, "/parts", two},
 		"a broken example":              {`"example": "09:00"`, `"example": "9 o'clock"`, "/parameters/2/example", workflows.CodeTimeOfDay},
 		"a label missing":               {`"zone": "Time zone", `, ``, "/texts/en/parameters/zone", workflows.CodeNeeded},
 		"an example's reference":        {`: {{params.questions}} K`, `: {{x.{{params.questions}}}} K`, "/parameters/4/example", definition.CodeJoinedReference},
@@ -168,7 +168,7 @@ func TestTheExamplesCannotRenderPastTheBound(t *testing.T) {
 	raw := `{"id": "wide", "version": 1,
  "texts": {"en": {"title": "Wide", "summary": "Asks.", "parameters": {"p": "People", "c": "Channel"}}},
  "parameters": [{"name": "p", "type": "people", "example": ` + people + `}, {"name": "c", "type": "channel", "example": "Team"}],
- "parts": [{"kind": "assistant", "displayName": "Wide", "instructions": "Help."},
+ "parts": [{"kind": "agent", "displayName": "Wide", "instructions": "Help."},
   {"kind": "workflow", "scope": "channel", "channelId": "{{params.c}}", "name": "Wide", "definition": {
   "trigger": {"kind": "manual"}, "steps": [` + strings.Join(steps, ",") + `]}}]}`
 

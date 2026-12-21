@@ -115,7 +115,7 @@ func TestALongJobShowsItsProgressAndResultAndCancels(t *testing.T) {
 	}
 
 	id, reply = l.longJob(d, q, "task-2")
-	if err := l.tasks.CancelAssistantTask(l.ada, id); err != nil {
+	if err := l.tasks.CancelAgentTask(l.ada, id); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	if again, err := l.follower(d).Follow(t.Context(), id); err != nil || again != 0 {
@@ -198,7 +198,7 @@ func TestALongJobWithoutAQueuedJobEnds(t *testing.T) {
 
 	q.err = nil
 	id, reply := l.longJob(d, q, "task-2")
-	if err := l.tasks.CancelAssistantTask(l.ada, id); err != nil {
+	if err := l.tasks.CancelAgentTask(l.ada, id); err != nil {
 		t.Fatal(err)
 	}
 	l.now = l.now.Add(2 * time.Minute)

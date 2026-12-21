@@ -13,7 +13,7 @@ import (
 // assistant. The channel part and the document part follow (ADR 0039,
 // "Release plan").
 const (
-	KindAssistant  = "assistant"
+	KindAgent      = "agent"
 	KindMembership = "membership"
 	KindWorkflow   = "workflow"
 	KindSkill      = "skill"
@@ -26,7 +26,7 @@ var partFields = map[string]struct {
 	required, optional []string
 	slots              map[string]slot
 }{
-	KindAssistant: {
+	KindAgent: {
 		required: []string{"displayName"}, optional: []string{"instructions"},
 		slots: map[string]slot{"displayName": textSlot, "instructions": textSlot},
 	},
@@ -38,7 +38,7 @@ var partFields = map[string]struct {
 	KindSkill: {required: []string{"files"}},
 }
 
-var partKinds = []string{KindAssistant, KindMembership, KindWorkflow, KindSkill}
+var partKinds = []string{KindAgent, KindMembership, KindWorkflow, KindSkill}
 
 // maxSkillFiles is as many files as a skill holds.
 const maxSkillFiles = 200
@@ -68,7 +68,7 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 			c.fields(path, m, "a "+kind+" part", append([]string{"kind"}, spec.required...), spec.optional)
 		}
 		switch kind {
-		case KindAssistant:
+		case KindAgent:
 			assistants++
 		case KindWorkflow:
 			if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
@@ -81,7 +81,7 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 		out = append(out, m)
 	}
 	if present && assistants != 1 {
-		c.add("/parts", CodeAssistantPart, nil)
+		c.add("/parts", CodeAgentPart, nil)
 	}
 	return out
 }

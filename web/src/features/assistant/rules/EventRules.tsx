@@ -72,7 +72,7 @@ function useRuleDetail(rule: EventRule): string {
   const name = (id: string) => lookup(id)?.displayName ?? t('eventRules.someone');
   const parts = [
     t(`eventRules.kind.${rule.kind}`),
-    t('eventRules.by', { name: name(rule.assistantId) }),
+    t('eventRules.by', { name: name(rule.agentId) }),
     rule.words.length > 0 ? t('eventRules.wordsOf', { words: rule.words.join(', ') }) : '',
     rule.pattern ? t('eventRules.patternOf', { pattern: rule.pattern }) : '',
     rule.senderId ? t('eventRules.senderOf', { name: name(rule.senderId) }) : '',

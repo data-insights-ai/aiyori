@@ -36,7 +36,7 @@ export function resetBillingMock() {
 /** The search model as getAiSearch answers it: none while it is off. */
 const searchSetting = () => (state.search ? { model: state.search } : {});
 
-/** The providers some key is in place for, which listAssistantModels marks. */
+/** The providers some key is in place for, which listAgentModels marks. */
 /** The scopes whose keys may pay under each policy, as the server counts
  * them for the model list. */
 const payingScopes: Record<Policy, AiProvider['scope'][]> = {

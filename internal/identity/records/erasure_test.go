@@ -11,8 +11,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // Deleting one's own account needs a browser session signed in a moment
@@ -55,7 +55,7 @@ func TestErasingAnAccountLeavesNothingThatNamesIt(t *testing.T) {
 	h := newHarness(t, identity.WithAccessEnded(func(_ context.Context, id uuid.UUID) { ended = append(ended, id) }))
 	ada := h.Admin()
 	bob := h.Member()
-	assistant, err := h.ServiceAccounts.CreateAssistantAccount(context.Background(), serviceaccounts.NewAssistantAccount{
+	assistant, err := h.ServiceAccounts.CreateAssistantAccount(context.Background(), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Bob's helper", Initials: "BH", OwnerID: &bob.User.ID, CreatedBy: bob.User.ID,
 	})
 	if err != nil {
@@ -107,7 +107,7 @@ func TestAnErasedAccountCannotComeBack(t *testing.T) {
 	ada := h.Admin()
 	asAda := h.As(ada.Token)
 	grace := h.secondAdmin(asAda)
-	helper, err := h.ServiceAccounts.CreateAssistantAccount(context.Background(), serviceaccounts.NewAssistantAccount{
+	helper, err := h.ServiceAccounts.CreateAssistantAccount(context.Background(), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Helper", Initials: "H", OwnerID: &grace.User.ID, CreatedBy: grace.User.ID,
 	})
 	if err != nil {

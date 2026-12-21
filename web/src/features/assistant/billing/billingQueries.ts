@@ -197,7 +197,7 @@ export function useSearchModels() {
   return useQuery({
     queryKey: [...modelsKey, 'search'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-models', {
+      const { data, error, response } = await api.GET('/agent-models', {
         params: { query: { purpose: 'search' } },
       });
       if (error) fail(error, response);

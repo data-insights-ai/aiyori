@@ -7,14 +7,14 @@ import { mockServiceAccountCreation } from '../../workspace/mocks/workspace';
 type ApiKey = components['schemas']['ApiKey'];
 type User = components['schemas']['User'];
 
-// Keys and service accounts in memory, for `pnpm dev:mock` and the tests.
+// Keys and outside agents in memory (the accounts of provisioning connections too), for `pnpm dev:mock` and the tests.
 const state = {
   keys: new Map<string, ApiKey[]>(),
   accounts: [] as User[],
   next: 1,
 };
 
-/** Forgets every key and service account; resetIdentityMock calls it. */
+/** Forgets every key and account; resetIdentityMock calls it. */
 export function resetKeyMock() {
   state.keys.clear();
   state.accounts = [];
@@ -25,13 +25,13 @@ export function serviceAccounts(): User[] {
   return state.accounts;
 }
 
-/** Whether id is a provisioning connection's service account, whose key
+/** Whether id is a provisioning connection's account, whose key
  * is the connection's (ADR 0020). */
 const connections = (id: string) => state.accounts.some((a) => a.id === id && a.scimConnection);
 const connectionsKey = () =>
   problem(
     409,
-    "the service account is a provisioning (SCIM) connection's; its token comes from rotateScimToken",
+    "the account is a provisioning (SCIM) connection's; its token comes from rotateScimToken",
   );
 
 const me = 'me';
@@ -115,7 +115,7 @@ const mockScopes = [
     })),
   );
 
-/** A person's service accounts at most, enabled and in all, as on the server. */
+/** A person's own outside agents at most, enabled and in all, as on the server. */
 const maxPersonal = 5;
 const maxOwned = 25;
 
@@ -123,9 +123,9 @@ const maxOwned = 25;
 function tooMany(ownerId: string): string | undefined {
   const owned = state.accounts.filter((a) => a.ownerId === ownerId);
   if (owned.length >= maxOwned)
-    return `at most ${String(maxOwned)} service accounts of your own in all; ask an admin`;
+    return `at most ${String(maxOwned)} agents of your own in all; ask an admin`;
   if (owned.filter((a) => !a.disabled).length >= maxPersonal)
-    return `at most ${String(maxPersonal)} enabled service accounts of your own; disable one first`;
+    return `at most ${String(maxPersonal)} enabled agents of your own; disable one first`;
   return undefined;
 }
 
@@ -145,88 +145,86 @@ export const apiKeyHandlers = [
     revoke(me, params.keyId);
     return response(204).empty();
   }),
-  http.get('/service-accounts/{userId}/api-keys', ({ params, response }) =>
-    connections(params.userId)
+  http.get('/agents/{agentId}/api-keys', ({ params, response }) =>
+    connections(params.agentId)
       ? response('default').json(connectionsKey(), { status: 409 })
-      : response(200).json({ items: state.keys.get(params.userId) ?? [] }),
+      : response(200).json({ items: state.keys.get(params.agentId) ?? [] }),
   ),
-  http.post('/service-accounts/{userId}/api-keys', async ({ params, request, response }) =>
-    connections(params.userId)
+  http.post('/agents/{agentId}/api-keys', async ({ params, request, response }) =>
+    connections(params.agentId)
       ? response('default').json(connectionsKey(), { status: 409 })
-      : response(201).json(issue(params.userId, await request.json())),
+      : response(201).json(issue(params.agentId, await request.json())),
   ),
-  http.delete('/service-accounts/{userId}/api-keys/{keyId}', ({ params, response }) => {
-    if (connections(params.userId))
+  http.delete('/agents/{agentId}/api-keys/{keyId}', ({ params, response }) => {
+    if (connections(params.agentId))
       return response('default').json(connectionsKey(), { status: 409 });
-    revoke(params.userId, params.keyId);
+    revoke(params.agentId, params.keyId);
     return response(204).empty();
   }),
 ];
 
-/** The service accounts' own operations, for the signed-in person, who
- * owns the personal ones. */
-export const serviceAccountHandlers = (signedIn: () => User) => [
-  http.post('/service-accounts', async ({ request, response }) => {
-    const body = await request.json();
-    const caller = signedIn();
-    const admin = caller.role === 'admin';
-    const personal = body.personal ?? !admin;
-    if (caller.role === 'guest' || (!personal && !admin))
-      return response('default').json(problem(403, 'not allowed'), { status: 403 });
-    if (personal && body.role === 'admin')
-      return response('default').json(
-        problem(400, 'role: a personal service account is a member'),
-        {
-          status: 400,
-        },
-      );
-    if (personal && !admin && mockServiceAccountCreation() === 'admins')
-      return response('default').json(problem(403, 'not allowed'), { status: 403 });
-    const full = personal ? tooMany(caller.id) : undefined;
-    if (full) return response('default').json(problem(409, full), { status: 409 });
-    const account: User = {
-      id: uuid(),
-      kind: 'service',
-      runtime: 'none',
-      displayName: body.displayName,
-      role: body.role ?? 'member',
-      createdAt: '2026-11-27T09:00:00Z',
-      disabled: false,
-      ...(personal ? { ownerId: caller.id } : {}),
-    };
-    state.accounts.push(account);
-    return response(201).json(account);
-  }),
-  http.get('/me/service-accounts', ({ response }) =>
-    response(200).json({ items: state.accounts.filter((a) => a.ownerId === signedIn().id) }),
-  ),
-  http.post('/me/service-accounts/{userId}/disable', ({ params, response }) => {
-    const account = state.accounts.find(
-      (a) => a.id === params.userId && a.ownerId === signedIn().id,
-    );
-    if (!account) return response('default').json(problem(404, 'not found'), { status: 404 });
-    account.disabled = true;
-    state.keys.delete(account.id);
-    return response(200).json(account);
-  }),
-];
+/** Creates an outside agent as createAgent does: one's own (a member)
+ * where the workspace lets the caller, the organization's with its role
+ * for an admin; a problem for what the server refuses. */
+export function mockCreateExternal(
+  caller: User,
+  body: components['schemas']['AgentRequest'],
+): User | { status: 400 | 403 | 409; detail: string } {
+  const admin = caller.role === 'admin';
+  const personal = body.owner === 'me';
+  if (caller.role === 'guest' || (!personal && !admin))
+    return { status: 403, detail: 'not allowed' };
+  if (personal && body.role === 'admin')
+    return { status: 400, detail: "role: a person's agent is a member" };
+  if (personal && !admin && mockServiceAccountCreation() === 'admins')
+    return { status: 403, detail: 'not allowed' };
+  const full = personal ? tooMany(caller.id) : undefined;
+  if (full) return { status: 409, detail: full };
+  const account: User = {
+    id: uuid(),
+    kind: 'agent',
+    runtime: 'external',
+    displayName: body.displayName,
+    role: body.role ?? 'member',
+    createdAt: '2026-11-27T09:00:00Z',
+    disabled: false,
+    ...(personal ? { ownerId: caller.id } : {}),
+  };
+  state.accounts.push(account);
+  return account;
+}
 
-/** Lets an MCP client act as a service account of owner's own (ADR 0035):
+/** Disables or enables an outside agent; disabling ends its keys.
+ * Undefined for none. */
+export function mockSetExternalDisabled(id: string, disabled: boolean): User | undefined {
+  const account = state.accounts.find((a) => a.id === id && a.kind === 'agent');
+  if (!account) return undefined;
+  account.disabled = disabled;
+  if (disabled) state.keys.delete(account.id);
+  return account;
+}
+
+/** Renames an outside agent; undefined for none. */
+export function mockRenameExternal(id: string, displayName: string): User | undefined {
+  const account = state.accounts.find((a) => a.id === id && a.kind === 'agent');
+  if (account) account.displayName = displayName;
+  return account;
+}
+
+/** Lets an MCP client act as an outside agent of owner's own (ADR 0035):
  * the account named, or a new one, gets a grant listed with its keys. */
 export function connectTool(
   owner: string,
   client: NonNullable<ApiKey['client']>,
   approval: components['schemas']['OAuthApproval'],
 ): { key: ApiKey; account: string } {
-  let account = state.accounts.find(
-    (a) => a.id === approval.serviceAccountId && a.ownerId === owner,
-  );
+  let account = state.accounts.find((a) => a.id === approval.agentId && a.ownerId === owner);
   if (!account) {
     account = {
       id: uuid(),
-      kind: 'service',
-      runtime: 'none',
-      displayName: approval.newServiceAccount ?? client.name,
+      kind: 'agent',
+      runtime: 'external',
+      displayName: approval.newAgent ?? client.name,
       role: 'member',
       createdAt: '2026-11-27T09:00:00Z',
       disabled: false,

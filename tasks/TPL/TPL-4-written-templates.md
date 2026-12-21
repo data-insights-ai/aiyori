@@ -23,13 +23,13 @@ Done when:
   time keeps its value as example, a channel, person or address gets a
   neutral placeholder marked as an example, so no id, name or address
   of the workspace stays.
-- Export is `getAssistantTemplate`, import `createAssistantTemplate`
+- Export is `getAgentTemplate`, import `createAssistantTemplate`
   with the file's content, checked like any definition.
 - A written template is its author's personal data
   (`assistantTemplates`): erasure deletes `person` templates and takes
   the name off `workspace` ones.
 - Audit `assistant_template.created`, `.changed`, `.deleted`;
-  `assistant-template.changed` to everyone for a `workspace` template,
+  `agent-template.changed` to everyone for a `workspace` template,
   to the author for a `person` one.
 - Unit tests: a draft holds none of the workspace's ids or names; a
   guest is refused.

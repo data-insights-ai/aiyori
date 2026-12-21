@@ -16,9 +16,9 @@ export function ChannelsNote({ admin }: { admin: boolean }) {
   return (
     <Notice>
       <NoticeText>
-        <NoticeTitle>{t('assistants.channelsNote.title')}</NoticeTitle>
+        <NoticeTitle>{t('agents.channelsNote.title')}</NoticeTitle>
         <NoticeBody>
-          {t(admin ? 'assistants.channelsNote.admin' : 'assistants.channelsNote.body')}
+          {t(admin ? 'agents.channelsNote.admin' : 'agents.channelsNote.body')}
           {owned.length > 0 && ' '}
           {owned.map((c, i) => (
             <Fragment key={c.id}>
@@ -26,7 +26,7 @@ export function ChannelsNote({ admin }: { admin: boolean }) {
               <Link
                 to="/channels/$channelId/details/$tab"
                 params={{ channelId: c.id, tab: 'agents' }}
-                aria-label={t('assistants.channelsNote.link', { channel: c.name })}
+                aria-label={t('agents.channelsNote.link', { channel: c.name })}
               >
                 {c.name}
               </Link>

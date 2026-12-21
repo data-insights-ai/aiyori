@@ -40,7 +40,7 @@ func (h *Handlers) ResetConversationSummaries(
 // summaryOf is a summary as the contract shows it.
 func summaryOf(s summaries.Summary) api.ConversationSummary {
 	return api.ConversationSummary{
-		AssistantId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
+		AgentId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
 		ThroughId: types.UUID(s.Through), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }

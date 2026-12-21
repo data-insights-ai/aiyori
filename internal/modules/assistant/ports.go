@@ -9,7 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // Store keeps the assistants' settings; internal/modules/assistant/internal/postgres
@@ -47,10 +47,10 @@ type Store interface {
 // it (wired in internal/app). Its methods check no caller; this module
 // does.
 type Accounts interface {
-	CreateAssistantAccount(ctx context.Context, a serviceaccounts.NewAssistantAccount) (identity.User, error)
+	CreateAssistantAccount(ctx context.Context, a externalagents.NewAssistantAccount) (identity.User, error)
 	AssistantAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
 	AssistantAccounts(ctx context.Context) ([]identity.User, error)
-	UpdateAssistantAccount(ctx context.Context, id uuid.UUID, p serviceaccounts.AssistantProfile) (identity.User, error)
+	UpdateAssistantAccount(ctx context.Context, id uuid.UUID, p externalagents.AssistantProfile) (identity.User, error)
 	SetAssistantDisabled(ctx context.Context, id uuid.UUID, disabled bool) (identity.User, error)
 	// Kinds tells whether the caller is a person, who may own an assistant.
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)

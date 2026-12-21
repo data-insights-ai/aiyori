@@ -45,7 +45,7 @@ func TestACommandAnswerIsReadAndDismissedThroughTheAPI(t *testing.T) {
 	})
 	got := decode[api.CommandAnswer](t, do(t, h, http.MethodGet, "/command-answers/"+mine.ID.String(), nil), http.StatusOK)
 	if got.Markdown != "**Friday**" || got.State != api.CommandAnswerStateDone || got.Problem == nil || *got.Problem != api.CommandProblemCutOff ||
-		uuid.UUID(got.AssistantId) != mine.AssistantID {
+		uuid.UUID(got.AgentId) != mine.AssistantID {
 		t.Errorf("read %+v", got)
 	}
 	if rec := do(t, h, http.MethodGet, "/command-answers/"+theirs.ID.String(), nil); rec.Code != http.StatusNotFound {

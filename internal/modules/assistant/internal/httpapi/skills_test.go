@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 const notes = "---\nname: release-notes\ndescription: Writes release notes.\n---\nGroup the changes by kind.\n"
@@ -91,11 +92,12 @@ func TestAnInvalidSkillIsRefusedWithTheReason(t *testing.T) {
 }
 
 func TestAnAgentsSkillIsInTheScopeAgent(t *testing.T) {
-	h := newServer(t)
-	models := decode[api.AssistantModelList](t, do(t, h, http.MethodGet, "/assistant-models", nil), http.StatusOK)
-	agent := decode[api.Assistant](t, do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
-		DisplayName: "Release Helper", Owner: api.AssistantOwnerOrganization, Provider: "anthropic", Model: models.Items[0].Id,
-	}), http.StatusCreated)
+	h, handlers := newHandlers(t)
+	agent, err := handlers.CreateHosted(identity.WithPrincipal(t.Context(), asAdmin), "Release Helper", api.AgentOwnerOrganization,
+		api.HostedAgentSettings{Provider: "anthropic", Model: "claude-sonnet-5-5"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	created := decode[api.SkillDetails](t, do(t, h, http.MethodPost, "/skills", api.SkillUpload{
 		Scope: api.AgentScopeAgent, OwnerId: &agent.Id, Files: &[]api.SkillFile{{Path: "release-notes/SKILL.md", Content: []byte(notes)}},
 	}), http.StatusCreated)

@@ -54,7 +54,7 @@ export function DraftHelp({
 }: {
   assistants: readonly Assistant[];
   chosen: string;
-  onChoose: (assistantId: string) => void;
+  onChoose: (agentId: string) => void;
   off: string | undefined;
   onOff: (reason: string) => void;
   busy: boolean;
@@ -67,7 +67,7 @@ export function DraftHelp({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState<'own' | 'calendar'>();
-  const label = t('assistants.draftHelp.button');
+  const label = t('agents.draftHelp.button');
   const done = useToolDone();
   const writeAs = (w: 'own' | 'calendar') => {
     setOpen(false);
@@ -75,7 +75,7 @@ export function DraftHelp({
   };
   const ask = (a: Ask) => {
     setOpen(false);
-    onAsk({ ...a, assistantId: chosen });
+    onAsk({ ...a, agentId: chosen });
     done();
   };
   if (off !== undefined) return <OffButton label={label} off={off} onOff={onOff} />;
@@ -84,7 +84,7 @@ export function DraftHelp({
       <Menu
         open={open}
         onOpenChange={setOpen}
-        label={t('assistants.draftHelp.menu')}
+        label={t('agents.draftHelp.menu')}
         align="end"
         trigger={(props) => (
           <ToolButton {...props} label={label} icon={<Sparkles aria-hidden />} loading={busy} />
@@ -159,14 +159,14 @@ function AskItems({ onAsk, onOwn }: { onAsk: (ask: Ask) => void; onOwn: () => vo
   );
   return (
     <>
-      <MenuGroup label={t('assistants.draftHelp.menu')}>
+      <MenuGroup label={t('agents.draftHelp.menu')}>
         {presets.map((preset) =>
-          item(preset, t(`assistants.draftHelp.preset.${preset}`), () => {
+          item(preset, t(`agents.draftHelp.preset.${preset}`), () => {
             onAsk({ preset });
           }),
         )}
       </MenuGroup>
-      <MenuGroup label={t('assistants.draftHelp.translate')}>
+      <MenuGroup label={t('agents.draftHelp.translate')}>
         {languages.map((language) =>
           item(language, languageName.of(language) ?? language, () => {
             onAsk({ preset: 'translate', language });
@@ -174,7 +174,7 @@ function AskItems({ onAsk, onOwn }: { onAsk: (ask: Ask) => void; onOwn: () => vo
         )}
       </MenuGroup>
       <MenuDivider />
-      {item('own', t('assistants.draftHelp.own'), onOwn)}
+      {item('own', t('agents.draftHelp.own'), onOwn)}
     </>
   );
 }
@@ -182,7 +182,7 @@ function AskItems({ onAsk, onOwn }: { onAsk: (ask: Ask) => void; onOwn: () => vo
 /** "Ask your calendar…": a question to it rather than a revision. */
 function CalendarItem({ onAsk }: { onAsk: () => void }) {
   const { t } = useTranslation();
-  return <MenuItem onSelect={onAsk}>{t('assistants.draftHelp.calendar.ask')}</MenuItem>;
+  return <MenuItem onSelect={onAsk}>{t('agents.draftHelp.calendar.ask')}</MenuItem>;
 }
 
 /** With several assistants the person may use, which one revises. */
@@ -193,12 +193,12 @@ function AssistantItems({
 }: {
   assistants: readonly Assistant[];
   chosen: string;
-  onChoose: (assistantId: string) => void;
+  onChoose: (agentId: string) => void;
 }) {
   const { t } = useTranslation();
   if (assistants.length < 2) return null;
   return (
-    <MenuGroup label={t('assistants.draftHelp.assistant')}>
+    <MenuGroup label={t('agents.draftHelp.agent')}>
       {assistants.map((a) => (
         <MenuItem
           key={a.id}

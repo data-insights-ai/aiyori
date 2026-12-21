@@ -12,9 +12,9 @@ import (
 // EventAppliedChanged is the realtime event that an applied template was
 // applied or removed. It goes to its owner, or to the admins for one
 // without owner, and to the one who applied it, with its id only; the
-// web app refetches (listAppliedAssistantTemplates,
-// getAppliedAssistantTemplate).
-const EventAppliedChanged = "applied-assistant-template.changed"
+// web app refetches (listAppliedAgentTemplates,
+// getAppliedAgentTemplate).
+const EventAppliedChanged = "applied-agent-template.changed"
 
 // AppliedEvent is an applied template's change for other screens.
 type AppliedEvent struct {

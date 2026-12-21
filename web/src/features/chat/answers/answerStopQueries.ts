@@ -17,8 +17,8 @@ export function useStopAnswer(answerId: string) {
       const params = { params: { path: { answerId } } };
       const { error, response } =
         how === 'cancel'
-          ? await api.POST('/assistant-answers/{answerId}/cancel', params)
-          : await api.POST('/assistant-answers/{answerId}/take-over', params);
+          ? await api.POST('/agent-answers/{answerId}/cancel', params)
+          : await api.POST('/agent-answers/{answerId}/take-over', params);
       if (error) fail(error, response);
     },
   });

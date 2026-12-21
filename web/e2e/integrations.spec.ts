@@ -17,7 +17,7 @@ test('the / menu completes and runs a command; a private answer stays near the c
 }) => {
   await openEngineering(page);
   const messages = page.getByRole('feed', { name: 'Messages' });
-  await expect(messages.getByRole('article', { name: /^Deploy bot at/ })).toContainText('App');
+  await expect(messages.getByRole('article', { name: /^Deploy bot at/ })).toContainText('Workflow');
 
   const composer = page.getByLabel('Message #engineering');
   await composer.pressSequentially('/sh');

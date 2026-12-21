@@ -17,9 +17,9 @@ export const translationHandlers = [
     if (!m || !channel) return response('default').json(problem(404), { status: 404 });
     if (channel.encrypted) return response('default').json(problem(409), { status: 409 });
     const assistant = mockCommandAssistant(me());
-    if (!assistant) return response(200).json({ problem: 'noAssistant' });
-    if (channel.assistantMode === 'off')
-      return response(200).json({ assistantId: assistant.id, problem: 'off' });
+    if (!assistant) return response(200).json({ problem: 'noAgent' });
+    if (channel.agentMode === 'off')
+      return response(200).json({ agentId: assistant.id, problem: 'off' });
     const rootId = m.threadRootId ?? m.id;
     const texts = thread
       ? state.messages.filter((x) => x.id === rootId || x.threadRootId === rootId)
@@ -30,6 +30,6 @@ export const translationHandlers = [
       thread,
       language,
     });
-    return response(200).json({ assistantId: assistant.id, answerId });
+    return response(200).json({ agentId: assistant.id, answerId });
   }),
 ];

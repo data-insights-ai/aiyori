@@ -31,7 +31,7 @@ export function ReviewAnswer({ answerId, forId, author, channel, render }: Props
   const mine = useMe().data?.id === forId;
   const preview = useAnswerPreview(answerId, mine).data;
   if (!mine)
-    return <p className="msg-answer-status">{t('assistants.review.waiting', { name: author })}</p>;
+    return <p className="msg-answer-status">{t('agents.review.waiting', { name: author })}</p>;
   if (!preview) return null;
   return <Review preview={preview} author={author} channel={channel} render={render} />;
 }
@@ -48,9 +48,9 @@ function Review({
   return (
     <section className="msg-answer-confirm" aria-labelledby={`${id}-title`}>
       <p id={`${id}-title`}>
-        <strong>{t('assistants.review.title')}</strong>
+        <strong>{t('agents.review.title')}</strong>
       </p>
-      <p>{t('assistants.review.why', { name: author })}</p>
+      <p>{t('agents.review.why', { name: author })}</p>
       <div className="answer-preview-text">{render(preview.text)}</div>
       <Toolbar>
         <Button
@@ -61,7 +61,7 @@ function Review({
             decide.mutate(true);
           }}
         >
-          {channel ? t('assistants.review.post', { channel }) : t('assistants.review.postHere')}
+          {channel ? t('agents.review.post', { channel }) : t('agents.review.postHere')}
         </Button>
         <Button
           size="sm"
@@ -72,10 +72,10 @@ function Review({
             decide.mutate(false);
           }}
         >
-          {t('assistants.review.keep')}
+          {t('agents.review.keep')}
         </Button>
       </Toolbar>
-      <ErrorText error={decide.error} conflict={t('assistants.review.gone')} />
+      <ErrorText error={decide.error} conflict={t('agents.review.gone')} />
     </section>
   );
 }
@@ -88,7 +88,7 @@ export function KeptAnswer({ answerId, forId, render }: Omit<Props, 'author' | '
   if (!mine || !preview) return null;
   return (
     <details className="answer-preview-kept">
-      <summary>{t('assistants.review.show')}</summary>
+      <summary>{t('agents.review.show')}</summary>
       <div className="answer-preview-text">{render(preview.text)}</div>
     </details>
   );

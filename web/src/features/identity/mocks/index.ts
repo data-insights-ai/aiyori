@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Identity's part of the mock server: accounts and sessions, invitations, passkeys, sign-on and API keys.
-import { apiKeyHandlers, serviceAccountHandlers } from './apiKeys';
+import { apiKeyHandlers } from './apiKeys';
 import { identityHandlers, mockMe, resetIdentityMock } from './identity';
 import { invitationHandlers } from './invitations';
 import { oauthHandlers, resetOAuthMock } from './oauth';
@@ -14,7 +14,6 @@ export const handlers = [
   ...invitationHandlers,
   ...signOnHandlers,
   ...apiKeyHandlers,
-  ...serviceAccountHandlers(mockMe),
   ...passkeyHandlers,
   ...oauthHandlers(mockMe),
 ];

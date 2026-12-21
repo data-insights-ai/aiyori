@@ -5,10 +5,12 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { resetConnectorMock } from '../../connectors/mocks/connectors';
 import { resetSkillMock } from './skills';
-import { problem } from '../../../mocks/problem';
 
-type Assistant = components['schemas']['Assistant'];
+type Assistant = components['schemas']['HostedAgent'];
 type User = components['schemas']['User'];
+type AgentRequest = components['schemas']['AgentRequest'];
+type HostedAgentSettings = components['schemas']['HostedAgentSettings'];
+type AssistantChange = components['schemas']['HostedAgentChange'];
 
 // Assistants in memory, for `pnpm dev:mock` and the tests. The caller is
 // the identity mock's signed-in person, an admin; `mockMe` tells who that
@@ -68,13 +70,13 @@ function saveVersion(a: Assistant) {
 }
 
 /** An assistant's saved versions, newest first. */
-export function mockVersions(assistantId: string): SavedVersion[] {
-  return state.versions.get(assistantId) ?? [];
+export function mockVersions(agentId: string): SavedVersion[] {
+  return state.versions.get(agentId) ?? [];
 }
 
 /** One assistant, or undefined. */
-export function mockAssistant(assistantId: string): Assistant | undefined {
-  return state.assistants.find((a) => a.id === assistantId);
+export function mockAssistant(agentId: string): Assistant | undefined {
+  return state.assistants.find((a) => a.id === agentId);
 }
 
 const assistant = (
@@ -139,7 +141,7 @@ resetAssistantMock();
 export function assistantAccounts(): User[] {
   return state.assistants.map(({ id, displayName, initials, ownerId, createdAt, disabled }) => ({
     id,
-    kind: 'assistant',
+    kind: 'agent',
     runtime: 'hosted',
     displayName,
     initials,
@@ -171,8 +173,6 @@ export function mockReleaseHelper(): Assistant | undefined {
   return state.assistants[0];
 }
 
-const notFound = { status: 404 as const };
-const invalid = { status: 422 as const };
 const known = (provider: string, model: string) =>
   models.some((m) => m.provider === provider && m.id === model);
 
@@ -234,7 +234,7 @@ function update(id: string, change: Partial<Assistant>): Assistant | undefined {
 }
 
 export const assistantHandlers = [
-  http.get('/assistant-models', ({ query, response }) =>
+  http.get('/agent-models', ({ query, response }) =>
     response(200).json({
       items: (query.get('purpose') === 'search' ? embedders : models).map((m) => ({
         ...m,
@@ -242,63 +242,56 @@ export const assistantHandlers = [
       })),
     }),
   ),
-  // The caller is an admin, so they see every assistant.
-  http.get('/assistants', ({ response }) =>
-    response(200).json({
-      items: [...state.assistants].sort((a, b) => a.displayName.localeCompare(b.displayName)),
-    }),
-  ),
-  http.post('/assistants', async ({ request, response }) => {
-    const body = await request.json();
-    if (!known(body.provider, body.model) || body.displayName.trim() === '')
-      return response('default').json(problem(422), invalid);
-    const created: Assistant = {
-      id: `0193a5d0-0000-7000-8000-0000000001${String(state.next++).padStart(2, '0')}`,
-      displayName: body.displayName.trim(),
-      initials: (body.initials ?? initialsOf(body.displayName)).toUpperCase(),
-      ...(body.owner === 'me' ? { ownerId: ada } : {}),
-      provider: body.provider,
-      model: body.model,
-      instructions: body.instructions?.trim() ?? '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      disabled: false,
-      version: 1,
-      default: false,
-      browser: body.browser ?? false,
-      workspace: body.workspace ?? false,
-      web: body.web ?? false,
-      connectorLimit: limitOf(body.connectorLimit),
-    };
-    state.assistants.push(created);
-    saveVersion(created);
-    commandsChanged();
-    mockRealtime.emit('public-channels', { type: 'assistants.changed' });
-    return response(201).json(created);
-  }),
-  http.get('/assistants/{assistantId}', ({ params, response }) => {
-    const found = state.assistants.find((a) => a.id === params.assistantId);
-    return found ? response(200).json(found) : response('default').json(problem(404), notFound);
-  }),
-  http.patch('/assistants/{assistantId}', async ({ params, request, response }) => {
-    const body = await request.json();
-    const current = state.assistants.find((a) => a.id === params.assistantId);
-    if (!modelKept(body, current)) return response('default').json(problem(422), invalid);
-    if (current && body.version !== undefined && body.version !== current.version)
-      return response('default').json(problem(409), { status: 409 as const });
-    const changed = update(params.assistantId, changeOf(body, current));
-    mockRealtime.emit('public-channels', {
-      type: 'assistants.changed',
-      assistantId: params.assistantId,
-    });
-    return changed ? response(200).json(changed) : response('default').json(problem(404), notFound);
-  }),
-  http.post('/assistants/{assistantId}/disable', ({ params, response }) => {
-    const changed = update(params.assistantId, { disabled: true });
-    return changed ? response(200).json(changed) : response('default').json(problem(404), notFound);
-  }),
-  http.post('/assistants/{assistantId}/enable', ({ params, response }) => {
-    const changed = update(params.assistantId, { disabled: false });
-    return changed ? response(200).json(changed) : response('default').json(problem(404), notFound);
-  }),
 ];
+
+// The hosted agents' part of createAgent, updateAgent, disableAgent and
+// enableAgent, which the invocations mock serves for every agent.
+
+/** Creates a hosted agent as the server does; undefined for settings it
+ * refuses (422). */
+export function mockCreateHosted(
+  displayName: string,
+  owner: AgentRequest['owner'],
+  settings: HostedAgentSettings,
+): Assistant | undefined {
+  if (!known(settings.provider, settings.model) || displayName.trim() === '') return undefined;
+  const created: Assistant = {
+    id: `0193a5d0-0000-7000-8000-0000000001${String(state.next++).padStart(2, '0')}`,
+    displayName: displayName.trim(),
+    initials: (settings.initials ?? initialsOf(displayName)).toUpperCase(),
+    ...(owner === 'me' ? { ownerId: ada } : {}),
+    provider: settings.provider,
+    model: settings.model,
+    instructions: settings.instructions?.trim() ?? '',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    disabled: false,
+    version: 1,
+    default: false,
+    browser: settings.browser ?? false,
+    workspace: settings.workspace ?? false,
+    web: settings.web ?? false,
+    connectorLimit: limitOf(settings.connectorLimit),
+  };
+  state.assistants.push(created);
+  saveVersion(created);
+  commandsChanged();
+  mockRealtime.emit('public-channels', { type: 'agents.changed' });
+  return created;
+}
+
+/** Changes a hosted agent as the server does: 422 for a model its
+ * provider lacks, 409 for an outdated version, 404 for none. */
+export function mockUpdateHosted(id: string, body: AssistantChange): Assistant | 404 | 409 | 422 {
+  const current = state.assistants.find((a) => a.id === id);
+  if (!modelKept(body, current)) return 422;
+  if (current && body.version !== undefined && body.version !== current.version) return 409;
+  const changed = update(id, changeOf(body, current));
+  mockRealtime.emit('public-channels', { type: 'agents.changed', agentId: id });
+  return changed ?? 404;
+}
+
+/** Disables or enables a hosted agent; undefined for none. */
+export function mockSetHostedDisabled(id: string, disabled: boolean): Assistant | undefined {
+  return update(id, { disabled });
+}

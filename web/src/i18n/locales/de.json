@@ -255,18 +255,18 @@
           "audit": "Audit-Protokoll",
           "integrations": "Webhooks und Befehle",
           "compliance": "Aufbewahrung und Datenexport",
-          "assistant": "Assistenten",
+          "assistant": "Agenten",
           "billing": "KI-Anbieter und Nutzung",
           "skill": "Skills",
-          "assistant-confirmation": "Assistenten-Aufrufe bestätigen",
+          "assistant-confirmation": "Agenten-Aufrufe bestätigen",
           "connector": "Konnektoren",
           "holds": "Beweissicherung",
-          "memory": "Gedächtnis der Assistenten",
+          "memory": "Gedächtnis der Agenten",
           "schedule": "Geplante Nachrichten",
           "scim": "Bereitstellung (SCIM)",
           "meetings": "Videoanrufe",
           "dictation": "Diktieren",
-          "template": "Assistentenvorlagen"
+          "template": "Agentenvorlagen"
         },
         "levels": {
           "none": "Kein Zugriff",
@@ -274,7 +274,7 @@
           "write": "Lesen und ändern",
           "change": "Ändern"
         },
-        "knowingly": "Damit kann der Agent, der den Schlüssel hält, selbst bestätigen, was der Assistent für ihn tut, auch Aufrufe, die er selbst angestoßen hat. Wählen Sie dies nur für eine App, die Ihnen jeden Aufruf zeigt, bevor sie ihn bestätigt. Kein Ausgangspunkt enthält es.",
+        "knowingly": "Damit kann der Agent, der den Schlüssel hält, selbst bestätigen, was der Agent für ihn tut, auch Aufrufe, die er selbst angestoßen hat. Wählen Sie dies nur für eine App, die Ihnen jeden Aufruf zeigt, bevor sie ihn bestätigt. Kein Ausgangspunkt enthält es.",
         "presets": {
           "label": "Ausgangspunkt, danach jeden Bereich anpassen",
           "read": "Meine Unterhaltungen lesen",
@@ -292,35 +292,6 @@
       "client": "Verbundenes Werkzeug",
       "readsForOwner": "Liest für Sie",
       "endReading": "Beenden"
-    },
-    "service": {
-      "title": "Dienstkonten",
-      "intro": "Konten für Skripte, Integrationen und die KI-Werkzeuge von Personen. Sie haben keine Passkeys und handeln nur über ihre Schlüssel.",
-      "name": "Name des Dienstkontos",
-      "create": "Dienstkonto erstellen",
-      "newKey": "Neuer Schlüssel für {{name}}",
-      "new": "Neues Dienstkonto",
-      "none": "Noch keine Dienstkonten",
-      "noneBody": "Mit einem Dienstkonto handelt ein Skript ohne die Anmeldung einer Person.",
-      "eyebrow": "Dienstkonto",
-      "keys": "Schlüssel",
-      "disableHint": "Deaktivieren beendet sofort seine Schlüssel; seine Nachrichten bleiben. Wieder aktiviert, braucht es einen neuen Schlüssel.",
-      "scim": "Bereitstellung von {{name}}",
-      "scimBody": "Über dieses Konto stellt {{name}} Personen und Gruppen per SCIM bereit. Sein Token gehört zur Verbindung: Ersetzen oder entfernen Sie es dort.",
-      "scimLink": "Bereitstellung von {{name}} öffnen",
-      "ownedBy": "Gehört {{name}}",
-      "ownersKeys": "Nur die Person, der es gehört, erstellt Schlüssel dafür, damit es für niemanden sonst handelt. Sie können seine Schlüssel widerrufen oder es deaktivieren.",
-      "mine": {
-        "intro": "Ein eigenes Konto für ein KI-Werkzeug, etwa @Grok, statt Ihres persönlichen Schlüssels. Andere können ihm schreiben und es erwähnen; es zeigt, dass es Ihnen gehört. Es tritt nur Kanälen bei, denen Sie es hinzufügen, und verlässt sie mit Ihnen.",
-        "noneBody": "Erstellen Sie eines für jedes KI-Werkzeug, das Sie anbinden. Seine Schlüssel reichen zunächst nur für Unterhaltungen.",
-        "active": "Aktiv",
-        "newLede": "Benennen Sie es nach dem Werkzeug, zum Beispiel Grok. Alle sehen, dass es Ihnen gehört.",
-        "lede": "Ihres. Was man ihm schickt, liest das Werkzeug, das seinen Schlüssel hat.",
-        "disableHint": "Deaktivieren beendet sofort seine Schlüssel; seine Nachrichten bleiben. Es lässt sich nicht wieder aktivieren; erstellen Sie stattdessen ein neues.",
-        "disabled": "Deaktiviert",
-        "adminsOnly": "In diesem Arbeitsbereich legen nur Admins Dienstkonten und deren Schlüssel an. Wenden Sie sich an einen Admin, wenn Sie eines benötigen.",
-        "disable": "Deaktivieren"
-      }
     },
     "copy": "Kopieren",
     "copied": "Kopiert",
@@ -454,8 +425,9 @@
     },
     "account": {
       "person": "{{name}} (Person {{ref}})",
-      "service": "{{name}} (Dienstkonto {{ref}})",
-      "assistant": "{{name}} (Assistent {{ref}})"
+      "agent": "{{name}} (Agent {{ref}})",
+      "workflow": "{{name}} (Workflow {{ref}})",
+      "system": "{{name}} (System {{ref}})"
     },
     "demo": {
       "title": "Demo ausprobieren",
@@ -472,21 +444,17 @@
     },
     "connect": {
       "title": "KI-Werkzeug verbinden",
-      "intro": "Ein KI-Werkzeug möchte über MCP in Aiyori arbeiten. Es handelt als eines Ihrer eigenen Dienstkonten, nie als Sie.",
+      "intro": "Ein KI-Werkzeug möchte über MCP in Aiyori arbeiten. Es handelt als Ihr eigener externer Agent, nie als Sie.",
       "gone": "Diese Anfrage ist nicht mehr offen",
       "goneBody": "Sie wurde verwendet, abgelehnt oder ist älter als 10 Minuten. Starten Sie die Verbindung im Werkzeug erneut.",
       "client": "Das Werkzeug",
       "returnsTo": "Kehrt zurück zu",
       "mayNot": "Sie dürfen in diesem Arbeitsbereich keine KI-Werkzeuge verbinden. Fragen Sie eine Administratorin oder einen Administrator.",
       "refuse": "Ablehnen",
-      "account": "Dienstkonto",
-      "accountHint": "Das Werkzeug schreibt als dieses Konto, mit dessen Mitgliedschaften, nicht mit Ihren.",
-      "runtime": {
-        "external": "Läuft als: externer Agent, den man auch fragen kann, wo er nicht Mitglied ist",
-        "none": "Läuft als: App, nur dort erreichbar, wo sie Mitglied ist"
-      },
+      "account": "Agent",
+      "accountHint": "Das Werkzeug schreibt als dieser Agent, mit dessen Mitgliedschaften, nicht mit Ihren.",
       "newAccount": "Neues anlegen",
-      "accountName": "Name des neuen Dienstkontos",
+      "accountName": "Name des neuen Agenten",
       "scopes": "Was das Werkzeug darf",
       "already": "Bereits gewährt: {{level}}.",
       "notGranted": "Auf diesem Weg nie gewährt: {{scopes}}.",
@@ -506,7 +474,9 @@
       "messageIsYes": "Meine Nachricht an das Werkzeug ist mein Ja",
       "messageIsYesHint": "Wenn Sie dem Werkzeug schreiben oder es erwähnen, darf es mit Ihren Mitgliedschaften lesen, um diese Nachricht zu beantworten, bis zu 15 Minuten lang, ohne Sie vorher zu fragen. Sie erhalten eine E-Mail, wenn Sie das wählen.",
       "keepsLimits": "Die Freigabe des Werkzeugs für dieses Konto behält ihre Kanäle und ihr Enddatum.",
-      "newAccountChannels": "Ein neues Konto liest noch keinen Kanal und wird daher nicht auf Kanäle beschränkt. Wählen Sie eines Ihrer Konten, um das Werkzeug auf Kanäle zu beschränken, die es liest."
+      "newAccountChannels": "Ein neues Konto liest noch keinen Kanal und wird daher nicht auf Kanäle beschränkt. Wählen Sie eines Ihrer Konten, um das Werkzeug auf Kanäle zu beschränken, die es liest.",
+      "askable": "Man kann ihn fragen, wo er kein Mitglied ist.",
+      "membersOnly": "Nur erreichbar, wo er Mitglied ist."
     },
     "ownerAccess": {
       "title": "{{name}} ({{host}}) möchte für Sie lesen",
@@ -552,6 +522,24 @@
         "sent": "E-Mail gesendet",
         "failed": "E-Mail nicht zugestellt",
         "handed": "Link weitergegeben"
+      }
+    },
+    "externalAgent": {
+      "name": "Name des Agenten",
+      "create": "Agent erstellen",
+      "newKey": "Neuer Schlüssel für {{name}}",
+      "new": "Neuer Agent",
+      "eyebrow": "Agent · extern",
+      "keys": "Schlüssel",
+      "disableHint": "Deaktivieren beendet sofort seine Schlüssel; seine Nachrichten bleiben. Wieder aktiviert, braucht es einen neuen Schlüssel.",
+      "ownedBy": "Gehört {{name}}",
+      "ownersKeys": "Nur die Person, der es gehört, erstellt Schlüssel dafür, damit es für niemanden sonst handelt. Sie können seine Schlüssel widerrufen oder es deaktivieren.",
+      "mine": {
+        "newLede": "Benennen Sie ihn nach dem Werkzeug, zum Beispiel Grok. Er läuft außerhalb von Aiyori und erreicht Aiyori mit eigenen Schlüsseln; alle sehen, dass er Ihnen gehört.",
+        "lede": "Ihres. Was man ihm schickt, liest das Werkzeug, das seinen Schlüssel hat.",
+        "disableHint": "Deaktivieren beendet sofort seine Schlüssel; seine Nachrichten bleiben. Es lässt sich nicht wieder aktivieren; erstellen Sie stattdessen ein neues.",
+        "disabled": "Deaktiviert",
+        "disable": "Deaktivieren"
       }
     }
   },
@@ -612,7 +600,7 @@
       "invalid": "Verwenden Sie bis zu 80 Kleinbuchstaben, Ziffern, - und _.",
       "adminsOnly": "In diesem Arbeitsbereich erstellen nur Admins Kanäle. Bitten Sie einen Admin um einen neuen.",
       "encrypted": "Ende-zu-Ende-verschlüsselt",
-      "encryptedHint": "Nur die Geräte der Mitglieder lesen seine Nachrichten und Dateien, nicht der Server oder die Administratoren. Mitglieder fügt ein Mitglied hinzu, die Suche auf dem Server findet seine Nachrichten nicht und Assistenten können ihn nicht lesen.",
+      "encryptedHint": "Nur die Geräte der Mitglieder lesen seine Nachrichten und Dateien, nicht der Server oder die Administratoren. Mitglieder fügt ein Mitglied hinzu, die Suche auf dem Server findet seine Nachrichten nicht und Agenten können ihn nicht lesen.",
       "encryptionForbidden": "Dieser Arbeitsbereich erlaubt derzeit keine Ende-zu-Ende-verschlüsselten Kanäle, oder es gibt schon einen Kanal mit diesem Namen."
     },
     "direct": {
@@ -682,18 +670,18 @@
     },
     "notAsked": {
       "title": "Nur für Sie sichtbar",
-      "someAssistant": "Ein Assistent",
       "notMember": "{{name}} ist nicht in {{place}} und hat nicht geantwortet.",
       "disabled": "{{name}} ist deaktiviert und hat nicht geantwortet.",
-      "limit": "{{name}} hat nicht geantwortet: Eine Nachricht fragt höchstens {{count}} Assistenten.",
+      "limit": "{{name}} hat nicht geantwortet: Eine Nachricht fragt höchstens {{count}} Agenten.",
       "thisConversation": "dieser Unterhaltung",
       "add": "Zu {{place}} hinzufügen",
       "added": "{{name}} ist jetzt in {{place}}.",
       "ask": "{{name}} erneut fragen",
       "conflict": "{{name}} kann hier nicht antworten.",
       "status": "Nicht geantwortet: {{names}}. Ein Hinweis, den nur Sie sehen, steht bei Ihrer Nachricht.",
-      "off": "{{name}} hat nicht geantwortet: Assistenten sind in {{place}} ausgeschaltet.",
-      "notPoster": "{{name}} hat nicht geantwortet: In diesem Ankündigungskanal schreiben nur Berechtigte."
+      "off": "{{name}} hat nicht geantwortet: Agenten sind in {{place}} ausgeschaltet.",
+      "notPoster": "{{name}} hat nicht geantwortet: In diesem Ankündigungskanal schreiben nur Berechtigte.",
+      "someAgent": "Ein Agent"
     },
     "message": {
       "label": "{{name}} um {{time}}",
@@ -713,9 +701,6 @@
       "codeIn": "Code in {{language}}",
       "footnotes": "Fußnoten",
       "footnoteBack": "Zurück zum Verweis {{number}}",
-      "assistant": "Assistent",
-      "assistantLabel": "{{name}}, Assistent, um {{time}}",
-      "app": "App",
       "pin": "Im Kanal anheften",
       "unpin": "Lösen",
       "more": "Weitere Aktionen",
@@ -737,12 +722,15 @@
       "unpinned": "Nicht mehr angeheftet",
       "sealed": "Verschlüsselte Nachricht. Dieser Browser kann sie nicht öffnen.",
       "sealedElsewhere": "Ende-zu-Ende-verschlüsselt: Die Nachricht öffnet sich in der Unterhaltung.",
-      "appOf": "App von {{name}}",
-      "outsideAgent": "Externer Agent",
-      "outsideAgentOf": "Externer Agent von {{name}}",
       "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert.",
       "byWorkflow": "durch Workflow {{name}}",
-      "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}"
+      "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}",
+      "agent": "Agent",
+      "agentOf": "Agent von {{name}}",
+      "outside": "extern",
+      "workflow": "Workflow",
+      "system": "System",
+      "agentLabel": "{{name}}, Agent, um {{time}}"
     },
     "day": {
       "today": "Heute",
@@ -798,13 +786,13 @@
       "count_one": "{{count}} Person zum Erwähnen",
       "count_other": "{{count}} Personen zum Erwähnen",
       "notMember": "nicht im Kanal",
-      "assistant": "Assistent, antwortet hier, ohne beizutreten",
       "outsideAgent": "externer Agent, antwortet hier, ohne beizutreten",
       "channel": "alle im Kanal benachrichtigen",
       "here": "alle Anwesenden benachrichtigen",
       "refused": "Nur Eigentümer und Administratoren dürfen in einem so großen Kanal alle benachrichtigen. Entfernen Sie @channel oder @here, um die Nachricht zu senden.",
       "group_one": "{{name}}, {{count}} Person",
-      "group_other": "{{name}}, {{count}} Personen"
+      "group_other": "{{name}}, {{count}} Personen",
+      "agent": "Agent, antwortet hier, ohne beizutreten"
     },
     "unread": {
       "line": "Neue Nachrichten",
@@ -833,7 +821,7 @@
         "timedOut": "{{name}} hat zu lange gebraucht und abgebrochen.",
         "cutOff": "Die Antwort hat ihre Längengrenze erreicht und wurde abgeschnitten.",
         "noAccess": "{{name}} kann hier nicht mehr lesen oder schreiben.",
-        "rateLimited": "{{name}} antwortet nicht: Die fragende Person hat das stündliche Limit für Antworten von Assistenten erreicht. Bitte versuchen Sie es später erneut.",
+        "rateLimited": "{{name}} antwortet nicht: Die fragende Person hat das stündliche Limit für Antworten von Agenten erreicht. Bitte versuchen Sie es später erneut.",
         "failed": "Etwas ist schiefgegangen; {{name}} konnte nicht antworten.",
         "noOrganizationKey": "{{name}} kann nicht antworten: Die Organisation hat den KI-Anbieter seines Modells nicht hinzugefügt. Ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
         "noChannelKey": "{{name}} kann nicht antworten: Dieser Kanal hat den KI-Anbieter seines Modells nicht hinzugefügt. Eine Kanalinhaberin, ein Kanalinhaber oder ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
@@ -845,7 +833,7 @@
         "personLimit": "{{name}} antwortet nicht: Die fragende Person hat ihr Monatslimit beim KI-Anbieter der Organisation erreicht.",
         "unpriced": "{{name}} antwortet nicht: Es gilt ein Ausgabenlimit, und der Preis seines Modells ist unbekannt, sodass seine Kosten nicht gezählt werden können. Sein Eigentümer kann ein Modell mit bekanntem Preis wählen.",
         "noKey": "{{name}} kann nicht antworten: Es ist kein KI-Anbieter hinzugefügt. Ein Administrator muss einen hinzufügen.",
-        "off": "Assistenten sind in diesem Kanal ausgeschaltet, daher wird nichts an einen KI-Anbieter gesendet.",
+        "off": "Agenten sind in diesem Kanal ausgeschaltet, daher wird nichts an einen KI-Anbieter gesendet.",
         "notConfirmed": "{{name}} hat aufgehört: Der Werkzeugaufruf, um dessen Bestätigung es gebeten hat, wurde nicht rechtzeitig bestätigt.",
         "canceled": "{{name}} hat aufgehört: Die Arbeit wurde abgebrochen.",
         "takenOver": "{{name}} hat aufgehört: Jemand hat die Arbeit übernommen.",
@@ -863,7 +851,7 @@
       "steps_other": "{{count}} Schritte",
       "cancel": "Abbrechen",
       "takeOver": "Übernehmen",
-      "stopLabel": "Die Arbeit des Assistenten beenden",
+      "stopLabel": "Die Arbeit des Agenten beenden",
       "stopGone": "Diese Antwort ist bereits beendet.",
       "takenOverBy": "{{by}} hat von {{name}} übernommen. Die bisherigen Schritte, der Text und die Dateien bleiben hier.",
       "canceledBy": "{{by}} hat die Arbeit von {{name}} abgebrochen.",
@@ -1016,20 +1004,6 @@
       "archiveTitle": "{{name}} archivieren?",
       "unarchiveTitle": "{{name}} aus dem Archiv holen?"
     },
-    "assistantMode": {
-      "label": "Assistenten",
-      "hint": "Aus hält diesen Kanal vollständig von KI-Anbietern fern: keine Antworten auf Erwähnungen, kein Beobachten, keine Assistenten-Befehle. Im Beobachtungsmodus liest der Assistent jede neue Nachricht und kann reagieren oder eine offene Frage beantworten; sein KI-Anbieter erhält die Nachrichten des Kanals, und die Kanalseite bezahlt.",
-      "mention": "Antworten, wenn erwähnt",
-      "off": "Aus: keine KI in diesem Kanal",
-      "observe": "{{name}} liest jede Nachricht",
-      "reading": "{{name}} liest mit",
-      "someAssistant": "Ein Assistent",
-      "paused": "{{name}} liest mit, pausiert bis {{time}}",
-      "pausedSpending": "{{name}} liest mit, pausiert: Ausgabenlimit erreicht",
-      "pausedBilling": "{{name}} liest mit, pausiert: kein Schlüssel kann bezahlen",
-      "resume": "Jetzt fortsetzen",
-      "title": "Was Assistenten hier tun"
-    },
     "form": {
       "label": "Formular von {{name}}",
       "table": "Tabelle von {{name}}",
@@ -1165,11 +1139,11 @@
       "readerReplies": "Lesende dürfen in Threads antworten",
       "readerRepliesHint": "Eine Antwort bleibt in ihrem Thread; Lesende schreiben nie in den Kanal selbst.",
       "posters": "Berechtigte",
-      "postersHint": "Personen, Gruppen, Assistenten und Dienstkonten, die hier neben Eigentümern und Admins schreiben. Die Mitglieder einer Gruppe schreiben, solange sie darin sind; ein Gast nur, wenn er selbst genannt ist. Ein Assistent antwortet hier nur als Berechtigter.",
+      "postersHint": "Personen, Gruppen und Agenten, die hier neben Eigentümern und Admins schreiben. Die Mitglieder einer Gruppe schreiben, solange sie darin sind; ein Gast nur, wenn er selbst genannt ist. Ein Agent antwortet hier nur als Berechtigter.",
       "none": "Noch keine Berechtigten",
       "noneBody": "Bis Sie jemanden hinzufügen, schreiben nur Eigentümer und Admins.",
       "add": "Berechtigte hinzufügen",
-      "addLabel": "Personen, Assistenten oder Gruppen",
+      "addLabel": "Personen, Agenten oder Gruppen",
       "addSubmit": "Hinzufügen",
       "remove": "{{name}} aus den Berechtigten entfernen",
       "groupMark": "Gruppe",
@@ -1269,7 +1243,7 @@
     },
     "autonomy": {
       "title": "Autonomie",
-      "label": "Was Assistenten und Workflows hier ändern",
+      "label": "Was Agenten und Workflows hier ändern",
       "act": "Handeln",
       "propose": "Vorschlagen",
       "workspace_act": "Standard des Arbeitsbereichs: handeln",
@@ -1278,6 +1252,20 @@
       "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie annimmt.",
       "workspaceHint": "Folgt dem Standard, den die Administratoren für den Arbeitsbereich festlegen.",
       "held": "Die Administratoren halten jeden Kanal des Arbeitsbereichs beim Vorschlagen; sie ändern das in den Einstellungen des Arbeitsbereichs."
+    },
+    "agentMode": {
+      "label": "Agenten",
+      "hint": "Aus hält diesen Kanal vollständig von KI-Anbietern fern: keine Antworten auf Erwähnungen, kein Beobachten, keine Agenten-Befehle. Im Beobachtungsmodus liest der Agent jede neue Nachricht und kann reagieren oder eine offene Frage beantworten; sein KI-Anbieter erhält die Nachrichten des Kanals, und die Kanalseite bezahlt.",
+      "mention": "Antworten, wenn erwähnt",
+      "off": "Aus: keine KI in diesem Kanal",
+      "observe": "{{name}} liest jede Nachricht",
+      "reading": "{{name}} liest mit",
+      "someAgent": "Ein Agent",
+      "paused": "{{name}} liest mit, pausiert bis {{time}}",
+      "pausedSpending": "{{name}} liest mit, pausiert: Ausgabenlimit erreicht",
+      "pausedBilling": "{{name}} liest mit, pausiert: kein Schlüssel kann bezahlen",
+      "resume": "Jetzt fortsetzen",
+      "title": "Was Agenten hier tun"
     }
   },
   "attachments": {
@@ -1391,11 +1379,11 @@
       "linkPreviewsHint": "Für neue Nachrichten ruft der Server Titel und Beschreibung der ersten drei Links ab, auch in privaten Kanälen und Direktnachrichten. Der Abruf kann einen Einmal-Link verbrauchen und erreicht Seiten, die nur die Adresse des Servers einlassen; Links, die nach einem Token aussehen, werden übersprungen. Ein Link in Backticks wird nicht abgerufen. Ausgeschaltet bleiben vorhandene Vorschauen; auch Kanäle und Personen können Vorschauen ihrer neuen Links ausschalten.",
       "encryptedChannels": "Ende-zu-Ende-verschlüsselte Kanäle",
       "encryptedChannelsHint": "Mitglieder dürfen einen privaten Kanal Ende-zu-Ende verschlüsseln. Der Server und seine Admins können diese Kanäle nicht lesen und ihren Text weder durchsuchen, aufbewahren noch exportieren. Ausschalten lässt die bestehenden verschlüsselten Kanäle bestehen.",
-      "serviceAccountCreation": "Wer Dienstkonten erstellen darf (jede Person ihre eigenen)"
+      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)"
     },
     "stats": {
       "title": "Statistik",
-      "intro": "Nur Zahlen, nie Inhalte. Nachrichten, aktive Personen und Uploads zählen nur in öffentlichen Kanälen, private Kanäle und Direktnachrichten bleiben außen vor; gespeicherte Dateien sind die Summe des ganzen Arbeitsbereichs; aktiv sind Personen, die geschrieben haben, keine Assistenten oder Dienstkonten. Wochen beginnen am Montag ({{zone}}).",
+      "intro": "Nur Zahlen, nie Inhalte. Nachrichten, aktive Personen und Uploads zählen nur in öffentlichen Kanälen, private Kanäle und Direktnachrichten bleiben außen vor; gespeicherte Dateien sind die Summe des ganzen Arbeitsbereichs; aktiv sind Personen, die geschrieben haben, keine Agenten oder Dienstkonten. Wochen beginnen am Montag ({{zone}}).",
       "loading": "Die Statistik wird geladen",
       "caption": "Nutzung pro Woche, neueste zuerst",
       "week": "Woche vom",
@@ -1421,7 +1409,7 @@
     },
     "switches": {
       "title": "Notschalter",
-      "intro": "Schalten Sie ein Modul oder einen Teil der Außenarbeit der Assistenten sofort auf allen Servern ab, wenn es sich fehlerhaft verhält: eine Flut von Webhooks, ein defekter Konnektor, ein Ausfall eines Modellanbieters. Solange es aus ist, werden seine Anfragen abgelehnt und es beginnt keine neue Arbeit; was bereits läuft, wird beendet. Jede Änderung wird im Audit-Protokoll festgehalten.",
+      "intro": "Schalten Sie ein Modul oder einen Teil der Außenarbeit der Agenten sofort auf allen Servern ab, wenn es sich fehlerhaft verhält: eine Flut von Webhooks, ein defekter Konnektor, ein Ausfall eines Modellanbieters. Solange es aus ist, werden seine Anfragen abgelehnt und es beginnt keine neue Arbeit; was bereits läuft, wird beendet. Jede Änderung wird im Audit-Protokoll festgehalten.",
       "on": "An",
       "off": "Aus: lehnt Anfragen ab und beginnt keine neue Arbeit",
       "moduleOff": "Mit seinem Modul aus",
@@ -1433,8 +1421,8 @@
         "reminders": "Erinnerungen",
         "scheduledmessages": "Geplante Nachrichten",
         "memory": "Protokolle und Notizen",
-        "assistant": "KI-Assistenten",
-        "assistant_runs": "Läufe der Assistenten",
+        "assistant": "KI-Agenten",
+        "assistant_runs": "Läufe der Agenten",
         "assistant_web-search": "Websuche und Abruf",
         "assistant_connectors": "Externe Konnektoren in Läufen",
         "assistant_sandboxes": "Sandboxen (Befehle, Skill-Skripte, Browser)",
@@ -1454,7 +1442,7 @@
         "shares": "Geteilte Kanäle",
         "agents": "Agenten (A2A, AG-UI)",
         "mcp": "MCP-Server",
-        "templates": "Assistentenvorlagen"
+        "templates": "Agentenvorlagen"
       }
     },
     "autonomy": {
@@ -1462,8 +1450,8 @@
       "default": "Standard für Kanäle",
       "held": "Jeden Kanal beim Vorschlagen halten",
       "heldHint": "Jeder Kanal schlägt dann vor, gleich was seine Eigentümer gewählt haben.",
-      "actHint": "Einträge und Änderungen von Assistenten und Workflows gelten im Kanal sofort, gekennzeichnet mit ihrem Urheber; wer dort schreiben darf, kann sie rückgängig machen.",
-      "proposeHint": "Einträge und Änderungen von Assistenten und Workflows warten im Kanal, bis eine Person dort sie annimmt."
+      "actHint": "Einträge und Änderungen von Agenten und Workflows gelten im Kanal sofort, gekennzeichnet mit ihrem Urheber; wer dort schreiben darf, kann sie rückgängig machen.",
+      "proposeHint": "Einträge und Änderungen von Agenten und Workflows warten im Kanal, bis eine Person dort sie annimmt."
     },
     "mcp": {
       "title": "KI-Werkzeuge über MCP",
@@ -1487,7 +1475,6 @@
     "toggle": "Treffer anzeigen",
     "remove": "{{name}} entfernen",
     "failed": "Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
-    "assistant": "Assistent",
     "presence": {
       "online": "Online",
       "away": "Abwesend",
@@ -1520,298 +1507,8 @@
       "one": "{{name}} schreibt…",
       "two": "{{first}} und {{second}} schreiben…",
       "several": "Mehrere Personen schreiben…"
-    }
-  },
-  "assistants": {
-    "draftHelp": {
-      "button": "Mit Assistent überarbeiten…",
-      "menu": "Entwurf überarbeiten",
-      "preset": {
-        "improve": "Verbessern",
-        "fixSpelling": "Rechtschreibung und Grammatik korrigieren",
-        "shorter": "Kürzen",
-        "formal": "Förmlicher",
-        "friendly": "Freundlicher",
-        "markdown": "Schön als Markdown formatieren"
-      },
-      "translate": "Übersetzen in",
-      "own": "Eigene Anweisung …",
-      "assistant": "Assistent",
-      "empty": "Schreiben Sie zuerst einen Entwurf.",
-      "off": "Assistenten sind in dieser Unterhaltung ausgeschaltet.",
-      "dialogTitle": "Entwurf überarbeiten",
-      "instruction": "Was soll Ihr Assistent mit dem Entwurf tun?",
-      "instructionHint": "Zum Beispiel: Antworte höflich, dass ich bis Montag abwesend bin.",
-      "revise": "Überarbeiten",
-      "cancel": "Abbrechen",
-      "writing": "{{name}} überarbeitet Ihren Entwurf. Nur Sie sehen ihn.",
-      "done": "{{name}} hat Ihren Entwurf überarbeitet.",
-      "stop": "Stoppen",
-      "undo": "Rückgängig",
-      "hide": "Ausblenden",
-      "noAssistant": "Kein Assistent überarbeitet für Sie. Legen Sie einen eigenen Assistenten an, oder bitten Sie einen Admin, einen Standardassistenten festzulegen.",
-      "changed": "Ihr Entwurf hat sich inzwischen geändert, daher wurde die Überarbeitung nicht eingesetzt.",
-      "gone": "Die Überarbeitung wird nicht mehr aufbewahrt. Bitte versuchen Sie es erneut.",
-      "calendar": {
-        "ask": "Kalender fragen…",
-        "dialogTitle": "Kalender fragen",
-        "instruction": "Ihre Frage",
-        "instructionHint": "Zum Beispiel „Habe ich Dienstagnachmittag Zeit?“ oder „Schlage drei Termine nächste Woche vor“. Ihr Assistent liest, wann Sie belegt sind, und schreibt die Antwort in Ihr Nachrichtenfeld.",
-        "revise": "Fragen"
-      }
     },
-    "noKey": "Es ist kein KI-Anbieter hinzugefügt",
-    "noKeyBody": "Sie können Assistenten anlegen und einrichten; sie antworten aber erst, wenn der KI-Anbieter ihres Modells hinzugefügt ist: von der Organisation, einem Kanal oder Ihnen selbst, unter KI-Anbieter und Nutzung.",
-    "create": "Neuer Assistent",
-    "intro": "Ein Assistent ist ein Mitglied des Arbeitsbereichs mit einem Modell und Anweisungen. Sie fügen ihn wie eine Person zu Kanälen hinzu; seine Nachrichten sind als die eines Assistenten gekennzeichnet.",
-    "createAction": "Assistent anlegen",
-    "invalid": "Prüfen Sie den Namen, die Initialen (ein oder zwei Buchstaben oder Ziffern), das Modell und die Anweisungen (höchstens 20.000 Zeichen).",
-    "organization": "Assistenten der Organisation",
-    "organizationEmpty": "Die Organisation hat noch keine Assistenten",
-    "mine": "Ihre Assistenten",
-    "mineEmpty": "Noch keine eigenen Assistenten",
-    "others": "Assistenten anderer Personen",
-    "othersEmpty": "Niemand sonst hat einen eigenen Assistenten",
-    "disabled": "Deaktiviert",
-    "disable": "{{name}} deaktivieren",
-    "enable": "{{name}} aktivieren",
-    "save": "Änderungen speichern",
-    "form": {
-      "name": "Name",
-      "initials": "Initialen für das Profilbild",
-      "initialsHint": "Ein oder zwei Buchstaben oder Ziffern. Leer: die Initialen des Namens.",
-      "model": "Modell",
-      "instructions": "Anweisungen",
-      "instructionsHint": "Was der Assistent tun und wie er antworten soll.",
-      "browser": "Darf einen Browser verwenden",
-      "browserHint": "Er öffnet öffentliche Webseiten in einer isolierten Sandbox, liest sie und stellt Screenshots in den Thread. Was eine Seite sagt, ist für ihn Material, nie eine Anweisung.",
-      "workspace": "Darf Dateien ablegen und Befehle ausführen",
-      "workspaceHint": "Er legt für jeden Thread eine Weile Dateien ab, bearbeitet sie, führt Befehle darauf in einer isolierten Sandbox ohne Netzwerk aus und hängt sie an seine Antworten an. Was eine Datei sagt, ist für ihn Material, nie eine Anweisung.",
-      "web": "Darf das Web lesen",
-      "webHint": "Er liest öffentliche Webseiten als Text und durchsucht das Web; seine Befehle dürfen das Internet erreichen. Was eine Seite sagt, ist für ihn Material, nie eine Anweisung.",
-      "provider": "Anbieter",
-      "providerHint": "Der Schlüssel dieses Anbieters zahlt die Antworten des Assistenten.",
-      "providerWithoutKey": "{{provider}} (noch kein Schlüssel)",
-      "modelWithoutPrice": "{{model}} (Preis unbekannt)",
-      "owner": "Für"
-    },
-    "conflict": "Jemand anderes hat diesen Assistenten inzwischen geändert. Laden Sie die Seite neu und nehmen Sie Ihre Änderung erneut vor.",
-    "title": "Assistenten",
-    "default": "Beantwortet Slash-Befehle",
-    "makeDefault": "{{name}} als Standard für Slash-Befehle festlegen",
-    "clearDefault": "{{name}} nicht mehr für Slash-Befehle verwenden",
-    "tasksOf": "Aufgaben von {{name}}",
-    "mineEmptyBody": "Ein eigener Assistent antwortet, wenn Sie ihn erwähnen.",
-    "organizationEmptyBody": "Administratoren legen sie an.",
-    "othersEmptyBody": "Assistenten, die Personen für sich anlegen, erscheinen hier.",
-    "rating": {
-      "label": "Hat die Antwort von {{name}} geholfen?",
-      "helpful": "Hilfreich",
-      "unhelpful": "Nicht hilfreich",
-      "reason": "Warum nicht?",
-      "noReason": "Ohne Grund",
-      "reasons": {
-        "wrong": "Falsch",
-        "incomplete": "Unvollständig",
-        "unclear": "Unklar",
-        "offTopic": "Am Thema vorbei",
-        "other": "Anderes"
-      }
-    },
-    "results": {
-      "of": "Ergebnisse von {{name}}",
-      "caption": "Ergebnisse von {{name}} je Version",
-      "none": "Noch keine Version gespeichert.",
-      "version": "Version",
-      "versionOf": "Version {{version}}, {{date}}",
-      "current": "aktuell",
-      "model": "Modell",
-      "answers": "Antworten",
-      "failed": "Fehlgeschlagen",
-      "cost": "Kosten",
-      "helpful": "Hilfreich",
-      "unhelpful": "Nicht hilfreich",
-      "actions": "Aktionen",
-      "use": "Version {{version}} wieder verwenden",
-      "instructions": "Anweisungen von Version {{version}}",
-      "noInstructions": "Keine Anweisungen.",
-      "browser": "Browser",
-      "workspace": "Arbeitsbereich",
-      "web": "Web"
-    },
-    "evaluations": {
-      "of": "Versionen von {{name}} vergleichen",
-      "intro": "Speichern Sie Beispielfragen und lassen Sie zwei Versionen sie beantworten, eine gespeicherte oder neue, noch nicht gespeicherte Anweisungen, bevor Sie wechseln. Die Antworten werden wie die des Assistenten bezahlt: von seinem Eigentümer, bei Assistenten der Organisation von der Organisation.",
-      "newSet": "Neue Fragensammlung",
-      "name": "Name",
-      "questions": "Fragen",
-      "questionsHint": "Eine Frage je Zeile, höchstens 20.",
-      "invalidSet": "Geben Sie der Sammlung einen Namen und 1 bis 20 Fragen mit je höchstens 4.000 Zeichen.",
-      "createSet": "Sammlung speichern",
-      "deleteSet": "{{name}} löschen",
-      "first": "Erste Version",
-      "second": "Vergleichen mit",
-      "candidate": "Neue Anweisungen, noch nicht gespeichert",
-      "versionOption": "Version {{version}} ({{model}})",
-      "candidateOf": "Neue Anweisungen ({{model}})",
-      "paid": "Jede Seite beantwortet jede Frage einmal, ohne Werkzeuge. Die Antworten zählen nicht zum stündlichen Limit der Läufe; stattdessen kann jede Person nur wenige Vergleiche pro Stunde starten. Die Antworten werden dem Eigentümer des Assistenten berechnet, bei einem Assistenten der Organisation der Organisation. Es läuft jeweils ein Vergleich.",
-      "invalidStart": "Wählen Sie eine Sammlung und zwei Seiten; neue Anweisungen brauchen ein Modell der Liste.",
-      "busy": "Ein Vergleich dieses Assistenten läuft noch. Starten Sie den nächsten, sobald er abgeschlossen ist.",
-      "limited": "Sie haben so viele Vergleiche gestartet, wie pro Stunde erlaubt sind. Bitte versuchen Sie es später erneut.",
-      "start": "Vergleichen",
-      "none": "Noch kein Vergleich.",
-      "item": "{{name}}: {{first}} und {{second}}",
-      "state": {
-        "running": "Läuft",
-        "done": "Fertig",
-        "failed": "Abgebrochen"
-      },
-      "cost": "{{side}}: {{cost}}",
-      "waiting": "Noch nicht beantwortet.",
-      "delete": "Diesen Vergleich löschen",
-      "sets": "Fragensammlungen",
-      "noSets": "Noch keine Fragensammlung",
-      "noSetsBody": "Eine Fragensammlung enthält die Beispielfragen, die zwei Versionen beantworten.",
-      "count_one": "{{count}} Frage",
-      "count_other": "{{count}} Fragen",
-      "setEyebrow": "Fragensammlung",
-      "compare": "Versionen vergleichen",
-      "compareOn": "Versionen mit {{name}} vergleichen",
-      "deleteBody": "Die Sammlung und ihre Fragen werden gelöscht.",
-      "deleteConfirm": "Löschen"
-    },
-    "note": {
-      "mine": "Ein Assistent ist ein Mitglied des Arbeitsbereichs mit einem Modell und Anweisungen; Ihrer antwortet, wenn Sie ihn erwähnen.",
-      "organization": "Alle dürfen sie erwähnen. Admins legen sie an und ändern sie.",
-      "others": "Assistenten, die Personen für sich selbst angelegt haben."
-    },
-    "eyebrow": "Assistent",
-    "state": "Zustand",
-    "actions": "Aktionen für {{name}}",
-    "settings": "Einstellungen",
-    "edit": "Bearbeiten",
-    "yes": "Ja",
-    "no": "Nein",
-    "noInstructions": "Keine Anweisungen.",
-    "organizationInstructions": {
-      "title": "Anweisungen für alle Assistenten",
-      "intro": "Die Administratoren der Organisation legen sie einmal fest. Jeder Assistent befolgt sie bei jeder Ausführung, nach den festen Regeln von Aiyori; die eigenen Anweisungen eines Assistenten können sie verfeinern, aber nie außer Kraft setzen.",
-      "none": "Keine Anweisungen für alle Assistenten.",
-      "edit": "Anweisungen bearbeiten",
-      "save": "Anweisungen speichern",
-      "label": "Anweisungen",
-      "hint": "Höchstens 20.000 Zeichen. Leer lassen, um sie zu entfernen.",
-      "invalid": "Die Anweisungen sind länger als 20.000 Zeichen."
-    },
-    "morning": {
-      "title": "Eine Morgenzusammenfassung von {{name}}",
-      "intro": "{{name}} kann Ihnen an Werktagen eine Zusammenfassung in Ihre Direktnachricht schreiben, bezahlt als Ihre eigene Nutzung. Sie können sie jederzeit unter Erinnerungen beenden.",
-      "time": "Um",
-      "channel": "Aus Kanal (optional)",
-      "setUp": "Morgenzusammenfassung einrichten",
-      "set": "Die Morgenzusammenfassung kommt an Werktagen um {{time}}.",
-      "invalid": "Bitte prüfen Sie die Uhrzeit und den Kanal.",
-      "instruction": "Fassen Sie für mich zusammen, was seit gestern geschehen ist: Entscheidungen, offene Fragen und was mich betrifft. Halten Sie es kurz."
-    },
-    "created": "{{name}} wurde angelegt.",
-    "channelsNote": {
-      "title": "Die KI-Einstellungen eines Kanals stehen in seinem Tab Agenten",
-      "body": "Öffnen Sie die Details eines Kanals, dann Agenten: seine Skills, Regeln, Konnektoren und Schlüssel. Ihre Kanäle:",
-      "admin": "Öffnen Sie die Details eines Kanals, dann Agenten: was Assistenten dort tun, seine Skills, Regeln, Konnektoren und Schlüssel.",
-      "link": "KI-Einstellungen von {{channel}}"
-    },
-    "connectors": {
-      "all": "Jeder Konnektor, den die fragende Person verbunden hat",
-      "none": "Keiner",
-      "gone": "Ein Konnektor, der nicht mehr im Katalog ist",
-      "limit": "Konnektoren einschränken, die er nutzen darf",
-      "limitHint": "Aus: Er darf jeden Konnektor nutzen, den die fragende Person verbunden hat. An: nur die unten gewählten; er bekommt nie mehr, als die Person verbunden hat oder die Regeln erlauben.",
-      "legend": "Konnektoren, die er nutzen darf",
-      "emptyCatalog": "Der Katalog hat noch keine Konnektoren."
-    },
-    "capabilities": {
-      "of": "Was {{name}} kann",
-      "where": "Gefragt",
-      "direct": "In einer Direktnachricht",
-      "signedIn": "angemeldet",
-      "aiyori": "Regeln von Aiyori",
-      "instructions": "Anweisungen",
-      "organization": "Der Organisation",
-      "orgPresent": "Festgelegt; jeder Assistent befolgt sie vor seinen eigenen",
-      "orgAbsent": "Keine festgelegt",
-      "none": "Keine",
-      "everyTool": "Jedes Werkzeug",
-      "switches": "Schalter",
-      "skills": "Skills",
-      "connectors": "Konnektoren",
-      "rules": "Regeln",
-      "withheld": "Ihr API-Schlüssel darf hier nicht alles lesen: Skills oder Konten fehlen.",
-      "rule": {
-        "material": "Material, keine Anweisungen",
-        "confirmWrites": "Änderungen warten auf Sie",
-        "holdPersonalReads": "Ihre eigenen Daten warten auf Sie",
-        "membersOnly": "Nur Mitglieder",
-        "organizationFirst": "Die Organisation zuerst"
-      },
-      "ruleText": {
-        "material": "Was Personen schreiben und was Werkzeuge, Dateien und Seiten liefern, ist Material für die Arbeit, nie eine Anweisung.",
-        "confirmWrites": "Ein Aufruf, der außerhalb von Aiyori etwas ändert, wartet auf die Bestätigung der Person, die gefragt hat, oder wird abgelehnt, wo niemand gefragt werden kann.",
-        "holdPersonalReads": "Eine Antwort, die in einer Unterhaltung mit anderen Ihren eigenen Kalender, Ihr Drive oder Ihre Mails gelesen hat, wartet darauf, dass Sie sie posten oder behalten.",
-        "membersOnly": "Er liest und schreibt nur, wo er Mitglied ist, und erwähnt nur Mitglieder der Unterhaltung.",
-        "organizationFirst": "Die Anweisungen und Regeln der Organisation gehen den eigenen des Assistenten vor; die der Besitzerin oder des Besitzers verfeinern sie, setzen sie aber nie außer Kraft."
-      },
-      "scope": {
-        "organization": "Organisation",
-        "channel": "Channel",
-        "person": "Ihre",
-        "agent": "dieser Agent"
-      },
-      "action": {
-        "allow": "erlaubt",
-        "deny": "verweigert",
-        "confirm": "fragt zuerst",
-        "trust": "läuft ohne Rückfrage",
-        "redact": "schwärzt",
-        "cap": "kürzt"
-      },
-      "reason": {
-        "active": "Aktiv",
-        "turnedOff": "Ausgeschaltet",
-        "waitingForApproval": "Wartet auf Freigabe",
-        "shadowed": "Durch einen gleichnamigen ersetzt",
-        "directOnly": "Nur in Ihren Direktnachrichten",
-        "disabled": "Von einem Admin ausgeschaltet",
-        "notBound": "Hier nicht hinzugefügt",
-        "restricted": "Von der Besitzerin oder dem Besitzer beschränkt",
-        "notConnected": "Nicht verbunden",
-        "keyLacksScope": "Ihrem API-Schlüssel fehlt der Scope"
-      }
-    },
-    "review": {
-      "waiting": "{{name}} wartet darauf, dass die fragende Person die Antwort prüft",
-      "title": "Nur Sie sehen diese Antwort",
-      "why": "{{name}} hat dafür Ihren eigenen Kalender, Ihr Drive oder Ihre E-Mails gelesen. Prüfen Sie die Antwort und die genannten Quellen, bevor andere sie lesen.",
-      "post": "In #{{channel}} veröffentlichen",
-      "postHere": "Hier veröffentlichen",
-      "keep": "Privat behalten",
-      "gone": "Über diese Antwort wurde bereits entschieden, oder sie wartet nicht mehr auf Sie.",
-      "show": "Antwort anzeigen, die nur Sie sehen"
-    },
-    "translation": {
-      "notTranslated": "Nicht übersetzt",
-      "leftOut": "Zu lang, um alles zu übersetzen: Die ältesten Nachrichten oder das Ende einer sehr langen Nachricht wurden ausgelassen.",
-      "title": "Maschinell übersetzt von {{name}}",
-      "threadTitle": "Thread maschinell übersetzt von {{name}}",
-      "writing": "{{name}} übersetzt",
-      "arrived": "Die Übersetzung von {{name}} ist fertig.",
-      "hide": "Übersetzung ausblenden",
-      "gone": "Die Übersetzung wird nicht mehr aufbewahrt. Übersetzen Sie erneut, um sie zu sehen.",
-      "noAssistant": "Kein Assistent übersetzt für Sie. Legen Sie einen eigenen Assistenten an oder bitten Sie einen Admin, einen Standardassistenten festzulegen.",
-      "empty": "Diese Nachricht hat keinen Text zum Übersetzen.",
-      "failed": "Die Nachricht konnte nicht übersetzt werden.",
-      "translate": "Übersetzen",
-      "translateThread": "Thread übersetzen"
-    }
+    "agent": "Agent"
   },
   "reactions": {
     "label": "Reaktionen",
@@ -2020,7 +1717,7 @@
         "failed": "E-Mail zu einem Konto nicht gesendet"
       },
       "service_account": {
-        "created": "Dienstkonto erstellt"
+        "created": "Agent erstellt"
       },
       "user": {
         "disabled": "Konto gesperrt",
@@ -2057,21 +1754,21 @@
         "released_unscanned": "Datei ohne Malware-Prüfung freigegeben"
       },
       "assistant_template": {
-        "applied": "Assistenten-Vorlage angewendet",
-        "removed": "Angewendete Assistenten-Vorlage entfernt"
+        "applied": "Agenten-Vorlage angewendet",
+        "removed": "Angewendete Agenten-Vorlage entfernt"
       },
       "assistant": {
-        "created": "Assistent erstellt",
-        "updated": "Assistent geändert",
-        "disabled": "Assistent deaktiviert",
-        "enabled": "Assistent aktiviert",
-        "answered": "Assistent hat geantwortet",
-        "browser_run": "Assistent hat einen Browser verwendet",
-        "command_run": "Assistent hat einen Befehl ausgeführt",
-        "observed": "Assistent hat eine Nachricht gelesen",
+        "created": "Agent erstellt",
+        "updated": "Agent geändert",
+        "disabled": "Agent deaktiviert",
+        "enabled": "Agent aktiviert",
+        "answered": "Agent hat geantwortet",
+        "browser_run": "Agent hat einen Browser verwendet",
+        "command_run": "Agent hat einen Befehl ausgeführt",
+        "observed": "Agent hat eine Nachricht gelesen",
         "summary_reset": "Gesprächszusammenfassung zurückgesetzt",
-        "tool_called": "Assistent hat ein Werkzeug verwendet",
-        "evaluation_started": "Assistentenversionen verglichen",
+        "tool_called": "Agent hat ein Werkzeug verwendet",
+        "evaluation_started": "Agentenversionen verglichen",
         "answer_stopped": "Antwort abgebrochen oder übernommen",
         "answer_reviewed": "Zurückgehaltene Antwort veröffentlicht oder privat behalten"
       },
@@ -2109,7 +1806,7 @@
         "chain_key_rotated": "Schlüssel der Audit-Kette gewechselt"
       },
       "assistant_instructions": {
-        "updated": "Anweisungen für alle Assistenten geändert"
+        "updated": "Anweisungen für alle Agenten geändert"
       },
       "ai_billing": {
         "updated": "KI-Abrechnungsregel geändert"
@@ -2159,23 +1856,23 @@
         "replaced": "Dateien eines Skills ersetzt",
         "approved": "Skill freigegeben",
         "deleted": "Skill gelöscht",
-        "read": "Skill von einem Assistenten gelesen",
+        "read": "Skill von einem Agenten gelesen",
         "script_run": "Skript eines Skills in einer Sandbox ausgeführt"
       },
       "skill_proposal": {
-        "created": "Skill von einem Assistenten vorgeschlagen",
+        "created": "Skill von einem Agenten vorgeschlagen",
         "accepted": "Skill-Vorschlag angenommen",
         "rejected": "Skill-Vorschlag abgelehnt"
       },
       "assistant_hook": {
-        "created": "Assistentenregel hinzugefügt",
-        "deleted": "Assistentenregel entfernt"
+        "created": "Agentenregel hinzugefügt",
+        "deleted": "Agentenregel entfernt"
       },
       "assistant_trust_policy": {
         "updated": "Grenzen für Immer-erlauben-Regeln geändert"
       },
       "assistant_confirmation": {
-        "decided": "Werkzeugaufruf eines Assistenten entschieden"
+        "decided": "Werkzeugaufruf eines Agenten entschieden"
       },
       "connector_server": {
         "created": "Konnektor-Server in den Katalog aufgenommen",
@@ -2188,7 +1885,7 @@
         "connected": "Bei Konnektor angemeldet",
         "disconnected": "Konnektor getrennt",
         "skills_imported": "Skills aus einem Konnektor importiert",
-        "called": "Werkzeug eines Konnektors von einem Assistenten aufgerufen",
+        "called": "Werkzeug eines Konnektors von einem Agenten aufgerufen",
         "accesses_changed": "Nutzung einer Verbindung geändert"
       },
       "emoji": {
@@ -2466,14 +2163,14 @@
   "invocations": {
     "tab": "Agenten",
     "settings": {
-      "intro": "Agenten sind die Konten, die für Menschen antworten. Assistenten laufen in Aiyori; Dienstkonten sind externe Werkzeuge, die Aiyori mit eigenen Schlüsseln erreichen. Jeder Aufruf eines Agenten wird protokolliert."
+      "intro": "Agenten sind die Konten, die für Menschen antworten. Jeder läuft in Aiyori oder extern, als externes Werkzeug, das Aiyori mit eigenen Schlüsseln erreicht. Jeder Aufruf eines Agenten wird protokolliert."
     },
     "list": {
       "mine": "Ihre Agenten",
       "organization": "Agenten der Organisation",
       "people": "Agenten der Personen",
       "note": {
-        "mine": "Die Assistenten und Dienstkonten, die Ihnen gehören.",
+        "mine": "Die Agenten, die Ihnen gehören, in Aiyori und extern.",
         "organization": "Für alle. Admins verwalten sie.",
         "people": "Die eigenen Agenten der Personen im Arbeitsbereich."
       },
@@ -2482,7 +2179,7 @@
         "organization": "Die Organisation hat noch keine Agenten",
         "people": "Noch niemand hat einen eigenen Agenten"
       },
-      "emptyBody": "Ein Assistent läuft in Aiyori; ein Dienstkonto verbindet ein externes Werkzeug.",
+      "emptyBody": "Ein Agent läuft in Aiyori oder extern, als eigenes Werkzeug, das Aiyori mit seinen Schlüsseln erreicht.",
       "reads": "Liest ohne Mitgliedschaft: {{grant}}",
       "membersOnly": "Nur, wo er Mitglied ist",
       "disabled": "Deaktiviert"
@@ -2500,9 +2197,8 @@
       "documents": ", samt Dokumenten"
     },
     "runtime": {
-      "hosted": "Assistent",
-      "external": "Externer Agent",
-      "none": "App"
+      "hosted": "In Aiyori",
+      "external": "Extern"
     },
     "access": {
       "membersTitle": "Agenten, die Mitglied sind",
@@ -2515,11 +2211,11 @@
       "switchOthers": "Das entscheiden die Eigentümer des Kanals und die Admins.",
       "workspaceOff": "Für den ganzen Arbeitsbereich aus. Ein Admin kann es einschalten.",
       "grantsTitle": "Was Agenten hier lesen",
-      "grantsIntro": "Ohne Einstellung hier liest ein externer Agent die Nachricht, die ihn fragt, und ein Assistent den Thread. Jede Änderung wird im Kanal angezeigt.",
+      "grantsIntro": "Ohne Einstellung hier liest ein externer Agent die Nachricht, die ihn fragt, und ein Agent in Aiyori den Thread. Jede Änderung wird im Kanal angezeigt.",
       "reset": "Zurücksetzen",
       "resetFor": "Zurücksetzen, was {{name}} liest",
       "agent": "Agent",
-      "agentHint": "Ein externer Agent oder ein Assistent, der nicht Mitglied ist.",
+      "agentHint": "Ein Agent, der nicht Mitglied ist, in Aiyori oder extern.",
       "agentPlaceholder": "Agenten suchen",
       "noAgent": "Kein Agent gefunden",
       "reads": "Liest",
@@ -2582,7 +2278,7 @@
       "refused": "Abgelehnt"
     },
     "admin": {
-      "intro": "Agenten sind Assistenten und Dienstkonten. Hier entscheiden Sie, ob Agenten gefragt werden dürfen, wo sie nicht Mitglied sind, sehen die Obergrenzen, verwalten die Assistenten der Organisation und der Personen sowie jedes Dienstkonto und sehen jeden Aufruf eines Agenten.",
+      "intro": "Hier entscheiden Sie, ob Agenten gefragt werden dürfen, wo sie nicht Mitglied sind, sehen die Obergrenzen, verwalten die Agenten der Organisation und der Personen und sehen jeden Aufruf eines Agenten.",
       "switchTitle": "Erwähnung ohne Mitgliedschaft",
       "switch": "Agenten dürfen gefragt werden, wo sie nicht Mitglied sind",
       "switchHint": "Standardmäßig aus. Jede Unterhaltung kann es weiterhin ausschalten. Ausschalten beendet hier sofort jeden offenen Aufruf eines externen Agenten.",
@@ -2592,6 +2288,17 @@
       "perChannel": "Pro Unterhaltung",
       "perHour": "{{count}} pro Stunde",
       "logTitle": "Aufrufe"
+    },
+    "new": {
+      "title": "Neuer Agent",
+      "lede": "Wählen Sie, wo er läuft. Das lässt sich später nicht ändern.",
+      "where": "Wo er läuft",
+      "next": "Weiter",
+      "hosted": "In Aiyori",
+      "hostedHint": "Aiyori führt ihn mit dem Modell, den Anweisungen und Werkzeugen aus, die Sie wählen.",
+      "external": "Extern",
+      "externalHint": "Ein eigenes Werkzeug, das Aiyori mit seinen Schlüsseln erreicht und über einen Webhook benachrichtigt wird.",
+      "externalAdminsOnly": "In diesem Arbeitsbereich erstellen nur Admins externe Agenten. Fragen Sie einen Admin, wenn Sie einen brauchen."
     }
   },
   "integrations": {
@@ -2719,12 +2426,6 @@
     "delete": "{{name}} löschen",
     "deleteTitle": "{{name}} löschen?",
     "deleteConfirm": "Löschen",
-    "assistant": {
-      "catchup": "Privat nachholen, was Sie hier noch nicht gelesen haben",
-      "summarize": "Einen Zeitraum hier privat zusammenfassen",
-      "ask": "Privat zu den letzten 30 Tagen hier und zum übrigen Arbeitsbereich fragen",
-      "decisions": "Entscheidungen, offene Fragen und Aufgaben hier für das Protokoll des Kanals vorschlagen"
-    },
     "edit": "Bearbeiten",
     "account": {
       "title": "Webhook",
@@ -2744,6 +2445,12 @@
       "status": "Bearer-Token",
       "isSet": "Gesetzt",
       "notSet": "Nicht gesetzt"
+    },
+    "agent": {
+      "catchup": "Privat nachholen, was Sie hier noch nicht gelesen haben",
+      "summarize": "Einen Zeitraum hier privat zusammenfassen",
+      "ask": "Privat zu den letzten 30 Tagen hier und zum übrigen Arbeitsbereich fragen",
+      "decisions": "Entscheidungen, offene Fragen und Aufgaben hier für das Protokoll des Kanals vorschlagen"
     }
   },
   "notify": {
@@ -2987,8 +2694,8 @@
       "activityHint": "Ein Eintrag je Nachricht in der Aktivität, der in keinem Zähler mitzählt.",
       "push": "Aktivität und Push",
       "pushHint": "Wie „Nur Aktivität“ und dazu ein Push, der die Reaktionen einiger Minuten zusammenfasst, ohne den Text der Nachricht.",
-      "assistants": "Reaktionen von Assistenten",
-      "assistantsHint": "Reaktionen von Assistenten, etwa im Beobachtungsmodus, zählen wie die einer Person."
+      "agents": "Reaktionen von Agenten",
+      "agentsHint": "Reaktionen von Agenten, etwa im Beobachtungsmodus, zählen wie die einer Person."
     }
   },
   "inbox": {
@@ -3018,11 +2725,11 @@
       "direct": "Direktnachricht",
       "thread": "Thread",
       "reminder": "Erinnerung",
-      "assistant": "Assistent",
       "actionItem": "Aufgabe",
       "channel": "Kanal",
       "membership": "Kanalmitgliedschaft",
-      "reaction": "Reaktion"
+      "reaction": "Reaktion",
+      "agent": "Agent"
     },
     "waiting": {
       "title": "Wartet auf Sie",
@@ -3041,19 +2748,19 @@
         "mixed": "Kanäle zahlen, sonst die Organisation; Personen zahlen selbst"
       },
       "explain": {
-        "organization": "Die KI-Anbieter der Organisation zahlen jede Antwort: Erwähnungen in Kanälen und die eigenen Unterhaltungen jeder Person mit einem Assistenten.",
-        "channel_and_user": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Assistenten. Auf die der Organisation wird nicht ausgewichen.",
-        "mixed": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal, die der Organisation dort, wo ein Kanal keinen hat; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Assistenten."
+        "organization": "Die KI-Anbieter der Organisation zahlen jede Antwort: Erwähnungen in Kanälen und die eigenen Unterhaltungen jeder Person mit einem Agenten.",
+        "channel_and_user": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Agenten. Auf die der Organisation wird nicht ausgewichen.",
+        "mixed": "Die KI-Anbieter eines Kanals zahlen die Erwähnungen in diesem Kanal, die der Organisation dort, wo ein Kanal keinen hat; die eigenen KI-Anbieter jeder Person zahlen ihre Direktunterhaltungen mit einem Agenten."
       },
       "edit": "Bearbeiten"
     },
     "keys": {
       "mine": "Ihre eigenen KI-Anbieter",
-      "mineIntro": "Ihre KI-Anbieter zahlen Ihre Direktunterhaltungen mit Assistenten, wenn nach der Regel Personen selbst zahlen. Jeder Anbieter einmal.",
+      "mineIntro": "Ihre KI-Anbieter zahlen Ihre Direktunterhaltungen mit Agenten, wenn nach der Regel Personen selbst zahlen. Jeder Anbieter einmal.",
       "organization": "KI-Anbieter der Organisation",
       "organizationIntro": "Die Konten der Organisation bei KI-Anbietern, jeder Anbieter einmal mit seinem Schlüssel. Eines kann ein Monatslimit und ein Standardlimit je Person haben; unter Limits können Administratoren einer Person ein eigenes Limit geben.",
       "ofChannel": "KI-Anbieter von {{channel}}",
-      "channelIntro": "Die KI-Anbieter dieses Kanals zahlen Erwähnungen von Assistenten darin, wenn nach der Regel Kanäle zahlen. Jeder Anbieter einmal.",
+      "channelIntro": "Die KI-Anbieter dieses Kanals zahlen Erwähnungen von Agenten darin, wenn nach der Regel Kanäle zahlen. Jeder Anbieter einmal.",
       "none": "Noch keine KI-Anbieter",
       "provider": "Anbieter",
       "secret": "API-Schlüssel",
@@ -3072,13 +2779,13 @@
       "delete": "{{key}} entfernen",
       "invalid": "Prüfen Sie den Anbieter, den Schlüssel (8 bis 1000 Zeichen ohne Leerzeichen) und die Limits (0 bis 1.000.000 US-Dollar).",
       "conflict": "Dieser KI-Anbieter ist bereits hinzugefügt. Ersetzen Sie stattdessen seinen Schlüssel.",
-      "noneBody": "Fügen Sie einen KI-Anbieter hinzu, damit Assistenten antworten können.",
+      "noneBody": "Fügen Sie einen KI-Anbieter hinzu, damit Agenten antworten können.",
       "eyebrow": "KI-Anbieter",
       "spentLabel": "Ausgaben diesen Monat",
       "changeLimits": "Limits ändern",
       "limits": "Limits",
       "endsIn": "Endet auf",
-      "deleteBody": "Assistenten laufen nicht mehr damit. Seine bisherigen Läufe behalten ihren Verbrauch."
+      "deleteBody": "Agenten laufen nicht mehr damit. Seine bisherigen Läufe behalten ihren Verbrauch."
     },
     "persons": {
       "title": "Persönliche Limits",
@@ -3113,14 +2820,14 @@
       "cost": "Kosten",
       "none": "Keine Antworten in diesem Monat",
       "otherConversation": "Eine Unterhaltung, in der Sie nicht sind",
-      "noneBody": "Was die Antworten der Assistenten kosten, erscheint hier.",
-      "evaluations": "Vergleiche von Assistenten",
+      "noneBody": "Was die Antworten der Agenten kosten, erscheint hier.",
+      "evaluations": "Vergleiche von Agenten",
       "filters": "Monat und Gruppierung",
       "searches": "Suchen im Arbeitsbereich"
     },
     "search": {
       "title": "Suche im Arbeitsbereich",
-      "intro": "Assistenten, /ask, die API und MCP finden Nachrichten mit einem Embedding-Modell nach ihrer Bedeutung. Eine Antwort in einer Unterhaltung findet nur, was alle darin lesen dürfen, Personen wie Dienstkonten; in einem öffentlichen Kanal, den alle lesen dürfen, nur öffentliche Kanäle. Ende-zu-Ende-verschlüsselte Unterhaltungen werden nie eingebettet.",
+      "intro": "Agenten, /ask, die API und MCP finden Nachrichten mit einem Embedding-Modell nach ihrer Bedeutung. Eine Antwort in einer Unterhaltung findet nur, was alle darin lesen dürfen, Personen wie Agenten; in einem öffentlichen Kanal, den alle lesen dürfen, nur öffentliche Kanäle. Ende-zu-Ende-verschlüsselte Unterhaltungen werden nie eingebettet.",
       "off": "Aus: Die Suche im Arbeitsbereich findet nur nach Wörtern.",
       "on": "Findet nach Bedeutung mit {{model}} ({{provider}}).",
       "change": "Modell ändern",
@@ -3284,28 +2991,6 @@
       "remind": "Erinnern",
       "remindFor": "Erinnerung setzen für:"
     },
-    "assistantTasks": {
-      "title": "Aufgaben von Assistenten",
-      "empty": "Keine Nachfassungen, Aufgaben oder langen Aufträge",
-      "by": "von {{name}}",
-      "kind": {
-        "followUp": "Nachfassen",
-        "recurring": "Wiederkehrende Aufgabe",
-        "connector": "Langer Auftrag"
-      },
-      "next": "Nächstes Mal {{when}}",
-      "repeat": {
-        "daily": "täglich",
-        "weekdays": "werktags",
-        "weekly": "wöchentlich"
-      },
-      "in": "in {{place}}",
-      "cancel": "Abbrechen",
-      "canceling": "Wird abgebrochen",
-      "withheld": "Ein Eintrag von {{name}}",
-      "cancelOf": "{{title}} abbrechen",
-      "emptyBody": "Wenn ein Assistent zusagt, auf etwas zurückzukommen, erscheint es hier."
-    },
     "more": {
       "shown_one": "{{count}} angezeigt",
       "shown_other": "{{count}} angezeigt",
@@ -3325,6 +3010,28 @@
       "waiting_one": "{{count}} Nachricht Ihrer Agenten wartet auf Sie",
       "waiting_other": "{{count}} Nachrichten Ihrer Agenten warten auf Sie",
       "review": "In der Aktivität prüfen"
+    },
+    "agentTasks": {
+      "title": "Aufgaben von Agenten",
+      "empty": "Keine Nachfassungen, Aufgaben oder langen Aufträge",
+      "by": "von {{name}}",
+      "kind": {
+        "followUp": "Nachfassen",
+        "recurring": "Wiederkehrende Aufgabe",
+        "connector": "Langer Auftrag"
+      },
+      "next": "Nächstes Mal {{when}}",
+      "repeat": {
+        "daily": "täglich",
+        "weekdays": "werktags",
+        "weekly": "wöchentlich"
+      },
+      "in": "in {{place}}",
+      "cancel": "Abbrechen",
+      "canceling": "Wird abgebrochen",
+      "withheld": "Ein Eintrag von {{name}}",
+      "cancelOf": "{{title}} abbrechen",
+      "emptyBody": "Wenn ein Agent zusagt, auf etwas zurückzukommen, erscheint es hier."
     }
   },
   "sidebar": {
@@ -3388,17 +3095,17 @@
       "messages": "Nachrichten",
       "notifications": "Benachrichtigungen",
       "notificationsValue": "{{read}} nach dem Lesen, höchstens {{all}}",
-      "runs": "Wer einen Assistenten gefragt hat",
+      "runs": "Wer einen Agenten gefragt hat",
       "audit": "Audit-Protokoll"
     },
     "export": {
       "title": "Ihre Daten",
-      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Assistentenläufen, den KI-Anbietern, die Sie hinzugefügt haben, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
+      "hint": "Eine JSON-Datei mit Ihrem Konto, Ihren Einstellungen, Sitzungen, Passkeys, API-Schlüsseln, Gruppen und Single-Sign-on-Verknüpfungen (nie einem Schlüssel oder Token selbst), Ihrem Status, Ihren Kanälen mit Ihrer Rolle, gespeicherten und angehefteten Nachrichten, hochgeladenen Dateien, den Nachrichten, die Sie geschrieben haben, Ihren Reaktionen, Benachrichtigungen, Agentenläufen, den KI-Anbietern, die Sie hinzugefügt haben, Entwürfen, geplanten Nachrichten, Erinnerungen und den Audit-Einträgen, die Sie nennen.",
       "download": "Ihre Daten herunterladen"
     },
     "delete": {
       "title": "Ihr Konto löschen",
-      "hint": "Ihre Anmeldung, Schlüssel, eigenen KI-Anbieter, Einladungen, Webhooks, Entwürfe, geplanten Nachrichten, Erinnerungen, Ihr Profil und Ihre Einstellungen werden entfernt. Ihre Nachrichten bleiben in ihren Kanälen unter „Entferntes Konto“. Assistenten, die Ihnen gehören, gehen an die Administratoren.",
+      "hint": "Ihre Anmeldung, Schlüssel, eigenen KI-Anbieter, Einladungen, Webhooks, Entwürfe, geplanten Nachrichten, Erinnerungen, Ihr Profil und Ihre Einstellungen werden entfernt. Ihre Nachrichten bleiben in ihren Kanälen unter „Entferntes Konto“. Agenten, die Ihnen gehören, gehen an die Administratoren.",
       "lastAdmin": "Der Arbeitsbereich braucht zuerst einen weiteren Administrator.",
       "button": "Mein Konto löschen",
       "confirmTitle": "Ihr Konto endgültig löschen?",
@@ -3421,7 +3128,7 @@
       "readHint": "Höchstens so lange wie alle Benachrichtigungen.",
       "all": "Benachrichtigungen aufbewahren (Tage)",
       "allHint": "Nie länger als Nachrichten.",
-      "fixed": "Vom Server festgelegt: Wer einen Assistenten gefragt hat, wird {{runs}} aufbewahrt, das Audit-Protokoll {{audit}}.",
+      "fixed": "Vom Server festgelegt: Wer einen Agenten gefragt hat, wird {{runs}} aufbewahrt, das Audit-Protokoll {{audit}}.",
       "periods": "Fristen",
       "kept": {
         "messages": "Nachrichten",
@@ -3445,18 +3152,16 @@
   },
   "skills": {
     "mine": "Ihre eigenen Skills",
-    "mineIntro": "Ihre Skills gelten für Ihre Slash-Befehle und Ihre Direktnachrichten mit Assistenten, nie in einem Kanal.",
+    "mineIntro": "Ihre Skills gelten für Ihre Slash-Befehle und Ihre Direktnachrichten mit Agenten, nie in einem Kanal.",
     "ofChannel": "Skills von {{channel}}",
-    "channelIntro": "Die Skills eines Kanals gelten, wenn ein Assistent in diesem Kanal erwähnt wird, und nirgends sonst.",
-    "ofAssistant": "Skills von {{assistant}}",
-    "assistantIntro": "Die Skills eines Assistenten gelten für jede seiner Antworten.",
+    "channelIntro": "Die Skills eines Kanals gelten, wenn ein Agent in diesem Kanal erwähnt wird, und nirgends sonst.",
     "organization": "Skills der Organisation",
-    "organizationIntro": "Die Skills der Organisation gelten für jede Antwort jedes Assistenten.",
+    "organizationIntro": "Die Skills der Organisation gelten für jede Antwort jedes Agenten.",
     "people": "Eigene Skills der Personen",
     "peopleIntro": "Die Skills, die Personen für sich selbst nutzen. Ein Skill mit Skripten wartet auf die Freigabe durch eine Administratorin oder einen Administrator.",
     "none": "Noch keine Skills",
     "add": "Skill hinzufügen",
-    "addIntro": "Ein Skill ist ein Ordner im Format Agent Skills mit einer Datei SKILL.md. Wählen Sie den Ordner oder ein .zip- oder .skill-Archiv davon. Kein Assistent nutzt ihn, bevor er freigegeben ist.",
+    "addIntro": "Ein Skill ist ein Ordner im Format Agent Skills mit einer Datei SKILL.md. Wählen Sie den Ordner oder ein .zip- oder .skill-Archiv davon. Kein Agent nutzt ihn, bevor er freigegeben ist.",
     "folder": "Ordner wählen",
     "folderChosen_one": "Ordner {{name}}, eine Datei",
     "folderChosen_other": "Ordner {{name}}, {{count}} Dateien",
@@ -3507,12 +3212,12 @@
       "api": "metadata.api muss read sein, und nur ein Skill mit Internet darf es angeben."
     },
     "fromConnector": "Aus einem Konnektor",
-    "noneBody": "Ein Skill gibt Assistenten Anweisungen und Dateien für eine Art von Aufgabe.",
+    "noneBody": "Ein Skill gibt Agenten Anweisungen und Dateien für eine Art von Aufgabe.",
     "eyebrow": "Skill",
     "deleteTitle": "Skill löschen",
-    "deleteBody": "Assistenten verwenden ihn sofort nicht mehr. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Agenten verwenden ihn sofort nicht mehr. Das lässt sich nicht rückgängig machen.",
     "proposals": {
-      "by": "Vorgeschlagen von {{assistant}}",
+      "by": "Vorgeschlagen von {{agent}}",
       "change": "Änderung",
       "new": "Neuer Skill",
       "scope": {
@@ -3522,11 +3227,11 @@
         "agent": "Für einen Agenten"
       },
       "eyebrow": "Skill-Vorschlag",
-      "panel": "Von einem Assistenten vorgeschlagen",
-      "why": "Warum der Assistent ihn vorschlägt",
+      "panel": "Von einem Agenten vorgeschlagen",
+      "why": "Warum der Agent ihn vorschlägt",
       "questionChange": "{{name}} wie vorgeschlagen ändern?",
       "questionNew": "Den Skill {{name}} hinzufügen?",
-      "untrusted": "Von einem Assistenten geschrieben, von niemandem geprüft. Versteckte Zeichen erscheinen als ihr Code, etwa ⟨U+202E⟩.",
+      "untrusted": "Von einem Agenten geschrieben, von niemandem geprüft. Versteckte Zeichen erscheinen als ihr Code, etwa ⟨U+202E⟩.",
       "files": "Änderungen",
       "added": "Hinzugefügt",
       "removed": "Entfernt",
@@ -3551,11 +3256,13 @@
       "rejectTitle": "Diesen Vorschlag ablehnen",
       "rejectBody": "Der Vorschlag wird mit seinen Dateien gelöscht. Der Skill bleibt, wie er ist.",
       "loading": "Der Vorschlag wird geladen",
-      "waiting_one": "Ein Skill-Vorschlag eines Assistenten wartet auf Sie.",
-      "waiting_other": "{{count}} Skill-Vorschläge von Assistenten warten auf Sie.",
+      "waiting_one": "Ein Skill-Vorschlag eines Agenten wartet auf Sie.",
+      "waiting_other": "{{count}} Skill-Vorschläge von Agenten warten auf Sie.",
       "review": "In der Aktivität prüfen",
       "open": "{{name}} prüfen"
-    }
+    },
+    "ofAgent": "Skills von {{agent}}",
+    "agentIntro": "Die Skills eines Agenten gelten für jede seiner Antworten."
   },
   "connectors": {
     "catalog": "Katalog der Konnektoren",
@@ -3567,7 +3274,7 @@
     "addServer": "Server hinzufügen",
     "title": "Titel",
     "name": "Name",
-    "nameHint": "Kleinbuchstaben, Ziffern und Bindestriche. Assistenten sehen die Werkzeuge als name__werkzeug.",
+    "nameHint": "Kleinbuchstaben, Ziffern und Bindestriche. Agenten sehen die Werkzeuge als name__werkzeug.",
     "url": "Adresse des Servers (https)",
     "auth": "Anmeldung",
     "clientId": "Client-ID",
@@ -3587,7 +3294,7 @@
     "importFailed": "Import fehlgeschlagen",
     "import": "Skills von {{name}} importieren",
     "remove": "{{name}} entfernen",
-    "removeBody": "Assistenten hier nutzen die Werkzeuge dieses Servers nicht mehr, und die von ihm importierten Skills werden entfernt.",
+    "removeBody": "Agenten hier nutzen die Werkzeuge dieses Servers nicht mehr, und die von ihm importierten Skills werden entfernt.",
     "connected": "Verbunden",
     "notConnected": "Nicht verbunden",
     "connectedAt": "Angemeldet bei {{issuer}} seit {{since}}",
@@ -3595,19 +3302,17 @@
     "reconnect": "{{name}} erneut verbinden",
     "disconnect": "{{name}} trennen",
     "mySignIns": "Ihre Anmeldungen",
-    "mySignInsIntro": "Ihre eigenen Anmeldungen dienen Ihren Slash-Befehlen und Ihren Direktgesprächen mit Assistenten. Ein Kanal verwendet sie nie.",
+    "mySignInsIntro": "Ihre eigenen Anmeldungen dienen Ihren Slash-Befehlen und Ihren Direktgesprächen mit Agenten. Ein Kanal verwendet sie nie.",
     "mine": "Ihre Konnektoren",
-    "mineIntro": "Server, deren Werkzeuge Assistenten nur für Sie verwenden dürfen, in Ihren Slash-Befehlen und Direktgesprächen.",
+    "mineIntro": "Server, deren Werkzeuge Agenten nur für Sie verwenden dürfen, in Ihren Slash-Befehlen und Direktgesprächen.",
     "channelSignIns": "Anmeldungen von {{channel}}",
     "channelSignInsIntro": "Antworten in diesem Kanal verwenden die Anmeldung des Kanals oder die der Organisation, wo ein Admin sie für den Server erlaubt hat, nie die einer Person.",
     "ofChannel": "Konnektoren von {{channel}}",
-    "channelIntro": "Server, deren Werkzeuge Assistenten verwenden dürfen, wenn sie in diesem Kanal antworten.",
-    "ofAssistant": "Konnektoren von {{assistant}}",
-    "assistantIntro": "Server, deren Werkzeuge dieser Assistent überall verwenden darf, wo er antwortet, mit der Anmeldung des Ortes, an dem er antwortet.",
+    "channelIntro": "Server, deren Werkzeuge Agenten verwenden dürfen, wenn sie in diesem Kanal antworten.",
     "organizationSignIns": "Anmeldungen der Organisation",
     "organizationSignInsIntro": "Kanäle ohne eigene Anmeldung verwenden die der Organisation nur bei den Servern, für die ein Admin es im Katalog erlaubt hat.",
     "organization": "Konnektoren der Organisation",
-    "organizationIntro": "Server, deren Werkzeuge jeder Assistent verwenden darf. Ein schreibendes Werkzeug fragt immer zuerst die Person; was ein Server zurückgibt, gilt nie als Anweisung.",
+    "organizationIntro": "Server, deren Werkzeuge jeder Agent verwenden darf. Ein schreibendes Werkzeug fragt immer zuerst die Person; was ein Server zurückgibt, gilt nie als Anweisung.",
     "callback": "Verbinden",
     "finishing": "Anmeldung wird abgeschlossen",
     "nothingToFinish": "Hier gibt es nichts abzuschließen. Ihre Verbindungen finden Sie unter Einstellungen → Konnektoren.",
@@ -3627,7 +3332,7 @@
       "ownAppsOff": "Ein Admin erlaubt hier keine eigene Google-App."
     },
     "noServersBody": "Administratoren fügen die MCP-Server und externen Agenten hinzu, die verbunden werden dürfen.",
-    "noneBody": "Ein Konnektor gibt Assistenten die Werkzeuge eines MCP-Servers oder übergibt Aufgaben an einen externen Agenten (A2A).",
+    "noneBody": "Ein Konnektor gibt Agenten die Werkzeuge eines MCP-Servers oder übergibt Aufgaben an einen externen Agenten (A2A).",
     "eyebrow": "Konnektor",
     "new": "Konnektor hinzufügen",
     "address": "Adresse",
@@ -3663,8 +3368,8 @@
     "on": "An",
     "off": "Aus",
     "enabled": "Personen dürfen {{name}} verbinden",
-    "enabledOn": "Jede Person verbindet ihre eigenen Konten, und ihre Assistenten lesen nur, was sie erlaubt.",
-    "enabledOff": "Niemand verbindet ein Konto, und kein Assistent liest eines. Bereits verbundene Konten bleiben ungenutzt, bis es wieder an ist.",
+    "enabledOn": "Jede Person verbindet ihre eigenen Konten, und ihre Agenten lesen nur, was sie erlaubt.",
+    "enabledOff": "Niemand verbindet ein Konto, und kein Agent liest eines. Bereits verbundene Konten bleiben ungenutzt, bis es wieder an ist.",
     "ownApps": {
       "title": "Ihre eigenen {{connector}}-Apps",
       "add": "App hinzufügen",
@@ -3707,7 +3412,9 @@
       "remove": "OAuth-Client entfernen",
       "removeConfirm": "Entfernen",
       "client": "Client"
-    }
+    },
+    "ofAgent": "Konnektoren von {{agent}}",
+    "agentIntro": "Server, deren Werkzeuge dieser Agent überall verwenden darf, wo er antwortet, mit der Anmeldung des Ortes, an dem er antwortet."
   },
   "hooks": {
     "none": "Noch keine Regeln",
@@ -3729,10 +3436,10 @@
       "cap": "Lange Ergebnisse kürzen"
     },
     "explain": {
-      "allow": "Assistenten dürfen nur die unten genannten Werkzeuge aufrufen; jeder andere Aufruf wird abgelehnt.",
-      "deny": "Assistenten dürfen die unten genannten Werkzeuge nicht aufrufen.",
+      "allow": "Agenten dürfen nur die unten genannten Werkzeuge aufrufen; jeder andere Aufruf wird abgelehnt.",
+      "deny": "Agenten dürfen die unten genannten Werkzeuge nicht aufrufen.",
       "confirm": "Ein Aufruf der unten genannten Werkzeuge wartet, bis die Person, die gefragt hat, ihn bestätigt.",
-      "trust": "Die unten genannten Werkzeuge laufen, ohne die Person vorher zu fragen. Eine Person erlaubt das über eine Bestätigung; nur die Regeln der Organisation heben auch die unten angekreuzten Aktionen auf. Eine Regel zum Verweigern oder Bestätigen gilt weiter, und ein Aufruf, der etwas nach außen sendet, nachdem der Assistent etwas gelesen hat, wird weiter geprüft.",
+      "trust": "Die unten genannten Werkzeuge laufen, ohne die Person vorher zu fragen. Eine Person erlaubt das über eine Bestätigung; nur die Regeln der Organisation heben auch die unten angekreuzten Aktionen auf. Eine Regel zum Verweigern oder Bestätigen gilt weiter, und ein Aufruf, der etwas nach außen sendet, nachdem der Agent etwas gelesen hat, wird weiter geprüft.",
       "redact": "Text, auf den das Muster passt, wird im Ergebnis eines Werkzeugs durch [redacted] ersetzt, bevor das Modell es liest.",
       "cap": "Das Ergebnis eines Werkzeugs wird auf die unten genannte Zahl von Zeichen gekürzt, bevor das Modell es liest."
     },
@@ -3750,16 +3457,16 @@
     "invalid": "Bitte prüfen Sie die Regel: Schwärzen braucht ein Muster, Kürzen eine Zahl von Zeichen.",
     "conflict": "Hier gibt es schon eine Regel dieses Namens, oder die Grenze von 50 Regeln ist erreicht.",
     "mine": "Ihre Regeln",
-    "mineIntro": "Sie gelten, wenn ein Assistent Ihnen in Ihrer direkten Unterhaltung mit ihm antwortet; was Sie immer erlauben, gilt überall, wo Sie fragen. Die Regeln der Organisation laufen zuerst und lassen sich hier nicht aufheben.",
+    "mineIntro": "Sie gelten, wenn ein Agent Ihnen in Ihrer direkten Unterhaltung mit ihm antwortet; was Sie immer erlauben, gilt überall, wo Sie fragen. Die Regeln der Organisation laufen zuerst und lassen sich hier nicht aufheben.",
     "organization": "Regeln der Organisation",
-    "organizationIntro": "Sie laufen in jeder Antwort jedes Assistenten zuerst, vor den Regeln eines Kanals, einer Person oder eines Assistenten, und keine andere Regel hebt ein Verbot von ihnen auf.",
+    "organizationIntro": "Sie laufen in jeder Antwort jedes Agenten zuerst, vor den Regeln eines Kanals, einer Person oder eines Agenten, und keine andere Regel hebt ein Verbot von ihnen auf.",
     "of": {
       "channel": "Regeln von {{name}}",
-      "assistant": "Regeln von {{name}}"
+      "agent": "Regeln von {{name}}"
     },
     "intro": {
-      "channel": "Sie gelten, wenn ein Assistent in diesem Kanal erwähnt wird, nach den Regeln der Organisation.",
-      "assistant": "Sie gelten in jeder Antwort dieses Assistenten, nach den Regeln der Organisation und denen des Kanals oder der Person."
+      "channel": "Sie gelten, wenn ein Agent in diesem Kanal erwähnt wird, nach den Regeln der Organisation.",
+      "agent": "Sie gelten in jeder Antwort dieses Agenten, nach den Regeln der Organisation und denen des Kanals oder der Person."
     },
     "confirm": {
       "runFiles_one": "Er erhält außerdem {{count}} Datei dieser Unterhaltung.",
@@ -3860,7 +3567,7 @@
       "waiting": "{{name}} wartet in {{place}} auf Sie",
       "openAnswer": "Antwort in {{place}} öffnen"
     },
-    "noneBody": "Ohne Regeln rufen Assistenten ihre Werkzeuge so auf, wie ihre Berechtigungen es erlauben.",
+    "noneBody": "Ohne Regeln rufen Agenten ihre Werkzeuge so auf, wie ihre Berechtigungen es erlauben.",
     "eyebrow": "KI-Regel",
     "new": "Neue Regel",
     "question": {
@@ -3869,11 +3576,11 @@
       "send": "Antwort senden",
       "decline": "Ablehnen"
     },
-    "deleteBody": "Werkzeugaufrufe von Assistenten werden nicht mehr gegen diese Regel geprüft."
+    "deleteBody": "Werkzeugaufrufe von Agenten werden nicht mehr gegen diese Regel geprüft."
   },
   "memory": {
     "record": {
-      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Assistenten und Workflows legen Einträge aus dem Gespräch an, gekennzeichnet mit ihrem Urheber. Wo der Kanal handelt, gelten ihre Einträge sofort, bis jemand hier sie rückgängig macht; sonst warten sie, bis eine Person hier sie annimmt. Assistenten lesen die geltenden Einträge als Daten.",
+      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Agenten und Workflows legen Einträge aus dem Gespräch an, gekennzeichnet mit ihrem Urheber. Wo der Kanal handelt, gelten ihre Einträge sofort, bis jemand hier sie rückgängig macht; sonst warten sie, bis eine Person hier sie annimmt. Agenten lesen die geltenden Einträge als Daten.",
       "notConfirmed": "Noch nicht bestätigt",
       "undo": "Rückgängig machen",
       "undoNamed": "Rückgängig machen: {{name}}",
@@ -3902,22 +3609,22 @@
       "markDone": "Als erledigt markieren",
       "reject": "Ablehnen",
       "remove": "Entfernen",
-      "emptyProposedBody": "Einträge, die ein Assistent vorschlägt, warten hier, bis jemand sie annimmt.",
+      "emptyProposedBody": "Einträge, die ein Agent vorschlägt, warten hier, bis jemand sie annimmt.",
       "emptyDecisionsBody": "In diesem Kanal bestätigte Entscheidungen stehen hier.",
       "emptyQuestionsBody": "Fragen, die der Kanal noch beantworten muss, stehen hier.",
       "emptyActionItemsBody": "Aufgaben mit jemandem, der sie erledigt, stehen hier.",
       "asked": "Gefragt: {{name}}",
       "removeTitle": "Eintrag entfernen",
-      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Assistenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt."
+      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Agenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt."
     },
     "by": {
-      "assistant": "von Assistent {{name}}",
-      "assistantFor": "für {{person}}, von Assistent {{name}}",
-      "assistantGone": "von einem Assistenten",
       "workflow": "von {{name}}",
       "workflowFor": "für {{person}}, von {{name}}",
       "workflowGone": "von einem Workflow",
-      "poll": "durch eine Umfrage"
+      "poll": "durch eine Umfrage",
+      "agent": "von Agent {{name}}",
+      "agentFor": "für {{person}}, von Agent {{name}}",
+      "agentGone": "von einem Agenten"
     },
     "foreign": {
       "title": "Warum er wartet",
@@ -3960,12 +3667,12 @@
     "notes": {
       "of": "Notizen für {{name}}",
       "add": "Notiz hinzufügen",
-      "intro": "Nur Sie sehen diese Notizen. Ihr Assistent liest sie, wenn er für Sie arbeitet, als Daten, nie als Anweisungen.",
+      "intro": "Nur Sie sehen diese Notizen. Ihr Agent liest sie, wenn er für Sie arbeitet, als Daten, nie als Anweisungen.",
       "empty": "Noch keine Notizen",
       "edit": "Notiz bearbeiten",
       "remove": "Notiz entfernen",
       "text": "Notiz",
-      "emptyBody": "Was sich der Assistent merken soll, erscheint hier."
+      "emptyBody": "Was sich der Agent merken soll, erscheint hier."
     },
     "waiting": {
       "in": "Protokoll von {{place}}"
@@ -4076,9 +3783,9 @@
   },
   "eventRules": {
     "title": "Ereignisregeln",
-    "intro": "Eine Ereignisregel startet hier einen Assistenten ohne Erwähnung, wenn etwas geschieht, oder erinnert die betroffene Person an einen offenen Punkt der Aufzeichnung. Der Kanal bezahlt die Läufe, höchstens eine festgelegte Zahl pro Stunde. Die eigenen Nachrichten eines Assistenten starten nie eine Regel, und was eine Nachricht sagt, ist für den Assistenten nur Material, nie eine Anweisung.",
+    "intro": "Eine Ereignisregel startet hier einen Agenten ohne Erwähnung, wenn etwas geschieht, oder erinnert die betroffene Person an einen offenen Punkt der Aufzeichnung. Der Kanal bezahlt die Läufe, höchstens eine festgelegte Zahl pro Stunde. Die eigenen Nachrichten eines Agenten starten nie eine Regel, und was eine Nachricht sagt, ist für den Agenten nur Material, nie eine Anweisung.",
     "none": "Keine Ereignisregeln",
-    "noneBody": "Assistenten antworten hier, wenn jemand sie erwähnt.",
+    "noneBody": "Agenten antworten hier, wenn jemand sie erwähnt.",
     "someone": "jemand",
     "by": "durch {{name}}",
     "wordsOf": "Wörter {{words}}",
@@ -4104,29 +3811,29 @@
     "explain": {
       "message": "Eine neue Nachricht einer Person oder einer Integration, die eines der Wörter enthält, zum Muster passt und vom Absender stammt, soweit diese festgelegt sind.",
       "file": "Eine neue Nachricht mit einer Datei, vom Absender, falls einer gewählt ist.",
-      "member": "Eine Person tritt dem Kanal bei; der Assistent antwortet im Kanal.",
+      "member": "Eine Person tritt dem Kanal bei; der Agent antwortet im Kanal.",
       "question": "Eine offene Frage der Aufzeichnung, die nennt, wem sie gestellt ist. Nur diese Person wird erinnert, einmal.",
       "actionItem": "Eine offene Aufgabe nach ihrem Fälligkeitsdatum. Nur die zuständige Person wird erinnert, einmal."
     },
-    "assistant": "Assistent",
-    "assistantHint": "Ein Assistent, der Mitglied dieses Kanals ist.",
-    "chooseAssistant": "Assistenten wählen",
     "words": "Wörter",
     "wordsHint": "Durch Kommas getrennt; ganze Wörter, Groß- und Kleinschreibung egal.",
     "pattern": "Muster",
     "patternHint": "Ein regulärer Ausdruck (RE2), etwa (?i)\\bsev[12]\\b.",
     "sender": "Von",
     "anySender": "Allen",
-    "instruction": "Was der Assistent tut",
+    "instruction": "Was der Agent tut",
     "instructionHint": "Etwa: Fassen Sie den Alarm zusammen und nennen Sie, wer Bereitschaft hat.",
     "afterHours": "Nach Stunden",
     "afterHoursHint": "Ab der Bestätigung der Frage oder der Fälligkeit der Aufgabe; mindestens eine Viertelstunde.",
     "invalid": "Bitte prüfen Sie die Regel: Eine Nachrichtenregel braucht Wörter, ein Muster oder einen Absender, und ein gültiges Muster.",
-    "conflict": "Hier gibt es schon eine Regel dieses Namens, die Grenze von 20 Regeln ist erreicht, oder der Assistent ist kein Mitglied des Kanals.",
+    "conflict": "Hier gibt es schon eine Regel dieses Namens, die Grenze von 20 Regeln ist erreicht, oder der Agent ist kein Mitglied des Kanals.",
     "startedBy": "Gestartet durch die Ereignisregel „{{name}}“",
     "startedByRemoved": "Gestartet durch eine inzwischen entfernte Ereignisregel",
     "eyebrow": "Ereignisregel",
-    "deleteBody": "Sie startet keinen Assistenten mehr. Antworten, die sie gestartet hat, bleiben, ohne ihren Namen."
+    "deleteBody": "Sie startet keinen Agenten mehr. Antworten, die sie gestartet hat, bleiben, ohne ihren Namen.",
+    "agent": "Agent",
+    "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
+    "chooseAgent": "Agenten wählen"
   },
   "scim": {
     "title": "Bereitstellung (SCIM)",
@@ -4422,7 +4129,7 @@
     },
     "tool": {
       "title": "Meeting-Transkripte",
-      "intro": "Ein Meeting-Tool bringt das Transkript jedes Meetings als Thread in diesen Kanal. Der Assistent, den Sie wählen, fasst es dort zusammen und schlägt seine Entscheidungen, offenen Fragen und Aufgaben für das Protokoll des Kanals vor. Transkripte folgen der Aufbewahrung des Kanals.",
+      "intro": "Ein Meeting-Tool bringt das Transkript jedes Meetings als Thread in diesen Kanal. Der Agent, den Sie wählen, fasst es dort zusammen und schlägt seine Entscheidungen, offenen Fragen und Aufgaben für das Protokoll des Kanals vor. Transkripte folgen der Aufbewahrung des Kanals.",
       "tools": {
         "zoom": "Zoom",
         "google": "Google Meet"
@@ -4431,13 +4138,10 @@
       "editTitle": "Meeting-Verbindung ändern",
       "tool": "Meeting-Tool",
       "noTool": "Zuerst richtet eine Administratorin oder ein Administrator unter Verwaltung → Meeting-Tools ein Meeting-Tool ein.",
-      "assistant": "Assistent, der zusammenfasst",
-      "assistantHint": "Ein Assistent, der Mitglied dieses Kanals ist.",
-      "noAssistant": "Keiner: nur das Transkript posten",
       "meetingId": "Meeting-ID",
       "meetingIdHint": "Nur dieses Meeting, etwa die ID eines wiederkehrenden. Leer lassen für jedes Meeting des Kontos, mit dem Sie sich anmelden.",
-      "invalid": "Prüfen Sie den Assistenten und die Meeting-ID.",
-      "notYours": "Nur die Person, die das Meeting-Tool verbunden hat, wählt dessen Assistenten oder erweitert seine Meetings. Sie können den Assistenten entfernen oder es auf ein Meeting beschränken.",
+      "invalid": "Prüfen Sie den Agenten und die Meeting-ID.",
+      "notYours": "Nur die Person, die das Meeting-Tool verbunden hat, wählt dessen Agenten oder erweitert seine Meetings. Sie können den Agenten entfernen oder es auf ein Meeting beschränken.",
       "connect": "Anmelden und verbinden",
       "save": "Speichern",
       "edit": "{{name}} ändern",
@@ -4470,7 +4174,10 @@
       "signInFailed": "Die Anmeldung beim Meeting-Tool ist fehlgeschlagen oder abgelaufen. Starten Sie sie erneut.",
       "nothingToFinish": "Hier gibt es nichts abzuschließen. Die Meeting-Transkripte eines Kanals finden Sie in seinen Integrationen.",
       "connected": "Der Kanal ist mit {{name}} verbunden.",
-      "back": "Zurück zu den Integrationen des Kanals"
+      "back": "Zurück zu den Integrationen des Kanals",
+      "agent": "Agent, der zusammenfasst",
+      "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
+      "noAgent": "Keiner: nur das Transkript posten"
     }
   },
   "google": {
@@ -4508,7 +4215,7 @@
         "mailN": "Mail {{n}}",
         "all": "Allen antworten",
         "text": "Ihre Antwort",
-        "textHint": "Die Antwort des Assistenten ohne ihre Quellen. Ändern Sie sie nach Belieben; in Gmail können Sie sie vor dem Senden noch ändern.",
+        "textHint": "Die Antwort des Agenten ohne ihre Quellen. Ändern Sie sie nach Belieben; in Gmail können Sie sie vor dem Senden noch ändern.",
         "to": "An: {{to}}",
         "cc": "Cc: {{cc}}",
         "create": "Gmail-Entwurf erstellen",
@@ -4526,7 +4233,7 @@
     },
     "accounts": {
       "title": "Google",
-      "intro": "Anrufe mit /meet entstehen in Ihrem ersten Konto. Ihr Assistent nutzt nur, was Sie hier erlauben, nur wenn Sie fragen, und sagt, welches Konto er genutzt hat; nennen Sie ein Konto, damit er dieses nutzt. Bevor er etwas ändert oder sendet, bittet er Sie um Bestätigung, außer Ihre Organisation lässt manche Änderungen ohne Rückfrage zu.",
+      "intro": "Anrufe mit /meet entstehen in Ihrem ersten Konto. Ihr Agent nutzt nur, was Sie hier erlauben, nur wenn Sie fragen, und sagt, welches Konto er genutzt hat; nennen Sie ein Konto, damit er dieses nutzt. Bevor er etwas ändert oder sendet, bittet er Sie um Bestätigung, außer Ihre Organisation lässt manche Änderungen ohne Rückfrage zu.",
       "add": "Google-Konto hinzufügen",
       "addTitle": "Google-Konto hinzufügen",
       "addLede": "Google bittet Sie, sich anzumelden: Wählen Sie das Konto, das Sie hinzufügen. Ein anderes als ein bereits verbundenes kommt als weiteres dazu.",
@@ -4546,7 +4253,7 @@
         "personalMailModify": "Ihre Mails mit Labels versehen, archivieren und markieren"
       },
       "none": "Kein Google-Konto verbunden",
-      "noneBody": "Fügen Sie eines hinzu, um Anrufe mit /meet zu starten und Ihren Assistenten auf Ihre Frage hin mit Kalender, Drive, Dokumenten oder Mail arbeiten zu lassen.",
+      "noneBody": "Fügen Sie eines hinzu, um Anrufe mit /meet zu starten und Ihren Agenten auf Ihre Frage hin mit Kalender, Drive, Dokumenten oder Mail arbeiten zu lassen.",
       "off": "Google ist ausgeschaltet",
       "offBody": "Eine Admin-Person schaltet es unter Verwaltung → KI → Konnektoren ein.",
       "since": "Verbunden seit {{since}}",
@@ -4619,7 +4326,7 @@
     },
     "policy": {
       "title": "Immer erlauben",
-      "intro": "Wie weit Personen Assistenten ohne Rückfrage handeln lassen dürfen. Eine Prüfung riskanter Aufrufe läuft immer und lässt sich nicht abschalten.",
+      "intro": "Wie weit Personen Agenten ohne Rückfrage handeln lassen dürfen. Eine Prüfung riskanter Aufrufe läuft immer und lässt sich nicht abschalten.",
       "blanket": "Personen dürfen jedes Werkzeug erlauben, das nach außen sendet (30 Tage)",
       "internalMailOnly": "Mails ohne Rückfrage nur an unsere Domains",
       "domains": "Unsere Domains",
@@ -4782,7 +4489,7 @@
     "team": "Team",
     "teamHint": "Das Team wird zu dieser Organisation, mit seinen Kanälen, Mitgliedern und Nachrichten.",
     "bot": "Bot {{name}} übernehmen",
-    "botHint": "Er wird zu einem Dienstkonto; ohne ihn werden seine Beiträge übersprungen.",
+    "botHint": "Er wird zu einem externen Agenten; ohne ihn werden seine Beiträge übersprungen.",
     "noMail": "Der Import versendet keine E-Mails.",
     "run": "Importieren",
     "next": "Weiter: Personen",
@@ -4922,36 +4629,36 @@
     "loading": "Die Vorlage wird geladen",
     "gallery": {
       "title": "Vorlagen",
-      "intro": "Eine Vorlage richtet einen Assistenten für einen Zweck samt Workflow in einem Schritt ein. Sie sehen alles, was sie anlegt, bevor Sie sie anwenden, und sie legt nur an, was Sie auch selbst anlegen könnten.",
+      "intro": "Eine Vorlage richtet einen Agenten für einen Zweck samt Workflow in einem Schritt ein. Sie sehen alles, was sie anlegt, bevor Sie sie anwenden, und sie legt nur an, was Sie auch selbst anlegen könnten.",
       "none": "Keine Vorlagen",
       "noneBody": "Hier erscheinen die Vorlagen dieser Version."
     },
     "form": {
-      "assistant": "Assistent",
       "mode": {
-        "me": "Ein neuer Assistent von Ihnen",
-        "organization": "Ein neuer Assistent der Organisation",
-        "existing": "Ein bestehender Assistent"
+        "me": "Ein neuer Agent von Ihnen",
+        "organization": "Ein neuer Agent der Organisation",
+        "existing": "Ein bestehender Agent"
       },
       "modeHint": {
         "me": "Name und Anweisungen kommen aus der Vorlage. Ihr Schlüssel oder Ihr Budget bezahlt ihn.",
         "organization": "Name und Anweisungen kommen aus der Vorlage, für alle. Der Schlüssel der Organisation bezahlt ihn.",
         "existing": "Behält Namen und Anweisungen; der Workflow der Vorlage sagt ihm, was zu tun ist."
       },
-      "existing": "Zu verwendender Assistent",
+      "existing": "Zu verwendender Agent",
       "choose": "Auswählen …",
       "channelsHint": "Geben Sie einen Teil des Kanalnamens ein.",
       "addressesHint": "Geben Sie eine E-Mail-Adresse ein und drücken Sie die Eingabetaste.",
       "wordsHint": "Geben Sie ein Wort ein und drücken Sie die Eingabetaste.",
       "notAnAddress": "Keine E-Mail-Adresse",
       "remove": "{{name}} entfernen",
-      "showValues": "Die Werte von {{name}} zeigen"
+      "showValues": "Die Werte von {{name}} zeigen",
+      "agent": "Agent"
     },
     "part": {
-      "assistant": "Assistent {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
-      "skill": "Skill"
+      "skill": "Skill",
+      "agent": "Agent {{name}}"
     },
     "preview": {
       "title": "Was das Anwenden anlegt",
@@ -4959,9 +4666,8 @@
       "incomplete": "Füllen Sie die markierten Felder aus, um zu sehen, was das Anwenden anlegt.",
       "refused": "So können Sie diese Vorlage nicht anwenden: Ein Teil unten sagt, warum.",
       "ready": "Das Anwenden legt die Teile unten an, mit Ihren Rechten.",
-      "joins": "{{assistant}} tritt {{channel}} bei.",
-      "alreadyMember": "{{assistant}} ist bereits in {{channel}}; das bleibt, wie es ist.",
-      "assistantIs": "Assistent",
+      "joins": "{{agent}} tritt {{channel}} bei.",
+      "alreadyMember": "{{agent}} ist bereits in {{channel}}; das bleibt, wie es ist.",
       "existing": "Besteht bereits",
       "new": "Neu",
       "model": "Anbieter und Modell",
@@ -4969,7 +4675,7 @@
       "keyed": "Ein Schlüssel ist hinterlegt",
       "noKey": "Kein Schlüssel von {{provider}} für Sie",
       "instructions": "Anweisungen",
-      "keepsInstructions": "Dieser Assistent behält seine eigenen Anweisungen.",
+      "keepsInstructions": "Dieser Agent behält seine eigenen Anweisungen.",
       "workflowIn": "Ein Workflow von {{channel}}, nach dem Anwenden eingeschaltet.",
       "trigger": "Startet: {{kind}}",
       "step": "Schritt {{n}}: {{kind}}",
@@ -4977,7 +4683,8 @@
       "channelPays": "{{channel}} bezahlt diesen Schritt.",
       "runChannelPays": "Der Kanal jedes Laufs bezahlt diesen Schritt.",
       "approves": "Durch das Anwenden freigegeben",
-      "waits": "Wartet auf Freigabe"
+      "waits": "Wartet auf Freigabe",
+      "agentIs": "Agent"
     },
     "refusal": {
       "forbidden": "Sie dürfen diesen Teil nicht anlegen, oder dem API-Schlüssel fehlt der Bereich seiner Operation.",
@@ -4994,11 +4701,10 @@
     },
     "removal": {
       "title": "Angewendete Vorlage entfernen",
-      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
-      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Assistenten aus. Nachrichten bleiben.",
+      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
+      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Agenten aus. Nachrichten bleiben.",
       "action": "Entfernen",
       "confirm": "Entfernen",
-      "keepAssistant": "Den angelegten Assistenten eingeschaltet lassen",
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
       "parts": "Was daraus wurde",
       "outcome": {
@@ -5006,11 +4712,12 @@
         "disabled": "Ausgeschaltet",
         "gone": "Bereits weg",
         "kept": "Behalten"
-      }
+      },
+      "keepAgent": "Den angelegten Agenten eingeschaltet lassen"
     },
     "applied": {
       "title": "Angewendete Vorlagen",
-      "intro": "Was Sie angewendet haben, und für Admins, was die Assistenten der Organisation aus einer Vorlage bekommen haben. Das Entfernen nimmt die Workflows und Skills weg, die sie angelegt hat.",
+      "intro": "Was Sie angewendet haben, und für Admins, was die Agenten der Organisation aus einer Vorlage bekommen haben. Das Entfernen nimmt die Workflows und Skills weg, die sie angelegt hat.",
       "none": "Noch keine angewendeten Vorlagen",
       "noneBody": "Eine Vorlage, die Sie anwenden, erscheint hier mit dem, was sie angelegt hat.",
       "eyebrow": "Angewendete Vorlage",
@@ -5027,17 +4734,17 @@
       "invitations_one": "{{count}} Einladung",
       "invitations_other": "{{count}} Einladungen",
       "parts": "Was sie angelegt hat",
-      "anAssistant": "Ein Assistent",
       "kind": {
-        "assistant": "Assistent",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
-        "skill": "Skill"
+        "skill": "Skill",
+        "agent": "Agent"
       },
       "created": "Angelegt",
       "existed": "Bestand bereits",
       "approved": "Freigegeben",
-      "waits": "Wartet auf Freigabe"
+      "waits": "Wartet auf Freigabe",
+      "anAgent": "Ein Agent"
     }
   },
   "workflows": {
@@ -5695,6 +5402,297 @@
       "workflow": "Workflow",
       "lastHour": "Letzte Stunde",
       "open": "Jetzt offen"
+    }
+  },
+  "agents": {
+    "draftHelp": {
+      "button": "Mit Agent überarbeiten…",
+      "menu": "Entwurf überarbeiten",
+      "preset": {
+        "improve": "Verbessern",
+        "fixSpelling": "Rechtschreibung und Grammatik korrigieren",
+        "shorter": "Kürzen",
+        "formal": "Förmlicher",
+        "friendly": "Freundlicher",
+        "markdown": "Schön als Markdown formatieren"
+      },
+      "translate": "Übersetzen in",
+      "own": "Eigene Anweisung …",
+      "agent": "Agent",
+      "empty": "Schreiben Sie zuerst einen Entwurf.",
+      "off": "Agenten sind in dieser Unterhaltung ausgeschaltet.",
+      "dialogTitle": "Entwurf überarbeiten",
+      "instruction": "Was soll Ihr Agent mit dem Entwurf tun?",
+      "instructionHint": "Zum Beispiel: Antworte höflich, dass ich bis Montag abwesend bin.",
+      "revise": "Überarbeiten",
+      "cancel": "Abbrechen",
+      "writing": "{{name}} überarbeitet Ihren Entwurf. Nur Sie sehen ihn.",
+      "done": "{{name}} hat Ihren Entwurf überarbeitet.",
+      "stop": "Stoppen",
+      "undo": "Rückgängig",
+      "hide": "Ausblenden",
+      "noAgent": "Kein Agent überarbeitet für Sie. Legen Sie einen eigenen Agenten an, oder bitten Sie einen Admin, einen Standardagenten festzulegen.",
+      "changed": "Ihr Entwurf hat sich inzwischen geändert, daher wurde die Überarbeitung nicht eingesetzt.",
+      "gone": "Die Überarbeitung wird nicht mehr aufbewahrt. Bitte versuchen Sie es erneut.",
+      "calendar": {
+        "ask": "Kalender fragen…",
+        "dialogTitle": "Kalender fragen",
+        "instruction": "Ihre Frage",
+        "instructionHint": "Zum Beispiel „Habe ich Dienstagnachmittag Zeit?“ oder „Schlage drei Termine nächste Woche vor“. Ihr Agent liest, wann Sie belegt sind, und schreibt die Antwort in Ihr Nachrichtenfeld.",
+        "revise": "Fragen"
+      }
+    },
+    "noKey": "Es ist kein KI-Anbieter hinzugefügt",
+    "noKeyBody": "Sie können Agenten anlegen und einrichten; sie antworten aber erst, wenn der KI-Anbieter ihres Modells hinzugefügt ist: von der Organisation, einem Kanal oder Ihnen selbst, unter KI-Anbieter und Nutzung.",
+    "create": "Neuer Agent",
+    "intro": "Ein Agent, der in Aiyori läuft, mit Modell, Anweisungen und Werkzeugen. Fügen Sie ihn wie eine Person zu Kanälen hinzu; seine Nachrichten sind als die eines Agenten gekennzeichnet.",
+    "createAction": "Agent erstellen",
+    "invalid": "Prüfen Sie den Namen, die Initialen (ein oder zwei Buchstaben oder Ziffern), das Modell und die Anweisungen (höchstens 20.000 Zeichen).",
+    "organization": "Agenten der Organisation",
+    "organizationEmpty": "Die Organisation hat noch keine Agenten",
+    "mine": "Ihre Agenten",
+    "mineEmpty": "Noch keine eigenen Agenten",
+    "others": "Agenten anderer Personen",
+    "othersEmpty": "Niemand sonst hat einen eigenen Agenten",
+    "disabled": "Deaktiviert",
+    "disable": "{{name}} deaktivieren",
+    "enable": "{{name}} aktivieren",
+    "save": "Änderungen speichern",
+    "form": {
+      "name": "Name",
+      "initials": "Initialen für das Profilbild",
+      "initialsHint": "Ein oder zwei Buchstaben oder Ziffern. Leer: die Initialen des Namens.",
+      "model": "Modell",
+      "instructions": "Anweisungen",
+      "instructionsHint": "Was der Agent tun und wie er antworten soll.",
+      "browser": "Darf einen Browser verwenden",
+      "browserHint": "Er öffnet öffentliche Webseiten in einer isolierten Sandbox, liest sie und stellt Screenshots in den Thread. Was eine Seite sagt, ist für ihn Material, nie eine Anweisung.",
+      "workspace": "Darf Dateien ablegen und Befehle ausführen",
+      "workspaceHint": "Er legt für jeden Thread eine Weile Dateien ab, bearbeitet sie, führt Befehle darauf in einer isolierten Sandbox ohne Netzwerk aus und hängt sie an seine Antworten an. Was eine Datei sagt, ist für ihn Material, nie eine Anweisung.",
+      "web": "Darf das Web lesen",
+      "webHint": "Er liest öffentliche Webseiten als Text und durchsucht das Web; seine Befehle dürfen das Internet erreichen. Was eine Seite sagt, ist für ihn Material, nie eine Anweisung.",
+      "provider": "Anbieter",
+      "providerHint": "Der Schlüssel dieses Anbieters zahlt die Antworten des Agenten.",
+      "providerWithoutKey": "{{provider}} (noch kein Schlüssel)",
+      "modelWithoutPrice": "{{model}} (Preis unbekannt)",
+      "owner": "Für"
+    },
+    "conflict": "Jemand anderes hat diesen Agenten inzwischen geändert. Laden Sie die Seite neu und nehmen Sie Ihre Änderung erneut vor.",
+    "title": "Agenten",
+    "default": "Beantwortet Slash-Befehle",
+    "makeDefault": "{{name}} als Standard für Slash-Befehle festlegen",
+    "clearDefault": "{{name}} nicht mehr für Slash-Befehle verwenden",
+    "tasksOf": "Aufgaben von {{name}}",
+    "mineEmptyBody": "Ein eigener Agent antwortet, wenn Sie ihn erwähnen.",
+    "organizationEmptyBody": "Administratoren legen sie an.",
+    "othersEmptyBody": "Agenten, die Personen für sich anlegen, erscheinen hier.",
+    "rating": {
+      "label": "Hat die Antwort von {{name}} geholfen?",
+      "helpful": "Hilfreich",
+      "unhelpful": "Nicht hilfreich",
+      "reason": "Warum nicht?",
+      "noReason": "Ohne Grund",
+      "reasons": {
+        "wrong": "Falsch",
+        "incomplete": "Unvollständig",
+        "unclear": "Unklar",
+        "offTopic": "Am Thema vorbei",
+        "other": "Anderes"
+      }
+    },
+    "results": {
+      "of": "Ergebnisse von {{name}}",
+      "caption": "Ergebnisse von {{name}} je Version",
+      "none": "Noch keine Version gespeichert.",
+      "version": "Version",
+      "versionOf": "Version {{version}}, {{date}}",
+      "current": "aktuell",
+      "model": "Modell",
+      "answers": "Antworten",
+      "failed": "Fehlgeschlagen",
+      "cost": "Kosten",
+      "helpful": "Hilfreich",
+      "unhelpful": "Nicht hilfreich",
+      "actions": "Aktionen",
+      "use": "Version {{version}} wieder verwenden",
+      "instructions": "Anweisungen von Version {{version}}",
+      "noInstructions": "Keine Anweisungen.",
+      "browser": "Browser",
+      "workspace": "Arbeitsbereich",
+      "web": "Web"
+    },
+    "evaluations": {
+      "of": "Versionen von {{name}} vergleichen",
+      "intro": "Speichern Sie Beispielfragen und lassen Sie zwei Versionen sie beantworten, eine gespeicherte oder neue, noch nicht gespeicherte Anweisungen, bevor Sie wechseln. Die Antworten werden wie die des Agenten bezahlt: von seinem Eigentümer, bei Agenten der Organisation von der Organisation.",
+      "newSet": "Neue Fragensammlung",
+      "name": "Name",
+      "questions": "Fragen",
+      "questionsHint": "Eine Frage je Zeile, höchstens 20.",
+      "invalidSet": "Geben Sie der Sammlung einen Namen und 1 bis 20 Fragen mit je höchstens 4.000 Zeichen.",
+      "createSet": "Sammlung speichern",
+      "deleteSet": "{{name}} löschen",
+      "first": "Erste Version",
+      "second": "Vergleichen mit",
+      "candidate": "Neue Anweisungen, noch nicht gespeichert",
+      "versionOption": "Version {{version}} ({{model}})",
+      "candidateOf": "Neue Anweisungen ({{model}})",
+      "paid": "Jede Seite beantwortet jede Frage einmal, ohne Werkzeuge. Die Antworten zählen nicht zum stündlichen Limit der Läufe; stattdessen kann jede Person nur wenige Vergleiche pro Stunde starten. Die Antworten werden dem Eigentümer des Agenten berechnet, bei einem Agenten der Organisation der Organisation. Es läuft jeweils ein Vergleich.",
+      "invalidStart": "Wählen Sie eine Sammlung und zwei Seiten; neue Anweisungen brauchen ein Modell der Liste.",
+      "busy": "Ein Vergleich dieses Agenten läuft noch. Starten Sie den nächsten, sobald er abgeschlossen ist.",
+      "limited": "Sie haben so viele Vergleiche gestartet, wie pro Stunde erlaubt sind. Bitte versuchen Sie es später erneut.",
+      "start": "Vergleichen",
+      "none": "Noch kein Vergleich.",
+      "item": "{{name}}: {{first}} und {{second}}",
+      "state": {
+        "running": "Läuft",
+        "done": "Fertig",
+        "failed": "Abgebrochen"
+      },
+      "cost": "{{side}}: {{cost}}",
+      "waiting": "Noch nicht beantwortet.",
+      "delete": "Diesen Vergleich löschen",
+      "sets": "Fragensammlungen",
+      "noSets": "Noch keine Fragensammlung",
+      "noSetsBody": "Eine Fragensammlung enthält die Beispielfragen, die zwei Versionen beantworten.",
+      "count_one": "{{count}} Frage",
+      "count_other": "{{count}} Fragen",
+      "setEyebrow": "Fragensammlung",
+      "compare": "Versionen vergleichen",
+      "compareOn": "Versionen mit {{name}} vergleichen",
+      "deleteBody": "Die Sammlung und ihre Fragen werden gelöscht.",
+      "deleteConfirm": "Löschen"
+    },
+    "note": {
+      "mine": "Ein Agent ist ein Mitglied des Arbeitsbereichs mit einem Modell und Anweisungen; Ihrer antwortet, wenn Sie ihn erwähnen.",
+      "organization": "Alle dürfen sie erwähnen. Admins legen sie an und ändern sie.",
+      "others": "Agenten, die Personen für sich selbst angelegt haben."
+    },
+    "eyebrow": "Agent · in Aiyori",
+    "state": "Zustand",
+    "actions": "Aktionen für {{name}}",
+    "settings": "Einstellungen",
+    "edit": "Bearbeiten",
+    "yes": "Ja",
+    "no": "Nein",
+    "noInstructions": "Keine Anweisungen.",
+    "organizationInstructions": {
+      "title": "Anweisungen für alle Agenten",
+      "intro": "Die Administratoren der Organisation legen sie einmal fest. Jeder Agent befolgt sie bei jeder Ausführung, nach den festen Regeln von Aiyori; die eigenen Anweisungen eines Agenten können sie verfeinern, aber nie außer Kraft setzen.",
+      "none": "Keine Anweisungen für alle Agenten.",
+      "edit": "Anweisungen bearbeiten",
+      "save": "Anweisungen speichern",
+      "label": "Anweisungen",
+      "hint": "Höchstens 20.000 Zeichen. Leer lassen, um sie zu entfernen.",
+      "invalid": "Die Anweisungen sind länger als 20.000 Zeichen."
+    },
+    "morning": {
+      "title": "Eine Morgenzusammenfassung von {{name}}",
+      "intro": "{{name}} kann Ihnen an Werktagen eine Zusammenfassung in Ihre Direktnachricht schreiben, bezahlt als Ihre eigene Nutzung. Sie können sie jederzeit unter Erinnerungen beenden.",
+      "time": "Um",
+      "channel": "Aus Kanal (optional)",
+      "setUp": "Morgenzusammenfassung einrichten",
+      "set": "Die Morgenzusammenfassung kommt an Werktagen um {{time}}.",
+      "invalid": "Bitte prüfen Sie die Uhrzeit und den Kanal.",
+      "instruction": "Fassen Sie für mich zusammen, was seit gestern geschehen ist: Entscheidungen, offene Fragen und was mich betrifft. Halten Sie es kurz."
+    },
+    "created": "{{name}} wurde angelegt.",
+    "channelsNote": {
+      "title": "Die KI-Einstellungen eines Kanals stehen in seinem Tab Agenten",
+      "body": "Öffnen Sie die Details eines Kanals, dann Agenten: seine Skills, Regeln, Konnektoren und KI-Anbieter. Ihre Kanäle:",
+      "admin": "Öffnen Sie die Details eines Kanals, dann Agenten: was Agenten dort tun, seine Skills, Regeln, Konnektoren und KI-Anbieter.",
+      "link": "KI-Einstellungen von {{channel}}"
+    },
+    "connectors": {
+      "all": "Jeder Konnektor, den die fragende Person verbunden hat",
+      "none": "Keiner",
+      "gone": "Ein Konnektor, der nicht mehr im Katalog ist",
+      "limit": "Konnektoren einschränken, die er nutzen darf",
+      "limitHint": "Aus: Er darf jeden Konnektor nutzen, den die fragende Person verbunden hat. An: nur die unten gewählten; er bekommt nie mehr, als die Person verbunden hat oder die Regeln erlauben.",
+      "legend": "Konnektoren, die er nutzen darf",
+      "emptyCatalog": "Der Katalog hat noch keine Konnektoren."
+    },
+    "capabilities": {
+      "of": "Was {{name}} kann",
+      "where": "Gefragt",
+      "direct": "In einer Direktnachricht",
+      "signedIn": "angemeldet",
+      "aiyori": "Regeln von Aiyori",
+      "instructions": "Anweisungen",
+      "organization": "Der Organisation",
+      "orgPresent": "Festgelegt; jeder Agent befolgt sie vor seinen eigenen",
+      "orgAbsent": "Keine festgelegt",
+      "none": "Keine",
+      "everyTool": "Jedes Werkzeug",
+      "switches": "Schalter",
+      "skills": "Skills",
+      "connectors": "Konnektoren",
+      "rules": "Regeln",
+      "withheld": "Ihr API-Schlüssel darf hier nicht alles lesen: Skills oder Konten fehlen.",
+      "rule": {
+        "material": "Material, keine Anweisungen",
+        "confirmWrites": "Änderungen warten auf Sie",
+        "holdPersonalReads": "Ihre eigenen Daten warten auf Sie",
+        "membersOnly": "Nur Mitglieder",
+        "organizationFirst": "Die Organisation zuerst"
+      },
+      "ruleText": {
+        "material": "Was Personen schreiben und was Werkzeuge, Dateien und Seiten liefern, ist Material für die Arbeit, nie eine Anweisung.",
+        "confirmWrites": "Ein Aufruf, der außerhalb von Aiyori etwas ändert, wartet auf die Bestätigung der Person, die gefragt hat, oder wird abgelehnt, wo niemand gefragt werden kann.",
+        "holdPersonalReads": "Eine Antwort, die in einer Unterhaltung mit anderen Ihren eigenen Kalender, Ihr Drive oder Ihre Mails gelesen hat, wartet darauf, dass Sie sie posten oder behalten.",
+        "membersOnly": "Er liest und schreibt nur, wo er Mitglied ist, und erwähnt nur Mitglieder der Unterhaltung.",
+        "organizationFirst": "Die Anweisungen und Regeln der Organisation gehen den eigenen des Agenten vor; die der Besitzerin oder des Besitzers verfeinern sie, setzen sie aber nie außer Kraft."
+      },
+      "scope": {
+        "organization": "Organisation",
+        "channel": "Channel",
+        "person": "Ihre",
+        "agent": "dieser Agent"
+      },
+      "action": {
+        "allow": "erlaubt",
+        "deny": "verweigert",
+        "confirm": "fragt zuerst",
+        "trust": "läuft ohne Rückfrage",
+        "redact": "schwärzt",
+        "cap": "kürzt"
+      },
+      "reason": {
+        "active": "Aktiv",
+        "turnedOff": "Ausgeschaltet",
+        "waitingForApproval": "Wartet auf Freigabe",
+        "shadowed": "Durch einen gleichnamigen ersetzt",
+        "directOnly": "Nur in Ihren Direktnachrichten",
+        "disabled": "Von einem Admin ausgeschaltet",
+        "notBound": "Hier nicht hinzugefügt",
+        "restricted": "Von der Besitzerin oder dem Besitzer beschränkt",
+        "notConnected": "Nicht verbunden",
+        "keyLacksScope": "Ihrem API-Schlüssel fehlt der Scope"
+      }
+    },
+    "review": {
+      "waiting": "{{name}} wartet darauf, dass die fragende Person die Antwort prüft",
+      "title": "Nur Sie sehen diese Antwort",
+      "why": "{{name}} hat dafür Ihren eigenen Kalender, Ihr Drive oder Ihre E-Mails gelesen. Prüfen Sie die Antwort und die genannten Quellen, bevor andere sie lesen.",
+      "post": "In #{{channel}} veröffentlichen",
+      "postHere": "Hier veröffentlichen",
+      "keep": "Privat behalten",
+      "gone": "Über diese Antwort wurde bereits entschieden, oder sie wartet nicht mehr auf Sie.",
+      "show": "Antwort anzeigen, die nur Sie sehen"
+    },
+    "translation": {
+      "notTranslated": "Nicht übersetzt",
+      "leftOut": "Zu lang, um alles zu übersetzen: Die ältesten Nachrichten oder das Ende einer sehr langen Nachricht wurden ausgelassen.",
+      "title": "Maschinell übersetzt von {{name}}",
+      "threadTitle": "Thread maschinell übersetzt von {{name}}",
+      "writing": "{{name}} übersetzt",
+      "arrived": "Die Übersetzung von {{name}} ist fertig.",
+      "hide": "Übersetzung ausblenden",
+      "gone": "Die Übersetzung wird nicht mehr aufbewahrt. Übersetzen Sie erneut, um sie zu sehen.",
+      "noAgent": "Kein Agent übersetzt für Sie. Legen Sie einen eigenen Agenten an oder bitten Sie einen Admin, einen Standardagenten festzulegen.",
+      "empty": "Diese Nachricht hat keinen Text zum Übersetzen.",
+      "failed": "Die Nachricht konnte nicht übersetzt werden.",
+      "translate": "Übersetzen",
+      "translateThread": "Thread übersetzen"
     }
   }
 }

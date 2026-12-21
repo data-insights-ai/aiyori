@@ -69,8 +69,36 @@ func AdminScope(scope string) string {
 }
 
 // Scope is the API key scope an operation needs (ADR 0009): its
-// OperationScope, or for x-permission admin that area's AdminScope.
+// OperationScope, or for x-permission admin that area's AdminScope; for
+// an operation with x-runtime-scopes the alternatives of Scopes, joined
+// by " or ", as people read it.
 func Scope(method string, op *openapi3.Operation) string {
+	if alternatives := Scopes(method, op); len(alternatives) > 1 {
+		return strings.Join(alternatives, " or ")
+	}
+	return ownScope(method, op)
+}
+
+// Scopes are the scopes of which an API key needs one for an operation:
+// its own scope, or for x-runtime-scopes, an operation on an agent of
+// either runtime (ADR 0040), the scope of each area it names at the
+// operation's level, the agent's runtime's, which its service checks.
+func Scopes(method string, op *openapi3.Operation) []string {
+	areas, _ := op.Extensions["x-runtime-scopes"].([]any)
+	if len(areas) == 0 {
+		return []string{ownScope(method, op)}
+	}
+	_, level, _ := strings.Cut(OperationScope(method, op), ":")
+	out := make([]string, 0, len(areas))
+	for _, a := range areas {
+		area, _ := a.(string)
+		out = append(out, area+":"+level)
+	}
+	return out
+}
+
+// ownScope is the scope of the operation's tag.
+func ownScope(method string, op *openapi3.Operation) string {
 	scope := OperationScope(method, op)
 	if op.Extensions["x-permission"] == "admin" {
 		return AdminScope(scope)
@@ -181,4 +209,18 @@ func signed(loader *openapi3.Loader) (*openapi3.T, error) {
 		return nil, fmt.Errorf("resolve the signed endpoints: %w", err)
 	}
 	return spec, nil
+}
+
+// AnyScopes are x-any-scopes: scopes that each let a key call the
+// operation in place of Scopes, for a collection over several modules'
+// data (/proposals), whose service lets each reach its own module's part.
+func AnyScopes(op *openapi3.Operation) []string {
+	list, _ := op.Extensions["x-any-scopes"].([]any)
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		if s, ok := v.(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

@@ -18,7 +18,7 @@ export function InstructionDialog({
   onClose: () => void;
   onAsk: (instruction: string) => void;
 }) {
-  const key = (name: string) => `assistants.draftHelp.${calendar ? 'calendar.' : ''}${name}`;
+  const key = (name: string) => `agents.draftHelp.${calendar ? 'calendar.' : ''}${name}`;
   const { t } = useTranslation();
   const id = useId();
   const [instruction, setInstruction] = useState('');
@@ -30,7 +30,7 @@ export function InstructionDialog({
       title={t(key('dialogTitle'))}
       placement="center"
       size="sm"
-      closeLabel={t('assistants.draftHelp.cancel')}
+      closeLabel={t('agents.draftHelp.cancel')}
       onSubmit={(event) => {
         // React passes the event on through the portal to the composer's
         // form, which would send the draft.
@@ -54,7 +54,7 @@ export function InstructionDialog({
       />
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
-          {t('assistants.draftHelp.cancel')}
+          {t('agents.draftHelp.cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={empty}>
           {t(key('revise'))}

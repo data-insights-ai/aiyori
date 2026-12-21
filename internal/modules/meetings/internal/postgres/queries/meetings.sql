@@ -85,3 +85,9 @@ DELETE FROM meetings.imports WHERE created_at < $1 AND status <> 'pending';
 
 -- name: SetImportInstance :exec
 UPDATE meetings.imports SET instance = $2 WHERE id = $1;
+
+-- name: SystemAccountsAmong :many
+-- The accounts among ids that feeds and the tools' calls post as.
+SELECT account_id FROM meetings.feeds WHERE account_id = ANY(sqlc.arg(ids)::uuid[])
+UNION
+SELECT account_id FROM meetings.call_settings WHERE account_id = ANY(sqlc.arg(ids)::uuid[]);

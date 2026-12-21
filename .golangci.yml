@@ -202,7 +202,7 @@ linters:
           files:
             - "**/internal/identity/signon/*.go"
             - "**/internal/identity/pictures/*.go"
-            - "**/internal/identity/serviceaccounts/*.go"
+            - "**/internal/identity/externalagents/*.go"
             - "**/internal/identity/people/*.go"
             - "**/internal/identity/records/*.go"
             - "**/internal/identity/visitors/*.go"
@@ -272,7 +272,7 @@ linters:
           deny:
             - {pkg: github.com/data-insights-ai/aiyori/internal/identity/signon, desc: "a part knows its own core only"}
             - {pkg: github.com/data-insights-ai/aiyori/internal/identity/pictures, desc: "a part knows its own core only"}
-            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/externalagents, desc: "a part knows its own core only"}
             - {pkg: github.com/data-insights-ai/aiyori/internal/identity/people, desc: "a part knows its own core only"}
             - {pkg: github.com/data-insights-ai/aiyori/internal/identity/records, desc: "a part knows its own core only"}
             - {pkg: github.com/data-insights-ai/aiyori/internal/identity/visitors, desc: "a part knows its own core only"}

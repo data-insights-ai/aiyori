@@ -118,7 +118,7 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 			core.Background("webhook-pauses", module.Round(core.Logger, "webhook pauses round", pauseEvery, hooks.PauseOrphaned))
 		}
 		return module.Provides{
-			API:    api.IntegrationsPart{IntegrationsOperations: httpapi.NewHandlers(service, hooks, commands, core.Message)},
+			API:    api.IntegrationsPart{IntegrationsOperations: httpapi.NewHandlers(service, hooks, commands, core.Message, core.Runtimes())},
 			Status: httpapi.Status,
 			Detail: httpapi.Detail,
 			Hears:  hooks.Hears(),

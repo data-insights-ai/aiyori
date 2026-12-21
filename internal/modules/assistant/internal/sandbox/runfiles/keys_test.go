@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 )
@@ -29,7 +29,7 @@ func (n noKeyRuns) KeyRun(_ context.Context, id uuid.UUID) (sandbox.KeyRun, erro
 
 type fixedIssuer struct{ deleted []uuid.UUID }
 
-func (*fixedIssuer) IssueRunKey(context.Context, serviceaccounts.RunKey) (identity.IssuedAPIKey, error) {
+func (*fixedIssuer) IssueRunKey(context.Context, externalagents.RunKey) (identity.IssuedAPIKey, error) {
 	return identity.IssuedAPIKey{Token: "aiyori_a_b"}, nil
 }
 

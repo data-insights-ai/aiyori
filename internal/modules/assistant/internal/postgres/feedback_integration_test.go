@@ -135,7 +135,7 @@ func TestEvaluationsAgainstPostgreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	set.Questions = []string{"First?", "Second?"}
-	if err := f.UpdateEvaluationSet(ctx, set, assistant.Event{}); err != nil {
+	if err := f.UpdateAgentEvaluationSet(ctx, set, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := f.CountEvaluationSets(ctx, id); err != nil || n != 1 {
@@ -166,14 +166,14 @@ func TestEvaluationsAgainstPostgreSQL(t *testing.T) {
 		got.Sides[0].Version != 1 || got.Sides[1].Version != 0 || got.Sides[1].Settings.Instructions != "Be kind." {
 		t.Fatalf("evaluation %+v, %v", got, err)
 	}
-	if err := f.DeleteEvaluationSet(ctx, set.ID, assistant.Event{}); err != nil {
+	if err := f.DeleteAgentEvaluationSet(ctx, set.ID, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := f.Evaluations(ctx, id, uuid.Max(), 10)
 	if err != nil || len(list) != 1 || list[0].SetID != (uuid.UUID{}) || list[0].Sides[1].Settings.Model != "claude-haiku-5" {
 		t.Fatalf("list %+v, %v", list, err)
 	}
-	if err := f.DeleteEvaluation(ctx, e.ID, assistant.Event{}); err != nil {
+	if err := f.DeleteAgentEvaluation(ctx, e.ID, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.Evaluation(ctx, e.ID); !errors.Is(err, assistant.ErrNotFound) {
@@ -322,7 +322,7 @@ func startAndDelete(t *testing.T, f, work *postgres.Feedback, e feedback.Evaluat
 	if err := work.FinishEvaluation(t.Context(), e.ID, feedback.StateDone, e.CreatedAt, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.DeleteEvaluation(t.Context(), e.ID, assistant.Event{}); err != nil {
+	if err := f.DeleteAgentEvaluation(t.Context(), e.ID, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -16,7 +16,7 @@ import (
 
 // A service account's webhook sends the messages that reach the account
 // (reached.go) to its tool. It is managed as the account's API keys are
-// (identity's serviceaccounts): a person's own account only by its owner,
+// (identity's externalagents): a person's own account only by its owner,
 // so it serves nobody else's tool, the workspace's only by an admin; an
 // admin reads and deletes any.
 

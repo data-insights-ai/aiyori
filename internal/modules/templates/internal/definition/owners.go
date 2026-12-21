@@ -40,7 +40,7 @@ func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Pro
 		checked[p.Index] = true
 		path := itemPath("/parts", p.Index)
 		switch p.Kind {
-		case KindAssistant:
+		case KindAgent:
 			out = append(out, assistantProblems(path, p.Fields)...)
 		case KindWorkflow:
 			problems, err := workflowProblems(ctx, path, p.Fields, w)
@@ -50,7 +50,7 @@ func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Pro
 			out = append(out, problems...)
 		case KindSkill:
 			if err := s.CheckSkill(skillFiles(p.Fields["files"])); err != nil {
-				out = append(out, refused(path+"/files", "assistant", err))
+				out = append(out, refused(path+"/files", "agent", err))
 			}
 		}
 	}
@@ -68,7 +68,7 @@ func assistantProblems(path string, fields map[string]any) []Problem {
 	}
 	text, _ := fields["instructions"].(string)
 	if err := assistant.CheckInstructions(text); err != nil {
-		out = append(out, refused(path+"/instructions", "assistant", err))
+		out = append(out, refused(path+"/instructions", "agent", err))
 	}
 	return out
 }

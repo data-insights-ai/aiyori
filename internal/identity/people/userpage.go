@@ -20,11 +20,11 @@ import (
 const maxUserText = 100
 
 // UserQuery asks for a page of the accounts by display name: those whose
-// name or address contains Text (all when empty), of Kind and Role (all
-// when empty), after Cursor (the Next of the page before; empty for the first).
+// name or address contains Text (all when empty), of one of Kinds and of
+// Role (all when empty), after Cursor (the Next of the page before; empty for the first).
 type UserQuery struct {
 	Text   string
-	Kind   identity.Kind
+	Kinds  []identity.Kind
 	Role   identity.Role
 	Cursor string
 	Limit  int
@@ -41,7 +41,7 @@ type UserKey struct {
 // is not nil.
 type UserListing struct {
 	Text  string
-	Kind  identity.Kind
+	Kinds []identity.Kind
 	Role  identity.Role
 	After *UserKey
 	Limit int
@@ -114,14 +114,14 @@ func (s *Service) User(ctx context.Context, id uuid.UUID) (identity.User, error)
 // userListing checks a query and reads its cursor: the last account's id
 // (36 characters) and then its name.
 func userListing(q UserQuery) (UserListing, error) {
-	l := UserListing{Text: strings.TrimSpace(q.Text), Kind: q.Kind, Role: q.Role}
+	l := UserListing{Text: strings.TrimSpace(q.Text), Kinds: q.Kinds, Role: q.Role}
 	if l.Role != "" && !l.Role.Valid() {
 		return l, fmt.Errorf("%w: role: one of admin, member, guest", identity.ErrInvalidInput)
 	}
-	switch l.Kind {
-	case "", identity.KindPerson, identity.KindService, identity.KindAssistant:
-	default:
-		return l, fmt.Errorf("%w: kind: one of person, service, assistant", identity.ErrInvalidInput)
+	for _, k := range l.Kinds {
+		if k != identity.KindPerson && k != identity.KindService && k != identity.KindAssistant {
+			return l, fmt.Errorf("%w: kind: one of person, agent, workflow, system", identity.ErrInvalidInput)
+		}
 	}
 	if utf8.RuneCountInString(l.Text) > maxUserText || !plainText(l.Text) {
 		return l, fmt.Errorf("%w: q: at most %d characters", identity.ErrInvalidInput, maxUserText)

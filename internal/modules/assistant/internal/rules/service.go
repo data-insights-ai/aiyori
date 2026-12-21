@@ -285,13 +285,13 @@ func (s *Service) checkAccounts(ctx context.Context, r Rule) error {
 		return err
 	}
 	if kinds[r.AssistantID] != identity.KindAssistant || !slices.Contains(active, r.AssistantID) {
-		return invalid("assistantId", "an enabled assistant")
+		return invalid("agentId", "an enabled assistant")
 	}
 	if r.SenderID != (uuid.UUID{}) && (kinds[r.SenderID] == "" || kinds[r.SenderID] == identity.KindAssistant) {
 		return invalid("senderId", "a person or a service account; an assistant's message fires no rule")
 	}
 	if !s.member(ctx, r.AssistantID, r.ChannelID) {
-		return fmt.Errorf("%w: assistantId: the assistant is no member of the channel", assistant.ErrConflict)
+		return fmt.Errorf("%w: agentId: the assistant is no member of the channel", assistant.ErrConflict)
 	}
 	// A rule shows whom it fires on to everyone who reads the channel, so
 	// it names only a member: never someone the channel's readers should

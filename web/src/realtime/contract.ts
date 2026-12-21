@@ -33,15 +33,15 @@ export interface RealtimeEvent {
   lastMetaSeq?: number;
   scheduledMessageId?: string;
   reminderId?: string;
-  /** The assistant's follow-up, task or long job that changed (assistant-tasks.changed). */
-  assistantTaskId?: string;
+  /** The assistant's follow-up, task or long job that changed (agent-tasks.changed). */
+  agentTaskId?: string;
   /** The channel entry that changed (channel-entries.changed), and what happened
    * to it: written, confirmed, done, changed or removed. */
   entryId?: string;
   change?: string;
-  /** The assistant whose notes changed, and the note (assistant-notes.changed);
-   * or whose results changed (assistant_results.updated). */
-  assistantId?: string;
+  /** The assistant whose notes changed, and the note (agent-notes.changed);
+   * or whose results changed (agent_results.updated). */
+  agentId?: string;
   noteId?: string;
   /** The webhook whose delivery changed. */
   webhookId?: string;
@@ -64,7 +64,7 @@ export interface RealtimeEvent {
   workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
-  /** The applied template that changed (applied-assistant-template.changed). */
+  /** The applied template that changed (applied-agent-template.changed). */
   appliedId?: string;
   /** The proposal that came or went (proposals.changed). */
   proposalId?: string;
@@ -119,12 +119,12 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   threadRootId: 'string',
   scheduledMessageId: 'string',
   reminderId: 'string',
-  assistantTaskId: 'string',
+  agentTaskId: 'string',
   appliedId: 'string',
   labelId: 'string',
   entryId: 'string',
   change: 'string',
-  assistantId: 'string',
+  agentId: 'string',
   noteId: 'string',
   webhookId: 'string',
   accountId: 'string',

@@ -51,7 +51,7 @@ func (s *server) agui(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body is no RunAgentInput with threadId and runId", http.StatusBadRequest)
 		return
 	}
-	assistant, err := s.ops.assistant(r.Context(), r.PathValue("assistantId"))
+	assistant, err := s.ops.assistant(r.Context(), r.PathValue("agentId"))
 	if err != nil {
 		status := http.StatusInternalServerError
 		if ref, ok := errors.AsType[*refusal](err); ok {
@@ -95,7 +95,7 @@ func (s *server) startRun(ctx context.Context, assistant api.DirectoryEntry, in 
 		return api.Message{}, "", err
 	}
 	var reply api.Message
-	waiting := map[string]api.AssistantConfirmation{}
+	waiting := map[string]api.AgentConfirmation{}
 	for _, c := range list {
 		waiting[c.Id.String()] = c
 		if c.Id.String() == in.Resume[0].InterruptID {
@@ -262,7 +262,7 @@ func (st *stream) finished() {
 
 // interrupt shows the confirmation as the tool call it is and ends the
 // run with an interrupt the client resumes with its id.
-func (st *stream) interrupt(reply api.Message, c api.AssistantConfirmation) {
+func (st *stream) interrupt(reply api.Message, c api.AgentConfirmation) {
 	id := c.Id.String()
 	args, err := json.Marshal(c.Input)
 	if err != nil {

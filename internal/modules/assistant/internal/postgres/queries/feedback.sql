@@ -88,10 +88,10 @@ SELECT count(*) FROM assistant.evaluation_sets WHERE assistant_id = $1;
 -- name: InsertEvaluationSet :exec
 INSERT INTO assistant.evaluation_sets (id, assistant_id, name, questions, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5);
 
--- name: UpdateEvaluationSet :execrows
+-- name: UpdateAgentEvaluationSet :execrows
 UPDATE assistant.evaluation_sets SET name = $2, questions = $3, updated_at = $4 WHERE id = $1;
 
--- name: DeleteEvaluationSet :execrows
+-- name: DeleteAgentEvaluationSet :execrows
 DELETE FROM assistant.evaluation_sets WHERE id = $1;
 
 -- name: InsertEvaluation :exec
@@ -139,7 +139,7 @@ SELECT a.question, a.side, a.text, a.state, a.problem, coalesce(u.input_tokens, 
 FROM assistant.evaluation_answers a LEFT JOIN assistant.runs u ON u.id = a.run_id
 WHERE a.evaluation_id = $1 ORDER BY a.question, a.side;
 
--- name: DeleteEvaluation :execrows
+-- name: DeleteAgentEvaluation :execrows
 DELETE FROM assistant.evaluations WHERE id = $1;
 
 -- name: InsertEvaluationAnswer :exec

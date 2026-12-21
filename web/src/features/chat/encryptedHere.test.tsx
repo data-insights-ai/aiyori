@@ -27,7 +27,7 @@ const vault = (): Channel => ({
   kind: 'private',
   encrypted,
   archived: false,
-  assistantMode: 'mention',
+  agentMode: 'mention',
   postingMode: 'everyone',
   readerReactions: true,
   readerReplies: true,

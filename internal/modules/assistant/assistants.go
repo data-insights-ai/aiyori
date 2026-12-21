@@ -10,7 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // Create creates an assistant: its settings here, then its account in
@@ -35,7 +35,7 @@ func (s *Service) Create(ctx context.Context, in NewAssistant) (Assistant, error
 	if err := s.store.InsertSettings(ctx, settings); err != nil {
 		return Assistant{}, fmt.Errorf("save settings: %w", err)
 	}
-	account, err := s.accounts.CreateAssistantAccount(ctx, serviceaccounts.NewAssistantAccount{
+	account, err := s.accounts.CreateAssistantAccount(ctx, externalagents.NewAssistantAccount{
 		ID: settings.AssistantID, DisplayName: in.DisplayName, Initials: in.Initials, OwnerID: owner, CreatedBy: p.UserID,
 	})
 	if err != nil {
@@ -77,7 +77,7 @@ func (s *Service) owner(ctx context.Context, p identity.Principal, o Owner) (*uu
 // instructions.
 func (s *Service) checked(in Settings) (Settings, error) {
 	if _, ok := s.models.Catalog().Model(in.Provider, in.Model); !ok {
-		return Settings{}, fmt.Errorf("%w: model: not one of listAssistantModels for its provider", ErrInvalidInput)
+		return Settings{}, fmt.Errorf("%w: model: not one of listAgentModels for its provider", ErrInvalidInput)
 	}
 	text, err := normalizeInstructions(in.Instructions)
 	if err != nil {
@@ -157,7 +157,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, c Change) (Assistant
 	// The account first: identity checks the name and initials, so a
 	// refused change leaves the settings as they were.
 	if c.DisplayName != nil || c.Initials != nil {
-		profile := serviceaccounts.AssistantProfile{DisplayName: a.DisplayName, Initials: a.Initials}
+		profile := externalagents.AssistantProfile{DisplayName: a.DisplayName, Initials: a.Initials}
 		set(&profile.DisplayName, c.DisplayName)
 		set(&profile.Initials, c.Initials)
 		account, err := s.accounts.UpdateAssistantAccount(ctx, id, profile)

@@ -94,8 +94,8 @@ type Service struct {
 	// accountMail mails people at their address (SetAccountMail); nil: no
 	// mail.
 	accountMail AccountMail
-	// runtimes derive service accounts' runtimes (SetRuntimes); nil: every
-	// one is none.
+	// runtimes describe service accounts (SetRuntimes); nil: every
+	// one is an external agent.
 	runtimes Runtimes
 }
 

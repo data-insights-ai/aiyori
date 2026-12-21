@@ -177,9 +177,9 @@ func ownAssistants() personal.AssistantFeedback {
 
 func assistantsExported(t *testing.T, got api.PersonalDataExport) {
 	t.Helper()
-	if len(got.AssistantVersions) != 1 || got.AssistantVersions[0].Instructions != "Be brief." ||
+	if len(got.AgentVersions) != 1 || got.AgentVersions[0].Instructions != "Be brief." ||
 		len(got.EvaluationSets) != 1 || got.EvaluationSets[0].Questions[0] != "Why?" {
-		t.Errorf("versions and sets %+v %+v", got.AssistantVersions, got.EvaluationSets)
+		t.Errorf("versions and sets %+v %+v", got.AgentVersions, got.EvaluationSets)
 	}
 	if len(got.Evaluations) != 1 {
 		t.Fatalf("evaluations %+v", got.Evaluations)

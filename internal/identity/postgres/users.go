@@ -99,7 +99,7 @@ func (s *Store) ListUsersPage(ctx context.Context, l people.UserListing) ([]iden
 	if s.accountsOnly {
 		return nil, errAccountsOnly
 	}
-	params := gen.UsersPageParams{Kind: string(l.Kind), Role: string(l.Role), RowLimit: safecast.IntToInt32(min(l.Limit, 1000))}
+	params := gen.UsersPageParams{Kinds: kindStrings(l.Kinds), Role: string(l.Role), RowLimit: safecast.IntToInt32(min(l.Limit, 1000))}
 	if l.Text != "" {
 		params.Pattern = "%" + likeEscaper.Replace(l.Text) + "%"
 	}
@@ -256,4 +256,13 @@ func (s *Store) ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) (
 	}
 	rows, err := s.q(ctx).ServiceAccountsOwnedBy(ctx, new(ownerID))
 	return mapAll(rows, toUser), err
+}
+
+// kindStrings are kinds as the query takes them; none matches every kind.
+func kindStrings(kinds []identity.Kind) []string {
+	out := make([]string, len(kinds))
+	for i, k := range kinds {
+		out[i] = string(k)
+	}
+	return out
 }

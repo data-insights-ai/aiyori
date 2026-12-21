@@ -62,7 +62,7 @@ func NewService(p Ports) *Service {
 		Revoking: revoking(s.revoke, func(tx Store) optins.Store { return tx }), Agents: p.Agents, Now: p.Now,
 	})
 	s.notices = notices.New(notices.Ports{Store: st, Host: s.host, Now: p.Now})
-	s.describer = runtime.NewDescriber(runtime.Ports{Agents: p.Agents, Webhooks: p.Webhooks, Envelopes: st})
+	s.describer = runtime.NewDescriber(runtime.Ports{Agents: p.Agents, Webhooks: p.Webhooks, Envelopes: st, Systems: p.Systems})
 	s.admission = admission.New(admission.Ports{
 		Store: st, People: p.People, Caps: p.Caps, Describe: s.describer.Describe, Handles: s.handles, Now: p.Now,
 	})

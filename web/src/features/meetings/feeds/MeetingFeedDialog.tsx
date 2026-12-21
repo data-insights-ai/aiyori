@@ -22,7 +22,7 @@ const meetingIdInput = { maxLength: 64, pattern: '[A-Za-z0-9+/=_\\-]+' };
  * and the one meeting the feed is limited to, if any. */
 function settingsOf(assistant: string, meeting: string) {
   return {
-    ...(assistant === '' ? {} : { assistantId: assistant }),
+    ...(assistant === '' ? {} : { agentId: assistant }),
     ...(meeting.trim() === '' ? {} : { meetingId: meeting.trim() }),
   };
 }
@@ -46,7 +46,7 @@ export function MeetingFeedDialog({
   const start = useStartMeetingSignIn();
   const update = useUpdateMeetingFeed(channelId);
   const [tool, setTool] = useState<MeetingTool>(feed?.tool ?? 'zoom');
-  const [assistant, setAssistant] = useState(feed?.assistantId ?? '');
+  const [assistant, setAssistant] = useState(feed?.agentId ?? '');
   const [meeting, setMeeting] = useState(feed?.meetingId ?? '');
   const pending = start.isPending || update.isPending;
   return (
@@ -154,14 +154,16 @@ function AssistantField({
   const person = usePeople();
   const members = useMembers(channelId).data ?? [];
   const options = [
-    { id: '', displayName: t('meetings.tool.noAssistant') },
-    ...members.map((m) => person(m.userId)).filter((p) => p.kind === 'assistant'),
+    { id: '', displayName: t('meetings.tool.noAgent') },
+    ...members
+      .map((m) => person(m.userId))
+      .filter((p) => p.kind === 'agent' && p.runtime === 'hosted'),
   ];
   return (
     <Select
       id={select.id}
-      label={t('meetings.tool.assistant')}
-      hint={t('meetings.tool.assistantHint')}
+      label={t('meetings.tool.agent')}
+      hint={t('meetings.tool.agentHint')}
       value={select.value}
       onChange={(event) => {
         select.onChange(event.target.value);

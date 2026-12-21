@@ -59,7 +59,7 @@ test('an admin changes the policy and reads usage by person', async () => {
   // By channel, the evaluations' runs, which have no channel, are a row of their own.
   await chooseFilter('Show by', 'Conversation');
   expect(
-    await within(usage).findByRole('cell', { name: 'Comparisons of assistants' }),
+    await within(usage).findByRole('cell', { name: 'Comparisons of agents' }),
   ).toBeInTheDocument();
 });
 

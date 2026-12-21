@@ -68,7 +68,7 @@ func TestTheMenuListsBuiltinsThenIntegrationsThenOtherSourcesForWhatTheCallerMay
 type assistantSource struct{}
 
 func (assistantSource) Commands(context.Context, module.SlashContext) ([]module.SlashCommand, error) {
-	return []module.SlashCommand{{Name: "ask", Source: module.SlashAssistant}, {Name: "shrug", Source: module.SlashAssistant}}, nil
+	return []module.SlashCommand{{Name: "ask", Source: module.SlashAgent}, {Name: "shrug", Source: module.SlashAgent}}, nil
 }
 
 func (assistantSource) Names(context.Context) ([]string, error) { return []string{"ask", "shrug"}, nil }

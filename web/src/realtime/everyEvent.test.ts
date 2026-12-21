@@ -103,18 +103,18 @@ const updates: Record<string, QueryKey[]> = {
     ['identity', 'api-keys'],
     ['identity', 'service-account-keys'],
   ],
-  'assistant-notes.changed': [['memory', 'notes', 'a1']],
-  'assistant-tasks.changed': [['schedule', 'assistant-tasks']],
-  'assistant_instructions.changed': [
+  'agent-notes.changed': [['memory', 'notes', 'a1']],
+  'agent-tasks.changed': [['schedule', 'assistant-tasks']],
+  'agent_instructions.changed': [
     ['assistant', 'instructions'],
     ['assistant', 'capabilities'],
   ],
-  'assistant_trust_policy.changed': [
+  'agent_trust_policy.changed': [
     ['assistant', 'trust-policy'],
     ['assistant', 'capabilities'],
   ],
-  'assistant_results.updated': [['assistant', 'versions', 'a1']],
-  'assistants.changed': [
+  'agent_results.updated': [['assistant', 'versions', 'a1']],
+  'agents.changed': [
     ['assistant', 'list'],
     ['assistant', 'capabilities'],
     ['invocations', 'agents'],
@@ -219,7 +219,7 @@ const updates: Record<string, QueryKey[]> = {
     ['workflows', 'run'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
-  'applied-assistant-template.changed': [['templates', 'applied']],
+  'applied-agent-template.changed': [['templates', 'applied']],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],
@@ -388,7 +388,7 @@ const event = (type: string): RealtimeEvent => ({
   messageId: 'm1',
   userId: 'u1',
   threadRootId: 'r1',
-  assistantId: 'a1',
+  agentId: 'a1',
   answerId: 'x1',
   webhookId: 'w1',
   accountId: 'sa1',
