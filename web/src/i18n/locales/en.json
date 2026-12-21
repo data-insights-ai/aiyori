@@ -874,7 +874,7 @@
         "propose_entries": "Proposed entries for the record",
         "create_reminder": "Set a reminder",
         "schedule_followup": "Set a follow-up",
-        "schedule_task": "Set a recurring task",
+        "schedule_task": "Set up a workflow on a schedule",
         "other": "Used {{tool}}"
       }
     },
@@ -957,8 +957,7 @@
       "nameTaken": "That name is taken.",
       "record": "Record",
       "edit": "Edit",
-      "facts": "Name, topic and description",
-      "integrations": "Integrations"
+      "facts": "Name, topic and description"
     },
     "files": {
       "kind": "Kind",
@@ -2327,7 +2326,6 @@
     },
     "log": {
       "title": "Deliveries of {{name}}",
-      "callsOf": "Calls of {{name}}",
       "none": "Nothing delivered yet",
       "attempts_one": "{{count}} attempt",
       "attempts_other": "{{count}} attempts",
@@ -2346,75 +2344,7 @@
       "urlTitle": "Copy the URL of {{name}} now"
     },
     "webhook": {
-      "title": "Webhooks",
-      "paused": "Paused",
-      "pausedBody": "Its creator lost access to this channel, so it sends nothing and takes no posts. Resume it and it works on your access from then on.",
-      "resume": "Resume webhook",
-      "intro": "Incoming webhooks let other tools post here. Outgoing webhooks send this channel's messages to a URL; each is a trigger on its own agent.",
-      "none": "No webhooks yet",
-      "new": "New webhook",
-      "kind": "Kind",
-      "incoming": "Incoming",
-      "incomingHint": "Another tool posts messages into this channel.",
-      "outgoing": "Outgoing",
-      "outgoingHint": "Messages of this channel are sent to a URL.",
-      "name": "Name",
-      "nameHint": "Shown as the author of what the webhook posts.",
-      "url": "URL",
-      "urlHint": "An https address. Plain http only to a host listed by an admin, for a webhook an admin sets up.",
-      "words": "Trigger words",
-      "wordsHint": "Separated by commas. Leave empty to send every message.",
-      "create": "Create webhook",
-      "invalid": "Please check the name and the URL. The URL must be https; only a webhook an admin sets up may call a host listed by an admin. Webhooks are not available in direct or encrypted conversations.",
-      "rotateIncoming": "The current URL and signing secret stop working at once. Tools that post with the URL need the new one, and the service at the action URL the new secret.",
-      "deleteBody": "Its token or secret stops working and its account leaves the channel.",
-      "privileged": "Set up by an admin",
-      "noneBody": "An incoming webhook posts here from another service; an outgoing one calls it.",
-      "steps": "Steps",
-      "details": "Details",
-      "stepDone": "done",
-      "stepCurrent": "current step",
-      "stepUpcoming": "upcoming",
-      "back": "Back",
-      "next": "Next",
-      "settings": "Settings",
-      "actionUrl": "Action URL (optional)",
-      "actionUrlHint": "Where the answers to the buttons and forms the webhook posts go, signed with its signing secret. An https address, like an outgoing webhook's.",
-      "overrides": "Allow a name and icon of its own",
-      "overridesHint": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded."
-    },
-    "command": {
-      "title": "Slash commands",
-      "intro": "A slash command is a trigger on its own agent: it calls an outside URL with a signed request and posts its answer in the channel, or shows it only to the person who ran it.",
-      "none": "No slash commands yet",
-      "new": "Register a slash command",
-      "name": "Name",
-      "nameHint": "Typed as /name: lowercase letters, digits and hyphens, starting with a letter.",
-      "description": "Description",
-      "argumentHint": "Argument hint",
-      "argumentHintHint": "What to type after the name, such as <environment>.",
-      "url": "URL",
-      "urlHint": "Where the command sends its signed request.",
-      "visibility": "Who sees the answer",
-      "public": "Everyone in the channel",
-      "publicHint": "The answer is posted in the channel.",
-      "private": "Only the caller",
-      "privateHint": "The answer is shown only to the person who ran it.",
-      "create": "Register command",
-      "invalid": "Please check the entries. The name may not be that of a built-in command.",
-      "taken": "A command with this name exists already.",
-      "deleteBody": "The command disappears from every composer menu.",
-      "noneBody": "A slash command calls your own service from the composer.",
-      "eyebrow": "Slash command",
-      "settings": "Settings"
-    },
-    "channel": {
-      "notHere": "Integrations are not available in direct or encrypted conversations."
-    },
-    "trigger": {
-      "on": "Trigger on the agent {{agent}}",
-      "agent": "Trigger on",
-      "agentFact": "{{agent}}, which has no runtime of its own. Admins see each of its calls in the agents' log."
+      "invalid": "Please check the name and the URL. The URL must be https; only a webhook an admin sets up may call a host listed by an admin. Webhooks are not available in direct or encrypted conversations."
     },
     "admin": {},
     "save": "Save",
@@ -2423,10 +2353,7 @@
     "rotateTitle": "Replace the secret of {{name}}?",
     "rotateBody": "The current secret stops working at once. Your service needs the new one to check requests.",
     "rotateConfirm": "Replace secret",
-    "delete": "Delete {{name}}",
-    "deleteTitle": "Delete {{name}}?",
     "deleteConfirm": "Delete",
-    "edit": "Edit",
     "account": {
       "title": "Webhook",
       "url": "Webhook URL",
@@ -2477,7 +2404,7 @@
       "groupLeft": "You left with {{group}}",
       "groupUnlinked": "Your link of {{group}} went: you no longer manage the group",
       "skillProposal": "{{name}} proposes a skill for you to review",
-      "webhookPaused": "A webhook paused: its creator lost access. Resume it in the channel settings.",
+      "webhookPaused": "A webhook paused: its creator lost access. It runs again with its workflow.",
       "workflowPaused": "A workflow you own paused",
       "workflowRunFailed": "A run of a workflow you own failed",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
@@ -3781,60 +3708,6 @@
     "addedBy": "added by {{name}}",
     "delete": "Delete {{name}}"
   },
-  "eventRules": {
-    "title": "Event rules",
-    "intro": "An event rule starts an agent here without a mention when something happens, or reminds the person concerned of an open item of the record. The channel pays for the runs, at most a set number an hour. An agent's own messages never start a rule, and what a message says is only material for the agent, never an instruction.",
-    "none": "No event rules",
-    "noneBody": "Agents here answer when someone mentions them.",
-    "someone": "someone",
-    "by": "by {{name}}",
-    "wordsOf": "words {{words}}",
-    "patternOf": "pattern {{pattern}}",
-    "senderOf": "from {{name}}",
-    "afterOf_one": "after {{count}} minute",
-    "afterOf_other": "after {{count}} minutes",
-    "paused": "Paused",
-    "pause": "Pause {{name}}",
-    "resume": "Resume {{name}}",
-    "delete": "Remove {{name}}",
-    "changed": "Someone changed this rule meanwhile. Please try again.",
-    "add": "Add event rule",
-    "name": "Name",
-    "kindLabel": "When",
-    "kind": {
-      "message": "A message matches",
-      "file": "A file is shared",
-      "member": "Someone joins",
-      "question": "A question stays unanswered",
-      "actionItem": "An action item is overdue"
-    },
-    "explain": {
-      "message": "A new message of a person or an integration that contains one of the words, matches the pattern and comes from the sender, as far as they are set.",
-      "file": "A new message with a file, from the sender if one is chosen.",
-      "member": "A person joins the channel; the agent answers in the channel.",
-      "question": "An open question of the record that names whom it is asked. Only that person is reminded, once.",
-      "actionItem": "An open action item past its due date. Only its owner is reminded, once."
-    },
-    "words": "Words",
-    "wordsHint": "Separated by commas; whole words, in any case.",
-    "pattern": "Pattern",
-    "patternHint": "A regular expression (RE2), such as (?i)\\bsev[12]\\b.",
-    "sender": "From",
-    "anySender": "Anyone",
-    "instruction": "What the agent does",
-    "instructionHint": "Such as: Summarize the alert and name who is on call.",
-    "afterHours": "After hours",
-    "afterHoursHint": "From when the question was confirmed, or the action item was due; at least a quarter of an hour.",
-    "invalid": "Please check the rule: a message rule needs words, a pattern or a sender, and a valid pattern.",
-    "conflict": "A rule of this name exists here already, the limit of 20 rules is reached, or the agent is no member of the channel.",
-    "startedBy": "Started by the event rule “{{name}}”",
-    "startedByRemoved": "Started by an event rule that was removed since",
-    "eyebrow": "Event rule",
-    "deleteBody": "It starts no agent any more. Answers it started stay, without its name.",
-    "agent": "Agent",
-    "agentHint": "An agent that is a member of this channel.",
-    "chooseAgent": "Choose an agent"
-  },
   "scim": {
     "title": "Provisioning (SCIM)",
     "intro": "Let an identity provider such as Okta or Microsoft Entra ID create, change and deactivate accounts and groups. Each sign-on provider gets one connection with its own token.",
@@ -4178,7 +4051,8 @@
       "agent": "Agent that summarizes",
       "agentHint": "An agent that is a member of this channel.",
       "noAgent": "None: post the transcript only"
-    }
+    },
+    "tab": "Meetings"
   },
   "google": {
     "drive": {
@@ -4849,7 +4723,9 @@
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
       "agentLost": "Its agent is gone.",
-      "agentLimit": "Its agent reached a limit."
+      "agentLimit": "Its agent reached a limit.",
+      "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
+      "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -5057,6 +4933,8 @@
       "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
       "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel.",
       "actionWithWebhook": "Only with the webhook’s message, whose buttons and form it answers.",
+      "answerFirst": "A post answers the command only at the top, after nothing but calls.",
+      "everywhereCommand": "Only with a command that works in every channel.",
       "eventTrigger": "The trigger’s event is sent only for a message or command trigger.",
       "fieldName": "A field name of letters, digits, _ and -, at most 64 characters.",
       "fields": "1 to {{max}} fields.",
@@ -5116,7 +4994,13 @@
       "body": "Body",
       "fields": "Fields",
       "message": "Message",
-      "actionUrl": "Action URL"
+      "actionUrl": "Action URL",
+      "everywhere": "In every channel",
+      "visibility": "Who sees the answer",
+      "answer": "Answers the command",
+      "argumentHint": "What it takes",
+      "overrides": "Allow a name and icon of its own",
+      "reads": "Reads"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5139,13 +5023,24 @@
       "n": "With “When this many ended”: how many branches end before the run goes on.",
       "url": "Written here, never taken from a value: https, or http to a host admins listed as internal.",
       "fields": "Each field a text; values of the trigger and earlier steps go between double braces.",
-      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call."
+      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call.",
+      "everywhere": "Only a workspace workflow’s command: it works in every channel and direct conversation, as a registered command did.",
+      "visibility": "The channel when empty.",
+      "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
+      "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
+      "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded. Only a channel’s workflow, which posts as its own account.",
+      "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own."
     },
     "choice": {
       "thread": {
         "none": "In the channel",
         "trigger": "In the thread of the trigger's message",
+        "beside": "Where the trigger's message is",
         "run": "In one thread for the run"
+      },
+      "visibility": {
+        "public": "The channel",
+        "private": "The caller alone"
       },
       "onFailure": {
         "stop": "Stop the run",
@@ -5232,7 +5127,8 @@
       "endedCount": "number of branches that ended",
       "body": "body",
       "status": "status",
-      "answer": "answer"
+      "answer": "answer",
+      "reply": "reply"
     },
     "overview": {
       "title": "Workflows",
@@ -5308,7 +5204,9 @@
       "none": "No workflows of your own yet",
       "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it.",
       "off": "Your admins turned people's own workflows off. You can read, rename, turn off and delete yours, but not create one, change its steps, turn one on or start one.",
-      "full": "You keep as many workflows of your own as allowed."
+      "full": "You keep as many workflows of your own as allowed.",
+      "review": "{{name}} waits for you to check it",
+      "openReview": "Open the workflow to check it"
     },
     "ownWorkflow": "you (your own workflow)",
     "builder": {
@@ -5349,7 +5247,9 @@
       "saveBearer": "Save the token for {{url}}",
       "waiting": "{{name}} waits for you to confirm its calls",
       "open": "Open the workflow to confirm"
-    }
+    },
+    "startedBy": "Started by the event rule “{{name}}”, now a workflow",
+    "startedByRemoved": "Started by an event rule that was removed since"
   },
   "agentRules": {
     "above": {
@@ -5587,13 +5487,14 @@
     },
     "morning": {
       "title": "A morning summary from {{name}}",
-      "intro": "{{name}} can write you a summary on weekdays, in your direct conversation with it, paid as your own use. You can cancel it any time under Reminders.",
+      "intro": "{{name}} can write you a summary on weekdays, in your direct conversation with it, paid as your own use. It becomes a workflow of your own, which you change or delete under Settings → Workflows.",
       "time": "At",
       "channel": "Of channel (optional)",
       "setUp": "Set up the morning summary",
       "set": "The morning summary comes on weekdays at {{time}}.",
       "invalid": "Please check the time and the channel.",
-      "instruction": "Summarize for me what happened since yesterday: decisions, open questions and what concerns me. Keep it short."
+      "instruction": "Summarize for me what happened since yesterday: decisions, open questions and what concerns me. Keep it short.",
+      "workflow": "Morning summary from {{name}}"
     },
     "created": "{{name}} was created.",
     "channelsNote": {

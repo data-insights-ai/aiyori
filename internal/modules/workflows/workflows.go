@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // ModuleName is the module's name: its schema, fragment and kill switch.
@@ -93,8 +94,11 @@ type Workflow struct {
 	// error code), kept while it stays disabled; empty while enabled or
 	// after a person enabled or disabled it.
 	PausedReason string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CopyLimits: the upgrade copied it from an integration, whose limits
+	// it keeps (CopiedLimits) until a version of it is written.
+	CopyLimits bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 	// PausedChannels is how many channels a workspace workflow paused in
@@ -333,4 +337,64 @@ func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 		return err
 	}
 	return fmt.Errorf("%w: the workflow's account is disabled; an admin enables it again", ErrConflict)
+}
+
+// ByUpgrade confirms the calls of a workspace workflow the upgrade copied
+// from a registered command: they ran before it, so nothing waits for
+// the admin who registered it, who may be gone. Any admin manages the
+// workflow; a new version needs an admin's confirmation again.
+var ByUpgrade = uuid.UUID{15: 1}
+
+// Copy is a workflow the upgrade to 0.5.0 copies from an incoming or
+// outgoing webhook, an event rule or a recurring task (docs/explanation/workflows.md,
+// "Integrations, event rules and recurring tasks become workflows"):
+// Workflow at version 1 with its source's id, written by its owner.
+// Confirmed confirms its calls as the integration's creator set them up
+// in a session; Place is the channel its account (the integration's) is
+// a member of already, recorded so the account leaves it with the
+// workflow.
+type Copy struct {
+	Workflow  Workflow
+	Confirmed bool
+	// By is who enabled a copy without an owner: the admin who registered
+	// a command; zero for one with an owner, who did. Such a copy's calls
+	// are confirmed by the upgrade (ByUpgrade), as they ran before it,
+	// whether By is still an admin or not.
+	By    uuid.UUID
+	Place uuid.UUID
+	// Notices go out with the copy, in its transaction: a recurring task's
+	// person is told that its copy waits for them to check it.
+	Notices []notify.Request
+}
+
+// CopyStore keeps the copies (Copy) as the Store. Each write of a copy's
+// source runs in InCopy for its id, which comes first everywhere.
+type CopyStore interface {
+	// InCopy runs fn in a transaction holding id's copy lock (replicas).
+	InCopy(ctx context.Context, id uuid.UUID, fn func(ctx context.Context) error) error
+	// InsertCopy stores a copy at version 1, with no limit; false when a
+	// workflow of its id is there or was deleted (CopyState.Deleted).
+	// ErrNameTaken when its channel or person has a workflow of its name.
+	InsertCopy(ctx context.Context, c Copy) (bool, error)
+	// CopyOf is the copy of id as its source follows it.
+	CopyOf(ctx context.Context, id uuid.UUID) (CopyState, error)
+	// DropHeldCopy deletes, with ev, a held copy (Held) that never ran and
+	// whose source went; false when it ran or a person touched it.
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) (bool, error)
+	// EndCopy forgets a deleted copy once its source is deleted too.
+	EndCopy(ctx context.Context, id uuid.UUID) error
+	// CopyIDs are the copies, deleted ones not ended too, by id after after.
+	CopyIDs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+}
+
+// CopyState is a copy as its source follows it: Workflow while it is
+// there (Found), else Deleted from its deletion until EndCopy.
+type CopyState struct {
+	Workflow       Workflow
+	Found, Deleted bool
+}
+
+// Held: only the copy wrote w, paused as it left it, no version written.
+func Held(w Workflow) bool {
+	return !w.Enabled && w.CopyLimits && (w.PausedReason == ErrorSourcePaused || w.PausedReason == ErrorOwnerLost || w.PausedReason == ErrorReview)
 }

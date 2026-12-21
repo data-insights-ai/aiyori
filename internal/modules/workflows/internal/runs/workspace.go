@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
@@ -122,6 +123,12 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 	// it in its own channel alone, as a key limited to that channel would.
 	p.Channels = []uuid.UUID{channelID}
 	as := identity.WithPrincipal(ctx, p)
+	// A command that works everywhere is in no channel by a label: the
+	// caller's rights where they typed it decide (answerNow), and its
+	// account joins at its first answer there.
+	if on, _ := definition.EverywhereOf(w.Definition); on {
+		return as, "", nil
+	}
 	there, lost, err := s.settled(ctx, as, w, channelID)
 	if err != nil || lost != "" || there {
 		return asIf(there, as), lost, err
@@ -319,7 +326,7 @@ func (s *Service) fireWorkspace(ctx context.Context, w workflows.Workflow, st wo
 			}
 			continue
 		}
-		pol, err := s.p.Definitions.ForChannel(ctx, channelID)
+		pol, err := s.policyIn(ctx, in, channelID)
 		if err != nil {
 			return nil, err
 		}

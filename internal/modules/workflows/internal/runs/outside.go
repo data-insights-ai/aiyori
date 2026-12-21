@@ -3,6 +3,7 @@
 package runs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -10,8 +11,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -25,6 +24,7 @@ import (
 // signs, guards the way out and retries (ADR 0037, Consequences).
 type Calls interface {
 	Call(ctx context.Context, c integrations.Call) error
+	CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error)
 	CallOutcomeOf(ctx context.Context, id uuid.UUID) (integrations.CallOutcome, error)
 	ReceivedBody(ctx context.Context, id uuid.UUID) (integrations.Received, error)
 	ForgetReceived(ctx context.Context, id uuid.UUID) error
@@ -67,7 +67,16 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {
-		return s.send(ctx, a)
+		if commandOf(ctx) == nil {
+			return s.send(ctx, a)
+		}
+		// A command that works everywhere answers from its call in the
+		// request, as a registered command did.
+		var failed *outcome
+		if out, failed, err = s.sendNow(ctx, a); failed != nil {
+			return *failed, err
+		}
+		commandOf(ctx).delivered = err == nil && out.Delivered
 	}
 	switch {
 	case err != nil:
@@ -79,6 +88,7 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	}
 	values := definition.OpenValues("steps."+a.step.ID+".answer", out.Answer)
 	values["steps."+a.step.ID+".status"] = strconv.Itoa(out.StatusCode)
+	values["steps."+a.step.ID+".reply"] = replyOf(out.Answer)
 	return outcome{values: values, acted: acted(a, a.r.ChannelID, map[string]string{"deliveryId": a.claim.EffectID.String()})}, nil
 }
 
@@ -90,18 +100,56 @@ func (s *Service) send(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
+	if err := s.p.Calls.Call(ctx, s.callOf(a, owner)); err != nil {
+		return callRefused(err)
+	}
+	return outcome{waitUntil: a.now.Add(callRecheck)}, nil
+}
+
+// sendNow sends the step's request in the request that waits for it and
+// returns its outcome, or the step's when it could not be sent.
+func (s *Service) sendNow(ctx context.Context, a act) (integrations.CallOutcome, *outcome, error) {
+	owner, err := identity.PrincipalFrom(a.owner)
+	if err != nil {
+		return integrations.CallOutcome{}, &outcome{}, err
+	}
+	out, err := s.p.Calls.CallNow(ctx, s.callOf(a, owner))
+	if err != nil {
+		failed, err := callRefused(err)
+		return out, &failed, err
+	}
+	return out, nil, nil
+}
+
+func (s *Service) callOf(a act, owner identity.Principal) integrations.Call {
 	url, _ := a.step.Fields["url"].(string)
-	err = s.p.Calls.Call(ctx, integrations.Call{
+	return integrations.Call{
 		ID: a.claim.EffectID, WorkflowID: a.w.ID, URL: url, Privileged: workflows.Privileged(a.w, owner),
 		Body: func(endpointID uuid.UUID) ([]byte, error) { return s.callBody(a, endpointID) },
-	})
+	}
+}
+
+// callRefused fails the step for a call it may no longer send (an
+// internal host of an owner no longer admin, demo mode, an event gone);
+// any other error may pass.
+func callRefused(err error) (outcome, error) {
 	if errors.Is(err, integrations.ErrInvalidInput) || errors.Is(err, integrations.ErrForbidden) || errors.Is(err, errNoEvent) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
-	if err != nil {
-		return outcome{}, err
+	return outcome{}, err
+}
+
+// replyOf is what an outside service answered to post: its markdown,
+// else its text, as outgoing webhooks and commands read it.
+func replyOf(answer []byte) string {
+	var r struct {
+		Markdown string `json:"markdown"`
+		Text     string `json:"text"`
 	}
-	return outcome{waitUntil: a.now.Add(callRecheck)}, nil
+	if json.Unmarshal(answer, &r) != nil {
+		return ""
+	}
+	return cmp.Or(r.Markdown, r.Text)
 }
 
 // callBody is what a call sends: its fields filled with the run's values
@@ -136,6 +184,9 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 	place, err := uuid.Parse(a.r.Data["trigger.place"])
 	if err != nil {
 		return nil, errNoEvent
+	}
+	if name, ok := a.r.Data[commandPlaceName]; ok {
+		return s.everywhereEvent(a, place, name)
 	}
 	c, err := s.p.Chat.Channel(a.owner, place)
 	if refused(err) {
@@ -181,6 +232,10 @@ type noCalls struct{}
 
 func (noCalls) Call(context.Context, integrations.Call) error { return integrations.ErrForbidden }
 
+func (noCalls) CallNow(context.Context, integrations.Call) (integrations.CallOutcome, error) {
+	return integrations.CallOutcome{}, integrations.ErrForbidden
+}
+
 func (noCalls) CallOutcomeOf(context.Context, uuid.UUID) (integrations.CallOutcome, error) {
 	return integrations.CallOutcome{}, integrations.ErrNotFound
 }
@@ -190,94 +245,6 @@ func (noCalls) ReceivedBody(context.Context, uuid.UUID) (integrations.Received, 
 }
 
 func (noCalls) ForgetReceived(context.Context, uuid.UUID) error { return nil }
-
-// WebhookReceived starts the runs of the workflow whose webhook trigger
-// took the body receivedID (integrations' webhook.received): one in a
-// channel's workflow's channel, once its owner may act there, one in each
-// channel a workspace workflow's label is on. The body's fields are
-// values of the run as text (trigger.body.<field>) and never name a
-// target (docs/explanation/workflows.md, "Data fills text, never targets"). It may run again:
-// a body starts one run per channel, and is forgotten once they started.
-func (s *Service) WebhookReceived(ctx context.Context, workflowID, receivedID uuid.UUID) error {
-	body, err := s.p.Calls.ReceivedBody(ctx, receivedID)
-	if errors.Is(err, integrations.ErrNotFound) {
-		return nil // forgotten after its runs started
-	}
-	if err != nil {
-		return err
-	}
-	if body.WorkflowID == workflowID {
-		if err := s.startFromWebhook(ctx, workflowID, receivedID, body.Body); err != nil {
-			return err
-		}
-	}
-	return s.p.Calls.ForgetReceived(ctx, receivedID)
-}
-
-func (s *Service) startFromWebhook(ctx context.Context, workflowID, receivedID uuid.UUID, body []byte) error {
-	w, err := s.p.Store.Workflow(ctx, workflowID)
-	if errors.Is(err, workflows.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	prog, err := engine.Parse(w.Definition)
-	if err != nil || !w.Acts() || prog.TriggerKind() != "webhook" {
-		return nil //nolint:nilerr // a disabled workflow, or one whose trigger changed, takes the body and starts nothing
-	}
-	st := workflows.Started{Trigger: "webhook", TriggerKey: "webhook:" + receivedID.String(), Data: definition.OpenValues("trigger.body", body)}
-	if w.Personal() {
-		// No channel: its person's run, each step checking its place.
-		_, err := s.start(ctx, w, st)
-		return err
-	}
-	if !w.Workspace() {
-		if _, ok, err := s.placeOfOwner(ctx, w, w.ChannelID); err != nil || !ok {
-			return err
-		}
-		_, err := s.start(ctx, w, st)
-		return err
-	}
-	if s.p.Labels == nil {
-		return nil
-	}
-	places, err := s.p.Labels.Places(ctx, w.LabelID)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, channelID := range places {
-		paused, err := s.p.Store.PausedIn(ctx, w.ID, channelID)
-		if err == nil && !paused {
-			_, err = s.start(ctx, w.InChannel(channelID), st)
-		}
-		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
-// A post step posts its text, or the message a webhook trigger's body
-// describes in today's incoming webhook payload; the answers to that
-// message's buttons and form go to the step's action URL, sent as a call
-// sends (docs/explanation/workflows.md, "Steps").
-
-// postContent is what a post step posts: its text, or the webhook's
-// message with its cards, buttons and form. The body is data, so its
-// text has its mentions escaped and nothing in it names a target; false
-// when it is no such message.
-func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMessage), bool) {
-	if a.step.Fields["message"] != "webhook" {
-		return func() (string, error) { return s.fill(a, "text") }, nil, true
-	}
-	m, err := integrations.ParseWebhookMessage([]byte(a.r.Data["trigger.body"]))
-	if err != nil {
-		return nil, nil, false
-	}
-	return func() (string, error) { return mentions.Escape(m.Markdown), nil }, func(msg *chat.NewMessage) {
-		msg.Cards, msg.Interaction = m.Cards, m.Interaction
-	}, true
-}
 
 // AnsweredAction sends a person's answer to the buttons or form of a post
 // step's message to the step's action URL, once per message and person,

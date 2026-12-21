@@ -81,3 +81,8 @@ func replaced(list, fakes []module.Module) []module.Module {
 	}
 	return list
 }
+
+// IncomingWebhook stores an incoming webhook as release 0.4.9 created it
+// (integrations' wiretest.IncomingWebhook): no operation creates one
+// since 0.5.0, but its URL still takes posts.
+var IncomingWebhook = integrations.IncomingWebhook

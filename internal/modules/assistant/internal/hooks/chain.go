@@ -107,6 +107,9 @@ func (c *Chain) Request(call runs.HookCall) runs.Verdict {
 	if v.Outcome != runs.OutcomePass || call.Confirmed {
 		return v
 	}
+	if call.Confirm {
+		return c.ask(v, runs.Ask{Reason: runs.AskAlways})
+	}
 	if guards := c.unlifted(call); len(guards) > 0 {
 		return c.ask(v, runs.Ask{Reason: runs.AskGuard, Guard: guards[0]})
 	}

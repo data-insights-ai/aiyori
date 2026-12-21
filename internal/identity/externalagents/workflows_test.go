@@ -63,3 +63,41 @@ func TestAWorkflowsAccountHoldsNoKey(t *testing.T) {
 		t.Errorf("an integration account's key: %v", err)
 	}
 }
+
+// An integration's account that becomes its copied workflow's takes no
+// key from then on, and the keys an admin issued it are revoked, as the
+// release before reads them, so a rollback lets none in again. Adopting
+// it twice changes nothing more.
+func TestAnAdoptedIntegrationAccountKeepsNoKey(t *testing.T) {
+	h := newHarness(t)
+	admin := h.As(h.Admin().Token)
+	hook, err := h.accounts.CreateIntegrationAccount(admin, "Deploy hook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := identity.NewAPIKey{Name: "tool", Scopes: []string{identity.ScopeIdentityRead}}
+	issued, err := h.accounts.CreateServiceAccountKey(admin, hook.ID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := h.accounts.AdoptForWorkflow(t.Context(), hook.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = h.Service.AuthenticateKey(t.Context(), issued.Token)
+	if !errors.Is(err, identity.ErrUnauthenticated) {
+		t.Errorf("an adopted account's key authenticated: %v", err)
+	}
+	key, err := h.Store.APIKeyByID(t.Context(), issued.Key.ID)
+	if err != nil || !key.Revoked {
+		t.Errorf("the key as the release before reads it: %+v %v", key, err)
+	}
+	_, err = h.accounts.CreateServiceAccountKey(admin, hook.ID, req)
+	if !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a new key for an adopted account: %v; want forbidden", err)
+	}
+	if err := h.accounts.AdoptForWorkflow(t.Context(), h.Admin().User.ID); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a person adopted: %v; want forbidden", err)
+	}
+}

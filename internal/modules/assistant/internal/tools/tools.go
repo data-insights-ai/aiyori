@@ -94,10 +94,8 @@ type ToolArgs struct {
 	Confirmation uuid.UUID
 	// input is a connector tool's input as the model gave it.
 	input map[string]any
-	// later is the input of a tool that acts later, channel the channel
-	// it names.
-	later   laterInput
-	channel uuid.UUID
+	// later is the input of a tool that acts later.
+	later laterInput
 	// text is report_progress's step or ask_person's question; reply is
 	// the person's answer to the question, once they gave it.
 	Text, Reply string

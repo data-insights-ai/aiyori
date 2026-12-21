@@ -6,13 +6,10 @@ import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { useIsGuest } from '../../identity';
 import { chatKeys, plainOnly } from '../../chat';
-import { integrationKeys, useDeliveryLog } from '..';
+import { integrationKeys } from '..';
 
 export type Command = components['schemas']['Command'];
 export type CommandRun = components['schemas']['CommandRun'];
-export type SlashCommand = components['schemas']['SlashCommand'];
-export type SlashCommandRequest = components['schemas']['SlashCommandRequest'];
-export type SlashCommandChange = components['schemas']['SlashCommandChange'];
 
 /** The commands the caller may use in a channel, for the composer's menu. */
 export function useCommands(channelId: string) {
@@ -52,80 +49,5 @@ export function useRunCommand(channelId: string) {
         keys.push(chatKeys.replies(run.threadRootId), chatKeys.message(run.threadRootId));
       return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
-  });
-}
-
-export function useSlashCommands() {
-  return useQuery({
-    queryKey: integrationKeys.slashCommands,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/slash-commands');
-      if (error) fail(error, response);
-      return data.items;
-    },
-  });
-}
-
-/** A registered command's calls. */
-export function useSlashCommandDeliveries(commandId: string) {
-  return useDeliveryLog(integrationKeys.commandDeliveries(commandId), async (query) => {
-    const { data, error, response } = await api.GET('/slash-commands/{commandId}/deliveries', {
-      params: { path: { commandId }, query },
-    });
-    if (error) fail(error, response);
-    return data;
-  });
-}
-
-/** A change to the registered commands; they and every menu refetch. */
-function useCommandMutation<T, R>(run: (input: T) => Promise<R>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: integrationKeys.slashCommands }),
-        queryClient.invalidateQueries({ queryKey: integrationKeys.allCommands }),
-      ]),
-  });
-}
-
-export function useCreateSlashCommand() {
-  return useCommandMutation(async (body: SlashCommandRequest) => {
-    const { data, error, response } = await api.POST('/slash-commands', { body });
-    if (error) fail(error, response);
-    return data;
-  });
-}
-
-export function useUpdateSlashCommand() {
-  return useCommandMutation(
-    async ({ commandId, change }: { commandId: string; change: SlashCommandChange }) => {
-      const { data, error, response } = await api.PATCH('/slash-commands/{commandId}', {
-        params: { path: { commandId } },
-        body: change,
-      });
-      if (error) fail(error, response);
-      return data;
-    },
-  );
-}
-
-export function useRotateSlashCommand() {
-  return useCommandMutation(async (commandId: string) => {
-    const { data, error, response } = await api.POST('/slash-commands/{commandId}/secret', {
-      params: { path: { commandId } },
-    });
-    if (error) fail(error, response);
-    return data;
-  });
-}
-
-export function useDeleteSlashCommand() {
-  return useCommandMutation(async (commandId: string) => {
-    const { error, response } = await api.DELETE('/slash-commands/{commandId}', {
-      params: { path: { commandId } },
-    });
-    if (error) fail(error, response);
   });
 }

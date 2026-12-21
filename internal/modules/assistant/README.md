@@ -28,8 +28,8 @@ file holds is in its package doc comment.
 | `internal/sandbox/` | scripts, the browser and commands in sandboxes |
 | `internal/workfiles/` | conversations' workspaces (docs/explanation/agent-tools.md#the-workspace) |
 | `internal/web/` | `web_search` and page reads |
-| `internal/tasks/` | follow-ups, recurring tasks, connectors' long jobs |
-| `internal/rules/` | a channel's event rules |
+| `internal/tasks/` | follow-ups, recurring tasks an assistant set (`schedule_task`; no operation creates one, and `listAgentTasks` leaves out those copied into workflows), connectors' long jobs |
+| `internal/rules/` | the event rules 0.4.9 left: firing those not copied into workflows yet, a person's export and erasure; no operation creates or changes one (`InsertRule` stores one for tests) |
 | `internal/capabilities/` | what an assistant can do (docs/explanation/connectors.md) |
 | `internal/handbook/` | the handbook search |
 | `internal/embeddings/` | the workspace search's embeddings |
@@ -66,6 +66,11 @@ file holds is in its package doc comment.
 
 ## Rules
 
+- An event rule or a recurring task the upgrade to 0.5.0 copied into a
+  workflow (`Provides.Copies`, `postgres/copies.go`) is marked
+  `copied_at` and fires no more here; the workflows module keeps it as
+  its workflow is (`SetCopySource`: active, paused, gone), for the
+  release before after a rollback.
 - An assistant answers through the chat service with its own account
   and permissions, and writes only its own answer.
 - It needs the module `invocations` (ADR 0040): chat logs and admits

@@ -62,6 +62,10 @@ type Run struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	EndedAt   time.Time
+	// Held keeps a new run's job from being queued: the request that
+	// starts it moves its first steps itself (PostCopied), and its last
+	// move queues the job. Never stored.
+	Held bool
 }
 
 // Acted reports whether st failed after its step acted: its results
@@ -147,9 +151,16 @@ func Limited(r Run, lastHour, open int, l RunLimits) Run {
 // The codes of why a run failed or was skipped, as getWorkflowRun gives
 // them.
 const (
-	ErrorPerHour     = "perHour"
-	ErrorStepFailed  = "stepFailed"
-	ErrorOwnerLost   = "ownerLost"
+	ErrorPerHour    = "perHour"
+	ErrorStepFailed = "stepFailed"
+	ErrorOwnerLost  = "ownerLost"
+	// ErrorSourcePaused holds a copy of an event rule that was paused
+	// when the upgrade copied it (copies).
+	ErrorSourcePaused = "sourcePaused"
+	// ErrorReview pauses a copy of a recurring task an agent set without
+	// the person's yes, or with a key or in a channel that bounded it: as
+	// a workflow it would act on their full access, so they enable it.
+	ErrorReview      = "review"
 	ErrorPlaceLost   = "placeLost"
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"

@@ -1,28 +1,33 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
-import { state as chat } from '../../chat/mocks/chatState';
-import { addIntegrationAccount, seededAccount } from './integrationAccounts';
+import { me, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockRealtime } from '../../../mocks/realtime';
+import { seededAccount } from './integrationAccounts';
 
-type Webhook = components['schemas']['Webhook'];
 type Delivery = components['schemas']['Delivery'];
-type SlashCommand = components['schemas']['SlashCommand'];
 type AccountWebhook = components['schemas']['AccountWebhook'];
 
-// The integrations mock's memory: webhooks, service accounts' webhooks,
-// slash commands and their logs, seeded with a demo in #engineering.
+/** A slash command an integration registered before 0.5.0 that the
+ * upgrade has not copied into a workflow yet: the server still lists and
+ * runs it, and no operation changes it (ADR 0037). */
+export interface RegisteredCommand {
+  id: string;
+  name: string;
+  description: string;
+  argumentHint: string;
+  visibility: 'public' | 'private';
+  accountId: string;
+}
+
+// The integrations mock's memory: service accounts' webhooks and their
+// deliveries, and the registered commands, /deploy and /weather.
 export const integrations = {
-  webhooks: [] as Webhook[],
   deliveries: new Map<string, Delivery[]>(),
-  commands: [] as SlashCommand[],
-  commandDeliveries: new Map<string, Delivery[]>(),
+  commands: [] as RegisteredCommand[],
   // Service accounts' webhooks by account id.
   accountWebhooks: new Map<string, AccountWebhook>(),
   next: 0,
 };
-
-const at = '2026-11-01T09:00:00Z';
 
 function integrationId(): string {
   integrations.next += 1;
@@ -33,67 +38,25 @@ export function secret(): string {
   return `whs_${crypto.randomUUID().replaceAll('-', '')}`;
 }
 
-/** The URL an incoming webhook posts to, token included. */
-export function hookUrl(webhookId: string, token: string): string {
-  return `${window.location.origin}/api/v1/hooks/${webhookId}?token=${token}`;
-}
-
-export function addWebhook(
-  channelId: string,
-  kind: Webhook['kind'],
-  name: string,
-  extra: {
-    url?: string;
-    triggerWords?: string[];
-    allowOverrides?: boolean;
-    bearerTokenSet?: boolean;
-    accountId?: string;
-    createdBy?: { id: string; role: string };
-  } = {},
-): Webhook {
-  const accountId = extra.accountId ?? addIntegrationAccount(name).id;
-  const creator = extra.createdBy ?? mockAccounts()[0];
-  const hook: Webhook = {
-    id: integrationId(),
-    kind,
-    channelId,
-    name,
-    accountId,
-    triggerWords: extra.triggerWords ?? [],
-    privileged: creator?.role === 'admin',
-    allowOverrides: extra.allowOverrides ?? false,
-    bearerTokenSet: extra.bearerTokenSet ?? false,
-    createdBy: creator?.id ?? '',
-    createdAt: new Date().toISOString(),
-    ...(extra.url === undefined ? {} : { url: extra.url }),
-  };
-  integrations.webhooks.push(hook);
-  chat.members.get(channelId)?.add(accountId);
-  return hook;
-}
-
+/** A registered command as 0.4.9 left it; tests add one whose name a
+ * workflow's command has. */
 export function addCommand(
-  body: components['schemas']['SlashCommandRequest'],
-  accountId = addIntegrationAccount(body.name).id,
-  bearer = false,
-): SlashCommand {
-  const command: SlashCommand = {
+  command: Omit<RegisteredCommand, 'id' | 'accountId' | 'argumentHint'> & {
+    argumentHint?: string;
+    accountId?: string;
+  },
+): RegisteredCommand {
+  const added: RegisteredCommand = {
     id: integrationId(),
-    name: body.name,
-    description: body.description,
-    argumentHint: body.argumentHint ?? '',
-    url: body.url,
-    visibility: body.visibility,
-    accountId,
-    bearerTokenSet: bearer,
-    createdBy: mockAccounts()[0]?.id ?? '',
-    createdAt: at,
+    argumentHint: '',
+    accountId: integrationId(),
+    ...command,
   };
-  integrations.commands.push(command);
-  return command;
+  integrations.commands.push(added);
+  return added;
 }
 
-/** Logs a delivery or a call, newest first, as the server lists them. */
+/** Logs a delivery, newest first, as the server lists them. */
 export function logDelivery(
   log: Map<string, Delivery[]>,
   ownerId: string,
@@ -114,77 +77,49 @@ export function logDelivery(
   return delivery;
 }
 
-/** An outgoing webhook delivers a message: the log entry and its realtime
- * event, as the server's worker would send them. Tests call it. */
-export function mockDelivery(webhookId: string, status: Delivery['status'] = 'delivered') {
-  const hook = integrations.webhooks.find((w) => w.id === webhookId);
-  if (!hook) return;
-  logDelivery(integrations.deliveries, webhookId, status);
-  mockRealtime.emit(`channel:${hook.channelId}`, {
-    type: 'delivery.updated',
-    channelId: hook.channelId,
-    webhookId,
-  });
+/** May the caller manage a channel's integrations? Its owner or an admin. */
+export function mayManage(channelId: string): boolean {
+  const c = chat.channels.find((x) => x.id === channelId);
+  return c !== undefined && (c.createdBy === me() || mockAccounts()[0]?.role === 'admin');
+}
+
+/** May integrations act in the channel? Not in direct or encrypted ones. */
+export function integrable(channelId: string): boolean {
+  const c = chat.channels.find((x) => x.id === channelId);
+  return c !== undefined && c.kind !== 'direct' && !c.encrypted;
+}
+
+/** One page of a delivery log; the cursor is the offset of the next. */
+export function deliveryPage(items: Delivery[], query: URLSearchParams) {
+  const start = Number(query.get('cursor') ?? '0');
+  const end = start + Number(query.get('limit') ?? '50');
+  return {
+    items: items.slice(start, end),
+    ...(end < items.length ? { nextCursor: String(end) } : {}),
+  };
 }
 
 /** Starts the integrations over with the demo; resetChatMock calls it
- * after the chat seed, whose #engineering it uses. */
+ * after the chat seed. */
 export function resetIntegrations() {
   Object.assign(integrations, {
-    webhooks: [],
     deliveries: new Map(),
     commands: [],
-    commandDeliveries: new Map(),
     accountWebhooks: new Map(),
     next: 0,
   });
-  const engineering = chat.channels.find((c) => c.name === 'engineering');
-  if (!engineering) return;
-  addWebhook(engineering.id, 'incoming', 'Deploy bot', {
-    accountId: seededAccount('Deploy bot').id,
+  addCommand({
+    name: 'deploy',
+    description: 'Deploy the main branch to an environment',
+    argumentHint: '<environment>',
+    visibility: 'public',
+    accountId: seededAccount('Deploy').id,
   });
-  const ci = addWebhook(engineering.id, 'outgoing', 'CI', {
-    url: 'https://ci.example.org/aiyori',
-    triggerWords: ['!build', '!test'],
-    accountId: seededAccount('CI').id,
-    // Bob owns #engineering but is no admin: his webhook is not privileged.
-    createdBy: mockAccounts()[1] ?? { id: '', role: 'member' },
+  addCommand({
+    name: 'weather',
+    description: 'The weather in a city, only for you',
+    argumentHint: '<city>',
+    visibility: 'private',
+    accountId: seededAccount('Weather').id,
   });
-  logDelivery(integrations.deliveries, ci.id, 'delivered', { createdAt: at, updatedAt: at });
-  logDelivery(integrations.deliveries, ci.id, 'failed', {
-    attempts: 5,
-    statusCode: 500,
-    error: 'status 500',
-  });
-  logDelivery(integrations.deliveries, ci.id, 'pending', {
-    attempts: 1,
-    statusCode: 503,
-    error: 'status 503',
-    nextAttemptAt: new Date(Date.now() + 60_000).toISOString(),
-  });
-  seedCommands();
-}
-
-function seedCommands() {
-  const deploy = addCommand(
-    {
-      name: 'deploy',
-      description: 'Deploy the main branch to an environment',
-      argumentHint: '<environment>',
-      url: 'https://deploy.internal.example.org:8443/aiyori',
-      visibility: 'public',
-    },
-    seededAccount('Deploy').id,
-  );
-  logDelivery(integrations.commandDeliveries, deploy.id, 'delivered');
-  addCommand(
-    {
-      name: 'weather',
-      description: 'The weather in a city, only for you',
-      argumentHint: '<city>',
-      url: 'https://weather.example.org/aiyori',
-      visibility: 'private',
-    },
-    seededAccount('Weather').id,
-  );
 }

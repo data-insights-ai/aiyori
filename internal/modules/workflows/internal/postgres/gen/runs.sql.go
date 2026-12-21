@@ -327,7 +327,7 @@ func (q *Queries) DeletedWorkflows(ctx context.Context, arg DeletedWorkflowsPara
 
 const dueSchedule = `-- name: DueSchedule :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id, s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
@@ -357,6 +357,7 @@ type DueScheduleRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 	DueAt        *time.Time
 	DueVersion   pgtype.Int4
 }
@@ -382,6 +383,7 @@ func (q *Queries) DueSchedule(ctx context.Context, arg DueScheduleParams) (DueSc
 		&i.PausedReason,
 		&i.LabelID,
 		&i.PersonID,
+		&i.CopyLimits,
 		&i.DueAt,
 		&i.DueVersion,
 	)
@@ -1366,7 +1368,7 @@ func (q *Queries) StartQueued(ctx context.Context, arg StartQueuedParams) (Workf
 
 const triggered = `-- name: Triggered :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope = 'person')
@@ -1396,6 +1398,7 @@ type TriggeredRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The enabled workflows with an owner (or a person's own) whose current trigger is of a kind and listens in a
@@ -1425,6 +1428,7 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -1438,7 +1442,7 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 
 const triggeredEverywhere = `-- name: TriggeredEverywhere :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
@@ -1470,6 +1474,7 @@ type TriggeredEverywhereRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 	Since        time.Time
 }
 
@@ -1503,6 +1508,7 @@ func (q *Queries) TriggeredEverywhere(ctx context.Context, arg TriggeredEverywhe
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 			&i.Since,
 		); err != nil {
 			return nil, err

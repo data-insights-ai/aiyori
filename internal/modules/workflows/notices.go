@@ -74,6 +74,11 @@ var lostLine = notify.Line{
 
 // The push texts of a person's own workflow, which has no channel to name.
 var (
+	reviewLine = notify.Line{
+		"en": "A recurring task of yours became a workflow: check it, then enable it",
+		"de": "Eine wiederkehrende Aufgabe von Ihnen wurde zu einem Workflow: Prüfen Sie ihn und aktivieren Sie ihn dann",
+		"es": "Una tarea recurrente suya se convirtió en un flujo de trabajo: revíselo y luego actívelo",
+	}
 	ownPausedLine = notify.Line{
 		"en": "One of your workflows paused",
 		"de": "Einer Ihrer Workflows wurde pausiert",
@@ -96,6 +101,9 @@ func PausedNotice(w Workflow, reason string, at time.Time) []notify.Request {
 	}
 	if w.Personal() {
 		line = ownPausedLine
+	}
+	if reason == ErrorReview {
+		line = reviewLine
 	}
 	return notice(w, SourceWorkflowPaused, reason, "workflowPaused "+reason, line, at)
 }

@@ -140,7 +140,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
 		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
 		// invocations lists the caller's assistants; connectors manage in skills' scopes.
-		RunCosts: st.Runs, Offers: p.assistants, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
+		RunCosts: st.Runs, Offers: p.assistants, Copies: st.Copies, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 
@@ -273,12 +273,13 @@ func newFeedback(core module.Core, store feedback.Store, cfg aiConfig, assistant
 	})
 }
 
-// eventRules are the channels' event rules: managed through the API,
-// fired on chat's events, their follow-ups reminded through the reminders module.
+// eventRules are the channels' event rules the upgrade has not copied into
+// workflows yet: fired on chat's events, their follow-ups reminded through
+// the reminders module.
 func eventRules(core module.Core, store rules.Store, cfg aiConfig, o others) *rules.Service {
 	return rules.NewService(rules.Ports{
 		Store: store, Chat: chatsOf(core), Accounts: core.Identity,
-		Record: o.memories, Reminders: o.reminders, Audit: core.Audit, Logger: core.Logger,
+		Record: o.memories, Reminders: o.reminders, Logger: core.Logger,
 	}, cfg.limits.EventRuleRunsPerHour)
 }
 

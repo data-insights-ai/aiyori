@@ -406,7 +406,6 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListAiProviders":          "?scope=channel&channelId=" + ids["{channelId}"],
 		"ListAgentHooks":           "?scope=channel&ownerId=" + ids["{channelId}"],
 		"ListAgentHookOwners":      "?scope=channel",
-		"ListAgentEventRules":      "?channelId=" + ids["{channelId}"],
 		"ListWorkflows":            "?channelId=" + ids["{channelId}"],
 		"GetAiUsage":               "?by=channel",
 		"SearchMessages":           "?q=hello",

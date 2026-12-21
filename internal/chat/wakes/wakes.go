@@ -35,7 +35,8 @@ const (
 
 // Wake is what an answer that no message asked for does: the instruction
 // the follow-up, the task, the event rule or the workflow's step stored,
-// and, for a task, the channel it reads as its owner (zero for none).
+// and, for a task or a person's workflow's agent step, the channel it
+// reads as its owner (zero for none).
 // ItemID names the schedule module's item, the event rule, the workflow
 // run, or for a meeting the integrations module's import.
 type Wake struct {

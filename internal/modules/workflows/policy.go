@@ -324,3 +324,24 @@ func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	}
 	return out
 }
+
+// copyRuns bounds a copy's runs per hour and at once in no way its
+// source was: an incoming webhook's posts are bounded before its
+// workflow (60 a minute, as in 0.4.9), an outgoing webhook's and a
+// command's never were.
+const copyRuns = 1 << 30
+
+// copyDataPerRun is the least data a copy's run holds: an incoming
+// webhook took 256 KiB bodies in 0.4.9, kept as text with its values.
+const copyDataPerRun = 1 << 20
+
+// CopiedLimits are l as they apply to a workflow the upgrade copied from
+// an integration, an event rule or a recurring task (Workflow.CopyLimits,
+// ADR 0037: nothing outside notices): no runs per hour or at once and
+// no pause after failures (FailuresBeforePause 0), which its source had
+// not, and data per run enough for what its source took.
+func CopiedLimits(l Limits) Limits {
+	l.RunsPerHour, l.RunsAtOnce, l.FailuresBeforePause = copyRuns, copyRuns, 0
+	l.DataPerRun = max(l.DataPerRun, copyDataPerRun)
+	return l
+}

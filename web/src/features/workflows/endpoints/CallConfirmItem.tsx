@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import {
-  Notice,
-  NoticeAction,
-  NoticeIcon,
-  NoticeText,
-  NoticeTitle,
-  TextLink,
-} from '@data-insights-ai/ui';
+import { TextLink } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
-import { Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Proposal } from '../../notify';
+import { WaitingItem } from '../WaitingItem';
 
 /** What a callConfirm proposal holds (WorkflowCallConfirmation). */
 interface Details {
@@ -31,23 +24,13 @@ export function CallConfirmItem({ proposal }: { proposal: Proposal }) {
   const title = t('workflows.endpoints.waiting', { name: name ?? '' });
   const search = { workflow: workflowId ?? '' };
   const link = linkOf(scope, proposal.channelId, search);
+  const action = workflowId && (
+    <TextLink render={<Link {...link} />}>{t('workflows.endpoints.open')}</TextLink>
+  );
   return (
-    <section aria-label={title}>
-      <Notice tone="neutral">
-        <NoticeIcon>
-          <Workflow />
-        </NoticeIcon>
-        <NoticeText>
-          <NoticeTitle>{title}</NoticeTitle>
-          {t('workflows.endpoints.unconfirmed')}
-        </NoticeText>
-        {workflowId && (
-          <NoticeAction>
-            <TextLink render={<Link {...link} />}>{t('workflows.endpoints.open')}</TextLink>
-          </NoticeAction>
-        )}
-      </Notice>
-    </section>
+    <WaitingItem title={title} action={action}>
+      {t('workflows.endpoints.unconfirmed')}
+    </WaitingItem>
   );
 }
 

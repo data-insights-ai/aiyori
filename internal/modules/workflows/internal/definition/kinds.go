@@ -75,11 +75,25 @@ var Triggers = []Kind{
 	{Name: "command", Fields: []Field{
 		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
-	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+		{Name: "everywhere", Type: FieldBoolean,
+			Doc: "a workspace workflow's command works in every channel and direct conversation the caller may post in, " +
+				"as a registered command did; each run belongs to where it was typed"},
+		{Name: "visibility", Type: FieldChoice, Values: []string{"public", "private"},
+			Doc: "with everywhere: who sees the answer, the channel (the default) or the caller alone; sent in the call's event"},
+		{Name: "argumentHint", Type: FieldText, Max: 100,
+			Doc: "with everywhere: what the command takes, shown after it in the composer's menu; [text] when absent"},
+	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}, check: checkCommand},
 	// A webhook trigger fires on a POST to the workflow's own URL with its
 	// token (integrations keeps both). The body is its value as text, each
 	// field of its top level one more under body.; none ever names a target.
-	{Name: "webhook", Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
+	// A display name is no target: only a channel's workflow, which posts
+	// as its own account, shows the message under it, that account
+	// beside it; a person's posts as them, under their name alone.
+	{Name: "webhook", Fields: []Field{
+		{Name: "overrides", Type: FieldBoolean, Only: "channel",
+			Doc: "a post of the webhook's message shows it under the display name and emoji its body names " +
+				"(username, icon_emoji), as an incoming webhook that allowed it did"},
+	}, Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
 	// An entry of a place's record (memory's channel-entries.changed), or
 	// one overdue (the round): once per entry and change, and per due time.
 	{Name: "recordChanged", Fields: []Field{
@@ -106,6 +120,9 @@ var Steps = []Kind{
 		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
 		placeField,
 		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
+		{Name: "reads", Type: FieldPlace, Only: "person",
+			Doc: "a channel the agent reads beside its place: its newest messages, as the workflow's person may read them " +
+				"when the step runs; only a person's own workflow, as a recurring task read one"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
 	{Name: "post", Fields: []Field{
@@ -114,6 +131,10 @@ var Steps = []Kind{
 		{Name: "message", Type: FieldChoice, Values: []string{"text", "webhook"},
 			Doc: "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it"},
 		{Name: "actionUrl", Type: FieldURL, Doc: "where the answers to the webhook message's buttons and form go, signed as a call sends"},
+		{Name: "answer", Type: FieldBoolean,
+			Doc: "answers the command in the request, where it was typed: as the workflow's account in the caller's thread, " +
+				"or to the caller alone for a private command, an empty text or a direct conversation; " +
+				"only with a command that works everywhere, at the top after nothing but calls"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage}, check: checkPost},
 	{Name: "ask", Fields: []Field{
@@ -171,7 +192,7 @@ var Steps = []Kind{
 		{Name: "body", Type: FieldChoice, Values: []string{"fields", "event"},
 			Doc: "fields: a JSON object of the fields below (the default); event: the trigger's message or command as outgoing webhooks and slash commands send it"},
 		{Name: "fields", Type: FieldFields, Max: 50, Doc: "the body's fields, each a text"},
-	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText}, Open: []string{"answer."}, check: checkCall},
+	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText, "reply": ValueText}, Open: []string{"answer."}, check: checkCall},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},
@@ -180,8 +201,9 @@ var Steps = []Kind{
 }
 
 // threadField says where a step's message goes.
-var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "run"},
-	Doc: "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"}
+var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "beside", "run"},
+	Doc: "none: in the place; trigger: in the thread of the trigger's message; " +
+		"beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)"}
 
 // The fixed bounds of this release, which protect the server whatever the
 // operator configures. The policy's limits (docs/explanation/workflows.md, "Limits") on

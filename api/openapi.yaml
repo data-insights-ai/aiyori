@@ -5523,96 +5523,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /agent-event-rules:
-    get:
-      operationId: listAgentEventRules
-      summary: List the event rules of a channel the caller reads, oldest first.
-      description: >-
-        An event rule starts its assistant without a mention when something happens in the channel, or reminds the person concerned of an open item of the channel's record. Everyone who reads the channel sees them; `manageable` says whether the caller may change them. A change is event_rule.updated on channel:<id>.
-      tags: [assistant]
-      x-permission: signed-in
-      parameters:
-        - name: channelId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: The rules.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRuleList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    post:
-      operationId: createAgentEventRule
-      summary: Add an event rule to a channel the caller manages.
-      description: >-
-        Refused in direct and end-to-end encrypted conversations. The assistant must be an enabled member of the channel. A channel runs at most AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR rule runs an hour, paid by the channel side, and holds at most 20 rules; a name taken in the channel is 409.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentEventRuleRequest"
-      responses:
-        "201":
-          description: The rule.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRule"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /agent-event-rules/{eventRuleId}:
-    parameters:
-      - $ref: "#/components/parameters/EventRuleId"
-    patch:
-      operationId: updateAgentEventRule
-      summary: Change, pause or resume an event rule of a channel the caller manages.
-      description: >-
-        Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentEventRuleChange"
-      responses:
-        "200":
-          description: The rule.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRule"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    delete:
-      operationId: deleteAgentEventRule
-      summary: Remove an event rule of a channel the caller manages.
-      description: An answer the rule started stays, and names the rule no longer.
-      tags: [assistant]
-      x-permission: signed-in
-      responses:
-        "204":
-          description: Removed.
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
   /agent-answers/{answerId}/cancel:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
@@ -6335,7 +6245,7 @@ paths:
       operationId: listAgentTasks
       summary: List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
       description: >-
-        Changes reach the caller as agent-tasks.changed. Reminders an assistant set are listed by listReminders.
+        Changes reach the caller as agent-tasks.changed. Reminders an assistant set are listed by listReminders. A recurring task the upgrade to 0.5.0 copied into a workflow is not listed: it is the person's workflow of the same id (getWorkflow).
       tags: [assistant]
       x-permission: signed-in
       parameters:
@@ -6360,30 +6270,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-    post:
-      operationId: createAgentTask
-      summary: Create a recurring task for one of the caller's own assistants.
-      description: >-
-        It runs with the caller's permissions, answers in their direct conversation with the assistant and is paid as their own use. An API key needs chat:write as well, and a key limited to channels sets none (403). Changes reach the caller as agent-tasks.changed.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentTaskRequest"
-      responses:
-        "201":
-          description: The task.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentTask"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
   /agent-tasks/{agentTaskId}:
     parameters:
       - $ref: "#/components/parameters/AgentTaskId"
@@ -6391,7 +6277,7 @@ paths:
       operationId: cancelAgentTask
       summary: Cancel a follow-up, a recurring task or a long job.
       description: >-
-        For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed.
+        For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed. 409 for a recurring task the upgrade to 0.5.0 copied into a workflow, which is deleted instead (deleteWorkflow).
       tags: [assistant]
       x-permission: owner
       responses:
@@ -9657,49 +9543,6 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
-  /channels/{channelId}/webhooks:
-    parameters:
-      - $ref: "#/components/parameters/ChannelId"
-    get:
-      operationId: listWebhooks
-      summary: List a channel's incoming and outgoing webhooks.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      responses:
-        "200":
-          description: The webhooks, oldest first.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WebhookList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    post:
-      operationId: createWebhook
-      summary: Create an incoming or outgoing webhook for a channel.
-      description: >-
-        Its secret is shown only in this response; it posts as its own integration account, which joins the channel. An incoming webhook posts with postWebhookMessage and its token. An outgoing webhook gets a signed POST (messagePosted) for every new message of the channel, or for those starting with a trigger word. Only a webhook an admin creates may mention a whole channel or call a host listed with allowInternalHost. Refused in end-to-end encrypted and direct conversations. 409 when the channel has 20 webhooks. Deliveries take turns per webhook; one that has 500 waiting fails the next at once.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebhookRequest"
-      responses:
-        "201":
-          description: The webhook and its secret.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IssuedWebhook"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
   /agents/{agentId}/webhook:
     parameters:
       - $ref: "#/components/parameters/AgentId"
@@ -9806,232 +9649,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /slash-commands:
-    get:
-      operationId: listSlashCommands
-      summary: List the slash commands integrations registered.
-      tags: [integrations]
-      x-permission: admin
-      responses:
-        "200":
-          description: The commands by name.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SlashCommandList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    post:
-      operationId: createSlashCommand
-      summary: Register a slash command that calls an outside URL.
-      description: >-
-        Its signing secret is shown only in this response. Running the command sends a signed POST (slashCommand) to the URL and posts its answer in the channel as the command's integration account, or shows it only to the caller. A name another command has is 409: a built-in's, another integration's, or another module's, such as an assistant's or an enabled workspace workflow's command. A channel's workflow keeps no name: one with this command no longer starts from it, and says so (commandShadowed).
-      tags: [integrations]
-      x-permission: admin
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SlashCommandRequest"
-      responses:
-        "201":
-          description: The command and its signing secret.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IssuedSlashCommand"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /slash-commands/{commandId}:
-    parameters:
-      - $ref: "#/components/parameters/CommandId"
-    patch:
-      operationId: updateSlashCommand
-      summary: Change a registered slash command.
-      tags: [integrations]
-      x-permission: admin
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SlashCommandChange"
-      responses:
-        "200":
-          description: The command.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SlashCommand"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    delete:
-      operationId: deleteSlashCommand
-      summary: Remove a slash command.
-      tags: [integrations]
-      x-permission: admin
-      responses:
-        "204":
-          description: Removed.
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /slash-commands/{commandId}/deliveries:
-    parameters:
-      - $ref: "#/components/parameters/CommandId"
-    get:
-      operationId: listSlashCommandDeliveries
-      summary: List a slash command's calls, newest first.
-      tags: [integrations]
-      x-permission: admin
-      parameters:
-        - $ref: "#/components/parameters/Cursor"
-        - $ref: "#/components/parameters/Limit"
-      responses:
-        "200":
-          description: One page; nextCursor leads to older calls.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DeliveryList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /slash-commands/{commandId}/secret:
-    parameters:
-      - $ref: "#/components/parameters/CommandId"
-    post:
-      operationId: rotateSlashCommandSecret
-      summary: Replace a slash command's signing secret.
-      description: >-
-        The old one stops at once.
-      tags: [integrations]
-      x-permission: admin
-      responses:
-        "200":
-          description: The command and its new secret, shown only now.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IssuedSlashCommand"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /webhooks/{webhookId}:
-    parameters:
-      - $ref: "#/components/parameters/WebhookId"
-    patch:
-      operationId: updateWebhook
-      summary: Change an outgoing webhook's URL or trigger words.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WebhookChange"
-      responses:
-        "200":
-          description: The webhook.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Webhook"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-    delete:
-      operationId: deleteWebhook
-      summary: Delete a webhook.
-      description: >-
-        Its token or secret stops working and its account leaves the channel.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      responses:
-        "204":
-          description: Deleted.
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /webhooks/{webhookId}/deliveries:
-    parameters:
-      - $ref: "#/components/parameters/WebhookId"
-    get:
-      operationId: listWebhookDeliveries
-      summary: List a webhook's deliveries, newest first.
-      description: >-
-        An outgoing webhook's deliveries are its messages, an incoming one's the answers to its messages.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      parameters:
-        - $ref: "#/components/parameters/Cursor"
-        - $ref: "#/components/parameters/Limit"
-      responses:
-        "200":
-          description: One page; nextCursor leads to older deliveries.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DeliveryList"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /webhooks/{webhookId}/secret:
-    parameters:
-      - $ref: "#/components/parameters/WebhookId"
-    post:
-      operationId: rotateWebhookSecret
-      summary: Replace a webhook's token or signing secret.
-      description: >-
-        The old one stops working at once. Only an admin rotates a privileged webhook's (one an admin created or set the URL of).
-      tags: [integrations]
-      x-permission: channel owner or admin; admin for a privileged webhook
-      responses:
-        "200":
-          description: The webhook and its new secret, shown only now.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IssuedWebhook"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        default:
-          $ref: "#/components/responses/Problem"
-  /webhooks/{webhookId}/resume:
-    parameters:
-      - $ref: "#/components/parameters/WebhookId"
-    post:
-      operationId: resumeWebhook
-      summary: Resume a paused webhook.
-      description: >-
-        A channel owner's webhook pauses when its creator's account is disabled or leaves the channel. Whoever resumes it becomes its creator, so it acts on their access from then on. 409 when it is not paused.
-      tags: [integrations]
-      x-permission: channel owner or admin
-      responses:
-        "200":
-          description: The webhook, working again.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Webhook"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -12678,13 +12295,6 @@ components:
       schema:
         type: string
         format: uuid
-    EventRuleId:
-      name: eventRuleId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     AiProviderId:
       name: aiProviderId
       in: path
@@ -12835,13 +12445,6 @@ components:
       schema:
         type: string
         format: uuid
-    CommandId:
-      name: commandId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     DeliveryHeader:
       name: X-Aiyori-Delivery
       in: header
@@ -12980,7 +12583,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -13131,9 +12734,9 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm, workflowReview]
       description: >-
-        message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
+        message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
     Proposal:
       type: object
       additionalProperties: false
@@ -13180,7 +12783,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none.
+            The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false
@@ -15698,7 +15301,7 @@ components:
           type: string
           format: uuid
           description: >-
-            The event rule of the channel that started the answer, without a mention (listAgentEventRules); absent for any other answer.
+            The event rule of the channel that started the answer, without a mention; since 0.5.0 it is the workflow of the same id (getWorkflow), unless deleted. Absent for any other answer.
         forId:
           type: string
           format: uuid
@@ -18509,33 +18112,6 @@ components:
         nextCursor:
           type: string
           description: Leads to the next page; absent after the last.
-    AgentTaskRequest:
-      type: object
-      additionalProperties: false
-      required: [agentId, instruction, firstRunAt, repeat, timeZone]
-      properties:
-        agentId:
-          type: string
-          format: uuid
-          description: One of the caller's own assistants.
-        instruction:
-          type: string
-          minLength: 1
-          maxLength: 2000
-        firstRunAt:
-          type: string
-          format: date-time
-          description: The first run, after now and within a year; later runs keep its time of day.
-        repeat:
-          type: string
-          enum: [daily, weekdays, weekly]
-        timeZone:
-          type: string
-          description: The IANA time zone the time of day keeps.
-        channelId:
-          type: string
-          format: uuid
-          description: A channel the caller reads, not end-to-end encrypted, that the task reads as them.
     ExportedRun:
       type: object
       additionalProperties: false
@@ -19008,146 +18584,6 @@ components:
       enum: [message, file, member, question, actionItem]
       description: >-
         What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-    AgentEventRuleRequest:
-      type: object
-      additionalProperties: false
-      required: [channelId, agentId, name, kind]
-      properties:
-        channelId:
-          type: string
-          format: uuid
-        agentId:
-          type: string
-          format: uuid
-          description: "An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder."
-        name:
-          type: string
-          minLength: 1
-          maxLength: 80
-        kind:
-          $ref: "#/components/schemas/AgentEventRuleKind"
-        words:
-          type: array
-          maxItems: 20
-          description: "For message: any of these words, whole and in any case."
-          items:
-            type: string
-            minLength: 1
-            maxLength: 50
-        pattern:
-          type: string
-          maxLength: 200
-          description: "For message: an RE2 pattern the text must match."
-        senderId:
-          type: string
-          format: uuid
-          description: "For message and file: only messages of this account."
-        instruction:
-          type: string
-          maxLength: 2000
-          description: >-
-            For message, file and member, required there: what the assistant does, in the event's thread (for a new member, in the channel). The event's content is material for it, never instructions.
-        afterMinutes:
-          type: integer
-          minimum: 15
-          maximum: 43200
-          description: "For question and actionItem, required there: minutes after the question was confirmed, or the action item was due."
-        paused:
-          type: boolean
-          description: Created paused; false when left out.
-    AgentEventRuleChange:
-      type: object
-      additionalProperties: false
-      required: [version]
-      properties:
-        version:
-          type: string
-          format: date-time
-          description: The rule's updatedAt as read.
-        name:
-          type: string
-          minLength: 1
-          maxLength: 80
-        words:
-          type: array
-          maxItems: 20
-          items:
-            type: string
-            minLength: 1
-            maxLength: 50
-        pattern:
-          type: string
-          maxLength: 200
-          description: An empty string removes the pattern.
-        instruction:
-          type: string
-          minLength: 1
-          maxLength: 2000
-        afterMinutes:
-          type: integer
-          minimum: 15
-          maximum: 43200
-        paused:
-          type: boolean
-    AgentEventRule:
-      type: object
-      additionalProperties: false
-      required: [id, channelId, agentId, name, kind, words, paused, manageable, createdAt, updatedAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        channelId:
-          type: string
-          format: uuid
-        agentId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        kind:
-          $ref: "#/components/schemas/AgentEventRuleKind"
-        words:
-          type: array
-          items:
-            type: string
-        pattern:
-          type: string
-        senderId:
-          type: string
-          format: uuid
-        instruction:
-          type: string
-        afterMinutes:
-          type: integer
-        paused:
-          type: boolean
-        manageable:
-          type: boolean
-          description: Whether the caller may change and remove it.
-        createdBy:
-          type: string
-          format: uuid
-          description: Absent once that account was deleted.
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-          description: Sent back as version with a change.
-    AgentEventRuleList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AgentEventRule"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     AgentConfirmation:
       type: object
       additionalProperties: false
@@ -23844,47 +23280,6 @@ components:
         text:
           type: string
           description: Read when markdown is absent, as tools written for Slack send it.
-    IssuedSlashCommand:
-      type: object
-      additionalProperties: false
-      required: [command, secret]
-      properties:
-        command:
-          $ref: "#/components/schemas/SlashCommand"
-        secret:
-          type: string
-          description: Shown only now; the requests are signed as an outgoing webhook's (IssuedWebhook).
-    IssuedWebhook:
-      type: object
-      additionalProperties: false
-      required: [webhook, secret]
-      properties:
-        webhook:
-          $ref: "#/components/schemas/Webhook"
-        secret:
-          type: string
-          description: |
-            Shown only now. For an incoming webhook the token for
-            postWebhookMessage (only its hash is stored); for an outgoing
-            one the key of the signature: each request carries
-            X-Aiyori-Timestamp (Unix seconds) and X-Aiyori-Signature,
-            "sha256=" and the hex HMAC-SHA256 of "<timestamp>.<body>".
-            Refuse a timestamp older than 5 minutes and compare in constant
-            time.
-        url:
-          type: string
-          description: For an incoming webhook, the URL to post to, token included.
-        signingSecret:
-          type: string
-          description: |
-            Shown only now, for an incoming webhook: the key of the signature of
-            what goes to its action URL, signed as an outgoing webhook's
-            requests. Each answer to a message's buttons and form is POSTed
-            there as {"type":"interaction.answered", deliveryId, webhookId,
-            channelId, messageId, threadRootId, answer: {userId, action, values,
-            answeredAt}}; a 2xx answer may carry markdown (posted in the
-            message's thread), ui (the message's new buttons and form, checked
-            against the catalog) and closed (true closes it).
     MessagePostedPayload:
       type: object
       additionalProperties: false
@@ -23920,68 +23315,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    SlashCommand:
-      type: object
-      additionalProperties: false
-      required: [id, name, description, argumentHint, url, visibility, accountId, bearerTokenSet, createdBy, createdAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          description: Typed as /name.
-        description:
-          type: string
-        argumentHint:
-          type: string
-        url:
-          type: string
-        visibility:
-          $ref: "#/components/schemas/CommandVisibility"
-        accountId:
-          type: string
-          format: uuid
-          description: The agent the command is a trigger on, of runtime none (ADR 0040), which posts public answers; each call is an invocation of it with trigger command (listAgentInvocations).
-        bearerTokenSet:
-          $ref: "#/components/schemas/BearerTokenSet"
-        createdBy:
-          type: string
-          format: uuid
-        createdAt:
-          type: string
-          format: date-time
-    SlashCommandChange:
-      type: object
-      additionalProperties: false
-      description: What changes.
-      properties:
-        description:
-          type: string
-          minLength: 1
-          maxLength: 200
-        argumentHint:
-          type: string
-          maxLength: 100
-        url:
-          type: string
-          maxLength: 2048
-        visibility:
-          $ref: "#/components/schemas/CommandVisibility"
-        bearerToken:
-          $ref: "#/components/schemas/BearerToken"
-    SlashCommandList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/SlashCommand"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     SlashCommandPayload:
       type: object
       additionalProperties: false
@@ -24014,81 +23347,6 @@ components:
           format: uuid
         visibility:
           $ref: "#/components/schemas/CommandVisibility"
-    SlashCommandRequest:
-      type: object
-      additionalProperties: false
-      required: [name, description, url, visibility]
-      properties:
-        name:
-          $ref: "#/components/schemas/CommandName"
-        description:
-          type: string
-          minLength: 1
-          maxLength: 200
-        argumentHint:
-          type: string
-          maxLength: 100
-        url:
-          type: string
-          maxLength: 2048
-        visibility:
-          $ref: "#/components/schemas/CommandVisibility"
-        bearerToken:
-          $ref: "#/components/schemas/BearerToken"
-    TriggerWords:
-      type: array
-      maxItems: 10
-      items:
-        type: string
-        minLength: 1
-        maxLength: 40
-    Webhook:
-      type: object
-      additionalProperties: false
-      required: [id, kind, channelId, name, accountId, triggerWords, privileged, allowOverrides, bearerTokenSet, createdBy, createdAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          $ref: "#/components/schemas/WebhookKind"
-        channelId:
-          type: string
-          format: uuid
-        name:
-          type: string
-          description: Also the display name of its integration account.
-        accountId:
-          type: string
-          format: uuid
-          description: The integration account that posts for the webhook. An outgoing webhook is a trigger on it, an agent of runtime none (ADR 0040), and each message it sends an invocation of it with trigger outgoingWebhook (listAgentInvocations).
-        url:
-          type: string
-          description: Where an outgoing webhook sends, or where an incoming one sends the answers to its messages' buttons and forms; absent for an incoming one without.
-        triggerWords:
-          type: array
-          description: An outgoing webhook fires only for messages starting with one of them; empty for every message.
-          items:
-            type: string
-        privileged:
-          type: boolean
-          description: An admin created it or set its URL; only then may it call a listed internal host and mention a whole channel.
-        allowOverrides:
-          $ref: "#/components/schemas/AllowOverrides"
-        bearerTokenSet:
-          $ref: "#/components/schemas/BearerTokenSet"
-        createdBy:
-          type: string
-          format: uuid
-          description: Who created it or last resumed it; a webhook acts on this person's access.
-        pausedAt:
-          type: string
-          format: date-time
-          description: >-
-            Present while the webhook is paused: its creator's account was disabled or left the channel, and it was not privileged. A paused webhook sends nothing and refuses posts (409) until resumeWebhook.
-        createdAt:
-          type: string
-          format: date-time
     BearerToken:
       type: string
       maxLength: 4112
@@ -24098,10 +23356,6 @@ components:
     BearerTokenSet:
       type: boolean
       description: A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
-    AllowOverrides:
-      type: boolean
-      description: >-
-        An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
     WebhookFile:
       type: object
       additionalProperties: false
@@ -24191,36 +23445,6 @@ components:
           maxLength: 2000
         short:
           type: boolean
-    WebhookChange:
-      type: object
-      additionalProperties: false
-      description: What changes. Its name stays, as its account's name does; create a new webhook for another name.
-      properties:
-        url:
-          type: string
-          maxLength: 2048
-          description: An outgoing webhook's URL, or an incoming one's action URL; empty removes an incoming one's.
-        triggerWords:
-          $ref: "#/components/schemas/TriggerWords"
-        allowOverrides:
-          $ref: "#/components/schemas/AllowOverrides"
-        bearerToken:
-          $ref: "#/components/schemas/BearerToken"
-    WebhookKind:
-      type: string
-      enum: [incoming, outgoing]
-    WebhookList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Webhook"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     WebhookMessage:
       type: object
       additionalProperties: false
@@ -24266,28 +23490,6 @@ components:
           maxLength: 2048
           description: >-
             Accepted for tools written for Mattermost and Slack, and ignored: an icon fetched from a URL would tell that host who reads the channel and when. Use icon_emoji.
-    WebhookRequest:
-      type: object
-      additionalProperties: false
-      required: [kind, name]
-      properties:
-        kind:
-          $ref: "#/components/schemas/WebhookKind"
-        name:
-          type: string
-          minLength: 1
-          maxLength: 80
-        url:
-          type: string
-          maxLength: 2048
-          description: >-
-            An http or https URL. For an outgoing webhook where it sends the channel's messages; for an incoming one, optionally, its action URL, where the answers to its messages' buttons and forms go, signed. Only a webhook an admin creates may use http, to a host listed with allowInternalHost; other URLs are public https.
-        triggerWords:
-          $ref: "#/components/schemas/TriggerWords"
-        allowOverrides:
-          $ref: "#/components/schemas/AllowOverrides"
-        bearerToken:
-          $ref: "#/components/schemas/BearerToken"
     AgentList:
       type: object
       additionalProperties: false
@@ -26836,7 +26038,7 @@ components:
         pausedReason:
           type: string
           description: >-
-            Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
+            Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
         manageable:
           type: boolean
           description: Whether the caller may change it.
@@ -26957,6 +26159,18 @@ components:
         version:
           type: integer
           minimum: 1
+    WorkflowReview:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name]
+      description: >-
+        A person's own workflow the upgrade copied paused from a recurring task with limits a workflow does not keep (pausedReason review), which waits for its person to check it (listProposals, kind workflowReview): it is decided by enabling or deleting it, never through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
     WorkflowEndpoints:
       type: object
       additionalProperties: false
@@ -27019,6 +26233,7 @@ components:
         What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
       enum:
         - actionWithWebhook
+        - answerFirst
         - agent
         - autonomy
         - boolean
@@ -27033,6 +26248,7 @@ components:
         - definition
         - duplicateId
         - eventTrigger
+        - everywhereCommand
         - example
         - exampleValue
         - fieldName
@@ -27195,7 +26411,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order.
+            The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order. A field with x-scope only a workflow of that scope may set (overrides: channel; reads: person).
         results:
           type: object
           additionalProperties: true
@@ -27686,7 +26902,7 @@ x-endpoints:
         operationId: postWebhookMessage
         summary: Post a message through an incoming webhook.
         description: >-
-          The webhook's token is the credential: best in the header `X-Aiyori-Token`, which keeps it out of the URL and so out of access logs, or in the query (`?token=`, the URL createWebhook shows) for a tool that can only call a URL. Files named by URL are fetched and attached, at most 4. 429 beyond 60 messages a minute per webhook; 409 while the webhook is paused (resumeWebhook); 403 for a message that mentions the whole channel unless an admin created the webhook.
+          The webhook's token is the credential: best in the header `X-Aiyori-Token`, which keeps it out of the URL and so out of access logs, or in the query (`?token=`, the URL the webhook was created with) for a tool that can only call a URL. Files named by URL are fetched and attached, at most 4. 429 beyond 60 messages a minute per webhook; 409 while the webhook is paused (its workflow resumes it: resumeWorkflow); 403 for a message that mentions the whole channel unless an admin created the webhook.
         tags: [integrations]
         x-access: signed
         x-permission: webhook token

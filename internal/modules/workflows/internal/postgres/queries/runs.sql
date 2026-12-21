@@ -5,7 +5,7 @@ SELECT definition FROM workflows.versions WHERE workflow_id = $1 AND version = $
 -- The enabled workflows with an owner (or a person's own) whose current trigger is of a kind and listens in a
 -- channel: the place it names, else its own channel.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope = 'person')
@@ -20,7 +20,7 @@ ORDER BY w.created_at, w.id;
 -- since is when each was last enabled (else created) or got its current
 -- version, whichever is later.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits, greatest(coalesce(w.enabled_at, w.created_at), v.created_at)::timestamptz AS since
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person'))
@@ -213,7 +213,7 @@ LIMIT sqlc.arg(max_workflows);
 -- One candidate of DueSchedules, read again under the workflow's lock,
 -- if it is still due.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id, s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id

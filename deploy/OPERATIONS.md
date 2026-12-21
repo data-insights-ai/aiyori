@@ -38,7 +38,7 @@ key has these consequences:
 |---|---|
 | `realtime_signing_key` | open realtime connections end; nothing else |
 | `storage_encryption_key` | every stored file is unreadable |
-| `integration_key` | every webhook's, slash command's and invited shared channel's signing secret changes: rotate each integration's secret, hand it to its receiver and connect those shared channels again. The legal hold export key changes too (docs/explanation/legal-holds.md): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
+| `integration_key` | every webhook's, slash command's, workflow's and invited shared channel's signing secret changes: rotate each workflow's signing secret and webhook URL (`rotateWorkflowSigningSecret`, `rotateWorkflowWebhookToken`), hand them to their receivers and connect those shared channels again. The legal hold export key changes too (docs/explanation/legal-holds.md): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
 | `secrets_kek`, the AI keys' pair (`ai_keys_private_key`, `ai_keys_public_key`) | rotate them as "Key-encryption keys" describes. A key replaced without it leaves what it sealed unreadable: sign-on client secrets, the GIF key, meeting apps' and connected shared channels' secrets, built-in connectors' and meeting feeds' tokens (`secrets_kek`); AI keys and remote connectors' tokens (the pair). Admins and owners enter them again |
 | the audit log's keys | see "Audit log" |
 
@@ -585,6 +585,36 @@ closing that fails is reported, its container
 (`aiyori-close-anonymous-polls-<pid>`) removed, and never stops the
 rollback; the release before then shows the open polls as forms, which
 their sender or a channel owner closes.
+
+From 0.5.0 on, the api copies every incoming and outgoing webhook,
+registered slash command, event rule and recurring task into a workflow
+by itself (ADR 0037): at
+start and every 10 minutes, so nothing waits on the operator, and again
+for what a rollback's release added meanwhile. It logs `workflows
+copies` with how many it copied, and at error one it could not copy,
+which the next round tries again. A source is marked copied in the
+transaction that stores its workflow, so the two never both fire, and
+the upgrade to 0.5.0 stops the api and the work role of 0.4.9 before the
+migrations (`STOP=v0.5.0`): an old replica beside a new one would fire
+and change what is copied. A paused event rule is copied paused
+(`pausedReason` `sourcePaused`).
+The tools that post to Aiyori or receive from it notice nothing: URLs,
+tokens, signatures, payloads and answers stay as before. The operations
+that managed webhooks, slash commands, event rules and recurring tasks
+are gone in 0.5.0; their clients call the workflow operations instead
+(`CHANGELOG.md`, 0.5.0, Breaking). An integration's account keeps no key: the keys
+an admin issued it are revoked. A recurring task copied paused for its
+person to check (`review`) tells them and waits in their Waiting for
+you list. After a rollback the release before fires its own rows
+again; a workflow disabled, deleted or given a new version since has
+paused or deleted its row (at once, and each round repairs what that
+missed; a slash command's row becomes its workflow's endpoint, which
+that release does not run), and a rotated token or secret is the
+row's, so nothing fires that the workflow no longer would. A key the
+upgrade revoked stays revoked. Upgrading again after a rollback keeps
+the workflows as they were: what that release changed in a copied
+webhook, command, rule or task meanwhile is not copied again, and its
+row is paused, resumed or deleted as its workflow is.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so
@@ -2115,8 +2145,7 @@ people use:
   variants. Register `PUBLIC_URL/meetings/callback` as its redirect URL.
   Subscribe its event `recording.transcript_completed` at
   `PUBLIC_URL/api/v1/meeting-events/zoom`. Enter its client ID, client
-  secret and secret token under Administration → Integrations → Meeting
-  tools (`setMeetingApp`). Cloud recording with audio transcripts must be
+  secret and secret token under Administration → Meeting tools (`setMeetingApp`). Cloud recording with audio transcripts must be
   on for the accounts that sign in.
 - **Google Meet.** People connect their own Google accounts under
   Settings → Connectors, and Google sends the browser back to

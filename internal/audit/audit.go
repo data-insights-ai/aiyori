@@ -82,9 +82,6 @@ const (
 	AssistantToolCalled          Action = "assistant.tool_called"
 	AssistantHookCreated         Action = "assistant_hook.created"
 	AssistantHookDeleted         Action = "assistant_hook.deleted"
-	AssistantEventRuleCreated    Action = "assistant_event_rule.created"
-	AssistantEventRuleUpdated    Action = "assistant_event_rule.updated"
-	AssistantEventRuleDeleted    Action = "assistant_event_rule.deleted"
 	AssistantConfirmed           Action = "assistant_confirmation.decided"
 	AssistantAnswerReviewed      Action = "assistant.answer_reviewed"
 	AssistantObserved            Action = "assistant.observed"
@@ -131,11 +128,6 @@ const (
 	WebhookSecretRotated         Action = "webhook.secret_rotated"
 	WebhookDeleted               Action = "webhook.deleted"
 	WebhookPaused                Action = "webhook.paused"
-	WebhookResumed               Action = "webhook.resumed"
-	CommandCreated               Action = "slash_command.created"
-	CommandUpdated               Action = "slash_command.updated"
-	CommandSecretRotated         Action = "slash_command.secret_rotated"
-	CommandDeleted               Action = "slash_command.deleted"
 	MeetingAppSet                Action = "meeting_app.set"
 	MeetingAppDeleted            Action = "meeting_app.deleted"
 	MyMailSearched               Action = "my_mail.searched"
@@ -309,6 +301,17 @@ const (
 	// module kept the list; the workspace keeps it now (InternalHost*).
 	IntegrationHostAllowed Action = "integration_host.allowed"
 	IntegrationHostRemoved Action = "integration_host.removed"
+	// An event rule, a webhook's resume or a registered slash command
+	// changed through the operations 0.5.0 removed: they are workflows now
+	// (ADR 0037).
+	AssistantEventRuleCreated Action = "assistant_event_rule.created"
+	AssistantEventRuleUpdated Action = "assistant_event_rule.updated"
+	AssistantEventRuleDeleted Action = "assistant_event_rule.deleted"
+	WebhookResumed            Action = "webhook.resumed"
+	CommandCreated            Action = "slash_command.created"
+	CommandUpdated            Action = "slash_command.updated"
+	CommandSecretRotated      Action = "slash_command.secret_rotated"
+	CommandDeleted            Action = "slash_command.deleted"
 )
 
 // Outcome is how the action ended.

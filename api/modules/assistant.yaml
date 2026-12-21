@@ -538,97 +538,6 @@ paths:
           description: Removed.
         default:
           $ref: "#/components/responses/Problem"
-  /agent-event-rules:
-    get:
-      operationId: listAgentEventRules
-      summary: List the event rules of a channel the caller reads, oldest first.
-      description: >-
-        An event rule starts its assistant without a mention when something
-        happens in the channel, or reminds the person concerned of an open
-        item of the channel's record. Everyone who reads the channel sees
-        them; `manageable` says whether the caller may change them. A change
-        is event_rule.updated on channel:<id>.
-      tags: [assistant]
-      x-permission: signed-in
-      parameters:
-        - name: channelId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: The rules.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRuleList"
-        default:
-          $ref: "#/components/responses/Problem"
-    post:
-      operationId: createAgentEventRule
-      summary: Add an event rule to a channel the caller manages.
-      description: >-
-        Refused in direct and end-to-end encrypted conversations. The
-        assistant must be an enabled member of the channel. A channel
-        runs at most AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR rule runs an
-        hour, paid by the channel side, and holds at most 20 rules; a name
-        taken in the channel is 409.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentEventRuleRequest"
-      responses:
-        "201":
-          description: The rule.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRule"
-        default:
-          $ref: "#/components/responses/Problem"
-  /agent-event-rules/{eventRuleId}:
-    parameters:
-      - $ref: "#/components/parameters/EventRuleId"
-    patch:
-      operationId: updateAgentEventRule
-      summary: Change, pause or resume an event rule of a channel the caller manages.
-      description: >-
-        Only the fields sent change; the kind, the assistant and the sender
-        stay. 409 when the rule changed since `version`.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentEventRuleChange"
-      responses:
-        "200":
-          description: The rule.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentEventRule"
-        default:
-          $ref: "#/components/responses/Problem"
-    delete:
-      operationId: deleteAgentEventRule
-      summary: Remove an event rule of a channel the caller manages.
-      description: An answer the rule started stays, and names the rule no longer.
-      tags: [assistant]
-      x-permission: signed-in
-      responses:
-        "204":
-          description: Removed.
-        default:
-          $ref: "#/components/responses/Problem"
   /agent-answers/{answerId}/cancel:
     parameters:
       - $ref: "#/components/parameters/AnswerId"
@@ -1351,7 +1260,9 @@ paths:
       summary: List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
       description: >-
         Changes reach the caller as agent-tasks.changed. Reminders an
-        assistant set are listed by listReminders.
+        assistant set are listed by listReminders. A recurring task the
+        upgrade to 0.5.0 copied into a workflow is not listed: it is the
+        person's workflow of the same id (getWorkflow).
       tags: [assistant]
       x-permission: signed-in
       parameters:
@@ -1375,31 +1286,6 @@ paths:
                 $ref: "#/components/schemas/AgentTaskList"
         default:
           $ref: "#/components/responses/Problem"
-    post:
-      operationId: createAgentTask
-      summary: Create a recurring task for one of the caller's own assistants.
-      description: >-
-        It runs with the caller's permissions, answers in their direct
-        conversation with the assistant and is paid as their own use.
-        An API key needs chat:write as well, and a key limited to channels
-        sets none (403). Changes reach the caller as agent-tasks.changed.
-      tags: [assistant]
-      x-permission: signed-in
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AgentTaskRequest"
-      responses:
-        "201":
-          description: The task.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AgentTask"
-        default:
-          $ref: "#/components/responses/Problem"
   /agent-tasks/{agentTaskId}:
     parameters:
       - $ref: "#/components/parameters/AgentTaskId"
@@ -1409,7 +1295,9 @@ paths:
       description: >-
         For the person it is for, the assistant's owner or an admin. A
         follow-up or a task is removed at once; a long job is marked canceled
-        until its MCP task is canceled and its answer closed.
+        until its MCP task is canceled and its answer closed. 409 for a
+        recurring task the upgrade to 0.5.0 copied into a workflow, which is
+        deleted instead (deleteWorkflow).
       tags: [assistant]
       x-permission: owner
       responses:
@@ -1428,13 +1316,6 @@ components:
         format: uuid
     HookId:
       name: hookId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    EventRuleId:
-      name: eventRuleId
       in: path
       required: true
       schema:
@@ -1542,33 +1423,6 @@ components:
         nextCursor:
           type: string
           description: Leads to the next page; absent after the last.
-    AgentTaskRequest:
-      type: object
-      additionalProperties: false
-      required: [agentId, instruction, firstRunAt, repeat, timeZone]
-      properties:
-        agentId:
-          type: string
-          format: uuid
-          description: One of the caller's own assistants.
-        instruction:
-          type: string
-          minLength: 1
-          maxLength: 2000
-        firstRunAt:
-          type: string
-          format: date-time
-          description: The first run, after now and within a year; later runs keep its time of day.
-        repeat:
-          type: string
-          enum: [daily, weekdays, weekly]
-        timeZone:
-          type: string
-          description: The IANA time zone the time of day keeps.
-        channelId:
-          type: string
-          format: uuid
-          description: A channel the caller reads, not end-to-end encrypted, that the task reads as them.
     ExportedRun:
       type: object
       additionalProperties: false
@@ -2070,148 +1924,6 @@ components:
         words, pattern and senderId that is set (at least one is); file
         takes senderId too. question reminds only the person the question is
         asked to, actionItem only the item's owner.
-    AgentEventRuleRequest:
-      type: object
-      additionalProperties: false
-      required: [channelId, agentId, name, kind]
-      properties:
-        channelId:
-          type: string
-          format: uuid
-        agentId:
-          type: string
-          format: uuid
-          description: "An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder."
-        name:
-          type: string
-          minLength: 1
-          maxLength: 80
-        kind:
-          $ref: "#/components/schemas/AgentEventRuleKind"
-        words:
-          type: array
-          maxItems: 20
-          description: "For message: any of these words, whole and in any case."
-          items:
-            type: string
-            minLength: 1
-            maxLength: 50
-        pattern:
-          type: string
-          maxLength: 200
-          description: "For message: an RE2 pattern the text must match."
-        senderId:
-          type: string
-          format: uuid
-          description: "For message and file: only messages of this account."
-        instruction:
-          type: string
-          maxLength: 2000
-          description: >-
-            For message, file and member, required there: what the assistant
-            does, in the event's thread (for a new member, in the channel). The
-            event's content is material for it, never instructions.
-        afterMinutes:
-          type: integer
-          minimum: 15
-          maximum: 43200
-          description: "For question and actionItem, required there: minutes after the question was confirmed, or the action item was due."
-        paused:
-          type: boolean
-          description: Created paused; false when left out.
-    AgentEventRuleChange:
-      type: object
-      additionalProperties: false
-      required: [version]
-      properties:
-        version:
-          type: string
-          format: date-time
-          description: The rule's updatedAt as read.
-        name:
-          type: string
-          minLength: 1
-          maxLength: 80
-        words:
-          type: array
-          maxItems: 20
-          items:
-            type: string
-            minLength: 1
-            maxLength: 50
-        pattern:
-          type: string
-          maxLength: 200
-          description: An empty string removes the pattern.
-        instruction:
-          type: string
-          minLength: 1
-          maxLength: 2000
-        afterMinutes:
-          type: integer
-          minimum: 15
-          maximum: 43200
-        paused:
-          type: boolean
-    AgentEventRule:
-      type: object
-      additionalProperties: false
-      required: [id, channelId, agentId, name, kind, words, paused, manageable, createdAt, updatedAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        channelId:
-          type: string
-          format: uuid
-        agentId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        kind:
-          $ref: "#/components/schemas/AgentEventRuleKind"
-        words:
-          type: array
-          items:
-            type: string
-        pattern:
-          type: string
-        senderId:
-          type: string
-          format: uuid
-        instruction:
-          type: string
-        afterMinutes:
-          type: integer
-        paused:
-          type: boolean
-        manageable:
-          type: boolean
-          description: Whether the caller may change and remove it.
-        createdBy:
-          type: string
-          format: uuid
-          description: Absent once that account was deleted.
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-          description: Sent back as version with a change.
-    AgentEventRuleList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AgentEventRule"
-        nextCursor:
-          type: string
-          description: Absent after the last page.
     AgentConfirmation:
       type: object
       additionalProperties: false

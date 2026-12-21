@@ -86,7 +86,7 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //
 // "After" is chat's order of messages, by id.
 func ForVisitor(tools map[string]Tool, j chat.AnswerJob) {
-	for _, name := range []string{"react", ProposeTool, ProposeSkillTool, showFormTool, CreatePollTool, scheduleFollowUpTool, scheduleTaskTool, SearchTool,
+	for _, name := range []string{"react", ProposeTool, ProposeSkillTool, showFormTool, CreatePollTool, scheduleFollowUpTool, SearchTool,
 		ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool} {
 		delete(tools, name)
 	}

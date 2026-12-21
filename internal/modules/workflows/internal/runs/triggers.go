@@ -296,7 +296,7 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		return next, nil, nil //nolint:nilerr // as placeOfOwner
 	}
 	// The channel's runs are counted with its own limits.
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil || w.Personal() && !pol.PersonWorkflows {
 		return next, nil, err
 	}

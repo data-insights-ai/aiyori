@@ -43,8 +43,11 @@ func (s *Service) otherCommand(ctx context.Context, def []byte) ([]Problem, erro
 }
 
 // clash refuses w's command while another source has it (otherCommand)
-// or another enabled workflow of its place does: another of its channel, or for a workspace workflow another
-// workspace workflow, whose labels may meet on a channel. A disabled w
+// or another enabled workflow of its place does: another of its channel,
+// or for a workspace workflow another workspace workflow, whose labels
+// may meet on a channel. A command that works everywhere (a copied slash
+// command) meets every place: a channel's workflow beside it would never
+// run, its arguments going to the other's service. A disabled w
 // clashes with none until it is enabled, which checks it again; its own
 // earlier version does not count.
 func (s *Service) clash(ctx context.Context, w Workflow) error {
@@ -65,7 +68,13 @@ func (s *Service) clash(ctx context.Context, w Workflow) error {
 		return err
 	}
 	if !slices.ContainsFunc(others, func(o Workflow) bool {
-		return o.ID != w.ID && o.Workspace() == w.Workspace() && (w.Workspace() || o.ChannelID == w.ChannelID)
+		if o.ID == w.ID {
+			return false
+		}
+		if everywhere(o) || everywhere(w) {
+			return true
+		}
+		return o.Workspace() == w.Workspace() && (w.Workspace() || o.ChannelID == w.ChannelID)
 	}) {
 		return nil
 	}
@@ -118,4 +127,10 @@ func (s *Service) shadowed(ctx context.Context, ws []Workflow) error {
 		}
 	}
 	return nil
+}
+
+// everywhere reports whether w's command works in every channel.
+func everywhere(w Workflow) bool {
+	on, _ := definition.EverywhereOf(w.Definition)
+	return on && w.Workspace()
 }
