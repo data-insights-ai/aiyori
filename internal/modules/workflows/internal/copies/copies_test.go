@@ -399,7 +399,10 @@ func (s *sources) edit() {
 }
 
 func (s *sources) CopySourceThere(_ context.Context, id uuid.UUID) (bool, error) {
-	return slices.ContainsFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == id }) ||
-		slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id }) ||
-		slices.ContainsFunc(s.tasks, func(t module.CopiedTask) bool { return t.ID == id }), nil
+	return slices.ContainsFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == id }), nil
+}
+
+func (r rulesOf) CopySourceThere(_ context.Context, id uuid.UUID, withTasks bool) (bool, error) {
+	return slices.ContainsFunc(r.rules, func(c module.CopiedRule) bool { return c.ID == id }) ||
+		withTasks && slices.ContainsFunc(r.tasks, func(t module.CopiedTask) bool { return t.ID == id }), nil
 }

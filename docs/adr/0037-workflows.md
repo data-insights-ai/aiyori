@@ -507,8 +507,9 @@ workflow, by itself, with no step of the operator's:
 - **Copied once, as read.** A copy is held (`copying`) until its source
   is marked copied, so the two never both fire. A source is marked only
   as the copy read it: one edited meanwhile is copied again into the
-  held copy as it is now; one deleted meanwhile takes its held copy
-  with it. A copy a person enabled, disabled or wrote a version of is
+  held copy as it is now; one deleted meanwhile, or a paused one
+  deleted later (after a rollback), takes its held copy with it at the
+  next round. A copy a person enabled, disabled or wrote a version of is
   never rewritten.
 - **Stopping and resuming.** Disabling a copy pauses its webhook or rule
   and makes its command its workflow's endpoint, which the release

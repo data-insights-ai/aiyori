@@ -98,13 +98,18 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 
 const copySourceExists = `-- name: CopySourceExists :one
 SELECT EXISTS (SELECT 1 FROM assistant.event_rules r WHERE r.id = $1::uuid)
-    OR EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = $1::uuid) AS there
+    OR ($2::boolean AND EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = $1::uuid)) AS there
 `
+
+type CopySourceExistsParams struct {
+	ID        uuid.UUID
+	WithTasks bool
+}
 
 // Whether a rule or a task of the id is there, copied or not: one the copy
 // could not mark is either changed or gone.
-func (q *Queries) CopySourceExists(ctx context.Context, id uuid.UUID) (pgtype.Bool, error) {
-	row := q.db.QueryRow(ctx, copySourceExists, id)
+func (q *Queries) CopySourceExists(ctx context.Context, arg CopySourceExistsParams) (pgtype.Bool, error) {
+	row := q.db.QueryRow(ctx, copySourceExists, arg.ID, arg.WithTasks)
 	var there pgtype.Bool
 	err := row.Scan(&there)
 	return there, err

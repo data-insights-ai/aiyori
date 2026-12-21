@@ -308,10 +308,10 @@ WHERE id = @id AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 
 
 -- name: HeldCopies :many
 -- The copies only the copy has written (as HeldCopyForRefresh), by id
--- after @after, whose source was never marked: the round drops each whose
--- source went.
-SELECT id FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND NOT copy_marked AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > @after
+-- after @after, and whether their source was marked: the round drops each
+-- whose source went.
+SELECT id, copy_marked FROM workflows.workflows
+WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > @after
 ORDER BY id LIMIT @lim;
 
 -- name: MarkCopySource :exec

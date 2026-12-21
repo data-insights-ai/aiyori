@@ -81,7 +81,7 @@ func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (boo
 		}
 		t, err := q.UncopiedTaskForCopy(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			there, err := q.CopySourceExists(ctx, id)
+			there, err := q.CopySourceExists(ctx, gen.CopySourceExistsParams{ID: id, WithTasks: true})
 			if err == nil && !there.Bool {
 				err = module.ErrCopySourceGone
 			}
@@ -145,7 +145,7 @@ func (c *Copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
 }
 
 // CopySourceThere implements module.Copies.
-func (c *Copies) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
-	there, err := c.q(ctx).CopySourceExists(ctx, id)
+func (c *Copies) CopySourceThere(ctx context.Context, id uuid.UUID, withTasks bool) (bool, error) {
+	there, err := c.q(ctx).CopySourceExists(ctx, gen.CopySourceExistsParams{ID: id, WithTasks: withTasks})
 	return there.Bool, err
 }

@@ -33,7 +33,7 @@ type Store interface {
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
-	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]workflows.HeldCopy, error)
 	MarkCopySource(ctx context.Context, id uuid.UUID) error
 }
 

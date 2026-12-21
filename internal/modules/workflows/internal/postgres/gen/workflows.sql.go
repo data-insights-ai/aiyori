@@ -388,8 +388,8 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 const heldCopies = `-- name: HeldCopies :many
-SELECT id FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND NOT copy_marked AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > $1
+SELECT id, copy_marked FROM workflows.workflows
+WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > $1
 ORDER BY id LIMIT $2
 `
 
@@ -398,21 +398,27 @@ type HeldCopiesParams struct {
 	Lim   int32
 }
 
+type HeldCopiesRow struct {
+	ID         uuid.UUID
+	CopyMarked bool
+}
+
 // The copies only the copy has written (as HeldCopyForRefresh), by id
-// after @after: the round drops each whose source went.
-func (q *Queries) HeldCopies(ctx context.Context, arg HeldCopiesParams) ([]uuid.UUID, error) {
+// after @after, and whether their source was marked: the round drops each
+// whose source went.
+func (q *Queries) HeldCopies(ctx context.Context, arg HeldCopiesParams) ([]HeldCopiesRow, error) {
 	rows, err := q.db.Query(ctx, heldCopies, arg.After, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []HeldCopiesRow{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i HeldCopiesRow
+		if err := rows.Scan(&i.ID, &i.CopyMarked); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -3,6 +3,7 @@
 package copies_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -10,7 +11,9 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
@@ -113,5 +116,62 @@ func TestATaskBoundedWhileCopiedTellsItsPerson(t *testing.T) {
 	})
 	if err != nil || got.PausedReason != workflows.ErrorReview || !told {
 		t.Errorf("%+v %v, told %v; want it held for review and its person told", got, err, told)
+	}
+}
+
+// A paused webhook copied and marked, then deleted (in the release before,
+// after a rollback), takes its held copy with it at the next round: a
+// deleted source never comes back.
+func TestAMarkedSourceDeletedLaterTakesItsHeldCopy(t *testing.T) {
+	src, hook := webhooks(1)
+	paused := time.Now()
+	src.hooks[0].PausedAt = &paused
+	store := &workflowstest.Store{}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), hook[0]); err != nil || w.Enabled || !slices.Contains(src.copied, hook[0]) {
+		t.Fatalf("the paused copy: %+v %v; want it held, its source marked", w, err)
+	}
+	src.hooks = nil
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), hook[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("%+v %v; want the copy gone with its webhook", w, err)
+	}
+}
+
+// noAssistant answers as the module slot does without the assistant
+// module: no rule or task is known gone.
+type noAssistant struct{ rulesOf }
+
+func (noAssistant) CopySourceThere(context.Context, uuid.UUID, bool) (bool, error) { return true, nil }
+
+// A webhook's held copy goes with its webhook though no module answers
+// for rules and tasks: only the module of its source is asked.
+func TestAWebhooksCopyGoesWithItWithoutTheAssistant(t *testing.T) {
+	src, hook := webhooks(1)
+	src.hooks[0].Kind, src.hooks[0].URL = integrations.KindOutgoing, "https://old.example.org/hook"
+	src.onMark = func() { src.hooks[0].URL = "https://new.example.org/hook" }
+	channel := src.hooks[0].ChannelID
+	store := &workflowstest.Store{}
+	c := copies.NewService(copies.Ports{
+		Store: store, Webhooks: src, Rules: noAssistant{rulesOf{src}}, Accounts: src, Directs: src, Now: func() time.Time { return now },
+	})
+	if _, err := c.Copy(t.Context()); err == nil {
+		t.Fatal("the copy of a changed webhook reported nothing")
+	}
+	src.hooks = nil
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), hook[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("%+v %v; want the copy gone with its webhook", w, err)
+	}
+	made := slices.ContainsFunc(store.Events(), func(e workflows.Event) bool { return e.WorkflowID == hook[0] && e.ChannelID == channel })
+	if !made {
+		t.Errorf("events %+v; want the channel told of the copy", store.Events())
 	}
 }

@@ -318,7 +318,7 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
-	if i < 0 || !heldCopy(s.workflows[i]) || s.sourceMarked[id] {
+	if i < 0 || !heldCopy(s.workflows[i]) {
 		return nil
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
@@ -330,16 +330,16 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 }
 
 // HeldCopies implements workflows.Store.
-func (s *Store) HeldCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (s *Store) HeldCopies(_ context.Context, after uuid.UUID, limit int) ([]workflows.HeldCopy, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []uuid.UUID
+	var out []workflows.HeldCopy
 	for _, w := range s.workflows {
-		if heldCopy(w) && after.Compare(w.ID) < 0 && !s.sourceMarked[w.ID] {
-			out = append(out, w.ID)
+		if heldCopy(w) && after.Compare(w.ID) < 0 {
+			out = append(out, workflows.HeldCopy{ID: w.ID, SourceMarked: s.sourceMarked[w.ID]})
 		}
 	}
-	slices.SortFunc(out, uuid.UUID.Compare)
+	slices.SortFunc(out, func(a, b workflows.HeldCopy) int { return a.ID.Compare(b.ID) })
 	return out[:min(limit, len(out))], nil
 }
 

@@ -4,8 +4,10 @@ package copies
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
@@ -134,8 +136,9 @@ func (s *Service) reconcile(ctx context.Context) (int, error) {
 		_, rulesErr := each(ctx, "copied rule or task", s.p.Rules.ActiveCopies, self, settle)
 		err = errors.Join(err, rulesErr)
 	}
-	_, droppedErr := each(ctx, "held copy", s.p.Store.HeldCopies, self, func(ctx context.Context, id uuid.UUID) error {
-		dropped, err := s.orphan(ctx, id)
+	heldID := func(h workflows.HeldCopy) uuid.UUID { return h.ID }
+	_, droppedErr := each(ctx, "held copy", s.p.Store.HeldCopies, heldID, func(ctx context.Context, h workflows.HeldCopy) error {
+		dropped, err := s.orphan(ctx, h)
 		if dropped {
 			changed++
 		}
@@ -232,16 +235,53 @@ func (s *Service) drop(ctx context.Context, id uuid.UUID) error {
 	return s.p.Store.DropHeldCopy(ctx, id, ev)
 }
 
-// orphan drops a held copy whose source went after a mark failed (it
-// changed, then was deleted before the next round), which no round would
-// list again.
-func (s *Service) orphan(ctx context.Context, id uuid.UUID) (bool, error) {
-	there, err := s.p.Webhooks.CopySourceThere(ctx, id)
-	if err == nil && !there && s.p.Rules != nil {
-		there, err = s.p.Rules.CopySourceThere(ctx, id)
+// orphan drops a held copy whose source went, which no round lists
+// again: one whose mark failed (it changed, then went before the next
+// round), or a paused one whose webhook or rule was deleted after a
+// rollback. A recurring task the copy retired once marked is deleted by
+// that retire, so a marked copy of one (a person's own) stays.
+func (s *Service) orphan(ctx context.Context, h workflows.HeldCopy) (bool, error) {
+	w, err := s.p.Store.Workflow(ctx, h.ID)
+	if err != nil {
+		return false, ignoreGone(err)
+	}
+	there := true
+	switch {
+	case !fromAssistant(w.Definition):
+		there, err = s.p.Webhooks.CopySourceThere(ctx, h.ID)
+	case s.p.Rules == nil, h.SourceMarked && w.Personal():
+	default:
+		there, err = s.p.Rules.CopySourceThere(ctx, h.ID, !h.SourceMarked)
 	}
 	if err != nil || there {
 		return false, err
 	}
-	return true, s.drop(ctx, id)
+	return true, s.drop(ctx, h.ID)
+}
+
+// fromAssistant reports whether def is the copy of an event rule or a
+// recurring task (an agent or a remind step, definitions.go), not of a
+// webhook or command, so the module that holds its source is asked.
+func fromAssistant(def []byte) bool {
+	var d struct {
+		Steps []struct {
+			Kind string `json:"kind"`
+		} `json:"steps"`
+	}
+	if json.Unmarshal(def, &d) != nil {
+		return false
+	}
+	return slices.ContainsFunc(d.Steps, func(s struct {
+		Kind string `json:"kind"`
+	}) bool {
+		return s.Kind == "agent" || s.Kind == "remind"
+	})
+}
+
+// ignoreGone: a workflow gone meanwhile needs nothing more.
+func ignoreGone(err error) error {
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	return err
 }

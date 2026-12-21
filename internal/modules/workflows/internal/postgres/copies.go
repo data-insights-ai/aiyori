@@ -171,8 +171,8 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 		if err := q.LockWorkflowRuns(ctx, id); err != nil {
 			return err
 		}
-		if held, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) || err == nil && held.CopyMarked {
-			return nil // touched by a person, or its source was marked
+		if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+			return nil // touched by a person: theirs
 		} else if err != nil {
 			return err
 		}
@@ -191,8 +191,13 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 }
 
 // HeldCopies implements workflows.Store.
-func (s *Store) HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return s.q(ctx).HeldCopies(ctx, gen.HeldCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
+func (s *Store) HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]workflows.HeldCopy, error) {
+	rows, err := s.q(ctx).HeldCopies(ctx, gen.HeldCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
+	out := make([]workflows.HeldCopy, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.HeldCopy{ID: r.ID, SourceMarked: r.CopyMarked}
+	}
+	return out, err
 }
 
 // MarkCopySource implements workflows.Store.
