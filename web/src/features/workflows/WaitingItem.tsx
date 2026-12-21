@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Notice, NoticeAction, NoticeIcon, NoticeText, NoticeTitle } from '@data-insights-ai/ui';
+import {
+  Notice,
+  NoticeAction,
+  NoticeBody,
+  NoticeIcon,
+  NoticeText,
+  NoticeTitle,
+} from '@data-insights-ai/ui';
 import type { ReactNode } from 'react';
 import { Workflow } from 'lucide-react';
 
@@ -22,7 +29,7 @@ export function WaitingItem({
         </NoticeIcon>
         <NoticeText>
           <NoticeTitle>{title}</NoticeTitle>
-          {children}
+          <NoticeBody>{children}</NoticeBody>
         </NoticeText>
         {action && <NoticeAction>{action}</NoticeAction>}
       </Notice>
