@@ -97,7 +97,8 @@ func confirmCopy(ctx context.Context, q *gen.Queries, c workflows.Copy, version 
 func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 	w := c.Workflow
 	return s.inTx(ctx, func(q *gen.Queries) error {
-		version, err := q.HeldCopyForRefresh(ctx, w.ID)
+		held, err := q.HeldCopyForRefresh(ctx, w.ID)
+		version := held.Version
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // running, gone, or touched by a person: theirs now
 		}
@@ -108,10 +109,15 @@ func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 		if err != nil {
 			return err
 		}
-		if sameJSON(def, w.Definition) {
-			_, err := q.RefreshCopiedWorkflow(ctx, gen.RefreshCopiedWorkflowParams{
-				ID: w.ID, Version: version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
-			})
+		ownerID, _ := rowOwner(w)
+		params := gen.RefreshCopiedWorkflowParams{
+			ID: w.ID, Version: version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
+			OwnerID: ownerID, AccountID: nullable(w.AccountID),
+		}
+		// A new owner (a webhook resumed in the release before) enables and
+		// confirms a version of their own, as the copy of their webhook.
+		if sameJSON(def, w.Definition) && maybe.Value(held.Owner) == w.OwnerID {
+			_, err := q.RefreshCopiedWorkflow(ctx, params)
 			return err
 		}
 		next, now := int(version)+1, w.CreatedAt
@@ -121,9 +127,8 @@ func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 		if err != nil {
 			return err
 		}
-		if _, err := q.RefreshCopiedWorkflow(ctx, gen.RefreshCopiedWorkflowParams{
-			ID: w.ID, Version: version32(next), PausedReason: maybe.Of(w.PausedReason), UpdatedAt: now,
-		}); err != nil {
+		params.Version = version32(next)
+		if _, err := q.RefreshCopiedWorkflow(ctx, params); err != nil {
 			return err
 		}
 		return confirmCopy(ctx, q, c, next, now)

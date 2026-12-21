@@ -94,9 +94,10 @@ WHERE id = sqlc.arg(id) AND copied_at IS NULL
 
 -- name: ResumeCopied :exec
 -- Resumes the webhook of a copy enabled again, so after a rollback it
--- runs as its workflow does.
-UPDATE integrations.integrations SET paused_at = NULL
-WHERE id = $1 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL;
+-- runs as its workflow does: as the person who enabled it, as the
+-- release before's own resume (ResumeWebhook) makes them its creator.
+UPDATE integrations.integrations SET paused_at = NULL, created_by = @resumed_by
+WHERE id = @id AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL;
 
 -- name: RestoreCopiedCommand :exec
 -- A copied command whose workflow was enabled again is a command again
@@ -108,7 +109,7 @@ WHERE id = $1 AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NU
 -- name: ActiveCopies :many
 -- The copied webhooks that would fire after a rollback, a page after the
 -- cursor id: the workflows module pauses or deletes each whose workflow
--- no longer runs (ADR 0037, "A rollback widens nothing").
+-- no longer runs (ADR 0037, "Rollback widens nothing").
 SELECT id FROM integrations.integrations
 WHERE copied_at IS NOT NULL AND paused_at IS NULL AND kind IN ('incoming', 'outgoing', 'command') AND id > $1
 ORDER BY id LIMIT $2;

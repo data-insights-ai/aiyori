@@ -32,6 +32,7 @@ type Store interface {
 	RefreshCopy(ctx context.Context, c workflows.Copy) error
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
+	Delete(ctx context.Context, id uuid.UUID, held workflows.Holds, ev workflows.Event) error
 }
 
 // Webhooks hands over the incoming and outgoing webhooks; the
@@ -41,7 +42,7 @@ type Webhooks interface {
 	MarkCopiedAsRead(ctx context.Context, i integrations.Integration) error
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
-	ResumeCopy(ctx context.Context, id uuid.UUID) error
+	ResumeCopy(ctx context.Context, id, by uuid.UUID) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a
@@ -288,7 +289,13 @@ var errChanged = errors.New("it changed while it was copied; the next round copi
 
 // markWebhook marks i copied as the copy read it.
 func (s *Service) markWebhook(i integrations.Integration) func(context.Context) error {
-	return func(ctx context.Context) error { return s.p.Webhooks.MarkCopiedAsRead(ctx, i) }
+	return func(ctx context.Context) error {
+		err := s.p.Webhooks.MarkCopiedAsRead(ctx, i)
+		if errors.Is(err, integrations.ErrNotFound) {
+			return module.ErrCopySourceGone
+		}
+		return err
+	}
 }
 
 // markSource marks the rule or task id copied as the copy read it.

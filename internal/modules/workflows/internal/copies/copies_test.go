@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -26,16 +27,17 @@ var now = time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
 // sources is what the release before left: webhooks, rules and tasks,
 // with what the copy marked copied.
 type sources struct {
-	hooks    []integrations.Integration
-	rules    []module.CopiedRule
-	tasks    []module.CopiedTask
-	copied   []uuid.UUID
-	adopted  []uuid.UUID
-	retired  map[uuid.UUID]bool // true: deleted
-	failMark int                // how many marks fail, as an interrupted copy
-	gone     uuid.UUID          // a person who may no longer sign in
-	resumed  []uuid.UUID        // the sources ResumeCopy resumed
-	onMark   func()             // an edit through the source's own operations, before its next mark
+	hooks     []integrations.Integration
+	rules     []module.CopiedRule
+	tasks     []module.CopiedTask
+	copied    []uuid.UUID
+	adopted   []uuid.UUID
+	retired   map[uuid.UUID]bool // true: deleted
+	failMark  int                // how many marks fail, as an interrupted copy
+	gone      uuid.UUID          // a person who may no longer sign in
+	resumed   []uuid.UUID        // the sources ResumeCopy resumed
+	resumedBy []uuid.UUID        // who resumed each webhook
+	onMark    func()             // an edit through the source's own operations, before its next mark
 }
 
 func (s *sources) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
@@ -101,7 +103,7 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
 	return copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: src, Accounts: src, Directs: src, Now: func() time.Time { return now },
+		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
 	})
 }
 
@@ -342,6 +344,9 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 func (s *sources) MarkCopiedAsRead(_ context.Context, read integrations.Integration) error {
 	s.edit()
 	i := slices.IndexFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == read.ID })
+	if i < 0 {
+		return fmt.Errorf("%w: %s", integrations.ErrNotFound, read.ID)
+	}
 	if i >= 0 && (s.hooks[i].URL != read.URL || (s.hooks[i].PausedAt == nil) != (read.PausedAt == nil)) {
 		return integrations.ErrConflict
 	}
@@ -364,8 +369,17 @@ func (s *sources) MarkCopied(_ context.Context, id uuid.UUID, read string) (bool
 	return true, s.mark(id)
 }
 
-func (s *sources) ResumeCopy(_ context.Context, id uuid.UUID) error {
+func (s *sources) ResumeCopy(_ context.Context, id, by uuid.UUID) error {
 	s.resumed = append(s.resumed, id)
+	s.resumedBy = append(s.resumedBy, by)
+	return nil
+}
+
+// rulesOf is the sources as module.Copies, whose ResumeCopy has no person.
+type rulesOf struct{ *sources }
+
+func (r rulesOf) ResumeCopy(_ context.Context, id uuid.UUID) error {
+	r.resumed = append(r.resumed, id)
 	return nil
 }
 

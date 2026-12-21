@@ -313,3 +313,23 @@ func refreshedTo(t *testing.T, s workflows.Store, id uuid.UUID) (workflows.Workf
 func waitsTwo(w workflows.Workflow) bool {
 	return strings.Contains(strings.ReplaceAll(string(w.Definition), " ", ""), `"minutes":2`)
 }
+
+// reowned: a held copy whose source changed hands before it was marked
+// (a webhook resumed in the release before) is the new owner's, in a
+// version they enable and confirm, never run as the owner before.
+func reowned(t *testing.T, s workflows.Store, newWorkflow maker) {
+	before, after := uuid.NewV7(), uuid.NewV7()
+	w := newWorkflow(uuid.NewV7(), before, "Resumed")
+	w.Enabled, w.PausedReason = false, workflows.ErrorCopying
+	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	w.OwnerID = after
+	if err := s.RefreshCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	got, by := refreshedTo(t, s, w.ID)
+	if got.OwnerID != after || got.Version != 2 || !slices.Equal(by, []uuid.UUID{after}) {
+		t.Errorf("the copy resumed by another: owner %v version %d confirmed by %v; want %v's", got.OwnerID, got.Version, by, after)
+	}
+}

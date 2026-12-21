@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -93,6 +94,20 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const copySourceExists = `-- name: CopySourceExists :one
+SELECT EXISTS (SELECT 1 FROM assistant.event_rules r WHERE r.id = $1::uuid)
+    OR EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = $1::uuid) AS there
+`
+
+// Whether a rule or a task of the id is there, copied or not: one the copy
+// could not mark is either changed or gone.
+func (q *Queries) CopySourceExists(ctx context.Context, id uuid.UUID) (pgtype.Bool, error) {
+	row := q.db.QueryRow(ctx, copySourceExists, id)
+	var there pgtype.Bool
+	err := row.Scan(&there)
+	return there, err
 }
 
 const countEventRules = `-- name: CountEventRules :one

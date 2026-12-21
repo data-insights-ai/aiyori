@@ -9,10 +9,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// A rollback widens nothing (ADR 0037): a copy that stops or goes pauses
+// Rollback widens nothing (ADR 0037): a copy that stops or goes pauses
 // or deletes its source, which only the release before reads. Each path
 // that stops one does so at once (Retiring); the copy's round settles
 // what that missed (reconcile).
@@ -37,7 +39,9 @@ func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(contex
 			return err
 		}
 	}
-	if err := mark(ctx); err != nil {
+	if err := mark(ctx); errors.Is(err, module.ErrCopySourceGone) {
+		return s.drop(ctx, c.Workflow.ID)
+	} else if err != nil {
 		return err
 	}
 	if !run {
@@ -78,12 +82,14 @@ func (s *Service) Retire(ctx context.Context, id uuid.UUID, deleted bool) error 
 // rule runs again and its command is a command again, with what the
 // source held, so a rollback after it keeps it working. A workflow a
 // person changed leaves its source retired: the release before would run
-// what no longer matches it. A task Retire deleted stays gone.
-func (s *Service) Resume(ctx context.Context, w workflows.Workflow) error {
+// what no longer matches it. A resumed webhook is by's, who enabled it,
+// never its creator's again, who may have lost access. A task Retire
+// deleted stays gone.
+func (s *Service) Resume(ctx context.Context, w workflows.Workflow, by uuid.UUID) error {
 	if !w.CopyLimits {
 		return nil
 	}
-	err := s.p.Webhooks.ResumeCopy(ctx, w.ID)
+	err := s.p.Webhooks.ResumeCopy(ctx, w.ID, by)
 	if s.p.Rules != nil {
 		err = errors.Join(err, s.p.Rules.ResumeCopy(ctx, w.ID))
 	}
@@ -148,7 +154,7 @@ func (r Retiring) Update(ctx context.Context, w, read workflows.Workflow, newVer
 	}
 	// One enabled again by a person runs its source again for a rollback.
 	if w.Enabled && !read.Enabled && read.PausedReason != workflows.ErrorCopying {
-		r.resume(ctx, w)
+		r.resume(ctx, w, by)
 	}
 	return nil
 }
@@ -185,8 +191,25 @@ func (r Retiring) retire(ctx context.Context, id uuid.UUID, deleted bool) {
 	}
 }
 
-func (r Retiring) resume(ctx context.Context, w workflows.Workflow) {
-	if err := r.Copies.Resume(ctx, w); err != nil {
+func (r Retiring) resume(ctx context.Context, w workflows.Workflow, by uuid.UUID) {
+	if err := r.Copies.Resume(ctx, w, by); err != nil {
 		r.Logger.LogAttrs(ctx, slog.LevelError, "workflows copies: resume the source", slog.String("workflowId", w.ID.String()), slog.Any("error", err))
 	}
+}
+
+// noHolds: a copy held back never ran, so no legal hold keeps a run of it.
+func noHolds(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
+
+// drop deletes a copy whose source was deleted before it was marked, so
+// nobody enables what its source's person deleted. One a person enabled,
+// disabled or wrote a version of meanwhile stays theirs.
+func (s *Service) drop(ctx context.Context, id uuid.UUID) error {
+	w, err := s.p.Store.Workflow(ctx, id)
+	if errors.Is(err, workflows.ErrNotFound) || err == nil && (w.PausedReason != workflows.ErrorCopying || !w.CopyLimits) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.p.Store.Delete(ctx, id, noHolds, workflows.Event{})
 }

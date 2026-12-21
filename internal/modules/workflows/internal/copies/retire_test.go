@@ -238,11 +238,12 @@ func TestEnablingACopyAgainResumesItsSource(t *testing.T) {
 	if !src.paused(hook[0]) && len(src.retired) != 1 {
 		t.Fatalf("disabled: retired %v", src.retired)
 	}
-	if err := store.Update(t.Context(), on, off, false, uuid.UUID{}, workflows.Event{}); err != nil {
+	enabler := uuid.NewV7()
+	if err := store.Update(t.Context(), on, off, false, enabler, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(src.resumed, []uuid.UUID{hook[0], hook[0]}) {
-		t.Errorf("resumed %v; want the webhook and the rule source asked", src.resumed)
+	if !slices.Equal(src.resumed, []uuid.UUID{hook[0], hook[0]}) || !slices.Equal(src.resumedBy, []uuid.UUID{enabler}) {
+		t.Errorf("resumed %v by %v; want the webhook, by %v, and the rule source asked", src.resumed, src.resumedBy, enabler)
 	}
 }
 
@@ -305,5 +306,19 @@ func TestEnablingAChangedCopyLeavesItsSourceRetired(t *testing.T) {
 	}
 	if len(src.resumed) != 0 {
 		t.Errorf("resumed %v; want the source left retired", src.resumed)
+	}
+}
+
+// A source deleted while it was copied takes its held copy with it: no
+// manager enables what its person deleted.
+func TestASourceDeletedWhileCopiedTakesItsCopy(t *testing.T) {
+	src, hook := webhooks(1)
+	src.onMark = func() { src.hooks = nil }
+	store := &workflowstest.Store{}
+	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), hook[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("the copy of a deleted source: %+v %v; want it gone", w, err)
 	}
 }

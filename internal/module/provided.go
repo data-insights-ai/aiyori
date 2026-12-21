@@ -5,6 +5,7 @@ package module
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"time"
 	"uuid"
 
@@ -200,6 +201,10 @@ type BuiltinTool struct {
 	Access string
 }
 
+// ErrCopySourceGone: the source a copy read was deleted before it was
+// marked copied, so its held copy goes too.
+var ErrCopySourceGone = errors.New("module: the copied source is gone")
+
 // Copies is what the assistant module hands the workflows module on the
 // upgrade to 0.5.0 (Provides.Copies, docs/adr/0037-workflows.md,
 // "Integrations, event rules and recurring tasks become workflows"): its
@@ -212,12 +217,12 @@ type Copies interface {
 	UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]CopiedTask, error)
 	// MarkCopied marks a rule or a task copied while it is as the copy read
 	// it (CopiedRule.Read, CopiedTask.Read); false when it changed since,
-	// or was marked before.
+	// or was marked before; ErrCopySourceGone when it is gone.
 	MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error)
 	// ActiveCopies are the copied rules and tasks that would fire after a
 	// rollback, by id after after. RetireCopy pauses a copied rule, or
 	// deletes it, and deletes a copied task, once its workflow stopped or
-	// went (ADR 0037, "A rollback widens nothing"); another id changes
+	// went (ADR 0037, "Rollback widens nothing"); another id changes
 	// nothing.
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error

@@ -388,20 +388,25 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 const heldCopyForRefresh = `-- name: HeldCopyForRefresh :one
-SELECT version FROM workflows.workflows
+SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner FROM workflows.workflows
 WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE
 `
+
+type HeldCopyForRefreshRow struct {
+	Version int32
+	Owner   *uuid.UUID
+}
 
 // Locks a copy only the copy has written: not running, paused as the copy
 // left it (copying, or a pause it copied: ownerLost, review), and with no
 // version a person wrote (copy_limits; a person's enable or disable
 // clears paused_reason). Anything else a person touched is left alone.
-func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (int32, error) {
+func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (HeldCopyForRefreshRow, error) {
 	row := q.db.QueryRow(ctx, heldCopyForRefresh, id)
-	var version int32
-	err := row.Scan(&version)
-	return version, err
+	var i HeldCopyForRefreshRow
+	err := row.Scan(&i.Version, &i.Owner)
+	return i, err
 }
 
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
@@ -1001,24 +1006,31 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 }
 
 const refreshCopiedWorkflow = `-- name: RefreshCopiedWorkflow :execrows
-UPDATE workflows.workflows SET version = $1, paused_reason = $2, updated_at = $3
-WHERE id = $4 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
+UPDATE workflows.workflows SET version = $1, paused_reason = $2, updated_at = $3,
+    owner_id = COALESCE($4, owner_id), account_id = COALESCE($5, account_id)
+WHERE id = $6 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 `
 
 type RefreshCopiedWorkflowParams struct {
 	Version      int32
 	PausedReason *string
 	UpdatedAt    time.Time
+	OwnerID      *uuid.UUID
+	AccountID    *uuid.UUID
 	ID           uuid.UUID
 }
 
 // A copy whose source changed before it was marked takes the source as
-// it is now, in a new version, still held as the copy holds it.
+// it is now, in a new version, still held as the copy holds it, and with
+// its owner and account as they are now: a webhook resumed in the release
+// before belongs to who resumed it. A personal workflow keeps its person.
 func (q *Queries) RefreshCopiedWorkflow(ctx context.Context, arg RefreshCopiedWorkflowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, refreshCopiedWorkflow,
 		arg.Version,
 		arg.PausedReason,
 		arg.UpdatedAt,
+		arg.OwnerID,
+		arg.AccountID,
 		arg.ID,
 	)
 	if err != nil {

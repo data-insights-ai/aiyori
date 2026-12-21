@@ -66,7 +66,7 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	admin, _ := h.Admin()
-	c := command(h, admin, "deploy", module.SlashPublic)
+	c := command(h, admin, "deploy", module.SlashPrivate)
 	read, err := h.Store.IntegrationByID(t.Context(), c.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -82,12 +82,12 @@ func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	if err := h.Service.RetireCopy(t.Context(), c.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Service.ResumeCopy(t.Context(), c.ID); err != nil {
+	if err := h.Service.ResumeCopy(t.Context(), c.ID, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
 	got, err := h.Store.IntegrationByID(t.Context(), c.ID)
-	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPublic || got.WorkflowID != (uuid.UUID{}) {
-		t.Errorf("resumed: %+v %v; want the public command it was copied as", got, err)
+	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPrivate || got.WorkflowID != (uuid.UUID{}) {
+		t.Errorf("resumed: %+v %v; want the private command it was copied as", got, err)
 	}
 	if active, err := h.Service.ActiveCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(active) != 1 {
 		t.Errorf("active copies %v, %v", active, err)

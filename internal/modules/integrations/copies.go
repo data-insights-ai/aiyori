@@ -54,9 +54,11 @@ func (s *Service) MarkCopiedAsRead(ctx context.Context, i Integration) error {
 // ResumeCopy undoes RetireCopy for a copy whose workflow runs again as
 // it was copied: its webhook resumes, and a command is a command again
 // with the visibility it was copied with, so after a rollback the release
-// before runs it as the workflow does. Another id changes nothing.
-func (s *Service) ResumeCopy(ctx context.Context, id uuid.UUID) error {
-	if err := s.p.Store.ResumeCopied(ctx, id); err != nil {
+// before runs it as the workflow does. A webhook is by's, who enabled
+// the workflow, as the release before's own resume makes it: never again
+// its creator's, who may have lost access. Another id changes nothing.
+func (s *Service) ResumeCopy(ctx context.Context, id, by uuid.UUID) error {
+	if err := s.p.Store.ResumeCopied(ctx, id, by); err != nil {
 		return err
 	}
 	return s.p.Store.RestoreCopiedCommand(ctx, id)

@@ -227,10 +227,10 @@ func sameAsRead(i, read integrations.Integration) bool {
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(_ context.Context, id uuid.UUID) error {
+func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID) error {
 	defer s.lock()()
 	if i, ok := s.d.integrations[id]; ok && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) && i.CopiedAt != nil {
-		i.PausedAt = nil
+		i.PausedAt, i.CreatedBy = nil, by
 		s.d.integrations[id] = i
 	}
 	return nil

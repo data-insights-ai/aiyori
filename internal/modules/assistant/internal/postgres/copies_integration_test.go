@@ -5,11 +5,13 @@
 package postgres_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 )
 
@@ -54,6 +56,9 @@ func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
 	}
 	if marked, err := copies.MarkCopied(t.Context(), task, tasks[0].Read); err != nil || !marked {
 		t.Errorf("the task that ran marked: %v %v", marked, err)
+	}
+	if _, err := copies.MarkCopied(t.Context(), uuid.NewV7(), tasks[0].Read); !errors.Is(err, module.ErrCopySourceGone) {
+		t.Errorf("a source deleted meanwhile: %v", err)
 	}
 	if _, err := db.Exec(t.Context(), `UPDATE assistant.event_rules SET paused = true, copied_at = $2 WHERE id = $1`, rule, at); err != nil {
 		t.Fatal(err)

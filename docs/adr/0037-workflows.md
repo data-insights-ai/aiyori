@@ -469,7 +469,7 @@ workflow, by itself, with no step of the operator's:
 |---|---|
 | incoming webhook | `webhook` (the same URL and token) → `post` of the payload as today, its answers to the action URL |
 | outgoing webhook | `message` (its channel, words and pattern) → `call` with today's payload and signature → `post` of an answer in the thread |
-| slash command | `command` (the same name) → `call` with today's payload → `post` of the answer, in the channel or for the caller alone |
+| slash command | a workspace workflow: `command` (the same name and hint) that works `everywhere` → `call` with today's payload → `answer` in the caller's thread or for the caller alone |
 | event rule `message`, `file`, `member` | that trigger → `agent` |
 | event rule `question`, `actionItem` | `recordChanged` (overdue after its minutes) → `remind` |
 | recurring task | a person's workflow: `schedule` → `agent` in their direct conversation |
@@ -477,10 +477,18 @@ workflow, by itself, with no step of the operator's:
 - **Nothing outside notices.** URLs, tokens, payloads and signatures
   stay: a signing secret is still derived from `INTEGRATION_KEY` and the
   integration's own salt, whose row the workflow keeps using.
-- **Who it acts for.** A channel owner's integration becomes a channel
-  workflow owned by its creator, and pauses as that webhook paused; one
-  an admin made is owned by that admin (admins keep access everywhere)
-  and may call internal hosts.
+- **Who it acts for.** A webhook becomes a channel workflow owned by
+  its creator, and pauses as that webhook paused; one an admin made may
+  call internal hosts. A slash command becomes a workspace workflow,
+  with no owner, managed by any current admin; its calls are confirmed
+  by the upgrade (`ByUpgrade`), as they ran before it. A recurring task
+  an agent set without its person's yes, or set with an API key or in a
+  channel, is copied paused (`review`) and waits in its person's
+  Waiting for you until they check it.
+- **The limits stay.** A copy keeps its source's limits as its own
+  (`copy_limits`): an incoming webhook 60 posts a minute, no runs per
+  hour, no pause after failed runs, bodies up to 256 KiB. The first
+  version someone writes brings the workflow policy.
 - **Rollback widens nothing.** The migration expands only: new rows, and
   one nullable column that marks an integration, rule or task as copied.
   From 0.5.0 on only workflows fire; the release before ignores the
@@ -494,6 +502,18 @@ workflow, by itself, with no step of the operator's:
   URL, token and salt-derived secret), so those writes land where
   v0.4.9 reads; the kind check of that table is widened `NOT VALID`
   for the workflows' new endpoints.
+- **Copied once, as read.** A copy is held (`copying`) until its source
+  is marked copied, so the two never both fire. A source is marked only
+  as the copy read it: one edited meanwhile is copied again into the
+  held copy as it is now; one deleted meanwhile takes its held copy
+  with it. A copy a person enabled, disabled or wrote a version of is
+  never rewritten.
+- **Stopping and resuming.** Disabling a copy pauses its webhook or rule
+  and makes its command its workflow's endpoint, which the release
+  before ignores; deleting it deletes the source. Enabling it again
+  while nobody wrote a version of it resumes the source as it was (a
+  command with the visibility it was copied with, a webhook as the
+  person who enabled it); a changed copy leaves its source stopped.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

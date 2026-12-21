@@ -156,7 +156,7 @@ type ActiveCopiesParams struct {
 
 // The copied webhooks that would fire after a rollback, a page after the
 // cursor id: the workflows module pauses or deletes each whose workflow
-// no longer runs (ADR 0037, "A rollback widens nothing").
+// no longer runs (ADR 0037, "Rollback widens nothing").
 func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, activeCopies, arg.ID, arg.Limit)
 	if err != nil {
@@ -611,14 +611,20 @@ func (q *Queries) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error 
 }
 
 const resumeCopied = `-- name: ResumeCopied :exec
-UPDATE integrations.integrations SET paused_at = NULL
-WHERE id = $1 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL
+UPDATE integrations.integrations SET paused_at = NULL, created_by = $1
+WHERE id = $2 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL
 `
 
+type ResumeCopiedParams struct {
+	ResumedBy uuid.UUID
+	ID        uuid.UUID
+}
+
 // Resumes the webhook of a copy enabled again, so after a rollback it
-// runs as its workflow does.
-func (q *Queries) ResumeCopied(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, resumeCopied, id)
+// runs as its workflow does: as the person who enabled it, as the
+// release before's own resume (ResumeWebhook) makes them its creator.
+func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
+	_, err := q.db.Exec(ctx, resumeCopied, arg.ResumedBy, arg.ID)
 	return err
 }
 

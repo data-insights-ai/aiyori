@@ -80,8 +80,9 @@ type Store interface {
 	MarkCopiedAsRead(ctx context.Context, i Integration, at time.Time) (bool, error)
 	// ResumeCopied resumes a copied webhook, RestoreCopiedCommand makes a
 	// retired copied command a command again, with the visibility it was
-	// copied with, once its workflow runs again.
-	ResumeCopied(ctx context.Context, id uuid.UUID) error
+	// copied with, once its workflow runs again. A resumed webhook is
+	// by, who enabled the workflow, as the release before's own resume.
+	ResumeCopied(ctx context.Context, id, by uuid.UUID) error
 	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the

@@ -161,15 +161,16 @@ func copiedRows(t *testing.T, s integrations.Store) {
 		t.Errorf("marked as read after an edit: %v %v", marked, err)
 	}
 	retired(t, s, hook, cmd)
-	if err := s.ResumeCopied(t.Context(), hook.ID); err != nil {
+	resumer := uuid.NewV7()
+	if err := s.ResumeCopied(t.Context(), hook.ID, resumer); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.IntegrationByID(t.Context(), hook.ID)
-	if err != nil || got.PausedAt != nil {
-		t.Errorf("the webhook resumed: %+v %v", got, err)
+	if err != nil || got.PausedAt != nil || got.CreatedBy != resumer {
+		t.Errorf("the webhook resumed by %v: %+v %v", resumer, got, err)
 	}
 	got, err = s.IntegrationByID(t.Context(), cmd.ID)
 	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPublic || got.WorkflowID != (uuid.UUID{}) {

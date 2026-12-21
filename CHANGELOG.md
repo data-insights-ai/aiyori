@@ -134,6 +134,8 @@ on its message) 409.
     too; enabling it again unchanged brings it back as it was. One
     edited meanwhile stays stopped there. A webhook, rule or task
     edited during the upgrade is copied again as it is now.
+  - A channel's workflow may not take the name of a copied slash
+    command, which works in every channel.
   - A recurring task an agent set without your yes, or one set with an
     API key or in a channel, is copied paused (`pausedReason` `review`):
     as a workflow it would act on your full access. You are told, and

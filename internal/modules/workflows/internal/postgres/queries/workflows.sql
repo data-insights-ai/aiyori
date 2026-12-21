@@ -293,12 +293,15 @@ WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND
 -- left it (copying, or a pause it copied: ownerLost, review), and with no
 -- version a person wrote (copy_limits; a person's enable or disable
 -- clears paused_reason). Anything else a person touched is left alone.
-SELECT version FROM workflows.workflows
+SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner FROM workflows.workflows
 WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE;
 
 -- name: RefreshCopiedWorkflow :execrows
 -- A copy whose source changed before it was marked takes the source as
--- it is now, in a new version, still held as the copy holds it.
-UPDATE workflows.workflows SET version = @version, paused_reason = sqlc.narg(paused_reason), updated_at = @updated_at
+-- it is now, in a new version, still held as the copy holds it, and with
+-- its owner and account as they are now: a webhook resumed in the release
+-- before belongs to who resumed it. A personal workflow keeps its person.
+UPDATE workflows.workflows SET version = @version, paused_reason = sqlc.narg(paused_reason), updated_at = @updated_at,
+    owner_id = COALESCE(sqlc.narg(owner_id), owner_id), account_id = COALESCE(sqlc.narg(account_id), account_id)
 WHERE id = @id AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL;

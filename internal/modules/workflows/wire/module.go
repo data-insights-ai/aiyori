@@ -97,7 +97,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		return module.Provides{}, err
 	}
 	// Disabling or deleting a workflow the upgrade copied retires its source
-	// at once (ADR 0037, "A rollback widens nothing").
+	// at once (ADR 0037, "Rollback widens nothing").
 	copier := copier(core, store, calls)
 	store = copies.Retiring{Store: store, Copies: copier, Logger: core.Logger}
 	spaces, places := labels(core, store)

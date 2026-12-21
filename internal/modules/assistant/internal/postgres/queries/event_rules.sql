@@ -116,3 +116,9 @@ DELETE FROM assistant.event_rules WHERE id = $1;
 
 -- name: DeleteCopiedTask :exec
 DELETE FROM assistant.tasks WHERE id = $1 AND kind = 'recurring';
+
+-- name: CopySourceExists :one
+-- Whether a rule or a task of the id is there, copied or not: one the copy
+-- could not mark is either changed or gone.
+SELECT EXISTS (SELECT 1 FROM assistant.event_rules r WHERE r.id = @id::uuid)
+    OR EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = @id::uuid) AS there;

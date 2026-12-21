@@ -269,7 +269,12 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 	}
 	w := &s.workflows[i]
 	w.PausedReason = c.Workflow.PausedReason
-	if bytes.Equal(w.Definition, c.Workflow.Definition) {
+	sameOwner := w.OwnerID == c.Workflow.OwnerID
+	if !w.Personal() && c.Workflow.OwnerID != (uuid.UUID{}) {
+		w.OwnerID = c.Workflow.OwnerID
+	}
+	w.AccountID = cmp.Or(c.Workflow.AccountID, w.AccountID)
+	if bytes.Equal(w.Definition, c.Workflow.Definition) && sameOwner {
 		return nil
 	}
 	w.Version++

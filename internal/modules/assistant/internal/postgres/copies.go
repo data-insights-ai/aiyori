@@ -81,7 +81,11 @@ func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (boo
 		}
 		t, err := q.UncopiedTaskForCopy(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+			there, err := q.CopySourceExists(ctx, id)
+			if err == nil && !there.Bool {
+				err = module.ErrCopySourceGone
+			}
+			return err
 		}
 		if err != nil {
 			return err
