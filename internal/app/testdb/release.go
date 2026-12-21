@@ -5,7 +5,6 @@ package testdb
 import (
 	"context"
 	"io/fs"
-	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -27,9 +26,11 @@ import (
 func Release(t *testing.T, last map[string]int) (*pgxbackend.Pool, string) {
 	t.Helper()
 	ctx := t.Context()
-	initSQL, err := readInit()
+	// The template's init.sql makes the logins the database is owned by,
+	// which a fresh cluster has not yet.
+	_, initSQL, err := templateDatabase()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("the template database (is `make test-services-up` running?): %v", err)
 	}
 	name := "aiyori_test_" + randomSuffix(t)
 	admin := connect(t, ctx, Server())
@@ -85,8 +86,3 @@ func upTo(t *testing.T, dir fs.FS, n int) fs.FS {
 
 // initFile makes the logins and grants of a new deployment's database.
 const initFile = "deploy/compose/postgres/init.sql"
-
-func readInit() (string, error) {
-	b, err := os.ReadFile(repoFile(initFile))
-	return string(b), err
-}

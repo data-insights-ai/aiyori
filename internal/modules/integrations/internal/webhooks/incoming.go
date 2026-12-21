@@ -162,3 +162,43 @@ func (s *Service) Copied(ctx context.Context, rawID string) (bool, error) {
 	}
 	return err == nil && i.CopiedAt != nil, err
 }
+
+// ReceiveCopied posts a message through an incoming webhook the upgrade
+// copied into a workflow, as Receive posted it before (ADR 0037: nothing
+// outside notices): the workflow's leading post runs in the request, with
+// the thread, the files, the display name where the webhook allows one
+// and the mentions the message names, checked here as before. body is
+// the request's, which the workflow's run keeps.
+func (s *Service) ReceiveCopied(ctx context.Context, id uuid.UUID, body []byte, in IncomingMessage) (chat.MessageView, error) {
+	i, err := s.Store.IntegrationByID(ctx, id)
+	if errors.Is(err, integrations.ErrNotFound) || err == nil && (i.Kind != integrations.KindIncoming || i.CopiedAt == nil) {
+		return chat.MessageView{}, integrations.ErrBadToken // deleted since it verified
+	}
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	allowed, _, err := s.Limiter.Allow(ctx, "webhook:"+id.String())
+	if err != nil {
+		return chat.MessageView{}, fmt.Errorf("rate limit: %w", err)
+	}
+	if !allowed {
+		return chat.MessageView{}, integrations.ErrRateLimited
+	}
+	if len(in.Files) > MaxWebhookFiles {
+		return chat.MessageView{}, integrations.Invalid("files", fmt.Sprintf("at most %d", MaxWebhookFiles))
+	}
+	if err := integrations.MayNotify(i, in.Markdown); err != nil {
+		return chat.MessageView{}, err
+	}
+	persona, err := personaOf(i, in.Persona)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	with := integrations.CopiedPost{ThreadRootID: in.ThreadRootID, Persona: persona, Mentions: true}
+	if len(in.Files) > 0 {
+		with.Attach = func(as context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+			return s.fetchFiles(as, channelID, in.Files)
+		}
+	}
+	return s.PostCopied(ctx, id, body, with)
+}

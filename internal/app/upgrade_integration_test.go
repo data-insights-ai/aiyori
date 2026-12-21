@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"maps"
@@ -83,7 +84,7 @@ func TestTheUpgradeCopiesIntegrationsRulesAndTasks(t *testing.T) {
 			w := complianceOn(t, pool, time.Now)
 			copyOnce(t, w, 5)
 			checkCopies(t, migrate, r)
-			checkDelivers(t, w.built, r)
+			checkDelivers(t, w.built, migrate, r)
 			checkRollbackWidensNothing(t, w, pool, migrate, r)
 		})
 	}
@@ -170,6 +171,10 @@ func seed(t *testing.T, migrate string, workflows bool) release {
 			VALUES ($1, 'CI', 'member', $2, $3, 'service', $4)`, []any{r.ids["account"], handle(2), r.before, r.ids["owner"]}},
 		{`INSERT INTO identity.users (id, display_name, role, webauthn_handle, created_at, kind, owner_id, initials)
 			VALUES ($1, 'Helper', 'member', $2, $3, 'assistant', $4, 'HE')`, []any{r.ids["assistant"], handle(3), r.before, r.ids["owner"]}},
+		{`INSERT INTO chat.channels (id, kind, name, created_by, created_at) VALUES ($1, 'public', 'ops', $2, $3)`,
+			[]any{r.ids["channel"], r.ids["owner"], r.before}},
+		{`INSERT INTO chat.members (channel_id, user_id, role, joined_at) VALUES ($1, $2, 'owner', $4), ($1, $3, 'member', $4)`,
+			[]any{r.ids["channel"], r.ids["owner"], r.ids["account"], r.before}},
 		{`INSERT INTO identity.api_keys (id, user_id, name, secret_hash, scopes, created_by, created_at, expires_at)
 			VALUES ($1, $2, 'tool', $3, '{chat:read}', $4, $5, $6)`,
 			[]any{r.ids["key"], r.ids["account"], handle(4), r.ids["owner"], r.before, r.before.Add(24 * time.Hour)}},
@@ -243,9 +248,10 @@ func checkCopies(t *testing.T, migrate string, r release) {
 	}
 }
 
-// checkDelivers: the incoming webhook's old URL with its old token
-// starts its copy, as the api serves that URL.
-func checkDelivers(t *testing.T, built []module.Built, r release) {
+// checkDelivers: the incoming webhook's old URL with its old token posts
+// through its copy in the request and answers 201 with the message, as
+// the release before did, as the api serves that URL.
+func checkDelivers(t *testing.T, built []module.Built, migrate string, r release) {
 	t.Helper()
 	var hook *module.Endpoint
 	for _, b := range built {
@@ -271,8 +277,18 @@ func checkDelivers(t *testing.T, built []module.Built, r release) {
 	}
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusAccepted {
-		t.Errorf("the old URL answered %d: %s", rec.Code, rec.Body)
+	var got struct {
+		ID       uuid.UUID `json:"id"`
+		AuthorID uuid.UUID `json:"authorId"`
+	}
+	if rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.AuthorID != r.ids["account"] {
+		t.Fatalf("the old URL answered %d: %s", rec.Code, rec.Body)
+	}
+	var posted int
+	err = conn(t, migrate).QueryRow(t.Context(), `SELECT count(*) FROM chat.messages WHERE id = $1 AND channel_id = $2 AND author_id = $3`,
+		got.ID, r.ids["channel"], r.ids["account"]).Scan(&posted)
+	if err != nil || posted != 1 {
+		t.Errorf("the message %s is not in the channel: %d, %v", got.ID, posted, err)
 	}
 }
 

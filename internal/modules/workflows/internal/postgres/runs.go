@@ -110,7 +110,7 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 
 // after enqueues a running run's job and tells the run's channel.
 func (s *Store) after(ctx context.Context, r workflows.Run) error {
-	if r.State == workflows.RunRunning {
+	if r.State == workflows.RunRunning && !r.Held {
 		tx, _ := pgxbackend.TxFromContext(ctx)
 		if err := s.queue.EnqueueTx(ctx, tx, r.ID); err != nil {
 			return err

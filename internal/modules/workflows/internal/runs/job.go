@@ -145,3 +145,10 @@ func (s *Service) finish(ctx context.Context, j *job, e ending) error {
 	}
 	return s.endAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
 }
+
+func deref(o *outcome) outcome {
+	if o == nil {
+		return outcome{}
+	}
+	return *o
+}

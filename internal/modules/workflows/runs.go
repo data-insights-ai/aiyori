@@ -62,6 +62,10 @@ type Run struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	EndedAt   time.Time
+	// Held keeps a new run's job from being queued: the request that
+	// starts it moves its first steps itself (PostCopied), and its last
+	// move queues the job. Never stored.
+	Held bool
 }
 
 // Acted reports whether st failed after its step acted: its results

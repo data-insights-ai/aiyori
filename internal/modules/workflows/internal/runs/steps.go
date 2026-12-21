@@ -95,6 +95,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
+	notePosted(ctx, p.m)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String()})}, nil
 }
 
@@ -215,13 +216,6 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 	return place, msg, nil, nil
 }
 
-func deref(o *outcome) outcome {
-	if o == nil {
-		return outcome{}
-	}
-	return *o
-}
-
 // acted is the audit entry of a step's effect for the workflow's owner,
 // by ids only: the step's place and what it made (effect). The move that
 // keeps the step's outcome records it (settle), so it is recorded once.
@@ -266,11 +260,15 @@ func resolved(a act, v string) string {
 	return v
 }
 
-// thread is the root of the thread a post goes to: none, the trigger's
+// thread is the root of the thread a post goes to: the one a copied
+// webhook's old URL named (leadRoot), none, the trigger's
 // message's thread where the post goes to that message's place (beside:
 // none for a message at the top, as an outgoing webhook answered), or one
 // thread of the run per place (the default), started by its first post.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
+	if root, ok := leadRoot(a); ok {
+		return root, nil
+	}
 	switch threadMode(a.step) {
 	case "none":
 		return uuid.UUID{}, nil

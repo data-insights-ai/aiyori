@@ -117,11 +117,6 @@ on its message) 409.
   of the same id, owned and paused as before; nobody has to do
   anything. Webhook URLs, tokens and signing secrets stay the same. A
   caller notices this:
-  - A post to an incoming webhook's URL answers `202` with the id of
-    what it received, instead of `201` with the message. The message
-    is posted as the webhook's account at the top of the channel.
-    `threadRootId`, files, `username` and `icon_emoji` are no longer
-    used.
   - The webhooks' own operations (`updateWebhook`, `deleteWebhook` and the
     others) refuse a copied webhook with `409`, and `listWebhooks` no
     longer lists it. It is listed and changed as its workflow.

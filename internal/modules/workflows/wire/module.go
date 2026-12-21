@@ -121,6 +121,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// assistant module; nil without it, so a run costs nothing.
 		Costs: core.RunCosts,
 	})
+	// A copied incoming webhook's old URL posts through its workflow in the
+	// request, as integrations cannot need this module either.
+	calls.UseWorkflowPosts(r)
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
 			return 0, r.Round(ctx)

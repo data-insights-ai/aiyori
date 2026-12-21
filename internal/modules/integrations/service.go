@@ -80,6 +80,9 @@ type Service struct {
 	// the workflow may still reach a host admins listed as internal
 	// (UseWorkflowPrivileges); none answers no.
 	privileges atomic.Pointer[privilegesOf]
+	// posts posts a copied incoming webhook's message through its
+	// workflow (UseWorkflowPosts).
+	posts atomic.Pointer[postsOf]
 }
 
 // Ports returns a copy of what the service was built on, so a part reads

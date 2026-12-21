@@ -101,8 +101,11 @@ composer; a workflow hears its own webhook and calls URLs through it
   its old URL, token and signing secret stay. The workflow's id is the
   row's. From then on only the workflow fires it: its own operations
   refuse it (409, after the check of who manages its channel), a
-  message triggers it no more, and its legacy route hands the body to
-  the workflow (202). Rotating its token or secret writes the row, and
+  message triggers it no more, and its legacy route posts through the
+  workflow in the request (`PostCopied`): the workflow's leading post of
+  the webhook's message runs before the response, with the thread, the
+  files, the display name and the mentions checked as before, and the
+  route answers 201 with the message, as 0.4.9 did. Rotating its token or secret writes the row, and
   the workflows module (`RetireCopy`) pauses or deletes it with the
   workflow, so the release before, after a rollback, fires nothing the
   workflow no longer would.

@@ -4,8 +4,10 @@ package integrations
 
 import (
 	"context"
+	"fmt"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 )
 
@@ -58,4 +60,42 @@ func (s *Service) rotateCopied(ctx context.Context, i Integration) (string, erro
 		return "", err
 	}
 	return s.p.SecretOf(salt), nil
+}
+
+// CopiedPost is what a copied incoming webhook's old URL takes beside its
+// message, as the release before took it (ADR 0037: nothing outside
+// notices): a thread, files, a display name where the webhook allows
+// one, and the mentions as written. This module checks each before.
+type CopiedPost struct {
+	ThreadRootID uuid.UUID
+	Persona      *chat.Persona
+	// Mentions keeps the message's mentions, as the webhook's account
+	// posted them; MayNotify refused a channel's before.
+	Mentions bool
+	// Attach fetches the files and uploads them to the place as the
+	// poster in ctx; nil when there are none.
+	Attach func(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
+}
+
+// WorkflowPosts posts what a copied incoming webhook's old URL received
+// through its workflow, in the request, and answers with the message. The
+// workflows module answers it; it is set at start (UseWorkflowPosts), as
+// WorkflowPrivileges is.
+type WorkflowPosts interface {
+	PostCopied(ctx context.Context, workflowID uuid.UUID, body []byte, with CopiedPost) (chat.MessageView, error)
+}
+
+type postsOf struct{ WorkflowPosts }
+
+// UseWorkflowPosts sets who posts for a copied incoming webhook.
+func (s *Service) UseWorkflowPosts(p WorkflowPosts) { s.posts.Store(&postsOf{p}) }
+
+// PostCopied posts through the copied webhook id's workflow; unavailable
+// while no workflows module answers.
+func (s *Service) PostCopied(ctx context.Context, id uuid.UUID, body []byte, with CopiedPost) (chat.MessageView, error) {
+	p := s.posts.Load()
+	if p == nil {
+		return chat.MessageView{}, fmt.Errorf("%w: the webhook's workflow does not run here", ErrUnavailable)
+	}
+	return p.PostCopied(ctx, id, body, with)
 }

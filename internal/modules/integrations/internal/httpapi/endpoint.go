@@ -58,22 +58,18 @@ func Endpoint(s *webhooks.Service, message func(context.Context, chat.MessageVie
 // for its runs, an incoming webhook posts its message.
 func serve(s *webhooks.Service, c module.Calls, message func(context.Context, chat.MessageView) api.Message, w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("workflowId") != "" {
-		received(s, c, w, r, r.PathValue("workflowId"), nil)
+		received(s, c, w, r, r.PathValue("workflowId"))
 		return
 	}
-	// A webhook the upgrade copied into a workflow (ADR 0037) keeps its URL
-	// and token; its body goes to the workflow, checked as the message it
-	// always was.
+	// A webhook the upgrade copied into a workflow (ADR 0037) keeps its URL,
+	// its token and its answer: its workflow posts the message in the
+	// request.
 	copied, err := s.Copied(r.Context(), r.PathValue("webhookId"))
 	if err != nil {
 		c.Problem(w, r, err)
 		return
 	}
-	if copied {
-		received(s, c, w, r, r.PathValue("webhookId"), webhookMessage)
-		return
-	}
-	m, err := post(s, r)
+	m, err := post(s, r, copied)
 	if err != nil {
 		c.Problem(w, r, err)
 		return
@@ -83,19 +79,27 @@ func serve(s *webhooks.Service, c module.Calls, message func(context.Context, ch
 	_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
 }
 
-// post reads the message of a verified request and posts it.
-func post(s *webhooks.Service, r *http.Request) (chat.MessageView, error) {
+// post reads the message of a verified request and posts it: through its
+// workflow for a copied webhook, which keeps the body for its run.
+func post(s *webhooks.Service, r *http.Request, copied bool) (chat.MessageView, error) {
 	id, err := uuid.Parse(r.PathValue("webhookId")) // Verify parsed it
 	if err != nil {
 		return chat.MessageView{}, integrations.ErrBadToken
 	}
+	raw, err := io.ReadAll(r.Body) // the route's x-body-limit bounds it
+	if err != nil {
+		return chat.MessageView{}, err
+	}
 	var body api.WebhookMessage
-	if err := json.UnmarshalRead(r.Body, &body, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(raw, &body, json.RejectUnknownMembers(true)); err != nil {
 		return chat.MessageView{}, fmt.Errorf("%w: body: not a webhook message: %w", integrations.ErrInvalidInput, err)
 	}
 	in, err := incoming(&body)
 	if err != nil {
 		return chat.MessageView{}, err
+	}
+	if copied {
+		return s.ReceiveCopied(r.Context(), id, raw, in)
 	}
 	return s.Receive(r.Context(), id, in)
 }
@@ -103,7 +107,7 @@ func post(s *webhooks.Service, r *http.Request) (chat.MessageView, error) {
 // received keeps the body of a verified POST to a workflow's webhook
 // trigger, a JSON object, and answers its id: the workflow's runs start
 // from it after the response.
-func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *http.Request, rawID string, check func([]byte) error) {
+func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *http.Request, rawID string) {
 	id, err := uuid.Parse(rawID) // Verify parsed it
 	if err != nil {
 		c.Problem(w, r, integrations.ErrBadToken)
@@ -117,9 +121,6 @@ func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *htt
 	if err == nil && (len(raw) == 0 || jsontext.Value(raw).Kind() != '{' || !jsontext.Value(raw).IsValid()) {
 		err = integrations.Invalid("body", "a JSON object")
 	}
-	if err == nil && check != nil {
-		err = check(raw)
-	}
 	if err != nil {
 		c.Problem(w, r, err)
 		return
@@ -132,15 +133,4 @@ func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *htt
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.MarshalWrite(w, api.WorkflowWebhookReceived{Id: types.UUID(got)}) // the status is sent; a broken connection has no one to tell
-}
-
-// webhookMessage checks a copied webhook's body as an incoming webhook
-// takes it, so what was refused before is refused still.
-func webhookMessage(raw []byte) error {
-	var body api.WebhookMessage
-	if err := json.Unmarshal(raw, &body, json.RejectUnknownMembers(true)); err != nil {
-		return fmt.Errorf("%w: body: not a webhook message: %w", integrations.ErrInvalidInput, err)
-	}
-	_, err := incoming(&body)
-	return err
 }
