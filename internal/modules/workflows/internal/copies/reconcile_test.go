@@ -76,7 +76,8 @@ func TestAnInterruptedCopyLeavesNothing(t *testing.T) {
 	if _, err := c.Copy(t.Context()); err == nil {
 		t.Fatal("the interrupted copy reported nothing")
 	}
-	if w, err := store.Workflow(t.Context(), hook[0]); !errors.Is(err, workflows.ErrNotFound) || src.state(hook[0]) != module.CopySourceUncopied {
+	w, err := store.Workflow(t.Context(), hook[0])
+	if !errors.Is(err, workflows.ErrNotFound) || src.state(hook[0]) != module.CopySourceUncopied {
 		t.Fatalf("after the interruption: %+v %v, source %q", w, err, src.state(hook[0]))
 	}
 	round(t, c)
@@ -128,7 +129,8 @@ func TestAVersionWrittenToARunningCopyPausesItsSource(t *testing.T) {
 	src, hook := webhooks(1)
 	_, _, store := copied(t, src)
 	change(t, store, hook[0], true, func(*workflows.Workflow) {})
-	if got, err := store.Workflow(t.Context(), hook[0]); err != nil || !got.Enabled || src.state(hook[0]) != module.CopySourcePaused {
+	got, err := store.Workflow(t.Context(), hook[0])
+	if err != nil || !got.Enabled || src.state(hook[0]) != module.CopySourcePaused {
 		t.Fatalf("the changed copy %+v %v, source %q; want it running, its source paused", got, err, src.state(hook[0]))
 	}
 	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled = false })
@@ -138,14 +140,18 @@ func TestAVersionWrittenToARunningCopyPausesItsSource(t *testing.T) {
 	}
 }
 
-// Finding 2: a copy deleted while its source could not be set never comes
-// back, though its source is still uncopied, and the round deletes the
-// source.
+// Finding 2: deleting a copy whose source cannot be deleted fails. One
+// deleted past that (an erasure, a crash) never comes back, though its
+// source is still uncopied, and the round deletes the source.
 func TestADeletedCopyNeverComesBackAndItsSourceGoes(t *testing.T) {
 	src, hook := webhooks(1)
-	c, _, store := copied(t, src)
+	c, base, store := copied(t, src)
 	src.failSet = 1
-	if err := store.Delete(t.Context(), hook[0], workflowstest.NoHolds, workflows.Event{}); err != nil {
+	err := store.Delete(t.Context(), hook[0], workflowstest.NoHolds, workflows.Event{})
+	if err == nil {
+		t.Error("deleting a copy whose source could not be deleted reported nothing")
+	}
+	if err := base.Delete(t.Context(), hook[0], workflowstest.NoHolds, workflows.Event{}); err != nil && !errors.Is(err, workflows.ErrNotFound) {
 		t.Fatal(err)
 	}
 	src.copied = nil // the source as a crash before its mark would leave it
@@ -156,18 +162,18 @@ func TestADeletedCopyNeverComesBackAndItsSourceGoes(t *testing.T) {
 	if got := src.state(hook[0]); got != module.CopySourceGone {
 		t.Errorf("source %q; want it deleted", got)
 	}
-	if left, err := store.CopyIDs(t.Context(), uuid.UUID{}, 10); err != nil || len(left) != 0 {
+	left, err := store.CopyIDs(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(left) != 0 {
 		t.Errorf("copies left %v %v", left, err)
 	}
 }
 
-// Finding 3: a paused source whose copy was deleted while it could not
-// be set is deleted by the next round, so a rollback cannot resume it.
+// Finding 3: a paused source whose copy was deleted past the module (an
+// erasure, a crash) is deleted by the next round, so a rollback cannot resume it.
 func TestThePausedSourceOfADeletedCopyGoesAtTheNextRound(t *testing.T) {
 	src, hook := webhooks(1)
 	src.hooks[0].PausedAt = &now
-	c, _, store := copied(t, src)
-	src.failSet = 1
+	c, store, _ := copied(t, src)
 	if err := store.Delete(t.Context(), hook[0], workflowstest.NoHolds, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +249,8 @@ func TestASourceEditedWhileCopiedIsCopiedAgain(t *testing.T) {
 	src.onMark = func() { src.hooks[0].URL = "https://new.example.org/hook" }
 	store := &workflowstest.Store{}
 	c := newCopy(store, src)
-	if _, err := c.Copy(t.Context()); err == nil || src.state(hook[0]) != module.CopySourceUncopied {
+	_, err := c.Copy(t.Context())
+	if err == nil || src.state(hook[0]) != module.CopySourceUncopied {
 		t.Fatalf("the copy of an edited source: %v, source %q", err, src.state(hook[0]))
 	}
 	round(t, c)
@@ -309,7 +316,30 @@ func TestTwoRoundsCopyOnce(t *testing.T) {
 	c, store, _ := copied(t, src)
 	before := slices.Clone(src.sets)
 	round(t, c)
-	if got, err := store.Workflows(t.Context(), src.hooks[0].ChannelID); err != nil || len(got) != 1 || !slices.Equal(src.sets, before) {
+	got, err := store.Workflows(t.Context(), src.hooks[0].ChannelID)
+	if err != nil || len(got) != 1 || !slices.Equal(src.sets, before) {
 		t.Errorf("%+v %v, sets %v; want one copy, nothing set", got, err, src.sets)
+	}
+}
+
+// A privileged webhook an admin made, whose copy a person who is no
+// admin enabled again, comes back reaching no internal host: the
+// workflow may not either, and a rollback widens nothing.
+func TestAResumedWebhookReachesInternalHostsOnlyAsItsWorkflowMay(t *testing.T) {
+	src, hook := webhooks(1)
+	admin := src.hooks[0].CreatedBy
+	src.admins = []uuid.UUID{admin}
+	src.hooks[0].Kind, src.hooks[0].URL, src.hooks[0].Privileged = integrations.KindOutgoing, "https://ci.internal/hook", true
+	_, _, store := copied(t, src)
+	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled = false })
+	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled = true })
+	if !src.hooks[0].Privileged {
+		t.Fatal("resumed by its admin, it lost its privilege")
+	}
+	member := uuid.NewV7()
+	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled = false })
+	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled, w.OwnerID = true, member })
+	if got := src.hooks[0]; got.Privileged || got.CreatedBy != member || src.state(hook[0]) != module.CopySourceActive {
+		t.Errorf("resumed by %v: %+v; want it active as theirs, unprivileged", member, got)
 	}
 }

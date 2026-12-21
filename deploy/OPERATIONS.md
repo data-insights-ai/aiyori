@@ -594,8 +594,9 @@ for what a rollback's release added meanwhile. It logs `workflows
 copies` with how many it copied, and at error one it could not copy,
 which the next round tries again. A source is marked copied in the
 transaction that stores its workflow, so the two never both fire. A
-paused event rule is copied paused (`pausedReason` `sourcePaused`). Clients notice nothing: URLs, tokens, signatures, payloads and
-answers stay as before. An integration's account keeps no key: the keys
+paused event rule is copied paused (`pausedReason` `sourcePaused`).
+Clients notice nothing: URLs, tokens, signatures, payloads and answers
+stay as before. An integration's account keeps no key: the keys
 an admin issued it are revoked. A recurring task copied paused for its
 person to check (`review`) tells them and waits in their Waiting for
 you list. After a rollback the release before fires its own rows
@@ -603,7 +604,11 @@ again; a workflow disabled, deleted or given a new version since has
 paused or deleted its row (at once, and each round repairs what that
 missed; a slash command's row becomes its workflow's endpoint, which
 that release does not run), and a rotated token or secret is the
-row's, so nothing fires that the workflow no longer would. A key the upgrade revoked stays revoked.
+row's, so nothing fires that the workflow no longer would. A key the
+upgrade revoked stays revoked. Upgrading again after a rollback keeps
+the workflows as they were: what that release changed in a copied
+webhook, command, rule or task meanwhile is not copied again, and its
+row is paused, resumed or deleted as its workflow is.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so

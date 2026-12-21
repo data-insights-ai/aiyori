@@ -604,22 +604,30 @@ func (q *Queries) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error 
 const resumeCopied = `-- name: ResumeCopied :exec
 UPDATE integrations.integrations SET copied_at = coalesce(copied_at, $1::timestamptz),
     paused_at = CASE WHEN kind = 'command' THEN paused_at END,
-    created_by = CASE WHEN kind = 'command' THEN created_by ELSE $2::uuid END
-WHERE id = $3 AND kind IN ('incoming', 'outgoing', 'command')
+    created_by = CASE WHEN kind = 'command' THEN created_by ELSE $2::uuid END,
+    privileged = privileged AND $3::boolean
+WHERE id = $4 AND kind IN ('incoming', 'outgoing', 'command')
 `
 
 type ResumeCopiedParams struct {
-	At        time.Time
-	ResumedBy uuid.UUID
-	ID        uuid.UUID
+	At               time.Time
+	ResumedBy        uuid.UUID
+	MayReachInternal bool
+	ID               uuid.UUID
 }
 
 // Marks a webhook or command copied and resumes a webhook whose copy runs
 // as it was copied, so after a rollback it runs as its workflow does: as
 // the person who owns the workflow, as the release before's own resume
-// (ResumeWebhook) makes them its creator.
+// (ResumeWebhook) makes them its creator; one an admin made reaches
+// internal hosts only while the workflow still may (may_reach_internal).
 func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
-	_, err := q.db.Exec(ctx, resumeCopied, arg.At, arg.ResumedBy, arg.ID)
+	_, err := q.db.Exec(ctx, resumeCopied,
+		arg.At,
+		arg.ResumedBy,
+		arg.MayReachInternal,
+		arg.ID,
+	)
 	return err
 }
 

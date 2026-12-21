@@ -42,7 +42,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a person's copy waits for their review", func(t *testing.T) { reviewed(t, open(t), newWorkflow) })
 	t.Run("a copy keeps its source's limits until a version is written", func(t *testing.T) { copyLimited(t, open(t), newWorkflow) })
 	t.Run("a deleted copy stays deleted until its source is", func(t *testing.T) { buried(t, open(t), newWorkflow) })
-	t.Run("a held copy dropped with its source, never one a person enabled", func(t *testing.T) { dropped(t, open(t), newWorkflow) })
+	t.Run("a held copy dropped with its source, never one that ran", func(t *testing.T) { dropped(t, open(t), newWorkflow) })
 	t.Run("a person's own workflows: theirs alone, counted per person, erased with them", func(t *testing.T) {
 		personal(t, open(t), newWorkflow)
 	})

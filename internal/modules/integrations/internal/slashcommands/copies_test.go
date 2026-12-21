@@ -42,7 +42,7 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if err != nil || bytes.Equal(rotated.SecretSalt, row.SecretSalt) || rotated.Kind != integrations.KindCommand {
 		t.Fatalf("rotating wrote %+v, %v", rotated, err)
 	}
-	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}, true); err != nil {
 		t.Fatal(err)
 	}
 	retired, err := h.Store.WorkflowEndpoint(t.Context(), c.ID, "https://cmd.example.org/deploy")
@@ -52,7 +52,7 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourcePaused {
 		t.Errorf("retired: %q, %v", state, err)
 	}
-	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceGone, uuid.UUID{}); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceGone, uuid.UUID{}, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Store.IntegrationByID(t.Context(), c.ID); !errors.Is(err, integrations.ErrNotFound) {
@@ -79,10 +79,10 @@ func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	if err := h.Service.MarkCopiedAsRead(t.Context(), read); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceActive, uuid.NewV7()); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceActive, uuid.NewV7(), true); err != nil {
 		t.Fatal(err)
 	}
 	got, err := h.Store.IntegrationByID(t.Context(), c.ID)

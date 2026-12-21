@@ -280,7 +280,8 @@ func buried(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || st.Found || !st.Deleted {
 		t.Errorf("the deleted copy: %+v %v", st, err)
 	}
-	if st, err := s.CopyOf(t.Context(), plain.ID); err != nil || st.Found || st.Deleted {
+	st, err = s.CopyOf(t.Context(), plain.ID)
+	if err != nil || st.Found || st.Deleted {
 		t.Errorf("a deleted workflow that is no copy: %+v %v", st, err)
 	}
 	ended(t, s, copied.ID)
@@ -289,21 +290,23 @@ func buried(t *testing.T, s workflows.Store, newWorkflow maker) {
 // ended: the deleted copy id is listed until EndCopy.
 func ended(t *testing.T, s workflows.Store, id uuid.UUID) {
 	t.Helper()
-	if ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(ids, []uuid.UUID{id}) {
+	ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10)
+	if err != nil || !slices.Equal(ids, []uuid.UUID{id}) {
 		t.Errorf("copies %v %v", ids, err)
 	}
 	if err := s.EndCopy(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
-	if ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 0 {
+	ids, err = s.CopyIDs(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(ids) != 0 {
 		t.Errorf("copies once ended %v %v", ids, err)
 	}
 }
 
 // dropped: a held copy whose source went is deleted, deleted as a copy;
-// one a person enabled stays.
+// one that ran stays, held again or not, as its runs may be held.
 func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
-	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
+	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Ran")
 	for _, w := range []workflows.Workflow{held, enabled} {
 		w.Enabled, w.PausedReason = false, workflows.ErrorSourcePaused
 		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
@@ -319,15 +322,22 @@ func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err := s.Update(t.Context(), on, read, false, read.OwnerID, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
+	lost := on
+	lost.Enabled, lost.PausedReason = false, workflows.ErrorOwnerLost
+	if err := s.Update(t.Context(), lost, on, false, read.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
 	for _, w := range []workflows.Workflow{held, enabled} {
-		if err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
+		if _, err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if st, err := s.CopyOf(t.Context(), held.ID); err != nil || st.Found || !st.Deleted {
+	st, err := s.CopyOf(t.Context(), held.ID)
+	if err != nil || st.Found || !st.Deleted {
 		t.Errorf("the held copy: %+v %v", st, err)
 	}
-	if st, err := s.CopyOf(t.Context(), enabled.ID); err != nil || !st.Found {
-		t.Errorf("the copy a person enabled: %+v %v", st, err)
+	st, err = s.CopyOf(t.Context(), enabled.ID)
+	if err != nil || !st.Found {
+		t.Errorf("the copy that ran: %+v %v", st, err)
 	}
 }

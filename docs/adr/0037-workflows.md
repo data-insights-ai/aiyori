@@ -510,7 +510,8 @@ workflow, by itself, with no step of the operator's:
   deleted meanwhile is not copied, and the next round copies it as it
   is then. A paused rule is copied paused (`sourcePaused`). A copy still
   paused as the copy left it (`sourcePaused`, `ownerLost`, `review`)
-  goes once its source is deleted (after a rollback), but a person's.
+  that never ran goes once its source is deleted (after a rollback), but
+  a person's.
 - **The source follows its copy.** One rule: the source is active while
   its copy runs as it was copied, paused while the copy is disabled or
   has a version written since (a recurring task, which has no pause, is
@@ -518,9 +519,13 @@ workflow, by itself, with no step of the operator's:
   until then, so it never comes back. A paused command becomes its
   workflow's endpoint, which the release before ignores; a resumed one
   comes back with the visibility it was copied with, a resumed webhook
-  as the person who owns the workflow. Each change of a copy applies
-  the rule at once, and each round applies it to every copy and every
-  copied source.
+  as the person who owns the workflow, reaching internal hosts only
+  while the workflow may. Each change of a copy applies the rule in its
+  own transaction (a source that cannot be paused or deleted fails the
+  change), and each round applies it to every copy and every
+  copied source. Upgrading again after a rollback keeps the
+  workflows: what the release before changed in a copied source
+  meanwhile is not copied again, and the source follows its copy.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

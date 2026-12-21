@@ -77,16 +77,17 @@ func (s *Service) CopySource(ctx context.Context, id uuid.UUID) (module.CopySour
 // (ADR 0037, "Rollback widens nothing"), marked copied, so after a
 // rollback the release before fires it as the workflow fires: active
 // resumes a webhook as by, who owns the workflow, as the release
-// before's own resume makes them its creator, and makes a command one
+// before's own resume makes them its creator, reaching internal hosts
+// only with mayReachInternal (the workflow may), and makes a command one
 // again with the visibility it was copied with; paused pauses a webhook
 // and makes a command its workflow's endpoint, as the release before
 // runs every command row whatever its pause; gone removes it with the
 // workflow's rows. Another id changes nothing.
-func (s *Service) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID) error {
+func (s *Service) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID, mayReachInternal bool) error {
 	now := s.p.Now()
 	switch to {
 	case module.CopySourceActive:
-		if err := s.p.Store.ResumeCopied(ctx, id, by, now); err != nil {
+		if err := s.p.Store.ResumeCopied(ctx, id, by, mayReachInternal, now); err != nil {
 			return err
 		}
 		return s.p.Store.RestoreCopiedCommand(ctx, id)

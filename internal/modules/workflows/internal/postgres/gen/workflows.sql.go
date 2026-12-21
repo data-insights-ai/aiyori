@@ -456,13 +456,16 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 
 const heldCopyForDrop = `-- name: HeldCopyForDrop :one
 SELECT id FROM workflows.workflows
-WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('sourcePaused', 'ownerLost', 'review') AND deleted_at IS NULL
+WHERE id = $1 AND NOT enabled AND enabled_at IS NULL AND copy_limits AND paused_reason IN ('sourcePaused', 'ownerLost', 'review')
+  AND deleted_at IS NULL
 FOR UPDATE
 `
 
-// Locks a copy only the copy has written: not running, paused as the copy
-// left it (sourcePaused, ownerLost, review), and with no version a person
-// wrote (copy_limits; a person's enable or disable clears paused_reason).
+// Locks a copy only the copy has written and that never ran: paused as
+// the copy left it (sourcePaused, ownerLost, review), never enabled
+// (enabled_at), and with no version a person wrote (copy_limits; a
+// person's enable or disable clears paused_reason). One that ran may have
+// runs a hold keeps, which only Delete honors.
 func (q *Queries) HeldCopyForDrop(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, heldCopyForDrop, id)
 	var id_2 uuid.UUID

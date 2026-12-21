@@ -107,11 +107,13 @@ func (s *Store) CopyOf(ctx context.Context, id uuid.UUID) (workflows.CopyState, 
 }
 
 // DropHeldCopy implements workflows.Store: a copy only the copy wrote
-// (HeldCopyForDrop), which never ran, goes as Delete takes a workflow,
-// with ev; one a person enabled, disabled or wrote a version of meanwhile
-// stays, and nothing is told.
-func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
-	return s.pool.InTx(ctx, func(ctx context.Context) error {
+// (HeldCopyForDrop), which never ran, so no run of it is held, goes as
+// Delete takes a workflow, with ev; one that ran, or one a person
+// enabled, disabled or wrote a version of meanwhile, stays, and nothing is
+// told.
+func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) (bool, error) {
+	dropped := false
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.LockWorkflowRuns(ctx, id); err != nil {
 			return err
@@ -125,6 +127,7 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 		if err != nil {
 			return err
 		}
+		dropped = true
 		if len(accounts) > 0 {
 			tx, _ := pgxbackend.TxFromContext(ctx)
 			if err := s.queue.RetireTx(ctx, tx, accounts[0], id); err != nil {
@@ -133,6 +136,7 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 		}
 		return s.tell(ctx, ev)
 	})
+	return dropped && err == nil, err
 }
 
 // EndCopy implements workflows.Store.

@@ -378,9 +378,9 @@ type CopyStore interface {
 	InsertCopy(ctx context.Context, c Copy) (bool, error)
 	// CopyOf is the copy of id as its source follows it.
 	CopyOf(ctx context.Context, id uuid.UUID) (CopyState, error)
-	// DropHeldCopy deletes, with ev, a copy held as the copy left it
-	// (Held) whose source went; one a person touched meanwhile stays.
-	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) error
+	// DropHeldCopy deletes, with ev, a held copy (Held) that never ran and
+	// whose source went; false when it ran or a person touched it.
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) (bool, error)
 	// EndCopy forgets a deleted copy once its source is deleted too.
 	EndCopy(ctx context.Context, id uuid.UUID) error
 	// CopyIDs are the copies, deleted ones not ended too, by id after after.

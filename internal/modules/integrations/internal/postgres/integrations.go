@@ -190,8 +190,8 @@ func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, at time.Time) error {
-	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, At: at})
+func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error {
+	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
 }
 
 // RestoreCopiedCommand implements integrations.Store.

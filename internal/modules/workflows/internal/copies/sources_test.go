@@ -33,6 +33,7 @@ type sources struct {
 	failMark int                // how many marks fail, as an interrupted copy
 	failSet  int                // how many sets fail
 	gone     uuid.UUID          // a person who may no longer sign in
+	admins   []uuid.UUID        // the people who are admins
 	onMark   func()             // an edit through the source's own operations, before its next mark
 }
 
@@ -88,7 +89,11 @@ func (s *sources) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.
 	if userID == s.gone {
 		return identity.Principal{}, identity.ErrUnauthenticated
 	}
-	return identity.Principal{UserID: userID}, nil
+	role := identity.RoleMember
+	if slices.Contains(s.admins, userID) {
+		role = identity.RoleAdmin
+	}
+	return identity.Principal{UserID: userID, Role: role}, nil
 }
 
 // dms are the direct conversations opened, by agent.
@@ -190,7 +195,7 @@ func (s *sources) CopySource(_ context.Context, id uuid.UUID) (module.CopySource
 }
 
 // SetCopySource implements copies.Webhooks.
-func (s *sources) SetCopySource(_ context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID) error {
+func (s *sources) SetCopySource(_ context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID, mayReachInternal bool) error {
 	i := slices.IndexFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == id })
 	if i < 0 {
 		return nil
@@ -205,7 +210,7 @@ func (s *sources) SetCopySource(_ context.Context, id uuid.UUID, to module.CopyS
 	case module.CopySourceActive:
 		s.retired[id] = false
 		if h.Kind != integrations.KindCommand {
-			h.PausedAt, h.CreatedBy = nil, by
+			h.PausedAt, h.CreatedBy, h.Privileged = nil, by, h.Privileged && mayReachInternal
 		}
 	case module.CopySourcePaused:
 		if h.Kind == integrations.KindCommand {

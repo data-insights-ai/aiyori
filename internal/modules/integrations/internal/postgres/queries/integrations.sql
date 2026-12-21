@@ -95,10 +95,12 @@ WHERE id = sqlc.arg(id) AND copied_at IS NULL
 -- Marks a webhook or command copied and resumes a webhook whose copy runs
 -- as it was copied, so after a rollback it runs as its workflow does: as
 -- the person who owns the workflow, as the release before's own resume
--- (ResumeWebhook) makes them its creator.
+-- (ResumeWebhook) makes them its creator; one an admin made reaches
+-- internal hosts only while the workflow still may (may_reach_internal).
 UPDATE integrations.integrations SET copied_at = coalesce(copied_at, sqlc.arg(at)::timestamptz),
     paused_at = CASE WHEN kind = 'command' THEN paused_at END,
-    created_by = CASE WHEN kind = 'command' THEN created_by ELSE sqlc.arg(resumed_by)::uuid END
+    created_by = CASE WHEN kind = 'command' THEN created_by ELSE sqlc.arg(resumed_by)::uuid END,
+    privileged = privileged AND sqlc.arg(may_reach_internal)::boolean
 WHERE id = @id AND kind IN ('incoming', 'outgoing', 'command');
 
 -- name: RestoreCopiedCommand :exec

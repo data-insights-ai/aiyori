@@ -80,8 +80,9 @@ type Store interface {
 	// ResumeCopied marks a webhook or command copied and resumes a webhook
 	// as by, as the release before's own resume; RestoreCopiedCommand
 	// makes a retired copied command a command again, with the visibility
-	// it was copied with.
-	ResumeCopied(ctx context.Context, id, by uuid.UUID, at time.Time) error
+	// it was copied with. A webhook keeps reaching internal hosts only with
+	// mayReachInternal.
+	ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error
 	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the

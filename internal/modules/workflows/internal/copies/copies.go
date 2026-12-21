@@ -32,7 +32,7 @@ type Store interface {
 	InCopy(ctx context.Context, id uuid.UUID, fn func(ctx context.Context) error) error
 	InsertCopy(ctx context.Context, c workflows.Copy) (bool, error)
 	CopyOf(ctx context.Context, id uuid.UUID) (workflows.CopyState, error)
-	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) (bool, error)
 	EndCopy(ctx context.Context, id uuid.UUID) error
 	CopyIDs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
@@ -44,7 +44,7 @@ type Webhooks interface {
 	MarkCopiedAsRead(ctx context.Context, i integrations.Integration) error
 	CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error)
-	SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID) error
+	SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID, mayReachInternal bool) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a

@@ -218,12 +218,12 @@ func sameAsRead(i, read integrations.Integration) bool {
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID, at time.Time) error {
+func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error {
 	defer s.lock()()
 	if i, ok := s.d.integrations[id]; ok && copiedKind(i.Kind) {
 		i.CopiedAt = cmp.Or(i.CopiedAt, &at)
 		if i.Kind != integrations.KindCommand {
-			i.PausedAt, i.CreatedBy = nil, by
+			i.PausedAt, i.CreatedBy, i.Privileged = nil, by, i.Privileged && mayReachInternal
 		}
 		s.d.integrations[id] = i
 	}

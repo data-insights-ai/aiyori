@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
@@ -225,12 +226,25 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 		s.copies = map[uuid.UUID]bool{}
 	}
 	s.copies[w.ID] = true
+	if w.Enabled {
+		if s.enabledAt == nil {
+			s.enabledAt = map[uuid.UUID]time.Time{}
+		}
+		s.enabledAt[w.ID] = w.CreatedAt
+	}
 	if s.versions == nil {
 		s.versions = map[uuid.UUID][]workflows.Version{}
 	}
 	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
 	by := cmp.Or(w.OwnerID, c.By)
 	s.setEnabler(w.ID, 1, by)
+	s.told(w, c, by)
+	return true, nil
+}
+
+// told records who confirmed c's workflow w, its account's place and its
+// event, as InsertCopy does in postgres. The caller holds s.mu.
+func (s *Store) told(w workflows.Workflow, c workflows.Copy, by uuid.UUID) {
 	confirmer := by
 	if w.Workspace() {
 		confirmer = workflows.ByUpgrade
@@ -251,7 +265,6 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	} else {
 		s.events = append(s.events, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Notices: c.Notices, Commands: w.Command() != ""})
 	}
-	return true, nil
 }
 
 // InCopy implements workflows.Store: the fake has no transaction, and a
@@ -306,17 +319,18 @@ func (s *Store) CopyIDs(_ context.Context, after uuid.UUID, limit int) ([]uuid.U
 }
 
 // DropHeldCopy implements workflows.Store.
-func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
-	if i < 0 || !workflows.Held(s.workflows[i]) {
-		return nil
+	// One that ran may have held runs, as in postgres.
+	if _, ran := s.enabledAt[id]; i < 0 || ran || !workflows.Held(s.workflows[i]) {
+		return false, nil
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
 		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
 	}
 	s.remove(i, records.HeldScope{})
 	s.events = append(s.events, ev)
-	return nil
+	return true, nil
 }
