@@ -11,9 +11,9 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // Scopes are the scopes of a contract with the identity and scim tags,
@@ -36,7 +36,7 @@ type Stack struct {
 	// Invitations is the invitations part, which Admin and Member use.
 	Invitations *invitations.Service
 	// ServiceAccounts is the part of the accounts that are not people.
-	ServiceAccounts *serviceaccounts.Service
+	ServiceAccounts *externalagents.Service
 	// Accounts lets people in: Register, Login and Admin use it.
 	Accounts *accounts.Service
 	// Mail keeps what the core mails people (identity.AccountMail).
@@ -55,7 +55,7 @@ func NewStack(t *testing.T, opts ...identity.Option) *Stack {
 	s.People = people.New(service, s.Store)
 	s.Invitations = invitations.New(service, s.Store)
 	s.Mail.SendWith(func(ctx context.Context) error { return s.Invitations.SendMails(ctx) })
-	s.ServiceAccounts = serviceaccounts.New(service, s.Store)
+	s.ServiceAccounts = externalagents.New(service, s.Store)
 	s.Accounts = accounts.New(service, s.Store)
 	return s
 }

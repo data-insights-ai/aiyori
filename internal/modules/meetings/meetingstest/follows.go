@@ -212,3 +212,17 @@ func (s *Store) DeleteCallsAt(_ context.Context, tool meetings.Tool) error {
 	s.dropCalls(func(c meetings.FollowedCall) bool { return c.Tool == tool })
 	return nil
 }
+
+// SystemAccountsAmong implements meetings.Store.
+func (s *Store) SystemAccountsAmong(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for _, id := range ids {
+		posts := slices.ContainsFunc(slices.Collect(maps.Values(s.data().feeds)), func(f meetings.Feed) bool { return f.AccountID == id }) ||
+			slices.ContainsFunc(slices.Collect(maps.Values(s.data().settings)), func(c meetings.CallSettings) bool { return c.AccountID == id })
+		if posts {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}

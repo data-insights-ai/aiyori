@@ -50,6 +50,6 @@ func TestAPersonSetsARecurringTaskOfTheirOwnAssistant(t *testing.T) {
 		t.Errorf("an hourly task: %v", err)
 	}
 	if len(h.Store.Events()) == 0 {
-		t.Error("no assistant-tasks.changed")
+		t.Error("no agent-tasks.changed")
 	}
 }

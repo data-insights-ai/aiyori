@@ -33,7 +33,7 @@ export function AssistantChoiceFields({
     <>
       <ModeChoice
         name={`${id}-mode`}
-        legend={t('templates.form.assistant')}
+        legend={t('templates.form.agent')}
         label={(m) => t(`templates.form.mode.${m}`)}
         hint={(m) => t(`templates.form.modeHint.${m}`)}
         modes={modes}
@@ -47,9 +47,9 @@ export function AssistantChoiceFields({
           id={`${id}-existing`}
           label={t('templates.form.existing')}
           required
-          value={draft.assistantId}
+          value={draft.agentId}
           onChange={(e) => {
-            onChange({ assistantId: e.target.value });
+            onChange({ agentId: e.target.value });
           }}
         >
           <option value="">{t('templates.form.choose')}</option>

@@ -74,7 +74,7 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // A step that fails after it asked cancels its answer: nothing waits for
 // it any more.
 func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
-	out, err := s.askAssistant(ctx, a)
+	out, err := s.askAgent(ctx, a)
 	if err != nil || out.failed == "" {
 		return out, err
 	}
@@ -84,10 +84,10 @@ func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
 	return out, nil
 }
 
-// askAssistant asks the step's assistant once, and on each wake reads its
+// askAgent asks the step's assistant once, and on each wake reads its
 // answer: closed, the answer says how the step ended; open, the owner and
 // the assistant must still be able to act there.
-func (s *Service) askAssistant(ctx context.Context, a act) (outcome, error) {
+func (s *Service) askAgent(ctx context.Context, a act) (outcome, error) {
 	place, msg, failed, err := s.askPlace(ctx, a)
 	if err != nil || failed != nil {
 		return deref(failed), err

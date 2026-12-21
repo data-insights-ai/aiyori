@@ -40,7 +40,7 @@ test('an admin connects a provider, sees its token once, rotates it and removes 
   });
 });
 
-test("the connection's service account is read-only and links to its provisioning", async () => {
+test("the connection's account is a system account, never one of the agents", async () => {
   const router = renderChat('/admin/provisioning', [
     ...pages,
     { path: '/admin/agents', component: AgentsAdminPage },
@@ -50,15 +50,8 @@ test("the connection's service account is read-only and links to its provisionin
   await userEvent.click(form.getByRole('button', { name: 'Connect' }));
   await screen.findByRole('dialog', { name: 'Example SSO' });
   await router.navigate({ to: '/admin/agents' });
-  await userEvent.click(await screen.findByRole('button', { name: /^SCIM: Example SSO/ }));
-  const account = within(await screen.findByRole('dialog', { name: 'SCIM: Example SSO' }));
-  expect(account.getByText(/Its token belongs to the connection/)).toBeInTheDocument();
-  expect(account.queryByRole('button', { name: /New key/ })).not.toBeInTheDocument();
-  expect(account.queryByRole('alert')).not.toBeInTheDocument();
-  await userEvent.click(
-    account.getByRole('link', { name: 'Open the provisioning of Example SSO' }),
-  );
-  expect(await screen.findByRole('button', { name: /^Example SSO/ })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: /^Release Helper/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^SCIM: Example SSO/ })).not.toBeInTheDocument();
 });
 
 test('without a free sign-on provider nothing can be connected, and the way to add one is linked', async () => {

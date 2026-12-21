@@ -68,7 +68,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   proposal that puts it in effect, and reminded from before it
   (`notify.Request`, `reminders.Service.RemindOf`).
 - Every change sends an event with identifiers only:
-  `channel-entries.changed` to the channel, `assistant-notes.changed` to
+  `channel-entries.changed` to the channel, `agent-notes.changed` to
   the person. `channel-entries.changed` names what happened to the entry
   (`EntryChange`: written, confirmed, done, changed, removed; none when
   it went with its message, an erasure or retention), and modules hear

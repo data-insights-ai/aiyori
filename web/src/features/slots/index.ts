@@ -26,8 +26,8 @@ import type {
   ChannelTab,
   ChannelNoticePart,
   MentionAgents,
+  ExternalAgentPart,
   ProposalPart,
-  ServiceAccountPart,
   AgentKind,
   AgentsTabPart,
   MessageMenuPart,
@@ -62,15 +62,15 @@ export interface FeatureManifest {
   /** Sections of a conversation's settings, after who may post and
    * before leaving and archiving. */
   channelSettings?: readonly ChannelSettingsPart[];
-  /** Sections of a service account's dialog, after its keys. */
-  serviceAccountParts?: readonly ServiceAccountPart[];
-  /** Its kind of agent on the Agents pages of the settings and the
-   * administration: the dialog a row opens, its "New …" and what a row
-   * adds of it. */
+  /** Sections of an outside agent's dialog, after its keys. */
+  externalAgentParts?: readonly ExternalAgentPart[];
+  /** Its runtime of agents on the Agents pages of the settings and the
+   * administration: the dialog a row opens, the form "New agent" opens
+   * for it and what a row adds of it. */
   agentKinds?: readonly AgentKind[];
-  /** The owner's opt-in of a service account to being asked where it is
+  /** The owner's opt-in of an outside agent to being asked where it is
    * no member, on the page that connects a tool as it (/connect). */
-  agentOptIn?: readonly ServiceAccountPart[];
+  agentOptIn?: readonly ExternalAgentPart[];
   /** Panels of the Limits page, after the agents' invocations: each a
    * limit on what agents use, with its use. */
   limits?: readonly Part<object>[];

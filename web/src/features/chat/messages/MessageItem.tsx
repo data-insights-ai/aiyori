@@ -51,8 +51,8 @@ export function useMessageNaming(message: Message) {
   });
   const key = message.automation
     ? 'chat.message.automationLabel'
-    : message.authorKind === 'assistant'
-      ? 'chat.message.assistantLabel'
+    : message.authorKind === 'agent'
+      ? 'chat.message.agentLabel'
       : 'chat.message.label';
   const workflow = message.automation?.workflowName;
   return { person, author, time, label: t(key, { name: author, time, workflow }) };

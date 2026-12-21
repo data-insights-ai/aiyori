@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 )
 
@@ -127,11 +127,11 @@ func TestOnlyAPersonHasARoleToChange(t *testing.T) {
 	h := newHarness(t)
 	ada := h.Admin()
 	asAda := h.As(ada.Token)
-	bot, err := h.ServiceAccounts.CreateServiceAccount(asAda, serviceaccounts.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
+	bot, err := h.ServiceAccounts.CreateServiceAccount(asAda, externalagents.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
-	helper, err := h.ServiceAccounts.CreateAssistantAccount(asAda, serviceaccounts.NewAssistantAccount{
+	helper, err := h.ServiceAccounts.CreateAssistantAccount(asAda, externalagents.NewAssistantAccount{
 		ID: uuid.New(), DisplayName: "Helper", Initials: "HE", CreatedBy: ada.User.ID,
 	})
 	if err != nil {

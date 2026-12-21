@@ -3,8 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 
 import { renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { researchAgent } from '../mocks/agents';
-import { mockAgentHost, mockInvocation } from '../mocks/invocations';
+import { mockAgentHost, researchAgent } from '../mocks/agents';
+import { mockInvocation } from '../mocks/invocations';
 import { turnOverAndBack } from '../testing';
 import { AgentsAdminPage } from './AgentsAdminPage';
 

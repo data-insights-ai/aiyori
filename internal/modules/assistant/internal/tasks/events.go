@@ -12,7 +12,7 @@ import (
 
 // TasksChanged is the realtime event that tells the tabs of a task's person, and of its assistant's
 // owner, that one was set, changed or ended.
-const TasksChanged = "assistant-tasks.changed"
+const TasksChanged = "agent-tasks.changed"
 
 // Event is a change of a task, to one person's own topic, with
 // identifiers only.
@@ -29,7 +29,7 @@ func (e Event) Topic() string { return chat.UserTopic(e.UserID) }
 
 // Payload is the event's type and the task's id.
 func (e Event) Payload() ([]byte, error) {
-	return json.Marshal(map[string]string{"type": TasksChanged, "assistantTaskId": e.TaskID.String()}, json.Deterministic(true))
+	return json.Marshal(map[string]string{"type": TasksChanged, "agentTaskId": e.TaskID.String()}, json.Deterministic(true))
 }
 
 // emitter collects a transaction's events and writes them in it.

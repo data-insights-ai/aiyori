@@ -52,7 +52,7 @@ func toCommandResult(result module.SlashResult) api.CommandResult {
 		out.Markdown = new(result.Markdown)
 	}
 	if result.AssistantID != (uuid.UUID{}) {
-		out.AssistantId = new(types.UUID(result.AssistantID))
+		out.AgentId = new(types.UUID(result.AssistantID))
 	}
 	if result.AnswerID != (uuid.UUID{}) {
 		out.AnswerId = new(types.UUID(result.AnswerID))

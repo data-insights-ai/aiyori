@@ -60,7 +60,7 @@ export function ProposalDialog({
       size="lg"
       eyebrow={t('skills.proposals.eyebrow')}
       title={name}
-      lede={t('skills.proposals.by', { assistant })}
+      lede={t('skills.proposals.by', { agent: assistant })}
       onClose={onClose}
     >
       <Stack gap={24}>

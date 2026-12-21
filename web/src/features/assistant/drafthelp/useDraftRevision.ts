@@ -17,14 +17,14 @@ type Problem = components['schemas']['CommandProblem'];
 /** What the person asks of a revision: a preset, with a language to
  * translate into, or their own instruction, and the assistant; with the
  * context calendar, the instruction asks the person's calendar. */
-export type Ask = Pick<Request, 'preset' | 'language' | 'instruction' | 'assistantId' | 'context'>;
+export type Ask = Pick<Request, 'preset' | 'language' | 'instruction' | 'agentId' | 'context'>;
 
 /** Where a revision is: none, streaming, put into the field (with Undo),
  * or why it was not. */
 type Shown =
   | { kind: 'idle' }
-  | { kind: 'writing'; answerId: string; assistantId: string; draft: string }
-  | { kind: 'done'; assistantId: string }
+  | { kind: 'writing'; answerId: string; agentId: string; draft: string }
+  | { kind: 'done'; agentId: string }
   | { kind: 'problem'; text: string };
 
 /** Asks for a revision of the draft; the server reads it, so only of a
@@ -57,20 +57,20 @@ export function useDraftRevision(context: ComposerContext) {
   const [shown, setShown] = useState<Shown>({ kind: 'idle' });
   const dismissal = useDismissCommandAnswer();
   const client = useQueryClient();
-  const problemText = (problem: Problem | undefined, assistantId: string | undefined) =>
-    problem === 'noAssistant'
-      ? t('assistants.draftHelp.noAssistant')
-      : t(`chat.answer.problem.${problem ?? 'failed'}`, { name: names(assistantId ?? '') });
+  const problemText = (problem: Problem | undefined, agentId: string | undefined) =>
+    problem === 'noAgent'
+      ? t('agents.draftHelp.noAgent')
+      : t(`chat.answer.problem.${problem ?? 'failed'}`, { name: names(agentId ?? '') });
   const start = useMutation({
     mutationFn: (ask: Ask) => askRevision(client, latest.current, ask),
     onSuccess: ({ result, draft }) => {
-      if (result.answerId === undefined || result.assistantId === undefined)
-        setShown({ kind: 'problem', text: problemText(result.problem, result.assistantId) });
+      if (result.answerId === undefined || result.agentId === undefined)
+        setShown({ kind: 'problem', text: problemText(result.problem, result.agentId) });
       else
         setShown({
           kind: 'writing',
           answerId: result.answerId,
-          assistantId: result.assistantId,
+          agentId: result.agentId,
           draft,
         });
     },
@@ -84,14 +84,14 @@ export function useDraftRevision(context: ComposerContext) {
     if (settled.current === writing.answerId) return;
     settled.current = writing.answerId;
     let next: Shown;
-    if (answer === null) next = { kind: 'problem', text: t('assistants.draftHelp.gone') };
+    if (answer === null) next = { kind: 'problem', text: t('agents.draftHelp.gone') };
     else if (answer.state === 'failed')
-      next = { kind: 'problem', text: problemText(answer.problem, writing.assistantId) };
+      next = { kind: 'problem', text: problemText(answer.problem, writing.agentId) };
     else if (latest.current.text !== writing.draft)
-      next = { kind: 'problem', text: t('assistants.draftHelp.changed') };
+      next = { kind: 'problem', text: t('agents.draftHelp.changed') };
     else {
       latest.current.revise(answer.markdown);
-      next = { kind: 'done', assistantId: writing.assistantId };
+      next = { kind: 'done', agentId: writing.agentId };
     }
     // Deleted at once: the server keeps no revision longer than needed.
     dismissal.mutate(writing.answerId, {
@@ -104,7 +104,7 @@ export function useDraftRevision(context: ComposerContext) {
   }, [answer, writing?.answerId]);
   return {
     shown,
-    name: names('assistantId' in shown ? shown.assistantId : ''),
+    name: names('agentId' in shown ? shown.agentId : ''),
     busy: start.isPending || writing !== undefined,
     error: start.error,
     start: (ask: Ask) => {

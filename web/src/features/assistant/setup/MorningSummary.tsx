@@ -28,13 +28,13 @@ function useSetMorningSummary() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: {
-      assistantId: string;
+      agentId: string;
       instruction: string;
       firstRunAt: string;
       timeZone: string;
       channelId?: string;
     }) => {
-      const { data, error, response } = await api.POST('/assistant-tasks', {
+      const { data, error, response } = await api.POST('/agent-tasks', {
         body: { ...body, repeat: 'weekdays' },
       });
       if (error) fail(error, response);
@@ -51,7 +51,7 @@ function useSetMorningSummary() {
  * their own use. The instruction is in their language, so the assistant
  * answers in it. Nothing runs unless they set it up.
  */
-export function MorningSummary({ assistantId, name }: { assistantId: string; name: string }) {
+export function MorningSummary({ agentId, name }: { agentId: string; name: string }) {
   const { t } = useTranslation();
   const zone = useTimeZone();
   const id = useId();
@@ -61,17 +61,17 @@ export function MorningSummary({ assistantId, name }: { assistantId: string; nam
   if (set.data)
     return (
       <Notice tone="ok" variant="line">
-        <NoticeTitle>{t('assistants.morning.set', { name, time })}</NoticeTitle>
+        <NoticeTitle>{t('agents.morning.set', { name, time })}</NoticeTitle>
       </Notice>
     );
   return (
-    <Panel title={t('assistants.morning.title', { name })} heading={3}>
+    <Panel title={t('agents.morning.title', { name })} heading={3}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           set.mutate({
-            assistantId,
-            instruction: t('assistants.morning.instruction'),
+            agentId,
+            instruction: t('agents.morning.instruction'),
             firstRunAt: nextWeekday(time, zone).toISOString(),
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             ...(channelId ? { channelId } : {}),
@@ -79,10 +79,10 @@ export function MorningSummary({ assistantId, name }: { assistantId: string; nam
         }}
       >
         <Stack variant="form">
-          <p className="hint">{t('assistants.morning.intro', { name })}</p>
+          <p className="hint">{t('agents.morning.intro', { name })}</p>
           <TextField
             id={`${id}-time`}
-            label={t('assistants.morning.time')}
+            label={t('agents.morning.time')}
             type="time"
             value={time}
             required
@@ -92,16 +92,16 @@ export function MorningSummary({ assistantId, name }: { assistantId: string; nam
           />
           <ChannelField
             id={`${id}-channel`}
-            label={t('assistants.morning.channel')}
+            label={t('agents.morning.channel')}
             value={channelId}
             onChange={setChannelId}
           />
           <div>
             <Button type="submit" loading={set.isPending}>
-              {t('assistants.morning.setUp')}
+              {t('agents.morning.setUp')}
             </Button>
           </div>
-          <ErrorText error={set.error} invalid={t('assistants.morning.invalid')} />
+          <ErrorText error={set.error} invalid={t('agents.morning.invalid')} />
         </Stack>
       </form>
     </Panel>

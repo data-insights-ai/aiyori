@@ -79,7 +79,7 @@ they are resolved at different times:
    document's text) only `params.` references exist; any other pair of
    braces is text.
 
-`validateAssistantTemplate` checks a definition without storing it:
+`validateAgentTemplate` checks a definition without storing it:
 unknown fields, a placeholder without parameter, a parameter nobody
 uses, a parameter of the wrong type in a typed field, and, rendered
 with the definition's example values, each part against the owning
@@ -108,7 +108,7 @@ broken one fails `make test`.
   neutral placeholder marked as an example, never the current value,
   so no id, name or address of the workspace stays in it. The caller
   edits it and creates the template.
-- **Export and import.** `getAssistantTemplate` returns the definition;
+- **Export and import.** `getAgentTemplate` returns the definition;
   the web app saves it as a file. Importing is `createAssistantTemplate`
   with the file's content. A file is checked like any definition and
   carries no identifiers, keys or approvals.
@@ -160,7 +160,7 @@ What applying does is visible where the parts are, attributed to the
 applier in the audit log, and undone by removing the applied template.
 No step waits for an approval of its own.
 
-`previewAssistantTemplate` takes the same input as applying, writes
+`previewAgentTemplate` takes the same input as applying, writes
 nothing and returns each part as it would be created: the rendered
 texts, who pays each `agent` step (from `validateWorkflow`), whether
 a key of the chosen provider is in place, each skill's files and
@@ -229,14 +229,14 @@ its id out of every applied row's parameter values (ADR 0016).
 Tag `template`, scopes `template:read` and `template:write`, and
 `template:admin-read` and `template:admin-write` for the policy
 operations and an admin's changes to others' templates (ADR 0009); each
-part needs its own operation's scope as well. `listAssistantTemplates`,
-`getAssistantTemplate`, `validateAssistantTemplate`,
+part needs its own operation's scope as well. `listAgentTemplates`,
+`getAgentTemplate`, `validateAgentTemplate`,
 `draftAssistantTemplate`, `createAssistantTemplate`,
 `updateAssistantTemplate`, `deleteAssistantTemplate`,
-`previewAssistantTemplate`, `applyAssistantTemplate`,
-`listAppliedAssistantTemplates`, `getAppliedAssistantTemplate`,
+`previewAgentTemplate`, `applyAgentTemplate`,
+`listAppliedAgentTemplates`, `getAppliedAgentTemplate`,
 `previewAppliedAssistantTemplateUpdate`,
-`updateAppliedAssistantTemplate`, `removeAppliedAssistantTemplate` and
+`updateAppliedAssistantTemplate`, `removeAppliedAgentTemplate` and
 the two policy operations. All work with an API key and through MCP;
 assistants get no tool for them in this version: an agent drafts a
 template through `draftAssistantTemplate` over MCP.

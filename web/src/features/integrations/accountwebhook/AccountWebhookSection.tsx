@@ -12,7 +12,6 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { components } from '../../../api/schema.gen';
 import { ErrorText } from '../../../ui/ErrorText';
 import { SettingsSection } from '../../../ui/page/settings';
 import {
@@ -31,17 +30,22 @@ import {
   type AccountWebhook,
   type BearerEdit,
 } from '..';
-
-type User = components['schemas']['User'];
+import type { ExternalAgentRef } from '../../slots';
 
 /**
- * A service account's webhook, in its dialog: the URL its tool hears at
+ * An outside agent's webhook, in its dialog: the URL its tool hears at
  * of each direct message, mention and reply in a thread it follows, set
  * and changed in place where the caller may (`set`), its secret shown once
  * when it is made or replaced, its delivery log, and deleting it, which
  * whoever sees it may.
  */
-export function AccountWebhookSection({ account, set }: { account: User; set: boolean }) {
+export function AccountWebhookSection({
+  account,
+  set,
+}: {
+  account: ExternalAgentRef;
+  set: boolean;
+}) {
   const { t } = useTranslation();
   const hook = useAccountWebhook(account.id);
   const save = useSetAccountWebhook(account.id);
@@ -89,7 +93,7 @@ function Target({
   current,
   save,
 }: {
-  account: User;
+  account: ExternalAgentRef;
   current: AccountWebhook | null;
   save: ReturnType<typeof useSetAccountWebhook>;
 }) {
@@ -147,7 +151,7 @@ function Target({
   );
 }
 
-function Deliveries({ account, hook }: { account: User; hook: AccountWebhook }) {
+function Deliveries({ account, hook }: { account: ExternalAgentRef; hook: AccountWebhook }) {
   const { t } = useTranslation();
   const log = useAccountWebhookDeliveries(account.id, hook.id);
   return (
@@ -162,7 +166,7 @@ function Actions({
   set,
   rotate,
 }: {
-  account: User;
+  account: ExternalAgentRef;
   set: boolean;
   rotate: ReturnType<typeof useRotateAccountWebhook>;
 }) {

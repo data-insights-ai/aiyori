@@ -12,10 +12,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 )
 
@@ -275,7 +275,7 @@ func TestWorkspaceAndKeyChangesReachOpenPages(t *testing.T) {
 func TestDisablingAServiceAccountTellsTheAdminsOfItsKeys(t *testing.T) {
 	h := newHarness(t)
 	ada := h.Admin()
-	bot, err := h.ServiceAccounts.CreateServiceAccount(h.As(ada.Token), serviceaccounts.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
+	bot, err := h.ServiceAccounts.CreateServiceAccount(h.As(ada.Token), externalagents.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

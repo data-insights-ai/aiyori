@@ -45,7 +45,7 @@ func rpc(t *testing.T, h http.Handler, assistant uuid.UUID, version, method stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/a2a/assistants/"+assistant.String(), strings.NewReader(string(body)))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/a2a/agents/"+assistant.String(), strings.NewReader(string(body)))
 	if version != "" {
 		req.Header.Set("A2A-Version", version)
 	}
@@ -176,7 +176,7 @@ func TestAConfirmationIsInputRequiredAndAnsweredWithData(t *testing.T) {
 func TestTheCardNamesTheEndpoint(t *testing.T) {
 	f := newFake(t, nil, nil)
 	h := endpoints(t, f)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/a2a/assistants/"+f.assistant.String()+"/agent-card.json", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/a2a/agents/"+f.assistant.String()+"/agent-card.json", nil)
 	rec := httptest.NewRecorder()
 	apitest.Validated(t, h, api.BasePath).ServeHTTP(rec, req)
 	var card struct {
@@ -189,11 +189,11 @@ func TestTheCardNamesTheEndpoint(t *testing.T) {
 		t.Fatalf("%s: %v", rec.Body, err)
 	}
 	i := card.Interfaces[0]
-	if i.URL != "https://chat.example/api/v1/a2a/assistants/"+f.assistant.String() || i.ProtocolBinding != "JSONRPC" ||
+	if i.URL != "https://chat.example/api/v1/a2a/agents/"+f.assistant.String() || i.ProtocolBinding != "JSONRPC" ||
 		i.ProtocolVersion != "1.0" {
 		t.Errorf("%+v", i)
 	}
-	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/a2a/assistants/"+uuid.NewV7().String()+"/agent-card.json", nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/a2a/agents/"+uuid.NewV7().String()+"/agent-card.json", nil)
 	rec = httptest.NewRecorder()
 	apitest.Validated(t, h, api.BasePath).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {

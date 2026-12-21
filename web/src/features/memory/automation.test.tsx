@@ -64,9 +64,7 @@ test('a closed poll’s decision says it was decided by a poll', async () => {
 test('a proposal from foreign input names where its URL came from, and a person accepts it', async () => {
   const { proposed } = await openRecord();
   const row = await within(proposed).findByRole('button', { name: startsWith(question) });
-  expect(
-    within(proposed).getByText(/for Ada Admin, by assistant Release Helper/),
-  ).toBeInTheDocument();
+  expect(within(proposed).getByText(/for Ada Admin, by agent Release Helper/)).toBeInTheDocument();
   await userEvent.click(row);
   const entry = await screen.findByRole('dialog', { name: question });
   const why = within(within(entry).getByRole('region', { name: 'Why it waits' }));

@@ -13,16 +13,16 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
-func assistantVersion(v AssistantVersion) api.ExportedAssistantVersion {
-	return api.ExportedAssistantVersion{
-		AssistantId: types.UUID(v.AssistantID), Version: v.Version, Provider: v.Provider, Model: v.Model,
+func assistantVersion(v AssistantVersion) api.ExportedAgentVersion {
+	return api.ExportedAgentVersion{
+		AgentId: types.UUID(v.AssistantID), Version: v.Version, Provider: v.Provider, Model: v.Model,
 		Instructions: v.Instructions, Browser: v.Browser, Workspace: v.Workspace, Web: v.Web, CreatedAt: v.CreatedAt.UTC(),
 	}
 }
 
 func evaluationSet(s EvaluationSet) api.EvaluationSet {
 	return api.EvaluationSet{
-		Id: types.UUID(s.ID), AssistantId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
+		Id: types.UUID(s.ID), AgentId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
 		CreatedAt: s.CreatedAt.UTC(), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }
@@ -31,7 +31,7 @@ func evaluationSet(s EvaluationSet) api.EvaluationSet {
 // side's cost summed from its answers.
 func evaluation(e Evaluation) api.Evaluation {
 	out := api.Evaluation{
-		Id: types.UUID(e.ID), AssistantId: types.UUID(e.AssistantID), SetId: optional(e.SetID), SetName: e.SetName,
+		Id: types.UUID(e.ID), AgentId: types.UUID(e.AssistantID), SetId: optional(e.SetID), SetName: e.SetName,
 		Questions: e.Questions, State: api.EvaluationState(e.State), CreatedAt: e.CreatedAt.UTC(), FinishedAt: e.FinishedAt,
 		Sides: make([]api.EvaluationSide, len(e.Sides)), Answers: make([]api.EvaluationAnswer, len(e.Answers)),
 	}
@@ -66,14 +66,14 @@ func evaluationStart(at time.Time) time.Time { return at.UTC() }
 
 func run(r runs.Run) api.ExportedRun {
 	return api.ExportedRun{
-		StartedAt: r.StartedAt, AssistantId: types.UUID(r.AssistantID), Trigger: api.ExportedRunTrigger(r.Trigger), ChannelId: optional(r.ChannelID),
+		StartedAt: r.StartedAt, AgentId: types.UUID(r.AssistantID), Trigger: api.ExportedRunTrigger(r.Trigger), ChannelId: optional(r.ChannelID),
 		Model:       r.Usage.Model,
 		InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens, CacheReadTokens: r.Usage.CacheReadTokens,
 		CacheWriteTokens: r.Usage.CacheWriteTokens, CostUsd: r.Usage.CostUSD,
 	}
 }
 func answerRating(r AnswerRating) api.AnswerRating {
-	out := api.AnswerRating{AnswerId: types.UUID(r.AnswerID), AssistantId: types.UUID(r.AssistantID), Helpful: r.Helpful, RatedAt: r.RatedAt.UTC()}
+	out := api.AnswerRating{AnswerId: types.UUID(r.AnswerID), AgentId: types.UUID(r.AssistantID), Helpful: r.Helpful, RatedAt: r.RatedAt.UTC()}
 	if r.Version > 0 {
 		out.Version = &r.Version
 	}

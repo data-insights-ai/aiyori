@@ -4,39 +4,71 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"uuid"
 )
 
-// RuntimesOf is the runtime of each of users that is an agent: an
-// assistant is hosted, a service account what the invocations module
-// derives (Runtimes), none without it; a person has none and is left out.
-func (s *Service) RuntimesOf(ctx context.Context, users []User) (map[uuid.UUID]Runtime, error) {
-	out := map[uuid.UUID]Runtime{}
+// Describe is what each of users is (ADR 0040): a person; an assistant
+// a hosted agent; a service account what the invocations module derives
+// (Runtimes), an external agent without it.
+func (s *Service) Describe(ctx context.Context, users []User) (map[uuid.UUID]Described, error) {
+	out := make(map[uuid.UUID]Described, len(users))
 	var services []uuid.UUID
 	for _, u := range users {
 		switch u.Kind {
 		case KindAssistant:
-			out[u.ID] = RuntimeHosted
+			out[u.ID] = Described{Party: PartyAgent, Runtime: RuntimeHosted}
 		case KindService:
-			out[u.ID] = RuntimeNone
+			out[u.ID] = Described{Party: PartyAgent, Runtime: RuntimeExternal}
 			services = append(services, u.ID)
+		default:
+			out[u.ID] = Described{Party: PartyPerson}
 		}
 	}
 	if s.runtimes == nil || len(services) == 0 {
 		return out, nil
 	}
-	derived, err := s.runtimes.ServiceRuntimes(ctx, services)
+	derived, err := s.runtimes.DescribeServices(ctx, services)
 	if err != nil {
-		return nil, fmt.Errorf("derive the runtimes: %w", err)
+		return nil, fmt.Errorf("describe the agents: %w", err)
 	}
 	for _, id := range services {
-		if r, ok := derived[id]; ok {
-			out[id] = r
+		if d, ok := derived[id]; ok {
+			out[id] = d
 		}
 	}
 	return out, nil
+}
+
+// WrongRuntime is ErrWrongRuntime when id is an agent of another runtime
+// than want that the caller manages, as an admin or its owner, and nil
+// otherwise, so the module that asks answers as before (ErrNotFound) for
+// anyone else and for every account that is no agent. A module asks it
+// only once it found no agent of its own runtime by id.
+func (s *Service) WrongRuntime(ctx context.Context, id uuid.UUID, want Runtime) error {
+	p, err := PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	u, err := s.store.UserByID(ctx, id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return nil
+	case err != nil:
+		return err
+	case !p.ActsAsAdmin() && (u.OwnerID == nil || *u.OwnerID != p.UserID):
+		return nil
+	}
+	described, err := s.Describe(ctx, []User{u})
+	if err != nil {
+		return err
+	}
+	if d := described[u.ID]; d.Agent() && d.Runtime != want {
+		return ErrWrongRuntime
+	}
+	return nil
 }
 
 // Me returns the caller's account.
@@ -293,4 +325,42 @@ func (s *Service) ServiceAccountOwner(ctx context.Context, id uuid.UUID) (uuid.U
 		return uuid.UUID{}, nil
 	}
 	return *u.OwnerID, nil
+}
+
+// Parties returns what each of ids that is an account is to the API
+// (Describe); chat marks a message's author with it. It checks no caller.
+func (s *Service) Parties(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Party, error) {
+	users, err := s.store.UsersByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("look up accounts: %w", err)
+	}
+	described, err := s.Describe(ctx, users)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]Party, len(described))
+	for id, d := range described {
+		out[id] = d.Party
+	}
+	return out, nil
+}
+
+// RuntimeTeller tells whether an id is an agent of another runtime than
+// want that the caller manages (Service.WrongRuntime).
+type RuntimeTeller interface {
+	WrongRuntime(ctx context.Context, id uuid.UUID, want Runtime) error
+}
+
+// OrWrongRuntime is err of an operation only an agent of runtime want
+// has, as a module that found no such agent by id answers it (notFound):
+// ErrWrongRuntime instead where id is an agent of the other runtime the
+// caller manages (r, nil for none), err otherwise.
+func OrWrongRuntime(ctx context.Context, r RuntimeTeller, id uuid.UUID, want Runtime, err, notFound error) error {
+	if !errors.Is(err, notFound) || r == nil {
+		return err
+	}
+	if wrong := r.WrongRuntime(ctx, id, want); wrong != nil {
+		return wrong
+	}
+	return err
 }

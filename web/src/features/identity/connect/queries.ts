@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
 import { fail } from '../../../api/problem';
-import { connectKeys, freshly, keyKeys, myServiceAccountKeys } from '..';
+import { connectKeys, freshly, keyKeys, myExternalAgentKeys } from '..';
 
 export type OAuthApproval = components['schemas']['OAuthApproval'];
 export type OwnerDecision = components['schemas']['OwnerAccessDecision']['decision'];
@@ -54,7 +54,7 @@ export function useApproveRequest(id: string) {
     },
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: myServiceAccountKeys }),
+        queryClient.invalidateQueries({ queryKey: myExternalAgentKeys }),
         queryClient.invalidateQueries({ queryKey: keyKeys.ofAccounts }),
       ]),
   });

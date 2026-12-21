@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
@@ -65,7 +67,7 @@ func (s *Store) Insert(ctx context.Context, a applying.Applied, ev templates.App
 	if err != nil {
 		return fmt.Errorf("encode the values: %w", err)
 	}
-	parts, err := json.Marshal(a.Parts)
+	parts, err := json.Marshal(storedParts(a.Parts))
 	if err != nil {
 		return fmt.Errorf("encode the parts: %w", err)
 	}
@@ -178,6 +180,7 @@ func fromRow(r gen.TemplatesApplied) (applying.Applied, error) {
 	if err := json.Unmarshal(r.Parts, &a.Parts); err != nil {
 		return applying.Applied{}, fmt.Errorf("decode the parts of %s: %w", r.ID, err)
 	}
+	a.Parts = readParts(a.Parts)
 	return a, nil
 }
 
@@ -193,4 +196,29 @@ func deref(id *uuid.UUID) uuid.UUID {
 		return uuid.UUID{}
 	}
 	return *id
+}
+
+// storedKind is the agent part's kind in the rows: "assistant", as the
+// releases before 0.5.0 wrote and still read it (expand-only).
+const storedKind = "assistant"
+
+// storedParts are the parts as the rows keep them.
+func storedParts(parts []applying.AppliedPart) []applying.AppliedPart {
+	out := slices.Clone(parts)
+	for i := range out {
+		if out[i].Kind == definition.KindAgent {
+			out[i].Kind = storedKind
+		}
+	}
+	return out
+}
+
+// readParts are the parts of a row with the kinds of this release.
+func readParts(parts []applying.AppliedPart) []applying.AppliedPart {
+	for i := range parts {
+		if parts[i].Kind == storedKind {
+			parts[i].Kind = definition.KindAgent
+		}
+	}
+	return parts
 }

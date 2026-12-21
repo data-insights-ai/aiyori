@@ -23,11 +23,11 @@ import { useExcerpt } from '../../chat/markdown';
 import { useNames } from '../../people/directory';
 
 /** What assistants do later: the follow-ups, recurring tasks and long jobs
- * they keep for the person, or, with assistantId, every one of an
+ * they keep for the person, or, with agentId, every one of an
  * assistant its owner or an admin manages; each can be canceled. */
-export function AssistantTasks({ assistantId }: { assistantId?: string }) {
+export function AssistantTasks({ agentId }: { agentId?: string }) {
   const { t } = useTranslation();
-  const tasks = useAssistantTasks(assistantId);
+  const tasks = useAssistantTasks(agentId);
   const cancel = useCancelAssistantTask();
   if (tasks.isPending) return <Loading label={t('ui.loading')} />;
   return (
@@ -35,15 +35,15 @@ export function AssistantTasks({ assistantId }: { assistantId?: string }) {
       <ErrorText error={tasks.error ?? cancel.error} />
       {tasks.data?.length === 0 && (
         <EmptyState
-          title={t('schedule.assistantTasks.empty')}
-          body={t('schedule.assistantTasks.emptyBody')}
+          title={t('schedule.agentTasks.empty')}
+          body={t('schedule.agentTasks.emptyBody')}
         />
       )}
       {tasks.data?.map((task) => (
         <TaskItem
           key={task.id}
           task={task}
-          showAssistant={assistantId === undefined}
+          showAssistant={agentId === undefined}
           busy={cancel.isPending && cancel.variables === task.id}
           onCancel={() => {
             cancel.mutate(task.id);
@@ -69,11 +69,11 @@ function TaskItem({
   const name = useNames();
   const excerpt = useExcerpt();
   const title = taskTitle(task, t, name, excerpt);
-  const by = showAssistant ? t('schedule.assistantTasks.by', { name: name(task.assistantId) }) : '';
+  const by = showAssistant ? t('schedule.agentTasks.by', { name: name(task.agentId) }) : '';
   return (
     <RecordCard layout="row" title={title}>
       <RecordDetail>
-        {[t(`schedule.assistantTasks.kind.${task.kind}`), by, useWhen(task)]
+        {[t(`schedule.agentTasks.kind.${task.kind}`), by, useWhen(task)]
           .filter(Boolean)
           .join(' · ')}
       </RecordDetail>
@@ -84,11 +84,9 @@ function TaskItem({
           loading={busy}
           disabled={task.canceled}
           onClick={onCancel}
-          aria-label={t('schedule.assistantTasks.cancelOf', { title })}
+          aria-label={t('schedule.agentTasks.cancelOf', { title })}
         >
-          {t(
-            task.canceled ? 'schedule.assistantTasks.canceling' : 'schedule.assistantTasks.cancel',
-          )}
+          {t(task.canceled ? 'schedule.agentTasks.canceling' : 'schedule.agentTasks.cancel')}
         </Button>
       </RecordActions>
     </RecordCard>
@@ -104,13 +102,12 @@ function useWhen(task: AssistantTask): string {
   const parts: string[] = [];
   if (task.runAt)
     parts.push(
-      t('schedule.assistantTasks.next', {
+      t('schedule.agentTasks.next', {
         when: listTime(task.runAt),
       }),
     );
-  if (task.repeat) parts.push(t(`schedule.assistantTasks.repeat.${task.repeat}`));
-  if (task.channelId)
-    parts.push(t('schedule.assistantTasks.in', { place: placeName(task.channelId) }));
+  if (task.repeat) parts.push(t(`schedule.agentTasks.repeat.${task.repeat}`));
+  if (task.channelId) parts.push(t('schedule.agentTasks.in', { place: placeName(task.channelId) }));
   if (task.status) parts.push(excerpt(task.status));
   return parts.join(' · ');
 }
@@ -123,7 +120,7 @@ function taskTitle(
   name: (id: string) => string,
   excerpt: (text: string) => string,
 ): string {
-  if (task.withheld) return t('schedule.assistantTasks.withheld', { name: name(task.userId) });
+  if (task.withheld) return t('schedule.agentTasks.withheld', { name: name(task.userId) });
   if (task.kind === 'connector') return task.tool ?? '';
   return excerpt(task.instruction ?? '');
 }

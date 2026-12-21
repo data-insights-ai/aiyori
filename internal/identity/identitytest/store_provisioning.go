@@ -48,7 +48,7 @@ func (s *Store) ProvisioningAccountOf(_ context.Context, accountID uuid.UUID) (i
 	return found(a, ok)
 }
 
-// ProvisioningAccountsAmong implements serviceaccounts.Store.
+// ProvisioningAccountsAmong implements externalagents.Store.
 func (s *Store) ProvisioningAccountsAmong(_ context.Context, ids []uuid.UUID) ([]identity.ProvisioningAccount, error) {
 	defer s.lock()()
 	var out []identity.ProvisioningAccount

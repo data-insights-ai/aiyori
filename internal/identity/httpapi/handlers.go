@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/guests"
 	"github.com/data-insights-ai/aiyori/internal/identity/hosts"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -29,7 +30,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/identity/pictures"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -52,7 +52,7 @@ type Handlers struct {
 type Parts struct {
 	SignOn          *signon.Service
 	Pictures        *pictures.Service
-	ServiceAccounts *serviceaccounts.Service
+	ServiceAccounts *externalagents.Service
 	People          *people.Service
 	Records         *records.Service
 	Accounts        *accounts.Service
@@ -270,21 +270,20 @@ func (h *Handlers) directoryEntries(ctx context.Context, entries []identity.Pers
 	for i, u := range entries {
 		users[i] = u.User
 	}
-	runtimes, err := h.service.RuntimesOf(ctx, users)
+	described, err := h.service.Describe(ctx, users)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]api.DirectoryEntry, len(entries))
 	for i, u := range entries {
 		items[i] = api.DirectoryEntry{
-			Id: types.UUID(u.ID), Kind: api.Kind(u.Kind), DisplayName: u.DisplayName, Initials: optional(u.Initials), Addable: u.Addable, Directable: u.Directable,
+			Id: types.UUID(u.ID), Kind: api.Kind(described[u.ID].Party), DisplayName: u.DisplayName,
+			Initials: optional(u.Initials), Addable: u.Addable, Directable: u.Directable,
 			OwnerId: (*types.UUID)(u.OwnerID),
 			Title:   optional(u.Title),
 		}
 		items[i].AvatarVersion = avatarVersion(u)
-		if r, ok := runtimes[u.ID]; ok {
-			items[i].Runtime = new(api.DirectoryEntryRuntime(r))
-		}
+		items[i].Runtime, items[i].Askable, items[i].Host = agentFacts(described[u.ID])
 		if u.Disabled {
 			items[i].Disabled = new(true)
 		}

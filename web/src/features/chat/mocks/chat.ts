@@ -348,7 +348,7 @@ const messageHandlers = [
     const m = findMessage(params.messageId);
     if (!m) return response('default').json(problem(404), notFound);
     const body = await request.json();
-    const reply = askAgain(m, body.assistantId);
+    const reply = askAgain(m, body.agentId);
     return reply
       ? response(201).json(viewMessage(reply))
       : response('default').json(problem(409), { status: 409 });

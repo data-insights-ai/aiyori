@@ -21,8 +21,8 @@ func (s *Service) Describe(ctx context.Context, id uuid.UUID, kind identity.Kind
 	return s.describer.Describe(ctx, id, kind)
 }
 
-// ServiceRuntimes implements identity.Runtimes: the runtime of each
-// service account of ids, as Describe derives it, for identity to show.
-func (s *Service) ServiceRuntimes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
-	return s.describer.ServiceRuntimes(ctx, ids)
+// DescribeServices implements identity.Runtimes: what each service account
+// of ids is to the API, as Describe derives it, for identity to show.
+func (s *Service) DescribeServices(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
+	return s.describer.DescribeServices(ctx, ids)
 }

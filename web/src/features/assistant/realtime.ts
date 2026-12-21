@@ -24,10 +24,10 @@ export function assistantEventKeys(event: RealtimeEvent): QueryKey[] | undefined
  * instructions, the rules, the skills and the connectors with the
  * person's connections: a change of any makes it stale. */
 const capabilityEvents = new Set([
-  'assistants.changed',
-  'assistant_instructions.changed',
+  'agents.changed',
+  'agent_instructions.changed',
   'hook.changed',
-  'assistant_trust_policy.changed',
+  'agent_trust_policy.changed',
   'skill.updated',
   'connector_server.updated',
   'connector.updated',
@@ -46,7 +46,7 @@ function ownEvents(event: RealtimeEvent): QueryKey[] | undefined {
       return event.skillId
         ? [skillKeys.lists, skillKeys.one(event.skillId), waitingKeys.all]
         : [skillKeys.all, waitingKeys.all];
-    case 'assistant-tasks.changed':
+    case 'agent-tasks.changed':
       return [assistantTaskKeys];
     case 'ai_key.updated':
       return [billingKeys.allKeys, modelsKey];
@@ -72,10 +72,8 @@ function feedbackEvents(event: RealtimeEvent): QueryKey[] | undefined {
   switch (event.type) {
     case 'answer.rated':
       return [event.answerId ? assistantKeys.rating(event.answerId) : assistantKeys.ratings];
-    case 'assistant_results.updated':
-      return [
-        event.assistantId ? assistantKeys.versions(event.assistantId) : ['assistant', 'versions'],
-      ];
+    case 'agent_results.updated':
+      return [event.agentId ? assistantKeys.versions(event.agentId) : ['assistant', 'versions']];
     case 'evaluation.updated':
       return [owner ? assistantKeys.evaluations(owner) : ['assistant', 'evaluations']];
     case 'evaluation_set.updated':
@@ -99,9 +97,9 @@ const connectorEvents: Partial<Record<string, QueryKey[]>> = {
  * people's limits and the search model, and the usage a finished run adds
  * to. */
 const settingsEvents: Partial<Record<string, QueryKey[]>> = {
-  'assistants.changed': [assistantKeys.list],
-  'assistant_instructions.changed': [assistantKeys.instructions],
-  'assistant_trust_policy.changed': [assistantKeys.trustPolicy],
+  'agents.changed': [assistantKeys.list],
+  'agent_instructions.changed': [assistantKeys.instructions],
+  'agent_trust_policy.changed': [assistantKeys.trustPolicy],
   'profile.updated': [assistantKeys.list],
   'account.created': [assistantKeys.list],
   'hook.changed': [assistantKeys.allHooks],

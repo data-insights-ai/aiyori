@@ -53,7 +53,7 @@ function KeptPanel() {
               all: days(p.notificationDays),
             })}
           </Fact>
-          <Fact label={t('compliance.kept.runs')}>{days(p.assistantRunDays)}</Fact>
+          <Fact label={t('compliance.kept.runs')}>{days(p.agentRunDays)}</Fact>
           <Fact label={t('compliance.kept.audit')}>{days(p.auditDays)}</Fact>
         </FactList>
       )}

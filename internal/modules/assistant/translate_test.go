@@ -150,12 +150,12 @@ func TestNoTranslationOfAnEncryptedOrUnreadableMessage(t *testing.T) {
 }
 
 // A language that is no BCP 47 tag is refused, a caller whom no assistant
-// answers gets noAssistant, and a channel with the assistant mode off
+// answers gets noAgent, and a channel with the assistant mode off
 // off; none calls a model.
 func TestTranslationRefusals(t *testing.T) {
 	a := newCommands(t)
 	m := a.post(a.ada, a.general, "Hallo")
-	if got, err := a.translate(a.ada, assistant.TranslationRequest{MessageID: m.ID, Language: "en"}); err != nil || got.Problem != "noAssistant" {
+	if got, err := a.translate(a.ada, assistant.TranslationRequest{MessageID: m.ID, Language: "en"}); err != nil || got.Problem != "noAgent" {
 		t.Errorf("without an assistant: %+v, %v", got, err)
 	}
 	a.markDefault(a.admin, a.helper.ID, true)

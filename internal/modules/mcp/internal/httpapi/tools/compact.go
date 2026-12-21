@@ -67,8 +67,8 @@ func (l *lookup) compact(m api.Message) message {
 		Edited:   m.EditedAt != nil,
 		Deleted:  m.Deleted,
 	}
-	if m.AuthorKind == api.KindAssistant {
-		out.Author += " (assistant)"
+	if m.AuthorKind == api.KindAgent {
+		out.Author += " (agent)"
 	}
 	out.System = l.system(m.System)
 	if m.Cards != nil && !m.Deleted {

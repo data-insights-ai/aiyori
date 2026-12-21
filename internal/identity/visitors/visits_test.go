@@ -15,9 +15,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/visitors"
 )
@@ -183,7 +183,7 @@ func TestDemoModeRefusesAWorkspacesDatabase(t *testing.T) {
 func TestDemoModeRefusesWhatSendsDataOutOrOutlivesTheVisit(t *testing.T) {
 	h := newHarness(t, demoOn(10, nil))
 	visit, _ := h.visitors.StartDemoVisit(identitytest.From("203.0.113.7"), "Firefox")
-	personal := serviceaccounts.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Helper", OwnerID: &visit.User.ID, CreatedBy: visit.User.ID}
+	personal := externalagents.NewAssistantAccount{ID: uuid.NewV7(), DisplayName: "Helper", OwnerID: &visit.User.ID, CreatedBy: visit.User.ID}
 	if _, err := h.ServiceAccounts.CreateAssistantAccount(context.Background(), personal); !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("a personal assistant in demo mode = %v, want ErrForbidden", err)
 	}

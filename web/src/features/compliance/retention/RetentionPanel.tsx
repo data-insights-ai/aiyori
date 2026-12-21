@@ -44,7 +44,7 @@ function RetentionForm({ policy }: { policy: RetentionPolicy }) {
           </FactList>
           <p className="hint">
             {t('compliance.retention.fixed', {
-              runs: days(policy.assistantRunDays),
+              runs: days(policy.agentRunDays),
               audit: days(policy.auditDays),
             })}
           </p>

@@ -8,12 +8,12 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/postgres/gen"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // The store implements the service accounts' port.
-var _ serviceaccounts.Store = (*Store)(nil)
+var _ externalagents.Store = (*Store)(nil)
 
 func toAPIKey(k gen.IdentityApiKey) identity.APIKey {
 	return identity.APIKey{

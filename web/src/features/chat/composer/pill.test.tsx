@@ -72,14 +72,7 @@ test('the pill holds "+", the text, the picker and the action; "+" only adds thi
   const sheet = await openSheet();
   expect(
     sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual([
-    'Close',
-    'Attach files',
-    'Poll…',
-    'Send later…',
-    'Priority…',
-    'Revise with assistant…',
-  ]);
+  ).toEqual(['Close', 'Attach files', 'Poll…', 'Send later…', 'Priority…', 'Revise with agent…']);
 });
 
 test('a reply in a thread has the same pill, without a priority', async () => {
@@ -221,9 +214,7 @@ test('draft help revises the draft from the sheet', async () => {
   renderChat(`/channels/${general}`, chatPages, WithTopics);
   const field = await composer();
   await userEvent.type(field, 'i do teh release');
-  await userEvent.click(
-    (await openSheet()).getByRole('button', { name: 'Revise with assistant…' }),
-  );
+  await userEvent.click((await openSheet()).getByRole('button', { name: 'Revise with agent…' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Improve', hidden: true }));
   await expectClosed(field);
   await waitFor(() => {

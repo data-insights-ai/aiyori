@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // presenting is chat's invocations port that notes the read handle the
@@ -47,7 +47,7 @@ func TestAnMCPCallHandsItsReadHandleToTheOperation(t *testing.T) {
 	port := &presenting{Invocations: &chattest.Invocations{}}
 	w.app.chats.SetInvocations(port)
 	session := identity.WithPrincipal(t.Context(), identity.Principal{UserID: w.owner, Role: identity.RoleAdmin, SessionID: uuid.NewV7(), SignedInAt: time.Now()})
-	agent, err := w.app.parts.ServiceAccounts.CreateServiceAccount(session, serviceaccounts.NewServiceAccount{DisplayName: "Helper", Personal: new(true)})
+	agent, err := w.app.parts.ServiceAccounts.CreateServiceAccount(session, externalagents.NewServiceAccount{DisplayName: "Helper", Personal: new(true)})
 	if err != nil {
 		t.Fatal(err)
 	}

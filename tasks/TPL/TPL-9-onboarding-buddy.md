@@ -19,7 +19,7 @@ Done when:
   their questions in that thread.
 - The definition has no `document` part and its instruction reads no
   document.
-- It passes `validateAssistantTemplate` in the shipped-definitions test.
+- It passes `validateAgentTemplate` in the shipped-definitions test.
 - A module test applies it with example values, and a person who joins
   gets one welcome in a thread; a second join of the same person starts
   nothing.

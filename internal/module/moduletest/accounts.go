@@ -95,7 +95,7 @@ func (a Accounts) Me(ctx context.Context) (identity.User, error) {
 	return u, nil
 }
 
-// MayUseOwn answers serviceaccounts.Service.MayUseOwn: the caller owns
+// MayUseOwn answers externalagents.Service.MayUseOwn: the caller owns
 // the enabled account, and the workspace lets them create one.
 func (a Accounts) MayUseOwn(ctx context.Context, accountID uuid.UUID) error {
 	p, err := identity.PrincipalFrom(ctx)

@@ -27,7 +27,7 @@ const (
 	EntriesChanged EventType = "channel-entries.changed"
 	// NotesChanged: one of a person's notes for an assistant changed; it
 	// goes to the person alone.
-	NotesChanged EventType = "assistant-notes.changed"
+	NotesChanged EventType = "agent-notes.changed"
 	// ProposalsChanged: what waits in a channel may have changed, beside
 	// each EntriesChanged: notify's one event of what waits for a person
 	// (listProposals), on the channel's topic, whose posters decide.
@@ -96,7 +96,7 @@ func (e Event) Topic() string {
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
 	for key, id := range map[string]uuid.UUID{
-		"channelId": e.ChannelID, "entryId": e.EntryID, "assistantId": e.AssistantID, "noteId": e.NoteID, "messageId": e.MessageID,
+		"channelId": e.ChannelID, "entryId": e.EntryID, "agentId": e.AssistantID, "noteId": e.NoteID, "messageId": e.MessageID,
 	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()

@@ -32,7 +32,7 @@ func TestThePreviewShowsEachPartAndWritesNothing(t *testing.T) {
 		t.Fatalf("preview %+v", p)
 	}
 	kinds := []string{p.Parts[0].Kind, p.Parts[1].Kind, p.Parts[2].Kind}
-	if !slices.Equal(kinds, []string{"assistant", "membership", "workflow"}) {
+	if !slices.Equal(kinds, []string{"agent", "membership", "workflow"}) {
 		t.Errorf("order %v", kinds)
 	}
 	if a := p.Parts[0].Assistant; a == nil || a.DisplayName != "Standup" || !a.Keyed || a.Keeps || !strings.Contains(a.Instructions, "standup") {
@@ -266,7 +266,7 @@ func TestValuesAndTheChoiceAreChecked(t *testing.T) {
 	for _, problem := range p.Problems {
 		paths = append(paths, problem.Path)
 	}
-	if !slices.Equal(paths, []string{"/assistant", "/values/channel"}) || len(p.Parts) != 0 {
+	if !slices.Equal(paths, []string{"/agent", "/values/channel"}) || len(p.Parts) != 0 {
 		t.Errorf("problems %v", paths)
 	}
 	if _, err := w.s.Apply(w.as(w.owner), r); !errors.Is(err, templates.ErrInvalidInput) {

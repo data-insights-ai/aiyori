@@ -201,7 +201,7 @@ func (s *Store) ListUsersPage(_ context.Context, l people.UserListing) ([]identi
 	text := strings.ToLower(l.Text)
 	var out []identity.User
 	for u := range maps.Values(s.data.users) {
-		if (l.Kind == "" || u.Kind == l.Kind) && (l.Role == "" || u.Role == l.Role) &&
+		if (len(l.Kinds) == 0 || slices.Contains(l.Kinds, u.Kind)) && (l.Role == "" || u.Role == l.Role) &&
 			(strings.Contains(strings.ToLower(u.DisplayName), text) || strings.Contains(strings.ToLower(u.Email), text)) &&
 			(l.After == nil || cmp.Or(cmp.Compare(u.DisplayName, l.After.Name), u.ID.Compare(l.After.ID)) > 0) {
 			out = append(out, u)

@@ -15,16 +15,16 @@ import { acceptProposal, waitingKeys } from '../notify';
 
 export type ChannelEntry = components['schemas']['ChannelEntry'];
 export type ChannelEntryChange = components['schemas']['ChannelEntryChange'];
-export type AssistantNote = components['schemas']['AssistantNote'];
+export type AssistantNote = components['schemas']['AgentNote'];
 
-// channel-entries.changed on the channel's topic and assistant-notes.changed
+// channel-entries.changed on the channel's topic and agent-notes.changed
 // on the person's own invalidate these keys (the feature's realtime.ts).
 // The listings of one channel share its entries' key, so its event makes
 // each stale.
 export const memoryKeys = {
   entries: (channelId: string) => ['memory', 'entries', channelId] as const,
   automation: (channelId: string) => ['memory', 'entries', channelId, 'automation'] as const,
-  notes: (assistantId: string) => ['memory', 'notes', assistantId] as const,
+  notes: (agentId: string) => ['memory', 'notes', agentId] as const,
   allNotes: ['memory', 'notes'] as const,
 };
 
@@ -132,12 +132,12 @@ export function useDeleteEntry(channelId: string) {
 }
 
 /** The caller's notes for one of their own assistants. */
-export function useNotes(assistantId: string) {
+export function useNotes(agentId: string) {
   return useQuery({
-    queryKey: memoryKeys.notes(assistantId),
+    queryKey: memoryKeys.notes(agentId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistants/{assistantId}/notes', {
-        params: { path: { assistantId } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/notes', {
+        params: { path: { agentId: agentId } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -146,24 +146,24 @@ export function useNotes(assistantId: string) {
 }
 
 /** Adds a note (no id), changes one, or removes one (text null). */
-export function useSaveNote(assistantId: string) {
+export function useSaveNote(agentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, text }: { id?: string; text: string | null }) => {
       const { error, response } =
         id === undefined
-          ? await api.POST('/assistants/{assistantId}/notes', {
-              params: { path: { assistantId } },
+          ? await api.POST('/agents/{agentId}/notes', {
+              params: { path: { agentId: agentId } },
               body: { text: text ?? '' },
             })
           : text === null
-            ? await api.DELETE('/assistant-notes/{noteId}', { params: { path: { noteId: id } } })
-            : await api.PATCH('/assistant-notes/{noteId}', {
+            ? await api.DELETE('/agent-notes/{noteId}', { params: { path: { noteId: id } } })
+            : await api.PATCH('/agent-notes/{noteId}', {
                 params: { path: { noteId: id } },
                 body: { text },
               });
       if (error) fail(error, response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.notes(assistantId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKeys.notes(agentId) }),
   });
 }

@@ -10,7 +10,7 @@ ADR 0037, "The operations go" (0.5.0, with the agents' break of ADR
 
 Done when:
 
-- `/assistant-event-rules`, the recurring tasks' operations and the
+- `/agent-event-rules`, the recurring tasks' operations and the
   integrations' webhook and command operations are gone, with their MCP
   tools; the commit is marked `!` with `BREAKING CHANGE` naming the
   workflow operation a client calls instead of each. Follow-ups an

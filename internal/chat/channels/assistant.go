@@ -26,13 +26,13 @@ func (s *Service) withAssistant(ctx context.Context, tx Store, a chat.Access, c 
 	switch set.Mode {
 	case chat.AssistantOff, chat.AssistantMention, chat.AssistantObserve:
 	default:
-		return chat.Channel{}, fmt.Errorf("%w: assistantMode: off, mention or observe", chat.ErrInvalidInput)
+		return chat.Channel{}, fmt.Errorf("%w: agentMode: off, mention or observe", chat.ErrInvalidInput)
 	}
 	if (set.Mode == chat.AssistantObserve) != (set.ObserverID != uuid.UUID{}) {
 		return chat.Channel{}, fmt.Errorf("%w: observerId: observe mode names its assistant, the others none", chat.ErrInvalidInput)
 	}
 	if set.Mode != chat.AssistantMention && c.Encrypted {
-		return chat.Channel{}, fmt.Errorf("%w: assistantMode: an end-to-end encrypted channel answers mentions only", chat.ErrConflict)
+		return chat.Channel{}, fmt.Errorf("%w: agentMode: an end-to-end encrypted channel answers mentions only", chat.ErrConflict)
 	}
 	if set.Mode == chat.AssistantObserve {
 		if err := s.anAssistant(ctx, set.ObserverID); err != nil {

@@ -33,7 +33,7 @@ export const integrations = {
     },
   ],
   // A service account's webhook, in its dialog.
-  serviceAccountParts: [
+  externalAgentParts: [
     lazyRouteComponent(() => import('./accountwebhook'), 'AccountWebhookSection'),
   ],
   realtime: { keys: integrationEventKeys },

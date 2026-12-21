@@ -74,9 +74,9 @@ func newToolWorld(t *testing.T) *toolWorld {
 	t.Helper()
 	w := &toolWorld{call: "postMessage"}
 	catalog := []Tool{
-		{Name: "postMessage", Method: http.MethodPost, Path: "/channels/x/messages", Scope: identity.ScopeChatWrite},
-		{Name: "openDirectChannel", Method: http.MethodPost, Path: "/channels/direct", Scope: identity.ScopeChatWrite},
-		{Name: "listDirectory", Method: http.MethodGet, Path: "/directory", Scope: identity.ScopeIdentityRead},
+		{Name: "postMessage", Method: http.MethodPost, Path: "/channels/x/messages", Scope: identity.ScopeChatWrite, Scopes: []string{identity.ScopeChatWrite}},
+		{Name: "openDirectChannel", Method: http.MethodPost, Path: "/channels/direct", Scope: identity.ScopeChatWrite, Scopes: []string{identity.ScopeChatWrite}},
+		{Name: "listDirectory", Method: http.MethodGet, Path: "/directory", Scope: identity.ScopeIdentityRead, Scopes: []string{identity.ScopeIdentityRead}},
 	}
 	tasks := func(o *Ops, logger *slog.Logger) []TaskTool {
 		type in struct {
@@ -144,5 +144,19 @@ func TestATaskToolCallsOnlyWhatItDeclares(t *testing.T) {
 	rec := w.send(t, key, 10)
 	if w.reached != 0 || !strings.Contains(rec.Body.String(), `"isError":true`) {
 		t.Errorf("an operation the tool does not declare: %d %s, reached %d", rec.Code, rec.Body, w.reached)
+	}
+}
+
+// A grant with any one of an operation's scopes (x-any-scopes) lacks
+// none, as REST lets it call; one with none is asked for the first.
+func TestAGrantWithAnyOfTheScopesLacksNone(t *testing.T) {
+	scopes := []string{identity.ScopeProposalsRead, identity.ScopeSkillRead}
+	grant := identity.Principal{UserID: uuid.New(), KeyID: uuid.New(), Client: "tool", Scopes: []string{identity.ScopeSkillRead}}
+	if lacksScope(identity.WithPrincipal(t.Context(), grant), scopes...) {
+		t.Error("a grant with skill:read lacks a scope")
+	}
+	grant.Scopes = []string{identity.ScopeChatRead}
+	if !lacksScope(identity.WithPrincipal(t.Context(), grant), scopes...) {
+		t.Error("a grant with chat:read lacks none")
 	}
 }

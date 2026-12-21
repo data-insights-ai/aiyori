@@ -2,14 +2,7 @@
 import { Badge, Entry, EntryDetail, EntryEnd, EntryList, Panel } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import { entryOf } from '../../../i18n/i18n';
 import { usePersonLookup } from '../../people/directory';
-
-const runtimes = {
-  hosted: 'invocations.runtime.hosted',
-  external: 'invocations.runtime.external',
-  none: 'invocations.runtime.none',
-} as const;
 
 /**
  * The agents that are members of a conversation (ADR 0040): they answer
@@ -21,7 +14,7 @@ export function MemberAgents({ members }: { members: ReadonlySet<string> }) {
   const personOf = usePersonLookup();
   const agents = [...members].flatMap((id) => {
     const p = personOf(id);
-    return p && p.kind !== 'person' ? [p] : [];
+    return p && p.kind === 'agent' ? [p] : [];
   });
   const title = t('invocations.access.membersTitle');
   return (
@@ -36,7 +29,11 @@ export function MemberAgents({ members }: { members: ReadonlySet<string> }) {
               <EntryDetail>{t('invocations.access.memberLogged')}</EntryDetail>
               <EntryEnd>
                 <Badge tone={a.runtime === 'hosted' ? 'inferred' : 'quiet'} track="prose">
-                  {a.runtime ? t(entryOf(runtimes, a.runtime) ?? a.runtime) : t(runtimes.none)}
+                  {t(
+                    a.runtime === 'external'
+                      ? 'invocations.runtime.external'
+                      : 'invocations.runtime.hosted',
+                  )}
                 </Badge>
               </EntryEnd>
             </Entry>

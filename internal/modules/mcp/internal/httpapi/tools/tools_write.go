@@ -71,7 +71,7 @@ func (o *ops) sendMessage(ctx context.Context, in sendIn) (sentOut, error) {
 	}
 	var names []string
 	for _, n := range maybe.Value(m.NotAsked) {
-		names = append(names, l.name(n.AssistantId.String())+" ("+string(n.Reason)+")")
+		names = append(names, l.name(n.AgentId.String())+" ("+string(n.Reason)+")")
 	}
 	if len(names) > 0 {
 		out.Note = "mentioned but not asked: " + strings.Join(names, ", ")

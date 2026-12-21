@@ -23,14 +23,14 @@ function useWords(scope: 'channel' | 'person' | 'agent', name: string): Words {
     };
   if (scope === 'agent')
     return {
-      hooks: { label: t('hooks.of.assistant', { name }), note: t('hooks.intro.assistant') },
+      hooks: { label: t('hooks.of.agent', { name }), note: t('hooks.intro.agent') },
       skills: {
-        label: t('skills.ofAssistant', { assistant: name }),
-        note: t('skills.assistantIntro'),
+        label: t('skills.ofAgent', { agent: name }),
+        note: t('skills.agentIntro'),
       },
       connectors: {
-        label: t('connectors.ofAssistant', { assistant: name }),
-        note: t('connectors.assistantIntro'),
+        label: t('connectors.ofAgent', { agent: name }),
+        note: t('connectors.agentIntro'),
       },
     };
   return {

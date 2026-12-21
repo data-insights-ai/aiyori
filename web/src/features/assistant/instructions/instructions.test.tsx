@@ -14,14 +14,12 @@ function renderSection(manage: boolean) {
       <OrganizationInstructions manage={manage} />
     </QueryClientProvider>,
   );
-  return screen.findByRole('region', { name: 'Instructions for every assistant' });
+  return screen.findByRole('region', { name: 'Instructions for every agent' });
 }
 
 test('an admin sets the instructions for every assistant, and empty removes them', async () => {
   const section = await renderSection(true);
-  expect(
-    await within(section).findByText('No instructions for every assistant.'),
-  ).toBeInTheDocument();
+  expect(await within(section).findByText('No instructions for every agent.')).toBeInTheDocument();
   await userEvent.click(within(section).getByRole('button', { name: 'Edit instructions' }));
   await userEvent.type(within(section).getByLabelText('Instructions'), 'Never name a customer.');
   await userEvent.click(within(section).getByRole('button', { name: 'Save instructions' }));
@@ -33,16 +31,14 @@ test('an admin sets the instructions for every assistant, and empty removes them
   await userEvent.clear(within(section).getByLabelText('Instructions'));
   await userEvent.click(within(section).getByRole('button', { name: 'Save instructions' }));
   await waitFor(() => {
-    expect(within(section).getByText('No instructions for every assistant.')).toBeInTheDocument();
+    expect(within(section).getByText('No instructions for every agent.')).toBeInTheDocument();
   });
 });
 
 test('a member reads them and cannot change them', async () => {
   const section = await renderSection(false);
   expect(await within(section).findByText(/never override them/)).toBeInTheDocument();
-  expect(
-    await within(section).findByText('No instructions for every assistant.'),
-  ).toBeInTheDocument();
+  expect(await within(section).findByText('No instructions for every agent.')).toBeInTheDocument();
   expect(
     within(section).queryByRole('button', { name: 'Edit instructions' }),
   ).not.toBeInTheDocument();

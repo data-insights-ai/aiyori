@@ -42,7 +42,7 @@ test('the Agents tab names the agents that are members, each by where it runs', 
   details(team.id);
   const members = await screen.findByRole('list', { name: 'Agents that are members' });
   expect(await within(members).findByText('Research agent')).toBeInTheDocument();
-  expect(within(members).getByText('Outside agent')).toBeInTheDocument();
+  expect(within(members).getByText('Outside')).toBeInTheDocument();
   expect(within(members).queryByText('Ada Admin')).not.toBeInTheDocument();
 });
 

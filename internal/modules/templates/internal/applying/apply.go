@@ -98,7 +98,7 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
 	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, Hash: hashOf(st.part.Fields)}
 	switch st.part.Kind {
-	case definition.KindAssistant:
+	case definition.KindAgent:
 		return s.createAssistant(ctx, pl, part, assistantID)
 	case definition.KindMembership:
 		return s.addMember(ctx, st, part, *assistantID)

@@ -58,16 +58,19 @@ func TestUsersSearchedSortedAndPaged(t *testing.T) {
 	if !slices.IsSorted(all) || len(all) != 5 {
 		t.Errorf("all accounts: %v, want 5 by name", all)
 	}
-	for q, want := range map[people.UserQuery][]string{
-		{Text: " RE "}:                          {"Carla Reyes"},
-		{Text: "ops.example"}:                   {"Devika Rao"},
-		{Text: "de"}:                            {"Deploy bot", "Devika Rao"},
-		{Kind: identity.KindService}:            {"Deploy bot"},
-		{Text: "%"}:                             nil,
-		{Text: "de", Kind: identity.KindPerson}: {"Devika Rao"},
+	for _, c := range []struct {
+		q    people.UserQuery
+		want []string
+	}{
+		{people.UserQuery{Text: " RE "}, []string{"Carla Reyes"}},
+		{people.UserQuery{Text: "ops.example"}, []string{"Devika Rao"}},
+		{people.UserQuery{Text: "de"}, []string{"Deploy bot", "Devika Rao"}},
+		{people.UserQuery{Kinds: []identity.Kind{identity.KindService}}, []string{"Deploy bot"}},
+		{people.UserQuery{Text: "%"}, nil},
+		{people.UserQuery{Text: "de", Kinds: []identity.Kind{identity.KindPerson}}, []string{"Devika Rao"}},
 	} {
-		if got := userNames(t, h, admin, q); !slices.Equal(got, want) {
-			t.Errorf("%+v: %v, want %v", q, got, want)
+		if got := userNames(t, h, admin, c.q); !slices.Equal(got, c.want) {
+			t.Errorf("%+v: %v, want %v", c.q, got, c.want)
 		}
 	}
 }
@@ -81,7 +84,7 @@ func TestUsersRefuseABadQuery(t *testing.T) {
 	bob := h.account(identity.KindPerson, "Bob", "bob@example.org")
 	for _, q := range []people.UserQuery{
 		{Cursor: bob.ID.String()}, {Cursor: "!!"}, {Cursor: "c2hvcnQ"},
-		{Kind: "robot"}, {Text: strings.Repeat("a", 101)}, {Text: "bo\xffb"}, {Text: "bo\x00b"},
+		{Kinds: []identity.Kind{"robot"}}, {Text: strings.Repeat("a", 101)}, {Text: "bo\xffb"}, {Text: "bo\x00b"},
 		{Cursor: base64.RawURLEncoding.EncodeToString([]byte(bob.ID.String() + "Bo\xffb"))},
 		{Cursor: base64.RawURLEncoding.EncodeToString([]byte(bob.ID.String() + "Bo\x00b"))},
 	} {

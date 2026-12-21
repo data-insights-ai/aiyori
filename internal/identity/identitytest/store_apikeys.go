@@ -8,11 +8,11 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // The store implements the service accounts' port.
-var _ serviceaccounts.Store = (*Store)(nil)
+var _ externalagents.Store = (*Store)(nil)
 
 // InsertAPIKey implements identity.Store.
 func (s *Store) InsertAPIKey(_ context.Context, k identity.APIKey) error {

@@ -84,7 +84,7 @@ export function useMentionCandidates(channelId: string, query: string | undefine
     : directory.people
         .filter(
           (p) =>
-            p.kind !== 'person' &&
+            p.kind === 'agent' &&
             !memberIds.has(p.id) &&
             !asked.has(p.id) &&
             !p.disabled &&
@@ -93,16 +93,14 @@ export function useMentionCandidates(channelId: string, query: string | undefine
         .map((p) => ({
           id: p.id,
           name: p.displayName,
-          note: t(
-            p.runtime === 'external' ? 'chat.mention.outsideAgent' : 'chat.mention.assistant',
-          ),
+          note: t(p.runtime === 'external' ? 'chat.mention.outsideAgent' : 'chat.mention.agent'),
           person: p,
         }));
   return [...inChannel, ...askable, ...agents, ...byGroup, ...all, ...outside].slice(0, shown);
 }
 
 /** Of what the directory found beyond the members: in a direct
- * conversation the assistants one may ask there (`addable`; none for a
+ * conversation the hosted agents one may ask there (`addable`; none for a
  * guest, ADR 0019), in a public channel any person but a guest. An agent
  * that is no member is offered only as mentionAgents admits it: with the
  * workspace's switch off no mention of one starts (ADR 0040). */
@@ -120,8 +118,8 @@ function outsiders(
   const as = (note: string) => (p: Person) => ({ id: p.id, name: p.displayName, note, person: p });
   return {
     askable: (o.kind === 'direct' && !o.asGuest ? others : [])
-      .filter((p) => p.kind === 'assistant' && p.addable)
-      .map(as(t('chat.mention.assistant'))),
+      .filter((p) => p.kind === 'agent' && p.runtime === 'hosted' && p.addable)
+      .map(as(t('chat.mention.agent'))),
     outside: (o.kind === 'public' ? others : [])
       .filter((p) => p.kind === 'person')
       .map(as(t('chat.mention.notMember'))),

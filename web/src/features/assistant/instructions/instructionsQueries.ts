@@ -10,7 +10,7 @@ export function useOrganizationInstructions() {
   return useQuery({
     queryKey: assistantKeys.instructions,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-instructions');
+      const { data, error, response } = await api.GET('/agent-instructions');
       if (error) fail(error, response);
       return data.instructions;
     },
@@ -21,7 +21,7 @@ export function useSetOrganizationInstructions() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (instructions: string) => {
-      const { data, error, response } = await api.PUT('/assistant-instructions', {
+      const { data, error, response } = await api.PUT('/agent-instructions', {
         body: { instructions },
       });
       if (error) fail(error, response);

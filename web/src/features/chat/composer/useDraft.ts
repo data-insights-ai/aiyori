@@ -84,7 +84,7 @@ export function useDraft(channelId: string, threadRootId: string | undefined, fi
     };
     out.send(body, (m) => {
       rememberNotAsked(m);
-      setUnanswered((m.notAsked ?? []).map((n) => n.assistantId));
+      setUnanswered((m.notAsked ?? []).map((n) => n.agentId));
       sent();
     });
   };

@@ -53,7 +53,7 @@ type ServiceAccounts struct {
 	AdminsCreate *bool
 }
 
-// ServiceAccount answers as identity's serviceaccounts.Service does.
+// ServiceAccount answers as identity's externalagents.Service does.
 func (a ServiceAccounts) ServiceAccount(_ context.Context, id uuid.UUID) (identity.User, error) {
 	u, ok := a.Users[id]
 	if !ok || u.Kind != identity.KindService {
@@ -62,12 +62,12 @@ func (a ServiceAccounts) ServiceAccount(_ context.Context, id uuid.UUID) (identi
 	return u, nil
 }
 
-// KeyReads answers as identity's serviceaccounts.Service does.
+// KeyReads answers as identity's externalagents.Service does.
 func (a ServiceAccounts) KeyReads(_ context.Context, accountID, channelID uuid.UUID) (bool, error) {
 	return slices.Contains(a.Reads[accountID], channelID), nil
 }
 
-// MayChangeWebhook answers as identity's serviceaccounts.Service does,
+// MayChangeWebhook answers as identity's externalagents.Service does,
 // with every browser session fresh: no API key, and for a person's
 // account its owner, no guest, while the workspace lets them create one.
 func (a ServiceAccounts) MayChangeWebhook(ctx context.Context, accountID uuid.UUID) error {

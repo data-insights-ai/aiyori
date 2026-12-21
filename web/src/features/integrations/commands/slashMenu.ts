@@ -26,7 +26,7 @@ export function useSlashMenu(channelId: string, withheld: (name: string) => bool
   // Read when a key is typed or a text sent: an action withholds a command
   // for a while (`/gif` while Send sends an email).
   const commands = () => (query.data ?? []).filter((c) => !withheld(c.name));
-  // Built-in and assistant commands are Aiyori's, so their texts are
+  // Built-in and agent commands are Aiyori's, so their texts are
   // translated by name; an integration's are its admin's, a workflow's
   // its name.
   const describe = (c: Command) =>

@@ -1,7 +1,10 @@
 # Agents
 
-Agents are the accounts that are not people: assistants, people's and
-the organization's service accounts, integrations and workflows. Members
+An agent is an account that works for people: hosted in Aiyori (an
+assistant) or running outside (a person's or the organization's service
+account for an AI tool). Workflows' and integrations' accounts and the
+system accounts of provisioning connections and meeting feeds are no
+agents and are not listed here. Members
 can ask an agent in a conversation it is not in ("mention without
 membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
@@ -9,12 +12,14 @@ membership") only where you allow it. How people use it:
 **Administration → Agents** is the one page for all of them: the switch
 and the caps below, one list of the organization's and people's agents
 (each with its badge, what it reads where it is no member, and its
-owner), each assistant and service account with its settings, keys,
-webhook and log, and the log of every call. Over the API, `listAgents`
-gives an admin the same list; `listAssistants` and `listUsers` with
-`kind=service` stay as they were. The workspace's rules for agents (instructions, rules, skills,
-connectors) and its AI providers are under **Administration → AI**; an
-agent's own rules are in its dialog. Members find their own agents under
+owner), each agent with the settings of where it runs (a hosted one's
+model and instructions, an outside one's keys and webhook) and its log,
+and the log of every call. **New agent** first asks where it runs. Over
+the API, `listAgents` gives an admin the same list and `createAgent`,
+`getAgent`, `updateAgent`, `disableAgent` and `enableAgent` work on
+either kind. The workspace's rules for agents (instructions, rules,
+skills, connectors) and its AI providers are under **Administration →
+AI**; an agent's own rules are in its dialog. Members find their own agents under
 **Settings → Agents**; their API keys stay under **Settings → API keys**.
 
 ## Turn mention without membership on or off

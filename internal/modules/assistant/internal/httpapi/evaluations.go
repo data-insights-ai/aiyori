@@ -15,51 +15,57 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
 )
 
-// ListEvaluationSets implements api.StrictServerInterface.
-func (h *Handlers) ListEvaluationSets(ctx context.Context, r api.ListEvaluationSetsRequestObject) (api.ListEvaluationSetsResponseObject, error) {
-	sets, err := h.feedback.EvaluationSets(ctx, uuid.UUID(r.AssistantId))
+// ListAgentEvaluationSets implements api.StrictServerInterface.
+func (h *Handlers) ListAgentEvaluationSets(ctx context.Context, r api.ListAgentEvaluationSetsRequestObject) (api.ListAgentEvaluationSetsResponseObject, error) {
+	sets, err := h.feedback.EvaluationSets(ctx, uuid.UUID(r.AgentId))
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.ListEvaluationSets200JSONResponse{Items: mapped(sets, toSet)}, nil
+	return api.ListAgentEvaluationSets200JSONResponse{Items: mapped(sets, toSet)}, nil
 }
 
-// CreateEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) CreateEvaluationSet(ctx context.Context, r api.CreateEvaluationSetRequestObject) (api.CreateEvaluationSetResponseObject, error) {
-	s, err := h.feedback.CreateEvaluationSet(ctx, uuid.UUID(r.AssistantId), feedback.NewEvaluationSet{Name: r.Body.Name, Questions: r.Body.Questions})
+// CreateAgentEvaluationSet implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentEvaluationSet(
+	ctx context.Context, r api.CreateAgentEvaluationSetRequestObject,
+) (api.CreateAgentEvaluationSetResponseObject, error) {
+	s, err := h.feedback.CreateAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), feedback.NewEvaluationSet{Name: r.Body.Name, Questions: r.Body.Questions})
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.CreateEvaluationSet201JSONResponse(toSet(s)), nil
+	return api.CreateAgentEvaluationSet201JSONResponse(toSet(s)), nil
 }
 
-// UpdateEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) UpdateEvaluationSet(ctx context.Context, r api.UpdateEvaluationSetRequestObject) (api.UpdateEvaluationSetResponseObject, error) {
+// UpdateAgentEvaluationSet implements api.StrictServerInterface.
+func (h *Handlers) UpdateAgentEvaluationSet(
+	ctx context.Context, r api.UpdateAgentEvaluationSetRequestObject,
+) (api.UpdateAgentEvaluationSetResponseObject, error) {
 	set := feedback.NewEvaluationSet{Name: r.Body.Name, Questions: r.Body.Questions}
-	s, err := h.feedback.UpdateEvaluationSet(ctx, uuid.UUID(r.AssistantId), uuid.UUID(r.SetId), set)
+	s, err := h.feedback.UpdateAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.SetId), set)
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.UpdateEvaluationSet200JSONResponse(toSet(s)), nil
+	return api.UpdateAgentEvaluationSet200JSONResponse(toSet(s)), nil
 }
 
-// DeleteEvaluationSet implements api.StrictServerInterface.
-func (h *Handlers) DeleteEvaluationSet(ctx context.Context, r api.DeleteEvaluationSetRequestObject) (api.DeleteEvaluationSetResponseObject, error) {
-	if err := h.feedback.DeleteEvaluationSet(ctx, uuid.UUID(r.AssistantId), uuid.UUID(r.SetId)); err != nil {
-		return nil, err
+// DeleteAgentEvaluationSet implements api.StrictServerInterface.
+func (h *Handlers) DeleteAgentEvaluationSet(
+	ctx context.Context, r api.DeleteAgentEvaluationSetRequestObject,
+) (api.DeleteAgentEvaluationSetResponseObject, error) {
+	if err := h.feedback.DeleteAgentEvaluationSet(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.SetId)); err != nil {
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.DeleteEvaluationSet204Response{}, nil
+	return api.DeleteAgentEvaluationSet204Response{}, nil
 }
 
 func toSet(s feedback.EvaluationSet) api.EvaluationSet {
 	return api.EvaluationSet{
-		Id: types.UUID(s.ID), AssistantId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
+		Id: types.UUID(s.ID), AgentId: types.UUID(s.AssistantID), Name: s.Name, Questions: s.Questions,
 		CreatedAt: s.CreatedAt.UTC(), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }
 
-// StartEvaluation implements api.StrictServerInterface.
-func (h *Handlers) StartEvaluation(ctx context.Context, r api.StartEvaluationRequestObject) (api.StartEvaluationResponseObject, error) {
+// StartAgentEvaluation implements api.StrictServerInterface.
+func (h *Handlers) StartAgentEvaluation(ctx context.Context, r api.StartAgentEvaluationRequestObject) (api.StartAgentEvaluationResponseObject, error) {
 	in := feedback.NewEvaluation{SetID: uuid.UUID(r.Body.SetId)}
 	if len(r.Body.Sides) != len(in.Sides) {
 		return nil, fmt.Errorf("%w: sides: two", assistant.ErrInvalidInput)
@@ -70,42 +76,42 @@ func (h *Handlers) StartEvaluation(ctx context.Context, r api.StartEvaluationReq
 			in.Sides[i].Candidate = &feedback.Version{Provider: c.Provider, Model: c.Model, Instructions: c.Instructions}
 		}
 	}
-	e, err := h.feedback.StartEvaluation(ctx, uuid.UUID(r.AssistantId), in)
+	e, err := h.feedback.StartAgentEvaluation(ctx, uuid.UUID(r.AgentId), in)
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.StartEvaluation202JSONResponse(toEvaluation(e)), nil
+	return api.StartAgentEvaluation202JSONResponse(toEvaluation(e)), nil
 }
 
-// ListEvaluations implements api.StrictServerInterface.
-func (h *Handlers) ListEvaluations(ctx context.Context, r api.ListEvaluationsRequestObject) (api.ListEvaluationsResponseObject, error) {
-	page, err := h.feedback.Evaluations(ctx, uuid.UUID(r.AssistantId), maybe.Value(r.Params.Cursor), maybe.Value(r.Params.Limit))
+// ListAgentEvaluations implements api.StrictServerInterface.
+func (h *Handlers) ListAgentEvaluations(ctx context.Context, r api.ListAgentEvaluationsRequestObject) (api.ListAgentEvaluationsResponseObject, error) {
+	page, err := h.feedback.Evaluations(ctx, uuid.UUID(r.AgentId), maybe.Value(r.Params.Cursor), maybe.Value(r.Params.Limit))
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.ListEvaluations200JSONResponse{Items: mapped(page.Items, toEvaluation), NextCursor: optional(page.Next)}, nil
+	return api.ListAgentEvaluations200JSONResponse{Items: mapped(page.Items, toEvaluation), NextCursor: optional(page.Next)}, nil
 }
 
-// GetEvaluation implements api.StrictServerInterface.
-func (h *Handlers) GetEvaluation(ctx context.Context, r api.GetEvaluationRequestObject) (api.GetEvaluationResponseObject, error) {
-	e, err := h.feedback.Evaluation(ctx, uuid.UUID(r.AssistantId), uuid.UUID(r.EvaluationId))
+// GetAgentEvaluation implements api.StrictServerInterface.
+func (h *Handlers) GetAgentEvaluation(ctx context.Context, r api.GetAgentEvaluationRequestObject) (api.GetAgentEvaluationResponseObject, error) {
+	e, err := h.feedback.Evaluation(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.EvaluationId))
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.GetEvaluation200JSONResponse(toEvaluation(e)), nil
+	return api.GetAgentEvaluation200JSONResponse(toEvaluation(e)), nil
 }
 
-// DeleteEvaluation implements api.StrictServerInterface.
-func (h *Handlers) DeleteEvaluation(ctx context.Context, r api.DeleteEvaluationRequestObject) (api.DeleteEvaluationResponseObject, error) {
-	if err := h.feedback.DeleteEvaluation(ctx, uuid.UUID(r.AssistantId), uuid.UUID(r.EvaluationId)); err != nil {
-		return nil, err
+// DeleteAgentEvaluation implements api.StrictServerInterface.
+func (h *Handlers) DeleteAgentEvaluation(ctx context.Context, r api.DeleteAgentEvaluationRequestObject) (api.DeleteAgentEvaluationResponseObject, error) {
+	if err := h.feedback.DeleteAgentEvaluation(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.EvaluationId)); err != nil {
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.DeleteEvaluation204Response{}, nil
+	return api.DeleteAgentEvaluation204Response{}, nil
 }
 
 func toEvaluation(e feedback.Evaluation) api.Evaluation {
 	out := api.Evaluation{
-		Id: types.UUID(e.ID), AssistantId: types.UUID(e.AssistantID), SetName: e.SetName, Questions: e.Questions,
+		Id: types.UUID(e.ID), AgentId: types.UUID(e.AssistantID), SetName: e.SetName, Questions: e.Questions,
 		State: api.EvaluationState(e.State), CreatedAt: e.CreatedAt.UTC(), FinishedAt: e.FinishedAt,
 		Sides: make([]api.EvaluationSide, len(e.Sides)), Answers: make([]api.EvaluationAnswer, len(e.Answers)),
 	}

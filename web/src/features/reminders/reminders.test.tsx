@@ -88,7 +88,7 @@ test('the reminders page reads the messages of a page of reminders in one reques
 test('assistants set reminders and tasks for the person, who cancels them', async () => {
   renderLater('/reminders');
   expect(await screen.findByText(/set by Release Helper/)).toBeInTheDocument();
-  const tasks = (await screen.findByText('Assistant tasks', { selector: 'span' })).closest(
+  const tasks = (await screen.findByText('Agent tasks', { selector: 'span' })).closest(
     'section',
   ) as HTMLElement;
   expect(await within(tasks).findByText('Summarize #general for me.')).toBeInTheDocument();

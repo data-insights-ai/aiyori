@@ -71,7 +71,7 @@ function grantOf(
 ): OAuthGrant {
   return {
     keyId: key.id,
-    serviceAccountId: account,
+    agentId: account,
     scopes: key.scopes,
     expiresAt: key.expiresAt,
     messageIsYes: approval.messageIsYes ?? false,
@@ -110,7 +110,7 @@ export const oauthHandlers = (signedIn: () => { id: string }) => [
     const r = state.requests.find((q) => q.id === params.requestId);
     if (!r) return response('default').json(gone(), { status: 404 });
     const approval: OAuthApproval = await request.json();
-    const there = state.grants.find((g) => g.serviceAccountId === approval.serviceAccountId);
+    const there = state.grants.find((g) => g.agentId === approval.agentId);
     if (there && (approval.channels || approval.expiresAt))
       return response('default').json(problem(400, 'the grant there is keeps its own'), {
         status: 400,
@@ -144,7 +144,7 @@ export const oauthHandlers = (signedIn: () => { id: string }) => [
       return response(200).json(a);
     },
   ),
-  http.delete('/service-accounts/{userId}/api-keys/{keyId}/owner-access', ({ response }) =>
+  http.delete('/agents/{agentId}/api-keys/{keyId}/owner-access', ({ response }) =>
     response(204).empty(),
   ),
   http.get('/oauth-clients', ({ response }) => response(200).json({ items: state.clients })),

@@ -46,8 +46,8 @@ func TestRemovingTakesBackWhatApplyingCreated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]applying.Outcome{"assistant": applying.Disabled, "membership": applying.Removed, "workflow": applying.Removed}
-	if got := outcomes(parts); len(got) != 3 || got["assistant"] != want["assistant"] || got["membership"] != want["membership"] ||
+	want := map[string]applying.Outcome{"agent": applying.Disabled, "membership": applying.Removed, "workflow": applying.Removed}
+	if got := outcomes(parts); len(got) != 3 || got["agent"] != want["agent"] || got["membership"] != want["membership"] ||
 		got["workflow"] != want["workflow"] {
 		t.Errorf("outcomes %v", got)
 	}
@@ -70,7 +70,7 @@ func TestRemovingKeepsTheAssistantWhenAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := outcomes(parts); got["assistant"] != applying.Kept || got["workflow"] != applying.Removed || len(w.assistants.disabled) != 0 {
+	if got := outcomes(parts); got["agent"] != applying.Kept || got["workflow"] != applying.Removed || len(w.assistants.disabled) != 0 {
 		t.Errorf("outcomes %v, disabled %v", got, w.assistants.disabled)
 	}
 }
@@ -88,7 +88,7 @@ func TestRemovingFindsPartsDeletedByHandGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := outcomes(parts); got["workflow"] != applying.Gone || got["membership"] != applying.Gone || got["assistant"] != applying.Disabled {
+	if got := outcomes(parts); got["workflow"] != applying.Gone || got["membership"] != applying.Gone || got["agent"] != applying.Disabled {
 		t.Errorf("outcomes %v", got)
 	}
 }
@@ -107,7 +107,7 @@ func TestAnAssistantInTheChannelBeforeStaysAfterRemoving(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := outcomes(parts); got["assistant"] != applying.Kept || got["membership"] != applying.Kept || got["workflow"] != applying.Removed {
+	if got := outcomes(parts); got["agent"] != applying.Kept || got["membership"] != applying.Kept || got["workflow"] != applying.Removed {
 		t.Errorf("outcomes %v", got)
 	}
 	if _, in := w.channels.role(w.channel, bot.ID); !in || len(w.assistants.disabled) != 0 {
@@ -145,7 +145,7 @@ func TestRemovingAfterLeavingTheChannelKeepsTheMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := outcomes(parts); got["membership"] != applying.Kept || got["assistant"] != applying.Kept {
+	if got := outcomes(parts); got["membership"] != applying.Kept || got["agent"] != applying.Kept {
 		t.Errorf("outcomes %v", got)
 	}
 	if _, in := w.channels.role(w.channel, bot); !in {

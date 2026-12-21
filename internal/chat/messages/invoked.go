@@ -68,7 +68,7 @@ func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invoca
 	if err := chat.Writable(a.Channel); err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, err := s.k.AuthorKind(ctx, a.Caller.UserID)
+	kind, party, err := s.k.Author(ctx, a.Caller.UserID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -82,7 +82,7 @@ func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invoca
 	if err != nil {
 		return s.postedMeanwhile(ctx, a.Channel.ID, m.ID, err)
 	}
-	return chat.MessageView{Message: m, AuthorKind: kind, Markdown: text}, nil
+	return chat.MessageView{Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text}, nil
 }
 
 // answerText is the text of an answer of an agent that is no member,

@@ -20,7 +20,7 @@ import { problem } from '../../../mocks/problem';
 
 type Message = components['schemas']['Message'];
 type Answer = NonNullable<Message['answer']>;
-type NotAsked = components['schemas']['NotAskedAssistant'];
+type NotAsked = components['schemas']['NotAskedAgent'];
 
 // Assistants answering mentions, as the server's fake model does: a
 // message that mentions an assistant member (`<@id>`) opens its queued
@@ -102,8 +102,8 @@ export function answerPace() {
  * sees every assistant, so a non-member is addable where members may be
  * added at all. */
 export function answerMentions(m: Message): NotAsked[] {
-  if (m.authorKind === 'assistant' || m.markdown === '') return [];
   const assistants = assistantAccounts();
+  if (assistants.some((a) => a.id === m.authorId) || m.markdown === '') return [];
   const direct = directAssistant(m.channelId);
   const ids = [...m.markdown.matchAll(token)].map((match) => match[1] ?? '');
   const named = [...new Set([...(direct ? [direct] : []), ...ids])]
@@ -116,7 +116,7 @@ export function answerMentions(m: Message): NotAsked[] {
     if (reason === undefined) asked.push(a.id);
     else
       notAsked.push({
-        assistantId: a.id,
+        agentId: a.id,
         reason,
         addable: reason === 'notMember' && addableIn(m.channelId),
       });
@@ -134,20 +134,18 @@ function directAssistant(channelId: string): string | undefined {
     : undefined;
 }
 
-/** askAssistant: the reply of an assistant the message names, or of its
+/** askAgent: the reply of an assistant the message names, or of its
  * direct conversation, that is now an enabled member, or undefined (409). */
-export function askAgain(m: Message, assistantId: string): Message | undefined {
-  const a = assistantAccounts().find((x) => x.id === assistantId);
-  const named =
-    m.markdown.includes(`<@${assistantId}>`) || directAssistant(m.channelId) === assistantId;
+export function askAgain(m: Message, agentId: string): Message | undefined {
+  const a = assistantAccounts().find((x) => x.id === agentId);
+  const named = m.markdown.includes(`<@${agentId}>`) || directAssistant(m.channelId) === agentId;
   if (!a || !named) return undefined;
-  if (askedOnce.has(`${m.id}:${assistantId}`)) return undefined;
-  return whyNotAsked(m.channelId, a, 0) === undefined ? openAnswer(m, assistantId) : undefined;
+  if (askedOnce.has(`${m.id}:${agentId}`)) return undefined;
+  return whyNotAsked(m.channelId, a, 0) === undefined ? openAnswer(m, agentId) : undefined;
 }
 
 function whyNotAsked(channelId: string, a: { id: string; disabled: boolean }, asked: number) {
-  if (state.channels.find((c) => c.id === channelId)?.assistantMode === 'off')
-    return 'off' as const;
+  if (state.channels.find((c) => c.id === channelId)?.agentMode === 'off') return 'off' as const;
   if (a.disabled) return 'disabled' as const;
   const direct = state.channels.find((c) => c.id === channelId)?.kind === 'direct';
   if (!direct && !state.members.get(channelId)?.has(a.id)) return 'notMember' as const;
@@ -165,22 +163,22 @@ function addableIn(channelId: string) {
 const askedOnce = new Set<string>();
 
 /** Opens the assistant's queued reply to m and streams it, for a mention,
- * a direct conversation and askAssistant. */
-function openAnswer(m: Message, assistantId: string): Message {
-  askedOnce.add(`${m.id}:${assistantId}`);
+ * a direct conversation and askAgent. */
+function openAnswer(m: Message, agentId: string): Message {
+  askedOnce.add(`${m.id}:${agentId}`);
   // A direct conversation is answered where the person wrote, a mention in
   // the message's thread.
   const direct = directAssistant(m.channelId);
-  const root = direct === assistantId ? m.threadRootId : (m.threadRootId ?? m.id);
+  const root = direct === agentId ? m.threadRootId : (m.threadRootId ?? m.id);
   const reply = addMessage(
     m.channelId,
-    assistantId,
+    agentId,
     '',
     root === undefined ? {} : { threadRootId: root },
   );
   reply.answer = { state: 'queued', forId: m.authorId, steps: [] };
   // As the server: one that is no member says what its call read there.
-  const asMember = state.members.get(m.channelId)?.has(assistantId) || direct === assistantId;
+  const asMember = state.members.get(m.channelId)?.has(agentId) || direct === agentId;
   if (!asMember) reply.readGrant = { grant: 'conversation', documents: false };
   emit('message.posted', reply);
   stream(reply, phases(m.markdown), m);
@@ -297,22 +295,22 @@ function stream(reply: Message, rest: Phase[], asked: Message) {
   running.add(step);
 }
 
-/** cancelAssistantAnswer and takeOverAssistantAnswer: the caller is an
+/** cancelAgentAnswer and takeOverAgentAnswer: the caller is an
  * admin in the mock, who stops any open answer outside a direct
  * conversation, and the person it is for anywhere. */
 export const answerStopHandlers = [
-  http.post('/assistant-answers/{answerId}/cancel', ({ params, response }) => {
+  http.post('/agent-answers/{answerId}/cancel', ({ params, response }) => {
     const status = stop(params.answerId, 'canceled');
     return typeof status === 'number'
       ? response('default').json(problem(status), { status })
       : response(204).empty();
   }),
-  http.post('/assistant-answers/{answerId}/take-over', ({ params, response }) => {
+  http.post('/agent-answers/{answerId}/take-over', ({ params, response }) => {
     const m = stop(params.answerId, 'takenOver');
     if (typeof m === 'number') return response('default').json(problem(m), { status: m });
     return response(200).json({
       answerId: m.id,
-      assistantId: m.authorId,
+      agentId: m.authorId,
       channelId: m.channelId,
       ...(m.threadRootId ? { threadRootId: m.threadRootId } : {}),
       markdown: m.markdown,
@@ -373,7 +371,7 @@ type Channel = components['schemas']['Channel'];
  * mode but mention in an encrypted channel. Returns the refusal's status. */
 export function setAssistantMode(
   c: Channel,
-  set: components['schemas']['ChannelAssistant'],
+  set: components['schemas']['ChannelAgent'],
 ): 403 | 409 | 422 | undefined {
   if (mockAccounts()[0]?.role !== 'admin') return 403;
   if ((set.mode === 'observe') !== (set.observerId !== undefined)) return 422;
@@ -381,7 +379,7 @@ export function setAssistantMode(
   const observer = assistantAccounts().find((a) => a.id === set.observerId);
   if (set.observerId !== undefined && (!observer || observer.disabled)) return 422;
   if (set.observerId !== undefined && !state.members.get(c.id)?.has(set.observerId)) return 409;
-  c.assistantMode = set.mode;
+  c.agentMode = set.mode;
   delete c.observePausedUntil;
   delete c.observePauseReason;
   if (set.observerId === undefined) delete c.observerId;
@@ -393,7 +391,7 @@ export function setAssistantMode(
 export function dropObserver(channelId: string, userId: string) {
   const c = state.channels.find((x) => x.id === channelId);
   if (c?.observerId !== userId) return;
-  c.assistantMode = 'mention';
+  c.agentMode = 'mention';
   delete c.observerId;
   delete c.observePausedUntil;
   delete c.observePauseReason;

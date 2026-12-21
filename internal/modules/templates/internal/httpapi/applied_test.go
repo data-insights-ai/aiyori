@@ -60,15 +60,15 @@ func (flows) Delete(context.Context, uuid.UUID) error { return nil }
 
 func (auditLog) Record(context.Context, audit.Entry) {}
 
-func standupBody() api.AssistantTemplateApplication {
-	owner, provider, model := api.AssistantTemplateAssistantChoiceOwner("me"), "anthropic", "claude-sonnet-5-5"
-	return api.AssistantTemplateApplication{
+func standupBody() api.AgentTemplateApplication {
+	owner, provider, model := api.AgentTemplateAgentChoiceOwner("me"), "anthropic", "claude-sonnet-5-5"
+	return api.AgentTemplateApplication{
 		TemplateId: "daily-standup", TemplateVersion: new(1),
 		Values: map[string]any{
 			"channel": uuid.NewV7().String(), "days": []any{"mon"}, "questionsAt": "09:00", "summaryAt": "11:00",
 			"timeZone": "Europe/Vienna", "questions": "What blocks you?",
 		},
-		Assistant: api.AssistantTemplateAssistantChoice{Owner: &owner, Provider: &provider, Model: &model},
+		Agent: api.AgentTemplateAgentChoice{Owner: &owner, Provider: &provider, Model: &model},
 	}
 }
 
@@ -78,42 +78,42 @@ func TestPreviewApplyAndReadAnswerAsTheContractSays(t *testing.T) {
 	h := handlers(t)
 	ctx := member()
 	body := standupBody()
-	preview, err := h.PreviewAssistantTemplate(ctx, api.PreviewAssistantTemplateRequestObject{Body: &body})
+	preview, err := h.PreviewAgentTemplate(ctx, api.PreviewAgentTemplateRequestObject{Body: &body})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, preview)
-	if p := preview.(api.PreviewAssistantTemplate200JSONResponse); !p.Applicable || len(p.Parts) != 3 || p.Parts[2].Workflow == nil {
+	if p := preview.(api.PreviewAgentTemplate200JSONResponse); !p.Applicable || len(p.Parts) != 3 || p.Parts[2].Workflow == nil {
 		t.Fatalf("preview %+v", p)
 	}
-	applied, err := h.ApplyAssistantTemplate(ctx, api.ApplyAssistantTemplateRequestObject{Body: &body})
+	applied, err := h.ApplyAgentTemplate(ctx, api.ApplyAgentTemplateRequestObject{Body: &body})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, applied)
-	id := applied.(api.ApplyAssistantTemplate201JSONResponse).Id
-	got, err := h.GetAppliedAssistantTemplate(ctx, api.GetAppliedAssistantTemplateRequestObject{AppliedId: id})
+	id := applied.(api.ApplyAgentTemplate201JSONResponse).Id
+	got, err := h.GetAppliedAgentTemplate(ctx, api.GetAppliedAgentTemplateRequestObject{AppliedId: id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, got)
-	list, err := h.ListAppliedAssistantTemplates(ctx, api.ListAppliedAssistantTemplatesRequestObject{})
+	list, err := h.ListAppliedAgentTemplates(ctx, api.ListAppliedAgentTemplatesRequestObject{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, list)
-	if items := list.(api.ListAppliedAssistantTemplates200JSONResponse).Items; len(items) != 1 || items[0].Id != id {
+	if items := list.(api.ListAppliedAgentTemplates200JSONResponse).Items; len(items) != 1 || items[0].Id != id {
 		t.Errorf("listed %+v", items)
 	}
-	removed, err := h.RemoveAppliedAssistantTemplate(ctx, api.RemoveAppliedAssistantTemplateRequestObject{
-		AppliedId: id, Params: api.RemoveAppliedAssistantTemplateParams{KeepAssistant: new(true)},
+	removed, err := h.RemoveAppliedAgentTemplate(ctx, api.RemoveAppliedAgentTemplateRequestObject{
+		AppliedId: id, Params: api.RemoveAppliedAgentTemplateParams{KeepAgent: new(true)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, removed)
-	r := removed.(api.RemoveAppliedAssistantTemplate200JSONResponse)
-	if len(r.Parts) != 3 || r.Parts[0].Outcome != api.AppliedAssistantTemplateRemovedPartOutcomeKept {
+	r := removed.(api.RemoveAppliedAgentTemplate200JSONResponse)
+	if len(r.Parts) != 3 || r.Parts[0].Outcome != api.AppliedAgentTemplateRemovedPartOutcomeKept {
 		t.Errorf("removed %+v", r)
 	}
 }
@@ -130,7 +130,7 @@ func TestAPartsErrorKeepsItsOperationsStatus(t *testing.T) {
 	}
 	body := standupBody()
 	body.TemplateVersion = new(2)
-	answer, err := handlers(t).ApplyAssistantTemplate(member(), api.ApplyAssistantTemplateRequestObject{Body: &body})
+	answer, err := handlers(t).ApplyAgentTemplate(member(), api.ApplyAgentTemplateRequestObject{Body: &body})
 	apitest.Answer(t, answer)
 	if !errors.Is(err, templates.ErrStale) {
 		t.Errorf("another version: %v", err)

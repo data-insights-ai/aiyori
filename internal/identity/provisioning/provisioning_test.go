@@ -384,7 +384,7 @@ func TestDeletingTheProviderTakesItsProvisioning(t *testing.T) {
 // its provider, so the page shows its keys as the connection's.
 func TestTheConnectionsServiceAccountIsMarkedInTheList(t *testing.T) {
 	h := newHarness(t)
-	page, err := h.People.Users(h.admin, people.UserQuery{Kind: identity.KindService, Limit: 50})
+	page, err := h.People.Users(h.admin, people.UserQuery{Kinds: []identity.Kind{identity.KindService}, Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}

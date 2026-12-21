@@ -100,7 +100,7 @@ func (o ops) assistant(ctx context.Context, id string) (api.DirectoryEntry, erro
 		return api.DirectoryEntry{}, err
 	}
 	for _, e := range list.Items {
-		if e.Id.String() == id && e.Kind == api.KindAssistant && (e.Disabled == nil || !*e.Disabled) {
+		if e.Id.String() == id && hosted(e) && (e.Disabled == nil || !*e.Disabled) {
 			return e, nil
 		}
 	}
@@ -122,18 +122,18 @@ func (o ops) direct(ctx context.Context, assistantID types.UUID) (api.Channel, e
 // confirmations are the tool calls that wait for the caller: the first
 // page of their proposals of kind toolCall, each as the assistant module
 // describes it.
-func (o ops) confirmations(ctx context.Context) ([]api.AssistantConfirmation, error) {
+func (o ops) confirmations(ctx context.Context) ([]api.AgentConfirmation, error) {
 	list, err := call[api.ProposalList](ctx, o, "listProposals", http.MethodGet, "/proposals?kind=toolCall&limit=200", nil)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]api.AssistantConfirmation, 0, len(list.Items))
+	out := make([]api.AgentConfirmation, 0, len(list.Items))
 	for _, p := range list.Items {
 		raw, err := json.Marshal(p.Details)
 		if err != nil {
 			return nil, err
 		}
-		var c api.AssistantConfirmation
+		var c api.AgentConfirmation
 		if err := json.Unmarshal(raw, &c); err != nil {
 			return nil, fmt.Errorf("agents: decode a tool call of listProposals: %w", err)
 		}
@@ -143,7 +143,7 @@ func (o ops) confirmations(ctx context.Context) ([]api.AssistantConfirmation, er
 }
 
 // decide approves c, the call as it was shown, or refuses it.
-func (o ops) decide(ctx context.Context, c api.AssistantConfirmation, confirm bool) error {
+func (o ops) decide(ctx context.Context, c api.AgentConfirmation, confirm bool) error {
 	path := "/proposals/" + url.PathEscape(c.Id.String())
 	if !confirm {
 		_, err := call[struct{}](ctx, o, "rejectProposal", http.MethodPost, path+"/rejection", nil)
@@ -180,3 +180,9 @@ func (r *recorder) Write(p []byte) (int, error) {
 }
 
 func (r *recorder) code() int { return cmp.Or(r.status, http.StatusOK) }
+
+// hosted reports whether e is an agent that runs in Aiyori, the only one
+// A2A and AG-UI ask.
+func hosted(e api.DirectoryEntry) bool {
+	return e.Kind == api.KindAgent && e.Runtime != nil && *e.Runtime == api.AgentRuntimeHosted
+}

@@ -59,9 +59,9 @@ func TestAMessageIsTranslatedThroughTheAPI(t *testing.T) {
 	if got.Translation == nil || *got.Translation != want || got.Markdown != answer.Markdown {
 		t.Errorf("answer %+v", got)
 	}
-	tr.with = assistant.Translation{Problem: "noAssistant"}
+	tr.with = assistant.Translation{Problem: "noAgent"}
 	refused := translate(map[string]any{"language": "de", "thread": true})
-	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAssistant || refused.AnswerId != nil || refused.AssistantId != nil || !tr.got.Thread {
+	if refused.Problem == nil || *refused.Problem != api.CommandProblemNoAgent || refused.AnswerId != nil || refused.AgentId != nil || !tr.got.Thread {
 		t.Errorf("refused %+v from %+v", refused, tr.got)
 	}
 }

@@ -42,7 +42,7 @@ export function SkillProposalItem({ proposal }: { proposal: Proposal }) {
           </NoticeTitle>
           <NoticeBody>
             {[
-              t('skills.proposals.by', { assistant: name(p.assistantId) }),
+              t('skills.proposals.by', { agent: name(p.agentId) }),
               t(`skills.proposals.scope.${p.scope}`),
               visible(p.reason),
             ].join(' · ')}
@@ -62,7 +62,7 @@ export function SkillProposalItem({ proposal }: { proposal: Proposal }) {
       {open && (
         <ProposalDialog
           proposal={p}
-          assistant={name(p.assistantId)}
+          assistant={name(p.agentId)}
           onAccepted={(a) => {
             toast({
               title: t(

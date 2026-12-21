@@ -62,7 +62,7 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 	if err != nil {
 		return module.Provides{}, err
 	}
-	handlers := httpapi.NewHandlers(p.record, p.notes)
+	handlers := httpapi.NewHandlers(p.record, p.notes, core.Runtimes())
 	return module.Provides{
 		API:       api.MemoryPart{MemoryOperations: handlers},
 		Proposals: handlers.Proposals(),

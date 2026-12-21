@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '../../../api/schema.gen';
 import { useConnectorServers } from '../../connectors';
 
-export type ConnectorLimit = components['schemas']['AssistantConnectorLimit'];
+export type ConnectorLimit = components['schemas']['AgentConnectorLimit'];
 
 /** No limit: every connector the asker connected. */
 export const noLimit: ConnectorLimit = { limited: false, connectors: [] };
@@ -21,10 +21,10 @@ export function sameLimit(a: ConnectorLimit, b: ConnectorLimit) {
 export function useLimitText(limit: ConnectorLimit) {
   const { t } = useTranslation();
   const servers = useConnectorServers().data ?? [];
-  if (!limit.limited) return t('assistants.connectors.all');
-  if (limit.connectors.length === 0) return t('assistants.connectors.none');
+  if (!limit.limited) return t('agents.connectors.all');
+  if (limit.connectors.length === 0) return t('agents.connectors.none');
   return limit.connectors
-    .map((id) => servers.find((s) => s.id === id)?.title ?? t('assistants.connectors.gone'))
+    .map((id) => servers.find((s) => s.id === id)?.title ?? t('agents.connectors.gone'))
     .join(', ');
 }
 
@@ -45,8 +45,8 @@ export function ConnectorLimitField({
     <>
       <Checkbox
         id={`${id}-limit`}
-        label={t('assistants.connectors.limit')}
-        description={t('assistants.connectors.limitHint')}
+        label={t('agents.connectors.limit')}
+        description={t('agents.connectors.limitHint')}
         checked={value.limited}
         onChange={(event) => {
           onChange({ limited: event.target.checked, connectors: value.connectors });
@@ -54,11 +54,11 @@ export function ConnectorLimitField({
       />
       {value.limited && (
         <ChoiceGroup
-          legend={t('assistants.connectors.legend')}
+          legend={t('agents.connectors.legend')}
           name={`${id}-connectors`}
           appearance="list"
           multiple
-          hint={servers.length === 0 ? t('assistants.connectors.emptyCatalog') : ''}
+          hint={servers.length === 0 ? t('agents.connectors.emptyCatalog') : ''}
           value={value.connectors}
           options={servers.map((s) => ({ value: s.id, label: s.title }))}
           onChange={(connectors) => {

@@ -9,10 +9,10 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 import { alwaysFits, alwaysRule, mailCall } from './trust';
 
-type Hook = components['schemas']['AssistantHook'];
-type HookRequest = components['schemas']['AssistantHookRequest'];
-type Confirmation = components['schemas']['AssistantConfirmation'];
-type Decision = components['schemas']['AssistantConfirmationAcceptance'] & { confirm: boolean };
+type Hook = components['schemas']['AgentHook'];
+type HookRequest = components['schemas']['AgentHookRequest'];
+type Confirmation = components['schemas']['AgentConfirmation'];
+type Decision = components['schemas']['AgentConfirmationAcceptance'] & { confirm: boolean };
 type Message = components['schemas']['Message'];
 
 // The assistants' rule hooks and the calls that wait for the caller, in
@@ -139,7 +139,7 @@ export function waitForConfirmation(
   const now = new Date();
   const c: Confirmation = {
     id: id(),
-    assistantId: reply.authorId,
+    agentId: reply.authorId,
     channelId: reply.channelId,
     replyId: reply.id,
     ...(reply.threadRootId ? { threadRootId: reply.threadRootId } : {}),
@@ -223,7 +223,7 @@ function valid(c: Confirmation, d: Decision) {
 }
 
 export const hookHandlers = [
-  http.get('/assistant-hooks', ({ query, response }) => {
+  http.get('/agent-hooks', ({ query, response }) => {
     const scope = query.get('scope');
     const owner = scope === 'person' ? me() : (query.get('ownerId') ?? undefined);
     const items = state.hooks
@@ -232,7 +232,7 @@ export const hookHandlers = [
     return response(200).json({ items });
   }),
   // The mock's caller manages every channel and assistant, as an admin.
-  http.get('/assistant-hooks/owners', ({ query, response }) => {
+  http.get('/agent-hooks/owners', ({ query, response }) => {
     const scope = query.get('scope');
     if (scope !== 'channel' && scope !== 'agent')
       return response('default').json(problem(422), { status: 422 });
@@ -244,7 +244,7 @@ export const hookHandlers = [
       .sort((a, b) => b.hooks - a.hooks || a.ownerId.localeCompare(b.ownerId));
     return response(200).json({ items });
   }),
-  http.post('/assistant-hooks', async ({ request, response }) => {
+  http.post('/agent-hooks', async ({ request, response }) => {
     const body = await request.json();
     if (invalid(body)) return response('default').json(problem(422), { status: 422 });
     const hook = hookOf(body);
@@ -258,7 +258,7 @@ export const hookHandlers = [
     mockRealtime.emit(`user:${me()}`, { type: 'hook.changed' });
     return response(201).json(hook);
   }),
-  http.delete('/assistant-hooks/{hookId}', ({ params, response }) => {
+  http.delete('/agent-hooks/{hookId}', ({ params, response }) => {
     if (!state.hooks.some((h) => h.id === params.hookId))
       return response('default').json(problem(404), { status: 404 });
     state.hooks = state.hooks.filter((h) => h.id !== params.hookId);
@@ -302,7 +302,7 @@ addProposalSource({
       .map((c) => ({
         id: c.id,
         kind: 'toolCall',
-        proposedBy: c.assistantId,
+        proposedBy: c.agentId,
         channelId: c.channelId,
         messageId: c.replyId,
         createdAt: c.createdAt,

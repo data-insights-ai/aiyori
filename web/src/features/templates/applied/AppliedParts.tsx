@@ -81,10 +81,8 @@ function usePartName(applied: Applied) {
   const channel = useChannelLabel(useMe().data?.id ?? '');
   const parts = useTemplate(applied.templateId).data?.definition.parts ?? [];
   return (p: Part) => {
-    if (p.kind === 'assistant')
-      return (
-        assistants.find((a) => a.id === p.id)?.displayName ?? t('templates.applied.anAssistant')
-      );
+    if (p.kind === 'agent')
+      return assistants.find((a) => a.id === p.id)?.displayName ?? t('templates.applied.anAgent');
     if (p.kind === 'membership') return channel(p.id);
     const named = parts[p.part];
     const skill = named?.files?.find((f) => f.path.endsWith('SKILL.md'))?.path.split('/')[0];

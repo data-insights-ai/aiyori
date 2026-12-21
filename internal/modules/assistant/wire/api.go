@@ -140,7 +140,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
 		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
 		// invocations lists the caller's assistants; connectors manage in skills' scopes.
-		RunCosts: st.Runs, Offers: p.assistants, Copies: st.Copies, Agents: visible{p.assistants}, Skills: skills.ForConnectors{Service: skillsService},
+		RunCosts: st.Runs, Offers: p.assistants, Copies: st.Copies, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 
@@ -305,5 +305,6 @@ func (p apiParts) handlers(core module.Core, st APIStores, connectorService *con
 		Capabilities: capabilities.NewService(capabilities.Ports{
 			Assistants: p.assistants, Channels: chatsOf(core), People: core.Accounts(), Skills: p.skills, Hooks: p.rules, Connectors: connectorService,
 		}),
+		Runtimes: core.Runtimes(),
 	})
 }

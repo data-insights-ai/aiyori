@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -24,7 +25,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/identity/pictures"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -88,7 +88,7 @@ func newClientWith(t *testing.T, signOn []signon.Option, opts ...identity.Option
 		apitest.Error(w, err, status)
 	}
 	parts := httpapi.Parts{
-		SignOn: signon.New(service, store, signOn...), Pictures: pictures.New(service, store), ServiceAccounts: serviceaccounts.New(service, store),
+		SignOn: signon.New(service, store, signOn...), Pictures: pictures.New(service, store), ServiceAccounts: externalagents.New(service, store),
 		People: people.New(service, store), Records: records.New(service, store), Accounts: accounts.New(service, store),
 		Invitations: invitations.New(service, store), Sessions: sessions.New(service, store), Keys: keys.New(service, store),
 		Settings: settings.New(service, store), Passkeys: passkeys.New(service, store),

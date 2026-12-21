@@ -28,7 +28,7 @@ const text = (base64: string) =>
 
 function proposal(
   id: string,
-  fields: Omit<Proposal, 'id' | 'digest' | 'size' | 'assistantId' | 'createdAt'>,
+  fields: Omit<Proposal, 'id' | 'digest' | 'size' | 'agentId' | 'createdAt'>,
   files: Stored['files'],
 ): Stored {
   return {
@@ -37,7 +37,7 @@ function proposal(
       id: `0193a5d0-0000-7000-8000-0000000004${id}`,
       digest: `sha256:${id.padEnd(64, '0')}`,
       size: files.reduce((n, f) => n + f.content.length, 0),
-      assistantId: mockReleaseHelper()?.id ?? '',
+      agentId: mockReleaseHelper()?.id ?? '',
       createdAt: '2026-12-03T16:20:00Z',
       ...fields,
     },
@@ -155,7 +155,7 @@ function accept(p: Stored, body: { skillDigest?: string; files?: SkillFile[] }):
 const waiting = (p: Proposal, details: object) => ({
   id: p.id,
   kind: 'skill',
-  proposedBy: p.assistantId,
+  proposedBy: p.agentId,
   createdAt: p.createdAt,
   decidable: true,
   details: details as Record<string, unknown>,

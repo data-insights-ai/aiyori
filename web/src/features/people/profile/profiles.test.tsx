@@ -184,7 +184,7 @@ test('an assistant shows its own initials and badge, and its profile its owner',
   const log = await screen.findByRole('feed', { name: 'Messages' });
   const [helper] = await within(log).findAllByRole('button', { name: 'Profile of Release Helper' });
   expect(helper).toHaveTextContent('RH');
-  expect(within(log).getAllByText('Assistant').length).toBeGreaterThan(0);
+  expect(within(log).getAllByText('Agent').length).toBeGreaterThan(0);
   renderAt(`/people/${notes}`);
   expect(await screen.findByRole('heading', { name: /Bob's Notes/, level: 1 })).toBeInTheDocument();
   expect(screen.getByRole('img', { name: "Picture of Bob's Notes" })).toHaveTextContent('BN');

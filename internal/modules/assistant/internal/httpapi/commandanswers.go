@@ -18,7 +18,7 @@ func (h *Handlers) GetCommandAnswer(ctx context.Context, req api.GetCommandAnswe
 		return nil, err
 	}
 	out := api.CommandAnswer{
-		Id: types.UUID(a.ID), AssistantId: types.UUID(a.AssistantID), State: api.CommandAnswerState(a.State), Markdown: a.Markdown,
+		Id: types.UUID(a.ID), AgentId: types.UUID(a.AssistantID), State: api.CommandAnswerState(a.State), Markdown: a.Markdown,
 	}
 	if a.Problem != "" {
 		out.Problem = new(api.CommandProblem(a.Problem))

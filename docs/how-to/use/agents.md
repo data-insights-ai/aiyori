@@ -96,11 +96,12 @@ here.
 
 **Settings → Agents** lists your own agents under **Yours** and the
 organization's under **Organization**, each with its badge and what it
-reads where it is no member. Open one for its settings: an assistant's
-model and instructions, a service account's keys and webhook. **New
-assistant** and **New service account** create one of your own. Over the
-API, `listAgents` and `getAgent` give the same list for every kind of
-agent; `listAssistants` and `listMyServiceAccounts` stay as they were.
+reads where it is no member. Open one for its settings: a hosted
+agent's model and instructions, an outside agent's keys and webhook.
+**New agent** creates one of your own: choose **In Aiyori** for an agent
+Aiyori runs, or **Outside** for your own AI tool. Over the API it is
+`createAgent` with `runtime` `hosted` or `external`; `listAgents` and
+`getAgent` give the same list.
 
 ## Let people ask your outside agent
 

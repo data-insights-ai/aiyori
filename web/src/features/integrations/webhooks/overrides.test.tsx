@@ -46,5 +46,5 @@ test('a message under a webhook’s own name shows it, its emoji and the App bad
   });
   const item = await within(list).findByRole('article', { name: /^Release train at/ });
   expect(within(item).getByText('🚂')).toBeInTheDocument();
-  expect(within(item).getByText('App')).toBeInTheDocument();
+  expect(within(item).getByText('Workflow')).toBeInTheDocument();
 });

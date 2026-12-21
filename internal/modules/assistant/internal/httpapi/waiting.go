@@ -135,7 +135,7 @@ func (s Proposals) Accept(ctx context.Context, p waiting.Proposal, edits []byte)
 	if edits == nil {
 		return nil, fmt.Errorf("%w: edits: callHash: the call as it was shown", assistant.ErrInvalidInput)
 	}
-	b, err := api.DecodeAs[api.AssistantConfirmationAcceptance]("AssistantConfirmationAcceptance", edits, assistant.ErrInvalidInput)
+	b, err := api.DecodeAs[api.AgentConfirmationAcceptance]("AgentConfirmationAcceptance", edits, assistant.ErrInvalidInput)
 	if err != nil {
 		return nil, err
 	}

@@ -72,7 +72,7 @@ export const channelSettingsHandlers = [
     const c = state.channels.find((x) => x.id === params.channelId);
     if (!c) return response('default').json(problem(404), { status: 404 });
     const body = await request.json();
-    const refused = body.assistant && setAssistantMode(c, body.assistant);
+    const refused = body.agent && setAssistantMode(c, body.agent);
     if (refused) return response('default').json(problem(refused), { status: refused });
     const before = { ...c };
     Object.assign(c, {

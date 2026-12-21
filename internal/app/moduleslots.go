@@ -4,10 +4,13 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
@@ -71,6 +74,48 @@ func (a hostedAgents) VisibleOne(ctx context.Context, id uuid.UUID) (module.Host
 		return p.VisibleOne(ctx, id)
 	}
 	return module.HostedAgent{}, false, nil
+}
+
+// running is the provider of hosted agents, refused as switched off without
+// one: a hosted agent is not made, read, changed or asked while the
+// assistant module is off (ADR 0040).
+func (a hostedAgents) running() (module.Agents, error) {
+	if p := a.provider(); p != nil {
+		return p, nil
+	}
+	return nil, fmt.Errorf("%w: assistant", switches.ErrOff)
+}
+
+func (a hostedAgents) CreateHosted(ctx context.Context, name string, owner api.AgentOwner, s api.HostedAgentSettings) (api.HostedAgent, error) {
+	p, err := a.running()
+	if err != nil {
+		return api.HostedAgent{}, err
+	}
+	return p.CreateHosted(ctx, name, owner, s)
+}
+
+func (a hostedAgents) ChangeHosted(ctx context.Context, id uuid.UUID, c api.HostedAgentChange) (api.HostedAgent, error) {
+	p, err := a.running()
+	if err != nil {
+		return api.HostedAgent{}, err
+	}
+	return p.ChangeHosted(ctx, id, c)
+}
+
+func (a hostedAgents) SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error) {
+	p, err := a.running()
+	if err != nil {
+		return api.HostedAgent{}, err
+	}
+	return p.SetHostedDisabled(ctx, id, disabled)
+}
+
+func (a hostedAgents) HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error) {
+	p, err := a.running()
+	if err != nil {
+		return api.HostedAgentCapabilities{}, err
+	}
+	return p.HostedCapabilities(ctx, id, channel)
 }
 
 // webhooks is Core.Webhooks, bound late as runCosts: the webhooks of the
@@ -158,6 +203,22 @@ func withInternal(allowed []*url.URL, public http.Handler, routes []internalRout
 	mux.Handle("/internal/", http.NotFoundHandler())
 	mux.Handle("/", requirePeer(allowed, public))
 	return mux
+}
+
+// systems is Core.Systems, bound late as webhooks: the system accounts
+// of the first module that provides them (meetings), whether it is on or
+// not; without one, none.
+type systems struct {
+	built *[]module.Built
+}
+
+func (s systems) SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	for _, b := range *s.built {
+		if b.Systems != nil {
+			return b.Systems.SystemAccountsAmong(ctx, ids)
+		}
+	}
+	return nil, nil
 }
 
 // proposalSources are the proposals of the modules that are on, which

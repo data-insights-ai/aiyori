@@ -31,7 +31,7 @@ const icons: Record<Kind, ReactNode> = {
   direct: <MessageCircle />,
   thread: <MessagesSquare />,
   reminder: <AlarmClock />,
-  assistant: <Bot />,
+  agent: <Bot />,
   actionItem: <ListChecks />,
   poll: <Vote />,
   channel: <Hash />,

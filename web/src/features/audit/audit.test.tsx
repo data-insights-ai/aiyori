@@ -74,18 +74,18 @@ test('two assistants of the same name stay two choices', async () => {
   resetIdentityMock(true);
   const first = mockReleaseHelper();
   if (!first) throw new Error('no Release Helper');
-  const { data: second } = await api.POST('/assistants', {
+  const { data: second } = await api.POST('/agents', {
     body: {
+      runtime: 'hosted',
       displayName: first.displayName,
       owner: 'organization',
-      provider: first.provider,
-      model: first.model,
+      hosted: { provider: first.provider, model: first.model },
     },
   });
   if (!second) throw new Error('no second assistant');
   const { actors, stop } = renderRecordingActors();
   await userEvent.type(await screen.findByRole('combobox', { name: 'Who' }), 'Release');
-  const options = await screen.findAllByRole('option', { name: /^Release Helper \(assistant / });
+  const options = await screen.findAllByRole('option', { name: /^Release Helper \(agent / });
   expect(options).toHaveLength(2);
   const theSecond = screen.getByRole('option', { name: new RegExp(second.id.slice(-8)) });
   await userEvent.click(theSecond);

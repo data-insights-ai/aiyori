@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/slashcommands"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
@@ -27,15 +28,18 @@ type Handlers struct {
 	// message shows a posted message as the API does; chat's adapter has
 	// it, and app hands it over, so no adapter imports another.
 	message func(context.Context, chat.MessageView) api.Message
+	// runtimes tell a hosted agent the caller manages from no agent; nil:
+	// none is.
+	runtimes identity.RuntimeTeller
 }
 
 // NewHandlers returns the handlers on the module's core, its webhooks and
-// its slash commands.
+// its slash commands; runtimes answer whether an id is a hosted agent.
 func NewHandlers(
 	service *integrations.Service, hooks *webhooks.Service, commands *slashcommands.Service,
-	message func(context.Context, chat.MessageView) api.Message,
+	message func(context.Context, chat.MessageView) api.Message, runtimes identity.RuntimeTeller,
 ) *Handlers {
-	return &Handlers{service: service, webhooks: hooks, commands: commands, message: message}
+	return &Handlers{service: service, webhooks: hooks, commands: commands, message: message, runtimes: runtimes}
 }
 
 // Status maps an integrations error to its HTTP status; false for any

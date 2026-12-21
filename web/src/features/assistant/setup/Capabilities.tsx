@@ -14,24 +14,24 @@ type Reason = components['schemas']['CapabilityReason'];
  * mentioned in one of their channels: Aiyori's rules, the instructions,
  * its switches, skills, connectors and rules, each with why it applies or
  * not. Only the caller's own accounts show; another person sees theirs. */
-export function Capabilities({ assistantId }: { assistantId: string }) {
+export function Capabilities({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
   const [channelId, setChannelId] = useState('');
   const channels = (useMyChannels().data ?? []).filter(
     (c) => c.kind !== 'direct' && !c.encrypted && c.name,
   );
-  const view = useAssistantCapabilities(assistantId, channelId || undefined);
+  const view = useAssistantCapabilities(agentId, channelId || undefined);
   return (
     <Stack gap={16}>
       <Select
-        id={`${assistantId}-capabilities-where`}
-        label={t('assistants.capabilities.where')}
+        id={`${agentId}-capabilities-where`}
+        label={t('agents.capabilities.where')}
         value={channelId}
         onChange={(event) => {
           setChannelId(event.target.value);
         }}
       >
-        <option value="">{t('assistants.capabilities.direct')}</option>
+        <option value="">{t('agents.capabilities.direct')}</option>
         {channels.map((c) => (
           <option key={c.id} value={c.id}>
             {`#${c.name ?? ''}`}
@@ -44,68 +44,68 @@ export function Capabilities({ assistantId }: { assistantId: string }) {
   );
 }
 
-function Setup({ view }: { view: components['schemas']['AssistantCapabilities'] }) {
+function Setup({ view }: { view: components['schemas']['HostedAgentCapabilities'] }) {
   const { t } = useTranslation();
   const accounts = (c: components['schemas']['CapabilityConnector']) =>
-    c.accounts.map((a) => a.account || t('assistants.capabilities.signedIn')).join(', ');
+    c.accounts.map((a) => a.account || t('agents.capabilities.signedIn')).join(', ');
   return (
     <Stack gap={16}>
-      <Group title={t('assistants.capabilities.aiyori')}>
+      <Group title={t('agents.capabilities.aiyori')}>
         {view.aiyoriRules.map((r) => (
           // The API's text is English, for API and MCP callers; the page
           // says the rule in the reader's language.
-          <Fact key={r.id} label={t(`assistants.capabilities.rule.${r.id}`)}>
-            {t(`assistants.capabilities.ruleText.${r.id}`)}
+          <Fact key={r.id} label={t(`agents.capabilities.rule.${r.id}`)}>
+            {t(`agents.capabilities.ruleText.${r.id}`)}
           </Fact>
         ))}
       </Group>
-      <Group title={t('assistants.capabilities.instructions')}>
-        <Fact label={t('assistants.capabilities.organization')}>
+      <Group title={t('agents.capabilities.instructions')}>
+        <Fact label={t('agents.capabilities.organization')}>
           {view.organizationInstructions.present
-            ? t('assistants.capabilities.orgPresent')
-            : t('assistants.capabilities.orgAbsent')}
+            ? t('agents.capabilities.orgPresent')
+            : t('agents.capabilities.orgAbsent')}
         </Fact>
-        <Fact label={t('assistants.form.instructions')} wide>
-          {view.instructions || t('assistants.capabilities.none')}
+        <Fact label={t('agents.form.instructions')} wide>
+          {view.instructions || t('agents.capabilities.none')}
         </Fact>
       </Group>
-      <Group title={t('assistants.capabilities.switches')}>
+      <Group title={t('agents.capabilities.switches')}>
         {view.switches.map((s) => (
-          <Fact key={s.name} label={t(`assistants.form.${s.name}`)}>
+          <Fact key={s.name} label={t(`agents.form.${s.name}`)}>
             <Why reason={s.reason} />
           </Fact>
         ))}
       </Group>
       {!view.withheld.includes('skills') && (
-        <Group title={t('assistants.capabilities.skills')} empty={view.skills.length === 0}>
+        <Group title={t('agents.capabilities.skills')} empty={view.skills.length === 0}>
           {view.skills.map((s) => (
             <Fact key={s.id} label={s.name}>
-              <Why reason={s.reason} detail={t(`assistants.capabilities.scope.${s.scope}`)} />
+              <Why reason={s.reason} detail={t(`agents.capabilities.scope.${s.scope}`)} />
             </Fact>
           ))}
         </Group>
       )}
-      <Group title={t('assistants.capabilities.connectors')} empty={view.connectors.length === 0}>
+      <Group title={t('agents.capabilities.connectors')} empty={view.connectors.length === 0}>
         {view.connectors.map((c) => (
           <Fact key={c.serverId} label={c.title}>
             <Why reason={c.reason} detail={accounts(c)} />
           </Fact>
         ))}
       </Group>
-      <Group title={t('assistants.capabilities.rules')} empty={view.rules.length === 0}>
+      <Group title={t('agents.capabilities.rules')} empty={view.rules.length === 0}>
         {view.rules.map((r, i) => (
           // A rule of a scope the caller does not manage comes without its
           // name: it is labelled by the tools it applies to.
           <Fact
             key={r.id ?? `${r.scope}-${String(i)}`}
-            label={r.name ?? (r.tools.join(', ') || t('assistants.capabilities.everyTool'))}
+            label={r.name ?? (r.tools.join(', ') || t('agents.capabilities.everyTool'))}
           >
             <Why
               reason={r.reason}
               detail={[
-                t(`assistants.capabilities.action.${r.action}`),
+                t(`agents.capabilities.action.${r.action}`),
                 r.level && t(`trust.level.${r.level}`),
-                t(`assistants.capabilities.scope.${r.scope}`),
+                t(`agents.capabilities.scope.${r.scope}`),
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -113,7 +113,7 @@ function Setup({ view }: { view: components['schemas']['AssistantCapabilities'] 
           </Fact>
         ))}
       </Group>
-      {view.withheld.length > 0 && <p>{t('assistants.capabilities.withheld')}</p>}
+      {view.withheld.length > 0 && <p>{t('agents.capabilities.withheld')}</p>}
     </Stack>
   );
 }
@@ -132,7 +132,7 @@ function Group({
     <section>
       <h4>{title}</h4>
       {empty ? (
-        <p>{t('assistants.capabilities.none')}</p>
+        <p>{t('agents.capabilities.none')}</p>
       ) : (
         <FactList layout="rows">{children}</FactList>
       )}
@@ -146,7 +146,7 @@ function Why({ reason, detail }: { reason: Reason; detail?: string }) {
   return (
     <>
       <StatusPill tone={reason === 'active' ? 'ok' : 'neutral'}>
-        {t(`assistants.capabilities.reason.${reason}`)}
+        {t(`agents.capabilities.reason.${reason}`)}
       </StatusPill>
       {detail ? ` ${detail}` : null}
     </>

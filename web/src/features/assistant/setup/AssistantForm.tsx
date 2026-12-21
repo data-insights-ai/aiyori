@@ -7,7 +7,7 @@ import type { components } from '../../../api/schema.gen';
 import { ModelFields } from '../model';
 import { type ConnectorLimit, ConnectorLimitField } from './ConnectorLimit';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 /** What the form edits; `initials` empty means the name's initials. */
 export interface AssistantFields {
@@ -53,8 +53,8 @@ export function AssistantFieldset({
       <ModelFields id={id} fields={fields} models={models} set={set} />
       <TextArea
         id={`${id}-instructions`}
-        label={t('assistants.form.instructions')}
-        hint={t('assistants.form.instructionsHint')}
+        label={t('agents.form.instructions')}
+        hint={t('agents.form.instructionsHint')}
         value={fields.instructions}
         onChange={(event) => {
           set({ instructions: event.target.value });
@@ -64,8 +64,8 @@ export function AssistantFieldset({
       />
       <Checkbox
         id={`${id}-browser`}
-        label={t('assistants.form.browser')}
-        description={t('assistants.form.browserHint')}
+        label={t('agents.form.browser')}
+        description={t('agents.form.browserHint')}
         checked={fields.browser}
         onChange={(event) => {
           set({ browser: event.target.checked });
@@ -73,8 +73,8 @@ export function AssistantFieldset({
       />
       <Checkbox
         id={`${id}-workspace`}
-        label={t('assistants.form.workspace')}
-        description={t('assistants.form.workspaceHint')}
+        label={t('agents.form.workspace')}
+        description={t('agents.form.workspaceHint')}
         checked={fields.workspace}
         onChange={(event) => {
           set({ workspace: event.target.checked });
@@ -82,8 +82,8 @@ export function AssistantFieldset({
       />
       <Checkbox
         id={`${id}-web`}
-        label={t('assistants.form.web')}
-        description={t('assistants.form.webHint')}
+        label={t('agents.form.web')}
+        description={t('agents.form.webHint')}
         checked={fields.web}
         onChange={(event) => {
           set({ web: event.target.checked });
@@ -115,7 +115,7 @@ function NameFields({
     <>
       <TextField
         id={`${id}-name`}
-        label={t('assistants.form.name')}
+        label={t('agents.form.name')}
         value={fields.displayName}
         onChange={(event) => {
           set({ displayName: event.target.value });
@@ -125,8 +125,8 @@ function NameFields({
       />
       <TextField
         id={`${id}-initials`}
-        label={t('assistants.form.initials')}
-        hint={t('assistants.form.initialsHint')}
+        label={t('agents.form.initials')}
+        hint={t('agents.form.initialsHint')}
         value={fields.initials}
         onChange={(event) => {
           set({ initials: event.target.value });

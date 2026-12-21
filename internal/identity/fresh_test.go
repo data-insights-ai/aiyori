@@ -13,8 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 )
 
@@ -28,7 +28,7 @@ func TestCredentialAndAccessChangesNeedAFreshSignIn(t *testing.T) {
 	ada := h.admin()
 	bob := h.member()
 	asAda, asBob := h.as(ada.Token), h.as(bob.Token)
-	bot, err := h.serviceAccounts.CreateServiceAccount(asAda, serviceaccounts.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
+	bot, err := h.serviceAccounts.CreateServiceAccount(asAda, externalagents.NewServiceAccount{DisplayName: "Deploy bot", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ func run(t *testing.T, h http.Handler, assistant uuid.UUID, input map[string]any
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/ag-ui/assistants/"+assistant.String(), strings.NewReader(string(body)))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/ag-ui/agents/"+assistant.String(), strings.NewReader(string(body)))
 	rec := httptest.NewRecorder()
 	apitest.Validated(t, h, api.BasePath).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/event-stream" {

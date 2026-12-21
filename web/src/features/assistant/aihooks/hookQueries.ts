@@ -8,11 +8,11 @@ import { useIsGuest } from '../../identity';
 import { acceptProposal, rejectProposal, useDecision, useProposals } from '../../notify';
 import { assistantKeys } from '..';
 
-export type AssistantHook = components['schemas']['AssistantHook'];
-export type AssistantHookRequest = components['schemas']['AssistantHookRequest'];
+export type AssistantHook = components['schemas']['AgentHook'];
+export type AssistantHookRequest = components['schemas']['AgentHookRequest'];
 export type AgentScope = components['schemas']['AgentScope'];
-export type AssistantHookAction = components['schemas']['AssistantHookAction'];
-export type AssistantConfirmation = components['schemas']['AssistantConfirmation'];
+export type AssistantHookAction = components['schemas']['AgentHookAction'];
+export type AssistantConfirmation = components['schemas']['AgentConfirmation'];
 
 /** The rule hooks of a scope, in the order they run; ownerId names the
  * channel or assistant. */
@@ -22,7 +22,7 @@ export function useAssistantHooks(scope: AgentScope, ownerId?: string, enabled =
     enabled,
     queryKey: assistantKeys.hooks(scope, ownerId ?? ''),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-hooks', {
+      const { data, error, response } = await api.GET('/agent-hooks', {
         params: { query: { scope, ...(ownerId ? { ownerId } : {}) } },
       });
       if (error) fail(error, response);
@@ -40,7 +40,7 @@ export function useCreateAssistantHook() {
   const refresh = useRefreshHooks();
   return useMutation({
     mutationFn: async (body: AssistantHookRequest) => {
-      const { data, error, response } = await api.POST('/assistant-hooks', { body });
+      const { data, error, response } = await api.POST('/agent-hooks', { body });
       if (error) fail(error, response);
       return data;
     },
@@ -52,7 +52,7 @@ export function useDeleteAssistantHook() {
   const refresh = useRefreshHooks();
   return useMutation({
     mutationFn: async (hookId: string) => {
-      const { error, response } = await api.DELETE('/assistant-hooks/{hookId}', {
+      const { error, response } = await api.DELETE('/agent-hooks/{hookId}', {
         params: { path: { hookId } },
       });
       if (error) fail(error, response);
@@ -71,10 +71,9 @@ export function useAssistantConfirmations() {
 
 /** A person's decision: confirm or refuse, and for a script that asks to
  * read the conversation (readChannel) whether it may. */
-export type Decision = Omit<
-  components['schemas']['AssistantConfirmationAcceptance'],
-  'callHash'
-> & { confirm: boolean };
+export type Decision = Omit<components['schemas']['AgentConfirmationAcceptance'], 'callHash'> & {
+  confirm: boolean;
+};
 
 /** Confirms (accepts) or refuses (rejects) the call shown to the caller:
  * a confirmation names it by its hash, so one changed since is refused. */
@@ -92,7 +91,7 @@ export function useHookOwners(scope: 'channel' | 'agent') {
   return useQuery({
     queryKey: [...assistantKeys.allHooks, 'owners', scope],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-hooks/owners', {
+      const { data, error, response } = await api.GET('/agent-hooks/owners', {
         params: { query: { scope } },
       });
       if (error) fail(error, response);

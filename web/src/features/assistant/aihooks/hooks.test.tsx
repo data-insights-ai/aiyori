@@ -109,7 +109,7 @@ test('a rule’s end shows in the person’s language and time zone', async () =
     createdBy: '0193a5d0-0000-7000-b000-000000000002',
     createdAt: '2026-01-01T00:00:00Z',
   };
-  server.use(http.get('*/api/v1/assistant-hooks', () => HttpResponse.json({ items: [hook] })));
+  server.use(http.get('*/api/v1/agent-hooks', () => HttpResponse.json({ items: [hook] })));
   renderPage(MyAgentRulesPage);
   expect(await screen.findByText(/bis 02\.03\.2026/)).toBeInTheDocument();
 });

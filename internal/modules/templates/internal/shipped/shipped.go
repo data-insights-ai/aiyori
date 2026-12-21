@@ -20,7 +20,7 @@ import (
 
 // Load reads every *.yaml of fsys, by name, as JSON and checks its form against the
 // format and the workflow catalog; the owners' checks need a context and
-// run in validateAssistantTemplate and the module's test of every shipped
+// run in validateAgentTemplate and the module's test of every shipped
 // definition. A definition that does not hold is an error, so a broken
 // one stops the build of the module.
 func Load(fsys fs.FS, cat definition.Catalog) ([]definition.Definition, error) {

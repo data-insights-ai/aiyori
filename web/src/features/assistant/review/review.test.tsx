@@ -12,7 +12,7 @@ import { KeptAnswer, ReviewAnswer } from './ReviewAnswer';
 
 const held: AnswerPreview = {
   answerId: '01900000-0000-7000-8000-000000000004',
-  assistantId: '01900000-0000-7000-8000-000000000002',
+  agentId: '01900000-0000-7000-8000-000000000002',
   channelId: '01900000-0000-7000-8000-000000000003',
   text: 'The offer is 40 seats. [Acme offer](https://docs.google.com/document/d/acme/edit)',
   textHash: 'b'.repeat(64),
@@ -35,8 +35,8 @@ function wrap(ui: React.ReactNode) {
 test('the person who asked reads the held answer with its sources and posts exactly that text', async () => {
   const decided: { post: boolean; textHash: string }[] = [];
   server.use(
-    http.get('/assistant-answers/{answerId}/preview', ({ response }) => response(200).json(held)),
-    http.put('/assistant-answers/{answerId}/preview/decision', async ({ request, response }) => {
+    http.get('/agent-answers/{answerId}/preview', ({ response }) => response(200).json(held)),
+    http.put('/agent-answers/{answerId}/preview/decision', async ({ request, response }) => {
       const body = await request.json();
       decided.push(body);
       return response(200).json({ ...held, decision: 'posted', decidedAt: held.createdAt });
@@ -78,7 +78,7 @@ test('everyone else reads only that the answer waits for its person', () => {
 
 test('a kept answer opens again for its person only', async () => {
   server.use(
-    http.get('/assistant-answers/{answerId}/preview', ({ response }) =>
+    http.get('/agent-answers/{answerId}/preview', ({ response }) =>
       response(200).json({ ...held, decision: 'private', decidedAt: held.createdAt }),
     ),
   );

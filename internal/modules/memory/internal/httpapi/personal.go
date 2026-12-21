@@ -13,7 +13,7 @@ import (
 )
 
 // Personal is the module's part of a person's data: their notes and their
-// name on the channels' entries, in the export as assistantNotes and
+// name on the channels' entries, in the export as agentNotes and
 // channelEntries. It erases with the parts after the core (StageData):
 // notes and entries only record the person, nothing of the module writes
 // as them. A demo visitor's entries go first, those of its messages and
@@ -39,7 +39,7 @@ func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) modul
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
 			kept, err := s.AllOf(ctx, me)
 			return func(w module.ExportWriter) {
-				w.Items("assistantNotes", module.All(kept.Notes, toNote))
+				w.Items("agentNotes", module.All(kept.Notes, toNote))
 				w.Items("channelEntries", module.All(kept.Entries, toEntry))
 			}, err
 		},

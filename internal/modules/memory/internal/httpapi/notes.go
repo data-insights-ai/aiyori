@@ -12,45 +12,45 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 )
 
-// ListAssistantNotes implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantNotes(ctx context.Context, r api.ListAssistantNotesRequestObject) (api.ListAssistantNotesResponseObject, error) {
-	notes, err := h.notes.Notes(ctx, uuid.UUID(r.AssistantId))
+// ListAgentNotes implements api.StrictServerInterface.
+func (h *Handlers) ListAgentNotes(ctx context.Context, r api.ListAgentNotesRequestObject) (api.ListAgentNotesResponseObject, error) {
+	notes, err := h.notes.Notes(ctx, uuid.UUID(r.AgentId))
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	out := api.ListAssistantNotes200JSONResponse{Items: make([]api.AssistantNote, len(notes))}
+	out := api.ListAgentNotes200JSONResponse{Items: make([]api.AgentNote, len(notes))}
 	for i, n := range notes {
 		out.Items[i] = toNote(n)
 	}
 	return out, nil
 }
 
-// CreateAssistantNote implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistantNote(ctx context.Context, r api.CreateAssistantNoteRequestObject) (api.CreateAssistantNoteResponseObject, error) {
-	n, err := h.notes.AddNote(ctx, uuid.UUID(r.AssistantId), r.Body.Text)
+// CreateAgentNote implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentNote(ctx context.Context, r api.CreateAgentNoteRequestObject) (api.CreateAgentNoteResponseObject, error) {
+	n, err := h.notes.AddNote(ctx, uuid.UUID(r.AgentId), r.Body.Text)
 	if err != nil {
-		return nil, err
+		return nil, h.hosted(ctx, r.AgentId, err)
 	}
-	return api.CreateAssistantNote201JSONResponse(toNote(n)), nil
+	return api.CreateAgentNote201JSONResponse(toNote(n)), nil
 }
 
-// UpdateAssistantNote implements api.StrictServerInterface.
-func (h *Handlers) UpdateAssistantNote(ctx context.Context, r api.UpdateAssistantNoteRequestObject) (api.UpdateAssistantNoteResponseObject, error) {
+// UpdateAgentNote implements api.StrictServerInterface.
+func (h *Handlers) UpdateAgentNote(ctx context.Context, r api.UpdateAgentNoteRequestObject) (api.UpdateAgentNoteResponseObject, error) {
 	n, err := h.notes.UpdateNote(ctx, uuid.UUID(r.NoteId), r.Body.Text)
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateAssistantNote200JSONResponse(toNote(n)), nil
+	return api.UpdateAgentNote200JSONResponse(toNote(n)), nil
 }
 
-// DeleteAssistantNote implements api.StrictServerInterface.
-func (h *Handlers) DeleteAssistantNote(ctx context.Context, r api.DeleteAssistantNoteRequestObject) (api.DeleteAssistantNoteResponseObject, error) {
+// DeleteAgentNote implements api.StrictServerInterface.
+func (h *Handlers) DeleteAgentNote(ctx context.Context, r api.DeleteAgentNoteRequestObject) (api.DeleteAgentNoteResponseObject, error) {
 	if err := h.notes.DeleteNote(ctx, uuid.UUID(r.NoteId)); err != nil {
 		return nil, err
 	}
-	return api.DeleteAssistantNote204Response{}, nil
+	return api.DeleteAgentNote204Response{}, nil
 }
 
-func toNote(n memory.Note) api.AssistantNote {
-	return api.AssistantNote{Id: types.UUID(n.ID), AssistantId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
+func toNote(n memory.Note) api.AgentNote {
+	return api.AgentNote{Id: types.UUID(n.ID), AgentId: types.UUID(n.AssistantID), Text: n.Text, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
 }

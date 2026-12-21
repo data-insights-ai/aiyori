@@ -210,7 +210,9 @@ func tagPage(tag *openapi3.Tag, ops []operation) string {
 	fmt.Fprintf(&b, "---\noutline: 2\n---\n\n# %s\n\n%s\n\n", tag.Name, Prose(tag.Description))
 	scopes := map[string]bool{}
 	for _, o := range ops {
-		scopes[o.Scope] = true
+		for _, s := range api.Scopes(o.Method, o.Op) {
+			scopes[s] = true
+		}
 	}
 	b.WriteString("## Scopes\n\nAn API key needs one of these scopes for each operation, as [Build an agent](../../how-to/build-an-agent.md) explains: " +
 		"`<tag>:read` for reading, `<tag>:write` for changing, `admin` for what only admins may do.\n\n")

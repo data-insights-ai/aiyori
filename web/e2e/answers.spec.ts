@@ -68,7 +68,7 @@ test('a mentioned assistant streams its answer into the thread', async ({ page }
   const thread = await ask(page, 'what is left before we deploy?', () => holdAnswers(page));
   const answer = thread
     .getByRole('feed', { name: 'Replies' })
-    .getByRole('article', { name: /^Release Helper, assistant/ });
+    .getByRole('article', { name: /^Release Helper, agent/ });
   await expect(answer).toHaveAttribute('aria-busy', 'true');
   await expect(answer.getByText('Ask me again if something is missing.')).toBeVisible();
   await expectAccessible(page);

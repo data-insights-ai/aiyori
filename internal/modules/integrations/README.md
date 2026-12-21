@@ -47,7 +47,8 @@ composer; a workflow hears its own webhook and calls URLs through it
   receivers deduplicate by `X-Aiyori-Delivery`. Message text comes from
   `BodyReader`, so an encrypted channel sends nothing.
 - An outgoing webhook and a slash command are triggers on their
-  integration's account, an agent of runtime `none` (ADR 0040, step 3):
+  integration's account, a workflow's account, never asked as an agent
+  (ADR 0040, step 3):
   each firing is an invocation of it (`Invocations.Fire`), with its
   asker, conversation and trigger, logged as its delivery is queued
   (`webhooks/outgoing.go`) or before its call (`slashcommands`) and

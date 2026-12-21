@@ -101,7 +101,7 @@ func (s *Service) CreateKey(ctx context.Context, in NewKey) (KeyView, error) {
 		return KeyView{}, err
 	}
 	if !s.models.Catalog().Providers()[in.Provider] {
-		return KeyView{}, invalid("provider", "one of listAssistantModels")
+		return KeyView{}, invalid("provider", "one of listAgentModels")
 	}
 	if k.MonthlyLimit, k.PersonLimit, err = limitsFor(k.Scope, in.MonthlyLimit, in.PersonLimit); err != nil {
 		return KeyView{}, err

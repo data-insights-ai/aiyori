@@ -40,7 +40,7 @@ func (h *Handlers) UpdateWorkspaceSettings(ctx context.Context, r api.UpdateWork
 	w, err := h.parts.Settings.UpdateWorkspace(ctx, settings.Change{
 		Name: b.Name, DefaultLanguage: (*string)(b.DefaultLanguage), TimeZone: b.TimeZone,
 		ChannelCreation: (*identity.Who)(b.ChannelCreation), GroupCreation: (*identity.Who)(b.GroupCreation), Invitations: (*identity.Who)(b.Invitations),
-		EmojiCreation: (*identity.Who)(b.EmojiCreation), ServiceAccountCreation: (*identity.Who)(b.ServiceAccountCreation),
+		EmojiCreation: (*identity.Who)(b.EmojiCreation), ServiceAccountCreation: (*identity.Who)(b.ExternalAgentCreation),
 		NotifyAllMembers:  b.NotifyAllMembers,
 		EditWindowMinutes: b.EditWindowMinutes, DeleteWindowMinutes: b.DeleteWindowMinutes,
 		MaxUploadSize: b.MaxUploadSize, MaxAttachments: b.MaxAttachmentsPerMessage, LinkPreviews: b.LinkPreviews,
@@ -102,7 +102,7 @@ func toSettings(w identity.Workspace, l identity.Limits) api.WorkspaceSettings {
 	return api.WorkspaceSettings{
 		Name: w.Name, LogoUpdatedAt: w.LogoUpdatedAt, DefaultLanguage: api.WorkspaceLanguage(w.DefaultLanguage), TimeZone: w.TimeZone,
 		ChannelCreation: api.Who(w.ChannelCreation), GroupCreation: api.Who(w.GroupCreation), Invitations: api.Who(w.Invitations),
-		EmojiCreation: api.Who(w.EmojiCreation), ServiceAccountCreation: api.Who(w.ServiceAccountCreation), NotifyAllMembers: w.NotifyAllMembers,
+		EmojiCreation: api.Who(w.EmojiCreation), ExternalAgentCreation: api.Who(w.ServiceAccountCreation), NotifyAllMembers: w.NotifyAllMembers,
 		EditWindowMinutes: w.EditWindowMinutes, DeleteWindowMinutes: w.DeleteWindowMinutes,
 		MaxUploadSize: w.MaxUploadSize, MaxAttachmentsPerMessage: w.MaxAttachments, LinkPreviews: w.LinkPreviews,
 		EncryptedChannels: w.EncryptedChannels,

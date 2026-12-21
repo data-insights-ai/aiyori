@@ -55,6 +55,8 @@ func statusOf(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, chat.ErrInvalidInput), errors.Is(err, reminders.ErrInvalidInput):
 		return http.StatusUnprocessableEntity
+	case errors.Is(err, identity.ErrWrongRuntime): // the app's problem type
+		return http.StatusConflict
 	}
 	return http.StatusInternalServerError
 }
@@ -67,7 +69,7 @@ type client struct {
 	as      uuid.UUID
 }
 
-func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *client {
+func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts, runtimes ...identity.RuntimeTeller) *client {
 	known := chattest.Accounts{}
 	for id := range accounts.Enabled {
 		known[id] = true
@@ -79,7 +81,7 @@ func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts) *clien
 	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService, memory.WithClock(clock))
 	parts := memorytest.PartsOf(service)
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) { apitest.Error(w, err, statusOf(err)) }
-	h := httpapi.NewHandlers(parts.Record, parts.Notes)
+	h := httpapi.NewHandlers(parts.Record, parts.Notes, teller(runtimes))
 	strict := api.NewStrictHandlerWithOptions(all{Handlers: h, ProposalsAPI: notifytest.ProposalHandlers(h.Proposals())}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
@@ -166,27 +168,27 @@ func TestTheNoteOperations(t *testing.T) {
 	accounts.Assistants[mine] = ada
 	c := newClient(t, now, accounts)
 	c.as = ada
-	created := c.do(http.MethodPost, "/assistants/"+mine.String()+"/notes", map[string]any{"text": "Answer in German"})
+	created := c.do(http.MethodPost, "/agents/"+mine.String()+"/notes", map[string]any{"text": "Answer in German"})
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.Code, created.Body)
 	}
-	note := decode[api.AssistantNote](t, created)
-	if rec := c.do(http.MethodPatch, "/assistant-notes/"+note.Id.String(), map[string]any{"text": "Answer in English"}); rec.Code != http.StatusOK {
+	note := decode[api.AgentNote](t, created)
+	if rec := c.do(http.MethodPatch, "/agent-notes/"+note.Id.String(), map[string]any{"text": "Answer in English"}); rec.Code != http.StatusOK {
 		t.Errorf("update: %d", rec.Code)
 	}
-	list := decode[api.AssistantNoteList](t, c.do(http.MethodGet, "/assistants/"+mine.String()+"/notes", nil))
+	list := decode[api.AgentNoteList](t, c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil))
 	if len(list.Items) != 1 || list.Items[0].Text != "Answer in English" {
 		t.Errorf("list: %+v", list.Items)
 	}
 	c.as = bob
-	if rec := c.do(http.MethodGet, "/assistants/"+mine.String()+"/notes", nil); rec.Code != http.StatusNotFound {
+	if rec := c.do(http.MethodGet, "/agents/"+mine.String()+"/notes", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("Bob lists: %d", rec.Code)
 	}
-	if rec := c.do(http.MethodDelete, "/assistant-notes/"+note.Id.String(), nil); rec.Code != http.StatusNotFound {
+	if rec := c.do(http.MethodDelete, "/agent-notes/"+note.Id.String(), nil); rec.Code != http.StatusNotFound {
 		t.Errorf("Bob deletes: %d", rec.Code)
 	}
 	c.as = ada
-	if rec := c.do(http.MethodDelete, "/assistant-notes/"+note.Id.String(), nil); rec.Code != http.StatusNoContent {
+	if rec := c.do(http.MethodDelete, "/agent-notes/"+note.Id.String(), nil); rec.Code != http.StatusNoContent {
 		t.Errorf("delete: %d", rec.Code)
 	}
 }
@@ -210,6 +212,38 @@ func (c *client) said(author, member uuid.UUID, markdown string) (chat.ChannelVi
 		c.t.Fatal(err)
 	}
 	return channel, message
+}
+
+// teller is the first of runtimes, nil for none.
+func teller(runtimes []identity.RuntimeTeller) identity.RuntimeTeller {
+	if len(runtimes) == 0 {
+		return nil
+	}
+	return runtimes[0]
+}
+
+// managedElsewhere manages one agent of the other runtime.
+type managedElsewhere struct{ id uuid.UUID }
+
+func (m managedElsewhere) WrongRuntime(_ context.Context, id uuid.UUID, _ identity.Runtime) error {
+	if id == m.id {
+		return identity.ErrWrongRuntime
+	}
+	return nil
+}
+
+// An external agent's notes answer wrongRuntime to whoever manages it,
+// and not found for every other id, as before (ADR 0040).
+func TestNotesOfTheOtherRuntimeAnswerWrongRuntime(t *testing.T) {
+	ada, outside := uuid.NewV7(), uuid.NewV7()
+	c := newClient(t, time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC), memorytest.NewAccounts(ada), managedElsewhere{outside})
+	c.as = ada
+	if rec := c.do(http.MethodGet, "/agents/"+outside.String()+"/notes", nil); rec.Code != http.StatusConflict {
+		t.Errorf("the manager: %d", rec.Code)
+	}
+	if rec := c.do(http.MethodGet, "/agents/"+uuid.NewV7().String()+"/notes", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("any other id: %d", rec.Code)
+	}
 }
 
 // acceptThroughTheProposals has the assistant find nothing to decide and

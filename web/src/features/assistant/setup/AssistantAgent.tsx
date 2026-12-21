@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import {
-  Button,
-  Loading,
-  Notice,
-  NoticeBody,
-  NoticeText,
-  NoticeTitle,
-  Stack,
-} from '@data-insights-ai/ui';
-import { Plus } from 'lucide-react';
+import { Loading, Notice, NoticeBody, NoticeText, NoticeTitle, Stack } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
 import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
-import { useCreating } from '../../../ui/lists/collection';
 import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
 import type { AgentPlace } from '../../slots';
@@ -25,9 +15,15 @@ import { AssistantDialog, modelLabel } from './AssistantDialog';
 import { firstModel } from '../model';
 import { AssistantFieldset, useAssistantFields } from './AssistantForm';
 import { noLimit } from './ConnectorLimit';
-import { type AssistantRequest, useAssistantModels, useAssistants, useCreateAssistant } from '..';
+import {
+  type AssistantRequest,
+  useAssistant,
+  useAssistantModels,
+  useAssistants,
+  useCreateAssistant,
+} from '..';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 // The assistants on the Agents pages (slot agentKinds): the page lists
 // every agent; these are what an assistant adds there.
@@ -44,8 +40,8 @@ export function AssistantsLead({ place }: { place: AgentPlace }) {
       {catalog && !catalog.items.some((m) => m.keyed) && (
         <Notice tone="warn">
           <NoticeText>
-            <NoticeTitle>{t('assistants.noKey')}</NoticeTitle>
-            <NoticeBody>{t('assistants.noKeyBody')}</NoticeBody>
+            <NoticeTitle>{t('agents.noKey')}</NoticeTitle>
+            <NoticeBody>{t('agents.noKeyBody')}</NoticeBody>
           </NoticeText>
         </Notice>
       )}
@@ -53,33 +49,25 @@ export function AssistantsLead({ place }: { place: AgentPlace }) {
   );
 }
 
-/** "New assistant": one's own in the settings, the organization's in the
- * administration. */
-export function NewAssistantAction({
+/** The form of a new hosted agent, after "New agent" chose it: one's own
+ * in the settings, the organization's in the administration. */
+export function NewAssistant({
   place,
   onCreated,
+  onClose,
 }: {
   place: AgentPlace;
   onCreated: () => void;
+  onClose: () => void;
 }) {
-  const { t } = useTranslation();
-  const creating = useCreating();
   const models = useAssistantModels().data?.items ?? [];
   return (
-    <>
-      <Button variant="primary" size="sm" onClick={creating.start}>
-        <Plus aria-hidden />
-        {t('assistants.create')}
-      </Button>
-      {creating.opened && (
-        <NewAssistant
-          owner={place === 'settings' ? 'me' : 'organization'}
-          models={models}
-          onCreated={onCreated}
-          onClose={creating.close}
-        />
-      )}
-    </>
+    <NewAssistantForm
+      owner={place === 'settings' ? 'me' : 'organization'}
+      models={models}
+      onCreated={onCreated}
+      onClose={onClose}
+    />
   );
 }
 
@@ -98,16 +86,12 @@ export function AssistantRecord({
   const { t } = useTranslation();
   const me = useMe().data?.id;
   const name = useNames();
-  const assistants = useAssistants();
+  const record = useAssistant(agentId);
   const catalog = useAssistantModels();
-  const assistant = assistants.data?.find((a) => a.id === agentId);
+  const assistant = record.data;
   if (!assistant) {
     // A record that did not load says so; the dialog waits for it.
-    return assistants.error ? (
-      <ErrorText error={assistants.error} />
-    ) : (
-      <Loading label={t('ui.loading')} />
-    );
+    return record.error ? <ErrorText error={record.error} /> : <Loading label={t('ui.loading')} />;
   }
   const admin = place === 'admin';
   const owner = assistant.ownerId;
@@ -132,14 +116,14 @@ export function AssistantDetail({ agentId }: { agentId: string }) {
   return (
     <>
       {` · ${modelLabel(assistant, models)}`}
-      {assistant.default && ` · ${t('assistants.default')}`}
+      {assistant.default && ` · ${t('agents.default')}`}
     </>
   );
 }
 
-/** Creates an assistant for owner. One's own then offers a morning
+/** Creates a hosted agent for owner. One's own then offers a morning
  * summary in the same dialog; any other closes it. */
-function NewAssistant({
+function NewAssistantForm({
   owner,
   models,
   onCreated,
@@ -165,10 +149,10 @@ function NewAssistant({
   });
   return (
     <FormDialog
-      eyebrow={t('assistants.eyebrow')}
-      title={t('assistants.create')}
-      lede={t('assistants.intro')}
-      submitLabel={t('assistants.createAction')}
+      eyebrow={t('agents.eyebrow')}
+      title={t('agents.create')}
+      lede={t('agents.intro')}
+      submitLabel={t('agents.createAction')}
       pending={create.isPending}
       onClose={onClose}
       onSubmit={() => {
@@ -198,17 +182,15 @@ function NewAssistant({
         create.data && owner === 'me' ? (
           <Stack gap={16}>
             <Notice tone="ok" variant="line">
-              <NoticeTitle>
-                {t('assistants.created', { name: create.data.displayName })}
-              </NoticeTitle>
+              <NoticeTitle>{t('agents.created', { name: create.data.displayName })}</NoticeTitle>
             </Notice>
-            <MorningSummary assistantId={create.data.id} name={create.data.displayName} />
+            <MorningSummary agentId={create.data.id} name={create.data.displayName} />
           </Stack>
         ) : undefined
       }
     >
       <AssistantFieldset id={id} fields={fields} set={set} models={models} />
-      <ErrorText error={create.error} invalid={t('assistants.invalid')} />
+      <ErrorText error={create.error} invalid={t('agents.invalid')} />
     </FormDialog>
   );
 }
