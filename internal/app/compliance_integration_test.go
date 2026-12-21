@@ -132,6 +132,7 @@ type complianceWorld struct {
 	parts    module.ChatParts
 	audits   *audit.Service
 	built    []module.Built
+	core     module.Core
 }
 
 func complianceOn(t *testing.T, pool *pgxbackend.Pool, now func() time.Time) complianceWorld {
@@ -177,7 +178,7 @@ func complianceOn(t *testing.T, pool *pgxbackend.Pool, now func() time.Time) com
 		Chats: cores.ChatRecords(chats, chatParts), Notifications: module.NewNotifications(notifications, notifyParts),
 		Audit: audits, Parts: parts, Hold: legalHold(built),
 	}, compliance.Fixed{RunRetention: 30 * compliance.Day, AuditRetention: audit.DefaultRetention}, compliance.WithClock(now))
-	return complianceWorld{pool: pool, policies: policies, accounts: people, chats: chats, parts: chatParts, audits: audits, built: built}
+	return complianceWorld{pool: pool, policies: policies, accounts: people, chats: chats, parts: chatParts, audits: audits, built: built, core: core}
 }
 
 // partFields counts what the parts write into an export, by field.

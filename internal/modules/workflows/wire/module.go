@@ -123,10 +123,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		}))
 		// The upgrade's copy of integrations, event rules and recurring
 		// tasks: at start, and again for what a rollback's release added.
-		copier := copies.NewService(copies.Ports{
-			Store: store, Webhooks: calls, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Now: time.Now,
-		})
-		core.Background("workflows-copies", module.Round(core.Logger, "workflows copies", copyEvery, copier.Copy))
+		core.Background("workflows-copies", module.Round(core.Logger, "workflows copies", copyEvery, copier(core, store, calls).Copy))
 	}
 	handlers := httpapi.NewHandlers(s, r)
 	return module.Provides{
@@ -329,4 +326,18 @@ func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) modu
 		}
 		return hear(ctx, ids)
 	}
+}
+
+// Copier is the upgrade's copy of webhooks, event rules and recurring
+// tasks into workflows (ADR 0037) on core's database and the integrations
+// module's service, as each api replica runs it; the upgrade's test runs
+// it once.
+func Copier(core module.Core, hooks *integrations.Service) *copies.Service {
+	return copier(core, postgres.NewStore(core.Pool, core.Events, &jobs.Queue{}, core.Audit), hooks)
+}
+
+func copier(core module.Core, store workflows.Store, hooks *integrations.Service) *copies.Service {
+	return copies.NewService(copies.Ports{
+		Store: store, Webhooks: hooks, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Now: time.Now,
+	})
 }

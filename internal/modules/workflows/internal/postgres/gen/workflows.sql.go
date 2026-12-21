@@ -407,8 +407,8 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 const insertCopiedWorkflow = `-- name: InsertCopiedWorkflow :execrows
 INSERT INTO workflows.workflows
     (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $8,
-    $9, $10, CASE WHEN $7::boolean THEN $8 END)
+VALUES ($1, $2, $3, $4, $5, $6, $7::boolean, 1, $8::timestamptz, $8::timestamptz,
+    $9, $10, CASE WHEN $7::boolean THEN $8::timestamptz END)
 ON CONFLICT (id) DO NOTHING
 `
 
