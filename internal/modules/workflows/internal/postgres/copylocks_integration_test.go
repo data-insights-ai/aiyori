@@ -7,10 +7,12 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
@@ -55,8 +57,8 @@ func TestACopyThatFailsLeavesItsSourceUncopied(t *testing.T) {
 }
 
 // A copy deleted while another replica waits to copy its source is not
-// copied again: the replica waits on the copy lock the deletion holds,
-// then finds the tombstone.
+// copied again: the deletion holds the copy lock, as Retiring.Delete
+// takes it, and the replica, waiting on it, then finds the tombstone.
 func TestACopyDeletedWhileAnotherReplicaCopiesStaysDeleted(t *testing.T) {
 	pool, store := open(t)
 	ctx := context.Background()
@@ -64,20 +66,24 @@ func TestACopyDeletedWhileAnotherReplicaCopiesStaysDeleted(t *testing.T) {
 	if _, err := store.InsertCopy(ctx, workflows.Copy{Workflow: w}); err != nil {
 		t.Fatal(err)
 	}
-	deleting := hold(t, pool)
-	if _, err := deleting.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('workflows.copy:' || $1::uuid::text, 0))", w.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := deleting.Exec(ctx, "INSERT INTO workflows.copy_tombstones (workflow_id, deleted_at) VALUES ($1, now())", w.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := deleting.Exec(ctx, "DELETE FROM workflows.workflows WHERE id = $1", w.ID); err != nil {
+	deleted, release := make(chan error, 1), make(chan struct{})
+	var deleting, copying sync.WaitGroup
+	deleting.Go(func() {
+		_ = store.InCopy(ctx, w.ID, func(ctx context.Context) error {
+			err := store.Delete(ctx, w.ID, workflowstest.NoHolds, workflows.Event{WorkflowID: w.ID})
+			deleted <- err
+			<-release
+			return err
+		})
+	})
+	if err := <-deleted; err != nil {
 		t.Fatal(err)
 	}
 	var added bool
 	var st workflows.CopyState
-	waitFor(t, pool, deleting, func() {
-		err := store.InCopy(ctx, w.ID, func(ctx context.Context) error {
+	var copyErr error
+	copying.Go(func() {
+		copyErr = store.InCopy(ctx, w.ID, func(ctx context.Context) error {
 			var err error
 			if st, err = store.CopyOf(ctx, w.ID); err != nil {
 				return err
@@ -85,12 +91,13 @@ func TestACopyDeletedWhileAnotherReplicaCopiesStaysDeleted(t *testing.T) {
 			added, err = store.InsertCopy(ctx, workflows.Copy{Workflow: w})
 			return err
 		})
-		if err != nil {
-			t.Error(err)
-		}
 	})
-	if !st.Deleted || added {
-		t.Errorf("after the deletion: %+v, added again %v", st, added)
+	testdb.AwaitLockWait(t, pool, 1)
+	close(release)
+	deleting.Wait()
+	copying.Wait()
+	if copyErr != nil || !st.Deleted || added {
+		t.Errorf("after the deletion: %+v, added again %v, %v", st, added, copyErr)
 	}
 	if _, err := store.Workflow(ctx, w.ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("the deleted copy came back: %v", err)

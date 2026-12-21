@@ -3426,14 +3426,14 @@ export interface paths {
         post?: never;
         /**
          * Remove an event rule of a channel the caller manages.
-         * @description An answer the rule started stays, and names the rule no longer.
+         * @description An answer the rule started stays, and names the rule no longer. 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
          */
         delete: operations["deleteAgentEventRule"];
         options?: never;
         head?: never;
         /**
          * Change, pause or resume an event rule of a channel the caller manages.
-         * @description Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`.
+         * @description Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`, or when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
          */
         patch: operations["updateAgentEventRule"];
         trace?: never;
@@ -3949,7 +3949,7 @@ export interface paths {
         post?: never;
         /**
          * Cancel a follow-up, a recurring task or a long job.
-         * @description For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed.
+         * @description For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed. 409 for a recurring task the upgrade to 0.5.0 copied into a workflow, which is deleted instead.
          */
         delete: operations["cancelAgentTask"];
         options?: never;

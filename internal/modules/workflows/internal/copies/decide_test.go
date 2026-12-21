@@ -30,6 +30,7 @@ func TestTheSourceIsWhatItsCopyIs(t *testing.T) {
 		copyOff:  {gone: {stepNone, stepNone}, uncopied: {stepPause, stepPause}, active: {stepPause, stepPause}, paused: {stepNone, stepNone}},
 	}
 	for c, sources := range want {
+		sources[module.CopySourcePrivileged] = sources[active] // privileged is active to the rule
 		for src, steps := range sources {
 			for i, personal := range []bool{false, true} {
 				got := decide(c, src, personal)

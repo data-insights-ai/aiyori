@@ -513,8 +513,8 @@ workflow, by itself, with no step of the operator's:
   that never ran goes once its source is deleted (after a rollback), but
   a person's.
 - **The source follows its copy.** One rule: the source is active while
-  its copy runs as it was copied, paused while the copy is disabled or
-  has a version written since (a recurring task, which has no pause, is
+  its copy runs as it was copied, paused while the copy is disabled,
+  has a version written since or an owner who may no longer sign in (a recurring task, which has no pause, is
   deleted), and deleted once the copy is; a deleted copy keeps its id
   until then, so it never comes back. A paused command becomes its
   workflow's endpoint, which the release before ignores; a resumed one

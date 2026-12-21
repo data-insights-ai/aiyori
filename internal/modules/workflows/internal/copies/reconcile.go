@@ -94,6 +94,9 @@ const (
 // for review or of a person gone. A source marked copied whose copy is gone
 // was deleted with it: it is marked only with its copy stored.
 func decide(c copyState, src module.CopySource, personal bool) step {
+	if src == module.CopySourcePrivileged {
+		src = module.CopySourceActive
+	}
 	switch {
 	case c == copyDeleted:
 		return stepDelete
@@ -155,12 +158,24 @@ func (s *Service) follow(ctx context.Context, id uuid.UUID) (step, error) {
 	if err != nil {
 		return stepNone, err
 	}
-	c := stateOf(st)
+	c, err := s.running(ctx, st)
+	if err != nil {
+		return stepNone, err
+	}
 	src, err := s.source(ctx, id)
 	if err != nil {
 		return stepNone, err
 	}
-	switch took := decide(c, src, st.Workflow.Personal()); took {
+	took := decide(c, src, st.Workflow.Personal())
+	if took == stepNone && c == copyOn && src == module.CopySourcePrivileged {
+		// Its owner may have stopped being an admin since it was resumed.
+		may, err := s.mayReachInternal(ctx, id)
+		if err != nil || may {
+			return stepNone, err
+		}
+		took = stepActivate
+	}
+	switch took {
 	case stepActivate:
 		return took, s.activate(ctx, st.Workflow)
 	case stepPause:
@@ -189,21 +204,53 @@ func (s *Service) source(ctx context.Context, id uuid.UUID) (module.CopySource, 
 	return s.p.Rules.CopySource(ctx, id)
 }
 
-// activate makes the source of w active: a webhook as the workflow's
-// owner, reaching internal hosts only while the workflow may, as
-// workflows.Service.PrivilegedNow decides: a workspace workflow, or one
-// whose owner is an admin now.
-func (s *Service) activate(ctx context.Context, w workflows.Workflow) error {
-	internal := w.Workspace()
-	if !internal && w.OwnerID != zero {
-		p, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, zero)
-		if err != nil && !refused(err) {
-			return err
-		}
-		internal = err == nil && p.ActsAsAdmin()
+// running is the state of the copy st, but a copy enabled for an owner who
+// may no longer sign in is off: it pauses at its next run (ownerLost),
+// and its source fires nothing for them meanwhile.
+func (s *Service) running(ctx context.Context, st workflows.CopyState) (copyState, error) {
+	c, w := stateOf(st), st.Workflow
+	if c != copyOn || w.Workspace() {
+		return c, nil
 	}
-	return s.set(ctx, w.ID, module.CopySourceActive, w.OwnerID, internal)
+	_, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, zero)
+	switch {
+	case w.OwnerID == zero || refused(err):
+		return copyOff, nil
+	case err != nil:
+		return c, err
+	}
+	return c, nil
 }
+
+// activate makes the source of w active: a webhook as the workflow's
+// owner, reaching internal hosts only while the workflow may.
+func (s *Service) activate(ctx context.Context, w workflows.Workflow) error {
+	may, err := s.mayReachInternal(ctx, w.ID)
+	if err != nil {
+		return err
+	}
+	return s.set(ctx, w.ID, module.CopySourceActive, w.OwnerID, may)
+}
+
+// mayReachInternal asks the workflows service (PrivilegedNow); without
+// one, nothing may.
+func (s *Service) mayReachInternal(ctx context.Context, id uuid.UUID) (bool, error) {
+	p := s.privileges.Load()
+	if p == nil {
+		return false, nil
+	}
+	return (*p).PrivilegedNow(ctx, id)
+}
+
+// Privileges says whether a workflow may reach hosts admins listed as
+// internal; the workflows service answers it.
+type Privileges interface {
+	PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// UsePrivileges sets who says it, once that service is built: it is built
+// on the store that uses this copy (Retiring).
+func (s *Service) UsePrivileges(p Privileges) { s.privileges.Store(&p) }
 
 // set makes the source of id to; the module that holds none of it
 // changes nothing.

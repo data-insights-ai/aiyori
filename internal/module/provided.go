@@ -219,6 +219,9 @@ const (
 	CopySourceUncopied CopySource = "uncopied"
 	CopySourceActive   CopySource = "active"
 	CopySourcePaused   CopySource = "paused"
+	// CopySourcePrivileged is active and reaching hosts admins listed as
+	// internal: a webhook an admin made.
+	CopySourcePrivileged CopySource = "privileged"
 )
 
 // Copies is what the assistant module hands the workflows module on the

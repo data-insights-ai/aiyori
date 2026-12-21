@@ -216,6 +216,6 @@ func toEventRule(r gen.AssistantEventRule) rules.Rule {
 	return rules.Rule{
 		ID: r.ID, ChannelID: r.ChannelID, AssistantID: r.AssistantID, Name: r.Name, Kind: rules.Kind(r.Kind), Words: r.Words,
 		Pattern: r.Pattern, SenderID: maybe.Value(r.SenderID), Instruction: r.Instruction, AfterMinutes: int(r.AfterMinutes),
-		Paused: r.Paused, CreatedBy: maybe.Value(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Paused: r.Paused, CreatedBy: maybe.Value(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Copied: r.CopiedAt != nil,
 	}
 }

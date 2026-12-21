@@ -69,6 +69,8 @@ func (s *Service) CopySource(ctx context.Context, id uuid.UUID) (module.CopySour
 		return module.CopySourceUncopied, nil
 	case i.PausedAt != nil && i.Kind != KindCommand:
 		return module.CopySourcePaused, nil
+	case i.Privileged:
+		return module.CopySourcePrivileged, nil
 	}
 	return module.CopySourceActive, nil
 }

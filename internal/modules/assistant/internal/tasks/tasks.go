@@ -119,6 +119,9 @@ type AssistantTask struct {
 	// through: only a confirmed or a person-set instruction counts as the
 	// person's own words to the run it wakes (ADR 0031).
 	ConfirmedBy uuid.UUID
+	// Copied: the upgrade to 0.5.0 copied a recurring task into a workflow,
+	// which runs it and is changed in its place (ADR 0037).
+	Copied bool
 	// Withheld says the listing left out what another person's item does
 	// and where (AssistantTasks).
 	Withheld bool

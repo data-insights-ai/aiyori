@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -72,7 +73,10 @@ type Ports struct {
 }
 
 // Service copies.
-type Service struct{ p Ports }
+type Service struct {
+	p          Ports
+	privileges atomic.Pointer[Privileges]
+}
 
 // NewService returns the copy on p.
 func NewService(p Ports) *Service { return &Service{p: p} }

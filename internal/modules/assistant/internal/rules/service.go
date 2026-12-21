@@ -190,6 +190,9 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, c Change) (Rule, err
 	if err != nil {
 		return Rule{}, err
 	}
+	if read.Copied {
+		return Rule{}, errCopied
+	}
 	if !read.UpdatedAt.Equal(c.Version) {
 		return Rule{}, fmt.Errorf("%w: version: the rule changed meanwhile; read it again", assistant.ErrConflict)
 	}
@@ -212,12 +215,20 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	if r.Copied {
+		return errCopied
+	}
 	if err := s.store.DeleteRule(ctx, id, changed(r)); err != nil {
 		return err
 	}
 	s.record(ctx, audit.AssistantEventRuleDeleted, r)
 	return nil
 }
+
+// errCopied: a rule the upgrade copied is changed as its workflow, whose
+// source follows it; a change here would fire after a rollback what the
+// workflow does not, or be undone.
+var errCopied = fmt.Errorf("%w: the upgrade to 0.5.0 made this rule a workflow; change the workflow", assistant.ErrConflict)
 
 // managed reads a rule of a channel the caller manages; one of a channel
 // they do not read is assistant.ErrNotFound.

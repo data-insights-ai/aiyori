@@ -125,6 +125,9 @@ on its message) 409.
     `deleteWebhook` and the others) refuse a copied one with `409`, and
     `listWebhooks` no longer lists it. It is listed and changed as its
     workflow.
+  - `updateAgentEventRule`, `deleteAgentEventRule` and `cancelAgentTask`
+    refuse a copied event rule or recurring task with `409`: it is
+    changed or deleted as its workflow.
   - A copy keeps its source's limits (no runs per hour, no pause after
     failed runs) until a version of it is written; then the workflow
     policy applies. A copied incoming webhook whose workflow was edited

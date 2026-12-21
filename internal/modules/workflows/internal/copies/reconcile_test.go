@@ -343,3 +343,27 @@ func TestAResumedWebhookReachesInternalHostsOnlyAsItsWorkflowMay(t *testing.T) {
 		t.Errorf("resumed by %v: %+v; want it active as theirs, unprivileged", member, got)
 	}
 }
+
+// A running copy's webhook loses its internal hosts at the next round once
+// its owner is no admin, and pauses once its owner may no longer sign
+// in, as the workflow will at its next run.
+func TestARunningCopysSourceFollowsItsOwnersAccess(t *testing.T) {
+	src, hook := webhooks(1)
+	owner := src.hooks[0].CreatedBy
+	src.admins = []uuid.UUID{owner}
+	src.hooks[0].Kind, src.hooks[0].URL, src.hooks[0].Privileged = integrations.KindOutgoing, "https://ci.internal/hook", true
+	c, _, _ := copied(t, src)
+	if !src.hooks[0].Privileged {
+		t.Fatal("copied for an admin, it lost its privilege")
+	}
+	src.admins = nil
+	round(t, c)
+	if got := src.hooks[0]; got.Privileged || src.state(hook[0]) != module.CopySourceActive {
+		t.Errorf("its owner no admin: %+v, %q; want it active, unprivileged", got, src.state(hook[0]))
+	}
+	src.gone = owner
+	round(t, c)
+	if got := src.state(hook[0]); got != module.CopySourcePaused {
+		t.Errorf("its owner gone: %q; want it paused", got)
+	}
+}

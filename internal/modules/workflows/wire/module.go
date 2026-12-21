@@ -111,6 +111,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
 	calls.UseWorkflowPrivileges(s)
+	// A copied webhook's source reaches internal hosts only while its
+	// workflow may.
+	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
 		Calls: calls,

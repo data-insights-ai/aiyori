@@ -89,6 +89,9 @@ type Rule struct {
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// Copied: the upgrade to 0.5.0 copied it into a workflow, which fires
+	// it and is changed in its place (ADR 0037).
+	Copied bool
 	// Manageable says whether the caller may change the rule; set by
 	// Service.Rules only.
 	Manageable bool

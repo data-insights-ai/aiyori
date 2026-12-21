@@ -112,9 +112,26 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 }
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
-	return copies.NewService(copies.Ports{
+	c := copies.NewService(copies.Ports{
 		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
 	})
+	c.UsePrivileges(privileges{store, src})
+	return c
+}
+
+// privileges answers as the workflows service does: a workspace workflow,
+// or one whose owner is an admin, may reach internal hosts.
+type privileges struct {
+	store *workflowstest.Store
+	src   *sources
+}
+
+func (p privileges) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error) {
+	w, err := p.store.Workflow(ctx, id)
+	if err != nil {
+		return false, nil
+	}
+	return w.Workspace() || slices.Contains(p.src.admins, w.OwnerID), nil
 }
 
 func ids(n int) []uuid.UUID {
@@ -165,7 +182,11 @@ func (s *sources) edit() {
 func (s *sources) state(id uuid.UUID) module.CopySource {
 	marked := slices.Contains(s.copied, id)
 	if i := slices.IndexFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == id }); i >= 0 {
-		return of(marked, s.hooks[i].PausedAt != nil || s.retired[id])
+		st := of(marked, s.hooks[i].PausedAt != nil || s.retired[id])
+		if st == module.CopySourceActive && s.hooks[i].Privileged {
+			return module.CopySourcePrivileged
+		}
+		return st
 	}
 	if i := slices.IndexFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id }); i >= 0 {
 		return of(marked, s.rules[i].Paused)

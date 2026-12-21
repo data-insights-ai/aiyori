@@ -92,7 +92,7 @@ func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	if ids, err := h.Service.CopiedSources(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 1 {
 		t.Errorf("copied sources %v, %v", ids, err)
 	}
-	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourceActive {
+	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourcePrivileged {
 		t.Errorf("resumed: %q, %v", state, err)
 	}
 }
