@@ -34,7 +34,7 @@ func TestAVisitorsToolsStopAtTheAsk(t *testing.T) {
 	before, asked, answer, after := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	j := chat.AnswerJob{MessageID: asked, ReplyID: answer}
 	set := map[string]Tool{
-		"react": {}, ProposeTool: {}, ProposeSkillTool: {}, showFormTool: {}, scheduleFollowUpTool: {}, scheduleTaskTool: {}, SearchTool: {},
+		"react": {}, ProposeTool: {}, ProposeSkillTool: {}, showFormTool: {}, scheduleFollowUpTool: {}, SearchTool: {},
 		runScriptTool: targeting(), createReminderTool: targeting(), "read_thread": targeting(),
 	}
 	ForVisitor(set, j)

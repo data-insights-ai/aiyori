@@ -54,11 +54,14 @@ export const features = [
   assistant,
   integrations,
   invocations,
+  // Google Workspace and the meeting tools lead the administration's
+  // group "Integrations and audit", before the tools built in (GIF search,
+  // dictation, malware scanning).
+  meetings,
+  google,
   gifs,
   dictation,
   scanning,
-  meetings,
-  google,
   shares,
   compliance,
   holds,

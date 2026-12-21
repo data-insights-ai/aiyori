@@ -34,7 +34,7 @@ func TestAnAnswerToAWebhooksFormReachesItsActionURLSigned(t *testing.T) {
 	if _, err := h.Parts.Join(bob, c.ID); err != nil {
 		t.Fatal(err)
 	}
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
 	ui, err := rich.ParseUI([]byte(deployForm))
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestOnlyTheWebhookThatPostedGetsTheAnswer(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, aliceID := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
+	h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
 	ui, err := rich.ParseUI([]byte(deployForm))
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestACopiedWebhooksAnswersGoOnce(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, aliceID := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
 	ui, err := rich.ParseUI([]byte(deployForm))
 	if err != nil {
 		t.Fatal(err)

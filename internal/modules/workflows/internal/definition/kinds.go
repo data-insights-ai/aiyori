@@ -86,7 +86,14 @@ var Triggers = []Kind{
 	// A webhook trigger fires on a POST to the workflow's own URL with its
 	// token (integrations keeps both). The body is its value as text, each
 	// field of its top level one more under body.; none ever names a target.
-	{Name: "webhook", Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
+	// A display name is no target: only a channel's workflow, which posts
+	// as its own account, shows the message under it, that account
+	// beside it; a person's posts as them, under their name alone.
+	{Name: "webhook", Fields: []Field{
+		{Name: "overrides", Type: FieldBoolean, Only: "channel",
+			Doc: "a post of the webhook's message shows it under the display name and emoji its body names " +
+				"(username, icon_emoji), as an incoming webhook that allowed it did"},
+	}, Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
 	// An entry of a place's record (memory's channel-entries.changed), or
 	// one overdue (the round): once per entry and change, and per due time.
 	{Name: "recordChanged", Fields: []Field{
@@ -113,6 +120,9 @@ var Steps = []Kind{
 		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
 		placeField,
 		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
+		{Name: "reads", Type: FieldPlace, Only: "person",
+			Doc: "a channel the agent reads beside its place: its newest messages, as the workflow's person may read them " +
+				"when the step runs; only a person's own workflow, as a recurring task read one"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
 	{Name: "post", Fields: []Field{

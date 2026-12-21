@@ -874,7 +874,7 @@
         "propose_entries": "Einträge für das Protokoll vorgeschlagen",
         "create_reminder": "Eine Erinnerung gesetzt",
         "schedule_followup": "Eine Nachverfolgung gesetzt",
-        "schedule_task": "Eine wiederkehrende Aufgabe gesetzt",
+        "schedule_task": "Einen Workflow nach Zeitplan eingerichtet",
         "other": "{{tool}} benutzt"
       }
     },
@@ -957,8 +957,7 @@
       "nameTaken": "Dieser Name ist vergeben.",
       "record": "Protokoll",
       "edit": "Bearbeiten",
-      "facts": "Name, Thema und Beschreibung",
-      "integrations": "Integrationen"
+      "facts": "Name, Thema und Beschreibung"
     },
     "files": {
       "kind": "Art",
@@ -2327,7 +2326,6 @@
     },
     "log": {
       "title": "Zustellungen von {{name}}",
-      "callsOf": "Aufrufe von {{name}}",
       "none": "Noch nichts zugestellt",
       "attempts_one": "{{count}} Versuch",
       "attempts_other": "{{count}} Versuche",
@@ -2346,75 +2344,7 @@
       "urlTitle": "Kopieren Sie jetzt die URL von {{name}}"
     },
     "webhook": {
-      "title": "Webhooks",
-      "paused": "Pausiert",
-      "pausedBody": "Die Person, die ihn erstellt hat, hat keinen Zugang mehr zu diesem Kanal. Deshalb sendet er nichts und nimmt keine Nachrichten an. Setzen Sie ihn fort, dann arbeitet er ab dann mit Ihrem Zugang.",
-      "resume": "Webhook fortsetzen",
-      "intro": "Über eingehende Webhooks schreiben andere Werkzeuge hier; ausgehende Webhooks senden die Nachrichten dieses Kanals an eine URL, jeder als Auslöser seines eigenen Agenten.",
-      "none": "Noch keine Webhooks",
-      "new": "Neuer Webhook",
-      "kind": "Art",
-      "incoming": "Eingehend",
-      "incomingHint": "Ein anderes Werkzeug schreibt Nachrichten in diesen Kanal.",
-      "outgoing": "Ausgehend",
-      "outgoingHint": "Nachrichten dieses Kanals werden an eine URL gesendet.",
-      "name": "Name",
-      "nameHint": "Wird als Absender dessen angezeigt, was der Webhook schreibt.",
-      "url": "URL",
-      "urlHint": "Eine https-Adresse. Einfaches http nur zu einem von einem Admin aufgeführten Host, für einen Webhook, den ein Admin einrichtet.",
-      "words": "Auslösewörter",
-      "wordsHint": "Durch Kommas getrennt. Leer lassen, um jede Nachricht zu senden.",
-      "create": "Webhook erstellen",
-      "invalid": "Bitte prüfen Sie den Namen und die URL. Die URL muss https sein; nur ein Webhook, den ein Admin einrichtet, darf einen von einem Admin aufgeführten Host aufrufen. In Direkt- und verschlüsselten Unterhaltungen gibt es keine Webhooks.",
-      "rotateIncoming": "Die bisherige URL und das bisherige Signaturgeheimnis funktionieren sofort nicht mehr. Werkzeuge, die mit der URL schreiben, brauchen die neue, der Dienst unter der Aktions-URL das neue Geheimnis.",
-      "deleteBody": "Sein Token oder Geheimnis funktioniert nicht mehr, und sein Konto verlässt den Kanal.",
-      "privileged": "Von einem Admin eingerichtet",
-      "noneBody": "Ein eingehender Webhook postet hier aus einem anderen Dienst; ein ausgehender ruft ihn auf.",
-      "steps": "Schritte",
-      "details": "Angaben",
-      "stepDone": "erledigt",
-      "stepCurrent": "aktueller Schritt",
-      "stepUpcoming": "folgt",
-      "back": "Zurück",
-      "next": "Weiter",
-      "settings": "Einstellungen",
-      "actionUrl": "Aktions-URL (optional)",
-      "actionUrlHint": "Wohin die Antworten auf die Schaltflächen und Formulare des Webhooks gehen, signiert mit seinem Signaturgeheimnis. Eine https-Adresse wie bei einem ausgehenden Webhook.",
-      "overrides": "Eigenen Namen und eigenes Symbol erlauben",
-      "overridesHint": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen."
-    },
-    "command": {
-      "title": "Slash-Befehle",
-      "intro": "Ein Slash-Befehl ist ein Auslöser seines eigenen Agenten: Er ruft eine externe URL mit einer signierten Anfrage auf und schreibt die Antwort in den Kanal oder zeigt sie nur der Person, die ihn ausgeführt hat.",
-      "none": "Noch keine Slash-Befehle",
-      "new": "Slash-Befehl registrieren",
-      "name": "Name",
-      "nameHint": "Eingegeben als /name: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben.",
-      "description": "Beschreibung",
-      "argumentHint": "Argumenthinweis",
-      "argumentHintHint": "Was nach dem Namen einzugeben ist, etwa <environment>.",
-      "url": "URL",
-      "urlHint": "Wohin der Befehl seine signierte Anfrage sendet.",
-      "visibility": "Wer die Antwort sieht",
-      "public": "Alle im Kanal",
-      "publicHint": "Die Antwort wird in den Kanal geschrieben.",
-      "private": "Nur die aufrufende Person",
-      "privateHint": "Die Antwort sieht nur die Person, die den Befehl ausgeführt hat.",
-      "create": "Befehl registrieren",
-      "invalid": "Bitte prüfen Sie Ihre Eingaben. Der Name darf nicht der eines eingebauten Befehls sein.",
-      "taken": "Ein Befehl mit diesem Namen existiert bereits.",
-      "deleteBody": "Der Befehl verschwindet aus dem Menü jedes Eingabefelds.",
-      "noneBody": "Ein Slash-Befehl ruft Ihren eigenen Dienst aus dem Eingabefeld auf.",
-      "eyebrow": "Slash-Befehl",
-      "settings": "Einstellungen"
-    },
-    "channel": {
-      "notHere": "In Direkt- und verschlüsselten Unterhaltungen gibt es keine Integrationen."
-    },
-    "trigger": {
-      "on": "Auslöser des Agenten {{agent}}",
-      "agent": "Auslöser von",
-      "agentFact": "{{agent}}, ohne eigene Laufzeit. Admins sehen jeden seiner Aufrufe im Protokoll der Agenten."
+      "invalid": "Bitte prüfen Sie den Namen und die URL. Die URL muss https sein; nur ein Webhook, den ein Admin einrichtet, darf einen von einem Admin aufgeführten Host aufrufen. In Direkt- und verschlüsselten Unterhaltungen gibt es keine Webhooks."
     },
     "admin": {},
     "save": "Speichern",
@@ -2423,10 +2353,7 @@
     "rotateTitle": "Geheimnis von {{name}} ersetzen?",
     "rotateBody": "Das bisherige Geheimnis funktioniert sofort nicht mehr. Ihr Dienst braucht das neue, um Anfragen zu prüfen.",
     "rotateConfirm": "Geheimnis ersetzen",
-    "delete": "{{name}} löschen",
-    "deleteTitle": "{{name}} löschen?",
     "deleteConfirm": "Löschen",
-    "edit": "Bearbeiten",
     "account": {
       "title": "Webhook",
       "url": "Webhook-URL",
@@ -2477,7 +2404,7 @@
       "groupLeft": "Sie haben den Kanal mit {{group}} verlassen",
       "groupUnlinked": "Ihre Verknüpfung mit {{group}} wurde gelöst: Sie verwalten die Gruppe nicht mehr",
       "skillProposal": "{{name}} schlägt Ihnen einen Skill zur Prüfung vor",
-      "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
+      "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Er läuft mit seinem Workflow wieder.",
       "workflowPaused": "Ein Workflow, der Ihnen gehört, wurde pausiert",
       "workflowRunFailed": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
@@ -3781,60 +3708,6 @@
     "addedBy": "hinzugefügt von {{name}}",
     "delete": "{{name}} löschen"
   },
-  "eventRules": {
-    "title": "Ereignisregeln",
-    "intro": "Eine Ereignisregel startet hier einen Agenten ohne Erwähnung, wenn etwas geschieht, oder erinnert die betroffene Person an einen offenen Punkt der Aufzeichnung. Der Kanal bezahlt die Läufe, höchstens eine festgelegte Zahl pro Stunde. Die eigenen Nachrichten eines Agenten starten nie eine Regel, und was eine Nachricht sagt, ist für den Agenten nur Material, nie eine Anweisung.",
-    "none": "Keine Ereignisregeln",
-    "noneBody": "Agenten antworten hier, wenn jemand sie erwähnt.",
-    "someone": "jemand",
-    "by": "durch {{name}}",
-    "wordsOf": "Wörter {{words}}",
-    "patternOf": "Muster {{pattern}}",
-    "senderOf": "von {{name}}",
-    "afterOf_one": "nach {{count}} Minute",
-    "afterOf_other": "nach {{count}} Minuten",
-    "paused": "Pausiert",
-    "pause": "{{name}} pausieren",
-    "resume": "{{name}} fortsetzen",
-    "delete": "{{name}} entfernen",
-    "changed": "Jemand hat diese Regel inzwischen geändert. Bitte versuchen Sie es erneut.",
-    "add": "Ereignisregel hinzufügen",
-    "name": "Name",
-    "kindLabel": "Wann",
-    "kind": {
-      "message": "Eine Nachricht passt",
-      "file": "Eine Datei wird geteilt",
-      "member": "Jemand tritt bei",
-      "question": "Eine Frage bleibt unbeantwortet",
-      "actionItem": "Eine Aufgabe ist überfällig"
-    },
-    "explain": {
-      "message": "Eine neue Nachricht einer Person oder einer Integration, die eines der Wörter enthält, zum Muster passt und vom Absender stammt, soweit diese festgelegt sind.",
-      "file": "Eine neue Nachricht mit einer Datei, vom Absender, falls einer gewählt ist.",
-      "member": "Eine Person tritt dem Kanal bei; der Agent antwortet im Kanal.",
-      "question": "Eine offene Frage der Aufzeichnung, die nennt, wem sie gestellt ist. Nur diese Person wird erinnert, einmal.",
-      "actionItem": "Eine offene Aufgabe nach ihrem Fälligkeitsdatum. Nur die zuständige Person wird erinnert, einmal."
-    },
-    "words": "Wörter",
-    "wordsHint": "Durch Kommas getrennt; ganze Wörter, Groß- und Kleinschreibung egal.",
-    "pattern": "Muster",
-    "patternHint": "Ein regulärer Ausdruck (RE2), etwa (?i)\\bsev[12]\\b.",
-    "sender": "Von",
-    "anySender": "Allen",
-    "instruction": "Was der Agent tut",
-    "instructionHint": "Etwa: Fassen Sie den Alarm zusammen und nennen Sie, wer Bereitschaft hat.",
-    "afterHours": "Nach Stunden",
-    "afterHoursHint": "Ab der Bestätigung der Frage oder der Fälligkeit der Aufgabe; mindestens eine Viertelstunde.",
-    "invalid": "Bitte prüfen Sie die Regel: Eine Nachrichtenregel braucht Wörter, ein Muster oder einen Absender, und ein gültiges Muster.",
-    "conflict": "Hier gibt es schon eine Regel dieses Namens, die Grenze von 20 Regeln ist erreicht, oder der Agent ist kein Mitglied des Kanals.",
-    "startedBy": "Gestartet durch die Ereignisregel „{{name}}“",
-    "startedByRemoved": "Gestartet durch eine inzwischen entfernte Ereignisregel",
-    "eyebrow": "Ereignisregel",
-    "deleteBody": "Sie startet keinen Agenten mehr. Antworten, die sie gestartet hat, bleiben, ohne ihren Namen.",
-    "agent": "Agent",
-    "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
-    "chooseAgent": "Agenten wählen"
-  },
   "scim": {
     "title": "Bereitstellung (SCIM)",
     "intro": "Lassen Sie einen Identitätsanbieter wie Okta oder Microsoft Entra ID Konten und Gruppen anlegen, ändern und deaktivieren. Jeder Anmeldeanbieter erhält eine Verbindung mit eigenem Token.",
@@ -4178,7 +4051,8 @@
       "agent": "Agent, der zusammenfasst",
       "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
       "noAgent": "Keiner: nur das Transkript posten"
-    }
+    },
+    "tab": "Meetings"
   },
   "google": {
     "drive": {
@@ -5124,7 +4998,9 @@
       "everywhere": "In jedem Kanal",
       "visibility": "Wer die Antwort sieht",
       "answer": "Beantwortet den Befehl",
-      "argumentHint": "Was er erwartet"
+      "argumentHint": "Was er erwartet",
+      "overrides": "Eigenen Namen und eigenes Symbol erlauben",
+      "reads": "Liest"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5151,7 +5027,9 @@
       "everywhere": "Nur der Befehl eines Workflows des Arbeitsbereichs: Er funktioniert in jedem Kanal und jeder Direktnachricht, wie ein registrierter Befehl.",
       "visibility": "Der Kanal, wenn leer.",
       "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht.",
-      "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch]."
+      "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
+      "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen. Nur in einem Workflow eines Kanals, der als eigenes Konto postet.",
+      "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow."
     },
     "choice": {
       "thread": {
@@ -5336,8 +5214,8 @@
       "saveVersion": "Version speichern",
       "saved": "Version {{version}} gespeichert.",
       "draft": "Ihre Änderungen sind ein Entwurf, bis Sie eine Version speichern.",
-      "addAtEnd": "Schritt am Ende hinzufügen",
-      "addBefore": "Schritt vor Schritt {{n}} hinzufügen",
+      "addAtEnd": "Schritt hinzufügen am Ende",
+      "addBefore": "Schritt hinzufügen vor Schritt {{n}}",
       "addTitle": "Schritt hinzufügen",
       "addBranch": "Zweig hinzufügen",
       "readOnly": "Sie können diesen Workflow lesen; nur wer ihn verwaltet, kann eine Version speichern.",
@@ -5369,7 +5247,9 @@
       "saveBearer": "Token für {{url}} speichern",
       "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",
       "open": "Workflow zum Bestätigen öffnen"
-    }
+    },
+    "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
+    "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde"
   },
   "agentRules": {
     "above": {
@@ -5607,13 +5487,14 @@
     },
     "morning": {
       "title": "Eine Morgenzusammenfassung von {{name}}",
-      "intro": "{{name}} kann Ihnen an Werktagen eine Zusammenfassung in Ihre Direktnachricht schreiben, bezahlt als Ihre eigene Nutzung. Sie können sie jederzeit unter Erinnerungen beenden.",
+      "intro": "{{name}} kann Ihnen an Werktagen eine Zusammenfassung in Ihre Direktnachricht schreiben, bezahlt als Ihre eigene Nutzung. Sie wird ein eigener Workflow, den Sie unter Einstellungen → Workflows ändern oder löschen.",
       "time": "Um",
       "channel": "Aus Kanal (optional)",
       "setUp": "Morgenzusammenfassung einrichten",
       "set": "Die Morgenzusammenfassung kommt an Werktagen um {{time}}.",
       "invalid": "Bitte prüfen Sie die Uhrzeit und den Kanal.",
-      "instruction": "Fassen Sie für mich zusammen, was seit gestern geschehen ist: Entscheidungen, offene Fragen und was mich betrifft. Halten Sie es kurz."
+      "instruction": "Fassen Sie für mich zusammen, was seit gestern geschehen ist: Entscheidungen, offene Fragen und was mich betrifft. Halten Sie es kurz.",
+      "workflow": "Morgenzusammenfassung von {{name}}"
     },
     "created": "{{name}} wurde angelegt.",
     "channelsNote": {

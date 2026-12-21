@@ -235,6 +235,13 @@
       "properties": {
         "kind": {
           "const": "webhook"
+        },
+        "overrides": {
+          "description": "a post of the webhook's message shows it under the display name and emoji its body names (username, icon_emoji), as an incoming webhook that allowed it did",
+          "type": "boolean",
+          "x-order": 1,
+          "x-field-type": "boolean",
+          "x-scope": "channel"
         }
       },
       "type": "object",
@@ -362,34 +369,41 @@
           "x-order": 3
         },
         "thread": {
+          "x-field-type": "choice",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
           "enum": ["none", "trigger", "beside", "run"],
-          "x-order": 4,
-          "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)"
-        },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
-          "type": "string",
-          "enum": ["stop", "continue", "recover"],
           "x-order": 5
         },
-        "recover": {
-          "items": {
-            "required": ["kind", "id"],
-            "type": "object",
-            "description": "a step"
-          },
+        "onFailure": {
+          "enum": ["stop", "continue", "recover"],
           "x-order": 6,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string"
+        },
+        "recover": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1000
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          },
+          "x-order": 7,
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover"
         },
         "kind": {
           "const": "agent"
+        },
+        "reads": {
+          "description": "a channel the agent reads beside its place: its newest messages, as the workflow's person may read them when the step runs; only a person's own workflow, as a recurring task read one",
+          "type": "string",
+          "x-order": 4,
+          "x-field-type": "place",
+          "x-scope": "person"
         }
       }
     },

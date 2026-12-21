@@ -231,16 +231,18 @@ func sameAsRead(i, read integrations.Integration) bool {
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error {
+func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (integrations.EndedPause, error) {
 	defer s.lock()()
+	var ended integrations.EndedPause
 	if i, ok := s.d.integrations[id]; ok && copiedKind(i.Kind) {
 		i.CopiedAt = cmp.Or(i.CopiedAt, &at)
 		if i.Kind != integrations.KindCommand {
+			ended = integrations.EndedPause{At: i.PausedAt, Told: slices.Clone(i.PauseNotified)}
 			i.PausedAt, i.CreatedBy, i.Privileged = nil, by, i.Privileged && mayReachInternal
 		}
 		s.d.integrations[id] = i
 	}
-	return nil
+	return ended, nil
 }
 
 // RestoreCopiedCommand implements integrations.Store.

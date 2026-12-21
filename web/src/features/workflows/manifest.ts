@@ -54,6 +54,13 @@ export const workflows = {
       Tab: lazyRouteComponent(() => import('./channel'), 'ChannelWorkflows'),
     },
   ],
+  // Above an answer an event rule started: the rule is a workflow now.
+  messageParts: [
+    {
+      place: 'answer',
+      Part: lazyRouteComponent(() => import('./RuleMark'), 'AnswerRuleMark'),
+    },
+  ],
   // The workflows' runs on the Limits page.
   limits: [lazyRouteComponent(() => import('./policy'), 'RunLimits')],
   // What of a workflow waits for the person, in Waiting for you: its

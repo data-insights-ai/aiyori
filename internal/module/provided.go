@@ -269,9 +269,12 @@ type CopiedTask struct {
 	Instruction, Repeat string
 	TimeZone            string
 	RunAt               time.Time
+	// ChannelID is the channel the task reads as its person, which its
+	// workflow's agent step reads too (reads); zero for none.
+	ChannelID uuid.UUID
 	// Bounded is a task a workflow cannot run as it ran: set with a key,
-	// which bounds what its agent reads, in a channel, whose scope bounds
-	// it, or by an agent without the person's yes.
+	// which bounds what its agent reads, or by an agent without the
+	// person's yes.
 	Bounded bool
 	// Read is what the copy read of it, for MarkCopied.
 	Read string

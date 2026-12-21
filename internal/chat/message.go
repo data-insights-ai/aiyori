@@ -64,9 +64,10 @@ type Message struct {
 	// System is what a system message records; nil for every other
 	// message.
 	System *System
-	// Persona is the display name and emoji an incoming webhook posts the
-	// message under, where its owner allows it; nil for every other
-	// message. The author stays the webhook's account.
+	// Persona is the display name and emoji the message shows under: an
+	// incoming webhook's or a channel's webhook workflow's, where it allows
+	// one; nil for every other message. The author stays the integration's
+	// or the workflow's own account, never a person.
 	Persona *Persona
 	// Automation names the person's own workflow that posted the message
 	// for its author; nil for every other message.
@@ -198,8 +199,9 @@ type NewMessage struct {
 	// MaxAgentDepth; an outside agent's endpoint declares it, so the runs
 	// that answer hand no more to other agents than the chain allows.
 	AgentDepth int
-	// Persona is the name and icon an integration posts under; only the
-	// integrations module sets it, after checking its webhook allows it.
+	// Persona is the name and icon an integration's or a channel's
+	// workflow's account posts under, set only after its webhook allowed
+	// it (a person's own workflow never does: it posts as them).
 	Persona *Persona
 	// Automation marks the message as posted by the author's own workflow
 	// on their behalf; only the workflows module sets it, for the person

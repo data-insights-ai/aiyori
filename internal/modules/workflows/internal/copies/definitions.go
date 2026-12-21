@@ -6,10 +6,11 @@ import (
 	"encoding/json/v2"
 	"regexp"
 	"strings"
-	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	wfdefinition "github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // The definitions of ADR 0037's table, "Integrations, event rules and
@@ -34,7 +35,11 @@ func incoming(i integrations.Integration) []byte {
 	if i.URL != "" {
 		post["actionUrl"] = i.URL
 	}
-	return definition(object{"kind": "webhook"}, post)
+	trigger := object{"kind": "webhook"}
+	if i.Overrides {
+		trigger["overrides"] = true
+	}
+	return definition(trigger, post)
 }
 
 // outgoing: a message that starts with one of its trigger words (any
@@ -107,33 +112,6 @@ func agent(r module.CopiedRule, thread string) object {
 	return object{"id": "agent", "kind": "agent", "agentId": r.AgentID.String(), "instruction": r.Instruction, "thread": thread}
 }
 
-// weekdays are the schedule's names of the days, from Sunday as Go's.
-var weekdays = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
-
-// task: at its time of day in its zone, daily, on weekdays or weekly on
-// its next run's weekday, its agent answers in the person's direct
-// conversation with it (dm).
-func task(t module.CopiedTask, dm string) []byte {
-	zone := t.TimeZone
-	loc, err := time.LoadLocation(zone)
-	if zone == "" || err != nil {
-		zone, loc = "UTC", time.UTC
-	}
-	at := t.RunAt.In(loc)
-	trigger := object{"kind": "schedule", "times": []string{at.Format("15:04")}, "timeZone": zone}
-	switch t.Repeat {
-	case "weekdays":
-		trigger["weekdays"] = weekdays[1:6]
-	case "weekly":
-		trigger["weekdays"] = []string{weekdays[at.Weekday()]}
-	}
-	step := object{"id": "agent", "kind": "agent", "agentId": t.AgentID.String(), "instruction": t.Instruction, "thread": "none"}
-	if dm != "" {
-		step["place"] = dm
-	}
-	return definition(trigger, step)
-}
-
 // commandDefinition: the command, the same name, works in every channel
 // and calls with today's payload, and the reply answers it there or the
 // caller alone, as the command answered.
@@ -149,4 +127,14 @@ func commandDefinition(i integrations.Integration) []byte {
 		object{"id": "call", "kind": "call", "url": i.URL, "body": "event"},
 		object{"id": "answer", "kind": "post", "text": "{{steps.call.reply}}", "answer": true},
 	)
+}
+
+// scheduled: at its time of day in its zone, daily, on weekdays or weekly
+// on its next run's weekday, its agent answers in the person's direct
+// conversation with it (dm) and reads the channel the task read.
+func scheduled(t module.CopiedTask, dm string) []byte {
+	place, _ := uuid.Parse(dm) // zero for none: its person lost it
+	return wfdefinition.Scheduled(wfdefinition.ScheduledAgent{
+		AgentID: t.AgentID, Instruction: t.Instruction, Repeat: t.Repeat, TimeZone: t.TimeZone, First: t.RunAt, Place: place, Reads: t.ChannelID,
+	})
 }

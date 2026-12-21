@@ -38,7 +38,7 @@ key has these consequences:
 |---|---|
 | `realtime_signing_key` | open realtime connections end; nothing else |
 | `storage_encryption_key` | every stored file is unreadable |
-| `integration_key` | every webhook's, slash command's and invited shared channel's signing secret changes: rotate each integration's secret, hand it to its receiver and connect those shared channels again. The legal hold export key changes too (ADR 0023): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
+| `integration_key` | every webhook's, slash command's, workflow's and invited shared channel's signing secret changes: rotate each workflow's signing secret and webhook URL (`rotateWorkflowSigningSecret`, `rotateWorkflowWebhookToken`), hand them to their receivers and connect those shared channels again. The legal hold export key changes too (ADR 0023): give counsel the new public key (`getHoldExportKey`) and keep the old one with the exports signed before |
 | `secrets_kek`, the AI keys' pair (`ai_keys_private_key`, `ai_keys_public_key`) | rotate them as "Key-encryption keys" describes. A key replaced without it leaves what it sealed unreadable: sign-on client secrets, the GIF key, meeting apps' and connected shared channels' secrets, built-in connectors' and meeting feeds' tokens (`secrets_kek`); AI keys and remote connectors' tokens (the pair). Admins and owners enter them again |
 | the audit log's keys | see "Audit log" |
 
@@ -598,8 +598,11 @@ the upgrade to 0.5.0 stops the api and the work role of 0.4.9 before the
 migrations (`STOP=v0.5.0`): an old replica beside a new one would fire
 and change what is copied. A paused event rule is copied paused
 (`pausedReason` `sourcePaused`).
-Clients notice nothing: URLs, tokens, signatures, payloads and answers
-stay as before. An integration's account keeps no key: the keys
+The tools that post to Aiyori or receive from it notice nothing: URLs,
+tokens, signatures, payloads and answers stay as before. The operations
+that managed webhooks, slash commands, event rules and recurring tasks
+are gone in 0.5.0; their clients call the workflow operations instead
+(`CHANGELOG.md`, 0.5.0, Breaking). An integration's account keeps no key: the keys
 an admin issued it are revoked. A recurring task copied paused for its
 person to check (`review`) tells them and waits in their Waiting for
 you list. After a rollback the release before fires its own rows
@@ -2142,8 +2145,7 @@ people use:
   variants. Register `PUBLIC_URL/meetings/callback` as its redirect URL.
   Subscribe its event `recording.transcript_completed` at
   `PUBLIC_URL/api/v1/meeting-events/zoom`. Enter its client ID, client
-  secret and secret token under Administration → Integrations → Meeting
-  tools (`setMeetingApp`). Cloud recording with audio transcripts must be
+  secret and secret token under Administration → Meeting tools (`setMeetingApp`). Cloud recording with audio transcripts must be
   on for the accounts that sign in.
 - **Google Meet.** People connect their own Google accounts under
   Settings → Connectors, and Google sends the browser back to

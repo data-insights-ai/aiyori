@@ -1,9 +1,3 @@
--- name: EventRulesOfChannel :many
-SELECT * FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id;
-
--- name: EventRule :one
-SELECT * FROM assistant.event_rules WHERE id = $1;
-
 -- name: LockEventRules :exec
 -- Serializes, per channel, adding a rule or an answer a rule opens until
 -- the transaction ends, so counting and adding is one step on every
@@ -27,19 +21,6 @@ INSERT INTO assistant.event_rules (id, channel_id, assistant_id, name, kind, wor
     paused, created_by, created_at, updated_at)
 VALUES (@id, @channel_id, @assistant_id, @name, @kind, @words, @pattern, sqlc.narg(sender_id)::uuid, @instruction, @after_minutes,
     @paused, @created_by, @created_at, @updated_at);
-
--- name: UpdateEventRule :execrows
--- Only a rule as it was read is changed (updated_at), so two editors do
--- not overwrite each other, and only one the upgrade has not copied: the
--- copy marks it under the same row lock.
-UPDATE assistant.event_rules
-SET name = @name, words = @words, pattern = @pattern, instruction = @instruction, after_minutes = @after_minutes,
-    paused = @paused, updated_at = @updated_at
-WHERE id = @id AND updated_at = @read_at AND copied_at IS NULL;
-
--- name: DeleteEventRule :execrows
--- Not one the upgrade copied, as UpdateEventRule.
-DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL;
 
 -- name: ActiveEventRules :many
 -- The rules of a channel that fire on an event of kind, not paused.

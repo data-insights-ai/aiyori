@@ -140,11 +140,6 @@ func (s *Store) PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, no
 	return rows > 0, mapErr(err)
 }
 
-// ResumeWebhook implements integrations.Store.
-func (s *Store) ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error {
-	return one(s.q(ctx).ResumeWebhook(ctx, gen.ResumeWebhookParams{ID: id, CreatedBy: createdBy}))
-}
-
 // AccountWebhooks implements integrations.Store.
 func (s *Store) AccountWebhooks(ctx context.Context) ([]integrations.Integration, error) {
 	return toIntegrations(s.q(ctx).AccountWebhooks(ctx))
@@ -202,8 +197,12 @@ func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error {
-	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
+func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (integrations.EndedPause, error) {
+	rows, err := s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
+	if err != nil || len(rows) == 0 || rows[0].Kind == string(integrations.KindCommand) {
+		return integrations.EndedPause{}, err
+	}
+	return integrations.EndedPause{At: rows[0].EndedPause, Told: rows[0].EndedNotified}, nil
 }
 
 // RestoreCopiedCommand implements integrations.Store.

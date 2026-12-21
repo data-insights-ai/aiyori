@@ -469,27 +469,6 @@ func (e AgentTaskRepeat) Valid() bool {
 	}
 }
 
-// Defines values for AgentTaskRequestRepeat.
-const (
-	AgentTaskRequestRepeatDaily    AgentTaskRequestRepeat = "daily"
-	AgentTaskRequestRepeatWeekdays AgentTaskRequestRepeat = "weekdays"
-	AgentTaskRequestRepeatWeekly   AgentTaskRequestRepeat = "weekly"
-)
-
-// Valid indicates whether the value is a known member of the AgentTaskRequestRepeat enum.
-func (e AgentTaskRequestRepeat) Valid() bool {
-	switch e {
-	case AgentTaskRequestRepeatDaily:
-		return true
-	case AgentTaskRequestRepeatWeekdays:
-		return true
-	case AgentTaskRequestRepeatWeekly:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AgentTemplateAgentChoiceOwner.
 const (
 	AgentTemplateAgentChoiceOwnerMe           AgentTemplateAgentChoiceOwner = "me"
@@ -4663,24 +4642,6 @@ func (e TimeFormat) Valid() bool {
 	}
 }
 
-// Defines values for WebhookKind.
-const (
-	WebhookKindIncoming WebhookKind = "incoming"
-	WebhookKindOutgoing WebhookKind = "outgoing"
-)
-
-// Valid indicates whether the value is a known member of the WebhookKind enum.
-func (e WebhookKind) Valid() bool {
-	switch e {
-	case WebhookKindIncoming:
-		return true
-	case WebhookKindOutgoing:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for Weekday.
 const (
 	WeekdayFriday    Weekday = "friday"
@@ -5744,87 +5705,8 @@ type AgentEnvelopeInput struct {
 	Version int `json:"version"`
 }
 
-// AgentEventRule defines model for AgentEventRule.
-type AgentEventRule struct {
-	AfterMinutes *int               `json:"afterMinutes,omitempty"`
-	AgentId      openapi_types.UUID `json:"agentId"`
-	ChannelId    openapi_types.UUID `json:"channelId"`
-	CreatedAt    time.Time          `json:"createdAt"`
-
-	// CreatedBy Absent once that account was deleted.
-	CreatedBy   *openapi_types.UUID `json:"createdBy,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
-	Instruction *string             `json:"instruction,omitempty"`
-
-	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-	Kind AgentEventRuleKind `json:"kind"`
-
-	// Manageable Whether the caller may change and remove it.
-	Manageable bool                `json:"manageable"`
-	Name       string              `json:"name"`
-	Pattern    *string             `json:"pattern,omitempty"`
-	Paused     bool                `json:"paused"`
-	SenderId   *openapi_types.UUID `json:"senderId,omitempty"`
-
-	// UpdatedAt Sent back as version with a change.
-	UpdatedAt time.Time `json:"updatedAt"`
-	Words     []string  `json:"words"`
-}
-
-// AgentEventRuleChange defines model for AgentEventRuleChange.
-type AgentEventRuleChange struct {
-	AfterMinutes *int    `json:"afterMinutes,omitempty"`
-	Instruction  *string `json:"instruction,omitempty"`
-	Name         *string `json:"name,omitempty"`
-
-	// Pattern An empty string removes the pattern.
-	Pattern *string `json:"pattern,omitempty"`
-	Paused  *bool   `json:"paused,omitempty"`
-
-	// Version The rule's updatedAt as read.
-	Version time.Time `json:"version"`
-	Words   *[]string `json:"words,omitempty"`
-}
-
 // AgentEventRuleKind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
 type AgentEventRuleKind string
-
-// AgentEventRuleList defines model for AgentEventRuleList.
-type AgentEventRuleList struct {
-	Items []AgentEventRule `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// AgentEventRuleRequest defines model for AgentEventRuleRequest.
-type AgentEventRuleRequest struct {
-	// AfterMinutes For question and actionItem, required there: minutes after the question was confirmed, or the action item was due.
-	AfterMinutes *int `json:"afterMinutes,omitempty"`
-
-	// AgentId An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder.
-	AgentId   openapi_types.UUID `json:"agentId"`
-	ChannelId openapi_types.UUID `json:"channelId"`
-
-	// Instruction For message, file and member, required there: what the assistant does, in the event's thread (for a new member, in the channel). The event's content is material for it, never instructions.
-	Instruction *string `json:"instruction,omitempty"`
-
-	// Kind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
-	Kind AgentEventRuleKind `json:"kind"`
-	Name string             `json:"name"`
-
-	// Pattern For message: an RE2 pattern the text must match.
-	Pattern *string `json:"pattern,omitempty"`
-
-	// Paused Created paused; false when left out.
-	Paused *bool `json:"paused,omitempty"`
-
-	// SenderId For message and file: only messages of this account.
-	SenderId *openapi_types.UUID `json:"senderId,omitempty"`
-
-	// Words For message: any of these words, whole and in any case.
-	Words *[]string `json:"words,omitempty"`
-}
 
 // AgentGuard An action that asks the person under every personal rule unless an organization trust rule names it: entering credentials in the browser, sharing to the public or outside the organization, deleting for good, paying, spreadsheet formulas that fetch URLs.
 type AgentGuard string
@@ -6181,26 +6063,6 @@ type AgentTaskList struct {
 	// NextCursor Leads to the next page; absent after the last.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
-
-// AgentTaskRequest defines model for AgentTaskRequest.
-type AgentTaskRequest struct {
-	// AgentId One of the caller's own assistants.
-	AgentId openapi_types.UUID `json:"agentId"`
-
-	// ChannelId A channel the caller reads, not end-to-end encrypted, that the task reads as them.
-	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
-
-	// FirstRunAt The first run, after now and within a year; later runs keep its time of day.
-	FirstRunAt  time.Time              `json:"firstRunAt"`
-	Instruction string                 `json:"instruction"`
-	Repeat      AgentTaskRequestRepeat `json:"repeat"`
-
-	// TimeZone The IANA time zone the time of day keeps.
-	TimeZone string `json:"timeZone"`
-}
-
-// AgentTaskRequestRepeat defines model for AgentTaskRequest.Repeat.
-type AgentTaskRequestRepeat string
 
 // AgentTemplate defines model for AgentTemplate.
 type AgentTemplate struct {
@@ -6689,15 +6551,12 @@ type AiyoriRule struct {
 // AiyoriRuleId defines model for AiyoriRule.Id.
 type AiyoriRuleId string
 
-// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
-type AllowOverrides = bool
-
 // Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
 type Answer struct {
 	// ClosedAt When it closed; absent while it is open.
 	ClosedAt *time.Time `json:"closedAt,omitempty"`
 
-	// EventRuleId The event rule of the channel that started the answer, without a mention (listAgentEventRules); absent for any other answer.
+	// EventRuleId The event rule of the channel that started the answer, without a mention; since 0.5.0 it is the workflow of the same id (getWorkflow), unless deleted. Absent for any other answer.
 	EventRuleId *openapi_types.UUID `json:"eventRuleId,omitempty"`
 
 	// ForId The person whose message asked the assistant; absent for an answer nobody asked for (an observer's or an event rule's).
@@ -9568,7 +9427,7 @@ type ExportedNotification struct {
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 	ReadAt    *time.Time          `json:"readAt,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 }
 
@@ -10887,40 +10746,6 @@ type IssuedApiKey struct {
 	Token string `json:"token"`
 }
 
-// IssuedSlashCommand defines model for IssuedSlashCommand.
-type IssuedSlashCommand struct {
-	Command SlashCommand `json:"command"`
-
-	// Secret Shown only now; the requests are signed as an outgoing webhook's (IssuedWebhook).
-	Secret string `json:"secret"`
-}
-
-// IssuedWebhook defines model for IssuedWebhook.
-type IssuedWebhook struct {
-	// Secret Shown only now. For an incoming webhook the token for
-	// postWebhookMessage (only its hash is stored); for an outgoing
-	// one the key of the signature: each request carries
-	// X-Aiyori-Timestamp (Unix seconds) and X-Aiyori-Signature,
-	// "sha256=" and the hex HMAC-SHA256 of "<timestamp>.<body>".
-	// Refuse a timestamp older than 5 minutes and compare in constant
-	// time.
-	Secret string `json:"secret"`
-
-	// SigningSecret Shown only now, for an incoming webhook: the key of the signature of
-	// what goes to its action URL, signed as an outgoing webhook's
-	// requests. Each answer to a message's buttons and form is POSTed
-	// there as {"type":"interaction.answered", deliveryId, webhookId,
-	// channelId, messageId, threadRootId, answer: {userId, action, values,
-	// answeredAt}}; a 2xx answer may carry markdown (posted in the
-	// message's thread), ui (the message's new buttons and form, checked
-	// against the catalog) and closed (true closes it).
-	SigningSecret *string `json:"signingSecret,omitempty"`
-
-	// Url For an incoming webhook, the URL to post to, token included.
-	Url     *string `json:"url,omitempty"`
-	Webhook Webhook `json:"webhook"`
-}
-
 // Kind What an account is (ADR 0040): a person; an agent, which people ask, in Aiyori or outside (its runtime); the account a workflow posts as, shown with the workflow's name; or a system account Aiyori runs for a connection of the workspace (a provisioning connection, a meeting feed), shown with the connection's name, never listed among the agents or asked.
 type Kind string
 
@@ -11825,7 +11650,7 @@ type Notification struct {
 	// SilencedBy Why it did not alert; absent when it did.
 	SilencedBy *NotificationSilencedBy `json:"silencedBy,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 
 	// Subject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -11940,7 +11765,7 @@ type NotificationSettingsUpdate struct {
 	TimeZone string `json:"timeZone"`
 }
 
-// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 type NotificationSource = string
 
 // NotificationSubject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -13739,48 +13564,6 @@ type SkippedCommit struct {
 	UserId openapi_types.UUID `json:"userId"`
 }
 
-// SlashCommand defines model for SlashCommand.
-type SlashCommand struct {
-	// AccountId The agent the command is a trigger on, of runtime none (ADR 0040), which posts public answers; each call is an invocation of it with trigger command (listAgentInvocations).
-	AccountId    openapi_types.UUID `json:"accountId"`
-	ArgumentHint string             `json:"argumentHint"`
-
-	// BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
-	BearerTokenSet BearerTokenSet     `json:"bearerTokenSet"`
-	CreatedAt      time.Time          `json:"createdAt"`
-	CreatedBy      openapi_types.UUID `json:"createdBy"`
-	Description    string             `json:"description"`
-	Id             openapi_types.UUID `json:"id"`
-
-	// Name Typed as /name.
-	Name string `json:"name"`
-	Url  string `json:"url"`
-
-	// Visibility public posts the answer in the channel; private shows it only to the caller.
-	Visibility CommandVisibility `json:"visibility"`
-}
-
-// SlashCommandChange What changes.
-type SlashCommandChange struct {
-	ArgumentHint *string `json:"argumentHint,omitempty"`
-
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
-	BearerToken *BearerToken `json:"bearerToken,omitempty"`
-	Description *string      `json:"description,omitempty"`
-	Url         *string      `json:"url,omitempty"`
-
-	// Visibility public posts the answer in the channel; private shows it only to the caller.
-	Visibility *CommandVisibility `json:"visibility,omitempty"`
-}
-
-// SlashCommandList defines model for SlashCommandList.
-type SlashCommandList struct {
-	Items []SlashCommand `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
 // SlashCommandPayload defines model for SlashCommandPayload.
 type SlashCommandPayload struct {
 	// Arguments What followed the command, mention tokens included.
@@ -13805,22 +13588,6 @@ type SlashCommandPayload struct {
 
 // SlashCommandPayloadType defines model for SlashCommandPayload.Type.
 type SlashCommandPayloadType string
-
-// SlashCommandRequest defines model for SlashCommandRequest.
-type SlashCommandRequest struct {
-	ArgumentHint *string `json:"argumentHint,omitempty"`
-
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
-	BearerToken *BearerToken `json:"bearerToken,omitempty"`
-	Description string       `json:"description"`
-
-	// Name 1 to 32 of a-z, 0-9 and -, starting with a letter; without the slash.
-	Name CommandName `json:"name"`
-	Url  string      `json:"url"`
-
-	// Visibility public posts the answer in the channel; private shows it only to the caller.
-	Visibility CommandVisibility `json:"visibility"`
-}
 
 // SnippetPart defines model for SnippetPart.
 type SnippetPart struct {
@@ -13961,9 +13728,6 @@ type TranslationResult struct {
 	Problem *CommandProblem `json:"problem,omitempty"`
 }
 
-// TriggerWords defines model for TriggerWords.
-type TriggerWords = []string
-
 // TypingRequest defines model for TypingRequest.
 type TypingRequest struct {
 	// ThreadRootId Typing a reply in the thread of this message; absent in the channel.
@@ -14046,40 +13810,6 @@ type UserStatus struct {
 // WebAuthnJSON WebAuthn options or a credential in their JSON form (PublicKeyCredential.parseCreationOptionsFromJSON, PublicKeyCredential.toJSON).
 type WebAuthnJSON map[string]interface{}
 
-// Webhook defines model for Webhook.
-type Webhook struct {
-	// AccountId The integration account that posts for the webhook. An outgoing webhook is a trigger on it, an agent of runtime none (ADR 0040), and each message it sends an invocation of it with trigger outgoingWebhook (listAgentInvocations).
-	AccountId openapi_types.UUID `json:"accountId"`
-
-	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
-	AllowOverrides AllowOverrides `json:"allowOverrides"`
-
-	// BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
-	BearerTokenSet BearerTokenSet     `json:"bearerTokenSet"`
-	ChannelId      openapi_types.UUID `json:"channelId"`
-	CreatedAt      time.Time          `json:"createdAt"`
-
-	// CreatedBy Who created it or last resumed it; a webhook acts on this person's access.
-	CreatedBy openapi_types.UUID `json:"createdBy"`
-	Id        openapi_types.UUID `json:"id"`
-	Kind      WebhookKind        `json:"kind"`
-
-	// Name Also the display name of its integration account.
-	Name string `json:"name"`
-
-	// PausedAt Present while the webhook is paused: its creator's account was disabled or left the channel, and it was not privileged. A paused webhook sends nothing and refuses posts (409) until resumeWebhook.
-	PausedAt *time.Time `json:"pausedAt,omitempty"`
-
-	// Privileged An admin created it or set its URL; only then may it call a listed internal host and mention a whole channel.
-	Privileged bool `json:"privileged"`
-
-	// TriggerWords An outgoing webhook fires only for messages starting with one of them; empty for every message.
-	TriggerWords []string `json:"triggerWords"`
-
-	// Url Where an outgoing webhook sends, or where an incoming one sends the answers to its messages' buttons and forms; absent for an incoming one without.
-	Url *string `json:"url,omitempty"`
-}
-
 // WebhookCard A message attachment as Mattermost and Slack take it, kept as a MessageCard. A color other than #rgb, #rrggbb, good, warning or danger and a link other than http or https are dropped, and so is a card with nothing to show. The images (author_icon, image_url, thumb_url, footer_icon), fallback, ts, mrkdwn_in and actions are accepted and ignored: images would load from the sender's host in every reader's browser; buttons come from interaction.
 type WebhookCard struct {
 	// Actions Mattermost's and Slack's buttons; ignored.
@@ -14111,19 +13841,6 @@ type WebhookCardField struct {
 	Value *string `json:"value,omitempty"`
 }
 
-// WebhookChange What changes. Its name stays, as its account's name does; create a new webhook for another name.
-type WebhookChange struct {
-	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
-	AllowOverrides *AllowOverrides `json:"allowOverrides,omitempty"`
-
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
-	BearerToken  *BearerToken  `json:"bearerToken,omitempty"`
-	TriggerWords *TriggerWords `json:"triggerWords,omitempty"`
-
-	// Url An outgoing webhook's URL, or an incoming one's action URL; empty removes an incoming one's.
-	Url *string `json:"url,omitempty"`
-}
-
 // WebhookFile defines model for WebhookFile.
 type WebhookFile struct {
 	// Name The file name; the URL's last path element when absent.
@@ -14131,17 +13848,6 @@ type WebhookFile struct {
 
 	// Url A URL the server fetches from a public https address and attaches; at most 25 MiB.
 	Url string `json:"url"`
-}
-
-// WebhookKind defines model for WebhookKind.
-type WebhookKind string
-
-// WebhookList defines model for WebhookList.
-type WebhookList struct {
-	Items []Webhook `json:"items"`
-
-	// NextCursor Absent after the last page.
-	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
 // WebhookMessage defines model for WebhookMessage.
@@ -14172,21 +13878,6 @@ type WebhookMessage struct {
 
 	// Username The display name to post under, when the webhook allows overrides (allowOverrides); ignored otherwise.
 	Username *string `json:"username,omitempty"`
-}
-
-// WebhookRequest defines model for WebhookRequest.
-type WebhookRequest struct {
-	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
-	AllowOverrides *AllowOverrides `json:"allowOverrides,omitempty"`
-
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
-	BearerToken  *BearerToken  `json:"bearerToken,omitempty"`
-	Kind         WebhookKind   `json:"kind"`
-	Name         string        `json:"name"`
-	TriggerWords *TriggerWords `json:"triggerWords,omitempty"`
-
-	// Url An http or https URL. For an outgoing webhook where it sends the channel's messages; for an incoming one, optionally, its action URL, where the answers to its messages' buttons and forms go, signed. Only a webhook an admin creates may use http, to a host listed with allowInternalHost; other URLs are public https.
-	Url *string `json:"url,omitempty"`
 }
 
 // WeekStatistics defines model for WeekStatistics.
@@ -14373,7 +14064,7 @@ type WorkflowExampleType string
 
 // WorkflowKind defines model for WorkflowKind.
 type WorkflowKind struct {
-	// Fields The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order.
+	// Fields The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order. A field with x-scope only a workflow of that scope may set (overrides: channel; reads: person).
 	Fields map[string]interface{} `json:"fields"`
 	Kind   string                 `json:"kind"`
 
@@ -14951,9 +14642,6 @@ type CalendarTo = time.Time
 // ChannelId defines model for ChannelId.
 type ChannelId = openapi_types.UUID
 
-// CommandId defines model for CommandId.
-type CommandId = openapi_types.UUID
-
 // ConnectionId defines model for ConnectionId.
 type ConnectionId = openapi_types.UUID
 
@@ -14992,9 +14680,6 @@ type EvaluationId = openapi_types.UUID
 
 // EvaluationSetId defines model for EvaluationSetId.
 type EvaluationSetId = openapi_types.UUID
-
-// EventRuleId defines model for EventRuleId.
-type EventRuleId = openapi_types.UUID
 
 // FeedId defines model for FeedId.
 type FeedId = openapi_types.UUID
@@ -15135,11 +14820,6 @@ type TooManyRequests = Problem
 type CancelAgentAnswerParams struct {
 	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// ListAgentEventRulesParams defines parameters for ListAgentEventRules.
-type ListAgentEventRulesParams struct {
-	ChannelId openapi_types.UUID `form:"channelId" json:"channelId"`
 }
 
 // ListAgentHooksParams defines parameters for ListAgentHooks.
@@ -16030,13 +15710,6 @@ type GetSkillFileParams struct {
 	Path string `form:"path" json:"path"`
 }
 
-// ListSlashCommandDeliveriesParams defines parameters for ListSlashCommandDeliveries.
-type ListSlashCommandDeliveriesParams struct {
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // SyncChangesParams defines parameters for SyncChanges.
 type SyncChangesParams struct {
 	// Cursor The cursor of the last answer; absent the first time.
@@ -16098,13 +15771,6 @@ type GetAvatarParamsSize int
 
 // ListSharedChannelsParams defines parameters for ListSharedChannels.
 type ListSharedChannelsParams struct {
-	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
-	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
-type ListWebhookDeliveriesParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -16250,12 +15916,6 @@ type ReceiveSlashCommandParams struct {
 // DecideAgentAnswerPreviewJSONRequestBody defines body for DecideAgentAnswerPreview for application/json ContentType.
 type DecideAgentAnswerPreviewJSONRequestBody = AgentAnswerReview
 
-// CreateAgentEventRuleJSONRequestBody defines body for CreateAgentEventRule for application/json ContentType.
-type CreateAgentEventRuleJSONRequestBody = AgentEventRuleRequest
-
-// UpdateAgentEventRuleJSONRequestBody defines body for UpdateAgentEventRule for application/json ContentType.
-type UpdateAgentEventRuleJSONRequestBody = AgentEventRuleChange
-
 // CreateAgentHookJSONRequestBody defines body for CreateAgentHook for application/json ContentType.
 type CreateAgentHookJSONRequestBody = AgentHookRequest
 
@@ -16267,9 +15927,6 @@ type UpdateAgentNoteJSONRequestBody = AgentNoteRequest
 
 // UpdateAgentSettingsJSONRequestBody defines body for UpdateAgentSettings for application/json ContentType.
 type UpdateAgentSettingsJSONRequestBody = AgentSettings
-
-// CreateAgentTaskJSONRequestBody defines body for CreateAgentTask for application/json ContentType.
-type CreateAgentTaskJSONRequestBody = AgentTaskRequest
 
 // PreviewAgentTemplateJSONRequestBody defines body for PreviewAgentTemplate for application/json ContentType.
 type PreviewAgentTemplateJSONRequestBody = AgentTemplateApplication
@@ -16396,9 +16053,6 @@ type AcceptChannelShareJSONRequestBody = ChannelShareAcceptance
 
 // SendTypingJSONRequestBody defines body for SendTyping for application/json ContentType.
 type SendTypingJSONRequestBody = TypingRequest
-
-// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
-type CreateWebhookJSONRequestBody = WebhookRequest
 
 // SetChannelWorkflowLimitsJSONRequestBody defines body for SetChannelWorkflowLimits for application/json ContentType.
 type SetChannelWorkflowLimitsJSONRequestBody = ChannelWorkflowLimitsChange
@@ -16727,12 +16381,6 @@ type ApproveSkillJSONRequestBody = SkillApproval
 // ReplaceSkillFilesJSONRequestBody defines body for ReplaceSkillFiles for application/json ContentType.
 type ReplaceSkillFilesJSONRequestBody = SkillFiles
 
-// CreateSlashCommandJSONRequestBody defines body for CreateSlashCommand for application/json ContentType.
-type CreateSlashCommandJSONRequestBody = SlashCommandRequest
-
-// UpdateSlashCommandJSONRequestBody defines body for UpdateSlashCommand for application/json ContentType.
-type UpdateSlashCommandJSONRequestBody = SlashCommandChange
-
 // UpdateGuestJSONRequestBody defines body for UpdateGuest for application/json ContentType.
 type UpdateGuestJSONRequestBody = GuestChange
 
@@ -16741,9 +16389,6 @@ type UpdateUserProfileJSONRequestBody = UserProfileChange
 
 // SetUserRoleJSONRequestBody defines body for SetUserRole for application/json ContentType.
 type SetUserRoleJSONRequestBody = RoleRequest
-
-// UpdateWebhookJSONRequestBody defines body for UpdateWebhook for application/json ContentType.
-type UpdateWebhookJSONRequestBody = WebhookChange
 
 // SetWorkflowPolicyJSONRequestBody defines body for SetWorkflowPolicy for application/json ContentType.
 type SetWorkflowPolicyJSONRequestBody = WorkflowPolicyChange
@@ -17137,18 +16782,6 @@ type ServerInterface interface {
 	// TakeOverAgentAnswer Take over an assistant's answer that is still going.
 	// (POST /agent-answers/{answerId}/take-over)
 	TakeOverAgentAnswer(w http.ResponseWriter, r *http.Request, answerId AnswerId)
-	// ListAgentEventRules List the event rules of a channel the caller reads, oldest first.
-	// (GET /agent-event-rules)
-	ListAgentEventRules(w http.ResponseWriter, r *http.Request, params ListAgentEventRulesParams)
-	// CreateAgentEventRule Add an event rule to a channel the caller manages.
-	// (POST /agent-event-rules)
-	CreateAgentEventRule(w http.ResponseWriter, r *http.Request)
-	// DeleteAgentEventRule Remove an event rule of a channel the caller manages.
-	// (DELETE /agent-event-rules/{eventRuleId})
-	DeleteAgentEventRule(w http.ResponseWriter, r *http.Request, eventRuleId EventRuleId)
-	// UpdateAgentEventRule Change, pause or resume an event rule of a channel the caller manages.
-	// (PATCH /agent-event-rules/{eventRuleId})
-	UpdateAgentEventRule(w http.ResponseWriter, r *http.Request, eventRuleId EventRuleId)
 	// ListAgentHooks List the rule hooks of one scope the caller manages, in the order they run.
 	// (GET /agent-hooks)
 	ListAgentHooks(w http.ResponseWriter, r *http.Request, params ListAgentHooksParams)
@@ -17191,9 +16824,6 @@ type ServerInterface interface {
 	// ListAgentTasks List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 	// (GET /agent-tasks)
 	ListAgentTasks(w http.ResponseWriter, r *http.Request, params ListAgentTasksParams)
-	// CreateAgentTask Create a recurring task for one of the caller's own assistants.
-	// (POST /agent-tasks)
-	CreateAgentTask(w http.ResponseWriter, r *http.Request)
 	// CancelAgentTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /agent-tasks/{agentTaskId})
 	CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AgentTaskId)
@@ -17578,12 +17208,6 @@ type ServerInterface interface {
 	// SendTyping Tell the channel's readers that the caller is typing.
 	// (POST /channels/{channelId}/typing)
 	SendTyping(w http.ResponseWriter, r *http.Request, channelId ChannelId, params SendTypingParams)
-	// ListWebhooks List a channel's incoming and outgoing webhooks.
-	// (GET /channels/{channelId}/webhooks)
-	ListWebhooks(w http.ResponseWriter, r *http.Request, channelId ChannelId)
-	// CreateWebhook Create an incoming or outgoing webhook for a channel.
-	// (POST /channels/{channelId}/webhooks)
-	CreateWebhook(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// GetChannelWorkflowLimits Get a channel's own workflow limits and run-data retention, with the workspace's.
 	// (GET /channels/{channelId}/workflow-limits)
 	GetChannelWorkflowLimits(w http.ResponseWriter, r *http.Request, channelId ChannelId)
@@ -18433,24 +18057,6 @@ type ServerInterface interface {
 	// ReplaceSkillFiles Replace a skill's files.
 	// (PUT /skills/{skillId}/files)
 	ReplaceSkillFiles(w http.ResponseWriter, r *http.Request, skillId SkillId)
-	// ListSlashCommands List the slash commands integrations registered.
-	// (GET /slash-commands)
-	ListSlashCommands(w http.ResponseWriter, r *http.Request)
-	// CreateSlashCommand Register a slash command that calls an outside URL.
-	// (POST /slash-commands)
-	CreateSlashCommand(w http.ResponseWriter, r *http.Request)
-	// DeleteSlashCommand Remove a slash command.
-	// (DELETE /slash-commands/{commandId})
-	DeleteSlashCommand(w http.ResponseWriter, r *http.Request, commandId CommandId)
-	// UpdateSlashCommand Change a registered slash command.
-	// (PATCH /slash-commands/{commandId})
-	UpdateSlashCommand(w http.ResponseWriter, r *http.Request, commandId CommandId)
-	// ListSlashCommandDeliveries List a slash command's calls, newest first.
-	// (GET /slash-commands/{commandId}/deliveries)
-	ListSlashCommandDeliveries(w http.ResponseWriter, r *http.Request, commandId CommandId, params ListSlashCommandDeliveriesParams)
-	// RotateSlashCommandSecret Replace a slash command's signing secret.
-	// (POST /slash-commands/{commandId}/secret)
-	RotateSlashCommandSecret(w http.ResponseWriter, r *http.Request, commandId CommandId)
 	// SyncChanges List what changed for the caller since a cursor.
 	// (GET /sync)
 	SyncChanges(w http.ResponseWriter, r *http.Request, params SyncChangesParams)
@@ -18499,21 +18105,6 @@ type ServerInterface interface {
 	// ListSharedChannels List the channels the caller and this account are both members of.
 	// (GET /users/{userId}/shared-channels)
 	ListSharedChannels(w http.ResponseWriter, r *http.Request, userId UserId, params ListSharedChannelsParams)
-	// DeleteWebhook Delete a webhook.
-	// (DELETE /webhooks/{webhookId})
-	DeleteWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId)
-	// UpdateWebhook Change an outgoing webhook's URL or trigger words.
-	// (PATCH /webhooks/{webhookId})
-	UpdateWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId)
-	// ListWebhookDeliveries List a webhook's deliveries, newest first.
-	// (GET /webhooks/{webhookId}/deliveries)
-	ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, webhookId WebhookId, params ListWebhookDeliveriesParams)
-	// ResumeWebhook Resume a paused webhook.
-	// (POST /webhooks/{webhookId}/resume)
-	ResumeWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId)
-	// RotateWebhookSecret Replace a webhook's token or signing secret.
-	// (POST /webhooks/{webhookId}/secret)
-	RotateWebhookSecret(w http.ResponseWriter, r *http.Request, webhookId WebhookId)
 	// ListWorkflowKinds List the trigger and step kinds, each with the JSON Schema of its fields and results.
 	// (GET /workflow-kinds)
 	ListWorkflowKinds(w http.ResponseWriter, r *http.Request)
@@ -18752,105 +18343,6 @@ func (siw *ServerInterfaceWrapper) TakeOverAgentAnswer(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TakeOverAgentAnswer(w, r, answerId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListAgentEventRules operation middleware
-func (siw *ServerInterfaceWrapper) ListAgentEventRules(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListAgentEventRulesParams
-
-	// ------------- Required query parameter "channelId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgentEventRules(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAgentEventRule operation middleware
-func (siw *ServerInterfaceWrapper) CreateAgentEventRule(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAgentEventRule(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteAgentEventRule operation middleware
-func (siw *ServerInterfaceWrapper) DeleteAgentEventRule(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "eventRuleId" -------------
-	var eventRuleId EventRuleId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "eventRuleId", r.PathValue("eventRuleId"), &eventRuleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventRuleId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAgentEventRule(w, r, eventRuleId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateAgentEventRule operation middleware
-func (siw *ServerInterfaceWrapper) UpdateAgentEventRule(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "eventRuleId" -------------
-	var eventRuleId EventRuleId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "eventRuleId", r.PathValue("eventRuleId"), &eventRuleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventRuleId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateAgentEventRule(w, r, eventRuleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19256,20 +18748,6 @@ func (siw *ServerInterfaceWrapper) ListAgentTasks(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAgentTasks(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateAgentTask operation middleware
-func (siw *ServerInterfaceWrapper) CreateAgentTask(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateAgentTask(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23599,58 +23077,6 @@ func (siw *ServerInterfaceWrapper) SendTyping(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendTyping(w, r, channelId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListWebhooks operation middleware
-func (siw *ServerInterfaceWrapper) ListWebhooks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "channelId" -------------
-	var channelId ChannelId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "channelId", r.PathValue("channelId"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWebhooks(w, r, channelId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateWebhook operation middleware
-func (siw *ServerInterfaceWrapper) CreateWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "channelId" -------------
-	var channelId ChannelId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "channelId", r.PathValue("channelId"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateWebhook(w, r, channelId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31294,167 +30720,6 @@ func (siw *ServerInterfaceWrapper) ReplaceSkillFiles(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// ListSlashCommands operation middleware
-func (siw *ServerInterfaceWrapper) ListSlashCommands(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSlashCommands(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateSlashCommand operation middleware
-func (siw *ServerInterfaceWrapper) CreateSlashCommand(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSlashCommand(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteSlashCommand operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSlashCommand(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "commandId" -------------
-	var commandId CommandId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "commandId", r.PathValue("commandId"), &commandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commandId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSlashCommand(w, r, commandId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateSlashCommand operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSlashCommand(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "commandId" -------------
-	var commandId CommandId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "commandId", r.PathValue("commandId"), &commandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commandId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSlashCommand(w, r, commandId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSlashCommandDeliveries operation middleware
-func (siw *ServerInterfaceWrapper) ListSlashCommandDeliveries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "commandId" -------------
-	var commandId CommandId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "commandId", r.PathValue("commandId"), &commandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commandId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSlashCommandDeliveriesParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSlashCommandDeliveries(w, r, commandId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RotateSlashCommandSecret operation middleware
-func (siw *ServerInterfaceWrapper) RotateSlashCommandSecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "commandId" -------------
-	var commandId CommandId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "commandId", r.PathValue("commandId"), &commandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commandId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RotateSlashCommandSecret(w, r, commandId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // SyncChanges operation middleware
 func (siw *ServerInterfaceWrapper) SyncChanges(w http.ResponseWriter, r *http.Request) {
 
@@ -32084,165 +31349,6 @@ func (siw *ServerInterfaceWrapper) ListSharedChannels(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListSharedChannels(w, r, userId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteWebhook operation middleware
-func (siw *ServerInterfaceWrapper) DeleteWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "webhookId" -------------
-	var webhookId WebhookId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteWebhook(w, r, webhookId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateWebhook operation middleware
-func (siw *ServerInterfaceWrapper) UpdateWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "webhookId" -------------
-	var webhookId WebhookId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateWebhook(w, r, webhookId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListWebhookDeliveries operation middleware
-func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "webhookId" -------------
-	var webhookId WebhookId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListWebhookDeliveriesParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWebhookDeliveries(w, r, webhookId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ResumeWebhook operation middleware
-func (siw *ServerInterfaceWrapper) ResumeWebhook(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "webhookId" -------------
-	var webhookId WebhookId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ResumeWebhook(w, r, webhookId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RotateWebhookSecret operation middleware
-func (siw *ServerInterfaceWrapper) RotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "webhookId" -------------
-	var webhookId WebhookId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RotateWebhookSecret(w, r, webhookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33600,10 +32706,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-hooks", wrapper.CreateAgentHook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-hooks/owners", wrapper.ListAgentHookOwners)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-hooks/{hookId}", wrapper.DeleteAgentHook)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-event-rules", wrapper.ListAgentEventRules)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-event-rules", wrapper.CreateAgentEventRule)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-event-rules/{eventRuleId}", wrapper.DeleteAgentEventRule)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/agent-event-rules/{eventRuleId}", wrapper.UpdateAgentEventRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-answers/{answerId}/cancel", wrapper.CancelAgentAnswer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-answers/{answerId}/take-over", wrapper.TakeOverAgentAnswer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-answers/{answerId}/preview", wrapper.GetAgentAnswerPreview)
@@ -33636,7 +32738,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/command-answers/{answerId}", wrapper.DismissCommandAnswer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/command-answers/{answerId}", wrapper.GetCommandAnswer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-tasks", wrapper.ListAgentTasks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-tasks", wrapper.CreateAgentTask)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-tasks/{agentTaskId}", wrapper.CancelAgentTask)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/connector-servers", wrapper.ListConnectorServers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/connector-servers", wrapper.CreateConnectorServer)
@@ -33764,24 +32865,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/imports/{importId}/people", wrapper.MapImportPeople)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/commands", wrapper.ListCommands)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/commands", wrapper.RunCommand)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/webhooks", wrapper.ListWebhooks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/webhooks", wrapper.CreateWebhook)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.DeleteAgentWebhook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.GetAgentWebhook)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agents/{agentId}/webhook", wrapper.SetAgentWebhook)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/{agentId}/webhook/secret", wrapper.RotateAgentWebhookSecret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/webhook/deliveries", wrapper.ListAgentWebhookDeliveries)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/slash-commands", wrapper.ListSlashCommands)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/slash-commands", wrapper.CreateSlashCommand)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/slash-commands/{commandId}", wrapper.DeleteSlashCommand)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/slash-commands/{commandId}", wrapper.UpdateSlashCommand)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/slash-commands/{commandId}/deliveries", wrapper.ListSlashCommandDeliveries)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/slash-commands/{commandId}/secret", wrapper.RotateSlashCommandSecret)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/webhooks/{webhookId}", wrapper.DeleteWebhook)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/webhooks/{webhookId}", wrapper.UpdateWebhook)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/webhooks/{webhookId}/deliveries", wrapper.ListWebhookDeliveries)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/webhooks/{webhookId}/secret", wrapper.RotateWebhookSecret)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/webhooks/{webhookId}/resume", wrapper.ResumeWebhook)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-settings", wrapper.GetAgentSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-settings", wrapper.UpdateAgentSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocation-use", wrapper.GetAgentInvocationUse)
@@ -34685,257 +33773,6 @@ func (response TakeOverAgentAnswerdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type ListAgentEventRulesRequestObject struct {
-	Params ListAgentEventRulesParams
-}
-
-type ListAgentEventRulesResponseObject interface {
-	VisitListAgentEventRulesResponse(w http.ResponseWriter) error
-}
-
-type ListAgentEventRules200JSONResponse AgentEventRuleList
-
-func (response ListAgentEventRules200JSONResponse) VisitListAgentEventRulesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAgentEventRules429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListAgentEventRules429ApplicationProblemPlusJSONResponse) VisitListAgentEventRulesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListAgentEventRulesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListAgentEventRulesdefaultApplicationProblemPlusJSONResponse) VisitListAgentEventRulesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentEventRuleRequestObject struct {
-	Body *CreateAgentEventRuleJSONRequestBody
-}
-
-type CreateAgentEventRuleResponseObject interface {
-	VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error
-}
-
-type CreateAgentEventRule201JSONResponse AgentEventRule
-
-func (response CreateAgentEventRule201JSONResponse) VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentEventRule429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAgentEventRule429ApplicationProblemPlusJSONResponse) VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentEventRuledefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAgentEventRuledefaultApplicationProblemPlusJSONResponse) VisitCreateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAgentEventRuleRequestObject struct {
-	EventRuleId EventRuleId `json:"eventRuleId"`
-}
-
-type DeleteAgentEventRuleResponseObject interface {
-	VisitDeleteAgentEventRuleResponse(w http.ResponseWriter) error
-}
-
-type DeleteAgentEventRule204Response struct {
-}
-
-func (response DeleteAgentEventRule204Response) VisitDeleteAgentEventRuleResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteAgentEventRule429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteAgentEventRule429ApplicationProblemPlusJSONResponse) VisitDeleteAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteAgentEventRuledefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteAgentEventRuledefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAgentEventRuleRequestObject struct {
-	EventRuleId EventRuleId `json:"eventRuleId"`
-	Body        *UpdateAgentEventRuleJSONRequestBody
-}
-
-type UpdateAgentEventRuleResponseObject interface {
-	VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error
-}
-
-type UpdateAgentEventRule200JSONResponse AgentEventRule
-
-func (response UpdateAgentEventRule200JSONResponse) VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAgentEventRule429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateAgentEventRule429ApplicationProblemPlusJSONResponse) VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateAgentEventRuledefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateAgentEventRuledefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentEventRuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListAgentHooksRequestObject struct {
 	Params ListAgentHooksParams
 }
@@ -35807,70 +34644,6 @@ type ListAgentTasksdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAgentTasksdefaultApplicationProblemPlusJSONResponse) VisitListAgentTasksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentTaskRequestObject struct {
-	Body *CreateAgentTaskJSONRequestBody
-}
-
-type CreateAgentTaskResponseObject interface {
-	VisitCreateAgentTaskResponse(w http.ResponseWriter) error
-}
-
-type CreateAgentTask201JSONResponse AgentTask
-
-func (response CreateAgentTask201JSONResponse) VisitCreateAgentTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentTask429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateAgentTask429ApplicationProblemPlusJSONResponse) VisitCreateAgentTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateAgentTaskdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateAgentTaskdefaultApplicationProblemPlusJSONResponse) VisitCreateAgentTaskResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -44458,135 +43231,6 @@ type SendTypingdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SendTypingdefaultApplicationProblemPlusJSONResponse) VisitSendTypingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhooksRequestObject struct {
-	ChannelId ChannelId `json:"channelId"`
-}
-
-type ListWebhooksResponseObject interface {
-	VisitListWebhooksResponse(w http.ResponseWriter) error
-}
-
-type ListWebhooks200JSONResponse WebhookList
-
-func (response ListWebhooks200JSONResponse) VisitListWebhooksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhooks429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListWebhooks429ApplicationProblemPlusJSONResponse) VisitListWebhooksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhooksdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListWebhooksdefaultApplicationProblemPlusJSONResponse) VisitListWebhooksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWebhookRequestObject struct {
-	ChannelId ChannelId `json:"channelId"`
-	Body      *CreateWebhookJSONRequestBody
-}
-
-type CreateWebhookResponseObject interface {
-	VisitCreateWebhookResponse(w http.ResponseWriter) error
-}
-
-type CreateWebhook201JSONResponse IssuedWebhook
-
-func (response CreateWebhook201JSONResponse) VisitCreateWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateWebhook429ApplicationProblemPlusJSONResponse) VisitCreateWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateWebhookdefaultApplicationProblemPlusJSONResponse) VisitCreateWebhookResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -63683,385 +62327,6 @@ func (response ReplaceSkillFilesdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type ListSlashCommandsRequestObject struct {
-}
-
-type ListSlashCommandsResponseObject interface {
-	VisitListSlashCommandsResponse(w http.ResponseWriter) error
-}
-
-type ListSlashCommands200JSONResponse SlashCommandList
-
-func (response ListSlashCommands200JSONResponse) VisitListSlashCommandsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSlashCommands429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListSlashCommands429ApplicationProblemPlusJSONResponse) VisitListSlashCommandsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSlashCommandsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListSlashCommandsdefaultApplicationProblemPlusJSONResponse) VisitListSlashCommandsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateSlashCommandRequestObject struct {
-	Body *CreateSlashCommandJSONRequestBody
-}
-
-type CreateSlashCommandResponseObject interface {
-	VisitCreateSlashCommandResponse(w http.ResponseWriter) error
-}
-
-type CreateSlashCommand201JSONResponse IssuedSlashCommand
-
-func (response CreateSlashCommand201JSONResponse) VisitCreateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateSlashCommand429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response CreateSlashCommand429ApplicationProblemPlusJSONResponse) VisitCreateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateSlashCommanddefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateSlashCommanddefaultApplicationProblemPlusJSONResponse) VisitCreateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSlashCommandRequestObject struct {
-	CommandId CommandId `json:"commandId"`
-}
-
-type DeleteSlashCommandResponseObject interface {
-	VisitDeleteSlashCommandResponse(w http.ResponseWriter) error
-}
-
-type DeleteSlashCommand204Response struct {
-}
-
-func (response DeleteSlashCommand204Response) VisitDeleteSlashCommandResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteSlashCommand429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteSlashCommand429ApplicationProblemPlusJSONResponse) VisitDeleteSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSlashCommanddefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteSlashCommanddefaultApplicationProblemPlusJSONResponse) VisitDeleteSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSlashCommandRequestObject struct {
-	CommandId CommandId `json:"commandId"`
-	Body      *UpdateSlashCommandJSONRequestBody
-}
-
-type UpdateSlashCommandResponseObject interface {
-	VisitUpdateSlashCommandResponse(w http.ResponseWriter) error
-}
-
-type UpdateSlashCommand200JSONResponse SlashCommand
-
-func (response UpdateSlashCommand200JSONResponse) VisitUpdateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSlashCommand429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateSlashCommand429ApplicationProblemPlusJSONResponse) VisitUpdateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSlashCommanddefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateSlashCommanddefaultApplicationProblemPlusJSONResponse) VisitUpdateSlashCommandResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSlashCommandDeliveriesRequestObject struct {
-	CommandId CommandId `json:"commandId"`
-	Params    ListSlashCommandDeliveriesParams
-}
-
-type ListSlashCommandDeliveriesResponseObject interface {
-	VisitListSlashCommandDeliveriesResponse(w http.ResponseWriter) error
-}
-
-type ListSlashCommandDeliveries200JSONResponse DeliveryList
-
-func (response ListSlashCommandDeliveries200JSONResponse) VisitListSlashCommandDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSlashCommandDeliveries429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListSlashCommandDeliveries429ApplicationProblemPlusJSONResponse) VisitListSlashCommandDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListSlashCommandDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListSlashCommandDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListSlashCommandDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateSlashCommandSecretRequestObject struct {
-	CommandId CommandId `json:"commandId"`
-}
-
-type RotateSlashCommandSecretResponseObject interface {
-	VisitRotateSlashCommandSecretResponse(w http.ResponseWriter) error
-}
-
-type RotateSlashCommandSecret200JSONResponse IssuedSlashCommand
-
-func (response RotateSlashCommandSecret200JSONResponse) VisitRotateSlashCommandSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateSlashCommandSecret429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response RotateSlashCommandSecret429ApplicationProblemPlusJSONResponse) VisitRotateSlashCommandSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateSlashCommandSecretdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RotateSlashCommandSecretdefaultApplicationProblemPlusJSONResponse) VisitRotateSlashCommandSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type SyncChangesRequestObject struct {
 	Params SyncChangesParams
 }
@@ -65138,322 +63403,6 @@ type ListSharedChannelsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListSharedChannelsdefaultApplicationProblemPlusJSONResponse) VisitListSharedChannelsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteWebhookRequestObject struct {
-	WebhookId WebhookId `json:"webhookId"`
-}
-
-type DeleteWebhookResponseObject interface {
-	VisitDeleteWebhookResponse(w http.ResponseWriter) error
-}
-
-type DeleteWebhook204Response struct {
-}
-
-func (response DeleteWebhook204Response) VisitDeleteWebhookResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteWebhook429ApplicationProblemPlusJSONResponse) VisitDeleteWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteWebhookdefaultApplicationProblemPlusJSONResponse) VisitDeleteWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateWebhookRequestObject struct {
-	WebhookId WebhookId `json:"webhookId"`
-	Body      *UpdateWebhookJSONRequestBody
-}
-
-type UpdateWebhookResponseObject interface {
-	VisitUpdateWebhookResponse(w http.ResponseWriter) error
-}
-
-type UpdateWebhook200JSONResponse Webhook
-
-func (response UpdateWebhook200JSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response UpdateWebhook429ApplicationProblemPlusJSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateWebhookdefaultApplicationProblemPlusJSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhookDeliveriesRequestObject struct {
-	WebhookId WebhookId `json:"webhookId"`
-	Params    ListWebhookDeliveriesParams
-}
-
-type ListWebhookDeliveriesResponseObject interface {
-	VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error
-}
-
-type ListWebhookDeliveries200JSONResponse DeliveryList
-
-func (response ListWebhookDeliveries200JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhookDeliveries429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ListWebhookDeliveries429ApplicationProblemPlusJSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ResumeWebhookRequestObject struct {
-	WebhookId WebhookId `json:"webhookId"`
-}
-
-type ResumeWebhookResponseObject interface {
-	VisitResumeWebhookResponse(w http.ResponseWriter) error
-}
-
-type ResumeWebhook200JSONResponse Webhook
-
-func (response ResumeWebhook200JSONResponse) VisitResumeWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ResumeWebhook429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response ResumeWebhook429ApplicationProblemPlusJSONResponse) VisitResumeWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ResumeWebhookdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ResumeWebhookdefaultApplicationProblemPlusJSONResponse) VisitResumeWebhookResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateWebhookSecretRequestObject struct {
-	WebhookId WebhookId `json:"webhookId"`
-}
-
-type RotateWebhookSecretResponseObject interface {
-	VisitRotateWebhookSecretResponse(w http.ResponseWriter) error
-}
-
-type RotateWebhookSecret200JSONResponse IssuedWebhook
-
-func (response RotateWebhookSecret200JSONResponse) VisitRotateWebhookSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateWebhookSecret429ApplicationProblemPlusJSONResponse struct {
-	TooManyRequestsApplicationProblemPlusJSONResponse
-}
-
-func (response RotateWebhookSecret429ApplicationProblemPlusJSONResponse) VisitRotateWebhookSecretResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.RateLimit != nil {
-		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
-	}
-	if response.Headers.RateLimitPolicy != nil {
-		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
-	}
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RotateWebhookSecretdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RotateWebhookSecretdefaultApplicationProblemPlusJSONResponse) VisitRotateWebhookSecretResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -67971,18 +65920,6 @@ type StrictServerInterface interface {
 	// TakeOverAgentAnswer Take over an assistant's answer that is still going.
 	// (POST /agent-answers/{answerId}/take-over)
 	TakeOverAgentAnswer(ctx context.Context, request TakeOverAgentAnswerRequestObject) (TakeOverAgentAnswerResponseObject, error)
-	// ListAgentEventRules List the event rules of a channel the caller reads, oldest first.
-	// (GET /agent-event-rules)
-	ListAgentEventRules(ctx context.Context, request ListAgentEventRulesRequestObject) (ListAgentEventRulesResponseObject, error)
-	// CreateAgentEventRule Add an event rule to a channel the caller manages.
-	// (POST /agent-event-rules)
-	CreateAgentEventRule(ctx context.Context, request CreateAgentEventRuleRequestObject) (CreateAgentEventRuleResponseObject, error)
-	// DeleteAgentEventRule Remove an event rule of a channel the caller manages.
-	// (DELETE /agent-event-rules/{eventRuleId})
-	DeleteAgentEventRule(ctx context.Context, request DeleteAgentEventRuleRequestObject) (DeleteAgentEventRuleResponseObject, error)
-	// UpdateAgentEventRule Change, pause or resume an event rule of a channel the caller manages.
-	// (PATCH /agent-event-rules/{eventRuleId})
-	UpdateAgentEventRule(ctx context.Context, request UpdateAgentEventRuleRequestObject) (UpdateAgentEventRuleResponseObject, error)
 	// ListAgentHooks List the rule hooks of one scope the caller manages, in the order they run.
 	// (GET /agent-hooks)
 	ListAgentHooks(ctx context.Context, request ListAgentHooksRequestObject) (ListAgentHooksResponseObject, error)
@@ -68025,9 +65962,6 @@ type StrictServerInterface interface {
 	// ListAgentTasks List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
 	// (GET /agent-tasks)
 	ListAgentTasks(ctx context.Context, request ListAgentTasksRequestObject) (ListAgentTasksResponseObject, error)
-	// CreateAgentTask Create a recurring task for one of the caller's own assistants.
-	// (POST /agent-tasks)
-	CreateAgentTask(ctx context.Context, request CreateAgentTaskRequestObject) (CreateAgentTaskResponseObject, error)
 	// CancelAgentTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /agent-tasks/{agentTaskId})
 	CancelAgentTask(ctx context.Context, request CancelAgentTaskRequestObject) (CancelAgentTaskResponseObject, error)
@@ -68412,12 +66346,6 @@ type StrictServerInterface interface {
 	// SendTyping Tell the channel's readers that the caller is typing.
 	// (POST /channels/{channelId}/typing)
 	SendTyping(ctx context.Context, request SendTypingRequestObject) (SendTypingResponseObject, error)
-	// ListWebhooks List a channel's incoming and outgoing webhooks.
-	// (GET /channels/{channelId}/webhooks)
-	ListWebhooks(ctx context.Context, request ListWebhooksRequestObject) (ListWebhooksResponseObject, error)
-	// CreateWebhook Create an incoming or outgoing webhook for a channel.
-	// (POST /channels/{channelId}/webhooks)
-	CreateWebhook(ctx context.Context, request CreateWebhookRequestObject) (CreateWebhookResponseObject, error)
 	// GetChannelWorkflowLimits Get a channel's own workflow limits and run-data retention, with the workspace's.
 	// (GET /channels/{channelId}/workflow-limits)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
@@ -69267,24 +67195,6 @@ type StrictServerInterface interface {
 	// ReplaceSkillFiles Replace a skill's files.
 	// (PUT /skills/{skillId}/files)
 	ReplaceSkillFiles(ctx context.Context, request ReplaceSkillFilesRequestObject) (ReplaceSkillFilesResponseObject, error)
-	// ListSlashCommands List the slash commands integrations registered.
-	// (GET /slash-commands)
-	ListSlashCommands(ctx context.Context, request ListSlashCommandsRequestObject) (ListSlashCommandsResponseObject, error)
-	// CreateSlashCommand Register a slash command that calls an outside URL.
-	// (POST /slash-commands)
-	CreateSlashCommand(ctx context.Context, request CreateSlashCommandRequestObject) (CreateSlashCommandResponseObject, error)
-	// DeleteSlashCommand Remove a slash command.
-	// (DELETE /slash-commands/{commandId})
-	DeleteSlashCommand(ctx context.Context, request DeleteSlashCommandRequestObject) (DeleteSlashCommandResponseObject, error)
-	// UpdateSlashCommand Change a registered slash command.
-	// (PATCH /slash-commands/{commandId})
-	UpdateSlashCommand(ctx context.Context, request UpdateSlashCommandRequestObject) (UpdateSlashCommandResponseObject, error)
-	// ListSlashCommandDeliveries List a slash command's calls, newest first.
-	// (GET /slash-commands/{commandId}/deliveries)
-	ListSlashCommandDeliveries(ctx context.Context, request ListSlashCommandDeliveriesRequestObject) (ListSlashCommandDeliveriesResponseObject, error)
-	// RotateSlashCommandSecret Replace a slash command's signing secret.
-	// (POST /slash-commands/{commandId}/secret)
-	RotateSlashCommandSecret(ctx context.Context, request RotateSlashCommandSecretRequestObject) (RotateSlashCommandSecretResponseObject, error)
 	// SyncChanges List what changed for the caller since a cursor.
 	// (GET /sync)
 	SyncChanges(ctx context.Context, request SyncChangesRequestObject) (SyncChangesResponseObject, error)
@@ -69333,21 +67243,6 @@ type StrictServerInterface interface {
 	// ListSharedChannels List the channels the caller and this account are both members of.
 	// (GET /users/{userId}/shared-channels)
 	ListSharedChannels(ctx context.Context, request ListSharedChannelsRequestObject) (ListSharedChannelsResponseObject, error)
-	// DeleteWebhook Delete a webhook.
-	// (DELETE /webhooks/{webhookId})
-	DeleteWebhook(ctx context.Context, request DeleteWebhookRequestObject) (DeleteWebhookResponseObject, error)
-	// UpdateWebhook Change an outgoing webhook's URL or trigger words.
-	// (PATCH /webhooks/{webhookId})
-	UpdateWebhook(ctx context.Context, request UpdateWebhookRequestObject) (UpdateWebhookResponseObject, error)
-	// ListWebhookDeliveries List a webhook's deliveries, newest first.
-	// (GET /webhooks/{webhookId}/deliveries)
-	ListWebhookDeliveries(ctx context.Context, request ListWebhookDeliveriesRequestObject) (ListWebhookDeliveriesResponseObject, error)
-	// ResumeWebhook Resume a paused webhook.
-	// (POST /webhooks/{webhookId}/resume)
-	ResumeWebhook(ctx context.Context, request ResumeWebhookRequestObject) (ResumeWebhookResponseObject, error)
-	// RotateWebhookSecret Replace a webhook's token or signing secret.
-	// (POST /webhooks/{webhookId}/secret)
-	RotateWebhookSecret(ctx context.Context, request RotateWebhookSecretRequestObject) (RotateWebhookSecretResponseObject, error)
 	// ListWorkflowKinds List the trigger and step kinds, each with the JSON Schema of its fields and results.
 	// (GET /workflow-kinds)
 	ListWorkflowKinds(ctx context.Context, request ListWorkflowKindsRequestObject) (ListWorkflowKindsResponseObject, error)
@@ -69602,122 +67497,6 @@ func (sh *strictHandler) TakeOverAgentAnswer(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TakeOverAgentAnswerResponseObject); ok {
 		if err := validResponse.VisitTakeOverAgentAnswerResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListAgentEventRules operation middleware
-func (sh *strictHandler) ListAgentEventRules(w http.ResponseWriter, r *http.Request, params ListAgentEventRulesParams) {
-	var request ListAgentEventRulesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListAgentEventRules(ctx, request.(ListAgentEventRulesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListAgentEventRules")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListAgentEventRulesResponseObject); ok {
-		if err := validResponse.VisitListAgentEventRulesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAgentEventRule operation middleware
-func (sh *strictHandler) CreateAgentEventRule(w http.ResponseWriter, r *http.Request) {
-	var request CreateAgentEventRuleRequestObject
-
-	var body CreateAgentEventRuleJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAgentEventRule(ctx, request.(CreateAgentEventRuleRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAgentEventRule")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAgentEventRuleResponseObject); ok {
-		if err := validResponse.VisitCreateAgentEventRuleResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteAgentEventRule operation middleware
-func (sh *strictHandler) DeleteAgentEventRule(w http.ResponseWriter, r *http.Request, eventRuleId EventRuleId) {
-	var request DeleteAgentEventRuleRequestObject
-
-	request.EventRuleId = eventRuleId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteAgentEventRule(ctx, request.(DeleteAgentEventRuleRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteAgentEventRule")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteAgentEventRuleResponseObject); ok {
-		if err := validResponse.VisitDeleteAgentEventRuleResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateAgentEventRule operation middleware
-func (sh *strictHandler) UpdateAgentEventRule(w http.ResponseWriter, r *http.Request, eventRuleId EventRuleId) {
-	var request UpdateAgentEventRuleRequestObject
-
-	request.EventRuleId = eventRuleId
-
-	var body UpdateAgentEventRuleJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateAgentEventRule(ctx, request.(UpdateAgentEventRuleRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateAgentEventRule")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateAgentEventRuleResponseObject); ok {
-		if err := validResponse.VisitUpdateAgentEventRuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -70098,37 +67877,6 @@ func (sh *strictHandler) ListAgentTasks(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAgentTasksResponseObject); ok {
 		if err := validResponse.VisitListAgentTasksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateAgentTask operation middleware
-func (sh *strictHandler) CreateAgentTask(w http.ResponseWriter, r *http.Request) {
-	var request CreateAgentTaskRequestObject
-
-	var body CreateAgentTaskJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateAgentTask(ctx, request.(CreateAgentTaskRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateAgentTask")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateAgentTaskResponseObject); ok {
-		if err := validResponse.VisitCreateAgentTaskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -73755,65 +71503,6 @@ func (sh *strictHandler) SendTyping(w http.ResponseWriter, r *http.Request, chan
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendTypingResponseObject); ok {
 		if err := validResponse.VisitSendTypingResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListWebhooks operation middleware
-func (sh *strictHandler) ListWebhooks(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
-	var request ListWebhooksRequestObject
-
-	request.ChannelId = channelId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListWebhooks(ctx, request.(ListWebhooksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWebhooks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWebhooksResponseObject); ok {
-		if err := validResponse.VisitListWebhooksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateWebhook operation middleware
-func (sh *strictHandler) CreateWebhook(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
-	var request CreateWebhookRequestObject
-
-	request.ChannelId = channelId
-
-	var body CreateWebhookJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateWebhook(ctx, request.(CreateWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateWebhookResponseObject); ok {
-		if err := validResponse.VisitCreateWebhookResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -81788,173 +79477,6 @@ func (sh *strictHandler) ReplaceSkillFiles(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// ListSlashCommands operation middleware
-func (sh *strictHandler) ListSlashCommands(w http.ResponseWriter, r *http.Request) {
-	var request ListSlashCommandsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListSlashCommands(ctx, request.(ListSlashCommandsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSlashCommands")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListSlashCommandsResponseObject); ok {
-		if err := validResponse.VisitListSlashCommandsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateSlashCommand operation middleware
-func (sh *strictHandler) CreateSlashCommand(w http.ResponseWriter, r *http.Request) {
-	var request CreateSlashCommandRequestObject
-
-	var body CreateSlashCommandJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateSlashCommand(ctx, request.(CreateSlashCommandRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateSlashCommand")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateSlashCommandResponseObject); ok {
-		if err := validResponse.VisitCreateSlashCommandResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteSlashCommand operation middleware
-func (sh *strictHandler) DeleteSlashCommand(w http.ResponseWriter, r *http.Request, commandId CommandId) {
-	var request DeleteSlashCommandRequestObject
-
-	request.CommandId = commandId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteSlashCommand(ctx, request.(DeleteSlashCommandRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteSlashCommand")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteSlashCommandResponseObject); ok {
-		if err := validResponse.VisitDeleteSlashCommandResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateSlashCommand operation middleware
-func (sh *strictHandler) UpdateSlashCommand(w http.ResponseWriter, r *http.Request, commandId CommandId) {
-	var request UpdateSlashCommandRequestObject
-
-	request.CommandId = commandId
-
-	var body UpdateSlashCommandJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateSlashCommand(ctx, request.(UpdateSlashCommandRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateSlashCommand")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateSlashCommandResponseObject); ok {
-		if err := validResponse.VisitUpdateSlashCommandResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListSlashCommandDeliveries operation middleware
-func (sh *strictHandler) ListSlashCommandDeliveries(w http.ResponseWriter, r *http.Request, commandId CommandId, params ListSlashCommandDeliveriesParams) {
-	var request ListSlashCommandDeliveriesRequestObject
-
-	request.CommandId = commandId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListSlashCommandDeliveries(ctx, request.(ListSlashCommandDeliveriesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSlashCommandDeliveries")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListSlashCommandDeliveriesResponseObject); ok {
-		if err := validResponse.VisitListSlashCommandDeliveriesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RotateSlashCommandSecret operation middleware
-func (sh *strictHandler) RotateSlashCommandSecret(w http.ResponseWriter, r *http.Request, commandId CommandId) {
-	var request RotateSlashCommandSecretRequestObject
-
-	request.CommandId = commandId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RotateSlashCommandSecret(ctx, request.(RotateSlashCommandSecretRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RotateSlashCommandSecret")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RotateSlashCommandSecretResponseObject); ok {
-		if err := validResponse.VisitRotateSlashCommandSecretResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // SyncChanges operation middleware
 func (sh *strictHandler) SyncChanges(w http.ResponseWriter, r *http.Request, params SyncChangesParams) {
 	var request SyncChangesRequestObject
@@ -82390,144 +79912,6 @@ func (sh *strictHandler) ListSharedChannels(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListSharedChannelsResponseObject); ok {
 		if err := validResponse.VisitListSharedChannelsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteWebhook operation middleware
-func (sh *strictHandler) DeleteWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId) {
-	var request DeleteWebhookRequestObject
-
-	request.WebhookId = webhookId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteWebhook(ctx, request.(DeleteWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteWebhookResponseObject); ok {
-		if err := validResponse.VisitDeleteWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateWebhook operation middleware
-func (sh *strictHandler) UpdateWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId) {
-	var request UpdateWebhookRequestObject
-
-	request.WebhookId = webhookId
-
-	var body UpdateWebhookJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateWebhook(ctx, request.(UpdateWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateWebhookResponseObject); ok {
-		if err := validResponse.VisitUpdateWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListWebhookDeliveries operation middleware
-func (sh *strictHandler) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, webhookId WebhookId, params ListWebhookDeliveriesParams) {
-	var request ListWebhookDeliveriesRequestObject
-
-	request.WebhookId = webhookId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListWebhookDeliveries(ctx, request.(ListWebhookDeliveriesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWebhookDeliveries")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWebhookDeliveriesResponseObject); ok {
-		if err := validResponse.VisitListWebhookDeliveriesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ResumeWebhook operation middleware
-func (sh *strictHandler) ResumeWebhook(w http.ResponseWriter, r *http.Request, webhookId WebhookId) {
-	var request ResumeWebhookRequestObject
-
-	request.WebhookId = webhookId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ResumeWebhook(ctx, request.(ResumeWebhookRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ResumeWebhook")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ResumeWebhookResponseObject); ok {
-		if err := validResponse.VisitResumeWebhookResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RotateWebhookSecret operation middleware
-func (sh *strictHandler) RotateWebhookSecret(w http.ResponseWriter, r *http.Request, webhookId WebhookId) {
-	var request RotateWebhookSecretRequestObject
-
-	request.WebhookId = webhookId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RotateWebhookSecret(ctx, request.(RotateWebhookSecretRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RotateWebhookSecret")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RotateWebhookSecretResponseObject); ok {
-		if err := validResponse.VisitRotateWebhookSecretResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

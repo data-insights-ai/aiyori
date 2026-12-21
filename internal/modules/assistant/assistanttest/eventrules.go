@@ -48,22 +48,6 @@ func (s *EventRules) matching(keep func(rules.Rule) bool) []rules.Rule {
 	return out
 }
 
-// RulesOf implements rules.Store.
-func (s *EventRules) RulesOf(_ context.Context, channelID uuid.UUID) ([]rules.Rule, error) {
-	defer s.lock()()
-	return s.matching(func(r rules.Rule) bool { return r.ChannelID == channelID }), nil
-}
-
-// Rule implements rules.Store.
-func (s *EventRules) Rule(_ context.Context, id uuid.UUID) (rules.Rule, error) {
-	defer s.lock()()
-	r, ok := s.rules[id]
-	if !ok {
-		return rules.Rule{}, assistant.ErrNotFound
-	}
-	return r, nil
-}
-
 // InsertRule implements rules.Store.
 func (s *EventRules) InsertRule(_ context.Context, r rules.Rule, limit int, ev assistant.Event) error {
 	defer s.lock()()
@@ -82,42 +66,6 @@ func (s *EventRules) taken(r rules.Rule) bool {
 	return slices.ContainsFunc(slices.Collect(maps.Values(s.rules)), func(o rules.Rule) bool {
 		return o.ID != r.ID && o.ChannelID == r.ChannelID && o.Name == r.Name
 	})
-}
-
-// UpdateRule implements rules.Store.
-func (s *EventRules) UpdateRule(_ context.Context, r rules.Rule, readAt time.Time, ev assistant.Event) error {
-	defer s.lock()()
-	old, ok := s.rules[r.ID]
-	if old.Copied {
-		return rules.ErrCopied
-	}
-	if !ok || !old.UpdatedAt.Equal(readAt) || s.taken(r) {
-		return fmt.Errorf("%w: version", assistant.ErrConflict)
-	}
-	old.Name, old.Words, old.Pattern, old.Instruction = r.Name, r.Words, r.Pattern, r.Instruction
-	old.AfterMinutes, old.Paused, old.UpdatedAt = r.AfterMinutes, r.Paused, r.UpdatedAt
-	s.rules[r.ID] = old
-	s.Events = append(s.Events, ev)
-	return nil
-}
-
-// DeleteRule implements rules.Store.
-func (s *EventRules) DeleteRule(_ context.Context, id uuid.UUID, ev assistant.Event) error {
-	defer s.lock()()
-	if _, ok := s.rules[id]; !ok {
-		return assistant.ErrNotFound
-	}
-	if s.rules[id].Copied {
-		return rules.ErrCopied
-	}
-	delete(s.rules, id)
-	for k := range s.firings {
-		if k[0] == id {
-			delete(s.firings, k)
-		}
-	}
-	s.Events = append(s.Events, ev)
-	return nil
 }
 
 // ActiveRules implements rules.Store.

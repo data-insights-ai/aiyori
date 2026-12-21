@@ -26,15 +26,18 @@ type later struct {
 	*rig
 	reminders *reminders.Service
 	tasks     *tasks.Service
+	// store holds the tasks, where a test puts what 0.4.9 stored.
+	store *assistanttest.Tasks
 }
 
 func newLater(t *testing.T) *later {
 	t.Helper()
 	a := newAnswers(t)
 	clock := func() time.Time { return a.now }
-	l := &later{rig: a,
+	store := assistanttest.NewTasks(clock)
+	l := &later{rig: a, store: store,
 		reminders: reminders.NewService(reminderstest.NewStore(clock), a.chats, a.identities, reminders.WithClock(clock)),
-		tasks:     tasks.NewService(assistanttest.NewTasks(clock), a.chats, a.identities, tasks.WithClock(clock)),
+		tasks:     tasks.NewService(store, a.chats, a.identities, tasks.WithClock(clock)),
 	}
 	a.reminders, a.later = l.reminders, l.tasks
 	return l
@@ -235,9 +238,10 @@ func TestFollowUpsChainOnlySoFar(t *testing.T) {
 	}
 }
 
-// A person's assistant runs their recurring task in their direct
-// conversation, reads the task's channel as them and is paid as their own
-// use; only they may set one, there, once they agreed.
+// A person's assistant runs the recurring task 0.4.9 stored, until the
+// upgrade copies it, in their direct conversation, reads the task's
+// channel as them and is paid as their own use. It sets no new one
+// itself: the workflows module's schedule_task sets up their workflow.
 func TestARecurringTaskRunsAndAnswersPrivately(t *testing.T) {
 	l := newLater(t)
 	mine := l.create(l.ada, assistant.OwnerMe, "Mine")
@@ -249,24 +253,23 @@ func TestARecurringTaskRunsAndAnswersPrivately(t *testing.T) {
 	if _, err := l.chats.Post(l.ada, direct.ID, chat.NewMessage{Markdown: "Every morning at 8, summarize #general for me"}); err != nil {
 		t.Fatal(err)
 	}
-	j := l.chatStore.Jobs()[0]
-	calls := l.answerWith(j, runs.ToolCall{ID: "c1", Name: "schedule_task", Input: map[string]any{
-		"at": "2026-11-28T08:00:00Z", "instruction": "Summarize #general.", "repeat": "daily", "channel": "<#" + l.general.String() + ">", "timeZone": "UTC",
-	}})
-	if !offersTool(calls[0], "schedule_task") {
-		t.Fatalf("the owner's own run lacks schedule_task: %+v", calls[0].Tools)
+	if calls := l.answerWith(l.chatStore.Jobs()[0]); offersTool(calls[0], "schedule_task") {
+		t.Fatal("the assistant offered its own schedule_task")
 	}
-	l.confirm(l.ada, j)
-	other := l.ask(mention(l.helper.ID)+" every day please", uuid.UUID{})
-	if calls := l.answerWith(other); offersTool(calls[0], "schedule_task") {
-		t.Fatal("a mention in a channel was offered schedule_task")
+	err = l.store.InsertAssistantTask(t.Context(), tasks.AssistantTask{
+		ID: uuid.NewV7(), Kind: tasks.KindRecurring, AssistantID: mine.ID, UserID: l.adaID, ChannelID: l.general, Asked: chat.AskedByDirect,
+		Instruction: "Summarize #general.", RunAt: time.Date(2026, 11, 28, 8, 0, 0, 0, time.UTC), Repeat: tasks.RepeatDaily, TimeZone: "UTC",
+		CreatedAt: l.now, PersonSet: true,
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	woken := l.due(time.Date(2026, 11, 28, 8, 0, 30, 0, time.UTC))
 	if len(woken) != 1 || woken[0].ChannelID != direct.ID || woken[0].Wake == nil || woken[0].Wake.Kind != wakes.WakeTask {
 		t.Fatalf("woken %+v", woken)
 	}
-	calls = l.answerWith(woken[0])
+	calls := l.answerWith(woken[0])
 	if !strings.Contains(promptOf(calls[0]), "Incident 42") || !strings.Contains(promptOf(calls[0]), "Summarize #general.") {
 		t.Fatalf("the task read %s", promptOf(calls[0]))
 	}

@@ -90,7 +90,6 @@ test('the administration opens at People, and the sidebar names only its two pag
     [
       'Integrations and audit',
       [
-        'Slash commands',
         'Google Workspace',
         'Meeting tools',
         'GIF search',

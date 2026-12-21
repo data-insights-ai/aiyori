@@ -111,7 +111,7 @@ type AssistantTask struct {
 	// SetByRun is the run that set a follow-up or a recurring task, whose
 	// grant the api checks before it grants a wake the person's module
 	// tools; PersonSet marks a recurring task the person set through the
-	// API, which the work role cannot write.
+	// API before 0.5.0, which the work role cannot write.
 	SetByRun  uuid.UUID
 	PersonSet bool
 	// ConfirmedBy is the person who confirmed in a card the call of an
@@ -142,23 +142,6 @@ type NewFollowUp struct {
 	// AgentDepth is the setting run's place in a chain of agents.
 	AgentDepth int
 	// RunID is the run that sets it (AssistantTask.SetByRun).
-	RunID uuid.UUID
-	// ConfirmedBy is AssistantTask.ConfirmedBy.
-	ConfirmedBy uuid.UUID
-}
-
-// NewRecurring is a person's recurring task of their own assistant.
-type NewRecurring struct {
-	For         uuid.UUID
-	KeyID       uuid.UUID
-	ChannelID   uuid.UUID
-	Instruction string
-	First       time.Time
-	Repeat      Repeat
-	TimeZone    string
-	// AgentDepth is the setting run's place in a chain of agents.
-	AgentDepth int
-	// RunID is the run that sets it, zero when the owner sets it themself.
 	RunID uuid.UUID
 	// ConfirmedBy is AssistantTask.ConfirmedBy.
 	ConfirmedBy uuid.UUID
@@ -222,95 +205,6 @@ func (s *Service) FollowUp(ctx context.Context, in NewFollowUp) (AssistantTask, 
 		SetByRun: in.RunID, ConfirmedBy: in.ConfirmedBy,
 	}
 	return t, s.insertTask(ctx, t)
-}
-
-// Recurring stores a recurring task of the calling assistant for its
-// owner, who alone may have one: it runs with their permissions and is
-// paid as their own use. The channel it reads must be one they may read
-// that holds text on the server.
-func (s *Service) Recurring(ctx context.Context, in NewRecurring) (AssistantTask, error) {
-	a, err := s.assistantCaller(ctx)
-	if err != nil {
-		return AssistantTask{}, err
-	}
-	return s.recurring(ctx, a, in, false)
-}
-
-// SetRecurring stores a recurring task of one of the caller's own
-// assistants for them, as the assistant would (Recurring): the web app
-// offers a morning summary so when a person sets their assistant up. The
-// task answers in a direct conversation: a key limited to channels sets
-// none, and a key needs chat:write, which the task's run needs too.
-// Someone else's assistant answers ErrNotFound.
-func (s *Service) SetRecurring(ctx context.Context, assistantID uuid.UUID, in NewRecurring) (AssistantTask, error) {
-	p, err := caller(ctx)
-	if err != nil {
-		return AssistantTask{}, err
-	}
-	if p.Limited() {
-		return AssistantTask{}, fmt.Errorf("%w: a key limited to channels sets no recurring task", ErrForbidden)
-	}
-	if !p.Allows(identity.ScopeChatWrite) {
-		return AssistantTask{}, fmt.Errorf("%w: the task answers in a direct conversation, which needs chat:write", ErrForbidden)
-	}
-	a, err := s.Accounts.AssistantAccount(ctx, assistantID)
-	if err != nil || a.OwnerID == nil || *a.OwnerID != p.UserID {
-		return AssistantTask{}, ErrNotFound
-	}
-	in.For, in.KeyID, in.RunID = p.UserID, p.KeyID, uuid.UUID{}
-	return s.recurring(ctx, a, in, true)
-}
-
-// recurring stores in as a recurring task of the assistant a for its owner;
-// personSet when the owner set it themself (AssistantTask.PersonSet).
-func (s *Service) recurring(ctx context.Context, a identity.User, in NewRecurring, personSet bool) (AssistantTask, error) {
-	if a.OwnerID == nil || *a.OwnerID != in.For {
-		return AssistantTask{}, fmt.Errorf("%w: only a person's own assistant runs tasks for them", ErrForbidden)
-	}
-	text, err := instruction(in.Instruction)
-	if err != nil {
-		return AssistantTask{}, err
-	}
-	if in.Repeat != RepeatDaily && in.Repeat != RepeatWeekdays && in.Repeat != RepeatWeekly {
-		return AssistantTask{}, fmt.Errorf("%w: repeat: daily, weekdays or weekly", ErrInvalidInput)
-	}
-	if _, err := time.LoadLocation(in.TimeZone); err != nil || len(in.TimeZone) > 64 {
-		return AssistantTask{}, fmt.Errorf("%w: timeZone: an IANA time zone", ErrInvalidInput)
-	}
-	if err := s.when("first", in.First); err != nil {
-		return AssistantTask{}, err
-	}
-	if in.ChannelID != (uuid.UUID{}) {
-		if err := s.ownerReads(ctx, in.For, in.KeyID, in.ChannelID); err != nil {
-			return AssistantTask{}, err
-		}
-	}
-	t := AssistantTask{
-		ID: uuid.NewV7(), Kind: KindRecurring, AssistantID: a.ID, UserID: in.For, KeyID: in.KeyID, ChannelID: in.ChannelID,
-		Asked: chat.AskedByDirect, Instruction: text, RunAt: in.First, Repeat: in.Repeat, TimeZone: in.TimeZone, AgentDepth: in.AgentDepth, CreatedAt: s.Now(),
-		SetByRun: in.RunID, PersonSet: personSet, ConfirmedBy: in.ConfirmedBy,
-	}
-	return t, s.insertTask(ctx, t)
-}
-
-// ownerReads checks that a person, with the key they asked with, may
-// read a channel that holds text.
-func (s *Service) ownerReads(ctx context.Context, owner, keyID, channelID uuid.UUID) error {
-	p, err := s.Accounts.PrincipalOf(ctx, owner, keyID)
-	if err == nil {
-		p, err = p.Doing(identity.ScopeChatRead)
-	}
-	if err != nil {
-		return err
-	}
-	c, err := s.Chat.Channel(identity.WithPrincipal(ctx, p), channelID)
-	if err != nil {
-		return err
-	}
-	if c.Encrypted {
-		return chat.ErrEncrypted
-	}
-	return nil
 }
 
 // FollowLongJob stores a connector's long job the calling assistant

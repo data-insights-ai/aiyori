@@ -52,7 +52,9 @@ test('the AI tab’s old address opens the Agents tab, with the assistants’ se
   const nav = screen.getByRole('navigation', { name: 'Channel details' });
   expect(within(nav).queryByRole('link', { name: 'AI' })).not.toBeInTheDocument();
   const tab = screen.getByRole('region', { name: 'Agents' });
-  expect(await within(tab).findByRole('heading', { name: 'Event rules' })).toBeInTheDocument();
+  expect(
+    await within(tab).findByRole('heading', { name: 'Rules of #engineering' }),
+  ).toBeInTheDocument();
 });
 
 test("a public channel's Agents tab says the grant limits the call, not the agent's own key", async () => {

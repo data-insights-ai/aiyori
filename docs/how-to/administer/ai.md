@@ -123,7 +123,7 @@ share or whom to send people to, are set once for the organization.
 3. Choose **Save instructions**. Leave the field empty to remove them.
 
 Every assistant follows them from its next run on: answers, mentions,
-observing, event rules, meetings, follow-ups, tasks, slash commands and
+observing, workflows, meetings, follow-ups, tasks, slash commands and
 the comparison of versions. They come after Aiyori's own rules and before
 each assistant's instructions, which may refine them but never override
 them. Members see them on **Settings → Agents** and cannot change

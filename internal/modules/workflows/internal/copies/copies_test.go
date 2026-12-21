@@ -5,6 +5,7 @@ package copies_test
 import (
 	"encoding/json/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -26,7 +27,7 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	src := &sources{
 		hooks: []integrations.Integration{
 			{ID: id[5], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: account,
-				URL: "https://ops.example.org/answers", CreatedBy: owner},
+				URL: "https://ops.example.org/answers", CreatedBy: owner, Overrides: true},
 			{ID: id[6], Kind: integrations.KindOutgoing, Name: "CI", ChannelID: channel, AccountID: account, URL: "https://ci.example.org/hook",
 				TriggerWords: []string{"deploy", "c++"}, CreatedBy: owner, PausedAt: &now},
 		},
@@ -38,7 +39,7 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 			{ID: id[10], ChannelID: channel, AgentID: agentID, Name: "Chase", Kind: "actionItem", AfterMinutes: 60},
 		},
 		tasks: []module.CopiedTask{{ID: id[11], AgentID: agentID, UserID: person, Instruction: "Plan my week\nin detail",
-			Repeat: "weekly", TimeZone: "Europe/Vienna", RunAt: time.Date(2026, 12, 21, 7, 30, 0, 0, time.UTC)}},
+			Repeat: "weekly", TimeZone: "Europe/Vienna", RunAt: time.Date(2026, 12, 21, 7, 30, 0, 0, time.UTC), ChannelID: channel}},
 	}
 	store := &workflowstest.Store{}
 	n, err := newCopy(store, src).Copy(t.Context())
@@ -77,12 +78,17 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	if !slices.Equal(src.adopted, []uuid.UUID{account, account}) {
 		t.Errorf("adopted %v", src.adopted)
 	}
-	checkTask(t, store, id[11], dms[agentID])
+	checkTask(t, store, id[11], dms[agentID], channel)
+	incoming, err := store.Workflow(t.Context(), id[5])
+	if err != nil || !strings.Contains(string(incoming.Definition), `"overrides":true`) {
+		t.Errorf("the incoming webhook's name of its own: %s %v", incoming.Definition, err)
+	}
 }
 
 // checkTask: a weekly task at 07:30 UTC on a Monday runs Mondays at 08:30
-// in Vienna, in the direct conversation dm, named by its first line.
-func checkTask(t *testing.T, store *workflowstest.Store, id, dm uuid.UUID) {
+// in Vienna, in the direct conversation dm, reading the channel it read,
+// named by its first line.
+func checkTask(t *testing.T, store *workflowstest.Store, id, dm, reads uuid.UUID) {
 	t.Helper()
 	task, err := store.Workflow(t.Context(), id)
 	var def struct {
@@ -92,13 +98,14 @@ func checkTask(t *testing.T, store *workflowstest.Store, id, dm uuid.UUID) {
 		} `json:"trigger"`
 		Steps []struct {
 			Place string `json:"place"`
+			Reads string `json:"reads"`
 		} `json:"steps"`
 	}
 	if err == nil {
 		err = json.Unmarshal(task.Definition, &def)
 	}
 	if err != nil || !task.Personal() || task.Name != "Plan my week" || !slices.Equal(def.Trigger.Times, []string{"08:30"}) ||
-		!slices.Equal(def.Trigger.Weekdays, []string{"mon"}) || def.Steps[0].Place != dm.String() {
+		!slices.Equal(def.Trigger.Weekdays, []string{"mon"}) || def.Steps[0].Place != dm.String() || def.Steps[0].Reads != reads.String() {
 		t.Errorf("the task's workflow: %+v %s %v", task, task.Definition, err)
 	}
 }
@@ -149,8 +156,8 @@ func TestATaskOfAPersonGoneIsCopiedPaused(t *testing.T) {
 	}
 }
 
-// A recurring task an agent set without the person's yes, or one a key or
-// a channel bounded, is copied paused for them to check: as a workflow
+// A recurring task an agent set without the person's yes, or one a key
+// bounded, is copied paused for them to check: as a workflow
 // it would act on their full access.
 func TestABoundedTaskIsCopiedForReview(t *testing.T) {
 	id := ids(3)

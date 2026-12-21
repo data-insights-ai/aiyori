@@ -59,9 +59,6 @@ SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') A
 UPDATE integrations.integrations SET paused_at = $2, paused_notified = $3
 WHERE id = $1 AND paused_at IS NULL AND created_by = $4 AND NOT privileged;
 
--- name: ResumeWebhook :execrows
-UPDATE integrations.integrations SET paused_at = NULL, paused_notified = '{}', created_by = $2 WHERE id = $1;
-
 -- name: AccountWebhooks :many
 SELECT * FROM integrations.integrations WHERE kind = 'account' ORDER BY id;
 
@@ -97,17 +94,25 @@ WHERE id = sqlc.arg(id) AND copied_at IS NULL
   AND privileged = sqlc.arg(privileged) AND paused_at IS NOT DISTINCT FROM sqlc.narg(paused_at)
   AND created_by = sqlc.arg(created_by);
 
--- name: ResumeCopied :exec
+-- name: ResumeCopied :many
 -- Marks a webhook or command copied and resumes a webhook whose copy runs
 -- as it was copied, so after a rollback it runs as its workflow does: as
--- the person who owns the workflow, as the release before's own resume
--- (ResumeWebhook) makes them its creator; one an admin made reaches
--- internal hosts only while the workflow still may (may_reach_internal).
-UPDATE integrations.integrations SET copied_at = coalesce(copied_at, sqlc.arg(at)::timestamptz),
-    paused_at = CASE WHEN kind = 'command' THEN paused_at END,
-    created_by = CASE WHEN kind = 'command' THEN created_by ELSE sqlc.arg(resumed_by)::uuid END,
-    privileged = privileged AND sqlc.arg(may_reach_internal)::boolean
-WHERE id = @id AND kind IN ('incoming', 'outgoing', 'command');
+-- the person who owns the workflow, whom it makes its creator, as the
+-- release before's own resume of a webhook did; one an admin made
+-- reaches internal hosts only while the workflow still may
+-- (may_reach_internal). It returns the pause it found and whom that told
+-- (a command keeps its pause), read under the same row lock, so a pause
+-- that comes first is the one returned and one after waits for it.
+WITH before AS (
+    SELECT b.id, b.paused_at, b.paused_notified FROM integrations.integrations b
+    WHERE b.id = @id AND b.kind IN ('incoming', 'outgoing', 'command') FOR UPDATE
+)
+UPDATE integrations.integrations i SET copied_at = coalesce(i.copied_at, sqlc.arg(at)::timestamptz),
+    paused_at = CASE WHEN i.kind = 'command' THEN i.paused_at END,
+    created_by = CASE WHEN i.kind = 'command' THEN i.created_by ELSE sqlc.arg(resumed_by)::uuid END,
+    privileged = i.privileged AND sqlc.arg(may_reach_internal)::boolean
+FROM before WHERE i.id = before.id
+RETURNING i.kind, before.paused_at AS ended_pause, before.paused_notified AS ended_notified;
 
 -- name: RestoreCopiedCommand :exec
 -- A copied command whose workflow was enabled again is a command again

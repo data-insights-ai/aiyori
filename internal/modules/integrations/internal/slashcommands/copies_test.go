@@ -14,7 +14,7 @@ import (
 )
 
 // A command the upgrade copied is its workflow's from then on: the menu
-// and its own operations leave it, its row is the workflow's endpoint and
+// leaves it, its row is the workflow's endpoint and
 // signs with its secret, rotating writes the row, and a workflow that
 // stops turns it into the workflow's endpoint alone, which the release
 // before runs no more after a rollback; one that goes deletes it.
@@ -25,12 +25,9 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if err := h.MarkCopied(c.ID); err != nil {
 		t.Fatal(err)
 	}
-	list, err := h.Commands.RegisteredCommands(admin)
-	if err != nil || len(list) != 0 {
-		t.Errorf("registered %+v, %v", list, err)
-	}
-	if _, err := h.Commands.RotateCommandSecret(admin, c.ID); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("rotate as a command: %v", err)
+	names, err := h.Commands.Registered().Names(t.Context())
+	if err != nil || len(names) != 0 {
+		t.Errorf("registered %v, %v", names, err)
 	}
 	row, err := h.Store.WorkflowEndpoint(t.Context(), c.ID, "https://cmd.example.org/deploy")
 	if err != nil || row.ID != c.ID {

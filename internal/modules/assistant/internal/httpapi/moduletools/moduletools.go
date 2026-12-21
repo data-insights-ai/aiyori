@@ -158,7 +158,10 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 		return grantedRun{}, false
 	}
 	return grantedRun{
-		at:     module.AssistantToolContext{RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID},
+		at: module.AssistantToolContext{
+			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
+			Unattended: g.Woken || g.Place == runs.PlaceCommand,
+		},
 		asker:  asker,
 		shared: shared,
 		limit:  settings.Connectors,

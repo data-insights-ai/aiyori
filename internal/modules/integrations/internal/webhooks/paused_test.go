@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
@@ -17,9 +18,8 @@ import (
 
 // A webhook does not outlive its creator's access: when the creator leaves
 // the channel, their webhooks there pause, take no posts and send nothing,
-// the other owners hear of it, and one of them resumes it as its creator,
-// which settles what they heard.
-func TestACreatorsWebhooksPauseWhenTheyLeaveUntilAnOwnerResumesThem(t *testing.T) {
+// and the other owners hear of it; its workflow resumes it (ADR 0037).
+func TestACreatorsWebhooksPauseWhenTheyLeave(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, aliceID := h.Member()
 	bob, bobID := h.Member()
@@ -27,8 +27,8 @@ func TestACreatorsWebhooksPauseWhenTheyLeaveUntilAnOwnerResumesThem(t *testing.T
 	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: bobID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
 		t.Fatal(err)
 	}
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	out := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
+	in := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
+	h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
 
 	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
 		t.Fatal(err)
@@ -48,76 +48,26 @@ func TestACreatorsWebhooksPauseWhenTheyLeaveUntilAnOwnerResumesThem(t *testing.T
 	if len(told) != 2 {
 		t.Fatalf("told %+v, want bob once per webhook", told)
 	}
-	var inPaused uuid.UUID
 	for _, m := range told {
 		r := m.(notify.Request)
-		if r.Subject.ID == in.ID {
-			inPaused = r.ID
-		}
 		if r.Recipients[0] != (notify.Recipient{UserID: bobID, Source: webhooks.SourceWebhookPaused}) || r.ChannelID != c.ID {
 			t.Errorf("request %+v", r)
 		}
 	}
-
-	if _, err := h.Webhooks.ResumeWebhook(alice, out.ID); err == nil {
-		t.Error("the creator who left resumed it")
+	// Its workflow running again resumes it and settles bob's notice of it:
+	// nobody has a webhook left to resume.
+	if err := h.Service.SetCopySource(t.Context(), in.ID, module.CopySourceActive, bobID, false); err != nil {
+		t.Fatal(err)
 	}
-	got, err := h.Webhooks.ResumeWebhook(bob, in.ID)
-	if err != nil || got.PausedAt != nil || got.CreatedBy != bobID {
-		t.Fatalf("resumed %+v, %v", got, err)
-	}
-	if n := h.Store.Notified(); len(n) != 3 || n[2] != (notify.Gone{UserID: bobID, ChannelID: c.ID, RequestID: inPaused}) {
-		t.Errorf("after the resume %+v, want its notification gone", n)
-	}
-	if _, err := h.Receive(t.Context(), in.ID, in.Secret, msg); err != nil {
-		t.Errorf("a post after the resume: %v", err)
-	}
-	if _, err := h.Webhooks.ResumeWebhook(bob, in.ID); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("resumed twice: %v", err)
-	}
-}
-
-// The resume settles the notice of everyone the pause told, also of an
-// owner who left the channel since.
-func TestAResumeSettlesTheNoticesOfFormerOwnersToo(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, aliceID := h.Member()
-	bob, bobID := h.Member()
-	_, carolID := h.Member()
-	c := h.Channel(alice, "deploys", chat.KindPublic)
-	for _, id := range []uuid.UUID{bobID, carolID} {
-		if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: id, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
-			t.Fatal(err)
+	settled := h.Store.Notified()[len(told):]
+	var want notify.Gone
+	for _, m := range told {
+		if r := m.(notify.Request); r.Subject.ID == in.ID {
+			want = notify.Gone{UserID: bobID, ChannelID: c.ID, RequestID: r.ID}
 		}
 	}
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
-		t.Fatal(err)
-	}
-	h.Heard(chat.MemberRemoved, chat.Event{ChannelID: c.ID, UserID: aliceID})
-	requests := map[uuid.UUID]uuid.UUID{}
-	for _, m := range h.Store.Notified() {
-		r := m.(notify.Request)
-		requests[r.Recipients[0].UserID] = r.ID
-	}
-	if len(requests) != 2 {
-		t.Fatalf("told %v, want bob and carol", requests)
-	}
-	if err := h.Parts.RemoveMember(bob, c.ID, carolID); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := h.Webhooks.ResumeWebhook(bob, in.ID); err != nil {
-		t.Fatal(err)
-	}
-	var gone []notify.Gone
-	for _, m := range h.Store.Notified()[2:] {
-		gone = append(gone, m.(notify.Gone))
-	}
-	for _, id := range []uuid.UUID{bobID, carolID} {
-		if !slices.Contains(gone, notify.Gone{UserID: id, ChannelID: c.ID, RequestID: requests[id]}) {
-			t.Errorf("after the resume %+v, want %s's notice gone", gone, id)
-		}
+	if !slices.ContainsFunc(settled, func(m notify.Message) bool { return m == want }) {
+		t.Errorf("settled %+v, want %+v", settled, want)
 	}
 }
 
@@ -137,10 +87,10 @@ func TestTheRoundPausesTheWebhooksOfCreatorsWhoLostAccess(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	left := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	disabled := h.Webhook(carol, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Build"})
-	privileged := h.Webhook(admin, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Ops"})
-	kept := h.Webhook(bob, h.Channel(bob, "builds", chat.KindPublic).ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "CI"})
+	left := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
+	disabled := h.Webhook(carol, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Build"})
+	privileged := h.Webhook(admin, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Ops"})
+	kept := h.Webhook(bob, h.Channel(bob, "builds", chat.KindPublic).ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "CI"})
 	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
 		t.Fatal(err)
 	}
@@ -161,34 +111,6 @@ func TestTheRoundPausesTheWebhooksOfCreatorsWhoLostAccess(t *testing.T) {
 	}
 }
 
-// An admin manages every channel's webhooks: one who resumed a webhook
-// from outside its channel keeps it working through the round.
-func TestTheRoundLeavesAWebhookAnAdminResumedFromOutside(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, aliceID := h.Member()
-	admin, adminID := h.Admin()
-	c := h.Channel(alice, "deploys", chat.KindPublic)
-	_, bobID := h.Member()
-	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: bobID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
-		t.Fatal(err)
-	}
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
-		t.Fatal(err)
-	}
-	h.Heard(chat.MemberRemoved, chat.Event{ChannelID: c.ID, UserID: aliceID})
-	resumed, err := h.Webhooks.ResumeWebhook(admin, in.ID)
-	if err != nil || resumed.CreatedBy != adminID || resumed.Privileged {
-		t.Fatalf("resumed %+v, %v", resumed, err)
-	}
-	if n, err := h.Webhooks.PauseOrphaned(t.Context()); err != nil || n != 0 {
-		t.Errorf("the round paused %d: %v", n, err)
-	}
-	if got, _ := h.Store.IntegrationByID(t.Context(), in.ID); got.PausedAt != nil {
-		t.Errorf("paused at %v", got.PausedAt)
-	}
-}
-
 // A webhook the round cannot pause keeps the round from no other: it
 // pauses the rest, says which one failed, and tries it again next round.
 func TestTheRoundGoesOnPastAWebhookItCannotPause(t *testing.T) {
@@ -199,8 +121,8 @@ func TestTheRoundGoesOnPastAWebhookItCannotPause(t *testing.T) {
 	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: bobID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
 		t.Fatal(err)
 	}
-	first := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	second := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Build"})
+	first := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
+	second := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Build"})
 	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
 		t.Fatal(err)
 	}
@@ -220,37 +142,6 @@ func TestTheRoundGoesOnPastAWebhookItCannotPause(t *testing.T) {
 	}
 }
 
-// The round and the job of a member leaving judge alike: a webhook whose
-// creator is an enabled admin stays working when they leave its channel.
-func TestAnAdminCreatorLeavingPausesNothing(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, aliceID := h.Member()
-	admin, adminID := h.Admin()
-	_, bobID := h.Member()
-	c := h.Channel(alice, "deploys", chat.KindPublic)
-	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: adminID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.ChatData.InsertMember(t.Context(), chat.Member{ChannelID: c.ID, UserID: bobID, Role: chat.RoleOwner, JoinedAt: h.Now}); err != nil {
-		t.Fatal(err)
-	}
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
-		t.Fatal(err)
-	}
-	h.Heard(chat.MemberRemoved, chat.Event{ChannelID: c.ID, UserID: aliceID})
-	if _, err := h.Webhooks.ResumeWebhook(admin, in.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.Parts.RemoveMember(admin, c.ID, adminID); err != nil {
-		t.Fatal(err)
-	}
-	h.Heard(chat.MemberRemoved, chat.Event{ChannelID: c.ID, UserID: adminID})
-	if got, _ := h.Store.IntegrationByID(t.Context(), in.ID); got.PausedAt != nil {
-		t.Errorf("paused at %v when its admin creator left", got.PausedAt)
-	}
-}
-
 // The round reads each channel's members once, however many working
 // webhooks the channel has.
 func TestTheRoundReadsAChannelOnce(t *testing.T) {
@@ -258,7 +149,7 @@ func TestTheRoundReadsAChannelOnce(t *testing.T) {
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
 	for _, name := range []string{"Deploy", "Build", "Test"} {
-		h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: name})
+		h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: name})
 	}
 	before := h.ChatData.MemberListings()
 	n, err := h.Webhooks.PauseOrphaned(t.Context())

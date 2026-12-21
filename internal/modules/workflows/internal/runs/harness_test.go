@@ -179,7 +179,8 @@ type post struct {
 	text                      string
 	// automation is the mark of a person's own workflow's post.
 	automation *chat.Automation
-	// files and persona are what a copied webhook's old URL took beside it.
+	// files are what a copied webhook's old URL took beside it; persona
+	// the display name it posted under.
 	files   []uuid.UUID
 	persona *chat.Persona
 }

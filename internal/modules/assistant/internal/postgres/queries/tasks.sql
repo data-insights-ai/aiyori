@@ -32,10 +32,11 @@ UPDATE assistant.tasks SET status = $2 WHERE id = $1;
 DELETE FROM assistant.tasks WHERE id = $1;
 
 -- name: AssistantTasksOf :many
--- A person's own (assistant_id zero), or one assistant's, by id.
+-- A person's own (assistant_id zero), or one assistant's, by id; not a
+-- recurring task the upgrade copied, which is listed as its workflow.
 SELECT *
 FROM assistant.tasks
-WHERE id > sqlc.arg(after)::uuid
+WHERE id > sqlc.arg(after)::uuid AND copied_at IS NULL
   AND (CASE WHEN sqlc.arg(assistant_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid
             THEN user_id = sqlc.arg(user_id)::uuid ELSE assistant_id = sqlc.arg(assistant_id)::uuid END)
 ORDER BY id LIMIT sqlc.arg(row_limit);

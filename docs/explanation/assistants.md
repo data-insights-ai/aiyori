@@ -64,8 +64,8 @@ provider, model, instructions and settings.
 | Held answers reviewed by the asker | `assistant/internal/review` |
 | Billing: payer, keys, limits, spend | `assistant/internal/billing`, `assistant/internal/redis` |
 | Slash commands, translation, draft revision | `assistant/internal/commands` |
-| Event rules | `assistant/internal/rules` |
-| Follow-ups, recurring tasks, long jobs | `assistant/internal/tasks` |
+| Event rules 0.4.9 left until their copy | `assistant/internal/rules` |
+| Follow-ups, recurring tasks not copied yet, long jobs | `assistant/internal/tasks` |
 | Workspace search | `assistant/internal/embeddings`, `internal/chat/search` |
 | Handbook search | `assistant/internal/handbook`, `docs/handbook.go` |
 | Ratings, versions, evaluations | `assistant/internal/feedback` |
@@ -294,8 +294,11 @@ accounts start no decision.
 
 ## Event rules
 
-Up to 20 per channel (`/agent-event-rules`), heard from
-`message.posted` and `member.added` as River jobs.
+Since 0.5.0 an event rule is a workflow (ADR 0037): no operation
+creates or changes one. The rules 0.4.9 left fire as described here
+until the upgrade copies them into workflows of the same id; a copied
+rule fires no more. They are heard from `message.posted` and
+`member.added` as River jobs.
 
 | Kind | Fires on | Does |
 |---|---|---|
@@ -313,9 +316,17 @@ api's tasks round.
 ## Acting later
 
 `create_reminder` goes through the reminders module. `schedule_followup`
-and `schedule_task` store rows in `assistant.tasks`; the api's tasks
-round opens a queued answer when one is due. A woken run asks nobody and
-sets at most one follow-up; a chain ends at three. A connector's MCP
+stores a row in `assistant.tasks`; the api's tasks round opens a queued
+answer when one is due. A woken run asks nobody and sets at most one
+follow-up; a chain ends at three. `schedule_task` is the workflows
+module's tool (`workflows/internal/owntask`, a module tool the api
+calls): offered to a person's own assistant in their direct
+conversation while they wait, it creates their own workflow as them,
+with the key they asked with, only after their yes, which no trust rule
+lifts (`module.AssistantTool.Confirm`); a rule of the channel it answers
+in or reads matches it. A recurring task 0.4.9
+stored runs until the copy round makes it a workflow and then leaves
+`listAgentTasks`. A connector's MCP
 task or unfinished A2A task is a long job in the same table, followed by
 the work role.
 

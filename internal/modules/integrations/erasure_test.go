@@ -19,8 +19,8 @@ func TestADeletedAccountsWebhooksGo(t *testing.T) {
 	alice, aliceID := h.Member()
 	bob, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	mine := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Mine"})
-	theirs := h.Webhook(bob, h.Channel(bob, "builds", chat.KindPublic).ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Theirs"})
+	mine := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Mine"})
+	theirs := h.Webhook(bob, h.Channel(bob, "builds", chat.KindPublic).ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Theirs"})
 
 	if err := h.Service.RemoveWebhooksOf(t.Context(), aliceID); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestACopiedWebhookStaysWhenItsCreatorIsErased(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, aliceID := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	hook := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Copied"})
+	hook := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Copied"})
 	if err := h.MarkCopied(hook.ID); err != nil {
 		t.Fatal(err)
 	}

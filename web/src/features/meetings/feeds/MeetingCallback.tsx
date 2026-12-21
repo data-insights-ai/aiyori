@@ -43,7 +43,7 @@ export function MeetingCallbackPage() {
       {feed && (
         <Link
           to="/channels/$channelId/details/$tab"
-          params={{ channelId: feed.channelId, tab: 'integrations' }}
+          params={{ channelId: feed.channelId, tab: 'meetings' }}
         >
           {t('meetings.tool.back')}
         </Link>

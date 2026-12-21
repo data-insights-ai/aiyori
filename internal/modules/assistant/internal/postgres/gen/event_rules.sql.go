@@ -141,19 +141,6 @@ func (q *Queries) DeleteCopiedTask(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const deleteEventRule = `-- name: DeleteEventRule :execrows
-DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL
-`
-
-// Not one the upgrade copied, as UpdateEventRule.
-func (q *Queries) DeleteEventRule(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteEventRule, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteEventRuleFiring = `-- name: DeleteEventRuleFiring :exec
 DELETE FROM assistant.event_rule_firings WHERE rule_id = $1 AND subject_id = $2
 `
@@ -237,33 +224,6 @@ func (q *Queries) EraseEventRulesSender(ctx context.Context, senderID *uuid.UUID
 	return items, nil
 }
 
-const eventRule = `-- name: EventRule :one
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE id = $1
-`
-
-func (q *Queries) EventRule(ctx context.Context, id uuid.UUID) (AssistantEventRule, error) {
-	row := q.db.QueryRow(ctx, eventRule, id)
-	var i AssistantEventRule
-	err := row.Scan(
-		&i.ID,
-		&i.ChannelID,
-		&i.AssistantID,
-		&i.Name,
-		&i.Kind,
-		&i.Words,
-		&i.Pattern,
-		&i.SenderID,
-		&i.Instruction,
-		&i.AfterMinutes,
-		&i.Paused,
-		&i.CreatedBy,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.CopiedAt,
-	)
-	return i, err
-}
-
 const eventRuleRunsSince = `-- name: EventRuleRunsSince :one
 SELECT count(*) FROM assistant.event_rule_runs WHERE channel_id = $1 AND opened_at > $2
 `
@@ -278,46 +238,6 @@ func (q *Queries) EventRuleRunsSince(ctx context.Context, arg EventRuleRunsSince
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const eventRulesOfChannel = `-- name: EventRulesOfChannel :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id
-`
-
-func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) ([]AssistantEventRule, error) {
-	rows, err := q.db.Query(ctx, eventRulesOfChannel, channelID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AssistantEventRule{}
-	for rows.Next() {
-		var i AssistantEventRule
-		if err := rows.Scan(
-			&i.ID,
-			&i.ChannelID,
-			&i.AssistantID,
-			&i.Name,
-			&i.Kind,
-			&i.Words,
-			&i.Pattern,
-			&i.SenderID,
-			&i.Instruction,
-			&i.AfterMinutes,
-			&i.Paused,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.CopiedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const eventRulesOfPerson = `-- name: EventRulesOfPerson :many
@@ -628,46 +548,6 @@ func (q *Queries) UncopiedRuleForCopy(ctx context.Context, id uuid.UUID) (Assist
 		&i.CopiedAt,
 	)
 	return i, err
-}
-
-const updateEventRule = `-- name: UpdateEventRule :execrows
-UPDATE assistant.event_rules
-SET name = $1, words = $2, pattern = $3, instruction = $4, after_minutes = $5,
-    paused = $6, updated_at = $7
-WHERE id = $8 AND updated_at = $9 AND copied_at IS NULL
-`
-
-type UpdateEventRuleParams struct {
-	Name         string
-	Words        []string
-	Pattern      string
-	Instruction  string
-	AfterMinutes int32
-	Paused       bool
-	UpdatedAt    time.Time
-	ID           uuid.UUID
-	ReadAt       time.Time
-}
-
-// Only a rule as it was read is changed (updated_at), so two editors do
-// not overwrite each other, and only one the upgrade has not copied: the
-// copy marks it under the same row lock.
-func (q *Queries) UpdateEventRule(ctx context.Context, arg UpdateEventRuleParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateEventRule,
-		arg.Name,
-		arg.Words,
-		arg.Pattern,
-		arg.Instruction,
-		arg.AfterMinutes,
-		arg.Paused,
-		arg.UpdatedAt,
-		arg.ID,
-		arg.ReadAt,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const visitorEventRules = `-- name: VisitorEventRules :many

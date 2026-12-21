@@ -28,8 +28,8 @@ file holds is in its package doc comment.
 | `internal/sandbox/` | scripts, the browser and commands in sandboxes |
 | `internal/workfiles/` | conversations' workspaces (ADR 0030) |
 | `internal/web/` | `web_search` and page reads |
-| `internal/tasks/` | follow-ups, recurring tasks, connectors' long jobs |
-| `internal/rules/` | a channel's event rules |
+| `internal/tasks/` | follow-ups, recurring tasks an assistant set (`schedule_task`; no operation creates one, and `listAgentTasks` leaves out those copied into workflows), connectors' long jobs |
+| `internal/rules/` | the event rules 0.4.9 left: firing those not copied into workflows yet, a person's export and erasure; no operation creates or changes one (`InsertRule` stores one for tests) |
 | `internal/capabilities/` | what an assistant can do (ADR 0029) |
 | `internal/handbook/` | the handbook search |
 | `internal/embeddings/` | the workspace search's embeddings |

@@ -9,15 +9,6 @@ import {
 } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-/** What a webhook's creation or rotation shows once: an incoming one's
- * URL with its token, and the signing secret of what goes to its URL
- * (an outgoing one's secret, an incoming one's signingSecret). */
-export function webhookSecrets(issued: { secret: string; url?: string; signingSecret?: string }) {
-  return issued.url === undefined
-    ? { signing: issued.secret }
-    : { url: issued.url, signing: issued.signingSecret };
-}
-
 /**
  * Secrets shown once, after they are made or replaced: an incoming
  * webhook's URL with its token, and a signing secret, with how to check a

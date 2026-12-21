@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"slices"
+	"strings"
 	"uuid"
 )
 
@@ -40,6 +41,12 @@ type AssistantToolContext struct {
 	PersonID    uuid.UUID `json:"personId"`
 	AssistantID uuid.UUID `json:"assistantId"`
 	ChannelID   uuid.UUID `json:"channelId,omitzero"`
+	// KeyID is the API key the person asked with, zero for a session;
+	// a tool that acts as them acts within it.
+	KeyID uuid.UUID `json:"keyId,omitzero"`
+	// Unattended is a run nobody waits on (a wake, a command), which a
+	// tool that sets up what acts later is not offered.
+	Unattended bool `json:"unattended,omitzero"`
 }
 
 // The groups of the modules' tools (AssistantTool.Group): what they read,
@@ -69,6 +76,14 @@ type AssistantTool struct {
 	// Needs is the scope the API key that asked for the run must hold
 	// (the module's operation's tag), empty for none.
 	Needs string `json:"needs,omitempty"`
+	// Confirm asks the person before every call, whatever the rules say:
+	// no trust rule lifts it (runs.HookCall.Confirm), as for a tool that
+	// sets up what acts later in their name.
+	Confirm bool `json:"confirm,omitempty"`
+	// ChannelInputs name the inputs that hold a channel's id (or <#id>):
+	// a call's targets name each, beside the run's own conversation, so a
+	// rule of a channel matches it.
+	ChannelInputs []string `json:"channelInputs,omitempty"`
 	// Writes says it changes something in the person's account (an
 	// event, a file, a mail): a call asks the person to confirm first,
 	// unless an organization rule lets it run without asking (the hook
@@ -328,4 +343,11 @@ type ToolDestination struct {
 	// Format is how the module's provider writes the ids of this kind;
 	// none for DestinationMail, as an address is one everywhere.
 	Format IDFormat `json:"format,omitzero"`
+}
+
+// ChannelInput is the channel an input of AssistantTool.ChannelInputs
+// names, by its id or as <#id>: the one reading of it, so what a call's
+// targets name for the trust rules is what the tool acts on.
+func ChannelInput(raw string) (uuid.UUID, error) {
+	return uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(raw, "<#"), ">"))
 }
