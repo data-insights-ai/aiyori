@@ -5,7 +5,6 @@ package workflowstest
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -258,122 +257,77 @@ func copyLimited(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 }
 
-// refreshed: a held copy takes its source as it is now, in a new version
-// the upgrade confirms; one a person disabled or wrote a version of stays
-// as they left it, with no version and no confirmation of the upgrade.
-func refreshed(t *testing.T, s workflows.Store, newWorkflow maker) {
-	admin := uuid.NewV7()
-	copyOf := func(name string) workflows.Workflow {
-		w := newWorkflow(uuid.UUID{}, uuid.UUID{}, name)
-		w.Scope, w.ChannelID, w.OwnerID, w.Enabled, w.PausedReason = workflows.ScopeWorkspace, uuid.UUID{}, uuid.UUID{}, false, workflows.ErrorCopying
-		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true, By: admin}); err != nil {
-			t.Fatal(err)
-		}
-		return w
-	}
-	held, touched := copyOf("Held"), copyOf("Touched")
-	read, err := s.Workflow(t.Context(), touched.ID)
-	if err != nil {
+// buried: a deleted copy stays deleted (CopyOf, CopyIDs) and is copied
+// never again, until EndCopy; a workflow that is no copy leaves nothing.
+func buried(t *testing.T, s workflows.Store, newWorkflow maker) {
+	copied, plain := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Copied"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Plain")
+	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: copied}); err != nil {
 		t.Fatal(err)
 	}
-	mine := read
-	mine.PausedReason, mine.Version = "", read.Version+1
-	if err := s.Update(t.Context(), mine, read, true, admin, workflows.Event{}); err != nil {
+	if err := s.Insert(t.Context(), plain, 50, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []workflows.Workflow{held, touched} {
-		w.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":2}]}`)
-		if err := s.RefreshCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true, By: admin}); err != nil {
+	for _, w := range []workflows.Workflow{copied, plain} {
+		if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, by := refreshedTo(t, s, held.ID); got.Version != 2 || !waitsTwo(got) || !slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) {
-		t.Errorf("the held copy: %+v %s, confirmed by %v", got, got.Definition, by)
+	added, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: copied})
+	if err != nil || added {
+		t.Errorf("a deleted copy copied again: %v %v", added, err)
 	}
-	if got, by := refreshedTo(t, s, touched.ID); got.Version != 2 || waitsTwo(got) || slices.Contains(by, workflows.ByUpgrade) {
-		t.Errorf("the copy a person changed: %+v %s, confirmed by %v", got, got.Definition, by)
+	st, err := s.CopyOf(t.Context(), copied.ID)
+	if err != nil || st.Found || !st.Deleted {
+		t.Errorf("the deleted copy: %+v %v", st, err)
 	}
+	if st, err := s.CopyOf(t.Context(), plain.ID); err != nil || st.Found || st.Deleted {
+		t.Errorf("a deleted workflow that is no copy: %+v %v", st, err)
+	}
+	ended(t, s, copied.ID)
 }
 
-// refreshedTo reads workflow id and who confirmed its version.
-func refreshedTo(t *testing.T, s workflows.Store, id uuid.UUID) (workflows.Workflow, []uuid.UUID) {
+// ended: the deleted copy id is listed until EndCopy.
+func ended(t *testing.T, s workflows.Store, id uuid.UUID) {
 	t.Helper()
-	got, err := s.Workflow(t.Context(), id)
-	if err != nil {
+	if ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(ids, []uuid.UUID{id}) {
+		t.Errorf("copies %v %v", ids, err)
+	}
+	if err := s.EndCopy(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
-	by, err := s.ConfirmedBy(t.Context(), id, got.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return got, by
-}
-
-// waitsTwo reports whether w holds the refreshed definition.
-func waitsTwo(w workflows.Workflow) bool {
-	return strings.Contains(strings.ReplaceAll(string(w.Definition), " ", ""), `"minutes":2`)
-}
-
-// reowned: a held copy whose source changed hands before it was marked
-// (a webhook resumed in the release before) is the new owner's, in a
-// version they enable and confirm, never run as the owner before.
-func reowned(t *testing.T, s workflows.Store, newWorkflow maker) {
-	before, after := uuid.NewV7(), uuid.NewV7()
-	w := newWorkflow(uuid.NewV7(), before, "Resumed")
-	// Paused at the read, as its creator had left, and resumed before
-	// the mark by another.
-	w.Enabled, w.PausedReason = false, workflows.ErrorOwnerLost
-	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
-		t.Fatal(err)
-	}
-	w.OwnerID, w.PausedReason = after, workflows.ErrorCopying
-	if err := s.RefreshCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
-		t.Fatal(err)
-	}
-	got, by := refreshedTo(t, s, w.ID)
-	enabler, err := s.EnablerOf(t.Context(), w.ID, 2)
-	if got.OwnerID != after || got.Version != 2 || !slices.Equal(by, []uuid.UUID{after}) || err != nil || enabler != after {
-		t.Errorf("the copy resumed by another: owner %v version %d confirmed by %v, enabled by %v %v; want %v's", got.OwnerID, got.Version, by, enabler, err, after)
+	if ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 0 {
+		t.Errorf("copies once ended %v %v", ids, err)
 	}
 }
 
-// insertHeld stores each of ws as a copy held to run.
-func insertHeld(t *testing.T, s workflows.Store, ws ...workflows.Workflow) {
-	t.Helper()
-	for _, w := range ws {
-		w.Enabled, w.PausedReason = false, workflows.ErrorCopying
+// dropped: a held copy whose source went is deleted, deleted as a copy;
+// one a person enabled stays.
+func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
+	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
+	for _, w := range []workflows.Workflow{held, enabled} {
+		w.Enabled, w.PausedReason = false, workflows.ErrorSourcePaused
 		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != len(ws) {
-		t.Fatalf("held copies %v %v", ids, err)
+	read, err := s.Workflow(t.Context(), enabled.ID)
+	if err != nil || !workflows.Held(read) {
+		t.Fatalf("held: %+v %v", read, err)
 	}
-}
-
-// dropped: a held copy whose source went is deleted, and listed held no
-// more, its source marked or not; one a person enabled stays, and so does
-// a person's copy of a recurring task once marked, whose task went with
-// the copy's retire.
-func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
-	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
-	marked, mine := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Marked"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Mine")
-	mine.Scope, mine.ChannelID = workflows.ScopePerson, uuid.UUID{}
-	insertHeld(t, s, held, enabled, marked, mine)
-	err := errors.Join(s.SettleCopy(t.Context(), enabled.ID, ""), s.MarkCopySource(t.Context(), marked.ID), s.MarkCopySource(t.Context(), mine.ID))
-	want := []workflows.HeldCopy{{ID: held.ID}, {ID: marked.ID, SourceMarked: true}, {ID: mine.ID, SourceMarked: true}}
-	if got, listErr := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || listErr != nil || !slices.Equal(got, want) {
-		t.Errorf("held copies %v %v %v; want %v", got, err, listErr, want)
+	on := read
+	on.Enabled, on.PausedReason = true, ""
+	if err := s.Update(t.Context(), on, read, false, read.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
 	}
-	for _, w := range []workflows.Workflow{held, enabled, marked, mine} {
+	for _, w := range []workflows.Workflow{held, enabled} {
 		if err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for w, keep := range map[string]bool{held.Name: false, enabled.Name: true, marked.Name: false, mine.Name: true} {
-		id := map[string]uuid.UUID{held.Name: held.ID, enabled.Name: enabled.ID, marked.Name: marked.ID, mine.Name: mine.ID}[w]
-		if _, err := s.Workflow(t.Context(), id); errors.Is(err, workflows.ErrNotFound) == keep {
-			t.Errorf("%s: %v; want it kept %v", w, err, keep)
-		}
+	if st, err := s.CopyOf(t.Context(), held.ID); err != nil || st.Found || !st.Deleted {
+		t.Errorf("the held copy: %+v %v", st, err)
+	}
+	if st, err := s.CopyOf(t.Context(), enabled.ID); err != nil || !st.Found {
+		t.Errorf("the copy a person enabled: %+v %v", st, err)
 	}
 }

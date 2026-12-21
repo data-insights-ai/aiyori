@@ -64,25 +64,24 @@ type Store interface {
 	// and IsIntegrationAccount for a list of accounts, in one query each.
 	AccountWebhooksOf(ctx context.Context, accountIDs []uuid.UUID) ([]Integration, error)
 	IntegrationAccountsAmong(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error)
-	// Uncopied lists the incoming and outgoing webhooks the upgrade has not
-	// copied into a workflow yet, by id after after; MarkCopied marks one
-	// copied (ADR 0037).
+	// Uncopied lists the incoming and outgoing webhooks and commands the
+	// upgrade has not copied into a workflow yet, by id after after
+	// (ADR 0037).
 	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]Integration, error)
-	MarkCopied(ctx context.Context, id uuid.UUID, at time.Time) error
-	// ActiveCopies lists the copied webhooks not paused, by id after after;
-	// PauseCopied pauses one.
-	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// CopiedSources lists the copied ones, paused or not, by id after after;
+	// PauseCopied pauses one, marked copied.
+	CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error
 	// RetireCopiedCommand makes a copied command its workflow's endpoint.
 	RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error
 	// MarkCopiedAsRead marks i copied only while it is as the copy read it;
 	// false when it changed meanwhile, or was marked before.
 	MarkCopiedAsRead(ctx context.Context, i Integration, at time.Time) (bool, error)
-	// ResumeCopied resumes a copied webhook, RestoreCopiedCommand makes a
-	// retired copied command a command again, with the visibility it was
-	// copied with, once its workflow runs again. A resumed webhook is
-	// by, who enabled the workflow, as the release before's own resume.
-	ResumeCopied(ctx context.Context, id, by uuid.UUID) error
+	// ResumeCopied marks a webhook or command copied and resumes a webhook
+	// as by, as the release before's own resume; RestoreCopiedCommand
+	// makes a retired copied command a command again, with the visibility
+	// it was copied with.
+	ResumeCopied(ctx context.Context, id, by uuid.UUID, at time.Time) error
 	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the

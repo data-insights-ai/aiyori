@@ -134,7 +134,7 @@ func TestACopiedWebhooksAnswersGoOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.Now = h.Now.Add(time.Minute)
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	after, err := h.Parts.Post(integrations.AsAccount(t.Context(), w.AccountID), c.ID,

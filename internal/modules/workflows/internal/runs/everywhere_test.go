@@ -191,12 +191,9 @@ func TestACopiedCommandAnswersThoughItsAdminIsGone(t *testing.T) {
 	id := uuid.NewV7()
 	wf := workflows.Workflow{
 		ID: id, Scope: workflows.ScopeWorkspace, Name: "Deploy", Definition: []byte(deployCommand("private")),
-		AccountID: uuid.NewV7(), CreatedAt: w.now, Enabled: false, PausedReason: workflows.ErrorCopying,
+		AccountID: uuid.NewV7(), CreatedAt: w.now, Enabled: true,
 	}
 	if _, err := w.store.InsertCopy(t.Context(), workflows.Copy{Workflow: wf, Confirmed: true, By: w.other}); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.store.SettleCopy(t.Context(), id, ""); err != nil {
 		t.Fatal(err)
 	}
 	w.integrations.Answer = integrations.CallOutcome{Delivered: true, StatusCode: 200, Answer: []byte(`{"text":"Deployed"}`)}

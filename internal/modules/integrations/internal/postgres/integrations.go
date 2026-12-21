@@ -164,14 +164,9 @@ func (s *Store) Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]int
 	return toIntegrations(s.q(ctx).Uncopied(ctx, gen.UncopiedParams{ID: after, Limit: safecast.IntToInt32(limit)}))
 }
 
-// MarkCopied implements integrations.Store.
-func (s *Store) MarkCopied(ctx context.Context, id uuid.UUID, at time.Time) error {
-	return s.q(ctx).MarkCopied(ctx, gen.MarkCopiedParams{ID: id, CopiedAt: &at})
-}
-
-// ActiveCopies implements integrations.Store.
-func (s *Store) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return s.q(ctx).ActiveCopies(ctx, gen.ActiveCopiesParams{ID: after, Limit: safecast.IntToInt32(limit)})
+// CopiedSources implements integrations.Store.
+func (s *Store) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).CopiedSources(ctx, gen.CopiedSourcesParams{ID: after, Limit: safecast.IntToInt32(limit)})
 }
 
 // PauseCopied implements integrations.Store.
@@ -195,8 +190,8 @@ func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID) error {
-	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by})
+func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, at time.Time) error {
+	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, At: at})
 }
 
 // RestoreCopiedCommand implements integrations.Store.

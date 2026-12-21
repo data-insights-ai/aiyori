@@ -145,7 +145,7 @@ WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = sqlc.arg(owner_id) FOR UPDATE
 )
 UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = sqlc.arg(at),
-    paused_reason = CASE WHEN owned.enabled OR w.paused_reason = 'copying' THEN 'ownerLost' ELSE w.paused_reason END
+    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled;
 
@@ -271,50 +271,48 @@ WHERE w.enabled AND w.scope = 'workspace'
 ORDER BY 1;
 
 -- name: InsertCopiedWorkflow :execrows
--- A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
--- that runs again finds it there and adds nothing (ADR 0037).
+-- A workflow the upgrade to 0.5.0 copied, with its source's id: one there,
+-- or deleted while its source is not (copy_tombstones), adds nothing
+-- (ADR 0037).
 INSERT INTO workflows.workflows
-    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at, copy_limits)
-VALUES (@id, @scope, @channel_id, sqlc.narg(owner_id), sqlc.narg(person_id), @name, @enabled::boolean, 1, @created_at::timestamptz, @created_at::timestamptz,
-    sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at::timestamptz END, @copy_limits::boolean)
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at,
+     copy_limits, copied)
+SELECT @id::uuid, @scope::text, @channel_id::uuid, sqlc.narg(owner_id)::uuid, sqlc.narg(person_id)::uuid, @name::text, @enabled::boolean, 1,
+    @created_at::timestamptz, @created_at::timestamptz, sqlc.narg(account_id)::uuid, sqlc.narg(paused_reason)::text,
+    CASE WHEN @enabled::boolean THEN @created_at::timestamptz END, true, true
+WHERE NOT EXISTS (SELECT 1 FROM workflows.copy_tombstones t WHERE t.workflow_id = @id::uuid)
 ON CONFLICT (id) DO NOTHING;
 
--- name: SettleCopy :exec
--- A copy the upgrade held back until its source was marked copied runs
--- from now on, or pauses for reason (ADR 0037); one without an owner
--- never runs but a workspace workflow, which has none, and an owner's
--- erasure turned it ownerLost (PauseOwned).
-UPDATE workflows.workflows SET enabled = sqlc.arg(reason)::text = '', paused_reason = nullif(sqlc.arg(reason)::text, ''),
-    enabled_at = CASE WHEN sqlc.arg(reason)::text = '' THEN now() ELSE enabled_at END, updated_at = now()
-WHERE id = sqlc.arg(id) AND paused_reason = 'copying' AND deleted_at IS NULL AND (sqlc.arg(reason)::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL OR scope = 'workspace');
+-- name: LockCopy :exec
+-- The copy lock of a workflow's id: each write of a copy's source takes
+-- it first, so replicas settle one copy one after the other.
+SELECT pg_advisory_xact_lock(hashtextextended('workflows.copy:' || sqlc.arg(id)::uuid::text, 0));
 
--- name: HeldCopyForRefresh :one
+-- name: CopyDeleted :one
+SELECT EXISTS (SELECT 1 FROM workflows.copy_tombstones WHERE workflow_id = $1)::boolean AS deleted;
+
+-- name: BuryCopies :exec
+-- A copy deleted keeps its id until its source is deleted too (EndCopy).
+INSERT INTO workflows.copy_tombstones (workflow_id, deleted_at)
+SELECT id, now() FROM workflows.workflows WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND copied AND deleted_at IS NULL
+ON CONFLICT (workflow_id) DO NOTHING;
+
+-- name: EndCopy :exec
+DELETE FROM workflows.copy_tombstones WHERE workflow_id = $1;
+
+-- name: HeldCopyForDrop :one
 -- Locks a copy only the copy has written: not running, paused as the copy
--- left it (copying, or a pause it copied: ownerLost, review), and with no
--- version a person wrote (copy_limits; a person's enable or disable
--- clears paused_reason). Anything else a person touched is left alone.
-SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked, (person_id IS NOT NULL)::boolean AS personal FROM workflows.workflows
-WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
+-- left it (sourcePaused, ownerLost, review), and with no version a person
+-- wrote (copy_limits; a person's enable or disable clears paused_reason).
+SELECT id FROM workflows.workflows
+WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('sourcePaused', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE;
 
--- name: RefreshCopiedWorkflow :execrows
--- A copy whose source changed before it was marked takes the source as
--- it is now, in a new version, still held as the copy holds it, and with
--- its owner and account as they are now: a webhook resumed in the release
--- before belongs to who resumed it. A personal workflow keeps its person.
-UPDATE workflows.workflows SET version = @version, paused_reason = sqlc.narg(paused_reason), updated_at = @updated_at,
-    owner_id = COALESCE(sqlc.narg(owner_id), owner_id), account_id = COALESCE(sqlc.narg(account_id), account_id)
-WHERE id = @id AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL;
-
--- name: HeldCopies :many
--- The copies only the copy has written (as HeldCopyForRefresh), by id
--- after @after, and whether their source was marked: the round drops each
--- whose source went.
-SELECT id, copy_marked FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > @after
-ORDER BY id LIMIT @lim;
-
--- name: MarkCopySource :exec
--- The copy's source is marked copied: the round's sweep then leaves a
--- person's copy of a recurring task, whose task the copy retires (deletes).
-UPDATE workflows.workflows SET copy_marked = true WHERE id = $1 AND NOT copy_marked;
+-- name: CopyIDs :many
+-- The copies and the deleted ones whose source is not deleted yet, by id
+-- after @after.
+SELECT c.id FROM (
+    SELECT w.id FROM workflows.workflows w WHERE w.copied AND w.deleted_at IS NULL AND w.id > @after
+    UNION
+    SELECT t.workflow_id FROM workflows.copy_tombstones t WHERE t.workflow_id > @after
+) c ORDER BY c.id LIMIT @lim;

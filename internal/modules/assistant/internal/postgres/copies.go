@@ -81,8 +81,8 @@ func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (boo
 		}
 		t, err := q.UncopiedTaskForCopy(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			there, err := q.CopySourceExists(ctx, gen.CopySourceExistsParams{ID: id, WithTasks: true})
-			if err == nil && !there.Bool {
+			state, err := q.CopySourceState(ctx, id)
+			if err == nil && state == string(module.CopySourceGone) {
 				err = module.ErrCopySourceGone
 			}
 			return err
@@ -117,35 +117,36 @@ func taskRead(t gen.AssistantTask) string {
 		maybe.Value(t.KeyID), maybe.Value(t.ChannelID), t.PersonSet, maybe.Value(t.ConfirmedBy))
 }
 
-// ActiveCopies implements module.Copies.
-func (c *Copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return c.q(ctx).ActiveCopies(ctx, gen.ActiveCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
+// CopiedSources implements module.Copies.
+func (c *Copies) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return c.q(ctx).CopiedSources(ctx, gen.CopiedSourcesParams{After: after, Lim: safecast.IntToInt32(limit)})
 }
 
-// RetireCopy implements module.Copies: a stopped rule pauses, as a person
-// who paused it; a task has no pause and goes.
-func (c *Copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+// CopySource implements module.Copies.
+func (c *Copies) CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error) {
+	state, err := c.q(ctx).CopySourceState(ctx, id)
+	return module.CopySource(state), err
+}
+
+// SetCopySource implements module.Copies: a rule resumes or pauses as a
+// person who resumed or paused it; a task has no pause and goes.
+func (c *Copies) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource) error {
 	return c.db.InTx(ctx, func(ctx context.Context) error {
-		q := c.q(ctx)
-		err := q.PauseCopiedRule(ctx, gen.PauseCopiedRuleParams{ID: id, At: c.now()})
-		if deleted {
-			err = q.DeleteCopiedRule(ctx, id)
-		}
-		if err != nil {
-			return err
+		q, at := c.q(ctx), c.now()
+		switch to {
+		case module.CopySourceActive:
+			return q.ResumeCopiedRule(ctx, gen.ResumeCopiedRuleParams{ID: id, At: at})
+		case module.CopySourcePaused:
+			if err := q.PauseCopiedRule(ctx, gen.PauseCopiedRuleParams{ID: id, At: at}); err != nil {
+				return err
+			}
+		case module.CopySourceGone:
+			if err := q.DeleteCopiedRule(ctx, id); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("a copied source is set active, paused or gone, not %q", to)
 		}
 		return q.DeleteCopiedTask(ctx, id)
 	})
-}
-
-// ResumeCopy implements module.Copies: the rule of a copy enabled again
-// runs again; a task, deleted when it stopped, stays gone.
-func (c *Copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
-	return c.q(ctx).ResumeCopiedRule(ctx, gen.ResumeCopiedRuleParams{ID: id, At: c.now()})
-}
-
-// CopySourceThere implements module.Copies.
-func (c *Copies) CopySourceThere(ctx context.Context, id uuid.UUID, withTasks bool) (bool, error) {
-	there, err := c.q(ctx).CopySourceExists(ctx, gen.CopySourceExistsParams{ID: id, WithTasks: withTasks})
-	return there.Bool, err
 }

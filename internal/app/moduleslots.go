@@ -268,32 +268,24 @@ func (c copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool
 	return false, nil
 }
 
-func (c copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (c copies) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	if p := c.provider(); p != nil {
-		return p.ActiveCopies(ctx, after, limit)
+		return p.CopiedSources(ctx, after, limit)
 	}
 	return nil, nil
 }
 
-func (c copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
+// CopySource: a build without the assistant module has no rules or tasks.
+func (c copies) CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error) {
 	if p := c.provider(); p != nil {
-		return p.RetireCopy(ctx, id, deleted)
+		return p.CopySource(ctx, id)
 	}
-	return nil
+	return module.CopySourceGone, nil
 }
 
-func (c copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
+func (c copies) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource) error {
 	if p := c.provider(); p != nil {
-		return p.ResumeCopy(ctx, id)
+		return p.SetCopySource(ctx, id, to)
 	}
 	return nil
-}
-
-// CopySourceThere: without the assistant module nothing says a rule or
-// task went, so a held copy stays.
-func (c copies) CopySourceThere(ctx context.Context, id uuid.UUID, withTasks bool) (bool, error) {
-	if p := c.provider(); p != nil {
-		return p.CopySourceThere(ctx, id, withTasks)
-	}
-	return true, nil
 }

@@ -4850,7 +4850,7 @@
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",
-      "copying": "Se está configurando a partir de una integración anterior.",
+      "sourcePaused": "Se copió de una regla de eventos que estaba en pausa. Actívelo para que se ejecute.",
       "review": "Se copió de una tarea recurrente con límites que un flujo de trabajo no conserva. Revíselo y luego actívelo."
     },
     "record": {

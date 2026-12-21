@@ -96,15 +96,17 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if err != nil {
 		return module.Provides{}, err
 	}
-	// Disabling or deleting a workflow the upgrade copied retires its source
-	// at once (ADR 0037, "Rollback widens nothing").
+	// Each change of a workflow the upgrade copied sets its source at once
+	// (ADR 0037, "Rollback widens nothing").
 	copier := copier(core, store, calls)
-	store = copies.Retiring{Store: store, Copies: copier, Logger: core.Logger}
+	retiring := copies.Retiring{Store: store, Copies: copier, Logger: core.Logger}
+	store = retiring
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core), Integrations: calls,
-		Held: held(core),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
+		Integrations: copies.Rotating{Integrations: calls, Retiring: retiring},
+		Held:         held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.

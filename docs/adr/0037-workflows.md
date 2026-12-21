@@ -504,19 +504,23 @@ workflow, by itself, with no step of the operator's:
   URL, token and salt-derived secret), so those writes land where
   v0.4.9 reads; the kind check of that table is widened `NOT VALID`
   for the workflows' new endpoints.
-- **Copied once, as read.** A copy is held (`copying`) until its source
-  is marked copied, so the two never both fire. A source is marked only
-  as the copy read it: one edited meanwhile is copied again into the
-  held copy as it is now; one deleted meanwhile, or a paused one
-  deleted later (after a rollback), takes its held copy with it at the
-  next round. A copy a person enabled, disabled or wrote a version of is
-  never rewritten.
-- **Stopping and resuming.** Disabling a copy pauses its webhook or rule
-  and makes its command its workflow's endpoint, which the release
-  before ignores; deleting it deletes the source. Enabling it again
-  while nobody wrote a version of it resumes the source as it was (a
-  command with the visibility it was copied with, a webhook as the
-  person who enabled it); a changed copy leaves its source stopped.
+- **Copied once, as read.** A source is marked copied and its workflow
+  stored in one transaction, under a lock of its id, so the two never
+  both fire. A source is marked only as the copy read it: one edited or
+  deleted meanwhile is not copied, and the next round copies it as it
+  is then. A paused rule is copied paused (`sourcePaused`). A copy still
+  paused as the copy left it (`sourcePaused`, `ownerLost`, `review`)
+  goes once its source is deleted (after a rollback), but a person's.
+- **The source follows its copy.** One rule: the source is active while
+  its copy runs as it was copied, paused while the copy is disabled or
+  has a version written since (a recurring task, which has no pause, is
+  deleted), and deleted once the copy is; a deleted copy keeps its id
+  until then, so it never comes back. A paused command becomes its
+  workflow's endpoint, which the release before ignores; a resumed one
+  comes back with the visibility it was copied with, a resumed webhook
+  as the person who owns the workflow. Each change of a copy applies
+  the rule at once, and each round applies it to every copy and every
+  copied source.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

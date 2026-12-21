@@ -15528,7 +15528,7 @@ export interface components {
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
              */
             ownerId?: string;
-            /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; copying while the upgrade to 0.5.0 sets it up from an integration, event rule or recurring task, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
+            /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
             pausedReason?: string;
             /** @description Whether the caller may change it. */
             manageable: boolean;

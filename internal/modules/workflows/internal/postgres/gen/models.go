@@ -64,6 +64,11 @@ type WorkflowsConfirmation struct {
 	ConfirmedAt time.Time
 }
 
+type WorkflowsCopyTombstone struct {
+	WorkflowID uuid.UUID
+	DeletedAt  time.Time
+}
+
 type WorkflowsEnabler struct {
 	WorkflowID uuid.UUID
 	Version    int32
@@ -167,5 +172,5 @@ type WorkflowsWorkflow struct {
 	PersonID     *uuid.UUID
 	DeletedAt    *time.Time
 	CopyLimits   bool
-	CopyMarked   bool
+	Copied       bool
 }

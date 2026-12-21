@@ -44,20 +44,11 @@ func (s *Store) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integ
 	return list[:min(limit, len(list))], nil
 }
 
-// MarkCopied implements integrations.Store.
-func (s *Store) MarkCopied(_ context.Context, id uuid.UUID, at time.Time) error {
-	defer s.lock()()
-	if i, ok := s.d.integrations[id]; ok && i.CopiedAt == nil {
-		i.CopiedAt = &at
-		s.d.integrations[id] = i
-	}
-	return nil
-}
-
-// ActiveCopies implements integrations.Store.
-func (s *Store) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+// CopiedSources implements integrations.Store.
+func (s *Store) CopiedSources(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	list := s.list(func(i integrations.Integration) bool {
-		return copiedKind(i.Kind) && i.CopiedAt != nil && i.PausedAt == nil && after.Compare(i.ID) < 0
+		source := copiedKind(i.Kind) || i.Kind == integrations.KindEndpoint && i.WorkflowID == i.ID
+		return source && i.CopiedAt != nil && after.Compare(i.ID) < 0
 	}, byID)
 	ids := make([]uuid.UUID, 0, len(list))
 	for _, i := range list[:min(limit, len(list))] {
@@ -227,10 +218,13 @@ func sameAsRead(i, read integrations.Integration) bool {
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID) error {
+func (s *Store) ResumeCopied(_ context.Context, id, by uuid.UUID, at time.Time) error {
 	defer s.lock()()
-	if i, ok := s.d.integrations[id]; ok && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) && i.CopiedAt != nil {
-		i.PausedAt, i.CreatedBy = nil, by
+	if i, ok := s.d.integrations[id]; ok && copiedKind(i.Kind) {
+		i.CopiedAt = cmp.Or(i.CopiedAt, &at)
+		if i.Kind != integrations.KindCommand {
+			i.PausedAt, i.CreatedBy = nil, by
+		}
 		s.d.integrations[id] = i
 	}
 	return nil

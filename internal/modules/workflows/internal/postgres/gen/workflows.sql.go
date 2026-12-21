@@ -86,6 +86,18 @@ func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]A
 	return items, nil
 }
 
+const buryCopies = `-- name: BuryCopies :exec
+INSERT INTO workflows.copy_tombstones (workflow_id, deleted_at)
+SELECT id, now() FROM workflows.workflows WHERE id = ANY($1::uuid[]) AND copied AND deleted_at IS NULL
+ON CONFLICT (workflow_id) DO NOTHING
+`
+
+// A copy deleted keeps its id until its source is deleted too (EndCopy).
+func (q *Queries) BuryCopies(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, buryCopies, ids)
+	return err
+}
+
 const channelLimits = `-- name: ChannelLimits :many
 SELECT channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run, retention_days, updated_by, updated_at FROM workflows.channel_limits WHERE channel_id = $1
 `
@@ -319,6 +331,52 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 	return items, nil
 }
 
+const copyDeleted = `-- name: CopyDeleted :one
+SELECT EXISTS (SELECT 1 FROM workflows.copy_tombstones WHERE workflow_id = $1)::boolean AS deleted
+`
+
+func (q *Queries) CopyDeleted(ctx context.Context, workflowID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, copyDeleted, workflowID)
+	var deleted bool
+	err := row.Scan(&deleted)
+	return deleted, err
+}
+
+const copyIDs = `-- name: CopyIDs :many
+SELECT c.id FROM (
+    SELECT w.id FROM workflows.workflows w WHERE w.copied AND w.deleted_at IS NULL AND w.id > $1
+    UNION
+    SELECT t.workflow_id FROM workflows.copy_tombstones t WHERE t.workflow_id > $1
+) c ORDER BY c.id LIMIT $2
+`
+
+type CopyIDsParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The copies and the deleted ones whose source is not deleted yet, by id
+// after @after.
+func (q *Queries) CopyIDs(ctx context.Context, arg CopyIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copyIDs, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countChannelWorkflows = `-- name: CountChannelWorkflows :one
 SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AND deleted_at IS NULL
 `
@@ -357,6 +415,15 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
+const endCopy = `-- name: EndCopy :exec
+DELETE FROM workflows.copy_tombstones WHERE workflow_id = $1
+`
+
+func (q *Queries) EndCopy(ctx context.Context, workflowID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endCopy, workflowID)
+	return err
+}
+
 const everywhereCommands = `-- name: EverywhereCommands :many
 SELECT w.id FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
@@ -387,74 +454,20 @@ func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
-const heldCopies = `-- name: HeldCopies :many
-SELECT id, copy_marked FROM workflows.workflows
-WHERE NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL AND id > $1
-ORDER BY id LIMIT $2
-`
-
-type HeldCopiesParams struct {
-	After uuid.UUID
-	Lim   int32
-}
-
-type HeldCopiesRow struct {
-	ID         uuid.UUID
-	CopyMarked bool
-}
-
-// The copies only the copy has written (as HeldCopyForRefresh), by id
-// after @after, and whether their source was marked: the round drops each
-// whose source went.
-func (q *Queries) HeldCopies(ctx context.Context, arg HeldCopiesParams) ([]HeldCopiesRow, error) {
-	rows, err := q.db.Query(ctx, heldCopies, arg.After, arg.Lim)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []HeldCopiesRow{}
-	for rows.Next() {
-		var i HeldCopiesRow
-		if err := rows.Scan(&i.ID, &i.CopyMarked); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const heldCopyForRefresh = `-- name: HeldCopyForRefresh :one
-SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked, (person_id IS NOT NULL)::boolean AS personal FROM workflows.workflows
-WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
+const heldCopyForDrop = `-- name: HeldCopyForDrop :one
+SELECT id FROM workflows.workflows
+WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('sourcePaused', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE
 `
 
-type HeldCopyForRefreshRow struct {
-	Version      int32
-	Owner        *uuid.UUID
-	PausedReason *string
-	CopyMarked   bool
-	Personal     bool
-}
-
 // Locks a copy only the copy has written: not running, paused as the copy
-// left it (copying, or a pause it copied: ownerLost, review), and with no
-// version a person wrote (copy_limits; a person's enable or disable
-// clears paused_reason). Anything else a person touched is left alone.
-func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (HeldCopyForRefreshRow, error) {
-	row := q.db.QueryRow(ctx, heldCopyForRefresh, id)
-	var i HeldCopyForRefreshRow
-	err := row.Scan(
-		&i.Version,
-		&i.Owner,
-		&i.PausedReason,
-		&i.CopyMarked,
-		&i.Personal,
-	)
-	return i, err
+// left it (sourcePaused, ownerLost, review), and with no version a person
+// wrote (copy_limits; a person's enable or disable clears paused_reason).
+func (q *Queries) HeldCopyForDrop(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, heldCopyForDrop, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
@@ -512,9 +525,12 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 
 const insertCopiedWorkflow = `-- name: InsertCopiedWorkflow :execrows
 INSERT INTO workflows.workflows
-    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at, copy_limits)
-VALUES ($1, $2, $3, $4, $5, $6, $7::boolean, 1, $8::timestamptz, $8::timestamptz,
-    $9, $10, CASE WHEN $7::boolean THEN $8::timestamptz END, $11::boolean)
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at,
+     copy_limits, copied)
+SELECT $1::uuid, $2::text, $3::uuid, $4::uuid, $5::uuid, $6::text, $7::boolean, 1,
+    $8::timestamptz, $8::timestamptz, $9::uuid, $10::text,
+    CASE WHEN $7::boolean THEN $8::timestamptz END, true, true
+WHERE NOT EXISTS (SELECT 1 FROM workflows.copy_tombstones t WHERE t.workflow_id = $1::uuid)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -529,11 +545,11 @@ type InsertCopiedWorkflowParams struct {
 	CreatedAt    time.Time
 	AccountID    *uuid.UUID
 	PausedReason *string
-	CopyLimits   bool
 }
 
-// A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
-// that runs again finds it there and adds nothing (ADR 0037).
+// A workflow the upgrade to 0.5.0 copied, with its source's id: one there,
+// or deleted while its source is not (copy_tombstones), adds nothing
+// (ADR 0037).
 func (q *Queries) InsertCopiedWorkflow(ctx context.Context, arg InsertCopiedWorkflowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertCopiedWorkflow,
 		arg.ID,
@@ -546,7 +562,6 @@ func (q *Queries) InsertCopiedWorkflow(ctx context.Context, arg InsertCopiedWork
 		arg.CreatedAt,
 		arg.AccountID,
 		arg.PausedReason,
-		arg.CopyLimits,
 	)
 	if err != nil {
 		return 0, err
@@ -757,14 +772,14 @@ func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID)
 	return err
 }
 
-const markCopySource = `-- name: MarkCopySource :exec
-UPDATE workflows.workflows SET copy_marked = true WHERE id = $1 AND NOT copy_marked
+const lockCopy = `-- name: LockCopy :exec
+SELECT pg_advisory_xact_lock(hashtextextended('workflows.copy:' || $1::uuid::text, 0))
 `
 
-// The copy's source is marked copied: the round's sweep then leaves a
-// person's copy of a recurring task, whose task the copy retires (deletes).
-func (q *Queries) MarkCopySource(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, markCopySource, id)
+// The copy lock of a workflow's id: each write of a copy's source takes
+// it first, so replicas settle one copy one after the other.
+func (q *Queries) LockCopy(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockCopy, id)
 	return err
 }
 
@@ -899,7 +914,7 @@ WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $2 FOR UPDATE
 )
 UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = $1,
-    paused_reason = CASE WHEN owned.enabled OR w.paused_reason = 'copying' THEN 'ownerLost' ELSE w.paused_reason END
+    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled
 `
@@ -1064,40 +1079,6 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 	return items, nil
 }
 
-const refreshCopiedWorkflow = `-- name: RefreshCopiedWorkflow :execrows
-UPDATE workflows.workflows SET version = $1, paused_reason = $2, updated_at = $3,
-    owner_id = COALESCE($4, owner_id), account_id = COALESCE($5, account_id)
-WHERE id = $6 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
-`
-
-type RefreshCopiedWorkflowParams struct {
-	Version      int32
-	PausedReason *string
-	UpdatedAt    time.Time
-	OwnerID      *uuid.UUID
-	AccountID    *uuid.UUID
-	ID           uuid.UUID
-}
-
-// A copy whose source changed before it was marked takes the source as
-// it is now, in a new version, still held as the copy holds it, and with
-// its owner and account as they are now: a webhook resumed in the release
-// before belongs to who resumed it. A personal workflow keeps its person.
-func (q *Queries) RefreshCopiedWorkflow(ctx context.Context, arg RefreshCopiedWorkflowParams) (int64, error) {
-	result, err := q.db.Exec(ctx, refreshCopiedWorkflow,
-		arg.Version,
-		arg.PausedReason,
-		arg.UpdatedAt,
-		arg.OwnerID,
-		arg.AccountID,
-		arg.ID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const resumeChannels = `-- name: ResumeChannels :many
 DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 `
@@ -1178,26 +1159,6 @@ func (q *Queries) ResumedSince(ctx context.Context, arg ResumedSinceParams) (boo
 	var resumed bool
 	err := row.Scan(&resumed)
 	return resumed, err
-}
-
-const settleCopy = `-- name: SettleCopy :exec
-UPDATE workflows.workflows SET enabled = $1::text = '', paused_reason = nullif($1::text, ''),
-    enabled_at = CASE WHEN $1::text = '' THEN now() ELSE enabled_at END, updated_at = now()
-WHERE id = $2 AND paused_reason = 'copying' AND deleted_at IS NULL AND ($1::text <> '' OR coalesce(owner_id, person_id) IS NOT NULL OR scope = 'workspace')
-`
-
-type SettleCopyParams struct {
-	Reason string
-	ID     uuid.UUID
-}
-
-// A copy the upgrade held back until its source was marked copied runs
-// from now on, or pauses for reason (ADR 0037); one without an owner
-// never runs but a workspace workflow, which has none, and an owner's
-// erasure turned it ownerLost (PauseOwned).
-func (q *Queries) SettleCopy(ctx context.Context, arg SettleCopyParams) error {
-	_, err := q.db.Exec(ctx, settleCopy, arg.Reason, arg.ID)
-	return err
 }
 
 const unnameChannelLimits = `-- name: UnnameChannelLimits :exec

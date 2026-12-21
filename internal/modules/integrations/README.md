@@ -107,8 +107,8 @@ composer; a workflow hears its own webhook and calls URLs through it
   files, the display name and the mentions checked as before, and the
   route answers 201 with the message, as 0.4.9 did; once its workflow is
   edited so it no longer posts that message first, it answers 409. Rotating its token or secret writes the row, and
-  the workflows module (`RetireCopy`) pauses or deletes it with the
-  workflow, so the release before, after a rollback, fires nothing the
+  the workflows module sets it as its workflow is (`SetCopySource`:
+  active, paused or gone), so the release before, after a rollback, fires nothing the
   workflow no longer would.
 - A registered slash command the upgrade copied keeps its row the same
   way: it leaves `listSlashCommands` and the menu's registered commands,
@@ -121,9 +121,10 @@ composer; a workflow hears its own webhook and calls URLs through it
   its `endpoint` (`RetireCopiedCommand`), as the release before ignores
   a paused command, so after a rollback it runs no more. Enabling the
   workflow again unchanged (no version a person wrote) makes it a command
-  again with the visibility it was copied with (`copied_visibility`,
-  `ResumeCopy`); a changed workflow leaves it retired. The copy marks a
-  source copied only as it read it (`MarkCopiedAsRead`).
+  again with the visibility it was copied with (`copied_visibility`); a changed
+  workflow leaves it retired. The copy marks a source copied only as it
+  read it (`MarkCopiedAsRead`), in the transaction that stores its
+  workflow.
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without

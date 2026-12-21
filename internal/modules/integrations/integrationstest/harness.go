@@ -224,3 +224,13 @@ func (k kinds) Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identi
 	}
 	return out, err
 }
+
+// MarkCopied marks the webhook or command id copied as it is now, as the
+// upgrade's copy does once its workflow is stored.
+func (h *Harness) MarkCopied(id uuid.UUID) error {
+	i, err := h.Store.IntegrationByID(context.Background(), id)
+	if err != nil {
+		return err
+	}
+	return h.Service.MarkCopiedAsRead(context.Background(), i)
+}

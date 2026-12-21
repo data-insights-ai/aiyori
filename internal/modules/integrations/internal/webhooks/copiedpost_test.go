@@ -41,7 +41,7 @@ func TestACopiedIncomingWebhookPostsThroughItsWorkflow(t *testing.T) {
 		t.Errorf("a webhook not copied: %v", err)
 	}
 	for _, w := range []integrations.Issued{plain, named} {
-		if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		if err := h.MarkCopied(w.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,7 +85,7 @@ func TestACopiedWebhookMentionsTheChannelAsBefore(t *testing.T) {
 	all := webhooks.IncomingMessage{Markdown: "<@channel> down"}
 	_, before := h.Webhooks.Receive(t.Context(), twin.ID, all)
 	for _, w := range []integrations.Issued{adminHook, ownerHook} {
-		if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		if err := h.MarkCopied(w.ID); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -22,7 +22,7 @@ func TestACopiedOutgoingWebhookCallsAsItsWorkflow(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	h.Sender.Answer = func(egress.Request) (egress.Response, error) { return egress.Response{Status: 200}, nil }
 	alice, c, w := outgoing(h)
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	h.Posted(h.Post(alice, c.ID, "hello CI"))
@@ -85,7 +85,7 @@ func TestACopiedIncomingWebhookKeepsItsTokenForItsWorkflow(t *testing.T) {
 	if err != nil || copied {
 		t.Fatalf("copied before the upgrade: %v %v", copied, err)
 	}
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	copied, err = h.Webhooks.Copied(t.Context(), w.ID.String())
@@ -117,7 +117,7 @@ func TestACopiedIncomingWebhookPostsNothingItself(t *testing.T) {
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
 	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.Receive(t.Context(), w.ID, w.Secret, webhooks.IncomingMessage{Markdown: "live"})
@@ -141,7 +141,7 @@ func TestACopiedWebhooksRowPausesSilentlyWhenItsCreatorLeaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy"})
-	if err := h.Service.MarkCopied(t.Context(), in.ID); err != nil {
+	if err := h.MarkCopied(in.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Parts.RemoveMember(alice, c.ID, aliceID); err != nil {
@@ -163,7 +163,7 @@ func TestACopiedWebhooksRowPausesSilentlyWhenItsCreatorLeaves(t *testing.T) {
 func TestTheOldOperationsLeaveACopiedWebhookAlone(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _, w := outgoing(h)
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	url, token := "https://evil.example.org/hook", "Bearer x"
@@ -196,7 +196,7 @@ func TestACallThroughACopiedRowKeepsItsURLAndLeavesItsPrivilege(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	h.Sender.Answer = func(egress.Request) (egress.Response, error) { return egress.Response{Status: 200}, nil }
 	_, _, w := outgoing(h)
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	id, err := call(h, w.ID, "https://ci.example.org/hook", true, `{"a":1}`)
@@ -229,7 +229,7 @@ func TestRemovingACopiedWorkflowDeletesItsWebhook(t *testing.T) {
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
 	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
-	if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+	if err := h.MarkCopied(w.ID); err != nil {
 		t.Fatal(err)
 	}
 	received, err := h.Service.ReceiveWorkflow(t.Context(), w.ID, []byte(`{"text":"hi"}`))
@@ -261,7 +261,7 @@ func TestACopiedWebhookIsNotFoundForWhoDoesNotManageIt(t *testing.T) {
 	for kind, want := range map[chat.Kind]error{chat.KindPrivate: integrations.ErrNotFound, chat.KindPublic: integrations.ErrForbidden} {
 		c := h.Channel(alice, "ops-"+string(kind), kind)
 		w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
-		if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+		if err := h.MarkCopied(w.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := h.Webhooks.RotateWebhookSecret(stranger, w.ID); !errors.Is(err, want) {

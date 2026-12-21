@@ -22,7 +22,7 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	admin, _ := h.Admin()
 	c := command(h, admin, "deploy", module.SlashPublic)
-	if err := h.Service.MarkCopied(t.Context(), c.ID); err != nil {
+	if err := h.MarkCopied(c.ID); err != nil {
 		t.Fatal(err)
 	}
 	if list, err := h.Commands.RegisteredCommands(admin); err != nil || len(list) != 0 {
@@ -42,17 +42,17 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if err != nil || bytes.Equal(rotated.SecretSalt, row.SecretSalt) || rotated.Kind != integrations.KindCommand {
 		t.Fatalf("rotating wrote %+v, %v", rotated, err)
 	}
-	if err := h.Service.RetireCopy(t.Context(), c.ID, false); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}
 	retired, err := h.Store.WorkflowEndpoint(t.Context(), c.ID, "https://cmd.example.org/deploy")
 	if err != nil || retired.Kind != integrations.KindEndpoint || !bytes.Equal(retired.SecretSalt, rotated.SecretSalt) {
 		t.Fatalf("retired: %+v %v", retired, err)
 	}
-	if active, err := h.Service.ActiveCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(active) != 0 {
-		t.Errorf("active copies %v, %v", active, err)
+	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourcePaused {
+		t.Errorf("retired: %q, %v", state, err)
 	}
-	if err := h.Service.RetireCopy(t.Context(), c.ID, true); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceGone, uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Store.IntegrationByID(t.Context(), c.ID); !errors.Is(err, integrations.ErrNotFound) {
@@ -79,17 +79,20 @@ func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	if err := h.Service.MarkCopiedAsRead(t.Context(), read); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Service.RetireCopy(t.Context(), c.ID, false); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourcePaused, uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Service.ResumeCopy(t.Context(), c.ID, uuid.NewV7()); err != nil {
+	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceActive, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
 	got, err := h.Store.IntegrationByID(t.Context(), c.ID)
 	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPrivate || got.WorkflowID != (uuid.UUID{}) {
 		t.Errorf("resumed: %+v %v; want the private command it was copied as", got, err)
 	}
-	if active, err := h.Service.ActiveCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(active) != 1 {
-		t.Errorf("active copies %v, %v", active, err)
+	if ids, err := h.Service.CopiedSources(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 1 {
+		t.Errorf("copied sources %v, %v", ids, err)
+	}
+	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourceActive {
+		t.Errorf("resumed: %q, %v", state, err)
 	}
 }

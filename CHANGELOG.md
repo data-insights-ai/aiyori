@@ -130,10 +130,12 @@ on its message) 409.
     policy applies. A copied incoming webhook whose workflow was edited
     so it no longer posts the message first answers `409` on its old
     URL.
-  - Disabling a copy stops its webhook, rule or command for a rollback
-    too; enabling it again unchanged brings it back as it was. One
-    edited meanwhile stays stopped there. A webhook, rule or task
-    edited during the upgrade is copied again as it is now.
+  - Disabling a copy, or writing a version of it, stops its webhook,
+    rule or command for a rollback too; deleting it deletes them.
+    Enabling it again unchanged brings it back as it was. A webhook,
+    rule or task edited during the upgrade is copied again as it is
+    now. A paused event rule is copied paused (`pausedReason`
+    `sourcePaused`).
   - A channel's workflow may not take the name of a copied slash
     command, which works in every channel.
   - A recurring task an agent set without your yes, or one set with an

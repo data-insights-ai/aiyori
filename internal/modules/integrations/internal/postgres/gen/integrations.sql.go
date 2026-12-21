@@ -143,40 +143,6 @@ func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]Int
 	return items, nil
 }
 
-const activeCopies = `-- name: ActiveCopies :many
-SELECT id FROM integrations.integrations
-WHERE copied_at IS NOT NULL AND paused_at IS NULL AND kind IN ('incoming', 'outgoing', 'command') AND id > $1
-ORDER BY id LIMIT $2
-`
-
-type ActiveCopiesParams struct {
-	ID    uuid.UUID
-	Limit int32
-}
-
-// The copied webhooks that would fire after a rollback, a page after the
-// cursor id: the workflows module pauses or deletes each whose workflow
-// no longer runs (ADR 0037, "Rollback widens nothing").
-func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, activeCopies, arg.ID, arg.Limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const commandByName = `-- name: CommandByName :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'command' AND name = $1 AND copied_at IS NULL
 `
@@ -254,6 +220,41 @@ func (q *Queries) Commands(ctx context.Context) ([]IntegrationsIntegration, erro
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copiedSources = `-- name: CopiedSources :many
+SELECT id FROM integrations.integrations
+WHERE copied_at IS NOT NULL AND (kind IN ('incoming', 'outgoing', 'command') OR (kind = 'endpoint' AND workflow_id = id)) AND id > $1
+ORDER BY id LIMIT $2
+`
+
+type CopiedSourcesParams struct {
+	ID    uuid.UUID
+	Limit int32
+}
+
+// The copied webhooks and commands, paused or not, a page after the
+// cursor id: the workflows module keeps each as its workflow is (ADR
+// 0037, "Rollback widens nothing"). A retired command is its workflow's
+// endpoint.
+func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiedSources, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -445,20 +446,6 @@ func (q *Queries) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID)
 	return exists, err
 }
 
-const markCopied = `-- name: MarkCopied :exec
-UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL
-`
-
-type MarkCopiedParams struct {
-	ID       uuid.UUID
-	CopiedAt *time.Time
-}
-
-func (q *Queries) MarkCopied(ctx context.Context, arg MarkCopiedParams) error {
-	_, err := q.db.Exec(ctx, markCopied, arg.ID, arg.CopiedAt)
-	return err
-}
-
 const markCopiedAsRead = `-- name: MarkCopiedAsRead :execrows
 UPDATE integrations.integrations SET copied_at = $1
 WHERE id = $2 AND copied_at IS NULL
@@ -615,20 +602,24 @@ func (q *Queries) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error 
 }
 
 const resumeCopied = `-- name: ResumeCopied :exec
-UPDATE integrations.integrations SET paused_at = NULL, created_by = $1
-WHERE id = $2 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL
+UPDATE integrations.integrations SET copied_at = coalesce(copied_at, $1::timestamptz),
+    paused_at = CASE WHEN kind = 'command' THEN paused_at END,
+    created_by = CASE WHEN kind = 'command' THEN created_by ELSE $2::uuid END
+WHERE id = $3 AND kind IN ('incoming', 'outgoing', 'command')
 `
 
 type ResumeCopiedParams struct {
+	At        time.Time
 	ResumedBy uuid.UUID
 	ID        uuid.UUID
 }
 
-// Resumes the webhook of a copy enabled again, so after a rollback it
-// runs as its workflow does: as the person who enabled it, as the
-// release before's own resume (ResumeWebhook) makes them its creator.
+// Marks a webhook or command copied and resumes a webhook whose copy runs
+// as it was copied, so after a rollback it runs as its workflow does: as
+// the person who owns the workflow, as the release before's own resume
+// (ResumeWebhook) makes them its creator.
 func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
-	_, err := q.db.Exec(ctx, resumeCopied, arg.ResumedBy, arg.ID)
+	_, err := q.db.Exec(ctx, resumeCopied, arg.At, arg.ResumedBy, arg.ID)
 	return err
 }
 

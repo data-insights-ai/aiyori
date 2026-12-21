@@ -367,34 +367,34 @@ type Copy struct {
 	Notices []notify.Request
 }
 
-// CopyStore keeps the copies (Copy) as the Store.
+// CopyStore keeps the copies (Copy) as the Store. Each write of a copy's
+// source runs in InCopy for its id, which comes first everywhere.
 type CopyStore interface {
+	// InCopy runs fn in a transaction holding id's copy lock (replicas).
+	InCopy(ctx context.Context, id uuid.UUID, fn func(ctx context.Context) error) error
 	// InsertCopy stores a copy at version 1, with no limit; false when a
-	// workflow of its id is there already. ErrNameTaken when its channel
-	// or person has a workflow of its name.
+	// workflow of its id is there or was deleted (CopyState.Deleted).
+	// ErrNameTaken when its channel or person has a workflow of its name.
 	InsertCopy(ctx context.Context, c Copy) (bool, error)
-	// RefreshCopy gives a copy only the copy wrote, not running yet, c's
-	// definition as a new version when it differs, confirmed as
-	// InsertCopy confirms, and c's pause. One a person enabled, disabled
-	// or wrote a version of stays as it is, with no confirmation added.
-	RefreshCopy(ctx context.Context, c Copy) error
-	// SettleCopy enables a copy held back as ErrorCopying, or pauses it
-	// for reason when it is not "": another workflow, one a person or an
-	// erasure changed meanwhile, or one without an owner stays as it is.
-	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
-	// DropHeldCopy deletes, with ev, a copy only the copy wrote whose source
-	// went; never a person's marked one, whose task the copy retired.
+	// CopyOf is the copy of id as its source follows it.
+	CopyOf(ctx context.Context, id uuid.UUID) (CopyState, error)
+	// DropHeldCopy deletes, with ev, a copy held as the copy left it
+	// (Held) whose source went; one a person touched meanwhile stays.
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) error
-	// HeldCopies returns up to limit of the copies only the copy wrote, by
-	// id after after.
-	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]HeldCopy, error)
-	// MarkCopySource records that a copy's source is marked copied.
-	MarkCopySource(ctx context.Context, id uuid.UUID) error
+	// EndCopy forgets a deleted copy once its source is deleted too.
+	EndCopy(ctx context.Context, id uuid.UUID) error
+	// CopyIDs are the copies, deleted ones not ended too, by id after after.
+	CopyIDs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
-// HeldCopy is a copy only the copy wrote; SourceMarked once its source
-// was marked copied (MarkCopySource).
-type HeldCopy struct {
-	ID           uuid.UUID
-	SourceMarked bool
+// CopyState is a copy as its source follows it: Workflow while it is
+// there (Found), else Deleted from its deletion until EndCopy.
+type CopyState struct {
+	Workflow       Workflow
+	Found, Deleted bool
+}
+
+// Held: only the copy wrote w, paused as it left it, no version written.
+func Held(w Workflow) bool {
+	return !w.Enabled && w.CopyLimits && (w.PausedReason == ErrorSourcePaused || w.PausedReason == ErrorOwnerLost || w.PausedReason == ErrorReview)
 }

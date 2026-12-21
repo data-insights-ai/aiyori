@@ -167,7 +167,7 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	}
 	retired(t, s, hook, cmd)
 	resumer := uuid.NewV7()
-	if err := s.ResumeCopied(t.Context(), hook.ID, resumer); err != nil {
+	if err := s.ResumeCopied(t.Context(), hook.ID, resumer, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID); err != nil {

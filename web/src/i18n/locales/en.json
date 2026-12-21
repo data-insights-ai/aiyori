@@ -4850,7 +4850,7 @@
       "dataLimit": "A run held more data than allowed.",
       "agentLost": "Its agent is gone.",
       "agentLimit": "Its agent reached a limit.",
-      "copying": "It is being set up from an earlier integration.",
+      "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
       "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it."
     },
     "record": {

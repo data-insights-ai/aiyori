@@ -9,45 +9,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
-
-const activeCopies = `-- name: ActiveCopies :many
-SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND NOT r.paused AND r.id > $2
-UNION ALL
-SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.id > $2
-ORDER BY 1 LIMIT $1
-`
-
-type ActiveCopiesParams struct {
-	Lim   int32
-	After uuid.UUID
-}
-
-// The copied rules and recurring tasks that would fire after a rollback,
-// a page after the cursor id: the workflows module pauses or deletes
-// each whose workflow no longer runs (ADR 0037, "Rollback widens
-// nothing").
-func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, activeCopies, arg.Lim, arg.After)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
 
 const activeEventRules = `-- name: ActiveEventRules :many
 SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused AND copied_at IS NULL ORDER BY created_at, id
@@ -96,23 +59,57 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 	return items, nil
 }
 
-const copySourceExists = `-- name: CopySourceExists :one
-SELECT EXISTS (SELECT 1 FROM assistant.event_rules r WHERE r.id = $1::uuid)
-    OR ($2::boolean AND EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = $1::uuid)) AS there
+const copiedSources = `-- name: CopiedSources :many
+SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND r.id > $2
+UNION ALL
+SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.kind = 'recurring' AND t.id > $2
+ORDER BY 1 LIMIT $1
 `
 
-type CopySourceExistsParams struct {
-	ID        uuid.UUID
-	WithTasks bool
+type CopiedSourcesParams struct {
+	Lim   int32
+	After uuid.UUID
 }
 
-// Whether a rule or a task of the id is there, copied or not: one the copy
-// could not mark is either changed or gone.
-func (q *Queries) CopySourceExists(ctx context.Context, arg CopySourceExistsParams) (pgtype.Bool, error) {
-	row := q.db.QueryRow(ctx, copySourceExists, arg.ID, arg.WithTasks)
-	var there pgtype.Bool
-	err := row.Scan(&there)
-	return there, err
+// The copied rules and recurring tasks, paused or not, a page after the
+// cursor id: the workflows module keeps each as its workflow is (ADR
+// 0037, "Rollback widens nothing").
+func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiedSources, arg.Lim, arg.After)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copySourceState = `-- name: CopySourceState :one
+SELECT COALESCE(
+    (SELECT CASE WHEN r.copied_at IS NULL THEN 'uncopied' WHEN r.paused THEN 'paused' ELSE 'active' END
+        FROM assistant.event_rules r WHERE r.id = $1::uuid),
+    (SELECT CASE WHEN t.copied_at IS NULL THEN 'uncopied' ELSE 'active' END
+        FROM assistant.tasks t WHERE t.id = $1::uuid AND t.kind = 'recurring'),
+    '')::text AS state
+`
+
+// What the rule or recurring task of the id is for its copy: uncopied,
+// active, paused (a rule), or ” when there is none.
+func (q *Queries) CopySourceState(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, copySourceState, id)
+	var state string
+	err := row.Scan(&state)
+	return state, err
 }
 
 const countEventRules = `-- name: CountEventRules :one
@@ -524,8 +521,8 @@ type PauseCopiedRuleParams struct {
 	ID uuid.UUID
 }
 
-// Only a copy has a rule's or a task's id; one stopped before its copy
-// marked its source is marked now, so it is never copied again.
+// Only a copy has a rule's or a task's id; one paused before it was
+// marked is marked now, so it is never copied again.
 func (q *Queries) PauseCopiedRule(ctx context.Context, arg PauseCopiedRuleParams) error {
 	_, err := q.db.Exec(ctx, pauseCopiedRule, arg.At, arg.ID)
 	return err
@@ -541,7 +538,7 @@ func (q *Queries) PruneEventRuleRuns(ctx context.Context, openedAt time.Time) er
 }
 
 const resumeCopiedRule = `-- name: ResumeCopiedRule :exec
-UPDATE assistant.event_rules SET paused = false, updated_at = $1 WHERE id = $2 AND copied_at IS NOT NULL
+UPDATE assistant.event_rules SET paused = false, updated_at = $1, copied_at = coalesce(copied_at, $1) WHERE id = $2
 `
 
 type ResumeCopiedRuleParams struct {
@@ -549,8 +546,9 @@ type ResumeCopiedRuleParams struct {
 	ID uuid.UUID
 }
 
-// The rule of a copy enabled again runs again, so after a rollback it
-// fires as its workflow does.
+// The rule of a copy that runs as it was copied fires again after a
+// rollback, as its workflow does; marked copied, so only the workflow
+// fires it now.
 func (q *Queries) ResumeCopiedRule(ctx context.Context, arg ResumeCopiedRuleParams) error {
 	_, err := q.db.Exec(ctx, resumeCopiedRule, arg.At, arg.ID)
 	return err

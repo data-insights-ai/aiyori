@@ -95,7 +95,7 @@ type Integration struct {
 	// that workflow. Nil for every other row.
 	CopiedAt *time.Time
 	// CopiedVisibility is a retired copied command's visibility as it was
-	// copied, which ResumeCopy restores.
+	// copied, which SetCopySource restores.
 	CopiedVisibility module.SlashVisibility
 }
 

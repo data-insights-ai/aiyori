@@ -3,117 +3,18 @@
 package copies_test
 
 import (
-	"context"
 	"encoding/json/v2"
-	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
-
-var now = time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
-
-// sources is what the release before left: webhooks, rules and tasks,
-// with what the copy marked copied.
-type sources struct {
-	hooks     []integrations.Integration
-	rules     []module.CopiedRule
-	tasks     []module.CopiedTask
-	copied    []uuid.UUID
-	adopted   []uuid.UUID
-	retired   map[uuid.UUID]bool // true: deleted
-	failMark  int                // how many marks fail, as an interrupted copy
-	gone      uuid.UUID          // a person who may no longer sign in
-	resumed   []uuid.UUID        // the sources ResumeCopy resumed
-	resumedBy []uuid.UUID        // who resumed each webhook
-	onMark    func()             // an edit through the source's own operations, before its next mark
-}
-
-func (s *sources) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
-	return uncopied(s.hooks, s.copied, after, limit, func(i integrations.Integration) uuid.UUID { return i.ID }), nil
-}
-
-func (s *sources) UncopiedRules(_ context.Context, after uuid.UUID, limit int) ([]module.CopiedRule, error) {
-	return uncopied(s.rules, s.copied, after, limit, func(r module.CopiedRule) uuid.UUID { return r.ID }), nil
-}
-
-func (s *sources) UncopiedTasks(_ context.Context, after uuid.UUID, limit int) ([]module.CopiedTask, error) {
-	return uncopied(s.tasks, s.copied, after, limit, func(t module.CopiedTask) uuid.UUID { return t.ID }), nil
-}
-
-func uncopied[T any](all []T, copied []uuid.UUID, after uuid.UUID, limit int, id func(T) uuid.UUID) []T {
-	var out []T
-	for _, x := range all {
-		if !slices.Contains(copied, id(x)) && after.Compare(id(x)) < 0 && len(out) < limit {
-			out = append(out, x)
-		}
-	}
-	return out
-}
-
-// mark marks id copied, unless a failMark interrupts it.
-func (s *sources) mark(id uuid.UUID) error {
-	if s.failMark > 0 {
-		s.failMark--
-		return errInterrupted
-	}
-	if !slices.Contains(s.copied, id) {
-		s.copied = append(s.copied, id)
-	}
-	return nil
-}
-
-func (s *sources) AdoptForWorkflow(_ context.Context, id uuid.UUID) error {
-	s.adopted = append(s.adopted, id)
-	return nil
-}
-
-func (s *sources) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
-	if userID == s.gone {
-		return identity.Principal{}, identity.ErrUnauthenticated
-	}
-	return identity.Principal{UserID: userID}, nil
-}
-
-// dms are the direct conversations opened, by agent.
-var dms = map[uuid.UUID]uuid.UUID{}
-
-func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
-	if _, err := identity.PrincipalFrom(ctx); err != nil {
-		return chat.ChannelView{}, err
-	}
-	id, ok := dms[others[0]]
-	if !ok {
-		id = uuid.NewV7()
-		dms[others[0]] = id
-	}
-	return chat.ChannelView{ID: id, Kind: chat.KindDirect}, nil
-}
-
-func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
-	return copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
-	})
-}
-
-func ids(n int) []uuid.UUID {
-	out := make([]uuid.UUID, n)
-	for i := range out {
-		out[i] = uuid.NewV7()
-	}
-	return out
-}
 
 // Every kind becomes a workflow of its id that the catalog accepts as
 // ADR 0037's table says, owned as its source was and paused as it
@@ -141,10 +42,9 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	}
 	store := &workflowstest.Store{}
 	n, err := newCopy(store, src).Copy(t.Context())
-	// Seven copied, and the rule of an erased creator, copied paused, pauses
-	// its source.
-	if err != nil || n != 8 || len(src.retired) != 1 || src.retired[id[10]] {
-		t.Fatalf("copied %d, retired %v: %v", n, src.retired, err)
+	// Seven copied; the rule of an erased creator, held, pauses its source.
+	if err != nil || n != 7 || !slices.Equal(src.sets, []set{{id[10], module.CopySourcePaused, uuid.UUID{}}}) {
+		t.Fatalf("copied %d, set %v: %v", n, src.sets, err)
 	}
 	want := map[uuid.UUID]struct {
 		trigger string
@@ -203,9 +103,8 @@ func checkTask(t *testing.T, store *workflowstest.Store, id, dm uuid.UUID) {
 	}
 }
 
-// A copy that runs again, or after one that stopped before it marked its
-// source, adds nothing and marks what is left; a name taken in the
-// channel gets the first number free.
+// A copy that runs again adds nothing; a name taken in the channel gets
+// the first number free.
 func TestACopyRunsAgainAndTakesAFreeName(t *testing.T) {
 	id := ids(4)
 	channel, owner := id[0], id[1]
@@ -221,11 +120,6 @@ func TestACopyRunsAgainAndTakesAFreeName(t *testing.T) {
 	if _, err := c.Copy(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	src.copied = nil // as if it stopped before it marked the webhook
-	n, err := c.Copy(t.Context())
-	if err != nil || n != 1 || !slices.Equal(src.copied, []uuid.UUID{hook.ID}) {
-		t.Fatalf("again: %d %v %v", n, src.copied, err)
-	}
 	list, err := store.Workflows(t.Context(), channel)
 	if err != nil || len(list) != 2 {
 		t.Fatalf("workflows %+v %v", list, err)
@@ -234,9 +128,9 @@ func TestACopyRunsAgainAndTakesAFreeName(t *testing.T) {
 	if err != nil || got.Name != "Alerts (2)" {
 		t.Errorf("copy %+v %v", got, err)
 	}
-	n, err = c.Copy(t.Context())
+	n, err := c.Copy(t.Context())
 	if err != nil || n != 0 {
-		t.Errorf("a third run copied %d: %v", n, err)
+		t.Errorf("again: copied %d: %v", n, err)
 	}
 }
 
@@ -253,39 +147,6 @@ func TestATaskOfAPersonGoneIsCopiedPaused(t *testing.T) {
 	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost || !slices.Contains(src.copied, id[0]) {
 		t.Errorf("%+v %v", got, err)
 	}
-}
-
-var errInterrupted = errors.New("interrupted")
-
-func (s *sources) ActiveCopies(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	var out []uuid.UUID
-	for _, id := range s.copied {
-		if _, gone := s.retired[id]; !gone && !s.paused(id) && after.Compare(id) < 0 {
-			out = append(out, id)
-		}
-	}
-	slices.SortFunc(out, uuid.UUID.Compare)
-	return out[:min(limit, len(out))], nil
-}
-
-// paused is a source paused at the release before, which fires nothing.
-func (s *sources) paused(id uuid.UUID) bool {
-	return slices.ContainsFunc(s.hooks, func(i integrations.Integration) bool { return i.ID == id && i.PausedAt != nil }) ||
-		slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id && r.Paused })
-}
-
-func (s *sources) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
-	// A source is retired by its id, marked copied or not, and marked so.
-	if err := s.mark(id); err != nil {
-		return err
-	}
-	if s.retired == nil {
-		s.retired = map[uuid.UUID]bool{}
-	}
-	s.retired[id] = s.retired[id] || deleted
-	// A task has no pause: it goes, as in the assistant's store.
-	s.tasks = slices.DeleteFunc(s.tasks, func(t module.CopiedTask) bool { return t.ID == id })
-	return nil
 }
 
 // A recurring task an agent set without the person's yes, or one a key or
@@ -340,69 +201,4 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 	if err != nil || !slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) || !slices.Contains(src.copied, id) || !slices.Equal(src.adopted, []uuid.UUID{account}) {
 		t.Errorf("confirmed by %v, copied %v, adopted %v: %v", by, src.copied, src.adopted, err)
 	}
-}
-
-// MarkCopiedAsRead marks a webhook only as it is now in hooks.
-func (s *sources) MarkCopiedAsRead(_ context.Context, read integrations.Integration) error {
-	s.edit()
-	i := slices.IndexFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == read.ID })
-	if i < 0 {
-		return fmt.Errorf("%w: %s", integrations.ErrNotFound, read.ID)
-	}
-	if i >= 0 && (s.hooks[i].URL != read.URL || s.hooks[i].CreatedBy != read.CreatedBy || (s.hooks[i].PausedAt == nil) != (read.PausedAt == nil)) {
-		return integrations.ErrConflict
-	}
-	return s.mark(read.ID)
-}
-
-// MarkCopied marks a rule or task only as it is now (Read).
-func (s *sources) MarkCopied(_ context.Context, id uuid.UUID, read string) (bool, error) {
-	s.edit()
-	if !slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id }) &&
-		!slices.ContainsFunc(s.tasks, func(t module.CopiedTask) bool { return t.ID == id }) {
-		return false, module.ErrCopySourceGone
-	}
-	for _, r := range s.rules {
-		if r.ID == id && r.Read != read {
-			return false, nil
-		}
-	}
-	for _, t := range s.tasks {
-		if t.ID == id && t.Read != read {
-			return false, nil
-		}
-	}
-	return true, s.mark(id)
-}
-
-func (s *sources) ResumeCopy(_ context.Context, id, by uuid.UUID) error {
-	s.resumed = append(s.resumed, id)
-	s.resumedBy = append(s.resumedBy, by)
-	return nil
-}
-
-// rulesOf is the sources as module.Copies, whose ResumeCopy has no person.
-type rulesOf struct{ *sources }
-
-func (r rulesOf) ResumeCopy(_ context.Context, id uuid.UUID) error {
-	r.resumed = append(r.resumed, id)
-	return nil
-}
-
-// edit runs onMark once, as a person who edits the source while it is
-// copied.
-func (s *sources) edit() {
-	if f := s.onMark; f != nil {
-		s.onMark = nil
-		f()
-	}
-}
-
-func (s *sources) CopySourceThere(_ context.Context, id uuid.UUID) (bool, error) {
-	return slices.ContainsFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == id }), nil
-}
-
-func (r rulesOf) CopySourceThere(_ context.Context, id uuid.UUID, withTasks bool) (bool, error) {
-	return slices.ContainsFunc(r.rules, func(c module.CopiedRule) bool { return c.ID == id }) ||
-		withTasks && slices.ContainsFunc(r.tasks, func(t module.CopiedTask) bool { return t.ID == id }), nil
 }

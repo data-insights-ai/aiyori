@@ -183,13 +183,35 @@ func (f *Integrations) Removed() []uuid.UUID {
 	return append([]uuid.UUID(nil), f.removed...)
 }
 
+// CallNow implements runs.Calls: sent at once, it answers Answer, and is
+// kept as a call it sent.
+func (f *Integrations) CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error) {
+	if err := f.Call(ctx, c); err != nil {
+		return integrations.CallOutcome{}, err
+	}
+	defer f.lock()()
+	out := f.Answer
+	out.Settled = true
+	return out, nil
+}
+
+// KeepCopyLimits makes the workflow id one the upgrade copied, which keeps
+// its source's limits (Workflow.CopyLimits), as a test sets it.
+func (s *Store) KeepCopyLimits(id uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 {
+		s.workflows[i].CopyLimits = true
+	}
+}
+
 // InsertCopy implements workflows.Store, as postgres does: a copy of an
-// id there already adds nothing, a name taken refuses it.
+// id there already or deleted adds nothing, a name taken refuses it.
 func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w := c.Workflow
-	if s.index(w.ID) >= 0 {
+	if s.index(w.ID) >= 0 || s.tombstones[w.ID] {
 		return false, nil
 	}
 	for _, o := range s.workflows {
@@ -199,6 +221,10 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	}
 	w.Version, w.UpdatedAt, w.CopyLimits = 1, w.CreatedAt, true
 	s.workflows = append(s.workflows, clone(w))
+	if s.copies == nil {
+		s.copies = map[uuid.UUID]bool{}
+	}
+	s.copies[w.ID] = true
 	if s.versions == nil {
 		s.versions = map[uuid.UUID][]workflows.Version{}
 	}
@@ -228,89 +254,55 @@ func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
 	return true, nil
 }
 
-// SettleCopy implements workflows.Store.
-func (s *Store) SettleCopy(_ context.Context, id uuid.UUID, reason string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	// One without an owner never runs, but a workspace workflow, which has none.
-	if i := s.index(id); i >= 0 && s.workflows[i].PausedReason == workflows.ErrorCopying &&
-		(reason != "" || s.workflows[i].OwnerID != uuid.UUID{} || s.workflows[i].Workspace()) {
-		s.workflows[i].Enabled, s.workflows[i].PausedReason = reason == "", reason
-	}
-	return nil
+// InCopy implements workflows.Store: the fake has no transaction, and a
+// test that needs one interrupted fails a step after the writes it wants.
+func (s *Store) InCopy(ctx context.Context, _ uuid.UUID, fn func(ctx context.Context) error) error {
+	return fn(ctx)
 }
 
-// CallNow implements runs.Calls: sent at once, it answers Answer, and is
-// kept as a call it sent.
-func (f *Integrations) CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error) {
-	if err := f.Call(ctx, c); err != nil {
-		return integrations.CallOutcome{}, err
-	}
-	defer f.lock()()
-	out := f.Answer
-	out.Settled = true
-	return out, nil
-}
-
-// KeepCopyLimits makes the workflow id one the upgrade copied, which keeps
-// its source's limits (Workflow.CopyLimits), as a test sets it.
-func (s *Store) KeepCopyLimits(id uuid.UUID) {
+// CopyOf implements workflows.Store.
+func (s *Store) CopyOf(_ context.Context, id uuid.UUID) (workflows.CopyState, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	st := workflows.CopyState{Deleted: s.tombstones[id]}
 	if i := s.index(id); i >= 0 {
-		s.workflows[i].CopyLimits = true
+		st.Workflow, st.Found = clone(s.workflows[i]), true
 	}
+	return st, nil
 }
 
-// RefreshCopy implements workflows.Store.
-func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
+// bury keeps a deleted copy's id until its source goes (EndCopy), as
+// postgres does. The caller holds s.mu.
+func (s *Store) bury(id uuid.UUID) {
+	if !s.copies[id] {
+		return
+	}
+	if s.tombstones == nil {
+		s.tombstones = map[uuid.UUID]bool{}
+	}
+	s.tombstones[id] = true
+}
+
+// EndCopy implements workflows.Store.
+func (s *Store) EndCopy(_ context.Context, id uuid.UUID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	i := s.index(c.Workflow.ID)
-	if i < 0 || !heldCopy(s.workflows[i]) {
-		return nil // running, gone, or touched by a person, as in postgres
-	}
-	w := &s.workflows[i]
-	ev := workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Commands: w.Command() != "", Notices: c.Notices}
-	if w.Personal() {
-		ev.ChannelID, ev.PersonID = uuid.UUID{}, w.OwnerID
-		ev.Review = c.Workflow.PausedReason == workflows.ErrorReview || w.PausedReason == workflows.ErrorReview
-	}
-	if w.PausedReason == workflows.ErrorReview {
-		ev.Notices = nil // told once, when first held for review
-	}
-	s.events = append(s.events, ev)
-	w.PausedReason = c.Workflow.PausedReason
-	sameOwner := w.OwnerID == c.Workflow.OwnerID
-	if !w.Personal() && c.Workflow.OwnerID != (uuid.UUID{}) {
-		w.OwnerID = c.Workflow.OwnerID
-	}
-	w.AccountID = cmp.Or(c.Workflow.AccountID, w.AccountID)
-	if bytes.Equal(w.Definition, c.Workflow.Definition) && sameOwner {
-		return nil
-	}
-	w.Version++
-	w.Definition = bytes.Clone(c.Workflow.Definition)
-	s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
-		Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: c.Workflow.CreatedAt,
-	})
-	by := cmp.Or(w.OwnerID, c.By)
-	s.setEnabler(w.ID, w.Version, by)
-	confirmer := by
-	if w.Workspace() {
-		confirmer = workflows.ByUpgrade
-	}
-	if c.Confirmed && confirmer != (uuid.UUID{}) {
-		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: w.Version, by: confirmer})
-	}
+	delete(s.tombstones, id)
 	return nil
 }
 
-// heldCopy reports whether only the copy wrote w: not running, paused as
-// the copy left it, and with no version a person wrote.
-func heldCopy(w workflows.Workflow) bool {
-	return !w.Enabled && w.CopyLimits &&
-		slices.Contains([]string{workflows.ErrorCopying, workflows.ErrorOwnerLost, workflows.ErrorReview}, w.PausedReason)
+// CopyIDs implements workflows.Store.
+func (s *Store) CopyIDs(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []uuid.UUID
+	for id := range s.copies {
+		if (s.index(id) >= 0 || s.tombstones[id]) && after.Compare(id) < 0 {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
 }
 
 // DropHeldCopy implements workflows.Store.
@@ -318,7 +310,7 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
-	if i < 0 || !heldCopy(s.workflows[i]) || s.sourceMarked[id] && s.workflows[i].Personal() {
+	if i < 0 || !workflows.Held(s.workflows[i]) {
 		return nil
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
@@ -326,30 +318,5 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	}
 	s.remove(i, records.HeldScope{})
 	s.events = append(s.events, ev)
-	return nil
-}
-
-// HeldCopies implements workflows.Store.
-func (s *Store) HeldCopies(_ context.Context, after uuid.UUID, limit int) ([]workflows.HeldCopy, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []workflows.HeldCopy
-	for _, w := range s.workflows {
-		if heldCopy(w) && after.Compare(w.ID) < 0 {
-			out = append(out, workflows.HeldCopy{ID: w.ID, SourceMarked: s.sourceMarked[w.ID]})
-		}
-	}
-	slices.SortFunc(out, func(a, b workflows.HeldCopy) int { return a.ID.Compare(b.ID) })
-	return out[:min(limit, len(out))], nil
-}
-
-// MarkCopySource implements workflows.Store.
-func (s *Store) MarkCopySource(_ context.Context, id uuid.UUID) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.sourceMarked == nil {
-		s.sourceMarked = map[uuid.UUID]bool{}
-	}
-	s.sourceMarked[id] = true
 	return nil
 }

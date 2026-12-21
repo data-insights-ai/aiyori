@@ -92,23 +92,23 @@ UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS N
 SELECT * FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL FOR UPDATE;
 
 -- name: ResumeCopiedRule :exec
--- The rule of a copy enabled again runs again, so after a rollback it
--- fires as its workflow does.
-UPDATE assistant.event_rules SET paused = false, updated_at = @at WHERE id = @id AND copied_at IS NOT NULL;
+-- The rule of a copy that runs as it was copied fires again after a
+-- rollback, as its workflow does; marked copied, so only the workflow
+-- fires it now.
+UPDATE assistant.event_rules SET paused = false, updated_at = @at, copied_at = coalesce(copied_at, @at) WHERE id = @id;
 
--- name: ActiveCopies :many
--- The copied rules and recurring tasks that would fire after a rollback,
--- a page after the cursor id: the workflows module pauses or deletes
--- each whose workflow no longer runs (ADR 0037, "Rollback widens
--- nothing").
-SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND NOT r.paused AND r.id > @after
+-- name: CopiedSources :many
+-- The copied rules and recurring tasks, paused or not, a page after the
+-- cursor id: the workflows module keeps each as its workflow is (ADR
+-- 0037, "Rollback widens nothing").
+SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND r.id > @after
 UNION ALL
-SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.id > @after
+SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.kind = 'recurring' AND t.id > @after
 ORDER BY 1 LIMIT @lim;
 
 -- name: PauseCopiedRule :exec
--- Only a copy has a rule's or a task's id; one stopped before its copy
--- marked its source is marked now, so it is never copied again.
+-- Only a copy has a rule's or a task's id; one paused before it was
+-- marked is marked now, so it is never copied again.
 UPDATE assistant.event_rules SET paused = true, updated_at = @at, copied_at = coalesce(copied_at, @at) WHERE id = @id;
 
 -- name: DeleteCopiedRule :exec
@@ -117,8 +117,12 @@ DELETE FROM assistant.event_rules WHERE id = $1;
 -- name: DeleteCopiedTask :exec
 DELETE FROM assistant.tasks WHERE id = $1 AND kind = 'recurring';
 
--- name: CopySourceExists :one
--- Whether a rule or a task of the id is there, copied or not: one the copy
--- could not mark is either changed or gone.
-SELECT EXISTS (SELECT 1 FROM assistant.event_rules r WHERE r.id = @id::uuid)
-    OR (@with_tasks::boolean AND EXISTS (SELECT 1 FROM assistant.tasks t WHERE t.id = @id::uuid)) AS there;
+-- name: CopySourceState :one
+-- What the rule or recurring task of the id is for its copy: uncopied,
+-- active, paused (a rule), or '' when there is none.
+SELECT COALESCE(
+    (SELECT CASE WHEN r.copied_at IS NULL THEN 'uncopied' WHEN r.paused THEN 'paused' ELSE 'active' END
+        FROM assistant.event_rules r WHERE r.id = @id::uuid),
+    (SELECT CASE WHEN t.copied_at IS NULL THEN 'uncopied' ELSE 'active' END
+        FROM assistant.tasks t WHERE t.id = @id::uuid AND t.kind = 'recurring'),
+    '')::text AS state;

@@ -6,6 +6,7 @@ package postgres_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -16,9 +17,8 @@ import (
 )
 
 // A rule or a task is marked copied only as the copy read it, a task
-// whose next run moved on as well; a rule paused for its stopped copy
-// runs again once the copy is enabled again.
-func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
+// whose next run moved on as well; each is then set as its workflow is.
+func TestACopiedSourceIsMarkedAsReadAndSet(t *testing.T) {
 	pool, _ := testdb.New(t)
 	at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
 	copies := postgres.NewCopies(pool, func() time.Time { return at })
@@ -60,30 +60,33 @@ func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
 	if _, err := copies.MarkCopied(t.Context(), uuid.NewV7(), tasks[0].Read); !errors.Is(err, module.ErrCopySourceGone) {
 		t.Errorf("a source deleted meanwhile: %v", err)
 	}
-	there(t, copies, rule, task)
-	if _, err := db.Exec(t.Context(), `UPDATE assistant.event_rules SET paused = true, copied_at = $2 WHERE id = $1`, rule, at); err != nil {
+	if got, err := copies.CopiedSources(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(got, []uuid.UUID{task}) {
+		t.Errorf("copied sources %v %v; want the task", got, err)
+	}
+	states(t, copies, map[uuid.UUID]module.CopySource{rule: module.CopySourceUncopied, task: module.CopySourceActive, uuid.NewV7(): module.CopySourceGone})
+	// Set as its workflow is: paused, active again, and gone; a task
+	// paused goes.
+	for _, to := range []module.CopySource{module.CopySourcePaused, module.CopySourceActive} {
+		if err := copies.SetCopySource(t.Context(), rule, to); err != nil {
+			t.Fatal(err)
+		}
+		states(t, copies, map[uuid.UUID]module.CopySource{rule: to})
+	}
+	if err := copies.SetCopySource(t.Context(), task, module.CopySourcePaused); err != nil {
 		t.Fatal(err)
 	}
-	if err := copies.ResumeCopy(t.Context(), rule); err != nil {
+	if err := copies.SetCopySource(t.Context(), rule, module.CopySourceGone); err != nil {
 		t.Fatal(err)
 	}
-	var paused bool
-	if err := db.QueryRow(t.Context(), `SELECT paused FROM assistant.event_rules WHERE id = $1`, rule).Scan(&paused); err != nil || paused {
-		t.Errorf("the rule resumed: paused %v, %v", paused, err)
-	}
+	states(t, copies, map[uuid.UUID]module.CopySource{rule: module.CopySourceGone, task: module.CopySourceGone})
 }
 
-// there: a rule counts as there always, a task only when asked for, an
-// unknown id never.
-func there(t *testing.T, copies *postgres.Copies, rule, task uuid.UUID) {
+// states: each id's source is as want says.
+func states(t *testing.T, copies *postgres.Copies, want map[uuid.UUID]module.CopySource) {
 	t.Helper()
-	for _, c := range []struct {
-		id        uuid.UUID
-		withTasks bool
-		want      bool
-	}{{rule, false, true}, {task, false, false}, {task, true, true}, {uuid.NewV7(), true, false}} {
-		if got, err := copies.CopySourceThere(t.Context(), c.id, c.withTasks); err != nil || got != c.want {
-			t.Errorf("%v with tasks %v: there %v %v; want %v", c.id, c.withTasks, got, err, c.want)
+	for id, w := range want {
+		if got, err := copies.CopySource(t.Context(), id); err != nil || got != w {
+			t.Errorf("%v: %q %v; want %q", id, got, err, w)
 		}
 	}
 }

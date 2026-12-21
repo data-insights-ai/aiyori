@@ -4,10 +4,11 @@
 // outgoing webhook, event rule and recurring task into a workflow of its
 // id (docs/adr/0037-workflows.md, "Integrations, event rules and
 // recurring tasks become workflows"), by itself and with no step of the
-// operator's. Each api replica runs it at start and in a round: what is
-// copied is marked so at its source, a copy that runs again or after an
-// interruption finds the workflow there (its id) and only marks it, and
-// two replicas at once add one.
+// operator's. Each api replica runs it at start and in a round: a source
+// is marked copied and its workflow stored in one transaction under the
+// copy lock of its id, so a copy interrupted leaves nothing and two
+// replicas at once add one. From then on the source is what its workflow
+// is (reconcile.go).
 package copies
 
 import (
@@ -28,24 +29,22 @@ import (
 
 // Store keeps the copies; the workflows store is one.
 type Store interface {
+	InCopy(ctx context.Context, id uuid.UUID, fn func(ctx context.Context) error) error
 	InsertCopy(ctx context.Context, c workflows.Copy) (bool, error)
-	RefreshCopy(ctx context.Context, c workflows.Copy) error
-	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
-	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
+	CopyOf(ctx context.Context, id uuid.UUID) (workflows.CopyState, error)
 	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
-	HeldCopies(ctx context.Context, after uuid.UUID, limit int) ([]workflows.HeldCopy, error)
-	MarkCopySource(ctx context.Context, id uuid.UUID) error
+	EndCopy(ctx context.Context, id uuid.UUID) error
+	CopyIDs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
-// Webhooks hands over the incoming and outgoing webhooks; the
-// integrations module's service is one.
+// Webhooks hands over the incoming and outgoing webhooks and the
+// commands; the integrations module's service is one.
 type Webhooks interface {
 	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error)
 	MarkCopiedAsRead(ctx context.Context, i integrations.Integration) error
-	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
-	ResumeCopy(ctx context.Context, id, by uuid.UUID) error
-	CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error)
+	CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error)
+	SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a
@@ -83,8 +82,8 @@ const page = 100
 
 var zero uuid.UUID
 
-// Copy copies what is not copied yet, then settles the copies with their
-// sources (reconcile), and returns how many it copied or settled.
+// Copy copies what is not copied yet, then sets each copied source as its
+// copy is (reconcile), and returns how many it copied or set.
 func (s *Service) Copy(ctx context.Context) (int, error) {
 	n, err := s.copy(ctx)
 	settled, settleErr := s.reconcile(ctx)
@@ -131,8 +130,7 @@ func each[T any](
 // webhook copies an incoming or outgoing webhook into a workflow of its
 // channel, owned by its creator, paused as it paused, posting as its
 // account, whose keys go; its calls confirmed as their creator set them
-// up in a session. Only then it is marked copied: until then it fires
-// itself.
+// up in a session.
 func (s *Service) webhook(ctx context.Context, i integrations.Integration) error {
 	if i.Kind == integrations.KindCommand {
 		return s.command(ctx, i)
@@ -170,13 +168,16 @@ func (s *Service) command(ctx context.Context, i integrations.Integration) error
 }
 
 // rule copies an event rule into a workflow of its channel, owned by its
-// creator and paused as it paused; one whose creator was erased waits
-// paused for someone to enable it.
+// creator and held as it paused (sourcePaused); one whose creator was
+// erased waits paused for someone to enable it.
 func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
 	w := s.workflow(r.ID, r.Name, rule(r))
 	w.ChannelID, w.OwnerID, w.Enabled = r.ChannelID, r.CreatedBy, !r.Paused && r.CreatedBy != zero
-	if r.CreatedBy == zero {
+	switch {
+	case r.CreatedBy == zero:
 		w.PausedReason = workflows.ErrorOwnerLost
+	case r.Paused:
+		w.PausedReason = workflows.ErrorSourcePaused
 	}
 	return s.settle(ctx, workflows.Copy{Workflow: w}, s.markSource(r.ID, r.Read))
 }

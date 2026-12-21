@@ -16,7 +16,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), what waits for a person in notify's `/proposals` (`asks.go`): the asks as kind `ask` (the root's `Asking`, on the table `asks` the ask step keeps) and the versions whose calls wait as kind `callConfirm` (the root's `Unconfirming`, on the table `unconfirmed` a run's move keeps and `Confirm` empties), and a person's own copy paused for review as kind `workflowReview` (the root's `Reviewing`, on the workflows themselves; each change of one tells the list, `Event.Review`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store`, its `StoreContract` and `RunStoreContract`, and `Queue`, which records the jobs a postgres store enqueues |
-| `internal/copies/` | the upgrade to 0.5.0 (ADR 0037, "Integrations, event rules and recurring tasks become workflows"): `Service.Copy` copies each incoming and outgoing webhook, registered slash command (a workspace workflow whose command works everywhere, managed by any current admin and confirmed by the upgrade, `ByUpgrade`), event rule and recurring task not copied yet into a workflow of its id; a recurring task copied paused for review tells its person (`PausedNotice`) (`definitions.go`: the table's definitions), owned and paused as its source, held back until its source is marked copied, so the two never both fire; it runs again safely, goes on past a source it cannot copy, and settles each copied source with its workflow (`retire.go`): a source edited while it was copied is copied again into the held copy, one deleted meanwhile takes it, and enabling a copy nobody wrote a version of again resumes its source as the person who enabled it |
+| `internal/copies/` | the upgrade to 0.5.0 (ADR 0037, "Integrations, event rules and recurring tasks become workflows"): `Service.Copy` copies each incoming and outgoing webhook, registered slash command (a workspace workflow whose command works everywhere, managed by any current admin and confirmed by the upgrade, `ByUpgrade`), event rule and recurring task not copied yet into a workflow of its id; a recurring task copied paused for review tells its person (`PausedNotice`) (`definitions.go`: the table's definitions), owned and paused as its source (a paused rule held as `sourcePaused`), its source marked copied in the transaction that stores it, under the copy lock of its id, so the two never both fire; it runs again safely and goes on past a source it cannot copy. A source is what its copy is, by one rule (`reconcile.go`: `decide`), set at once on each change of the copy (`Retiring`, `Rotating`) and by each round for every copy and copied source; a deleted copy keeps its id until its source is deleted |
 | `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; the copy at start and every 10 minutes; `wire/wiretest` builds it on `workflowstest` |
 
 - A definition is JSON: `trigger` and `steps`, each with a `kind` and
@@ -471,10 +471,16 @@ versions, checks them against the catalog of kinds, and runs them.
 
 `Accounts` is answered by identity, `Chat` by the chat service and
 its messages and channels parts, `Integrations` and `runs.Calls` by the
-integrations module; the module reads no other schema. Disabling or
-deleting a workflow the upgrade copied, by a person, the engine or an
-erasure, retires its source through those modules (`copies.Retiring`:
-the integrations service's `RetireCopy`, the assistant's
-`module.Copies`), and the copy's round settles what that missed, so the
-release before, after a rollback, fires nothing the workflow no longer
-would (ADR 0037, "Rollback widens nothing").
+integrations module; the module reads no other schema. The source of a
+workflow the upgrade copied is what its copy is, by one rule
+(`copies.decide`): active while the copy runs as copied, paused (a task:
+deleted) while it is disabled, held or changed, deleted once the copy
+is. Each change of a copy, by a person, the engine, an erasure or a
+rotation, sets its source at once under the copy lock of its id
+(`copies.Retiring`, `copies.Rotating`, `InCopy`), through the
+integrations service's and the assistant's `SetCopySource`; a deleted
+copy keeps its id (`copy_tombstones`) until its source is deleted. Each
+round visits every copy and every copied source and repairs what a
+crash or a failure left, so the release before, after a rollback,
+fires nothing the workflow no longer would (ADR 0037, "Rollback widens
+nothing").

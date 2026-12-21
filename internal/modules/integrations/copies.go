@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // The upgrade to 0.5.0 copies every incoming and outgoing webhook into a
@@ -26,65 +27,78 @@ func (s *Service) Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]I
 	return s.p.Store.Uncopied(ctx, after, limit)
 }
 
-// MarkCopied marks a webhook copied once its workflow is stored: from
-// then on it fires only as that workflow. Marking it again changes
-// nothing.
-func (s *Service) MarkCopied(ctx context.Context, id uuid.UUID) error {
-	return s.p.Store.MarkCopied(ctx, id, s.p.Now())
-}
-
 // MarkCopiedAsRead marks i copied only while it is as the copy read it
 // (Uncopied): one changed through its own operations meanwhile is a
 // conflict and stays uncopied, so the next round copies it from what it is
-// now. One another replica marked is done.
+// now. One marked before is ErrConflict too: another replica copied it.
+// ErrNotFound when it is gone.
 func (s *Service) MarkCopiedAsRead(ctx context.Context, i Integration) error {
 	marked, err := s.p.Store.MarkCopiedAsRead(ctx, i, s.p.Now())
 	if err != nil || marked {
 		return err
 	}
-	now, err := s.p.Store.IntegrationByID(ctx, i.ID)
+	if _, err := s.p.Store.IntegrationByID(ctx, i.ID); err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %s changed or was copied meanwhile", ErrConflict, i.ID)
+}
+
+// CopiedSources are up to limit copied webhooks and commands, paused or
+// not, by id after after.
+func (s *Service) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.p.Store.CopiedSources(ctx, after, limit)
+}
+
+// CopySource says what the webhook or command of id is for its copy: a
+// command that became its workflow's endpoint is paused. Another id is
+// gone.
+func (s *Service) CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error) {
+	i, err := s.p.Store.IntegrationByID(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return module.CopySourceGone, nil
+	}
 	if err != nil {
-		return err
+		return module.CopySourceGone, err
 	}
-	if now.CopiedAt != nil {
-		return nil
+	switch {
+	case i.Kind == KindEndpoint && i.WorkflowID == i.ID && i.CopiedAt != nil:
+		return module.CopySourcePaused, nil
+	case i.Kind != KindIncoming && i.Kind != KindOutgoing && i.Kind != KindCommand:
+		return module.CopySourceGone, nil
+	case i.CopiedAt == nil:
+		return module.CopySourceUncopied, nil
+	case i.PausedAt != nil && i.Kind != KindCommand:
+		return module.CopySourcePaused, nil
 	}
-	return fmt.Errorf("%w: %s changed while it was copied", ErrConflict, i.ID)
+	return module.CopySourceActive, nil
 }
 
-// ResumeCopy undoes RetireCopy for a copy whose workflow runs again as
-// it was copied: its webhook resumes, and a command is a command again
-// with the visibility it was copied with, so after a rollback the release
-// before runs it as the workflow does. A webhook is by's, who enabled
-// the workflow, as the release before's own resume makes it: never again
-// its creator's, who may have lost access. Another id changes nothing.
-func (s *Service) ResumeCopy(ctx context.Context, id, by uuid.UUID) error {
-	if err := s.p.Store.ResumeCopied(ctx, id, by); err != nil {
-		return err
-	}
-	return s.p.Store.RestoreCopiedCommand(ctx, id)
-}
-
-// ActiveCopies are up to limit copied webhooks that would fire after a
-// rollback, by id after after.
-func (s *Service) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return s.p.Store.ActiveCopies(ctx, after, limit)
-}
-
-// RetireCopy pauses the copied webhook of a workflow that stopped, makes
-// a copied command its endpoint, or removes either with the workflow's
-// rows when the workflow went, so the release before fires it no more
-// after a rollback. Another id changes nothing.
-func (s *Service) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
-	if deleted {
+// SetCopySource makes the webhook or command of id what its copy says
+// (ADR 0037, "Rollback widens nothing"), marked copied, so after a
+// rollback the release before fires it as the workflow fires: active
+// resumes a webhook as by, who owns the workflow, as the release
+// before's own resume makes them its creator, and makes a command one
+// again with the visibility it was copied with; paused pauses a webhook
+// and makes a command its workflow's endpoint, as the release before
+// runs every command row whatever its pause; gone removes it with the
+// workflow's rows. Another id changes nothing.
+func (s *Service) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource, by uuid.UUID) error {
+	now := s.p.Now()
+	switch to {
+	case module.CopySourceActive:
+		if err := s.p.Store.ResumeCopied(ctx, id, by, now); err != nil {
+			return err
+		}
+		return s.p.Store.RestoreCopiedCommand(ctx, id)
+	case module.CopySourcePaused:
+		if err := s.p.Store.PauseCopied(ctx, id, now); err != nil {
+			return err
+		}
+		return s.p.Store.RetireCopiedCommand(ctx, id, now)
+	case module.CopySourceGone:
 		return s.RemoveWorkflow(ctx, id)
 	}
-	if err := s.p.Store.PauseCopied(ctx, id, s.p.Now()); err != nil {
-		return err
-	}
-	// The release before runs a command whatever its pause: it becomes
-	// the workflow's endpoint, which keeps its secret and bearer token.
-	return s.p.Store.RetireCopiedCommand(ctx, id, s.p.Now())
+	return fmt.Errorf("%w: a copied source is set active, paused or gone, not %q", ErrInvalidInput, to)
 }
 
 // rotateCopied gives a copied webhook's row a new salt, so its workflow
@@ -136,14 +150,4 @@ func (s *Service) PostCopied(ctx context.Context, id uuid.UUID, body []byte, wit
 		return chat.MessageView{}, fmt.Errorf("%w: the webhook's workflow does not run here", ErrUnavailable)
 	}
 	return p.PostCopied(ctx, id, body, with)
-}
-
-// CopySourceThere reports whether the webhook or command of id is there,
-// copied or not: a held copy whose source went goes too.
-func (s *Service) CopySourceThere(ctx context.Context, id uuid.UUID) (bool, error) {
-	_, err := s.p.Store.IntegrationByID(ctx, id)
-	if errors.Is(err, ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
 }

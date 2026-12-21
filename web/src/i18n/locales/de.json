@@ -4850,7 +4850,7 @@
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
-      "copying": "Er wird aus einer früheren Integration eingerichtet.",
+      "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",
       "review": "Er wurde aus einer wiederkehrenden Aufgabe mit Grenzen kopiert, die ein Workflow nicht kennt. Prüfen Sie ihn und aktivieren Sie ihn dann."
     },
     "record": {
