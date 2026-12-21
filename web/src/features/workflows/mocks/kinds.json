@@ -202,6 +202,14 @@
           "enum": ["public", "private"],
           "x-order": 4,
           "x-field-type": "choice"
+        },
+        "argumentHint": {
+          "minLength": 1,
+          "maxLength": 100,
+          "x-order": 5,
+          "x-field-type": "text",
+          "description": "with everywhere: what the command takes, shown after it in the composer's menu; [text] when absent",
+          "type": "string"
         }
       }
     },

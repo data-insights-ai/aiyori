@@ -69,3 +69,36 @@ func TestACopiedIncomingWebhookPostsThroughItsWorkflow(t *testing.T) {
 		t.Errorf("handed %+v; want the display name the webhook allows", posts.with)
 	}
 }
+
+// A copied webhook mentions the whole channel exactly as it did before:
+// one an admin set up does, and hands the mention on unescaped; one a
+// channel's owner set up is refused as its uncopied twin is.
+func TestACopiedWebhookMentionsTheChannelAsBefore(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	admin, _ := h.Admin()
+	alice, _ := h.Member()
+	c := h.Channel(admin, "ops", chat.KindPublic)
+	mine := h.Channel(alice, "alerts", chat.KindPublic)
+	adminHook := h.Webhook(admin, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Pager"})
+	ownerHook := h.Webhook(alice, mine.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Alerts"})
+	twin := h.Webhook(alice, mine.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Twin"})
+	all := webhooks.IncomingMessage{Markdown: "<@channel> down"}
+	_, before := h.Webhooks.Receive(t.Context(), twin.ID, all)
+	for _, w := range []integrations.Issued{adminHook, ownerHook} {
+		if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	posts := &workflowPosts{}
+	h.Service.UseWorkflowPosts(posts)
+	_, after := h.Webhooks.ReceiveCopied(t.Context(), ownerHook.ID, []byte(`{"text":"<@channel> down"}`), all)
+	if !errors.Is(before, integrations.ErrNotifyAllRefused) || !errors.Is(after, integrations.ErrNotifyAllRefused) {
+		t.Errorf("a channel owner's webhook: before %v, copied %v; want both refused", before, after)
+	}
+	if _, err := h.Webhooks.ReceiveCopied(t.Context(), adminHook.ID, []byte(`{"text":"<@channel> down"}`), all); err != nil {
+		t.Fatal(err)
+	}
+	if posts.id != adminHook.ID || !posts.with.Mentions {
+		t.Errorf("an admin's webhook handed %+v; want the mention kept", posts)
+	}
+}

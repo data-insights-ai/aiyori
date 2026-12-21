@@ -314,7 +314,7 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 	admin, account, id := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	src := &sources{hooks: []integrations.Integration{{
 		ID: id, Kind: integrations.KindCommand, Name: "deploy", Description: "Deploy a branch", AccountID: account,
-		URL: "https://ci.example.org/deploy", Visibility: module.SlashPrivate, CreatedBy: admin, Privileged: true,
+		URL: "https://ci.example.org/deploy", Visibility: module.SlashPrivate, CreatedBy: admin, Privileged: true, ArgumentHint: "[branch]",
 	}}}
 	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
 		t.Fatal(err)
@@ -325,7 +325,8 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 	}
 	checked := definition.Check(got.Definition)
 	on, visibility := definition.EverywhereOf(got.Definition)
-	if len(checked.Problems) != 0 || !on || visibility != "private" || definition.CommandOf(got.Definition) != "deploy" {
+	if len(checked.Problems) != 0 || !on || visibility != "private" || definition.CommandOf(got.Definition) != "deploy" ||
+		definition.ArgumentHintOf(got.Definition) != "[branch]" {
 		t.Errorf("definition %s: %+v", got.Definition, checked.Problems)
 	}
 	by, err := store.ConfirmedBy(t.Context(), id, 1)

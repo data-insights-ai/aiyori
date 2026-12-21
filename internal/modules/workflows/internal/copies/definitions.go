@@ -142,6 +142,9 @@ func commandDefinition(i integrations.Integration) []byte {
 	if i.Visibility == module.SlashPrivate {
 		trigger["visibility"] = "private"
 	}
+	if hint := strings.TrimSpace(i.ArgumentHint); hint != "" {
+		trigger["argumentHint"] = hint // its menu hint, as it showed
+	}
 	return definition(trigger,
 		object{"id": "call", "kind": "call", "url": i.URL, "body": "event"},
 		object{"id": "answer", "kind": "post", "text": "{{steps.call.reply}}", "answer": true},

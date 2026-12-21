@@ -5123,7 +5123,8 @@
       "actionUrl": "URL de acción",
       "everywhere": "En todos los canales",
       "visibility": "Quién ve la respuesta",
-      "answer": "Responde al comando"
+      "answer": "Responde al comando",
+      "argumentHint": "Qué recibe"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5149,7 +5150,8 @@
       "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada.",
       "everywhere": "Solo el comando de un flujo de trabajo del espacio de trabajo: funciona en todos los canales y mensajes directos, como un comando registrado.",
       "visibility": "El canal, si está vacío.",
-      "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo."
+      "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
+      "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch]."
     },
     "choice": {
       "thread": {

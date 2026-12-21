@@ -66,3 +66,17 @@ func EverywhereOf(raw []byte) (bool, string) {
 	}
 	return true, "private"
 }
+
+// ArgumentHintOf is the hint a command trigger shows after its command
+// in the composer's menu (argumentHint); "" when it sets none.
+func ArgumentHintOf(raw []byte) string {
+	var def struct {
+		Trigger struct {
+			ArgumentHint string `json:"argumentHint"`
+		} `json:"trigger"`
+	}
+	if json.Unmarshal(raw, &def) != nil {
+		return ""
+	}
+	return def.Trigger.ArgumentHint
+}

@@ -209,3 +209,18 @@ func TestACopiedCommandAnswersThoughItsAdminIsGone(t *testing.T) {
 		t.Errorf("waits for the former admin: %+v %v", waits, err)
 	}
 }
+
+// A copied command's menu shows its own argument hint, as it did.
+func TestACopiedCommandShowsItsOwnHint(t *testing.T) {
+	w := newWorld(t)
+	w.accounts.mu.Lock()
+	w.accounts.admins = map[uuid.UUID]bool{w.admin: true}
+	w.accounts.mu.Unlock()
+	w.workspace(`{"trigger":{"kind":"command","command":"deploy","everywhere":true,"argumentHint":"[branch]"},"steps":[
+	  {"id":"answer","kind":"post","text":"ok","answer":true}]}`)
+	listed, err := w.runs.Commands().Commands(w.as(w.member), w.at(w.member, w.channel))
+	i := slices.IndexFunc(listed, func(c module.SlashCommand) bool { return c.Name == "deploy" })
+	if err != nil || i < 0 || listed[i].ArgumentHint != "[branch]" {
+		t.Errorf("menu %+v %v; want /deploy [branch]", listed, err)
+	}
+}

@@ -125,6 +125,11 @@ on its message) 409.
     `deleteWebhook` and the others) refuse a copied one with `409`, and
     `listWebhooks` no longer lists it. It is listed and changed as its
     workflow.
+  - A copy keeps its source's limits (no runs per hour, no pause after
+    failed runs) until a version of it is written; then the workflow
+    policy applies. A copied incoming webhook whose workflow was edited
+    so it no longer posts the message first answers `409` on its old
+    URL.
   - A recurring task an agent set without your yes, or one set with an
     API key or in a channel, is copied paused (`pausedReason` `review`):
     as a workflow it would act on your full access. You are told, and

@@ -7,6 +7,7 @@ package runs
 // workflows, and typing one starts a run as startWorkflowRun does.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -61,7 +62,8 @@ func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]modul
 		hint := ""
 		// A command that works everywhere sends its text in its event.
 		if on, _ := definition.EverywhereOf(w.Definition); on || definition.UsesText(w.Definition) {
-			hint = textHint
+			// A copied command shows its own hint, as it did.
+			hint = cmp.Or(definition.ArgumentHintOf(w.Definition), textHint)
 		}
 		out = append(out, module.SlashCommand{Name: name, Description: w.Name, ArgumentHint: hint, Source: module.SlashWorkflow})
 	}

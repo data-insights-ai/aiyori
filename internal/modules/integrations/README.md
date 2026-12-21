@@ -105,7 +105,8 @@ composer; a workflow hears its own webhook and calls URLs through it
   workflow in the request (`PostCopied`): the workflow's leading post of
   the webhook's message runs before the response, with the thread, the
   files, the display name and the mentions checked as before, and the
-  route answers 201 with the message, as 0.4.9 did. Rotating its token or secret writes the row, and
+  route answers 201 with the message, as 0.4.9 did; once its workflow is
+  edited so it no longer posts that message first, it answers 409. Rotating its token or secret writes the row, and
   the workflows module (`RetireCopy`) pauses or deletes it with the
   workflow, so the release before, after a rollback, fires nothing the
   workflow no longer would.

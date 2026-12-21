@@ -5123,7 +5123,8 @@
       "actionUrl": "Action URL",
       "everywhere": "In every channel",
       "visibility": "Who sees the answer",
-      "answer": "Answers the command"
+      "answer": "Answers the command",
+      "argumentHint": "What it takes"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5149,7 +5150,8 @@
       "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call.",
       "everywhere": "Only a workspace workflow’s command: it works in every channel and direct conversation, as a registered command did.",
       "visibility": "The channel when empty.",
-      "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation."
+      "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
+      "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch]."
     },
     "choice": {
       "thread": {

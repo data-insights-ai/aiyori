@@ -80,6 +80,8 @@ var Triggers = []Kind{
 				"as a registered command did; each run belongs to where it was typed"},
 		{Name: "visibility", Type: FieldChoice, Values: []string{"public", "private"},
 			Doc: "with everywhere: who sees the answer, the channel (the default) or the caller alone; sent in the call's event"},
+		{Name: "argumentHint", Type: FieldText, Max: 100,
+			Doc: "with everywhere: what the command takes, shown after it in the composer's menu; [text] when absent"},
 	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}, check: checkCommand},
 	// A webhook trigger fires on a POST to the workflow's own URL with its
 	// token (integrations keeps both). The body is its value as text, each
