@@ -347,6 +347,6 @@ func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) modu
 // tasks into workflows (ADR 0037), as each api replica runs it.
 func copier(core module.Core, store workflows.Store, hooks *integrations.Service) *copies.Service {
 	return copies.NewService(copies.Ports{
-		Store: store, Webhooks: hooks, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Now: time.Now,
+		Store: store, Webhooks: hooks, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Channels: core.Chat, Now: time.Now,
 	})
 }

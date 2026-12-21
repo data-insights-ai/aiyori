@@ -51,19 +51,28 @@ func TestACopiedSourceIsMarkedAsReadAndSet(t *testing.T) {
 	if _, err := db.Exec(t.Context(), `UPDATE assistant.tasks SET run_at = $2 WHERE id = $1`, task, at.Add(24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if marked, err := copies.MarkCopied(t.Context(), rule, rules[0].Read); err != nil || marked {
+	marked, err := copies.MarkCopied(t.Context(), rule, rules[0].Read)
+	if err != nil || marked {
 		t.Errorf("the edited rule marked: %v %v", marked, err)
 	}
-	if marked, err := copies.MarkCopied(t.Context(), task, tasks[0].Read); err != nil || !marked {
+	marked, err = copies.MarkCopied(t.Context(), task, tasks[0].Read)
+	if err != nil || !marked {
 		t.Errorf("the task that ran marked: %v %v", marked, err)
 	}
 	if _, err := copies.MarkCopied(t.Context(), uuid.NewV7(), tasks[0].Read); !errors.Is(err, module.ErrCopySourceGone) {
 		t.Errorf("a source deleted meanwhile: %v", err)
 	}
-	if got, err := copies.CopiedSources(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(got, []uuid.UUID{task}) {
+	got, err := copies.CopiedSources(t.Context(), uuid.UUID{}, 10)
+	if err != nil || !slices.Equal(got, []uuid.UUID{task}) {
 		t.Errorf("copied sources %v %v; want the task", got, err)
 	}
 	states(t, copies, map[uuid.UUID]module.CopySource{rule: module.CopySourceUncopied, task: module.CopySourceActive, uuid.NewV7(): module.CopySourceGone})
+	setAsItsWorkflow(t, copies, rule, task)
+}
+
+// setAsItsWorkflow sets the rule and the task as a workflow would.
+func setAsItsWorkflow(t *testing.T, copies *postgres.Copies, rule, task uuid.UUID) {
+	t.Helper()
 	// Set as its workflow is: paused, active again, and gone; a task
 	// paused goes.
 	for _, to := range []module.CopySource{module.CopySourcePaused, module.CopySourceActive} {
@@ -85,7 +94,8 @@ func TestACopiedSourceIsMarkedAsReadAndSet(t *testing.T) {
 func states(t *testing.T, copies *postgres.Copies, want map[uuid.UUID]module.CopySource) {
 	t.Helper()
 	for id, w := range want {
-		if got, err := copies.CopySource(t.Context(), id); err != nil || got != w {
+		got, err := copies.CopySource(t.Context(), id)
+		if err != nil || got != w {
 			t.Errorf("%v: %q %v; want %q", id, got, err, w)
 		}
 	}

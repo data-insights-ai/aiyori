@@ -47,7 +47,8 @@ func TestACopyThatFailsLeavesItsSourceUncopied(t *testing.T) {
 		t.Fatalf("the copy: %v", err)
 	}
 	var marked bool
-	if err := pool.Pool().QueryRow(ctx, `SELECT copied_at IS NOT NULL FROM assistant.event_rules WHERE id = $1`, w.ID).Scan(&marked); err != nil || marked {
+	err = pool.Pool().QueryRow(ctx, `SELECT copied_at IS NOT NULL FROM assistant.event_rules WHERE id = $1`, w.ID).Scan(&marked)
+	if err != nil || marked {
 		t.Errorf("the rule marked %v, %v; want it uncopied", marked, err)
 	}
 	st, err := store.CopyOf(ctx, w.ID)

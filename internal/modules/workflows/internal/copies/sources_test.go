@@ -34,6 +34,7 @@ type sources struct {
 	failSet  int                // how many sets fail
 	gone     uuid.UUID          // a person who may no longer sign in
 	admins   []uuid.UUID        // the people who are admins
+	left     []uuid.UUID        // the people who left every channel
 	onMark   func()             // an edit through the source's own operations, before its next mark
 }
 
@@ -113,7 +114,7 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
 	c := copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
+		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Channels: src, Now: func() time.Time { return now },
 	})
 	c.UsePrivileges(privileges{store, src})
 	return c
@@ -317,3 +318,12 @@ func (r rulesOf) CopiedSources(_ context.Context, after uuid.UUID, limit int) ([
 
 var _ copies.Webhooks = (*sources)(nil)
 var _ module.Copies = rulesOf{}
+
+// Channel implements copies.Channels: a person who left reaches none.
+func (s *sources) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || slices.Contains(s.left, p.UserID) {
+		return chat.ChannelView{}, chat.ErrNotFound
+	}
+	return chat.ChannelView{ID: id, Kind: chat.KindPublic}, nil
+}

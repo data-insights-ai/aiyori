@@ -61,6 +61,12 @@ type Directs interface {
 	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 }
 
+// Channels says whether the person in ctx reaches a channel; chat answers
+// it.
+type Channels interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+}
+
 // Ports are what the copy uses. Rules may be nil: without the assistant module
 // module nothing of it waits.
 type Ports struct {
@@ -69,6 +75,7 @@ type Ports struct {
 	Rules    module.Copies
 	Accounts Accounts
 	Directs  Directs
+	Channels Channels
 	Now      func() time.Time
 }
 

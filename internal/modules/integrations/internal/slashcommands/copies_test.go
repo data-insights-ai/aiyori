@@ -25,7 +25,8 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if err := h.MarkCopied(c.ID); err != nil {
 		t.Fatal(err)
 	}
-	if list, err := h.Commands.RegisteredCommands(admin); err != nil || len(list) != 0 {
+	list, err := h.Commands.RegisteredCommands(admin)
+	if err != nil || len(list) != 0 {
 		t.Errorf("registered %+v, %v", list, err)
 	}
 	if _, err := h.Commands.RotateCommandSecret(admin, c.ID); !errors.Is(err, integrations.ErrConflict) {
@@ -49,7 +50,8 @@ func TestACopiedCommandIsItsWorkflows(t *testing.T) {
 	if err != nil || retired.Kind != integrations.KindEndpoint || !bytes.Equal(retired.SecretSalt, rotated.SecretSalt) {
 		t.Fatalf("retired: %+v %v", retired, err)
 	}
-	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourcePaused {
+	state, err := h.Service.CopySource(t.Context(), c.ID)
+	if err != nil || state != module.CopySourcePaused {
 		t.Errorf("retired: %q, %v", state, err)
 	}
 	if err := h.Service.SetCopySource(t.Context(), c.ID, module.CopySourceGone, uuid.UUID{}, true); err != nil {
@@ -89,10 +91,12 @@ func TestACopiedCommandResumesWithItsWorkflow(t *testing.T) {
 	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPrivate || got.WorkflowID != (uuid.UUID{}) {
 		t.Errorf("resumed: %+v %v; want the private command it was copied as", got, err)
 	}
-	if ids, err := h.Service.CopiedSources(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 1 {
+	ids, err := h.Service.CopiedSources(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(ids) != 1 {
 		t.Errorf("copied sources %v, %v", ids, err)
 	}
-	if state, err := h.Service.CopySource(t.Context(), c.ID); err != nil || state != module.CopySourcePrivileged {
+	state, err := h.Service.CopySource(t.Context(), c.ID)
+	if err != nil || state != module.CopySourcePrivileged {
 		t.Errorf("resumed: %q, %v", state, err)
 	}
 }

@@ -339,7 +339,8 @@ func TestAResumedWebhookReachesInternalHostsOnlyAsItsWorkflowMay(t *testing.T) {
 	member := uuid.NewV7()
 	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled = false })
 	change(t, store, hook[0], false, func(w *workflows.Workflow) { w.Enabled, w.OwnerID = true, member })
-	if got := src.hooks[0]; got.Privileged || got.CreatedBy != member || src.state(hook[0]) != module.CopySourceActive {
+	got := src.hooks[0]
+	if got.Privileged || got.CreatedBy != member || src.state(hook[0]) != module.CopySourceActive {
 		t.Errorf("resumed by %v: %+v; want it active as theirs, unprivileged", member, got)
 	}
 }
@@ -358,12 +359,27 @@ func TestARunningCopysSourceFollowsItsOwnersAccess(t *testing.T) {
 	}
 	src.admins = nil
 	round(t, c)
-	if got := src.hooks[0]; got.Privileged || src.state(hook[0]) != module.CopySourceActive {
+	got := src.hooks[0]
+	if got.Privileged || src.state(hook[0]) != module.CopySourceActive {
 		t.Errorf("its owner no admin: %+v, %q; want it active, unprivileged", got, src.state(hook[0]))
 	}
 	src.gone = owner
 	round(t, c)
 	if got := src.state(hook[0]); got != module.CopySourcePaused {
 		t.Errorf("its owner gone: %q; want it paused", got)
+	}
+}
+
+// A running copy whose owner left its channel pauses its webhook, as the
+// workflow pauses at its next run, and the round leaves it paused.
+func TestARunningCopyWhoseOwnerLeftPausesItsSource(t *testing.T) {
+	src, hook := webhooks(1)
+	c, _, _ := copied(t, src)
+	src.left = []uuid.UUID{src.hooks[0].CreatedBy}
+	src.hooks[0].PausedAt = &now // the integrations module's own round
+	round(t, c)
+	round(t, c)
+	if got := src.state(hook[0]); got != module.CopySourcePaused {
+		t.Errorf("its owner left: %q; want it paused", got)
 	}
 }
