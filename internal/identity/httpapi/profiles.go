@@ -36,7 +36,13 @@ func (h *Handlers) GetProfile(ctx context.Context, r api.GetProfileRequestObject
 	if err != nil {
 		return nil, err
 	}
-	return api.GetProfile200JSONResponse(toProfile(ctx, p)), nil
+	described, err := h.service.Describe(ctx, []identity.User{p.User})
+	if err != nil {
+		return nil, err
+	}
+	out := toProfile(ctx, p)
+	out.Kind = api.Kind(described[p.ID].Party)
+	return api.GetProfile200JSONResponse(out), nil
 }
 
 // UpdateMyProfile implements api.StrictServerInterface.
@@ -125,7 +131,7 @@ func knownVersion(header *string) uuid.UUID {
 // assistant's owner, as on User; a service account's creator is no owner.
 func toProfile(ctx context.Context, p identity.Person) api.Profile {
 	out := api.Profile{
-		Id: types.UUID(p.ID), Kind: api.Kind(p.Kind), DisplayName: p.DisplayName, Title: p.Title,
+		Id: types.UUID(p.ID), Kind: api.Kind(identity.PartyOf(p.Kind)), DisplayName: p.DisplayName, Title: p.Title,
 		Pronouns: p.Pronouns, TimeZone: p.TimeZone, Phone: p.Phone,
 		Initials: optional(p.Initials), Addable: p.Addable, Directable: p.Directable, ManagedBy: optional(p.ManagedBy),
 	}

@@ -40,7 +40,7 @@ func accountsPage(t *testing.T, s Store) {
 		t.Fatal(err)
 	}
 	var got []string
-	l := people.UserListing{Kind: identity.KindPerson, Limit: 2}
+	l := people.UserListing{Kinds: []identity.Kind{identity.KindPerson}, Limit: 2}
 	for range 5 {
 		page := must(s.ListUsersPage(ctx, l))(t)
 		got = append(got, names(page)...)
@@ -60,7 +60,8 @@ func accountsPage(t *testing.T, s Store) {
 		{people.UserListing{Text: "O_1", Limit: 10}, []string{"Echo_100"}},
 		{people.UserListing{Text: "CHAR", Limit: 10}, []string{"Charlie"}},
 		{people.UserListing{Text: "bravo@", Limit: 10}, []string{"Bravo"}},
-		{people.UserListing{Kind: identity.KindAssistant, Limit: 10}, []string{"Bot"}},
+		{people.UserListing{Kinds: []identity.Kind{identity.KindAssistant}, Limit: 10}, []string{"Bot"}},
+		{people.UserListing{Kinds: []identity.Kind{identity.KindAssistant, identity.KindPerson}, Role: identity.RoleAdmin, Limit: 10}, []string{"Alpha"}},
 		{people.UserListing{Role: identity.RoleAdmin, Limit: 10}, []string{"Alpha"}},
 		{people.UserListing{Limit: 3}, []string{"Alpha", "Bot", "Bravo"}},
 	} {

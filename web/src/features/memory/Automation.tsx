@@ -20,7 +20,7 @@ export function useBy() {
   return (e: ChannelEntry): string | undefined => {
     const kind = e.by?.kind;
     if (kind === 'poll') return t('memory.by.poll');
-    if (kind !== 'assistant' && kind !== 'workflow') return undefined;
+    if (kind !== 'agent' && kind !== 'workflow') return undefined;
     if (!e.proposedBy) return t(`memory.by.${kind}Gone`);
     const values = { name: name(e.proposedBy), person: e.requestedBy ? name(e.requestedBy) : '' };
     return t(e.requestedBy ? `memory.by.${kind}For` : `memory.by.${kind}`, values);

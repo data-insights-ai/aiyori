@@ -26,6 +26,8 @@ type IntegrationsDelivery struct {
 	AnswerMessageID *uuid.UUID
 	AnsweredBy      *uuid.UUID
 	InvocationID    *uuid.UUID
+	Body            []byte
+	Answer          []byte
 }
 
 type IntegrationsIntegration struct {
@@ -48,4 +50,13 @@ type IntegrationsIntegration struct {
 	PausedAt       *time.Time
 	PausedNotified []uuid.UUID
 	Bearer         []byte
+	WorkflowID     *uuid.UUID
+	Generation     pgtype.Int4
+}
+
+type IntegrationsReceived struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Body       []byte
+	CreatedAt  time.Time
 }

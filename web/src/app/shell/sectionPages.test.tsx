@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { http } from '../../mocks/http';
-import { mockAccounts } from '../../features/identity/mocks/identity';
+import { mockAccounts, mockMeAs } from '../../features/identity/mocks/identity';
 import { mockRealtime } from '../../mocks/realtime';
 import { server } from '../../mocks/server';
 import { renderApp } from '../testing';
@@ -27,7 +27,10 @@ test('the settings name their sections in groups, and the first one opens beside
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   const nav = screen.getByRole('navigation', { name: 'Settings sections' });
   expect(groupsOf(nav)).toEqual([
-    ['Account', ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors']],
+    [
+      'Account',
+      ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors', 'Workflows'],
+    ],
     ['Workspace', ['Groups', 'Custom emoji']],
     ['Security and privacy', ['Devices', 'API keys', 'Privacy', 'Encryption']],
   ]);
@@ -71,6 +74,7 @@ test('the administration opens at People, and the sidebar names only its two pag
       [
         'People',
         'Agents',
+        'Limits',
         'Workspace',
         'Single sign-on',
         'Internal hosts',
@@ -111,7 +115,7 @@ test('Administration → AI is one section whose pages each have an address', as
   const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
   await userEvent.click(within(nav).getByRole('link', { name: 'AI' }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe('/admin/ai/instructions');
+    expect(router.state.location.pathname).toBe('/admin/ai/rules');
   });
   const ai = await screen.findByRole('region', { name: 'AI' });
   const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
@@ -119,12 +123,12 @@ test('Administration → AI is one section whose pages each have an address', as
     within(pages)
       .getAllByRole('link')
       .map((l) => l.textContent),
-  ).toEqual(['Instructions', 'Skills', 'Rules', 'Connectors', 'Keys and usage']);
-  await userEvent.click(within(pages).getByRole('link', { name: 'Rules' }));
+  ).toEqual(['Rules for agents', 'Connectors', 'AI providers and usage']);
+  await userEvent.click(within(pages).getByRole('link', { name: 'Connectors' }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe('/admin/ai/rules');
+    expect(router.state.location.pathname).toBe('/admin/ai/connectors');
   });
-  expect(within(pages).getByRole('link', { name: 'Rules' })).toHaveAttribute(
+  expect(within(pages).getByRole('link', { name: 'Connectors' })).toHaveAttribute(
     'aria-current',
     'page',
   );
@@ -133,23 +137,20 @@ test('Administration → AI is one section whose pages each have an address', as
   expect(screen.getByRole('heading', { name: 'AI', level: 2 })).toBeInTheDocument();
 });
 
-test('Settings → Agents holds the assistants and the service accounts, and their old addresses lead there', async () => {
+test('Settings → Agents holds every agent with one New agent, and the old addresses lead there', async () => {
   const router = renderApp('/settings/ai/assistants');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/settings/agents');
   });
   const agents = await screen.findByRole('region', { name: 'Agents' });
-  expect(await within(agents).findByRole('button', { name: 'New assistant' })).toBeInTheDocument();
-  expect(
-    await within(agents).findByRole('button', { name: 'New service account' }),
-  ).toBeInTheDocument();
+  expect(await within(agents).findAllByRole('button', { name: 'New agent' })).toHaveLength(1);
   router.history.push('/settings/service-accounts');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/settings/agents');
   });
 });
 
-test('Administration → Agents holds every assistant and service account, and their old addresses lead there', async () => {
+test('Administration → Agents holds every agent with one New agent, and the old addresses lead there', async () => {
   const router = renderApp('/admin/ai/assistants');
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/admin/agents');
@@ -159,8 +160,7 @@ test('Administration → Agents holds every assistant and service account, and t
     await within(agents).findByRole('switch', { name: /People may ask agents/ }),
   ).toBeInTheDocument();
   expect(await within(agents).findByRole('tab', { name: "People's" })).toBeInTheDocument();
-  expect(within(agents).getByRole('button', { name: 'New assistant' })).toBeInTheDocument();
-  expect(within(agents).getByRole('button', { name: 'New service account' })).toBeInTheDocument();
+  expect(within(agents).getAllByRole('button', { name: 'New agent' })).toHaveLength(1);
   expect(within(agents).getByRole('heading', { name: 'Invocations' })).toBeInTheDocument();
   router.history.push('/admin/service-accounts');
   await waitFor(() => {
@@ -169,13 +169,15 @@ test('Administration → Agents holds every assistant and service account, and t
 });
 
 test.each(['/settings/agents', '/admin/agents'])(
-  '%s lists the assistants before the service accounts',
+  '%s asks where a new agent runs, in Aiyori before outside',
   async (path) => {
     renderApp(path);
     const agents = await screen.findByRole('region', { name: 'Agents' });
-    const assistants = await within(agents).findByRole('button', { name: 'New assistant' });
-    const accounts = await within(agents).findByRole('button', { name: 'New service account' });
-    const order = assistants.compareDocumentPosition(accounts);
+    await userEvent.click(await within(agents).findByRole('button', { name: 'New agent' }));
+    const where = await screen.findByRole('group', { name: 'Where it runs' });
+    const hosted = within(where).getByRole('radio', { name: /^In Aiyori/ });
+    const outside = within(where).getByRole('radio', { name: /^Outside/ });
+    const order = hosted.compareDocumentPosition(outside);
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   },
 );
@@ -274,18 +276,31 @@ function steppedBack(heading: HTMLElement) {
   return heading.closest('section:has(.collection.is-part) .section-title') !== null;
 }
 
-test.each([
-  ['/settings/ai/skills', 'Skills'],
-  ['/settings/ai/skill-proposals', 'Skill proposals'],
-])('Settings → AI shows its heading and its pages on %s', async (path, page) => {
-  renderApp(path);
-  const ai = await screen.findByRole('region', { name: 'AI' });
-  // The page's list has loaded, so the rule could match.
+test.each([['/settings/ai/rules', 'Rules for agents']])(
+  'Settings → AI shows its heading and its pages on %s',
+  async (path, page) => {
+    renderApp(path);
+    const ai = await screen.findByRole('region', { name: 'AI' });
+    // The page's list has loaded, so the rule could match.
+    await waitFor(() => {
+      expect(ai.querySelector('.collection')).not.toBeNull();
+    });
+    const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
+    expect(steppedBack(heading)).toBe(false);
+    const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
+    expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
+  },
+);
+
+test('a guest has no workflows of their own among the settings', async () => {
+  renderApp('/settings');
+  // Before the app reads who signed in.
+  mockMeAs('guest');
+  const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+  // The sections follow the account once it is read as a guest's.
   await waitFor(() => {
-    expect(ai.querySelector('.collection')).not.toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Groups' })).not.toBeInTheDocument();
   });
-  const heading = within(ai).getByRole('heading', { name: 'AI', level: 2 });
-  expect(steppedBack(heading)).toBe(false);
-  const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
-  expect(within(pages).getByRole('link', { name: page })).toHaveAttribute('aria-current', 'page');
+  expect(within(nav).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
+  expect(within(nav).queryByRole('link', { name: 'Workflows' })).not.toBeInTheDocument();
 });

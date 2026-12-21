@@ -27,9 +27,23 @@ func (s *Service) CheckTarget(ctx context.Context, field, raw string, privileged
 	case err != nil:
 		return err
 	case listed && !privileged:
-		return Invalid(field, "this host is listed for integrations an admin creates")
+		return &TargetRefused{Field: field, Rule: "this host is listed for integrations an admin creates", Listed: true}
 	case u.Scheme != "https" && !listed:
-		return Invalid(field, "https; http only to a host an admin listed")
+		return &TargetRefused{Field: field, Rule: "https; http only to a host an admin listed"}
 	}
 	return nil
 }
+
+// TargetRefused is CheckTarget's refusal of a URL, an ErrInvalidInput:
+// Listed when the host is one admins listed, which only a privileged
+// integration reaches, else a plain http URL to a host nobody listed.
+type TargetRefused struct {
+	Field  string
+	Rule   string
+	Listed bool
+}
+
+func (e *TargetRefused) Error() string { return Invalid(e.Field, e.Rule).Error() }
+
+// Unwrap makes it an ErrInvalidInput, as every refused field.
+func (e *TargetRefused) Unwrap() error { return ErrInvalidInput }

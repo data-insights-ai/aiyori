@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import type { Ids, Screen } from './screen';
 import { german as de, germanPattern } from './texts';
+import { agentScreens } from './agentScreens';
 import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
@@ -28,12 +29,11 @@ const settings = [
   'devices',
   'api-keys',
   'agents',
-  'ai/skills',
-  'ai/skill-proposals',
   'ai/rules',
-  'ai/keys',
+  'ai/providers',
   'ai/templates',
   'connectors',
+  'workflows',
   'groups',
   'privacy',
   'encryption',
@@ -43,15 +43,14 @@ const admin = [
   'workspace',
   'sign-on',
   'agents',
+  'limits',
   'retention',
   'labels',
   'workflows',
   'imports',
-  'ai/instructions',
-  'ai/skills',
   'ai/rules',
   'ai/connectors',
-  'ai/keys',
+  'ai/providers',
   'commands',
   'meeting-tools',
   'hosts',
@@ -118,6 +117,8 @@ export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
   { name: 'join', path: () => '/join#mock-invite', signedOut: true },
   { name: 'inbox', path: () => '/' },
+  // Activity with Waiting for you on top; on a phone '/' is the chats.
+  { name: 'activity', path: () => '/activity' },
   { name: 'channels', path: () => '/channels' },
   { name: 'channel', path: channel, ready: feedReady },
   { name: 'channel-large', path: (ids) => `/channels/${ids.company}`, ready: feedReady },
@@ -129,19 +130,10 @@ export const screens: Screen[] = [
     },
   },
   {
-    // An assistant's record, with what only hosted agents have.
-    name: 'dialog-assistant',
-    path: () => '/settings/agents',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Research Aid' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-    },
-  },
-  {
     name: 'dialog-skill-proposal',
-    path: () => '/settings/ai/skill-proposals',
+    path: () => '/activity',
     open: async (page) => {
-      await page.getByRole('button', { name: 'release-notes' }).click();
+      await page.getByRole('button', { name: /release-notes/ }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
@@ -162,6 +154,7 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
+  ...agentScreens,
   ...workflowScreens,
   ...templateScreens,
   { name: 'details-integrations', path: detailsTab('integrations') },

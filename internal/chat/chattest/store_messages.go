@@ -185,6 +185,12 @@ func (a Accounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ident
 	return out, nil
 }
 
+// Parties implements chat.Accounts: none of these is described, so each
+// is what its kind says.
+func (a Accounts) Parties(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Party, error) {
+	return map[uuid.UUID]identity.Party{}, nil
+}
+
 // Guests implements chat.Accounts: none of these is a guest.
 func (a Accounts) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
 

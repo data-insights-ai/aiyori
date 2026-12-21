@@ -606,6 +606,33 @@ func (q *Queries) SetMeetingTokens(ctx context.Context, arg SetMeetingTokensPara
 	return err
 }
 
+const systemAccountsAmong = `-- name: SystemAccountsAmong :many
+SELECT account_id FROM meetings.feeds WHERE account_id = ANY($1::uuid[])
+UNION
+SELECT account_id FROM meetings.call_settings WHERE account_id = ANY($1::uuid[])
+`
+
+// The accounts among ids that feeds and the tools' calls post as.
+func (q *Queries) SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, systemAccountsAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var account_id uuid.UUID
+		if err := rows.Scan(&account_id); err != nil {
+			return nil, err
+		}
+		items = append(items, account_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateFeed = `-- name: UpdateFeed :execrows
 UPDATE meetings.feeds SET assistant_id = $2, assistant_key_id = $3, meeting_id = $4 WHERE id = $1
 `

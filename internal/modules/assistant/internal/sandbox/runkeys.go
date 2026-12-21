@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 )
 
@@ -48,7 +48,7 @@ type KeyRuns interface {
 // KeyIssuer makes and deletes the keys of runs; the identity service
 // answers it.
 type KeyIssuer interface {
-	IssueRunKey(ctx context.Context, r serviceaccounts.RunKey) (identity.IssuedAPIKey, error)
+	IssueRunKey(ctx context.Context, r externalagents.RunKey) (identity.IssuedAPIKey, error)
 	DeleteRunKey(ctx context.Context, runID uuid.UUID) error
 }
 
@@ -80,7 +80,7 @@ func (s *ScriptKeys) Issue(ctx context.Context, runID uuid.UUID) (string, error)
 	if err != nil {
 		return "", err
 	}
-	issued, err := s.keys.IssueRunKey(ctx, serviceaccounts.RunKey{
+	issued, err := s.keys.IssueRunKey(ctx, externalagents.RunKey{
 		RunID: runID, PersonID: run.RequestedBy, AskerKeyID: run.KeyID, ChannelID: run.ChannelID, ExpiresAt: s.now().Add(run.Timeout + SandboxSetup),
 	})
 	if errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrInvalidInput) {

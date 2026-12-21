@@ -51,12 +51,12 @@ func TestMarkdownWinsOverSlacksText(t *testing.T) {
 func TestAnAssistantsPrivateAnswerNamesItAndItsProblem(t *testing.T) {
 	id := uuid.NewV7()
 	got := toCommandResult(module.SlashResult{Visibility: module.SlashPrivate, AssistantID: id, Problem: "empty"})
-	if got.Markdown == nil || *got.Markdown != "" || got.AssistantId == nil || uuid.UUID(*got.AssistantId) != id ||
+	if got.Markdown == nil || *got.Markdown != "" || got.AgentId == nil || uuid.UUID(*got.AgentId) != id ||
 		got.Problem == nil || *got.Problem != api.CommandProblemEmpty || got.MessageId != nil {
 		t.Errorf("%+v", got)
 	}
 	public := toCommandResult(module.SlashResult{Visibility: module.SlashPublic})
-	if public.Markdown != nil || public.AssistantId != nil || public.Problem != nil {
+	if public.Markdown != nil || public.AgentId != nil || public.Problem != nil {
 		t.Errorf("public %+v", public)
 	}
 }

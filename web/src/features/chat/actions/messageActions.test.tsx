@@ -266,7 +266,7 @@ test('without an assistant the message is not translated, and nothing says it is
   await chooseMessageAction(item, 'Translate');
   expect(await within(item).findByText('Not translated')).toBeInTheDocument();
   expect(within(item).queryByText(/^Machine translated by /)).not.toBeInTheDocument();
-  const problem = /^No assistant translates for you\./;
+  const problem = /^No agent translates for you\./;
   // Shown in the notice, and announced instead of "ready".
   expect(within(item).getAllByText(problem)).toHaveLength(2);
   expect(within(item).getByRole('status')).toHaveTextContent(problem);

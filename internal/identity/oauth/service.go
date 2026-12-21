@@ -21,7 +21,7 @@ import (
 	"github.com/bds421/rho-kit/auth/oauth2/server/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 )
 
 // The part's times and bounds; the protocol's are the kit's defaults.
@@ -89,7 +89,7 @@ type Request struct {
 // Store is identity's store with the part's tables.
 // internal/identity/postgres implements it.
 type Store interface {
-	serviceaccounts.Store
+	externalagents.Store
 	// SaveOAuthClient keeps a client read from its metadata document or
 	// registered by itself; a metadata client read again is updated.
 	SaveOAuthClient(ctx context.Context, c identity.OAuthClient) error
@@ -190,7 +190,7 @@ type Store interface {
 type Service struct {
 	kernel   identity.Kernel
 	store    Store
-	accounts *serviceaccounts.Service
+	accounts *externalagents.Service
 	server   *server.Server
 	// documents is the kit's option that reads Client ID Metadata
 	// Documents through the egress guard; nil: they are not read.
@@ -235,7 +235,7 @@ func WithRegistered(count func()) Option { return func(s *Service) { s.registere
 // New is the authorization server on core's Kernel and store; it fails on
 // a public URL the protocol cannot use.
 func New(core *identity.Service, store Store, opts ...Option) (*Service, error) {
-	s := &Service{kernel: core.Kernel(), store: store, accounts: serviceaccounts.New(core, store), registered: func() {}}
+	s := &Service{kernel: core.Kernel(), store: store, accounts: externalagents.New(core, store), registered: func() {}}
 	for _, opt := range opts {
 		opt(s)
 	}

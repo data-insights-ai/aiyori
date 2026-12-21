@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // Billing decides which key pays a call and keeps the spend its limits
@@ -48,7 +49,10 @@ type Bill struct {
 	// Organization says the organization pays, whatever the policy: the
 	// evaluation of one of its assistants.
 	Organization bool
-	Provider     string
+	// Personal says the personal side pays, whatever the trigger: a person's
+	// own workflow's step (docs/explanation/workflows.md, "Billing").
+	Personal bool
+	Provider string
 	// Priced says rho-llm knows the model's price, so what it costs counts
 	// against a limit.
 	Priced bool
@@ -142,4 +146,14 @@ func WithName(names []string, name string) []string {
 		return names
 	}
 	return append(names, name)
+}
+
+// workflowPayer is the side a workflow's step is billed to: a person's
+// own workflow's is its person's, any other the channel's (docs/explanation/workflows.md,
+// "Billing").
+func workflowPayer(w *wakes.Wake) Payer {
+	if w.Personal {
+		return PayerPersonal
+	}
+	return PayerChannel
 }

@@ -36,10 +36,14 @@ type Run struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID
 	Version    int
-	// ChannelID is the run's channel: the workflow's, whose side pays.
+	// ChannelID is the run's channel: the workflow's, whose side pays; zero
+	// for a person's workflow's run.
 	ChannelID uuid.UUID
-	State     RunState
-	Trigger   string
+	// PersonID is a person's workflow's run's person, whom it belongs to:
+	// their topic hears of it and their personal side pays. Zero for others.
+	PersonID uuid.UUID
+	State    RunState
+	Trigger  string
 	// TriggerKey makes a trigger start one run per workflow and event:
 	// the message, the member, the due time, the request.
 	TriggerKey string
@@ -69,7 +73,7 @@ func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == Er
 // postingKinds are the step kinds that post a message under their effect
 // id: the post, the ask with its buttons, the poll, the entry's message
 // and the assistant's answer.
-var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "entry": true, "assistant": true}
+var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "record": true, "agent": true}
 
 // MessageID is the message st posted, which the run's history links to:
 // its effect id once it acted (succeeded, or Acted); zero for a step that
@@ -156,13 +160,13 @@ const (
 	// ErrorAccountLost is a post the workflow's own account may no longer
 	// make: it was disabled.
 	ErrorAccountLost = "accountLost"
-	// ErrorAssistantLost is an assistant step whose assistant may not answer
+	// ErrorAgentLost is an agent step whose assistant may not answer
 	// in its place: the channel's assistants are off, or it is no member.
-	ErrorAssistantLost = "assistantLost"
-	// ErrorAssistantLimit is an assistant step that a cap, the hour's runs
+	ErrorAgentLost = "agentLost"
+	// ErrorAgentLimit is an agent step that a cap, the hour's runs
 	// or billing refused: a spending limit, no key that pays, or too many
 	// runs of the hour.
-	ErrorAssistantLimit = "assistantLimit"
+	ErrorAgentLimit = "agentLimit"
 	// ErrorNotAllowed: a step of a kind the workspace's policy no longer
 	// allows; the workflow pauses.
 	ErrorNotAllowed = "stepNotAllowed"
@@ -174,13 +178,35 @@ const (
 
 // PersonKeys are the values of a run's data that name or quote a person:
 // who asked for a command and what they wrote, who wrote a message, who
-// joined. Erasing the person removes them; RunsOf finds the runs by them.
-var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member"}
+// joined, whose entry of the record it is. Erasing the person removes
+// them; RunsOf finds the runs by them.
+var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member", "trigger.owner"}
 
 // Abandoned is a step still running in a run that ended.
 type Abandoned struct {
 	RunID, WorkflowID uuid.UUID
-	RunState          RunState
-	RunError          string
-	Step              StepRun
+	// Workflow is the run's workflow as far as closing needs it (its
+	// scope, owner and account), also when it was deleted while a hold
+	// keeps the run.
+	Workflow Workflow
+	RunState RunState
+	RunError string
+	Step     StepRun
+}
+
+// PostedStep is a post step of a run, found by its message.
+type PostedStep struct {
+	RunID      uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int
+	ChannelID  uuid.UUID
+	Path       string
+}
+
+// Armed is an enabled workflow and since when it is: last enabled, else
+// created. What happened before (an entry overdue while it was off)
+// fires nothing.
+type Armed struct {
+	Workflow
+	Since time.Time
 }

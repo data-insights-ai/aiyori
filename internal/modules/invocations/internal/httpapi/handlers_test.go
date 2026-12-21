@@ -19,6 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi/agents"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
@@ -42,7 +43,11 @@ type world struct {
 	channel, direct, agent  types.UUID
 }
 
-func newWorld(t *testing.T) world {
+func newWorld(t *testing.T, runtimes ...identity.RuntimeTeller) world {
+	var teller identity.RuntimeTeller
+	if len(runtimes) > 0 {
+		teller = runtimes[0]
+	}
 	t.Helper()
 	owner, admin, ada, bob, agent := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	channel, direct := uuid.NewV7(), uuid.NewV7()
@@ -70,18 +75,19 @@ func newWorld(t *testing.T) world {
 	as := func(id uuid.UUID, role identity.Role) context.Context {
 		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
 	}
+	list := roster.New(roster.Sources{
+		Assistants: research{},
+		Own: func(context.Context) ([]identity.User, error) {
+			return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
+		},
+		Every: func(context.Context, string, int) ([]identity.User, string, error) {
+			return nil, "", identity.ErrForbidden
+		},
+		Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrForbidden },
+		Describe: s.DescribeServices,
+	}, plainSealer{})
 	return world{
-		h: httpapi.NewHandlers(s, roster.New(roster.Sources{
-			Assistants: research{},
-			Own: func(context.Context) ([]identity.User, error) {
-				return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
-			},
-			Every: func(context.Context, string, int) ([]identity.User, string, error) {
-				return nil, "", identity.ErrForbidden
-			},
-			Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrForbidden },
-			Runtimes: s.ServiceRuntimes,
-		}, plainSealer{})),
+		h:       httpapi.NewHandlers(s, list, agents.New(agents.Ports{Roster: list, Grants: s}), teller),
 		byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
 		channel: types.UUID(channel), direct: types.UUID(direct), agent: types.UUID(agent),
 	}
@@ -223,7 +229,7 @@ func TestTheAgentListAnswersAsTheContractSays(t *testing.T) {
 	one, err := w.h.GetAgent(w.byOwner, api.GetAgentRequestObject{AgentId: w.agent})
 	must(t, err)
 	apitest.Answer(t, one)
-	if got := api.Agent(one.(api.GetAgent200JSONResponse)); got.Id != w.agent || got.Kind != api.KindService {
+	if got := api.Agent(one.(api.GetAgent200JSONResponse)); got.Id != w.agent || got.Runtime != api.AgentRuntimeExternal || got.Askable == nil {
 		t.Errorf("read %+v", got)
 	}
 }
@@ -249,5 +255,38 @@ func TestTheErrorsAnswerTheirStatus(t *testing.T) {
 	}
 	if !errors.Is(invocations.ErrForbidden, identity.ErrForbidden) {
 		t.Error("forbidden is identity's, which the api answers 403")
+	}
+}
+
+// managedElsewhere manages one agent of the other runtime.
+type managedElsewhere struct{ id uuid.UUID }
+
+func (m managedElsewhere) WrongRuntime(_ context.Context, id uuid.UUID, _ identity.Runtime) error {
+	if id == m.id {
+		return identity.ErrWrongRuntime
+	}
+	return nil
+}
+
+// A hosted agent's envelope answers wrongRuntime to whoever manages it,
+// and not found for every other id, as before (ADR 0040).
+func TestTheEnvelopeOfTheOtherRuntimeAnswersWrongRuntime(t *testing.T) {
+	hosted := uuid.NewV7()
+	w := newWorld(t, managedElsewhere{hosted})
+	for id, want := range map[uuid.UUID]error{hosted: identity.ErrWrongRuntime, uuid.NewV7(): invocations.ErrNotFound} {
+		read, err := w.h.GetAgentEnvelope(w.byOwner, api.GetAgentEnvelopeRequestObject{AgentId: types.UUID(id)})
+		if err == nil {
+			apitest.Answer(t, read)
+		}
+		if !errors.Is(err, want) {
+			t.Errorf("read: %v, want %v", err, want)
+		}
+		out, err := w.h.OptOutOfAgentEnvelope(w.byOwner, api.OptOutOfAgentEnvelopeRequestObject{AgentId: types.UUID(id)})
+		if err == nil {
+			apitest.Answer(t, out)
+		}
+		if !errors.Is(err, want) {
+			t.Errorf("opt out: %v, want %v", err, want)
+		}
 	}
 }

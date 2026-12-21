@@ -278,8 +278,8 @@ func TriggerOf(j chat.AnswerJob) (Trigger, Payer) {
 }
 
 // wakeTrigger is what started an answer no message asked for: an event
-// rule, a workflow and a meeting pay on the channel side, a task on the personal one,
-// and a follow-up as the run that set it.
+// rule, a workflow and a meeting pay on the channel side, a task and a
+// person's own workflow on the personal one, a follow-up as its run.
 func wakeTrigger(j chat.AnswerJob) (Trigger, Payer) {
 	switch {
 	case j.Wake.Kind == wakes.WakeEventRule:
@@ -289,7 +289,7 @@ func wakeTrigger(j chat.AnswerJob) (Trigger, Payer) {
 	case j.Wake.Kind == wakes.WakeMeeting:
 		return TriggerMeeting, PayerChannel
 	case j.Wake.Kind == wakes.WakeWorkflow:
-		return TriggerWorkflow, PayerChannel
+		return TriggerWorkflow, workflowPayer(j.Wake)
 	case j.Asked == chat.AskedByDirect:
 		return TriggerFollowUp, PayerPersonal
 	}

@@ -75,8 +75,8 @@ func (c Change) changes(l identity.Limits) []change {
 			w.EmojiCreation, err = who("emojiCreation", c.EmojiCreation)
 			return err
 		}},
-		{"serviceAccountCreation", c.ServiceAccountCreation != nil, func(w *identity.Workspace) (err error) {
-			w.ServiceAccountCreation, err = who("serviceAccountCreation", c.ServiceAccountCreation)
+		{"externalAgentCreation", c.ServiceAccountCreation != nil, func(w *identity.Workspace) (err error) {
+			w.ServiceAccountCreation, err = who("externalAgentCreation", c.ServiceAccountCreation)
 			return err
 		}},
 		{"notifyAllMembers", c.NotifyAllMembers != nil, func(w *identity.Workspace) (err error) {

@@ -16,6 +16,17 @@ label. The reasons behind the rules: [ADR 0037](../../adr/0037-workflows.md).
   owner does.
 - **Workflow policy**: what applies to every workflow.
 
+A person's own workflows (**Settings → Workflows**) are theirs alone: the
+overview does not list them, and you cannot read or change them. They
+act as their person, and their agent steps are paid by that person's
+personal side. The policy's step kinds and limits hold for them, but
+**Who creates workflows** does not: two settings of their own decide.
+**People's own workflows** (on by default) lets every person keep them;
+turned off, nobody creates, changes the steps of, turns on or starts
+one, and none runs on its trigger or schedule, while the ones there stay
+for their persons to read and delete. **Workflows per person** (50 by
+default) is how many each person keeps.
+
 Over the API: `listWorkflows` without a channel gives the same overview;
 `getWorkflowPolicy` and `setWorkflowPolicy` read and set the policy.
 
@@ -44,7 +55,9 @@ Over the API: `listWorkflows` without a channel gives the same overview;
 | **Shortest schedule interval (minutes)** | 5 |
 | **Data per run (bytes)** | 1 MiB |
 | **Keep run data (days)** | 0: as long as each channel's retention |
-| **Branches per parallel step** (kept for the parallel step of 0.6.0) | 5 |
+| **Branches per parallel step** | 5 |
+| **People's own workflows** (Settings → Workflows) | on |
+| **Workflows per person** (1 to 1000) | 50 |
 
 By default channel owners create workflows and every step kind is
 allowed. Your operator sets a ceiling for each limit

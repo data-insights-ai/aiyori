@@ -18,20 +18,20 @@ import (
 
 func TestOneEvaluationOfAnAssistantRunsAtATime(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	in := feedback.NewEvaluation{SetID: e.SetID, Sides: [2]feedback.SideChoice{{Version: 1}, {Version: 1}}}
-	if _, err := f.service.StartEvaluation(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrConflict) {
+	if _, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrConflict) {
 		t.Fatalf("a second while one runs: %v", err)
 	}
 	if len(f.queue.Enqueued()) != 1 {
 		t.Errorf("enqueued %v", f.queue.Enqueued())
 	}
 	// Another assistant's runs beside it.
-	startEvaluation(t, f, f.org, f.as(f.admin))
+	startAgentEvaluation(t, f, f.org, f.as(f.admin))
 	if err := newEvaluator(f, &bills{}, &assistanttest.Writer{Pieces: []string{"Yes."}}).Evaluate(t.Context(), e.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.service.StartEvaluation(f.as(f.ada), f.helper, in); err != nil {
+	if _, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, in); err != nil {
 		t.Errorf("once the first is done: %v", err)
 	}
 }
@@ -40,7 +40,7 @@ func TestOneEvaluationOfAnAssistantRunsAtATime(t *testing.T) {
 // evaluations are limited as a whole.
 func TestEvaluationRunsStayOutOfTheHourlyRunLimit(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	limits := runs.DefaultLimits
 	limits.PerPersonPerHour = 1
 	w := &assistanttest.Writer{Pieces: []string{"Yes."}, Usage: runs.Usage{CostUSD: 0.1}}
@@ -65,23 +65,23 @@ func TestEvaluationRunsStayOutOfTheHourlyRunLimit(t *testing.T) {
 func TestAPersonStartsOnlySoManyEvaluationsAnHour(t *testing.T) {
 	f := newFixture(t)
 	for range 2 {
-		e := startEvaluation(t, f, f.helper, f.as(f.ada))
+		e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 		if err := newEvaluator(f, &bills{}, &assistanttest.Writer{Pieces: []string{"Yes."}}).Evaluate(t.Context(), e.ID); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.service.DeleteEvaluation(f.as(f.ada), f.helper, e.ID); err != nil {
+		if err := f.service.DeleteAgentEvaluation(f.as(f.ada), f.helper, e.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	set, err := f.service.CreateEvaluationSet(f.as(f.ada), f.helper, feedback.NewEvaluationSet{Name: "More", Questions: []string{"Third?"}})
+	set, err := f.service.CreateAgentEvaluationSet(f.as(f.ada), f.helper, feedback.NewEvaluationSet{Name: "More", Questions: []string{"Third?"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	in := feedback.NewEvaluation{SetID: set.ID, Sides: [2]feedback.SideChoice{{Version: 1}, {Version: 1}}}
-	if _, err := f.service.StartEvaluation(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrRateLimited) {
+	if _, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrRateLimited) {
 		t.Fatalf("a third in the hour, the first two deleted: %v", err)
 	}
-	startEvaluation(t, f, f.org, f.as(f.admin))
+	startAgentEvaluation(t, f, f.org, f.as(f.admin))
 	records := feedback.NewRecords(f.data)
 	if starts, err := records.StartsBy(t.Context(), f.ada); err != nil || len(starts) != 2 {
 		t.Errorf("exported starts %v, %v", starts, err)
@@ -90,7 +90,7 @@ func TestAPersonStartsOnlySoManyEvaluationsAnHour(t *testing.T) {
 		t.Errorf("expired %d within the hour, %v", n, err)
 	}
 	f.now = f.now.Add(feedback.LimitWindow)
-	if _, err := f.service.StartEvaluation(f.as(f.ada), f.helper, in); err != nil {
+	if _, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, in); err != nil {
 		t.Errorf("an hour later: %v", err)
 	}
 	if n, err := records.ExpireStarts(t.Context(), f.now); err != nil || n != 3 {
@@ -127,7 +127,7 @@ func (s doneAnswers) SaveAnswer(ctx context.Context, id uuid.UUID, a feedback.An
 
 func TestWhatACallUsedIsKeptWhenTheJobsTimeRunsOut(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	ctx, cancel := context.WithCancel(t.Context())
 	w := &assistanttest.Writer{Pieces: []string{"Half"}, Usage: runs.Usage{CostUSD: 0.4}, OnCall: func(runs.Call) error {
 		cancel()
@@ -184,7 +184,7 @@ func TestAPersonsAssistantsKeepTheirWritingAsTheirs(t *testing.T) {
 	f := newFixture(t)
 	records := feedback.NewRecords(f.data)
 	f.beKind(t)
-	done := startEvaluation(t, f, f.helper, f.as(f.ada))
+	done := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	if err := newEvaluator(f, &bills{}, &assistanttest.Writer{Pieces: []string{"Yes."}}).Evaluate(t.Context(), done.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestAPersonsAssistantsKeepTheirWritingAsTheirs(t *testing.T) {
 		t.Errorf("export %+v", data)
 	}
 	// Retention takes only what finished before the cut.
-	running := startEvaluation(t, f, f.helper, f.as(f.ada))
+	running := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	if n, err := records.ExpireBefore(t.Context(), time.Now().Add(time.Hour)); err != nil || n != 1 {
 		t.Errorf("expired %d, %v", n, err)
 	}

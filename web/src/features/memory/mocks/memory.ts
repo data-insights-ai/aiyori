@@ -9,13 +9,13 @@ import { problem } from '../../../mocks/problem';
 import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
 
 type Entry = components['schemas']['ChannelEntry'];
-type Note = components['schemas']['AssistantNote'];
+type Note = components['schemas']['AgentNote'];
 type Change = components['schemas']['ChannelEntryChange'];
 
 // The memory mock: a channel's record, which assistants propose and people
 // confirm, and the signed-in person's notes for their own assistants.
 
-const state = {
+export const state = {
   entries: [] as Entry[],
   notes: [] as Note[],
   next: 0,
@@ -28,7 +28,7 @@ function id(): string {
 
 const member = (channelId: string, userId = me()) =>
   chat.members.get(channelId)?.has(userId) === true;
-const recordable = (channelId: string) => {
+export const recordable = (channelId: string) => {
   const c = chat.channels.find((x) => x.id === channelId);
   return c !== undefined && !c.encrypted && member(channelId);
 };
@@ -38,11 +38,16 @@ const changed = (e: Entry) => {
     channelId: e.channelId,
     entryId: e.id,
   });
+  mockRealtime.emit(`channel:${e.channelId}`, {
+    type: 'proposals.changed',
+    channelId: e.channelId,
+    proposalId: e.id,
+  });
 };
 const notesChanged = (n: Note) => {
   mockRealtime.emit(`user:${me()}`, {
-    type: 'assistant-notes.changed',
-    assistantId: n.assistantId,
+    type: 'agent-notes.changed',
+    agentId: n.agentId,
     noteId: n.id,
   });
 };
@@ -91,7 +96,7 @@ function apply(e: Entry, change: Change): Entry | undefined {
   return assignable(next) ? next : undefined;
 }
 
-function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 409 | 422 {
+export function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 409 | 422 {
   const at = state.entries.findIndex((x) => x.id === entryId);
   const e = state.entries[at];
   if (!e || !recordable(e.channelId)) return 404;
@@ -111,6 +116,16 @@ function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 
   tellOwner(e, next);
   changed(next);
   return next;
+}
+
+/** Removes an entry, a proposal rejected; false for none the caller reads. */
+export function remove(entryId: string): boolean {
+  const e = state.entries.find((x) => x.id === entryId);
+  if (!e || !recordable(e.channelId)) return false;
+  state.entries = state.entries.filter((x) => x.id !== e.id);
+  tellOwner(e, undefined);
+  changed(e);
+  return true;
 }
 
 export const memoryHandlers = [
@@ -163,36 +178,27 @@ export const memoryHandlers = [
     items.forEach(changed);
     return response(201).json({ items });
   }),
-  http.post('/channel-entries/{entryId}/confirmation', async ({ params, request, response }) => {
-    const out = change(params.entryId, await request.json(), true);
-    if (typeof out === 'number') return response('default').json(problem(out), { status: out });
-    return response(200).json(out);
-  }),
   http.patch('/channel-entries/{entryId}', async ({ params, request, response }) => {
     const out = change(params.entryId, await request.json(), false);
     if (typeof out === 'number') return response('default').json(problem(out), { status: out });
     return response(200).json(out);
   }),
-  http.delete('/channel-entries/{entryId}', ({ params, response }) => {
-    const e = state.entries.find((x) => x.id === params.entryId);
-    if (!e || !recordable(e.channelId))
-      return response('default').json(problem(404), { status: 404 });
-    state.entries = state.entries.filter((x) => x.id !== e.id);
-    tellOwner(e, undefined);
-    changed(e);
-    return response(204).empty();
-  }),
-  http.get('/assistants/{assistantId}/notes', ({ params, response }) =>
-    response(200).json({ items: state.notes.filter((n) => n.assistantId === params.assistantId) }),
+  http.delete('/channel-entries/{entryId}', ({ params, response }) =>
+    remove(params.entryId)
+      ? response(204).empty()
+      : response('default').json(problem(404), { status: 404 }),
   ),
-  http.post('/assistants/{assistantId}/notes', async ({ params, request, response }) => {
+  http.get('/agents/{agentId}/notes', ({ params, response }) =>
+    response(200).json({ items: state.notes.filter((n) => n.agentId === params.agentId) }),
+  ),
+  http.post('/agents/{agentId}/notes', async ({ params, request, response }) => {
     const { text } = await request.json();
     if (text.trim() === '' || text.length > 1000)
       return response('default').json(problem(422), { status: 422 });
     const now = new Date().toISOString();
     const n: Note = {
       id: id(),
-      assistantId: params.assistantId,
+      agentId: params.agentId,
       text,
       createdAt: now,
       updatedAt: now,
@@ -201,7 +207,7 @@ export const memoryHandlers = [
     notesChanged(n);
     return response(201).json(n);
   }),
-  http.patch('/assistant-notes/{noteId}', async ({ params, request, response }) => {
+  http.patch('/agent-notes/{noteId}', async ({ params, request, response }) => {
     const n = ownNote(params.noteId);
     const { text } = await request.json();
     if (!n) return response('default').json(problem(404), { status: 404 });
@@ -211,7 +217,7 @@ export const memoryHandlers = [
     notesChanged(n);
     return response(200).json(n);
   }),
-  http.delete('/assistant-notes/{noteId}', ({ params, response }) => {
+  http.delete('/agent-notes/{noteId}', ({ params, response }) => {
     const n = ownNote(params.noteId);
     if (!n) return response('default').json(problem(404), { status: 404 });
     state.notes = state.notes.filter((x) => x.id !== n.id);
@@ -239,7 +245,7 @@ export function resetMemoryMock() {
     channelId: general.id,
     state: 'confirmed',
     inEffect: true,
-    by: { kind: 'assistant' },
+    by: { kind: 'agent' },
     closed: false,
     proposedBy: mockReleaseHelper()?.id ?? me(),
     createdAt: now,
@@ -282,7 +288,7 @@ export function resetMemoryMock() {
     state.notes = [
       {
         id: id(),
-        assistantId: assistant.id,
+        agentId: assistant.id,
         text: 'I prefer short answers in bullet points.',
         createdAt: now,
         updatedAt: now,
@@ -326,7 +332,7 @@ function automationEntries(now: string): Entry[] {
       text: 'Are the v0.4 release notes final?',
       messageId: flaky.id,
       inEffect: false,
-      by: { kind: 'assistant', runId: crypto.randomUUID() },
+      by: { kind: 'agent', runId: crypto.randomUUID() },
       proposedBy: mockReleaseHelper()?.id ?? me(),
       requestedBy: me(),
       foreignInput: [

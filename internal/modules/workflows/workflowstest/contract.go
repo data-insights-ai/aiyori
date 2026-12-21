@@ -37,6 +37,17 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a policy only from the version stored", func(t *testing.T) { policy(t, open(t)) })
 	t.Run("a channel's limits only from the version stored", func(t *testing.T) { channelLimits(t, open(t), at) })
 	t.Run("the enabled workflows of a command", func(t *testing.T) { commanded(t, open(t), newWorkflow) })
+	t.Run("a version's confirmations, and the step of a posted message", func(t *testing.T) { confirmed(t, open(t), newWorkflow) })
+	t.Run("a version waits for its confirmer while a run of it is open", func(t *testing.T) { waitsToConfirm(t, open(t)) })
+	t.Run("a person's own workflows: theirs alone, counted per person, erased with them", func(t *testing.T) {
+		personal(t, open(t), newWorkflow)
+	})
+	t.Run("a legal hold keeps the runs of a deleted workflow", func(t *testing.T) { deletedUnderHold(t, open(t)) })
+	t.Run("a deleted workflow's held open runs end as canceled", func(t *testing.T) { openHeldRunsEnd(t, open(t)) })
+	t.Run("held deleted workflows never stop the purge of those behind", func(t *testing.T) { purgedBehindHeld(t, open(t)) })
+	t.Run("a legal hold keeps the runs of an erased person's own workflow", func(t *testing.T) { erasedUnderHold(t, open(t)) })
+	t.Run("a person's own workflow's trigger is armed everywhere", func(t *testing.T) { personArmed(t, open(t)) })
+	t.Run("a person's own runs are not among the busiest", func(t *testing.T) { personNotBusiest(t, open(t)) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.
@@ -124,7 +135,7 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 		t.Fatalf("written: %+v %v", written, err)
 	}
 	at := time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)
-	paused, err := s.ErasePerson(t.Context(), owner, at)
+	paused, _, err := s.ErasePerson(t.Context(), owner, at, NoHolds)
 	if err != nil || len(paused) != 1 || paused[0].ID != w.ID {
 		t.Fatalf("only the enabled workflow is paused: %+v %v", paused, err)
 	}
@@ -140,7 +151,7 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(written) != 0 {
 		t.Errorf("versions written after erasure: %+v %v", written, err)
 	}
-	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
@@ -215,7 +226,7 @@ func pausedReason(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(listed) == 0 || listed[0].PausedReason != "" {
 		t.Errorf("the workspace's list of it: %+v %v", listed, err)
 	}
-	erased, err := s.ErasePerson(t.Context(), w.OwnerID, w.UpdatedAt.Add(time.Hour))
+	erased, _, err := s.ErasePerson(t.Context(), w.OwnerID, w.UpdatedAt.Add(time.Hour), NoHolds)
 	if err != nil || len(erased) != 1 {
 		t.Fatal(erased, err)
 	}

@@ -1,25 +1,26 @@
 -- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.channel_id = $1
+WHERE w.channel_id = $1 AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id;
 
 -- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id = $1;
+WHERE w.id = $1 AND w.deleted_at IS NULL;
 
 -- name: AllWorkflows :many
--- The workspace's workflows for its admins, by id after a cursor.
+-- The workspace's workflows for its admins, by id after a cursor; never a person's,
+-- which only that person sees.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.id > sqlc.arg(after)::uuid
+WHERE w.id > sqlc.arg(after)::uuid AND w.scope <> 'person' AND w.deleted_at IS NULL
 ORDER BY w.id
 LIMIT sqlc.arg(max_workflows);
 
@@ -27,14 +28,24 @@ LIMIT sqlc.arg(max_workflows);
 -- Locks the row until the transaction ends and reads every field a
 -- change may write, so an update applies only to the state it was
 -- computed from.
-SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 FOR UPDATE;
+SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
 
 -- name: OwnedWorkflows :many
+-- The workflows a person owns: the channels' they own, and their own.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.owner_id = $1
+WHERE (w.owner_id = sqlc.arg(user_id)::uuid OR w.person_id = sqlc.arg(user_id)::uuid) AND w.deleted_at IS NULL
+ORDER BY w.created_at, w.id;
+
+-- name: PersonWorkflows :many
+-- A person's own workflows.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id, w.person_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.person_id = $1 AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id;
 
 -- name: LabeledWorkflows :many
@@ -46,15 +57,18 @@ SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = sqlc.arg(channel_id)::uuid
-WHERE w.scope = 'workspace' AND w.label_id = ANY(sqlc.arg(label_ids)::uuid[])
+WHERE w.scope = 'workspace' AND w.label_id = ANY(sqlc.arg(label_ids)::uuid[]) AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id;
 
 -- name: CountChannelWorkflows :one
-SELECT count(*) FROM workflows.workflows WHERE channel_id = $1;
+SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AND deleted_at IS NULL;
+
+-- name: CountPersonWorkflows :one
+SELECT count(*) FROM workflows.workflows WHERE person_id = $1 AND deleted_at IS NULL;
 
 -- name: InsertWorkflow :exec
-INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(label_id), sqlc.narg(account_id));
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(label_id), sqlc.narg(account_id), sqlc.narg(person_id));
 
 -- name: PauseInChannel :execrows
 -- Pauses a workspace workflow in one channel; one paused there stays
@@ -68,6 +82,9 @@ DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 
 -- name: PausedIn :one
 SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2);
+
+-- name: ResumedIn :one
+SELECT resumed_at FROM workflows.channel_resumes WHERE workflow_id = $1 AND channel_id = $2;
 
 -- name: ResumeInChannel :execrows
 -- Ends a workspace workflow's pause in one channel.
@@ -152,8 +169,8 @@ SELECT * FROM workflows.policy;
 -- at once the second finds the row and stores nothing.
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
-    retention_days, updated_by, updated_at)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+    retention_days, updated_by, updated_at, person_workflows, workflows_per_person)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdatePolicy :execrows
@@ -166,7 +183,8 @@ UPDATE workflows.policy SET version = sqlc.arg(version), creators = sqlc.arg(cre
     run_depth = sqlc.arg(run_depth), steps_per_definition = sqlc.arg(steps_per_definition),
     branches_per_parallel = sqlc.arg(branches_per_parallel), min_interval_minutes = sqlc.arg(min_interval_minutes),
     data_per_run = sqlc.arg(data_per_run), retention_days = sqlc.arg(retention_days), updated_by = sqlc.narg(updated_by),
-    updated_at = sqlc.arg(updated_at)
+    updated_at = sqlc.arg(updated_at), person_workflows = sqlc.arg(person_workflows),
+    workflows_per_person = sqlc.arg(workflows_per_person)
 WHERE version = sqlc.arg(from_version);
 
 -- name: UnnamePolicy :exec
@@ -214,10 +232,10 @@ UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1;
 -- The enabled workflows whose current trigger is the command, of every
 -- scope.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id
+    w.paused_reason, w.label_id, w.person_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text AND w.deleted_at IS NULL
 ORDER BY w.created_at, w.id;
 
 -- name: ResumedSince :one

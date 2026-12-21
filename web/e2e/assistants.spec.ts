@@ -12,25 +12,29 @@ test('the assistants sections are accessible; an admin creates, changes and disa
   await expect(page.getByRole('tab', { name: 'Yours', selected: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Research Aid', exact: true })).toBeVisible();
   await expectAccessible(page);
-  // Every kind's "New …" stays inside the page, on a phone too.
+  // The one "New agent" stays inside the page, on a phone too.
   const tab = page.getByRole('tabpanel', { name: 'Yours' });
   const width = page.viewportSize()?.width ?? 0;
-  for (const label of ['New assistant', 'New service account']) {
-    const box = await tab.getByRole('button', { name: label }).boundingBox();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
-  }
+  const box = await tab.getByRole('button', { name: 'New agent' }).boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
   await expect(tab.getByRole('region', { name: 'Your agents' })).toBeVisible();
 
   await openTab(page, 'Administration', 'Agents');
-  await expect(page.getByText('No AI key is in place')).toBeVisible();
+  await expect(page.getByText('No AI provider is in place')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Release Helper', exact: true })).toBeVisible();
   await expectAccessible(page);
 
-  const create = await openNew(page, 'New assistant');
+  // "New agent" asks where it runs first, then shows that runtime's form.
+  const where = await openNew(page, 'New agent');
+  await expectAccessible(page);
+  await where.getByRole('radio', { name: /^In Aiyori/ }).check();
+  await where.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('group', { name: 'Where it runs' })).toBeHidden();
+  const create = page.getByRole('dialog', { name: 'New agent', exact: true });
   await create.getByLabel('Name').fill('Support Desk');
   await create.getByLabel('Instructions').fill('Answer customers kindly.');
   await expectAccessible(page);
-  await create.getByRole('button', { name: 'Create assistant' }).click();
+  await create.getByRole('button', { name: 'Create agent' }).click();
   await expect(create).toBeHidden();
 
   const desk = await openRecord(page, 'Support Desk');
@@ -50,7 +54,7 @@ test('an assistant’s message in a channel is marked', async ({ page }) => {
   await join(page, 'Ada');
   // The inbox on the start page links #engineering too; the sidebar opens it.
   await openConversation(page, /^engineering/);
-  const message = page.getByRole('article', { name: /^Release Helper, assistant, at/ });
-  await expect(message.getByText('Assistant', { exact: true })).toBeVisible();
+  const message = page.getByRole('article', { name: /^Release Helper, agent, at/ });
+  await expect(message.getByText('Agent', { exact: true })).toBeVisible();
   await expectAccessible(page);
 });

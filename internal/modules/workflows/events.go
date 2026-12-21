@@ -34,21 +34,30 @@ func OverviewPayload() ([]byte, error) {
 type Event struct {
 	ChannelID  uuid.UUID
 	WorkflowID uuid.UUID
+	// PersonID is a person's workflow's person, whose own topic alone hears
+	// of it; such a workflow has no ChannelID.
+	PersonID uuid.UUID
 	// Labeled are the channels a workspace workflow's label reaches, each
 	// told of its change as its own; such a workflow has no ChannelID.
 	Labeled []uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Enables: the change writes or enables the workflow's version, so the
+	// Update's writer becomes its enabler (Store.EnablerOf), stored with it.
+	Enables bool
 	// Commands: the change may change the composers' slash commands (a
 	// workflow with a command), so module.SlashCommandsChanged goes out
 	// with it, to everyone, without ids.
 	Commands bool
 }
 
-// Each is the event once per channel whose list shows the change: the
-// workflow's channel, and each channel its label reaches.
+// Each is the event once per list that shows the change: the workflow's
+// channel, each channel its label reaches, or a person's own list.
 func (e Event) Each() []Event {
 	var out []Event
+	if e.PersonID != (uuid.UUID{}) {
+		out = append(out, Event{PersonID: e.PersonID, WorkflowID: e.WorkflowID})
+	}
 	if e.ChannelID != (uuid.UUID{}) {
 		out = append(out, Event{ChannelID: e.ChannelID, WorkflowID: e.WorkflowID})
 	}
@@ -58,14 +67,26 @@ func (e Event) Each() []Event {
 	return out
 }
 
-// Topic is the channel's realtime topic.
-func (e Event) Topic() string { return chat.ChannelTopic(e.ChannelID) }
+// Topic is the channel's realtime topic, or the person's own.
+func (e Event) Topic() string { return topicOf(e.ChannelID, e.PersonID) }
+
+// topicOf is a channel's topic, or a person's when personID is set.
+func topicOf(channelID, personID uuid.UUID) string {
+	if personID != (uuid.UUID{}) {
+		return chat.UserTopic(personID)
+	}
+	return chat.ChannelTopic(channelID)
+}
 
 // Payload is the event as the browser receives it:
 // {"type":"workflow.changed","channelId":"…","workflowId":"…"}, without
-// workflowId when the channel's own limits changed.
+// workflowId when the channel's own limits changed, and without channelId
+// for a person's workflow.
 func (e Event) Payload() ([]byte, error) {
-	out := map[string]string{"type": EventChanged, "channelId": e.ChannelID.String()}
+	out := map[string]string{"type": EventChanged}
+	if e.PersonID == (uuid.UUID{}) {
+		out["channelId"] = e.ChannelID.String()
+	}
 	if e.WorkflowID != (uuid.UUID{}) {
 		out["workflowId"] = e.WorkflowID.String()
 	}
@@ -76,7 +97,11 @@ func (e Event) Payload() ([]byte, error) {
 // last one's channel; with a command among them, the menus' too.
 func eventOf(ws ...Workflow) Event {
 	w := ws[len(ws)-1]
-	return Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: HasCommand(ws...)}
+	ev := Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: HasCommand(ws...)}
+	if w.Personal() {
+		ev.PersonID = w.OwnerID
+	}
+	return ev
 }
 
 // HasCommand reports whether one of ws registers a slash command, whose
@@ -113,27 +138,35 @@ type RunEvent struct {
 	ChannelID  uuid.UUID
 	WorkflowID uuid.UUID
 	RunID      uuid.UUID
+	// PersonID is a person's workflow's run's person (Run.PersonID), whose
+	// own topic alone hears of it.
+	PersonID uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Unconfirmed are versions whose calls now wait for their confirmer,
+	// kept with the move (AskStore.UnconfirmedOf).
+	Unconfirmed []Unconfirmed
 	// Acted is what a step's effect is audited as (workflow_step.acted), in
 	// the move's transaction too: a job that runs again after a move that
 	// failed acts once, and is audited once.
 	Acted []audit.Entry
 }
 
-// Topic is the run's channel's realtime topic.
-func (e RunEvent) Topic() string { return chat.ChannelTopic(e.ChannelID) }
+// Topic is the run's channel's realtime topic, or its person's.
+func (e RunEvent) Topic() string { return topicOf(e.ChannelID, e.PersonID) }
 
 // Payload is the event as the browser receives it.
 func (e RunEvent) Payload() ([]byte, error) {
-	return json.Marshal(map[string]string{
-		"type": EventRunChanged, "channelId": e.ChannelID.String(), "workflowId": e.WorkflowID.String(), "runId": e.RunID.String(),
-	}, json.Deterministic(true))
+	out := map[string]string{"type": EventRunChanged, "workflowId": e.WorkflowID.String(), "runId": e.RunID.String()}
+	if e.PersonID == (uuid.UUID{}) {
+		out["channelId"] = e.ChannelID.String()
+	}
+	return json.Marshal(out, json.Deterministic(true))
 }
 
 // RunEventOf is the event of r's change.
 func RunEventOf(r Run) RunEvent {
-	return RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID}
+	return RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID, PersonID: r.PersonID}
 }
 
 // LabelsChanged is chat's news that a channel's labels changed: a label

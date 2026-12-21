@@ -28,7 +28,7 @@ func (h *Handlers) policy(p compliance.Policy) api.RetentionPolicy {
 	f := h.service.Fixed()
 	return api.RetentionPolicy{
 		MessageDays: p.MessageDays, NotificationReadDays: p.NotificationReadDays, NotificationDays: p.NotificationDays,
-		AssistantRunDays: int(f.RunRetention / compliance.Day), AuditDays: int(f.AuditRetention / compliance.Day),
+		AgentRunDays: int(f.RunRetention / compliance.Day), AuditDays: int(f.AuditRetention / compliance.Day),
 	}
 }
 

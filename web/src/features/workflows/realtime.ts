@@ -4,7 +4,8 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { RealtimeEvent } from '../../realtime/contract';
 import { workflowKeys } from './queries';
 
-/** A channel's workflow was created, changed, enabled, paused or deleted,
+/** A channel's workflow (or the caller's own, without channelId) was
+ * created, changed, enabled, paused or deleted,
  * or its own limits changed (no workflowId), or one of its runs started,
  * moved on or ended; or, for an admin, a workflow of the workspace
  * changed (no ids: the overview refetches); or a channel's labels
@@ -25,7 +26,11 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
     ];
   }
   if (event.type !== 'workflow.changed') return undefined;
-  if (!event.channelId) return [workflowKeys.all];
+  // A person's own workflow, told on their topic alone, names no channel.
+  if (!event.channelId)
+    return event.workflowId
+      ? [workflowKeys.own, workflowKeys.workflow(event.workflowId)]
+      : [workflowKeys.all];
   if (!event.workflowId) {
     return [workflowKeys.channel(event.channelId), workflowKeys.limits(event.channelId)];
   }

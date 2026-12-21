@@ -3,7 +3,7 @@ import type { QueryKey } from '@tanstack/react-query';
 
 import type { RealtimeEvent } from '../../realtime/contract';
 import { holdingKey } from '../../realtime/holding';
-import { connectKeys, identityKeys, keyKeys, myServiceAccountKeys, signOnKeys } from './queries';
+import { connectKeys, identityKeys, keyKeys, myExternalAgentKeys, signOnKeys } from './queries';
 
 /** The queries an identity event makes stale; undefined for other events. */
 export function identityEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
@@ -16,7 +16,7 @@ export function identityEventKeys(event: RealtimeEvent): QueryKey[] | undefined 
     return event.userId
       ? [
           holdingKey(identityKeys.users, event.userId),
-          holdingKey(myServiceAccountKeys, event.userId),
+          holdingKey(myExternalAgentKeys, event.userId),
         ]
       : [];
   return byType[event.type];

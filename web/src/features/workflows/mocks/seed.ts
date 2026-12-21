@@ -11,7 +11,7 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 // through and one that failed, a welcome the engine paused after failed
 // runs, and a command anyone there starts; and the admins' workspace
 // workflow on the label customer, which a channel with it lists, paused
-// in #general alone.
+// in #general alone; and Ada's own digest, beside another person's own.
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 9, minutes)).toISOString();
 
@@ -80,7 +80,7 @@ function standupRuns(w: Workflow, message: string): WorkflowRun[] {
         {
           path: '/steps/1',
           stepId: 'sum',
-          kind: 'assistant',
+          kind: 'agent',
           state: 'succeeded',
           startedAt: at(20),
           endedAt: at(21),
@@ -106,7 +106,7 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     trigger: { kind: 'schedule', everyMinutes: 1440 },
     steps: [
       { id: 'ask', kind: 'ask', question: 'What are you working on today?', actions: ['Done'] },
-      { id: 'sum', kind: 'assistant', instruction: 'Sum up the answers.' },
+      { id: 'sum', kind: 'agent', instruction: 'Sum up the answers.' },
     ],
   });
   const welcome = workflow(
@@ -131,10 +131,20 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     }),
     scope: 'workspace',
     // Paused in #general alone, where billing refused an assistant step.
-    pauses: [{ channelId: general.id, reason: 'assistantLimit', pausedAt: at(120) }],
+    pauses: [{ channelId: general.id, reason: 'agentLimit', pausedAt: at(120) }],
   };
+  // Ada's own digest, which nobody else sees, and another person's.
+  const own = (ownerId: string | undefined, name: string): Workflow => ({
+    ...workflow(ownerId ? { ownerId } : {}, name, {
+      trigger: { kind: 'schedule', everyMinutes: 1440 },
+      steps: [{ id: 'say', kind: 'post', place: general.id, text: 'Good morning' }],
+    }),
+    scope: 'person',
+  });
+  const digest = own(owner, 'Morning digest');
+  const theirs = own(mockAccounts()[1]?.id, 'Their reminder');
   return {
-    workflows: [standup, welcome, help, checkIn],
+    workflows: [standup, welcome, help, checkIn, digest, theirs],
     runs: standupRuns(standup, newestIn(general.id)),
   };
 }

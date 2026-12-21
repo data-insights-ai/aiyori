@@ -39,7 +39,12 @@ func (s *Service) Work(ctx context.Context) error {
 			break
 		}
 	}
-	_, err := s.Store.DeleteDeliveriesBefore(ctx, s.Now().Add(-s.Keep))
+	if _, err := s.Store.DeleteDeliveriesBefore(ctx, s.Now().Add(-s.Keep)); err != nil {
+		return err
+	}
+	// A webhook trigger's body nobody took (the workflows module was off)
+	// goes with the log.
+	_, err := s.Store.DeleteReceivedBefore(ctx, s.Now().Add(-s.Keep))
 	return err
 }
 
@@ -103,6 +108,9 @@ func (s *Service) deliveryEvent(ctx context.Context, d integrations.Delivery) (i
 	if err != nil {
 		return integrations.Event{}, false, err
 	}
+	if e, ok := settledEvent(h, d); ok || h.Kind == integrations.KindEndpoint {
+		return e, ok, nil
+	}
 	if h.Kind != integrations.KindAccount {
 		return integrations.DeliveryEvent(d), true, nil
 	}
@@ -114,20 +122,6 @@ func (s *Service) deliveryEvent(ctx context.Context, d integrations.Delivery) (i
 		return integrations.Event{}, false, err
 	}
 	return integrations.AccountDeliveryEvent(account, d), true, nil
-}
-
-// outgoingPayload is what an outgoing webhook receives.
-type outgoingPayload struct {
-	Type         string    `json:"type"`
-	DeliveryID   uuid.UUID `json:"deliveryId"`
-	WebhookID    uuid.UUID `json:"webhookId"`
-	ChannelID    uuid.UUID `json:"channelId"`
-	ChannelName  string    `json:"channelName"`
-	MessageID    uuid.UUID `json:"messageId"`
-	AuthorID     uuid.UUID `json:"authorId"`
-	ThreadRootID uuid.UUID `json:"threadRootId,omitzero"`
-	Markdown     string    `json:"markdown"`
-	CreatedAt    time.Time `json:"createdAt"`
 }
 
 // Reply is what an outside service may answer: text to post, in
@@ -155,6 +149,9 @@ func (s *Service) attempt(ctx context.Context, d integrations.Delivery) integrat
 	}
 	if h.Kind == integrations.KindAccount {
 		return s.attemptAccount(ctx, h, d)
+	}
+	if h.Kind == integrations.KindEndpoint {
+		return s.attemptCall(ctx, h, d)
 	}
 	if h.PausedAt != nil {
 		d.Status, d.NextAttemptAt, d.Error = egress.DeliverySkipped, nil, "the webhook is paused"
@@ -203,7 +200,7 @@ func (s *Service) payload(ctx context.Context, h integrations.Integration, d int
 	if err != nil {
 		return nil, uuid.UUID{}, err
 	}
-	body, err := json.Marshal(outgoingPayload{
+	body, err := json.Marshal(integrations.MessagePostedPayload{
 		Type: "message.posted", DeliveryID: d.ID, WebhookID: h.ID, ChannelID: h.ChannelID, ChannelName: c.Name,
 		MessageID: m.ID, AuthorID: m.AuthorID, ThreadRootID: m.ThreadRootID, Markdown: bodies[m.ID], CreatedAt: m.CreatedAt,
 	})
@@ -215,7 +212,11 @@ func (s *Service) payload(ctx context.Context, h integrations.Integration, d int
 // request carries the token: the egress client drops it on a redirect to
 // another host, and neither the delivery log nor the audit log holds it.
 func (s *Service) Send(ctx context.Context, h integrations.Integration, body []byte, deliveryID uuid.UUID) (egress.Response, error) {
-	headers, err := egress.Signed(s.SecretOf(h.SecretSalt), body, s.Now, deliveryID.String())
+	signer, err := s.Signer(ctx, h)
+	if err != nil {
+		return egress.Response{}, err
+	}
+	headers, err := egress.Signed(s.SecretOf(signer.SecretSalt), body, s.Now, deliveryID.String())
 	if err != nil {
 		return egress.Response{}, err
 	}

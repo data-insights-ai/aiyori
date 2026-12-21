@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
 import { fail } from '../../../api/problem';
-import { freshly, identityKeys, keyKeys } from '..';
+import { freshly, keyKeys } from '..';
 
 export type ApiKeyRequest = components['schemas']['ApiKeyRequest'];
 
@@ -55,24 +55,12 @@ export function useRevokeMyKey() {
   });
 }
 
-export function useCreateServiceAccount() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: components['schemas']['ServiceAccountRequest']) => {
-      const { data, error, response } = await api.POST('/service-accounts', { body });
-      if (error) fail(error, response);
-      return data;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: identityKeys.users }),
-  });
-}
-
 export function useAccountKeys(userId: string) {
   return useQuery({
     queryKey: keyKeys.ofAccount(userId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/service-accounts/{userId}/api-keys', {
-        params: { path: { userId } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/api-keys', {
+        params: { path: { agentId: userId } },
       });
       if (error) fail(error, response);
       return data.items;
@@ -85,8 +73,8 @@ export function useCreateAccountKey(userId: string) {
   return useMutation({
     mutationFn: async (body: ApiKeyRequest) => {
       const { data, error, response } = await freshly(() =>
-        api.POST('/service-accounts/{userId}/api-keys', {
-          params: { path: { userId } },
+        api.POST('/agents/{agentId}/api-keys', {
+          params: { path: { agentId: userId } },
           body,
         }),
       );
@@ -101,8 +89,8 @@ export function useRevokeAccountKey(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (keyId: string) => {
-      const { error, response } = await api.DELETE('/service-accounts/{userId}/api-keys/{keyId}', {
-        params: { path: { userId, keyId } },
+      const { error, response } = await api.DELETE('/agents/{agentId}/api-keys/{keyId}', {
+        params: { path: { agentId: userId, keyId } },
       });
       if (error) fail(error, response);
     },
@@ -117,8 +105,8 @@ export function useEndOwnerAccess() {
   return useMutation({
     mutationFn: async ({ userId, keyId }: { userId: string; keyId: string }) => {
       const { error, response } = await api.DELETE(
-        '/service-accounts/{userId}/api-keys/{keyId}/owner-access',
-        { params: { path: { userId, keyId } } },
+        '/agents/{agentId}/api-keys/{keyId}/owner-access',
+        { params: { path: { agentId: userId, keyId } } },
       );
       if (error) fail(error, response);
     },

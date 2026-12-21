@@ -2,7 +2,10 @@
 
 package definition
 
-import "slices"
+import (
+	"regexp"
+	"slices"
+)
 
 // Schema is a kind as the catalog gives it: the JSON Schema of its fields
 // and of its results.
@@ -49,10 +52,19 @@ func schemaOf(k Kind, shared []Field) Schema {
 		}
 		results[name] = r
 	}
+	schema := map[string]any{"type": "object", "properties": results}
+	if len(k.Open) > 0 {
+		// An open result's names come from outside (open.go): each a text.
+		open := map[string]any{}
+		for _, o := range k.Open {
+			open["^"+regexp.QuoteMeta(o)+"[A-Za-z0-9_-]{1,64}$"] = map[string]any{"x-value-type": string(ValueText)}
+		}
+		schema["patternProperties"] = open
+	}
 	return Schema{
 		Kind:    k.Name,
 		Fields:  map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": props},
-		Results: map[string]any{"type": "object", "properties": results},
+		Results: schema,
 	}
 }
 
@@ -76,8 +88,14 @@ func fieldSchema(f Field) map[string]any {
 		s["type"], s["pattern"] = "string", timeOfDay.String()
 	case FieldCommand:
 		s["type"], s["pattern"] = "string", command.String()
-	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAssistant:
+	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAgent:
 		s["type"] = "string"
+	case FieldURL:
+		s["type"], s["format"], s["maxLength"] = "string", "uri", maxURL
+	case FieldFields:
+		s["type"], s["minProperties"], s["maxProperties"] = "object", 1, f.Max
+		s["propertyNames"] = map[string]any{"pattern": openName.String()}
+		s["additionalProperties"] = map[string]any{"type": "string", "minLength": 1, "maxLength": maxFieldValue}
 	default:
 		s["type"] = "array"
 		s["minItems"], s["maxItems"] = listMin(f), listMax(f)
@@ -118,6 +136,9 @@ func itemSchema(t FieldType) map[string]any {
 			"op":      map[string]any{"type": "string", "enum": []string{"equals", "contains", "greater", "empty"}},
 			"operand": map[string]any{"type": "string", "maxLength": maxOperand},
 		}}
+	case FieldBranches:
+		return map[string]any{"type": "object", "description": "a branch", "required": []string{"steps"}, "additionalProperties": false,
+			"properties": map[string]any{"steps": map[string]any{"type": "array", "minItems": 1, "maxItems": MaxSteps, "items": itemSchema(FieldSteps)}}}
 	}
 	return map[string]any{"type": "object", "description": "a step", "required": []string{"kind", "id"}}
 }

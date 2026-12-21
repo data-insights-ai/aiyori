@@ -112,3 +112,25 @@ func PostSystem(ctx context.Context, tx interface {
 ) error {
 	return tx.InsertMessage(ctx, Message{ID: uuid.NewV7(), ChannelID: channelID, AuthorID: author, CreatedAt: at, System: &s})
 }
+
+// Besides system lines, a message its author did not type shows so: the
+// name an integration posts under, or the workflow that posted it for a
+// person.
+
+// Persona is the display name and emoji icon an incoming webhook posts a
+// message under (Mattermost's and Slack's username and icon_emoji). The
+// icon is an emoji, never an image fetched for it, so showing the message
+// asks no outside host anything.
+type Persona struct {
+	Name  string `json:"name"`
+	Emoji string `json:"emoji,omitzero"`
+}
+
+// Automation is the person's own workflow that posted a message for them
+// (docs/explanation/workflows.md, "Identity"): readers see "for Ann, by workflow X", and no
+// workflow's trigger fires on it, so none loops on what it posted. Name
+// is the workflow's as it was then, since readers may not read it.
+type Automation struct {
+	WorkflowID uuid.UUID `json:"workflowId"`
+	Name       string    `json:"name"`
+}

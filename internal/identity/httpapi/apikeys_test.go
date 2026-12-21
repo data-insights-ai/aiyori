@@ -122,8 +122,8 @@ func TestTheScopesComeFromTheContract(t *testing.T) {
 		names = append(names, s.Scope)
 		byName[s.Scope] = s
 	}
-	want := "system:read identity:read identity:write workspace:read chat:read chat:write notifications:read " +
-		"notifications:write integrations:read integrations:write compliance:read compliance:write assistant:read " +
+	want := "system:read identity:read identity:write workspace:read chat:read chat:write notifications:read notifications:write " +
+		"proposals:read proposals:write integrations:read integrations:write compliance:read compliance:write assistant:read " +
 		"assistant:write billing:read billing:write skill:read skill:write assistant-confirmation:write connector:read connector:write " +
 		"dictation:read dictation:write encryption:read encryption:write calendar:read calendar:write drive:read drive:write " +
 		"documents:read documents:write my-mail:read my-mail:write holds:read holds:write agent:read agent:write meetings:write " +

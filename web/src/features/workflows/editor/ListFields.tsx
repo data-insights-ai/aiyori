@@ -12,7 +12,7 @@ import {
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { FieldProps } from './context';
+import { type FieldProps, useEditing } from './context';
 import { useReferenceLabel } from './TextValue';
 
 const strings = (v: unknown): string[] =>
@@ -122,9 +122,54 @@ export function LabelsField({ id, field, value, set, text }: FieldProps) {
   );
 }
 
+/** A parallel step's branches, each named by its place ("Branch 2 of 3"):
+ * one is removed while more than two remain, one more added up to the
+ * policy's limit, and a status line says so. Their steps are the
+ * builder's list and its graph, not this form. */
+export function BranchesField({ id, field, value, set, text }: FieldProps) {
+  const { t } = useTranslation();
+  const { announce, maxBranches } = useEditing();
+  const all = Array.isArray(value) ? (value as unknown[]) : [];
+  const max = maxBranches ?? field.schema.maxItems ?? 2;
+  return (
+    <FieldGroup id={id} field={field} text={text} gap={8}>
+      {all.map((_, b) => (
+        <div key={b} className="workflow-editor-row">
+          <span>{t('workflows.builder.branchOf', { n: b + 1, count: all.length })}</span>
+          {all.length > 2 && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                set(all.filter((_, i) => i !== b));
+                announce(t('workflows.builder.branchRemoved', { n: b + 1 }));
+              }}
+            >
+              {t('workflows.builder.removeBranch', { n: b + 1 })}
+            </Button>
+          )}
+        </div>
+      ))}
+      {all.length < max && (
+        <Toolbar>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              set([...all, { steps: [] }]);
+              announce(t('workflows.builder.branchAdded', { n: all.length + 1 }));
+            }}
+          >
+            {t('workflows.builder.addBranch')}
+          </Button>
+        </Toolbar>
+      )}
+    </FieldGroup>
+  );
+}
+
 /** A field of several controls, named as every field is: its label row
  * with the required mark, the controls, and the one line under them. */
-function FieldGroup({
+export function FieldGroup({
   id,
   field,
   text,

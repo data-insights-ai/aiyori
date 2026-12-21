@@ -3,11 +3,16 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"uuid"
+
+	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -16,27 +21,39 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
 )
 
-// Endpoint answers postWebhookMessage, the module's signed route
-// (x-endpoints): an outside tool posts with the webhook's token alone, in
-// the query (?token=) or the header X-Aiyori-Token. Verify checks the
-// token before the handler reads the message; its body is JSON whatever
-// its type, as curl -d sends a form.
+// Endpoint answers the module's signed routes (x-endpoints): an outside
+// tool posts with a token alone, in the query (?token=) or the header
+// X-Aiyori-Token, to an incoming webhook (postWebhookMessage) or to a
+// workflow's webhook trigger (postWorkflowWebhook). Verify checks the
+// token before the handler reads the body; the body is JSON whatever its
+// type, as curl -d sends a form.
 func Endpoint(s *webhooks.Service, message func(context.Context, chat.MessageView) api.Message) *module.Endpoint {
 	return &module.Endpoint{
 		Name: "an incoming webhook",
 		Verify: func(r *http.Request) error {
-			id, err := uuid.Parse(r.PathValue("webhookId"))
-			if err != nil {
-				return integrations.ErrBadToken
-			}
 			token := r.Header.Get("X-Aiyori-Token")
 			if token == "" {
 				token = r.URL.Query().Get("token")
+			}
+			if raw := r.PathValue("workflowId"); raw != "" {
+				id, err := uuid.Parse(raw)
+				if err != nil {
+					return integrations.ErrBadToken
+				}
+				return s.VerifyWorkflowToken(r.Context(), id, token)
+			}
+			id, err := uuid.Parse(r.PathValue("webhookId"))
+			if err != nil {
+				return integrations.ErrBadToken
 			}
 			return s.VerifyToken(r.Context(), id, token)
 		},
 		Serve: func(c module.Calls) (http.Handler, error) {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.PathValue("workflowId") != "" {
+					received(s, c, w, r)
+					return
+				}
 				m, err := post(s, r)
 				if err != nil {
 					c.Problem(w, r, err)
@@ -65,4 +82,35 @@ func post(s *webhooks.Service, r *http.Request) (chat.MessageView, error) {
 		return chat.MessageView{}, err
 	}
 	return s.Receive(r.Context(), id, in)
+}
+
+// received keeps the body of a verified POST to a workflow's webhook
+// trigger, a JSON object, and answers its id: the workflow's runs start
+// from it after the response.
+func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("workflowId")) // Verify parsed it
+	if err != nil {
+		c.Problem(w, r, integrations.ErrBadToken)
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, integrations.MaxReceived+1))
+	raw = bytes.TrimSpace(raw)
+	if err == nil && len(raw) > integrations.MaxReceived {
+		err = integrations.Invalid("body", fmt.Sprintf("at most %d bytes", integrations.MaxReceived))
+	}
+	if err == nil && (len(raw) == 0 || jsontext.Value(raw).Kind() != '{' || !jsontext.Value(raw).IsValid()) {
+		err = integrations.Invalid("body", "a JSON object")
+	}
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	got, err := s.ReceiveWorkflow(r.Context(), id, raw)
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.MarshalWrite(w, api.WorkflowWebhookReceived{Id: types.UUID(got)}) // the status is sent; a broken connection has no one to tell
 }

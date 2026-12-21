@@ -126,7 +126,7 @@ test('the files tab lists the channel files by kind', async () => {
 async function openAiTab() {
   await userEvent.click(screen.getByRole('link', { name: 'Details' }));
   await userEvent.click(await screen.findByRole('link', { name: 'Agents' }));
-  return within(await screen.findByRole('region', { name: 'What assistants do here' }));
+  return within(await screen.findByRole('region', { name: 'What agents do here' }));
 }
 
 test('an admin chooses what assistants do on the AI tab, and the header shows who reads along', async () => {
@@ -135,20 +135,20 @@ test('an admin chooses what assistants do on the AI tab, and the header shows wh
   const options = await openAiTab();
   expect(await options.findByText('Release Helper reads every message')).toBeInTheDocument();
   await userEvent.click(options.getByRole('button', { name: 'Edit' }));
-  const mode = options.getByRole('combobox', { name: /Assistants/ });
+  const mode = options.getByRole('combobox', { name: /Agents/ });
   expect(mode).toHaveValue(`observe:${channel(engineering)?.observerId ?? ''}`);
   await userEvent.selectOptions(mode, 'off');
   // Choosing applies nothing yet (WCAG 3.2.2); Save does.
-  expect(channel(engineering)).toMatchObject({ assistantMode: 'observe' });
+  expect(channel(engineering)).toMatchObject({ agentMode: 'observe' });
   await userEvent.click(options.getByRole('button', { name: 'Save' }));
   await waitFor(() => {
-    expect(channel(engineering)).toMatchObject({ assistantMode: 'off' });
+    expect(channel(engineering)).toMatchObject({ agentMode: 'off' });
   });
   expect(await options.findByText('Off: no AI in this channel')).toBeInTheDocument();
   await waitFor(() => {
     expect(options.getByRole('button', { name: 'Edit' })).toHaveFocus();
   });
-  expect(channel(engineering)).toMatchObject({ assistantMode: 'off' });
+  expect(channel(engineering)).toMatchObject({ agentMode: 'off' });
   expect(channel(engineering)?.observerId).toBeUndefined();
 });
 
@@ -179,14 +179,12 @@ test('a pause for billing says so, and an unlisted observer stays a choice', asy
   c.observePauseReason = 'spendingLimit';
   renderChat(`/channels/${engineering}`, pages);
   expect(
-    await screen.findByText('An assistant reads along, paused: spending limit reached'),
+    await screen.findByText('An agent reads along, paused: spending limit reached'),
   ).toBeInTheDocument();
   await userEvent.click((await openAiTab()).getByRole('button', { name: 'Edit' }));
-  const mode = await screen.findByRole('combobox', { name: /Assistants/ });
+  const mode = await screen.findByRole('combobox', { name: /Agents/ });
   expect(mode).toHaveValue(`observe:${c.observerId}`);
-  expect(
-    screen.getByRole('option', { name: 'An assistant reads every message' }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'An agent reads every message' })).toBeInTheDocument();
 });
 
 test('Resume now ends a pause for billing, and the settings follow changes elsewhere', async () => {
@@ -204,7 +202,7 @@ test('Resume now ends a pause for billing, and the settings follow changes elsew
   });
   expect(channel(engineering)?.observePausedUntil).toBeUndefined();
   // Another admin switches it off.
-  c.assistantMode = 'off';
+  c.agentMode = 'off';
   delete c.observerId;
   // What channel.updated does: the channel is fetched again.
   await userEvent.click(screen.getByRole('button', { name: 'refetch' }));

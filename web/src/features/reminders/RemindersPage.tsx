@@ -65,7 +65,7 @@ export function RemindersPage() {
       <ReminderTopics />
       <ReminderList due />
       <ReminderList due={false} />
-      <Panel title={t('schedule.assistantTasks.title')}>
+      <Panel title={t('schedule.agentTasks.title')}>
         <AssistantTasks />
       </Panel>
       {creating && (

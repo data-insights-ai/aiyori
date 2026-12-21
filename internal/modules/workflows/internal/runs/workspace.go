@@ -84,7 +84,8 @@ func actorID(w workflows.Workflow) uuid.UUID {
 // the channel (ownerLost otherwise); for a workspace workflow its account,
 // a member of the channel, which joins it while the workflow's label is
 // on it (placeLost otherwise; accountLost while the account is disabled).
-// A direct or encrypted conversation is never a place.
+// A direct or encrypted conversation is never a place. A person's workflow
+// acts as its person (personActor).
 func (s *Service) actor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
 	if w.Workspace() {
 		return s.workspaceActor(ctx, w, channelID)
@@ -92,6 +93,9 @@ func (s *Service) actor(ctx context.Context, w workflows.Workflow, channelID uui
 	owner, err := s.owner(ctx, w)
 	if err != nil {
 		return nil, workflows.ErrorOwnerLost, nil //nolint:nilerr // an owner who cannot act starts nothing; a step pauses the workflow
+	}
+	if w.Personal() {
+		return s.personActor(owner, channelID)
 	}
 	c, err := s.p.Chat.Channel(owner, channelID)
 	if refused(err) || err == nil && (c.Kind == chat.KindDirect || c.Encrypted) {

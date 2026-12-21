@@ -104,7 +104,7 @@ func (s *Service) ForgetMessage(ctx context.Context, messageID uuid.UUID) error 
 			return err
 		}
 		for _, e := range append(dropped, unlinked...) {
-			events.Add(EntryEvent(e))
+			events.Add(EntryEvent(e, ""))
 		}
 		for _, e := range dropped {
 			if err := TellDecided(ctx, tx, events, e, true, s.p.Now()); err != nil {

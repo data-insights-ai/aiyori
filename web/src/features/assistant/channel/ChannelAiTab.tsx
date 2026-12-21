@@ -10,7 +10,7 @@ import { ChannelAiSettings } from './ChannelAiSettings';
 /** A conversation's AI settings on its Agents tab, the one place of
  * them: for admins what assistants do there (off, mentions, an
  * observer), for everyone what starts its assistants and, for its owners
- * and admins, its skills, rules, connectors and keys. */
+ * and admins, its rules for agents and AI providers. */
 export function ChannelAiTab({ channel, admin }: { channel: Channel; admin: boolean }) {
   const me = useMe().data;
   const title = useTitle();

@@ -78,7 +78,7 @@ func evaluationSets(t *testing.T, s Stores) {
 	}
 	changed := beta
 	changed.Name, changed.Questions, changed.UpdatedAt = "gamma", []string{"What?"}, at(5)
-	if err := s.Feedback.UpdateEvaluationSet(ctx, changed, evaluationEvent); err != nil {
+	if err := s.Feedback.UpdateAgentEvaluationSet(ctx, changed, evaluationEvent); err != nil {
 		t.Fatal(err)
 	}
 	got := must(s.Feedback.EvaluationSet(ctx, beta.ID))(t)
@@ -87,7 +87,7 @@ func evaluationSets(t *testing.T, s Stores) {
 		t.Errorf("changed: %+v", got)
 	}
 	running := evaluate(t, s, evaluation(got, uuid.NewV7(), 6))
-	if err := s.Feedback.DeleteEvaluationSet(ctx, beta.ID, evaluationEvent); err != nil {
+	if err := s.Feedback.DeleteAgentEvaluationSet(ctx, beta.ID, evaluationEvent); err != nil {
 		t.Fatal(err)
 	}
 	if e := must(s.Feedback.Evaluation(ctx, running.ID))(t); e.SetID != (uuid.UUID{}) || e.SetName != "gamma" || len(e.Questions) != 1 {
@@ -97,8 +97,8 @@ func evaluationSets(t *testing.T, s Stores) {
 	unknown.ID = uuid.NewV7()
 	for name, err := range map[string]error{
 		"read":    second(s.Feedback.EvaluationSet(ctx, beta.ID)),
-		"changed": s.Feedback.UpdateEvaluationSet(ctx, unknown, evaluationEvent),
-		"deleted": s.Feedback.DeleteEvaluationSet(ctx, beta.ID, evaluationEvent),
+		"changed": s.Feedback.UpdateAgentEvaluationSet(ctx, unknown, evaluationEvent),
+		"deleted": s.Feedback.DeleteAgentEvaluationSet(ctx, beta.ID, evaluationEvent),
 	} {
 		if !errors.Is(err, assistant.ErrNotFound) {
 			t.Errorf("a gone set %s: %v", name, err)
@@ -122,7 +122,7 @@ func startedEvaluations(t *testing.T, s Stores) {
 	if err := s.Feedback.InsertEvaluation(ctx, evaluation(other, ada, 3), 1, evaluationEvent); !errors.Is(err, assistant.ErrRateLimited) {
 		t.Errorf("ada's second start within the hour at one an hour: %v", err)
 	}
-	if err := s.Feedback.DeleteEvaluation(ctx, first.ID, evaluationEvent); err != nil {
+	if err := s.Feedback.DeleteAgentEvaluation(ctx, first.ID, evaluationEvent); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Feedback.InsertEvaluation(ctx, evaluation(other, ada, 61), 1, evaluationEvent); !errors.Is(err, assistant.ErrRateLimited) {
@@ -197,13 +197,13 @@ func finishedEvaluations(t *testing.T, s Stores) {
 	if got := evaluationIDs(must(s.Feedback.Evaluations(ctx, set.AssistantID, second.ID, 10))(t)); !equalIDs(got, first.ID) {
 		t.Errorf("older than the second: %v", got)
 	}
-	if err := s.Feedback.DeleteEvaluation(ctx, first.ID, evaluationEvent); err != nil {
+	if err := s.Feedback.DeleteAgentEvaluation(ctx, first.ID, evaluationEvent); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Feedback.Evaluation(ctx, first.ID); !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("deleted: %v", err)
 	}
-	if err := s.Feedback.DeleteEvaluation(ctx, first.ID, evaluationEvent); !errors.Is(err, assistant.ErrNotFound) {
+	if err := s.Feedback.DeleteAgentEvaluation(ctx, first.ID, evaluationEvent); !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("deleted again: %v", err)
 	}
 	if err := s.Feedback.DeleteAssistantFeedback(ctx, []uuid.UUID{set.AssistantID}); err != nil {

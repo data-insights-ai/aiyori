@@ -189,7 +189,7 @@ func (s *Service) channelAssistant(ctx context.Context, channelID, id uuid.UUID)
 			return nil
 		}
 	}
-	return meetings.Invalid("assistantId", "an assistant that is a member of the channel")
+	return meetings.Invalid("agentId", "an assistant that is a member of the channel")
 }
 
 // sealTokens seals tokens into f, bound to the feed.

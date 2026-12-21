@@ -41,7 +41,7 @@ func NewEngine(now time.Time) *Engine {
 		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{},
 	}
 	e.People = &People{kinds: map[uuid.UUID]identity.Kind{}, admins: map[uuid.UUID]bool{}}
-	e.Workflows = workflows.NewService(workflows.Ports{Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now})
+	e.Workflows = workflows.NewService(workflows.Ports{Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now, Held: NoHolds})
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
 	})

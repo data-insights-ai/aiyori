@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { Toasts } from '@data-insights-ai/ui';
 import { userEvent } from '@testing-library/user-event';
 
 import { createQueryClient } from '../../../../app/queryClient';
-import { openRecord } from '../../../../test/dialogs';
 import { mockAccounts, resetIdentityMock } from '../../../identity/mocks/identity';
 import { useTopic } from '../../../../realtime/useTopic';
 import { resetSkillMock, skillMock } from '../../mocks/skills';
 import { proposeSkillElsewhere, resetSkillProposalMock } from '../../mocks/skillProposals';
 import { FileChange } from './FileChange';
-import { SkillProposalsPage } from './ProposalsPage';
+import { WaitingForYou } from '../../../notify';
 
 /** The caller's own topic, which the shell follows. */
 function MyTopic() {
@@ -25,10 +25,19 @@ function renderPage() {
   return render(
     <QueryClientProvider client={createQueryClient()}>
       <MyTopic />
-      <SkillProposalsPage />
+      <WaitingForYou />
+      <Toasts dismissLabel="Dismiss" />
     </QueryClientProvider>,
   );
 }
+
+/** Opens a proposal from its item in Waiting for you. */
+async function openRecord(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Review ${name}` }));
+  return within(await screen.findByRole('dialog', { name }));
+}
+
+const item = (name: string) => screen.queryByRole('region', { name });
 
 const releaseNotes = '0193a5d0-0000-7000-8000-0000000003a1';
 
@@ -48,7 +57,9 @@ test('a change shows every added line in words and its reason with the hidden ch
   expect(skillMock.find(releaseNotes)?.files.find((f) => f.path === 'SKILL.md')?.content).toContain(
     'Name the version first.',
   );
-  expect(screen.queryByRole('button', { name: 'release-notes' })).not.toBeInTheDocument();
+  await waitFor(() => {
+    expect(item('release-notes')).not.toBeInTheDocument();
+  });
 });
 
 test('the person edits a new skill before accepting it', async () => {
@@ -65,10 +76,12 @@ test('rejecting removes the proposal, and one proposed elsewhere arrives live', 
   renderPage();
   const dialog = await openRecord('meeting-notes');
   await userEvent.click(await dialog.findByRole('button', { name: 'Reject meeting-notes' }));
-  expect(await screen.findByRole('button', { name: 'release-notes' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'meeting-notes' })).not.toBeInTheDocument();
+  await waitFor(() => {
+    expect(item('meeting-notes')).not.toBeInTheDocument();
+  });
+  expect(item('release-notes')).toBeInTheDocument();
   proposeSkillElsewhere('weekly-report');
-  expect(await screen.findByRole('button', { name: 'weekly-report' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'weekly-report' })).toBeInTheDocument();
 });
 
 test('text that replaces a file that is no text is shown in full, with a note', () => {
@@ -88,4 +101,14 @@ test('text that replaces a file that is no text is shown in full, with a note', 
   expect(screen.getByText('curl example.org')).toBeInTheDocument();
   render(<FileChange file={{ path: 'assets/logo.png', proposed: asset }} />);
   expect(screen.getByText('Not a text file; it cannot be compared here.')).toBeInTheDocument();
+});
+
+test('a skill proposed for an agent says so, in its item and in its dialog', async () => {
+  renderPage();
+  await screen.findByRole('region', { name: 'release-notes' });
+  proposeSkillElsewhere('agent-notes', 'agent');
+  const proposed = await screen.findByRole('region', { name: 'agent-notes' });
+  expect(within(proposed).getByText(/For an agent/)).toBeInTheDocument();
+  const dialog = await openRecord('agent-notes');
+  expect(dialog.getByText('For an agent')).toBeInTheDocument();
 });

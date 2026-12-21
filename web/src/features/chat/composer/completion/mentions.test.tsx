@@ -233,8 +233,8 @@ test('in a direct conversation @ offers the assistants one may ask there, which 
   const list = await screen.findByRole('listbox', { name: 'People to mention' });
   const options = await within(list).findAllByRole('option');
   expect(options.map((o) => o.textContent)).toEqual([
-    'RHRelease Helperassistant, answers here without joining',
-    'RAResearch Aidassistant, answers here without joining',
+    'RHRelease Helperagent, answers here without joining',
+    'RAResearch Aidagent, answers here without joining',
   ]);
   await userEvent.keyboard('{Enter}{Enter}');
   // The assistant answers in the message's thread, though it is no member,

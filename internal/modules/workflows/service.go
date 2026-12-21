@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +26,9 @@ type Service struct {
 func NewService(p Ports) *Service {
 	if p.Ceilings == (Limits{}) {
 		p.Ceilings = DefaultCeilings
+	}
+	if p.Integrations == nil {
+		p.Integrations = noIntegrations{}
 	}
 	if p.Now == nil {
 		p.Now = time.Now
@@ -121,8 +123,8 @@ func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int)
 }
 
 // Create stores a channel's workflow at version 1, owned by the caller,
-// or a workspace workflow for an admin, which has no owner and is
-// written by them.
+// a workspace workflow for an admin, which has no owner and is written
+// by them, or a person's own workflow, owned by them.
 func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	p, pol, err := s.creator(ctx, r)
 	if err != nil {
@@ -147,8 +149,15 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err := s.clash(ctx, w); err != nil {
 		return Workflow{}, err
 	}
-	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
+	limit := pol.Limits.WorkflowsPerChannel
+	if w.Personal() {
+		limit = pol.WorkflowsPerPerson
+	}
+	w, err = s.insert(ctx, w, limit)
 	if err != nil {
+		return Workflow{}, err
+	}
+	if err := s.confirmIn(ctx, p, w); err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
@@ -157,8 +166,22 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 
 // creator is the caller who may create r and the policy that holds: a
 // channel's owner or an admin where the policy lets them write, and for
-// a workspace workflow an admin, under the workspace's policy.
+// a workspace workflow an admin, under the workspace's policy; a
+// person's workflow its person, under the workspace's limits.
 func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
+	if r.Scope == ScopePerson {
+		// Every person keeps their own while the policy lets them, whatever
+		// it says of who creates a channel's; its limits are the workspace's.
+		p, err := s.person(ctx)
+		if err != nil {
+			return p, Policy{}, err
+		}
+		if p.Limited() {
+			return p, Policy{}, fmt.Errorf("%w: a key limited to channels reaches no workflow without a channel", ErrForbidden)
+		}
+		pol, err := s.personPolicy(ctx)
+		return p, pol, err
+	}
 	if r.Scope == ScopeWorkspace {
 		p, err := admin(ctx)
 		if err != nil {
@@ -217,7 +240,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 			return Workflow{}, err
 		}
 	}
-	if err := s.save(ctx, next, w, newVersion, p.UserID, enabling); err != nil {
+	if err := s.save(ctx, p, next, w, newVersion, enabling); err != nil {
 		return Workflow{}, err
 	}
 	s.recordChange(ctx, p, w, next)
@@ -230,9 +253,15 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 // definition is a new version.
 func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, ch Change) (Workflow, error) {
 	takes := takesOver(w, ch)
-	owns := takes && !w.Workspace()
+	// A person's workflow stays its person's, the only one who changes it.
+	owns := takes && !w.Workspace() && !w.Personal()
 	if owns {
 		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
+			return Workflow{}, err
+		}
+	}
+	if w.Personal() && (ch.Definition != nil || ch.Enabled != nil && *ch.Enabled) {
+		if _, err := s.personPolicy(ctx); err != nil {
 			return Workflow{}, err
 		}
 	}
@@ -250,13 +279,22 @@ func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, 
 	return next, nil
 }
 
-// save stores next over read: a workspace workflow through its part,
-// which resumes it everywhere when it is enabled.
-func (s *Service) save(ctx context.Context, next, read Workflow, newVersion bool, by uuid.UUID, enabling bool) error {
+// save stores next over read as p wrote it: a workspace workflow through
+// its part, which resumes it everywhere when it is enabled. A version p
+// wrote or enabled in a browser session is confirmed with it.
+func (s *Service) save(ctx context.Context, p identity.Principal, next, read Workflow, newVersion, enabling bool) error {
+	var err error
 	if read.Workspace() {
-		return s.p.Workspaces.Save(ctx, next, read, newVersion, by, enabling)
+		err = s.p.Workspaces.Save(ctx, next, read, newVersion, p.UserID, enabling)
+	} else {
+		ev := eventOf(read, next)
+		ev.Enables = newVersion || enabling
+		err = s.p.Store.Update(ctx, next, read, newVersion, p.UserID, ev)
 	}
-	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(read, next))
+	if err != nil || !newVersion && !enabling {
+		return err
+	}
+	return s.confirmIn(ctx, p, next)
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:
@@ -325,38 +363,19 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	// First its token stops taking posts and its queued calls go, so a
+	// delete that fails after leaves a workflow whose delete is retried,
+	// never rows of a workflow that is gone.
+	if err := s.p.Integrations.RemoveWorkflow(ctx, id); err != nil {
+		return err
+	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, ev); err != nil {
+	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil
-}
-
-// record audits a workflow's change by identifiers only, never its texts.
-func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
-	details := map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)}
-	if w.Workspace() {
-		details = map[string]string{"labelId": w.LabelID.String(), "version": strconv.Itoa(w.Version)}
-	}
-	s.p.Audit.Record(ctx, audit.Entry{
-		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
-		Details: details,
-	})
-}
-
-// recordChange audits a new version or name, and a change of state.
-func (s *Service) recordChange(ctx context.Context, p identity.Principal, before, after Workflow) {
-	if before.Version != after.Version || before.Name != after.Name || before.Autonomy != after.Autonomy {
-		s.record(ctx, p, audit.WorkflowChanged, after)
-	}
-	switch {
-	case !before.Enabled && after.Enabled:
-		s.record(ctx, p, audit.WorkflowEnabled, after)
-	case before.Enabled && !after.Enabled:
-		s.record(ctx, p, audit.WorkflowPaused, after)
-	}
 }
 
 // MayCreate checks, without storing anything, that the caller may create

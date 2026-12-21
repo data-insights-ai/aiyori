@@ -52,7 +52,7 @@ account.
 
 Your tool may also **propose** a message instead of posting it: the
 `propose_message` tool (`proposeMessage` over HTTP) shows you a private
-preview at the top of Aiyori, which only you see. **Send** posts it as the
+preview in **Activity → Waiting for you**, which only you see. **Send** posts it as the
 tool, **Edit** lets you change the text first, and **Discard** drops it;
 nothing is posted before you decide. At most 20 proposals of one tool
 wait at once.
@@ -194,7 +194,7 @@ A realtime message names what changed with identifiers only; fetch the
 details with the operation that reads them.
 
 An agent behind a service account can be called instead of holding the
-WebSocket open: give the account a webhook (**Settings → Agents**, open the account, **Webhook**; or `setServiceAccountWebhook`).
+WebSocket open: give the account a webhook (**Settings → Agents**, open the agent, **Webhook**; or `setAgentWebhook`).
 Aiyori then POSTs to its https URL for each direct message to the
 account, each message that mentions it and each reply in a thread it
 follows (`accountReached`, `type` `direct_message`, `mention` or

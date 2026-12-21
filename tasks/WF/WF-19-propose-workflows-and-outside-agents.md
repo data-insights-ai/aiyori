@@ -11,7 +11,7 @@ depends: [WF-18]
 
 Done when:
 
-- Assistants get the tool `propose_workflow`: it stores a disabled
+- Hosted agents get the tool `propose_workflow`: it stores a disabled
   workflow the asker reviews in the builder and enables.
 - The `agent` step may ask an agent that runs outside. How long a run
   waits for an answer that may never come is a decision of its own,

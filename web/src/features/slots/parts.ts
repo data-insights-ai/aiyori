@@ -93,6 +93,15 @@ export interface ChannelHeaderPart {
  * (invocations). It shows nothing when it has nothing to say. */
 export type ChannelNoticePart = Part<{ channel: Channel }>;
 
+/** How Waiting for you in Activity shows a kind of proposal (notify's
+ * listProposals), deciding it in place: the feature of the module that
+ * keeps that kind gives it. A kind no feature shows is left out, as the
+ * API asks of a client. */
+export interface ProposalPart {
+  kind: string;
+  Part: Part<{ proposal: components['schemas']['Proposal'] }>;
+}
+
 /** Whether an agent that is no member of a conversation may be mentioned
  * there by the reader (ADR 0040, mention without membership), given who
  * is a member: a hook, called on every render of the mention list. The
@@ -183,14 +192,20 @@ export type DraftedChannels = () => ReadonlySet<string>;
  * leaving and archiving (sharing it with another organization). */
 export type ChannelSettingsPart = Part<{ channel: Channel; admin: boolean }>;
 
-/** A section of a service account's dialog, after its keys: its owner's
- * own account (mine) or, in the administration, any account. `set` says
- * whether the caller may change what the part manages: the owner of a
- * person's account, an admin for the workspace's (its webhook). */
-export type ServiceAccountPart = Part<{
-  account: components['schemas']['User'];
-  set: boolean;
-}>;
+/** What a part of an outside agent's dialog reads of the agent: its
+ * Agent or its User. */
+export interface ExternalAgentRef {
+  id: string;
+  displayName: string;
+  ownerId?: string | undefined;
+  askable?: boolean | undefined;
+}
+
+/** A section of an outside agent's dialog, after its keys: its owner's
+ * own agent (mine) or, in the administration, any. `set` says whether
+ * the caller may change what the part manages: the owner of a person's
+ * agent, an admin for the organization's (its webhook). */
+export type ExternalAgentPart = Part<{ account: ExternalAgentRef; set: boolean }>;
 
 /** A part of a conversation's Agents tab, after its agents, policy and
  * yeses, where it is shown (the assistant's settings there). */
@@ -199,25 +214,25 @@ export interface AgentsTabPart {
   Part: Part<{ channel: Channel; admin: boolean }>;
 }
 
-/** One kind of agent on the Agents pages (ADR 0040), whose rows the
- * invocations feature lists from listAgents: assistants (hosted) and
- * service accounts (external or none), each with its own dialog and
- * "New …". */
+/** One runtime of the agents on the Agents pages (docs/explanation/agents.md, "One thing:
+ * the agent"), whose rows the invocations feature lists from listAgents:
+ * hosted (assistant) or external (identity). The page has one "New
+ * agent" that asks where it runs, then opens that runtime's form. */
 export interface AgentKind {
-  /** The agents' kind it handles, as listAgents names it. */
-  kind: 'assistant' | 'service';
-  /** One agent's record, opened from its row: its kind's own settings,
-   * as the caller manages them on that page. */
+  /** The runtime it handles, as listAgents names it. */
+  runtime: components['schemas']['AgentRuntime'];
+  /** One agent's dialog, opened from its row: its runtime's own
+   * sections, as the caller manages them on that page. */
   Dialog: Part<{ agentId: string; place: AgentPlace; onClose: () => void }>;
-  /** Its "New …" action and dialog, where the caller creates one: their
-   * own in the settings, the organization's in the administration.
-   * `onCreated` hears of the new agent. */
-  New?: Part<{ place: AgentPlace; onCreated: () => void }>;
+  /** The form that creates one, after "New agent" chose this runtime:
+   * the caller's own in the settings, the organization's in the
+   * administration. `onCreated` hears of the new agent. */
+  New: Part<{ place: AgentPlace; onCreated: () => void; onClose: () => void }>;
   /** What a row says of the agent beyond its runtime and grant (an
    * assistant's model), if anything. */
   Detail?: Part<{ agentId: string }>;
-  /** What its kind says above the list on the page (the organization's
-   * instructions, a missing AI key), if anything. */
+  /** What its runtime says above the list on the page (the organization's
+   * instructions, a missing AI provider), if anything. */
   Lead?: Part<{ place: AgentPlace }>;
 }
 

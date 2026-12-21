@@ -790,7 +790,7 @@ func (q *Queries) UsersByIDs(ctx context.Context, ids []uuid.UUID) ([]IdentityUs
 const usersPage = `-- name: UsersPage :many
 SELECT id, email, display_name, role, webauthn_handle, created_at, disabled_at, kind, created_by, owner_id, initials, deleted_at, email_confirmed_at, claimable, sign_on_refused_at FROM identity.users
 WHERE deleted_at IS NULL
-    AND ($1::text = '' OR kind = $1::text)
+    AND (cardinality($1::text[]) = 0 OR kind = ANY($1::text[]))
     AND ($2::text = '' OR role = $2::text)
     AND ($3::text = '' OR lower(display_name) LIKE lower($3::text) OR email ILIKE $3::text)
     AND (NOT $4::boolean OR (display_name, id) > ($5::text, $6::uuid))
@@ -799,7 +799,7 @@ LIMIT $7
 `
 
 type UsersPageParams struct {
-	Kind      string
+	Kinds     []string
 	Role      string
 	Pattern   string
 	Continues bool
@@ -808,14 +808,14 @@ type UsersPageParams struct {
 	RowLimit  int32
 }
 
-// The accounts by name; kind and pattern (LIKE wildcards escaped) narrow
+// The accounts by name; kinds and pattern (LIKE wildcards escaped) narrow
 // them when set. With continues, the page goes on behind the cursor's key
 // (after_name, after_id), compared and never looked up. The pattern
 // matches as the trigram indexes are built (users_name_search on
 // lower(display_name), users_email_search on email), so they serve it.
 func (q *Queries) UsersPage(ctx context.Context, arg UsersPageParams) ([]IdentityUser, error) {
 	rows, err := q.db.Query(ctx, usersPage,
-		arg.Kind,
+		arg.Kinds,
 		arg.Role,
 		arg.Pattern,
 		arg.Continues,

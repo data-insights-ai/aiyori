@@ -47,6 +47,21 @@ func (s *Service) ConversationOf(ctx context.Context, channel uuid.UUID) (Conver
 	return s.rules.ConversationOf(ctx, channel)
 }
 
+// ChannelGrant is the grant of the channel the caller reads for agent,
+// set false without one (getAgentCapabilities).
+func (s *Service) ChannelGrant(ctx context.Context, channel, agent uuid.UUID) (reach string, documents, set bool, err error) {
+	c, err := s.rules.ConversationOf(ctx, channel)
+	if err != nil {
+		return "", false, false, err
+	}
+	for _, p := range c.Policies {
+		if p.AgentID == agent {
+			return string(p.Grant.Reach), p.Grant.Documents, true, nil
+		}
+	}
+	return "", false, false, nil
+}
+
 // SwitchConversation turns mention without membership off in a
 // conversation, or back to what the workspace says.
 func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off bool) (Conversation, error) {

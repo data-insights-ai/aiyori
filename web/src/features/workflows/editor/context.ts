@@ -16,11 +16,17 @@ export interface Editing {
   problemsAt: (pointer: string, below?: boolean) => string[];
   /** The step kinds the policy allows; undefined for every kind. */
   stepKinds: readonly string[] | undefined;
+  /** The most branches of a parallel step the policy allows; undefined
+   * until validateWorkflow said. */
+  maxBranches: number | undefined;
   /** Says a change away from the focus, such as a moved step. */
   announce: (text: string) => void;
   /** A workspace workflow's: its steps act in each run's channel, and
    * no other place may be named. */
   workspace: boolean;
+  /** A person's own workflow's: it has no channel, so every place is
+   * named. */
+  personal: boolean;
 }
 
 /** What a field's control gets: its value, how to change it, its texts

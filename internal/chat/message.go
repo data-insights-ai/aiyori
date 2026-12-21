@@ -68,6 +68,9 @@ type Message struct {
 	// message under, where its owner allows it; nil for every other
 	// message. The author stays the webhook's account.
 	Persona *Persona
+	// Automation names the person's own workflow that posted the message
+	// for its author; nil for every other message.
+	Automation *Automation
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card
@@ -124,10 +127,12 @@ type Thread struct {
 // reactions, all empty when deleted, and its thread, zero when it has no replies.
 type MessageView struct {
 	Message
-	// AuthorKind is what the author is; the web app marks an assistant's
-	// messages.
+	// AuthorKind is what the author is, which the modules decide by.
 	AuthorKind identity.Kind
-	Markdown   string
+	// AuthorParty is what the API shows the author as (ADR 0040); empty
+	// where only AuthorKind was looked up (AuthorPartyOrKind).
+	AuthorParty identity.Party
+	Markdown    string
 	// Ciphertext is, in an end-to-end encrypted channel, the current
 	// version as its author's browser encrypted it (Sealed); Markdown is
 	// empty there.
@@ -196,6 +201,10 @@ type NewMessage struct {
 	// Persona is the name and icon an integration posts under; only the
 	// integrations module sets it, after checking its webhook allows it.
 	Persona *Persona
+	// Automation marks the message as posted by the author's own workflow
+	// on their behalf; only the workflows module sets it, for the person
+	// whose workflow it runs, never the API.
+	Automation *Automation
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card
@@ -378,15 +387,6 @@ type noPresence struct{}
 
 func (noPresence) Online(context.Context, []uuid.UUID) ([]uuid.UUID, bool, error) {
 	return nil, false, nil
-}
-
-// Persona is the display name and emoji icon an incoming webhook posts a
-// message under (Mattermost's and Slack's username and icon_emoji). The
-// icon is an emoji, never an image fetched for it, so showing the message
-// asks no outside host anything.
-type Persona struct {
-	Name  string `json:"name"`
-	Emoji string `json:"emoji,omitzero"`
 }
 
 // News is what web push asks of a new message: when it became news, its

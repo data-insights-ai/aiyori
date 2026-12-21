@@ -103,8 +103,8 @@ func (f *Feedback) FinishEvaluation(_ context.Context, id uuid.UUID, state feedb
 	return nil
 }
 
-// DeleteEvaluation implements feedback.Store.
-func (f *Feedback) DeleteEvaluation(_ context.Context, id uuid.UUID, ev assistant.Event) error {
+// DeleteAgentEvaluation implements feedback.Store.
+func (f *Feedback) DeleteAgentEvaluation(_ context.Context, id uuid.UUID, ev assistant.Event) error {
 	defer f.lock()()
 	if _, ok := f.evaluations[id]; !ok {
 		return assistant.ErrNotFound

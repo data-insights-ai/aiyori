@@ -245,7 +245,7 @@ func TestTheOverviewListsWorkspaceWorkflowsApartWithTheirPauses(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []uuid.UUID{w.channel, w.other} {
-		if err := w.s.Pause(context.Background(), one.InChannel(c), workflows.ErrorAssistantLimit, time.Now()); err != nil {
+		if err := w.s.Pause(context.Background(), one.InChannel(c), workflows.ErrorAgentLimit, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -263,7 +263,7 @@ func TestTheOverviewListsWorkspaceWorkflowsApartWithTheirPauses(t *testing.T) {
 	for _, p := range first[0].Pauses {
 		pausedIn = append(pausedIn, p.ChannelID)
 	}
-	if !sameIDs(pausedIn, []uuid.UUID{w.channel, w.other}) || first[0].Pauses[0].Reason != workflows.ErrorAssistantLimit {
+	if !sameIDs(pausedIn, []uuid.UUID{w.channel, w.other}) || first[0].Pauses[0].Reason != workflows.ErrorAgentLimit {
 		t.Errorf("pauses: %+v", first[0].Pauses)
 	}
 	rest, last, err := w.s.ListWorkspace(w.as(w.admin), next, 1)
@@ -329,7 +329,7 @@ func TestAWorkspaceWorkflowNamesNoPlaceButALabel(t *testing.T) {
 		})
 	}
 	got, err := w.s.Validate(w.as(w.admin), w.workspace(`{"trigger":{"kind":"member"},"steps":[
-	  {"id":"hi","kind":"assistant","assistantId":"`+w.bot.String()+`","instruction":"Welcome.","thread":"none"}]}`))
+	  {"id":"hi","kind":"agent","agentId":"`+w.bot.String()+`","instruction":"Welcome.","thread":"none"}]}`))
 	if err != nil || len(got.Problems) != 0 || len(got.Places) != 0 {
 		t.Fatalf("valid: %+v %v", got, err)
 	}
@@ -381,12 +381,12 @@ func TestAWorkspaceWorkflowPausesInOneChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.s.Pause(context.Background(), created.InChannel(w.channel), workflows.ErrorAssistantLimit, time.Now()); err != nil {
+	if err := w.s.Pause(context.Background(), created.InChannel(w.channel), workflows.ErrorAgentLimit, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	here, _ := w.s.List(w.as(w.member), w.channel)
 	there, _ := w.s.List(w.as(w.owner), w.other)
-	if len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAssistantLimit {
+	if len(here) != 1 || here[0].Enabled || here[0].PausedReason != workflows.ErrorAgentLimit {
 		t.Errorf("paused here: %+v", here)
 	}
 	if len(there) != 1 || !there[0].Enabled {
@@ -439,7 +439,7 @@ func TestAnAdminResumesAWorkspaceWorkflowInOneChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []uuid.UUID{w.channel, w.other} {
-		if err := w.s.Pause(context.Background(), wf.InChannel(c), workflows.ErrorAssistantLimit, time.Now()); err != nil {
+		if err := w.s.Pause(context.Background(), wf.InChannel(c), workflows.ErrorAgentLimit, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

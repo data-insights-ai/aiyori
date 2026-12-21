@@ -101,7 +101,7 @@ func (s *Service) CreateKey(ctx context.Context, in NewKey) (KeyView, error) {
 		return KeyView{}, err
 	}
 	if !s.models.Catalog().Providers()[in.Provider] {
-		return KeyView{}, invalid("provider", "one of listAssistantModels")
+		return KeyView{}, invalid("provider", "one of listAgentModels")
 	}
 	if k.MonthlyLimit, k.PersonLimit, err = limitsFor(k.Scope, in.MonthlyLimit, in.PersonLimit); err != nil {
 		return KeyView{}, err
@@ -296,7 +296,7 @@ func (s *Service) record(ctx context.Context, action audit.Action, k Key) {
 			details[name] = limit.Text()
 		}
 	}
-	s.note(ctx, action, "ai-keys/"+k.ID.String(), details)
+	s.note(ctx, action, "ai-providers/"+k.ID.String(), details)
 }
 
 func (s *Service) note(ctx context.Context, action audit.Action, target string, details map[string]string) {

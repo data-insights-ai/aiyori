@@ -201,6 +201,10 @@ type Accounts interface {
 	ServiceAccountOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Kinds returns the kind of every id that is an account.
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// Parties returns what each of ids that is a service account is to the
+	// API (ADR 0040): an agent, a workflow's or a system account; one left
+	// out is an agent.
+	Parties(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Party, error)
 	// ActiveOf returns those of ids that are enabled accounts, in their order
 	// and without repeats, in one lookup.
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)

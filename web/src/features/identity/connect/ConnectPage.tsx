@@ -148,10 +148,7 @@ function approvalOf(
   expiresAt: string | undefined,
   widening: boolean,
 ): OAuthApproval {
-  const account =
-    d.account === newAccount
-      ? { newServiceAccount: d.name.trim() }
-      : { serviceAccountId: d.account };
+  const account = d.account === newAccount ? { newAgent: d.name.trim() } : { agentId: d.account };
   if (widening) return { scopes, ...account, messageIsYes: d.messageIsYes };
   return {
     scopes,
@@ -170,9 +167,9 @@ function Approval({ request }: { request: OAuthRequest }) {
   const approve = useApproveRequest(request.id);
   // A step-up (the tool asks for more) widens the grant there is, which
   // keeps its channels, end and the message's yes unless changed here.
-  const grantOn = (account: string) => request.granted?.find((g) => g.serviceAccountId === account);
+  const grantOn = (account: string) => request.granted?.find((g) => g.agentId === account);
   const [draft, setDraft] = useState<Draft>(() => ({
-    account: request.granted?.[0]?.serviceAccountId ?? newAccount,
+    account: request.granted?.[0]?.agentId ?? newAccount,
     name: request.client.name.slice(0, 100),
     unticked: [],
     channels: [],

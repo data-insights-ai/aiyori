@@ -55,7 +55,7 @@ func toConsent(c oauth.Consent) api.OAuthRequest {
 		granted := make([]api.OAuthGrantSummary, len(c.Granted))
 		for i, k := range c.Granted {
 			granted[i] = api.OAuthGrantSummary{
-				KeyId: types.UUID(k.ID), ServiceAccountId: types.UUID(k.UserID), Scopes: k.Scopes, ExpiresAt: k.ExpiresAt,
+				KeyId: types.UUID(k.ID), AgentId: types.UUID(k.UserID), Scopes: k.Scopes, ExpiresAt: k.ExpiresAt,
 				MessageIsYes: k.OwnerMessageYes,
 			}
 		}
@@ -68,11 +68,11 @@ func toConsent(c oauth.Consent) api.OAuthRequest {
 func (h *Handlers) ApproveOAuthRequest(ctx context.Context, r api.ApproveOAuthRequestRequestObject) (api.ApproveOAuthRequestResponseObject, error) {
 	b := r.Body
 	a := oauth.Approval{
-		NewServiceAccount: maybe.Value(b.NewServiceAccount), Scopes: b.Scopes, Channels: optionalUUIDs(b.Channels), ExpiresAt: b.ExpiresAt,
+		NewServiceAccount: maybe.Value(b.NewAgent), Scopes: b.Scopes, Channels: optionalUUIDs(b.Channels), ExpiresAt: b.ExpiresAt,
 		MessageIsYes: b.MessageIsYes,
 	}
-	if b.ServiceAccountId != nil {
-		a.ServiceAccountID = new(uuid.UUID(*b.ServiceAccountId))
+	if b.AgentId != nil {
+		a.ServiceAccountID = new(uuid.UUID(*b.AgentId))
 	}
 	to, err := h.parts.OAuth.Approve(ctx, uuid.UUID(r.RequestId), a)
 	if err != nil {
@@ -185,17 +185,17 @@ func (h *Handlers) DecideOwnerAccess(ctx context.Context, r api.DecideOwnerAcces
 	return api.DecideOwnerAccess200JSONResponse(toOwnerAccess(v)), nil
 }
 
-// EndOwnerAccess implements api.StrictServerInterface.
-func (h *Handlers) EndOwnerAccess(ctx context.Context, r api.EndOwnerAccessRequestObject) (api.EndOwnerAccessResponseObject, error) {
-	if err := h.parts.OAuth.EndOwnerAccess(ctx, uuid.UUID(r.UserId), uuid.UUID(r.KeyId)); err != nil {
-		return nil, err
+// EndAgentOwnerAccess implements api.StrictServerInterface.
+func (h *Handlers) EndAgentOwnerAccess(ctx context.Context, r api.EndAgentOwnerAccessRequestObject) (api.EndAgentOwnerAccessResponseObject, error) {
+	if err := h.parts.OAuth.EndOwnerAccess(ctx, uuid.UUID(r.AgentId), uuid.UUID(r.KeyId)); err != nil {
+		return nil, h.external(ctx, r.AgentId, err)
 	}
-	return api.EndOwnerAccess204Response{}, nil
+	return api.EndAgentOwnerAccess204Response{}, nil
 }
 
 func toOwnerAccess(v oauth.OwnerAccessView) api.OwnerAccessRequest {
 	out := api.OwnerAccessRequest{
-		Id: types.UUID(v.ID), KeyId: types.UUID(v.KeyID), ServiceAccountId: types.UUID(v.ServiceAccountID), Client: toClientSummary(v.Client, nil),
+		Id: types.UUID(v.ID), KeyId: types.UUID(v.KeyID), AgentId: types.UUID(v.ServiceAccountID), Client: toClientSummary(v.Client, nil),
 		Scopes: v.Scopes, Reason: v.Reason, State: api.OwnerAccessRequestState(v.State), CreatedAt: v.CreatedAt, Until: v.Until,
 		ChannelId: (*types.UUID)(v.ChannelID), MessageId: (*types.UUID)(v.MessageID),
 	}

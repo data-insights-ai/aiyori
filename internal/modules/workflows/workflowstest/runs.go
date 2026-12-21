@@ -40,12 +40,7 @@ func (s *Store) Triggered(_ context.Context, kind string, channelID uuid.UUID) (
 	defer s.mu.Unlock()
 	var out []workflows.Workflow
 	for _, w := range s.workflows {
-		var def struct {
-			Trigger struct {
-				Kind  string `json:"kind"`
-				Place string `json:"place"`
-			} `json:"trigger"`
-		}
+		var def trigger
 		if !w.Enabled || w.OwnerID == (uuid.UUID{}) || json.Unmarshal(w.Definition, &def) != nil {
 			continue
 		}
@@ -54,6 +49,37 @@ func (s *Store) Triggered(_ context.Context, kind string, channelID uuid.UUID) (
 		}
 	}
 	return out, nil
+}
+
+// trigger is the kind and place of a definition's trigger.
+type trigger struct {
+	Trigger struct {
+		Kind  string `json:"kind"`
+		Place string `json:"place"`
+	} `json:"trigger"`
+}
+
+// TriggeredEverywhere implements workflows.RunStore.
+func (s *Store) TriggeredEverywhere(_ context.Context, kind string, after uuid.UUID, limit int) ([]workflows.Armed, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Armed
+	for _, w := range s.workflows {
+		var def trigger
+		if w.Acts() && w.ID.Compare(after) > 0 && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == kind {
+			since, ok := s.enabledAt[w.ID]
+			if !ok {
+				since = w.CreatedAt
+			}
+			// A new version starts counting anew, as in the Postgres store.
+			if vs := s.versions[w.ID]; len(vs) > 0 && vs[len(vs)-1].CreatedAt.After(since) {
+				since = vs[len(vs)-1].CreatedAt
+			}
+			out = append(out, workflows.Armed{Workflow: clone(w), Since: since})
+		}
+	}
+	slices.SortFunc(out, func(a, b workflows.Armed) int { return a.ID.Compare(b.ID) })
+	return out[:min(limit, len(out))], nil
 }
 
 // InsertRun implements workflows.RunStore.
@@ -126,7 +152,7 @@ func (s *Store) RunsOf(_ context.Context, userID uuid.UUID) ([]workflows.Run, er
 	defer s.mu.Unlock()
 	var out []workflows.Run
 	for _, r := range s.sorted() {
-		if names(r, userID) {
+		if names(r, userID) || r.PersonID == userID {
 			out = append(out, cloneRun(r))
 		}
 	}
@@ -161,7 +187,7 @@ func (s *Store) ClaimStep(_ context.Context, runID uuid.UUID, step workflows.Ste
 	if i < 0 {
 		return workflows.StepRun{}, workflows.ErrNotFound
 	}
-	if r := s.runs[i]; r.State != workflows.RunRunning || r.Position != step.Path {
+	if r := s.runs[i]; r.State != workflows.RunRunning || !r.At(step.Path) {
 		return workflows.StepRun{}, fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
 	}
 	if j := s.stepIndex(runID, step.Path); j >= 0 {
@@ -203,6 +229,7 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 			s.Audit.Record(context.Background(), e)
 		}
 	}
+	s.keepUnconfirmed(ev.Unconfirmed)
 	s.runEvents = append(s.runEvents, ev)
 	if next.State.Ended() && holdsPlace(was.State) {
 		s.startQueued(next.WorkflowID, next.ChannelID, next.UpdatedAt)

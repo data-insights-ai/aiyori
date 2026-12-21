@@ -11,7 +11,7 @@ test('a person sets up the offered morning summary of their new assistant', asyn
   resetIdentityMock(true);
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <MorningSummary assistantId="0193a5d0-0000-7000-8000-0000000000e2" name="Research Aid" />
+      <MorningSummary agentId="0193a5d0-0000-7000-8000-0000000000e2" name="Research Aid" />
     </QueryClientProvider>,
   );
   expect(

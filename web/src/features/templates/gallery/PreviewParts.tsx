@@ -31,7 +31,7 @@ type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
  * why its operation refuses it.
  */
 export function PreviewParts({ preview }: { preview: Preview }) {
-  const assistant = preview.parts.find((p) => p.assistant)?.assistant?.displayName ?? '';
+  const assistant = preview.parts.find((p) => p.agent)?.agent?.displayName ?? '';
   return (
     <Stack gap={16}>
       {preview.parts.map((p, i) => (
@@ -47,7 +47,7 @@ function PartView({ part, assistant }: { part: PreviewPart; assistant: string })
   const channel = useChannelLabel(useMe().data?.id ?? '');
   const place = part.channelId === undefined ? '' : channel(part.channelId);
   const title =
-    part.assistant?.displayName ?? part.workflow?.name ?? (part.kind === 'membership' ? place : '');
+    part.agent?.displayName ?? part.workflow?.name ?? (part.kind === 'membership' ? place : '');
   const joins = part.alreadyMember ? 'templates.preview.alreadyMember' : 'templates.preview.joins';
   return (
     <section className="template-part" aria-labelledby={id}>
@@ -56,8 +56,8 @@ function PartView({ part, assistant }: { part: PreviewPart; assistant: string })
       </h4>
       <Stack gap={12}>
         {part.refusal && <Refusal refusal={part.refusal} />}
-        {part.assistant && <AssistantPart assistant={part.assistant} />}
-        {part.kind === 'membership' && <p>{t(joins, { assistant, channel: place })}</p>}
+        {part.agent && <AssistantPart assistant={part.agent} />}
+        {part.kind === 'membership' && <p>{t(joins, { agent: assistant, channel: place })}</p>}
         {part.workflow && (
           <WorkflowPart
             workflow={part.workflow}
@@ -94,13 +94,13 @@ function Refusal({ refusal }: { refusal: NonNullable<PreviewPart['refusal']> }) 
   );
 }
 
-function AssistantPart({ assistant: a }: { assistant: NonNullable<PreviewPart['assistant']> }) {
+function AssistantPart({ assistant: a }: { assistant: NonNullable<PreviewPart['agent']> }) {
   const { t } = useTranslation();
   return (
     <>
       <FactList layout="columns">
-        <Fact label={t('templates.preview.assistantIs')}>
-          {t(a.assistantId ? 'templates.preview.existing' : 'templates.preview.new')}
+        <Fact label={t('templates.preview.agentIs')}>
+          {t(a.agentId ? 'templates.preview.existing' : 'templates.preview.new')}
         </Fact>
         <Fact label={t('templates.preview.model')}>{`${a.provider} · ${a.model}`}</Fact>
         <Fact label={t('templates.preview.key')}>
@@ -227,8 +227,8 @@ function valueText(
   assistant: string,
   channelName: (id: string) => string,
 ): string | undefined {
-  // The template's assistant fills every assistant step (docs/explanation/templates.md).
-  if (name === 'assistantId') return assistant;
+  // The template's assistant fills every agent step (docs/explanation/templates.md).
+  if (name === 'agentId') return assistant;
   if (typeof value === 'string')
     return name === 'place' || name === 'channelId' ? channelName(value) : value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);

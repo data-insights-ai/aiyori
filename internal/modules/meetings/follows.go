@@ -104,6 +104,9 @@ type CallStore interface {
 	// SetCallAccount stores the account that posts the tool's calls'
 	// transcripts, unless it has one, and returns the one it has.
 	SetCallAccount(ctx context.Context, tool Tool, accountID uuid.UUID) (uuid.UUID, error)
+	// SystemAccountsAmong are those of ids that feeds or the tools' calls
+	// post as, in no order (ADR 0040: system accounts, no agents).
+	SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	// DeleteCallSettings removes a call provider's; none is no error.
 	DeleteCallSettings(ctx context.Context, tool Tool) error
 	// InsertCall stores a followed call; false when its space is followed.

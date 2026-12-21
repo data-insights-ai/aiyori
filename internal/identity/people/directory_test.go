@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // A search marks what the caller may add as the directory does: Carla is
@@ -22,7 +22,7 @@ func TestCarlasSearchNeverOffersBobsAssistantForAdding(t *testing.T) {
 	bob, _ := h.Register(invite.Link, "Bob")
 	invite, _ = h.Invitations.Invite(h.As(ada.Token), "carla@example.org", identity.RoleMember)
 	carla, _ := h.Register(invite.Link, "Carla Reyes")
-	_, err := serviceaccounts.New(h.Service, h.Store).CreateAssistantAccount(t.Context(), serviceaccounts.NewAssistantAccount{
+	_, err := externalagents.New(h.Service, h.Store).CreateAssistantAccount(t.Context(), externalagents.NewAssistantAccount{
 		ID: uuid.NewV7(), DisplayName: "Bob's Notes", OwnerID: &bob.User.ID, CreatedBy: bob.User.ID,
 	})
 	if err != nil {

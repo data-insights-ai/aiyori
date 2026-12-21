@@ -16,6 +16,17 @@ type WorkflowsAccountPlace struct {
 	ChannelID uuid.UUID
 }
 
+type WorkflowsAsk struct {
+	MessageID    uuid.UUID
+	PersonID     uuid.UUID
+	RunID        uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	AccountID    uuid.UUID
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+}
+
 type WorkflowsChannelLimit struct {
 	ChannelID           uuid.UUID
 	Version             int32
@@ -46,6 +57,20 @@ type WorkflowsChannelResume struct {
 	ResumedAt  time.Time
 }
 
+type WorkflowsConfirmation struct {
+	WorkflowID  uuid.UUID
+	Version     int32
+	ConfirmedBy uuid.UUID
+	ConfirmedAt time.Time
+}
+
+type WorkflowsEnabler struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	EnabledBy  uuid.UUID
+	EnabledAt  time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32
@@ -63,6 +88,8 @@ type WorkflowsPolicy struct {
 	BranchesPerParallel int32
 	MinIntervalMinutes  int32
 	DataPerRun          int32
+	PersonWorkflows     bool
+	WorkflowsPerPerson  int32
 }
 
 type WorkflowsRun struct {
@@ -83,6 +110,7 @@ type WorkflowsRun struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	EndedAt    *time.Time
+	PersonID   *uuid.UUID
 }
 
 type WorkflowsRunStep struct {
@@ -101,6 +129,16 @@ type WorkflowsSchedule struct {
 	WorkflowID uuid.UUID
 	Version    int32
 	DueAt      time.Time
+}
+
+type WorkflowsUnconfirmed struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	PersonID   uuid.UUID
+	ChannelID  *uuid.UUID
+	AccountID  uuid.UUID
+	CreatedAt  time.Time
 }
 
 type WorkflowsVersion struct {
@@ -126,4 +164,6 @@ type WorkflowsWorkflow struct {
 	Autonomy     string
 	PausedReason *string
 	LabelID      *uuid.UUID
+	PersonID     *uuid.UUID
+	DeletedAt    *time.Time
 }

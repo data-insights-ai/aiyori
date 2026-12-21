@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 func TestAKeyLimitedToChannelsCarriesThemSorted(t *testing.T) {
@@ -83,7 +83,7 @@ func TestAServiceAccountKeyIsCheckedAgainstTheAccountsChannels(t *testing.T) {
 	h := newHarness(t, identity.WithChannels(reads))
 	admin := h.admin()
 	ctx := h.as(admin.Token)
-	account, err := h.serviceAccounts.CreateServiceAccount(ctx, serviceaccounts.NewServiceAccount{DisplayName: "Assistant", Role: identity.RoleMember})
+	account, err := h.serviceAccounts.CreateServiceAccount(ctx, externalagents.NewServiceAccount{DisplayName: "Assistant", Role: identity.RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}

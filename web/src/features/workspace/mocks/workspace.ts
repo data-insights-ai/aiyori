@@ -20,7 +20,7 @@ const initial: Settings = {
   groupCreation: 'admins',
   invitations: 'admins',
   emojiCreation: 'everyone',
-  serviceAccountCreation: 'everyone',
+  externalAgentCreation: 'everyone',
   notifyAllMembers: 20,
   editWindowMinutes: 0,
   deleteWindowMinutes: 0,
@@ -62,8 +62,8 @@ export function mockPollRules(): Pick<Settings, 'pollCreation' | 'pollOptions'> 
 }
 
 /** Who may create service accounts now, for the identity mock. */
-export function mockServiceAccountCreation(): Settings['serviceAccountCreation'] {
-  return state.settings.serviceAccountCreation;
+export function mockServiceAccountCreation(): Settings['externalAgentCreation'] {
+  return state.settings.externalAgentCreation;
 }
 
 /** Whether the browser knows the zone; its list leaves out aliases such as UTC. */

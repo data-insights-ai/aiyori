@@ -6,21 +6,23 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// cancelAsked cancels the answer an assistant step asked for (the step's
+// cancelAsked cancels the answer an agent step asked for (the step's
 // effect id) once nothing waits for it, for the workflow's owner, and
 // audits it as a person's stop is (assistant.answer_stopped): it would
 // run, and be paid, for nobody. An answer that closed, was never opened
 // or is not the run's is left as it is.
 func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID uuid.UUID, step workflows.StepRun) error {
-	if step.Kind != "assistant" || step.EffectID == (uuid.UUID{}) {
+	if step.Kind != "agent" || step.EffectID == (uuid.UUID{}) {
 		return nil
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
@@ -40,35 +42,40 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 	return nil
 }
 
-// cancelAbandoned cancels the answers of the assistant steps whose run
-// ended while they waited: it timed out, or the workflow's new owner
-// ended it (ownerChanged), or a person's cancel (canceled) could not.
-func (s *Service) cancelAbandoned(ctx context.Context, now time.Time) error {
-	abandoned, err := s.p.Store.AbandonedSteps(ctx, "assistant", maxPerRound)
-	if err != nil {
-		return err
-	}
+// cancelAbandoned closes what the steps whose run ended while they
+// waited left open (formKinds): the run timed out, the workflow's new
+// owner ended it (ownerChanged), or a person's cancel (canceled) could
+// not. Of workflowID's runs, or of every workflow's with the zero id.
+func (s *Service) cancelAbandoned(ctx context.Context, workflowID uuid.UUID, now time.Time) error {
 	var errs []error
-	for _, ab := range abandoned {
-		errs = append(errs, s.abandon(ctx, ab, now))
+	for _, kind := range formKinds {
+		abandoned, err := s.p.Store.AbandonedSteps(ctx, kind, workflowID, maxPerRound)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, ab := range abandoned {
+			errs = append(errs, s.abandon(ctx, ab, now))
+		}
 	}
 	return errors.Join(errs...)
 }
 
-// canceled cancels the answer the run a person canceled waits for at
-// once, so it does not run on until the next round; the round is the
+// canceled closes what the run a person canceled left open at once, as a
+// join does (closeForm): an agent's answer does not run on until the
+// next round, and an ask's buttons and a poll close. The round is the
 // backstop when this fails.
 func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 	steps, err := s.p.Store.RunSteps(ctx, r.ID)
 	for _, st := range steps {
-		if err == nil && st.Kind == "assistant" && st.State == workflows.StepRunning {
+		if err == nil && slices.Contains(formKinds, st.Kind) && st.State == workflows.StepRunning {
 			err = s.abandon(ctx, workflows.Abandoned{
 				RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st,
 			}, r.EndedAt)
 		}
 	}
 	if err != nil {
-		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: the answer of a canceled run could not be canceled",
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a canceled run left open could not be closed",
 			slog.String("run", r.ID.String()), slog.Any("error", err))
 	}
 }
@@ -80,7 +87,12 @@ func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 // reuses the step and its answer, which stay.
 func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.Time) error {
 	w, err := s.p.Store.Workflow(ctx, ab.WorkflowID)
-	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+	switch {
+	case errors.Is(err, workflows.ErrNotFound):
+		// Deleted while a hold keeps the run: what it opened closes as
+		// the workflow's account or owner, as before.
+		w = ab.Workflow
+	case err != nil:
 		return err
 	}
 	end := ab.Step
@@ -89,7 +101,68 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 		end.State, end.Error = workflows.StepSkipped, ""
 	}
 	_, err = s.p.Store.SettleAbandoned(ctx, ab, end, func(ctx context.Context) error {
-		return s.cancelAsked(ctx, w, ab.RunID, ab.Step)
+		return s.closeForm(ctx, w, ab.RunID, ab.Step)
 	})
 	return err
+}
+
+// formKinds are the step kinds that leave something open while they
+// wait: an agent's answer, an ask's buttons, a poll.
+var formKinds = []string{"agent", "ask", "poll"}
+
+// closeForm closes what a step that nothing waits for any more left
+// open, as who posted it (posterID): an agent's answer is canceled, an
+// ask's buttons and a poll close. One the account may no
+// longer close is left.
+func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
+	switch st.Kind {
+	case "agent":
+		return s.cancelAsked(ctx, w, runID, st)
+	case "ask", "poll":
+		p, failed, err := s.principal(ctx, posterID(w))
+		if err != nil || failed != nil {
+			return err
+		}
+		_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), st.EffectID, chat.InteractionChange{Close: true})
+		if err != nil && !refused(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+// closeOrphans closes what the job's steps opened and still wait on
+// (claimed, not ended by the job) once their run ended other than by the
+// job: a cancel that looked before the job posted found nothing to
+// close, and the step it skipped is no longer the round's. A step the
+// store still shows running is the round's, which closes and settles it
+// at once. Closing twice does nothing.
+func (s *Service) closeOrphans(ctx context.Context, j *job) {
+	if len(j.claims) == 0 {
+		return
+	}
+	r, err := s.p.Store.Run(ctx, j.r.ID)
+	if err != nil || !r.State.Ended() {
+		return
+	}
+	stored, err := s.p.Store.RunSteps(ctx, r.ID)
+	if err != nil {
+		return
+	}
+	var errs []error
+	for _, st := range j.claims {
+		if slices.Contains(formKinds, st.Kind) && !recorded(j.records, st.Path) && !running(stored, st.Path) {
+			errs = append(errs, s.closeForm(ctx, j.w, r.ID, st))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a job opened for an ended run could not be closed",
+			slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+}
+
+func running(steps []workflows.StepRun, path string) bool {
+	return slices.ContainsFunc(steps, func(st workflows.StepRun) bool {
+		return st.Path == path && st.State == workflows.StepRunning
+	})
 }

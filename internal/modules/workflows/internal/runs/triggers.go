@@ -24,8 +24,9 @@ import (
 // chat's message.posted, and may run again: a message starts one run per
 // workflow. Each workflow reads the message as its owner, so it hears
 // only where the owner reads. Only a person's message fires one: a
-// workflow's own posts (its service account), an assistant's answer and
-// an integration's message fire none, so no workflow loops on itself
+// workflow's own posts (its service account, or a person's own workflow's
+// marked as automation), an assistant's answer and an integration's
+// message fire none, so no workflow loops on itself
 // (docs/explanation/workflows.md, "Limits"). An end-to-end encrypted or direct conversation is
 // never a place.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
@@ -64,7 +65,7 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	if err != nil {
 		return err
 	}
-	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
+	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson || m.Automation != nil {
 		return nil
 	}
 	if ok, err := active(m.AuthorID); err != nil || !ok {
@@ -199,7 +200,7 @@ func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Cont
 
 // Round wakes the runs whose wait ended, ends the runs past their
 // deadline, gives a running run whose job is gone a new one, and fires
-// the schedules that are due; every api replica runs it, and each claims
+// the schedules that are due and the triggers on overdue entries; every api replica runs it, and each claims
 // different rows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
@@ -212,7 +213,7 @@ func (s *Service) Round(ctx context.Context) error {
 	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
-	err := errors.Join(s.fireDue(ctx, now), s.cancelAbandoned(ctx, now))
+	err := errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, uuid.UUID{}, now))
 	s.measure(ctx, now)
 	return err
 }
@@ -296,7 +297,7 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 	}
 	// The channel's runs are counted with its own limits.
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
-	if err != nil {
+	if err != nil || w.Personal() && !pol.PersonWorkflows {
 		return next, nil, err
 	}
 	return next, []workflows.Start{{Run: s.newRun(w, st), Limits: pol.Limits.Runs()}}, nil

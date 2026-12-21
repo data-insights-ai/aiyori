@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 // The export's account data names the sessions, keys without a token or
@@ -39,8 +39,8 @@ func TestAccountDataHoldsAccessWithoutSecrets(t *testing.T) {
 func TestAccountDataHoldsTheOwnServiceAccountsAndTheirKeys(t *testing.T) {
 	h := newHarness(t)
 	bob := h.Member()
-	accounts := serviceaccounts.New(h.Service, h.Store)
-	grok, err := accounts.CreateServiceAccount(h.As(bob.Token), serviceaccounts.NewServiceAccount{DisplayName: "Grok"})
+	accounts := externalagents.New(h.Service, h.Store)
+	grok, err := accounts.CreateServiceAccount(h.As(bob.Token), externalagents.NewServiceAccount{DisplayName: "Grok"})
 	if err != nil {
 		t.Fatal(err)
 	}

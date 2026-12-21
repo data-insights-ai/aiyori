@@ -41,7 +41,7 @@ func (s *server) a2a(w http.ResponseWriter, r *http.Request) {
 		writeRPC(w, req.ID, nil, &rpcError{Code: codeInvalidRequest, Message: "a JSON-RPC 2.0 request with a method"})
 		return
 	}
-	result, err := s.dispatch(r.Context(), r.PathValue("assistantId"), req)
+	result, err := s.dispatch(r.Context(), r.PathValue("agentId"), req)
 	writeRPC(w, req.ID, result, s.rpcErrorOf(r.Context(), err))
 }
 
@@ -136,7 +136,7 @@ func (s *server) decide(ctx context.Context, assistant api.DirectoryEntry, m a2a
 	if c == nil {
 		return api.Message{}, &rpcError{Code: codeInvalidRequest, Message: "the task waits for no confirmation"}
 	}
-	if _, err := s.ops.decide(ctx, c.Id.String(), confirm); err != nil {
+	if err := s.ops.decide(ctx, *c, confirm); err != nil {
 		return api.Message{}, err
 	}
 	return s.ops.message(ctx, reply.Id.String())
@@ -168,7 +168,7 @@ func (s *server) reply(ctx context.Context, assistantID, id string) (api.Message
 }
 
 func (s *server) taskOfReply(ctx context.Context, reply api.Message) (a2aTask, error) {
-	var waiting *api.AssistantConfirmation
+	var waiting *api.AgentConfirmation
 	if reply.Answer != nil && reply.Answer.State == api.AnswerStateWaiting {
 		var err error
 		if waiting, err = pending(ctx, s.ops, reply); err != nil {

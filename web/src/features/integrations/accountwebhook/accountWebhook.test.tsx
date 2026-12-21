@@ -11,7 +11,7 @@ import { resetWorkspaceMock } from '../../workspace/mocks/workspace';
 import { resetIntegrations } from '../mocks/integrationState';
 import { AccountWebhookSection } from './AccountWebhookSection';
 
-type User = components['schemas']['User'];
+type Agent = components['schemas']['Agent'];
 
 beforeEach(() => {
   resetIdentityMock(true);
@@ -19,13 +19,15 @@ beforeEach(() => {
   resetIntegrations();
 });
 
-async function grok(): Promise<User> {
-  const { data } = await api.POST('/service-accounts', { body: { displayName: 'Grok' } });
+async function grok(): Promise<Agent> {
+  const { data } = await api.POST('/agents', {
+    body: { runtime: 'external', displayName: 'Grok', owner: 'me' },
+  });
   if (!data) throw new Error('no account');
   return data;
 }
 
-function renderSection(account: User, set: boolean) {
+function renderSection(account: Agent, set: boolean) {
   render(
     <QueryClientProvider client={createQueryClient()}>
       <AccountWebhookSection account={account} set={set} />
@@ -34,7 +36,7 @@ function renderSection(account: User, set: boolean) {
 }
 
 /** Opens the owner's form for a first webhook and types its URL. */
-async function startSetting(account: User) {
+async function startSetting(account: Agent) {
   renderSection(account, true);
   await userEvent.click(await screen.findByRole('button', { name: 'Set a webhook for Grok' }));
   await userEvent.type(screen.getByLabelText('Webhook URL'), 'https://tool.example.org/aiyori');
@@ -53,8 +55,8 @@ test('the owner sets their account’s webhook and sees its secret once', async 
 test('who may not set it reads it without a way to change it', async () => {
   mockMeAs('member');
   const account = await grok();
-  const { response } = await api.PUT('/service-accounts/{userId}/webhook', {
-    params: { path: { userId: account.id } },
+  const { response } = await api.PUT('/agents/{agentId}/webhook', {
+    params: { path: { agentId: account.id } },
     body: { url: 'https://tool.example.org/aiyori' },
   });
   expect(response.status).toBe(201);

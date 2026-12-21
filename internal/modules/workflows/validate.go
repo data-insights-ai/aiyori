@@ -15,7 +15,7 @@ import (
 )
 
 // Validate checks a request without storing it: every problem, the
-// places and who pays each assistant step. It needs the caller to read
+// places and who pays each agent step. It needs the caller to read
 // the channel, not to manage it.
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
@@ -37,9 +37,14 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	more, err = s.checkURLs(ctx, r, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
 	// A channel's workflow under its channel's limits, which checkScope
-	// confirmed the caller reads; a workspace workflow under the
-	// workspace's, whatever channel the request names.
+	// confirmed the caller reads; a workspace or a person's workflow under
+	// the workspace's, whatever channel the request names.
 	limitsOf := r.ChannelID
 	if r.Scope != ScopeChannel {
 		limitsOf = uuid.UUID{}
@@ -58,6 +63,12 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		v.Places, v.Payers = []uuid.UUID{}, labelPayers
 		return v, nil
 	}
+	if r.Scope == ScopePerson {
+		// No channel of its own: its places are those it names, and its
+		// person's personal side pays.
+		v.Places, v.Payers = places(uuid.UUID{}, checked), personalPayers(checked)
+		return v, nil
+	}
 	v.Places = places(r.ChannelID, checked)
 	v.Payers = payers(r.ChannelID, checked)
 	return v, nil
@@ -65,11 +76,14 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 
 // checkScope checks what the request's scope names: a channel's
 // workflow's channel, or a workspace workflow's label (Workspaces.Check,
-// which also says who pays its assistant steps).
+// which also says who pays its agent steps).
 func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
 	case r.Scope == ScopeChannel:
 		more, err := s.checkChannel(ctx, r)
+		return more, nil, err
+	case r.Scope == ScopePerson:
+		more, err := s.checkPerson(ctx, r, checked)
 		return more, nil, err
 	case r.Scope == ScopeWorkspace && s.p.Workspaces != nil:
 		// Only admins write one, so only they check one.

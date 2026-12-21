@@ -112,7 +112,7 @@ source.
 
 ## Admin caps
 
-`getAssistantTrustPolicy` and `setAssistantTrustPolicy` hold the highest
+`getAgentTrustPolicy` and `setAgentTrustPolicy` hold the highest
 level per tool group (calendar, Drive, documents, mail, web, browser,
 sandbox, connectors, skill proposals; a tool without a group gets the
 lowest level set), blanket rules, mail only to own domains, the
@@ -123,14 +123,14 @@ Organization rules are not capped.
 ## Creation, audit and receipts
 
 A trust rule creates access, so only a browser session creates one
-(`createAssistantHook` with `trust`, a decision with `always`). The
+(`createAgentHook` with `trust`, a decision with `always`). The
 same holds for everything else that lets assistants do more on their
-own: removing any other rule (`deleteAssistantHook`) and a policy that
-allows more than the one it replaces (`setAssistantTrustPolicy`). An
+own: removing any other rule (`deleteAgentHook`) and a policy that
+allows more than the one it replaces (`setAgentTrustPolicy`). An
 API key may list and revoke trust rules, add other rules and narrow the
 policy (ADR 0009).
 
-A key approves a single call (`decideAssistantConfirmation` with
+A key approves a single call (`decideAgentConfirmation` with
 `confirm: true`, an A2A or AG-UI answer) only with the scope
 `assistant-confirmation:write` on top of `assistant:write`, which is in
 no starting point of the key dialog: the person grants it

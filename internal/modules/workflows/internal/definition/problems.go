@@ -58,6 +58,8 @@ const (
 	CodeTriggerKind      Code = "triggerKind"
 	CodeStepKind         Code = "stepKind"
 	CodeSteps            Code = "steps"
+	CodeBranch           Code = "branch"
+	CodeJoinN            Code = "joinN"
 	CodeTooDeep          Code = "tooDeep"
 	CodeStepID           Code = "stepId"
 	CodeDuplicateID      Code = "duplicateId"
@@ -75,28 +77,48 @@ const (
 	CodeRemindBeforeDeadline Code = "remindBeforeDeadline"
 	CodeMinutesOrUntil       Code = "minutesOrUntil"
 	CodeZoneWithUntil        Code = "zoneWithUntil"
-	CodeScope                Code = "scope"
-	CodeName                 Code = "name"
-	CodeChannel              Code = "channel"
-	CodeLabel                Code = "label"
-	CodeScopeField           Code = "scopeField"
-	CodeWorkspacePlace       Code = "workspacePlace"
-	CodeAutonomy             Code = "autonomy"
-	CodeExampleValue         Code = "exampleValue"
-	CodeCreators             Code = "creators"
-	CodeLimitCeiling         Code = "limitCeiling"
-	CodeLimitFloor           Code = "limitFloor"
-	CodeLimitWorkspace       Code = "limitWorkspace"
-	CodeRetention            Code = "retention"
-	CodeRetentionWithin      Code = "retentionWithin"
-	CodePolicySteps          Code = "policySteps"
-	CodePolicyInterval       Code = "policyInterval"
-	CodeStepNotAllowed       Code = "stepNotAllowed"
-	CodePollsNotAllowed      Code = "pollsNotAllowed"
-	CodePlaceUnreadable      Code = "placeUnreadable"
-	CodePlaceEncrypted       Code = "placeEncrypted"
-	CodePerson               Code = "person"
-	CodeAssistant            Code = "assistant"
+	// CodeOverdueMinutes: overdueMinutes of a recordChanged trigger that
+	// does not fire on overdue entries.
+	CodeOverdueMinutes    Code = "overdueMinutes"
+	CodeScope             Code = "scope"
+	CodeName              Code = "name"
+	CodeChannel           Code = "channel"
+	CodeLabel             Code = "label"
+	CodeScopeField        Code = "scopeField"
+	CodeWorkspacePlace    Code = "workspacePlace"
+	CodePersonPlace       Code = "personPlace"
+	CodePersonCommand     Code = "personCommand"
+	CodeAutonomy          Code = "autonomy"
+	CodeExampleValue      Code = "exampleValue"
+	CodeCreators          Code = "creators"
+	CodeLimitCeiling      Code = "limitCeiling"
+	CodeLimitFloor        Code = "limitFloor"
+	CodeLimitWorkspace    Code = "limitWorkspace"
+	CodeRetention         Code = "retention"
+	CodeRetentionWithin   Code = "retentionWithin"
+	CodePolicySteps       Code = "policySteps"
+	CodePolicyInterval    Code = "policyInterval"
+	CodePolicyBranches    Code = "policyBranches"
+	CodeStepNotAllowed    Code = "stepNotAllowed"
+	CodePollsNotAllowed   Code = "pollsNotAllowed"
+	CodePlaceUnreadable   Code = "placeUnreadable"
+	CodePlaceEncrypted    Code = "placeEncrypted"
+	CodePerson            Code = "person"
+	CodeAgent             Code = "agent"
+	CodeURL               Code = "url"
+	CodeFields            Code = "fields"
+	CodeFieldName         Code = "fieldName"
+	CodeFieldsWithEvent   Code = "fieldsWithEvent"
+	CodeEventTrigger      Code = "eventTrigger"
+	CodeWebhookTrigger    Code = "webhookTrigger"
+	CodeTextOrWebhook     Code = "textOrWebhook"
+	CodeActionWithWebhook Code = "actionWithWebhook"
+	// CodeInternalHost: a host admins listed as internal, which only a
+	// workflow an admin owns or a workspace workflow reaches, never a
+	// person's own.
+	CodeInternalHost Code = "internalHost"
+	// CodeHTTPS: http to a host no admin listed.
+	CodeHTTPS Code = "https"
 )
 
 var texts = map[Code]string{
@@ -130,6 +152,8 @@ var texts = map[Code]string{
 	CodeTriggerKind:          "a trigger kind of listWorkflowKinds",
 	CodeStepKind:             "a step kind of listWorkflowKinds",
 	CodeSteps:                "a list of at least one step",
+	CodeBranch:               "an object with steps",
+	CodeJoinN:                "goes with join n, and only with it, and at most the number of branches",
 	CodeTooDeep:              "steps nest at most {max} levels deep",
 	CodeStepID:               "a lowercase id of letters, digits and _, starting with a letter",
 	CodeDuplicateID:          "{id} is the id of another step",
@@ -145,12 +169,15 @@ var texts = map[Code]string{
 	CodeRemindBeforeDeadline: "fewer minutes than the deadline's {deadline}",
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
-	CodeScope:                "channel or workspace",
+	CodeOverdueMinutes:       "goes with change overdue, and only with it",
+	CodeScope:                "channel, workspace or person",
 	CodeName:                 "a name of 1 to {max} characters",
 	CodeChannel:              "a channel that is not direct or end-to-end encrypted",
 	CodeLabel:                "a label of the workspace",
 	CodeScopeField:           "goes with scope {scope} alone",
 	CodeWorkspacePlace:       "empty or a {{reference}}: a workspace workflow acts in the channel of each run",
+	CodePersonPlace:          "a channel or a {{reference}}: a person's workflow has no channel of its own",
+	CodePersonCommand:        "none: a person's workflow starts from its button or startWorkflowRun, a slash command is a channel's",
 	CodeAutonomy:             "act or propose",
 	CodeExampleValue:         "an example value; put the id of a {type} here",
 	CodeCreators:             "managers or admins",
@@ -161,12 +188,23 @@ var texts = map[Code]string{
 	CodeRetentionWithin:      "1 to {max}, within the workspace's",
 	CodePolicySteps:          "at most {max} steps, nested ones included, as the policy and the channel's limits allow",
 	CodePolicyInterval:       "at least {min} minutes apart, as the policy and the channel's limits allow",
+	CodePolicyBranches:       "at most {max} branches, as the policy and the channel's limits allow",
 	CodeStepNotAllowed:       "a step kind the workspace's policy allows",
 	CodePollsNotAllowed:      "a poll step only by someone the workspace lets post polls; here only admins do",
 	CodePlaceUnreadable:      "a channel you read",
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",
-	CodeAssistant:            "an enabled assistant",
+	CodeAgent:                "an enabled agent that runs in Aiyori",
+	CodeURL:                  "an http or https URL of at most {max} characters, with a host, without user information and without {{",
+	CodeFields:               "an object of 1 to {max} fields",
+	CodeFieldName:            "a field name of letters, digits, _ and -, at most 64 characters",
+	CodeFieldsWithEvent:      "goes with a body of fields, not the trigger's event",
+	CodeEventTrigger:         "the trigger's event is sent only for a message or command trigger",
+	CodeWebhookTrigger:       "the webhook's message is posted only with a webhook trigger",
+	CodeTextOrWebhook:        "either text or the webhook's message",
+	CodeActionWithWebhook:    "goes with the webhook's message, whose buttons and form it answers",
+	CodeInternalHost:         "a host admins listed as internal, which only a workflow an admin owns or a workspace workflow calls",
+	CodeHTTPS:                "https; http only to a host admins listed as internal",
 }
 
 // Codes are every code, in a fixed order: the contract's enum holds them.

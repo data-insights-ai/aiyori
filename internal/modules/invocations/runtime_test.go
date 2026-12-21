@@ -62,8 +62,10 @@ func (c countedStore) EnvelopesOf(ctx context.Context, ids []uuid.UUID) ([]invoc
 	return c.Store.EnvelopesOf(ctx, ids)
 }
 
-// A list of users derives its agents' runtimes with one read of each
-// kind, however many service accounts it holds: no read per account.
+// A list of users describes its service accounts with one read of each
+// kind, however many it holds: no read per account. An integration's
+// account is a workflow's, no agent; every other one an external agent,
+// askable with a webhook and the opt-in.
 func TestAListDerivesItsRuntimesInOneReadOfEachKind(t *testing.T) {
 	store := invocationstest.NewStore()
 	opted, hooked, bot, plain := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -81,12 +83,15 @@ func TestAListDerivesItsRuntimesInOneReadOfEachKind(t *testing.T) {
 			Integrations: []uuid.UUID{bot},
 		}, &n},
 	})
-	got, err := s.ServiceRuntimes(t.Context(), []uuid.UUID{opted, hooked, bot, plain})
+	got, err := s.DescribeServices(t.Context(), []uuid.UUID{opted, hooked, bot, plain})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]identity.Runtime{
-		opted: identity.RuntimeExternal, hooked: identity.RuntimeNone, bot: identity.RuntimeNone, plain: identity.RuntimeNone,
+	agent := func(askable bool, host string) identity.Described {
+		return identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: askable, Host: host}
+	}
+	want := map[uuid.UUID]identity.Described{
+		opted: agent(true, "agent.example"), hooked: agent(false, "agent.example"), bot: {Party: identity.PartyWorkflow}, plain: agent(false, ""),
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("runtimes %v, want %v", got, want)

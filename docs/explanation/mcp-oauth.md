@@ -96,7 +96,7 @@ defaults to on.
   the tool, never as the person. The limits of a person's service
   account (`docs/explanation/security.md`) stay as they are, including
   that its scopes are chat only to start with. A person who may not
-  create one of their own (`serviceAccountCreation`, guests) cannot
+  create one of their own (`externalAgentCreation`, guests) cannot
   consent.
 - **Per scope.** The page lists what the client asked for (`scope`),
   grouped by area with read and write, as in the key dialog. The person

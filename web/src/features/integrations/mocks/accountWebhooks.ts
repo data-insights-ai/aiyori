@@ -5,7 +5,7 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { serviceAccounts } from '../../identity/mocks/apiKeys';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockRuntimeChanged } from '../../invocations/mocks/agents';
+import { mockRuntimeChanged, webhookHosts } from '../../invocations/mocks/agents';
 import { deliveryPage } from './webhooks';
 import { integrations, logDelivery, secret } from './integrationState';
 import { bearerAfter } from './bearer';
@@ -70,62 +70,65 @@ export function mockAccountDelivery(accountId: string) {
 }
 
 export const accountWebhookHandlers = [
-  http.get('/service-accounts/{userId}/webhook', ({ params, response }) => {
-    const may = managedHook(params.userId, false);
+  http.get('/agents/{agentId}/webhook', ({ params, response }) => {
+    const may = managedHook(params.agentId, false);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
     return response(200).json(may.hook);
   }),
-  http.put('/service-accounts/{userId}/webhook', async ({ params, request, response }) => {
-    const may = managed(params.userId, true);
+  http.put('/agents/{agentId}/webhook', async ({ params, request, response }) => {
+    const may = managed(params.agentId, true);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
     const { url, bearerToken } = await request.json();
     const privileged = caller()?.role === 'admin';
     const refused = urlRefusal(url, privileged);
     if (refused) return response('default').json(problem(422, refused), { status: 422 });
-    const existing = hooks().get(params.userId);
+    const existing = hooks().get(params.agentId);
     const bearer = bearerAfter(existing?.bearerTokenSet ?? false, existing?.url, url, bearerToken);
     if (typeof bearer !== 'boolean')
       return response('default').json(problem(422, bearer.refused), { status: 422 });
     if (existing) {
       const hook = { ...existing, url, privileged, bearerTokenSet: bearer };
-      hooks().set(params.userId, hook);
-      changed(params.userId);
+      hooks().set(params.agentId, hook);
+      webhookHosts.set(params.agentId, new URL(url).host);
+      changed(params.agentId);
       return response(200).json(hook);
     }
     const hook: AccountWebhook = {
       id: crypto.randomUUID(),
-      accountId: params.userId,
+      accountId: params.agentId,
       url,
       privileged,
       bearerTokenSet: bearer,
       createdBy: caller()?.id ?? '',
       createdAt: new Date().toISOString(),
     };
-    hooks().set(params.userId, hook);
-    changed(params.userId);
-    mockRuntimeChanged(params.userId);
+    hooks().set(params.agentId, hook);
+    webhookHosts.set(params.agentId, new URL(url).host);
+    changed(params.agentId);
+    mockRuntimeChanged(params.agentId);
     return response(201).json({ ...hook, secret: secret() });
   }),
-  http.delete('/service-accounts/{userId}/webhook', ({ params, response }) => {
-    const may = managed(params.userId, false);
+  http.delete('/agents/{agentId}/webhook', ({ params, response }) => {
+    const may = managed(params.agentId, false);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
-    if (!hooks().delete(params.userId))
+    if (!hooks().delete(params.agentId))
       return response('default').json(problem(404), { status: 404 });
-    changed(params.userId);
-    mockRuntimeChanged(params.userId);
+    webhookHosts.delete(params.agentId);
+    changed(params.agentId);
+    mockRuntimeChanged(params.agentId);
     return response(204).empty();
   }),
-  http.post('/service-accounts/{userId}/webhook/secret', ({ params, response }) => {
-    const may = managedHook(params.userId, true);
+  http.post('/agents/{agentId}/webhook/secret', ({ params, response }) => {
+    const may = managedHook(params.agentId, true);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
     return response(200).json({ ...may.hook, secret: secret() });
   }),
-  http.get('/service-accounts/{userId}/webhook/deliveries', ({ params, request, response }) => {
-    const may = managedHook(params.userId, false);
+  http.get('/agents/{agentId}/webhook/deliveries', ({ params, request, response }) => {
+    const may = managedHook(params.agentId, false);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
     const query = new URL(request.url).searchParams;

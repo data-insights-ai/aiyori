@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"strconv"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify"
+)
+
+// What waits for a person in the workflows (notify's listProposals): an
+// ask step's question (kind ask), answered at its message, and a version
+// whose calls wait for its confirmer (kind callConfirm), confirmed in a
+// browser session (confirmWorkflow). Neither is accepted there.
+
+// Asked is an ask step's question as it waits for one person to answer
+// at its message (notify's listProposals, kind ask).
+type Asked struct {
+	// MessageID is the question, which is the step's effect.
+	MessageID    uuid.UUID
+	RunID        uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID uuid.UUID
+	// AccountID is who asked: the workflow's account, or a person's own
+	// workflow's person, who posts its steps (the column keeps the name).
+	AccountID uuid.UUID
+	CreatedAt time.Time
+	// ExpiresAt is the step's deadline.
+	ExpiresAt time.Time
+}
+
+// Unconfirmed is a version whose calls wait for the one who confirms
+// them (Confirmer) as long as a run of it is open (listProposals, kind
+// callConfirm).
+type Unconfirmed struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int
+	PersonID   uuid.UUID
+	// ChannelID is a channel workflow's channel; zero for a workspace
+	// workflow.
+	ChannelID uuid.UUID
+	// AccountID is the workflow's account, else who wrote the version.
+	AccountID uuid.UUID
+	CreatedAt time.Time
+	// Name and Scope are the workflow's, set by the service.
+	Name  string
+	Scope Scope
+}
+
+// AskStore keeps whom an ask step or an unconfirmed version waits for.
+type AskStore interface {
+	// SetAsked makes the people the ask of a.MessageID waits for exactly
+	// people (none once it ended), and tells each whose list changed
+	// (waiting.EventChanged on their user:<id>) in its transaction.
+	SetAsked(ctx context.Context, a Asked, people []uuid.UUID) error
+	// AskedOf lists up to limit asks that wait for person, whose step
+	// still runs in an open run, by creation then message, behind the one
+	// created at afterAt with afterID, in channelID when it is not zero.
+	AskedOf(ctx context.Context, person, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Asked, error)
+	// AskedOne is the ask of messageID that waits for person; ErrNotFound
+	// for none.
+	AskedOne(ctx context.Context, person, messageID uuid.UUID) (Asked, error)
+	// UnconfirmedOf lists up to limit versions that wait for person, with
+	// an open run, as AskedOf. MoveRun keeps them (RunEvent.Unconfirmed),
+	// Confirm takes the version's, each telling the person in its
+	// transaction.
+	UnconfirmedOf(ctx context.Context, person, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Unconfirmed, error)
+	// UnconfirmedOne is the version of id that waits for person;
+	// ErrNotFound for none.
+	UnconfirmedOne(ctx context.Context, person, id uuid.UUID) (Unconfirmed, error)
+}
+
+// UnconfirmedOf is version of w as it waits for to, who confirms its
+// calls, from at; none when nobody may.
+func UnconfirmedOf(w Workflow, to uuid.UUID, version int, at time.Time) []Unconfirmed {
+	if to == (uuid.UUID{}) {
+		return nil
+	}
+	channelID := w.ChannelID
+	if w.Workspace() {
+		channelID = uuid.UUID{}
+	}
+	return []Unconfirmed{{
+		ID: notify.DerivedID(w.ID, "callConfirm "+strconv.Itoa(version), to), WorkflowID: w.ID, Version: version, PersonID: to,
+		ChannelID: channelID, AccountID: cmp.Or(w.AccountID, w.WrittenBy, to), CreatedAt: at,
+	}}
+}
+
+// Asking lists up to limit of the workflows' questions that wait for the
+// caller's answer, oldest first, as AskedOf; a key without workflow:read,
+// or limited to other channels, lists none.
+func (s *Service) Asking(ctx context.Context, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Asked, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || !p.Allows(identity.ScopeWorkflowRead) || channelID != (uuid.UUID{}) && !p.Reaches(channelID) {
+		return nil, err
+	}
+	return filtered(afterAt, afterID, limit,
+		func(at time.Time, id uuid.UUID) ([]Asked, error) {
+			return s.p.Store.AskedOf(ctx, p.UserID, channelID, at, id, limit)
+		},
+		func(a Asked) (time.Time, uuid.UUID) { return a.CreatedAt, a.MessageID },
+		func(a Asked) (Asked, bool, error) { return a, p.Reaches(a.ChannelID), nil })
+}
+
+// Asks is a question of messageID that waits for the caller's answer;
+// ErrNotFound for any other, and for a key without workflow:read.
+func (s *Service) Asks(ctx context.Context, messageID uuid.UUID) (Asked, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Asked{}, err
+	}
+	if !p.Allows(identity.ScopeWorkflowRead) {
+		return Asked{}, ErrNotFound
+	}
+	a, err := s.p.Store.AskedOne(ctx, p.UserID, messageID)
+	if err == nil && !p.Reaches(a.ChannelID) {
+		err = ErrNotFound
+	}
+	return a, err
+}
+
+// Unconfirming lists up to limit versions whose calls wait for the
+// caller's confirmation, oldest first, as UnconfirmedOf: each one the
+// caller still confirms (stillConfirms) in a channel they reach. A key
+// without workflow:read lists none; a workspace workflow's has no
+// channel, which a key limited to channels does not reach.
+func (s *Service) Unconfirming(
+	ctx context.Context, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int,
+) ([]Unconfirmed, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || !p.Allows(identity.ScopeWorkflowRead) || channelID != (uuid.UUID{}) && !p.Reaches(channelID) {
+		return nil, err
+	}
+	return filtered(afterAt, afterID, limit,
+		func(at time.Time, id uuid.UUID) ([]Unconfirmed, error) {
+			return s.p.Store.UnconfirmedOf(ctx, p.UserID, channelID, at, id, limit)
+		},
+		func(u Unconfirmed) (time.Time, uuid.UUID) { return u.CreatedAt, u.ID },
+		func(u Unconfirmed) (Unconfirmed, bool, error) {
+			ok, err := s.stillConfirms(ctx, p, &u)
+			return u, ok, err
+		})
+}
+
+// UnconfirmedOne is a version of id whose calls wait for the caller's
+// confirmation, as Unconfirming lists it; ErrNotFound for any other.
+func (s *Service) UnconfirmedOne(ctx context.Context, id uuid.UUID) (Unconfirmed, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Unconfirmed{}, err
+	}
+	if !p.Allows(identity.ScopeWorkflowRead) {
+		return Unconfirmed{}, ErrNotFound
+	}
+	u, err := s.p.Store.UnconfirmedOne(ctx, p.UserID, id)
+	if err != nil {
+		return Unconfirmed{}, err
+	}
+	still, err := s.stillConfirms(ctx, p, &u)
+	if err == nil && !still {
+		err = ErrNotFound
+	}
+	return u, err
+}
+
+// stillConfirms reports whether p confirms u's version now, as Confirm
+// lets them: it is the workflow's current one, p its confirmer, and for a
+// workspace workflow still an admin. It names u after its workflow.
+func (s *Service) stillConfirms(ctx context.Context, p identity.Principal, u *Unconfirmed) (bool, error) {
+	if !p.Reaches(u.ChannelID) {
+		return false, nil
+	}
+	w, err := s.p.Store.Workflow(ctx, u.WorkflowID)
+	if errors.Is(err, ErrNotFound) || err == nil && w.Version != u.Version {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	confirmer, err := s.Confirmer(ctx, w, u.Version)
+	if err != nil || confirmer != p.UserID {
+		return false, err
+	}
+	u.Name, u.Scope = w.Name, w.Scope
+	if !w.Workspace() {
+		return true, nil
+	}
+	return s.actsAsAdmin(ctx, p.UserID)
+}
+
+// filtered pages through fetch behind (afterAt, afterID) until limit
+// items pass keep, as keep returns them, or fetch has no more: the store pages before the
+// service's checks, which a page shorter than limit must not hide.
+func filtered[T any](
+	afterAt time.Time, afterID uuid.UUID, limit int,
+	fetch func(time.Time, uuid.UUID) ([]T, error), key func(T) (time.Time, uuid.UUID), keep func(T) (T, bool, error),
+) ([]T, error) {
+	var out []T
+	for len(out) < limit {
+		page, err := fetch(afterAt, afterID)
+		if err != nil || len(page) == 0 {
+			return out, err
+		}
+		for _, it := range page {
+			kept, ok, err := keep(it)
+			if err != nil {
+				return nil, err
+			}
+			if ok && len(out) < limit {
+				out = append(out, kept)
+			}
+		}
+		afterAt, afterID = key(page[len(page)-1])
+		if len(page) < limit {
+			return out, nil
+		}
+	}
+	return out, nil
+}

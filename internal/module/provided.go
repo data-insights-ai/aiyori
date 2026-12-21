@@ -10,6 +10,7 @@ import (
 	"github.com/bds421/rho-kit/auth/oauth2/v2"
 	xoauth2 "golang.org/x/oauth2"
 
+	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -17,25 +18,37 @@ import (
 // core (Provides, Work, Core): the needing module is built first, so it
 // cannot be asked for them.
 
-// Agents are the hosted agents (assistants) the caller sees, by the rule
-// of the module that hosts them (the assistant module's listAssistants and
-// getAssistant), for the invocations module's list of every agent
-// (Provides.Agents, Core.Agents). That module needs the invocations
-// module, so it provides them instead of being asked for them.
+// Agents are the hosted agents (assistants), by the rules of the module
+// that hosts them (the assistant module), for the invocations module's
+// /agents (Provides.Agents, Core.Agents): the ones the caller sees, and
+// creating, reading, changing, disabling one and what it can do. That
+// module needs the invocations module, so it provides them instead of
+// being asked for them. The settings travel as the contract has them.
 type Agents interface {
 	Visible(ctx context.Context) ([]HostedAgent, error)
 	// VisibleOne is one of them by id; false for any assistant the caller
 	// does not see and any other account.
 	VisibleOne(ctx context.Context, id uuid.UUID) (HostedAgent, bool, error)
+	// CreateHosted, ChangeHosted and SetHostedDisabled are createAgent,
+	// updateAgent, disableAgent and enableAgent of a hosted agent, by the
+	// rules the assistant operations had.
+	CreateHosted(ctx context.Context, name string, owner api.AgentOwner, settings api.HostedAgentSettings) (api.HostedAgent, error)
+	ChangeHosted(ctx context.Context, id uuid.UUID, change api.HostedAgentChange) (api.HostedAgent, error)
+	SetHostedDisabled(ctx context.Context, id uuid.UUID, disabled bool) (api.HostedAgent, error)
+	// HostedCapabilities is what one can do asked by the caller, as
+	// mentioned in channel unless it is the nil id.
+	HostedCapabilities(ctx context.Context, id, channel uuid.UUID) (api.HostedAgentCapabilities, error)
 }
 
 // HostedAgent is an assistant as Agents give it: Owner is the nil id for
-// the organization's.
+// the organization's; Settings are its settings as the contract has
+// them, which every read of a hosted agent shows.
 type HostedAgent struct {
 	ID                    uuid.UUID
 	DisplayName, Initials string
 	Owner                 uuid.UUID
 	Disabled              bool
+	Settings              *api.HostedAgent
 }
 
 // Webhooks tell the accounts' webhooks (the integrations module's
@@ -51,6 +64,13 @@ type Webhooks interface {
 type Webhook struct {
 	Host        string
 	Integration bool
+}
+
+// Systems tell which of ids are accounts a module runs for a connection
+// of the workspace, a meeting feed's (Provides.Systems, Core.Systems), in
+// one read.
+type Systems interface {
+	SystemAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // SkillScope is what a skill or a connector is bound to: the

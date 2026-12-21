@@ -34,7 +34,7 @@ function offReason(
   text: string,
   calendar: boolean,
 ): string | undefined {
-  if (channel?.assistantMode === 'off') return 'off';
+  if (channel?.agentMode === 'off') return 'off';
   if (text.trim() === '' && !calendar) return 'empty';
   return undefined;
 }
@@ -70,7 +70,7 @@ export const draftHelpAction: ComposerAction = function useDraftHelpAction(conte
         assistants={assistants}
         chosen={chosen}
         onChoose={setPicked}
-        off={off === undefined ? undefined : t(`assistants.draftHelp.${off}`)}
+        off={off === undefined ? undefined : t(`agents.draftHelp.${off}`)}
         onOff={revision.tell}
         busy={revision.busy}
         onAsk={revision.start}
@@ -97,7 +97,7 @@ function Status({
   const text =
     shown.kind === 'problem'
       ? shown.text
-      : t(`assistants.draftHelp.${shown.kind}`, { name: revision.name });
+      : t(`agents.draftHelp.${shown.kind}`, { name: revision.name });
   return (
     <p className="draft-help-status" role="status">
       {text}{' '}
@@ -110,7 +110,7 @@ function Status({
           revision.stop();
         }}
       >
-        {t(`assistants.draftHelp.${actionOf[shown.kind]}`)}
+        {t(`agents.draftHelp.${actionOf[shown.kind]}`)}
       </Button>
     </p>
   );

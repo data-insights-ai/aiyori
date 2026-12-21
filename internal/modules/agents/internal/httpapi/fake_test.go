@@ -40,7 +40,7 @@ type fakeAPI struct {
 	postedIn      []uuid.UUID
 	reply         api.Message
 	steps         []step
-	confirmation  *api.AssistantConfirmation
+	confirmation  *api.AgentConfirmation
 	decided       []bool
 	// key is the API key the requests come with; posts gets a value for
 	// each post when set.
@@ -60,7 +60,7 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/directory/entries", func(w http.ResponseWriter, r *http.Request) {
 		var items []api.DirectoryEntry
 		if r.URL.Query().Get("id") == f.assistant.String() {
-			items = append(items, api.DirectoryEntry{Id: types.UUID(f.assistant), Kind: api.KindAssistant, DisplayName: "Helper"})
+			items = append(items, api.DirectoryEntry{Id: types.UUID(f.assistant), Kind: api.KindAgent, Runtime: new(api.AgentRuntimeHosted), DisplayName: "Helper"})
 		}
 		answer(w, api.DirectoryEntryList{Items: items})
 	})
@@ -69,16 +69,20 @@ func (f *fakeAPI) handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/v1/channels/{channelId}/messages", f.post)
 	mux.HandleFunc("GET /api/v1/messages/{messageId}", f.message)
-	mux.HandleFunc("GET /api/v1/assistant-confirmations", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /api/v1/proposals", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		list := api.AssistantConfirmationList{Items: []api.AssistantConfirmation{}}
-		if f.confirmation != nil {
-			list.Items = append(list.Items, *f.confirmation)
+		list := api.ProposalList{Items: []api.Proposal{}}
+		if f.confirmation != nil && r.URL.Query().Get("kind") == "toolCall" {
+			raw, _ := json.Marshal(*f.confirmation)
+			var details map[string]any
+			_ = json.Unmarshal(raw, &details)
+			list.Items = append(list.Items, api.Proposal{Id: f.confirmation.Id, Kind: "toolCall", Decidable: true, Details: details})
 		}
 		answer(w, list)
 	})
-	mux.HandleFunc("PUT /api/v1/assistant-confirmations/{id}/decision", f.decide)
+	mux.HandleFunc("POST /api/v1/proposals/{id}/acceptance", func(w http.ResponseWriter, r *http.Request) { f.decide(w, r, true) })
+	mux.HandleFunc("POST /api/v1/proposals/{id}/rejection", func(w http.ResponseWriter, r *http.Request) { f.decide(w, r, false) })
 	return mux
 }
 
@@ -133,32 +137,37 @@ func (f *fakeAPI) message(w http.ResponseWriter, r *http.Request) {
 		f.reply.Markdown, f.reply.Answer = s.text, &api.Answer{State: s.state}
 		if s.waiting {
 			f.reply.Answer.WaitingFor = new(api.AnswerWaitingForConfirmation)
-			f.confirmation = &api.AssistantConfirmation{
+			f.confirmation = &api.AgentConfirmation{
 				Id: types.UUID(uuid.NewV7()), ReplyId: f.reply.Id, Tool: "mail__send", Target: "connectors/mail/send",
-				Input: map[string]any{"to": "a@example.org"}, State: api.AssistantConfirmationStatePending, ExpiresAt: time.Now().Add(time.Hour),
+				Input: map[string]any{"to": "a@example.org"}, State: api.AgentConfirmationStatePending, ExpiresAt: time.Now().Add(time.Hour),
 			}
 		}
 	}
 	answer(w, f.reply)
 }
 
-func (f *fakeAPI) decide(w http.ResponseWriter, r *http.Request) {
+func (f *fakeAPI) decide(w http.ResponseWriter, r *http.Request, confirm bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.confirmation == nil || r.PathValue("id") != f.confirmation.Id.String() {
 		http.Error(w, `{"status":409}`, http.StatusConflict)
 		return
 	}
-	var d api.AssistantConfirmationDecision
-	if err := json.UnmarshalRead(r.Body, &d); err != nil {
-		http.Error(w, "bad", http.StatusBadRequest)
-		return
+	var a api.ProposalAcceptance
+	if confirm {
+		if err := json.UnmarshalRead(r.Body, &a); err != nil || a.Edits == nil || (*a.Edits)["callHash"] != f.confirmation.CallHash {
+			http.Error(w, "bad", http.StatusUnprocessableEntity)
+			return
+		}
 	}
-	f.decided = append(f.decided, d.Confirm)
-	c := *f.confirmation
+	f.decided = append(f.decided, confirm)
 	f.confirmation = nil
 	f.steps = slices.Clone(f.after)
-	answer(w, c)
+	if !confirm {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	answer(w, api.ProposalOutcome{Kind: "toolCall", Details: map[string]any{}})
 }
 
 func answer(w http.ResponseWriter, v any) {

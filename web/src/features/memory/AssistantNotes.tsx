@@ -21,10 +21,10 @@ import { type AssistantNote, useNotes, useSaveNote } from './queries';
  * context it keeps for their own runs. Only they see them, admins
  * included, so the page shows them only on the person's own assistant.
  */
-export function AssistantNotes({ assistantId }: { assistantId: string }) {
+export function AssistantNotes({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const notes = useNotes(assistantId);
-  const remove = useSaveNote(assistantId);
+  const notes = useNotes(agentId);
+  const remove = useSaveNote(agentId);
   const [editing, setEditing] = useState<AssistantNote | 'new' | null>(null);
   return (
     <>
@@ -69,7 +69,7 @@ export function AssistantNotes({ assistantId }: { assistantId: string }) {
       ))}
       {editing && (
         <NoteDialog
-          assistantId={assistantId}
+          agentId={agentId}
           note={editing === 'new' ? undefined : editing}
           onClose={() => {
             setEditing(null);
@@ -82,17 +82,17 @@ export function AssistantNotes({ assistantId }: { assistantId: string }) {
 
 /** Writes a new note, or changes one. */
 function NoteDialog({
-  assistantId,
+  agentId,
   note,
   onClose,
 }: {
-  assistantId: string;
+  agentId: string;
   note: AssistantNote | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const save = useSaveNote(assistantId);
+  const save = useSaveNote(agentId);
   const [text, setText] = useState(note?.text ?? '');
   return (
     <Dialog

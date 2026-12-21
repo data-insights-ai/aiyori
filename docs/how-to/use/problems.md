@@ -71,7 +71,7 @@ reminders](later.md#when-a-message-was-not-sent).
 - A private channel you are not in does not show at all. Ask a member to
   add you.
 - An assistant answer says it cannot answer: the message names why, such
-  as a missing AI key. Ask an admin.
+  as a missing AI provider. Ask an admin.
 
 ## I want to sign out on other devices
 

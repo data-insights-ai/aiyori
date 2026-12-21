@@ -144,7 +144,7 @@ func (h *Handlers) ListMeetingFeeds(ctx context.Context, r api.ListMeetingFeedsR
 // StartMeetingFeedSignIn implements api.StrictServerInterface.
 func (h *Handlers) StartMeetingFeedSignIn(ctx context.Context, r api.StartMeetingFeedSignInRequestObject) (api.StartMeetingFeedSignInResponseObject, error) {
 	target, err := h.feeds.StartSignIn(ctx, feeds.SignInStart{
-		ChannelID: uuid.UUID(r.Body.ChannelId), Tool: meetings.Tool(r.Body.Tool), FeedSettings: settings(r.Body.AssistantId, r.Body.MeetingId),
+		ChannelID: uuid.UUID(r.Body.ChannelId), Tool: meetings.Tool(r.Body.Tool), FeedSettings: settings(r.Body.AgentId, r.Body.MeetingId),
 	})
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func answerOf(b api.MeetingSignInAnswer) feeds.SignInAnswer {
 
 // UpdateMeetingFeed implements api.StrictServerInterface.
 func (h *Handlers) UpdateMeetingFeed(ctx context.Context, r api.UpdateMeetingFeedRequestObject) (api.UpdateMeetingFeedResponseObject, error) {
-	f, err := h.feeds.UpdateFeed(ctx, uuid.UUID(r.FeedId), settings(r.Body.AssistantId, r.Body.MeetingId))
+	f, err := h.feeds.UpdateFeed(ctx, uuid.UUID(r.FeedId), settings(r.Body.AgentId, r.Body.MeetingId))
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func toMeetingFeed(f meetings.Feed) api.MeetingFeed {
 		MeetingId: maybe.Of(f.MeetingID), ConnectedBy: types.UUID(f.CreatedBy), ConnectedAt: f.CreatedAt,
 	}
 	if f.AssistantID != (uuid.UUID{}) {
-		out.AssistantId = new(types.UUID(f.AssistantID))
+		out.AgentId = new(types.UUID(f.AssistantID))
 	}
 	if f.RefusedAt != nil {
 		out.RefusedAt = new(f.RefusedAt.UTC())

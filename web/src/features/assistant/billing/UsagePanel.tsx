@@ -21,7 +21,7 @@ import { type AiUsageRow, useAiUsage } from './billingQueries';
 import { type UsageGrouping, useUsd } from '..';
 
 /** The current calendar month in UTC, as YYYY-MM. */
-function thisMonth(): string {
+export function thisMonth(): string {
   return new Date().toISOString().slice(0, 7);
 }
 

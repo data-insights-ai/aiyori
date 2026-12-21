@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"strconv"
 	"time"
 	"uuid"
 
@@ -19,11 +20,14 @@ const (
 	// SourceWorkflowRunFailed tells the owner that a run of their workflow
 	// failed.
 	SourceWorkflowRunFailed notify.Source = "workflowRunFailed"
+	// SourceWorkflowConfirm asks whoever confirms a workflow's calls to
+	// confirm a version written with an API key, whose calls wait for it.
+	SourceWorkflowConfirm notify.Source = "workflowConfirm"
 	// SubjectWorkflow is the subject kind of both: the workflow.
 	SubjectWorkflow = "workflow"
 	// PauseFailures is why a workflow paused after the policy's failed
 	// runs in a row; the others are the error codes ownerLost, placeLost,
-	// accountLost, assistantLost, assistantLimit and stepNotAllowed.
+	// accountLost, agentLost, agentLimit and stepNotAllowed.
 	PauseFailures = "failures"
 )
 
@@ -43,12 +47,12 @@ var pausedLines = map[string]notify.Line{
 	ErrorAccountLost: {"en": "A workflow paused in {place}: an admin disabled its account",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Admin hat sein Konto deaktiviert",
 		"es": "Un flujo de trabajo se pausó en {place}: un administrador desactivó su cuenta"},
-	ErrorAssistantLost: {"en": "A workflow paused in {place}: its assistant may not answer where a step asks it",
-		"de": "Ein Workflow wurde in {place} pausiert: Sein Assistent darf dort, wo ein Schritt ihn fragt, nicht antworten",
-		"es": "Un flujo de trabajo se pausó en {place}: su asistente no puede responder donde un paso lo consulta"},
-	ErrorAssistantLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its assistant",
-		"de": "Ein Workflow wurde in {place} pausiert: Ein Limit oder die Abrechnung hat seinen Assistenten gestoppt",
-		"es": "Un flujo de trabajo se pausó en {place}: un límite o la facturación detuvo a su asistente"},
+	ErrorAgentLost: {"en": "A workflow paused in {place}: its agent may not answer where a step asks it",
+		"de": "Ein Workflow wurde in {place} pausiert: Sein Agent darf dort, wo ein Schritt ihn fragt, nicht antworten",
+		"es": "Un flujo de trabajo se pausó en {place}: su agente no puede responder donde un paso lo consulta"},
+	ErrorAgentLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its agent",
+		"de": "Ein Workflow wurde in {place} pausiert: Ein Limit oder die Abrechnung hat seinen Agenten gestoppt",
+		"es": "Un flujo de trabajo se pausó en {place}: un límite o la facturación detuvo a su agente"},
 	ErrorNotAllowed: {"en": "A workflow paused in {place}: the workspace's policy no longer allows one of its steps",
 		"de": "Ein Workflow wurde in {place} pausiert: Die Richtlinie des Arbeitsbereichs erlaubt einen seiner Schritte nicht mehr",
 		"es": "Un flujo de trabajo se pausó en {place}: la política del espacio de trabajo ya no permite uno de sus pasos"},
@@ -68,6 +72,20 @@ var lostLine = notify.Line{
 	"es": "Una ejecución de un flujo de trabajo suyo falló: ya no puede acceder a su canal",
 }
 
+// The push texts of a person's own workflow, which has no channel to name.
+var (
+	ownPausedLine = notify.Line{
+		"en": "One of your workflows paused",
+		"de": "Einer Ihrer Workflows wurde pausiert",
+		"es": "Uno de sus flujos de trabajo se pausó",
+	}
+	ownFailedLine = notify.Line{
+		"en": "A run of one of your workflows failed",
+		"de": "Ein Lauf eines Ihrer Workflows ist fehlgeschlagen",
+		"es": "Una ejecución de uno de sus flujos de trabajo falló",
+	}
+)
+
 // PausedNotice tells w's owner that the engine paused w for reason at;
 // none when w has no owner. The same workflow, reason and day make the
 // same request, which reaches the owner once.
@@ -75,6 +93,9 @@ func PausedNotice(w Workflow, reason string, at time.Time) []notify.Request {
 	line, ok := pausedLines[reason]
 	if !ok {
 		line = pausedLines[PauseFailures]
+	}
+	if w.Personal() {
+		line = ownPausedLine
 	}
 	return notice(w, SourceWorkflowPaused, reason, "workflowPaused "+reason, line, at)
 }
@@ -86,6 +107,9 @@ func RunFailedNotice(w Workflow, code string, at time.Time) []notify.Request {
 	if code == ErrorOwnerLost {
 		line = lostLine
 	}
+	if w.Personal() {
+		line = ownFailedLine
+	}
 	return notice(w, SourceWorkflowRunFailed, code, "workflowRunFailed "+code, line, at)
 }
 
@@ -94,7 +118,8 @@ func RunFailedNotice(w Workflow, code string, at time.Time) []notify.Request {
 // notify tells a person of a conversation only while they may read it,
 // so one in the channel would never arrive. It names neither the channel
 // nor the workflow, whose name its channel's managers may have changed
-// since the owner last saw it.
+// since the owner last saw it. A person's own workflow is of no
+// conversation either: it has none.
 func notice(w Workflow, source notify.Source, cause, purpose string, line notify.Line, at time.Time) []notify.Request {
 	if w.OwnerID == (uuid.UUID{}) {
 		return nil
@@ -110,4 +135,26 @@ func notice(w Workflow, source notify.Source, cause, purpose string, line notify
 		r.ChannelID = uuid.UUID{}
 	}
 	return []notify.Request{r}
+}
+
+var confirmLine = notify.Line{
+	"en": "A workflow in {place} waits for you to confirm its calls",
+	"de": "Ein Workflow in {place} wartet darauf, dass Sie seine Aufrufe bestätigen",
+	"es": "Un flujo de trabajo en {place} espera a que usted confirme sus llamadas",
+}
+
+// ConfirmNotice asks to, who confirms w's calls, to confirm version: its
+// runs in channelID wait at their first call until they do (docs/explanation/workflows.md,
+// "Autonomy"). Once per version and person, however many runs wait.
+func ConfirmNotice(w Workflow, to, channelID uuid.UUID, version int) []notify.Request {
+	if to == (uuid.UUID{}) {
+		return nil
+	}
+	return []notify.Request{{
+		ID:         notify.DerivedID(w.ID, "workflowConfirm "+strconv.Itoa(version), to),
+		ChannelID:  channelID,
+		Recipients: []notify.Recipient{{UserID: to, Source: SourceWorkflowConfirm}},
+		Subject:    notify.Subject{Kind: SubjectWorkflow, ID: w.ID},
+		Line:       confirmLine,
+	}}
 }

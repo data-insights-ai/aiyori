@@ -94,7 +94,7 @@ test('an admin saves a set of questions and compares the current version with ne
 
 test('a comparison past the hourly limit says so', async () => {
   server.use(
-    http.post('/assistants/{assistantId}/evaluations', ({ response }) =>
+    http.post('/agents/{agentId}/evaluations', ({ response }) =>
       response('default').json(
         { type: 'about:blank', title: 'Too Many Requests', status: 429 },
         { status: 429 },
@@ -115,14 +115,14 @@ test('a comparison past the hourly limit says so', async () => {
 test('an admin pages through the older versions, fifty at a time', async () => {
   const organization = await releaseHelper();
   // Only what changes behavior saves a version: a new name saves none.
-  await api.PATCH('/assistants/{assistantId}', {
-    params: { path: { assistantId: helperId } },
-    body: { displayName: 'Release Helper' },
+  await api.PATCH('/agents/{agentId}', {
+    params: { path: { agentId: helperId } },
+    body: { hosted: { displayName: 'Release Helper' } },
   });
   for (let i = 0; i < 51; i++)
-    await api.PATCH('/assistants/{assistantId}', {
-      params: { path: { assistantId: helperId } },
-      body: { instructions: `Version ${String(i + 2)}` },
+    await api.PATCH('/agents/{agentId}', {
+      params: { path: { agentId: helperId } },
+      body: { hosted: { instructions: `Version ${String(i + 2)}` } },
     });
   const table = await openResults(organization);
   // 52 versions: the header and the newest 50.

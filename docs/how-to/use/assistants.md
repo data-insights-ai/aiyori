@@ -58,10 +58,12 @@ Assistants and workflows write **decisions**, **open questions** and
 Each is marked with who wrote it ("by assistant Ann's helper", "by
 Workflow: Standup") in the record and under the message it came from.
 
-1. Open the channel's **Details → Record**, or look under the message.
-2. Choose **Confirm** beside a proposal to keep it as it is, or open it and
-   choose **Edit** or **Reject**; under the message choose **Confirm** or
-   **Reject**.
+1. Open the channel's **Details → Record**, look under the message, or
+   open **Activity → Waiting for you**, which lists the proposals of
+   every channel you may post in.
+2. Choose **Confirm** (in Activity **Accept**) beside a proposal to keep
+   it as it is, or open it and choose **Edit** or **Reject**; under the
+   message choose **Confirm** or **Reject**.
 
 The channel's **Details → Settings → Autonomy** says whether such an
 entry counts at once (**Act**) or waits as a proposal (**Propose**); its
@@ -244,7 +246,7 @@ why it is active or not: for example *Not connected*, *Limited by its
 owner* or *Waiting for approval*. Under **Asked** choose a channel you
 are in to see it as mentioned there, with that channel's skills,
 connectors and rules. Only your own connected accounts are shown. With
-an API key it is `GET /assistants/{assistantId}/capabilities`.
+an API key it is `getAgentCapabilities` (`GET /agents/{agentId}/capabilities`).
 
 ## Set up an assistant from a template
 
@@ -284,10 +286,10 @@ before is left as it was. Messages stay. Afterwards each part says what
 became of it: **Removed**, **Turned off**, **Kept**, or **Already gone**
 when someone had removed it by hand.
 
-With an API key, `POST /assistant-template-previews` shows the preview,
-`POST /applied-assistant-templates` applies (send an `Idempotency-Key`
+With an API key, `POST /agent-template-previews` shows the preview,
+`POST /applied-agent-templates` applies (send an `Idempotency-Key`
 so that a retry does not apply it twice) and
-`DELETE /applied-assistant-templates/{appliedId}?keepAssistant=true`
+`DELETE /applied-agent-templates/{appliedId}?keepAssistant=true`
 removes.
 
 ## Get a morning summary
@@ -320,21 +322,22 @@ also asks before it opens a page or searches. A command that wants the
 internet always waits for you: you see the full command and how many of
 the conversation's files it gets.
 
-## Your own assistants, keys and rules
+## Your own assistants, AI providers and rules
 
 You create and change your own assistants on **Settings → Agents**.
 **Settings → AI** has a page each for the rest of what is yours:
 
 | Page | For |
 |---|---|
-| **Skills** | knowledge and scripts for you and your assistants |
-| **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
-| **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
+| **Rules for agents** | your rules (allowing, denying or **Ask to confirm** the tools agents call for you), skills and connectors, which hold in your direct conversations with agents after the workspace's |
+| **AI providers and usage** | your own AI provider and what your questions cost, if your organization lets people pay for their own |
 | **Templates** | setting up an assistant for one use from a template, and removing a template you applied |
 
 **Settings → Connectors** holds your Google accounts and the outside
 services you connected. A channel's settings are on its **Details → Agents**;
-the AI pages link to those of the channels you own.
+the AI pages link to those of the channels you own. Your own assistants'
+rules, skills and connectors are in each one's dialog under **Rules for**
+its name.
 
 If an assistant says it cannot answer because you have no key, add one
-under **Settings → AI → Keys and usage**, or ask an admin.
+under **Settings → AI → AI providers and usage**, or ask an admin.

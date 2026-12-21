@@ -109,7 +109,7 @@ const settingsHandlers = [
       keywords,
       sound: body.sound ?? true,
       reactions: body.reactions ?? notifyState.settings.reactions,
-      assistantReactions: body.assistantReactions ?? notifyState.settings.assistantReactions,
+      agentReactions: body.agentReactions ?? notifyState.settings.agentReactions,
     });
     if (notifyState.settings.reactions === 'off') endReactionEntries();
     changed();

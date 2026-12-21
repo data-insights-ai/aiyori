@@ -42,7 +42,7 @@ func (s *Store) ProvisioningAccountOf(ctx context.Context, accountID uuid.UUID) 
 		LastSyncAt: r.LastSyncAt, LastErrorAt: r.LastErrorAt, LastError: maybe.Value(r.LastError)}, nil
 }
 
-// ProvisioningAccountsAmong implements serviceaccounts.Store.
+// ProvisioningAccountsAmong implements externalagents.Store.
 func (s *Store) ProvisioningAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]identity.ProvisioningAccount, error) {
 	rows, err := s.q(ctx).ProvisioningAccountsAmong(ctx, ids)
 	return mapAll(rows, func(r gen.ProvisioningAccountsAmongRow) identity.ProvisioningAccount {

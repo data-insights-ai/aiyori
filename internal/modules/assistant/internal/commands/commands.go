@@ -26,14 +26,14 @@ import (
 // The personal slash commands (docs/explanation/assistants.md#who-pays). Their descriptions are English;
 // the web app shows them in the person's language by name.
 var commandList = []module.SlashCommand{
-	{Name: "catchup", Description: "Catch up on what you have not read here, privately.", Source: module.SlashAssistant},
-	{Name: "summarize", Description: "Summarize a period here, privately.", ArgumentHint: "<today|12h|7d>", Source: module.SlashAssistant},
+	{Name: "catchup", Description: "Catch up on what you have not read here, privately.", Source: module.SlashAgent},
+	{Name: "summarize", Description: "Summarize a period here, privately.", ArgumentHint: "<today|12h|7d>", Source: module.SlashAgent},
 	{
 		Name:         "ask",
 		Description:  "Ask about the last 30 days here and the rest of the workspace, privately.",
-		ArgumentHint: "<question>", Source: module.SlashAssistant,
+		ArgumentHint: "<question>", Source: module.SlashAgent,
 	},
-	{Name: "decisions", Description: "Propose the decisions, open questions and action items here for the channel's record.", Source: module.SlashAssistant},
+	{Name: "decisions", Description: "Propose the decisions, open questions and action items here for the channel's record.", Source: module.SlashAgent},
 }
 
 // problemEmpty: the channel or thread held nothing to read, so no model

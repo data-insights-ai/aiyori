@@ -188,6 +188,15 @@
 		request_body @samlAnswer {
 			max_size 256KiB
 		}
+		# A proposal accepted with its edits, such as a skill's files
+		# (acceptProposal, x-body-limit 2861740).
+		@acceptProposal {
+			path /api/v1/proposals/*/acceptance
+			method POST
+		}
+		request_body @acceptProposal {
+			max_size 2861740
+		}
 		# begin module limits (make generate)
 		@exchangeOAuthToken {
 			path /api/v1/oauth/token
@@ -210,18 +219,18 @@
 		request_body @revokeOAuthToken {
 			max_size 16384
 		}
-		@callAssistantA2A {
-			path /api/v1/a2a/assistants/*
+		@callAgentA2A {
+			path /api/v1/a2a/agents/*
 			method POST
 		}
-		request_body @callAssistantA2A {
+		request_body @callAgentA2A {
 			max_size 262144
 		}
-		@runAssistantAGUI {
-			path /api/v1/ag-ui/assistants/*
+		@runAgentAGUI {
+			path /api/v1/ag-ui/agents/*
 			method POST
 		}
-		request_body @runAssistantAGUI {
+		request_body @runAgentAGUI {
 			max_size 262144
 		}
 		@createSkill {
@@ -236,13 +245,6 @@
 			method PUT
 		}
 		request_body @replaceSkillFiles {
-			max_size 2861740
-		}
-		@acceptSkillProposal {
-			path /api/v1/skill-proposals/*/acceptance
-			method POST
-		}
-		request_body @acceptSkillProposal {
 			max_size 2861740
 		}
 		@transcribeAudio {
@@ -315,6 +317,13 @@
 		request_body @postWebhookMessage {
 			max_size 262144
 		}
+		@postWorkflowWebhook {
+			path /api/v1/hooks/workflows/*
+			method POST
+		}
+		request_body @postWorkflowWebhook {
+			max_size 262144
+		}
 		@callMcp {
 			path /api/v1/mcp
 			method POST
@@ -341,13 +350,6 @@
 			method POST
 		}
 		request_body @proposeMessage {
-			max_size 262144
-		}
-		@sendMessageProposal {
-			path /api/v1/message-proposals/*/send
-			method POST
-		}
-		request_body @sendMessageProposal {
 			max_size 262144
 		}
 		@createScimUser {
@@ -399,25 +401,25 @@
 		request_body @receiveChannelShareEvent {
 			max_size 262144
 		}
-		@validateAssistantTemplate {
-			path /api/v1/assistant-template-validations
+		@validateAgentTemplate {
+			path /api/v1/agent-template-validations
 			method POST
 		}
-		request_body @validateAssistantTemplate {
+		request_body @validateAgentTemplate {
 			max_size 294912
 		}
-		@previewAssistantTemplate {
-			path /api/v1/assistant-template-previews
+		@previewAgentTemplate {
+			path /api/v1/agent-template-previews
 			method POST
 		}
-		request_body @previewAssistantTemplate {
+		request_body @previewAgentTemplate {
 			max_size 294912
 		}
-		@applyAssistantTemplate {
-			path /api/v1/applied-assistant-templates
+		@applyAgentTemplate {
+			path /api/v1/applied-agent-templates
 			method POST
 		}
-		request_body @applyAssistantTemplate {
+		request_body @applyAgentTemplate {
 			max_size 294912
 		}
 		@createWorkflow {
@@ -444,6 +446,10 @@
 		# end module limits
 		@other {
 			not path /api/v1/channels/*/messages /api/v1/messages/* /api/v1/channels/*/attachments /api/v1/me/avatar /api/v1/workspace/logo
+			not {
+				path /api/v1/proposals/*/acceptance
+				method POST
+			}
 			# begin module paths (make generate)
 			not {
 				path /api/v1/oauth/token
@@ -458,11 +464,11 @@
 				method POST
 			}
 			not {
-				path /api/v1/a2a/assistants/*
+				path /api/v1/a2a/agents/*
 				method POST
 			}
 			not {
-				path /api/v1/ag-ui/assistants/*
+				path /api/v1/ag-ui/agents/*
 				method POST
 			}
 			not {
@@ -472,10 +478,6 @@
 			not {
 				path /api/v1/skills/*/files
 				method PUT
-			}
-			not {
-				path /api/v1/skill-proposals/*/acceptance
-				method POST
 			}
 			not {
 				path /api/v1/transcriptions
@@ -518,6 +520,10 @@
 				method POST
 			}
 			not {
+				path /api/v1/hooks/workflows/*
+				method POST
+			}
+			not {
 				path /api/v1/mcp
 				method POST
 			}
@@ -531,10 +537,6 @@
 			}
 			not {
 				path /api/v1/message-proposals
-				method POST
-			}
-			not {
-				path /api/v1/message-proposals/*/send
 				method POST
 			}
 			not {
@@ -566,15 +568,15 @@
 				method POST
 			}
 			not {
-				path /api/v1/assistant-template-validations
+				path /api/v1/agent-template-validations
 				method POST
 			}
 			not {
-				path /api/v1/assistant-template-previews
+				path /api/v1/agent-template-previews
 				method POST
 			}
 			not {
-				path /api/v1/applied-assistant-templates
+				path /api/v1/applied-agent-templates
 				method POST
 			}
 			not {

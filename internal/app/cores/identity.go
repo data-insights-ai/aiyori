@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/guests"
 	"github.com/data-insights-ai/aiyori/internal/identity/hosts"
 	identityhttp "github.com/data-insights-ai/aiyori/internal/identity/httpapi"
@@ -34,7 +35,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
 	identityredis "github.com/data-insights-ai/aiyori/internal/identity/redis"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -160,7 +160,7 @@ func OperatorIdentity(store identity.Store, public *url.URL, opts ...identity.Op
 type IdentityStore interface {
 	signon.Store
 	pictures.Store
-	serviceaccounts.Store
+	externalagents.Store
 	people.Store
 	records.Store
 	visitors.Store
@@ -191,7 +191,7 @@ func IdentityParts(core *identity.Service, store IdentityStore, opts IdentityOpt
 	return module.IdentityParts{
 		SignOn:          signon.New(core, store, append(slices.Clip(opts.SignOn), signon.WithPictures(pics))...),
 		Pictures:        pics,
-		ServiceAccounts: serviceaccounts.New(core, store),
+		ServiceAccounts: externalagents.New(core, store),
 		People:          people.New(core, store),
 		Records:         records.New(core, store),
 		Visitors:        visitors.New(core, store),

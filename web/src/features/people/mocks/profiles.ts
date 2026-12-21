@@ -160,6 +160,8 @@ function entryOf(u: User) {
     ...(avatar ? { avatarVersion: avatar.version } : {}),
     ...(disabled ? { disabled } : {}),
     ...(u.runtime ? { runtime: u.runtime } : {}),
+    ...(u.askable === undefined ? {} : { askable: u.askable }),
+    ...(u.host ? { host: u.host } : {}),
   };
 }
 

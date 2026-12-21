@@ -5,10 +5,10 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 
-type Hook = components['schemas']['AssistantHook'];
-type Policy = components['schemas']['AssistantTrustPolicy'];
-type Always = NonNullable<components['schemas']['AssistantConfirmationDecision']['always']>;
-type Confirmation = components['schemas']['AssistantConfirmation'];
+type Hook = components['schemas']['AgentHook'];
+type Policy = components['schemas']['AgentTrustPolicy'];
+type Always = NonNullable<components['schemas']['AgentConfirmationAcceptance']['always']>;
+type Confirmation = components['schemas']['AgentConfirmation'];
 
 // Always allow (docs/explanation/trust-rules.md) in memory: the organization's caps, the
 // person's rules a confirmation creates, and a mail the mock assistant
@@ -98,13 +98,13 @@ const fits = (p: Policy) =>
   (!p.internalMailOnly || p.internalDomains.length > 0);
 
 export const trustHandlers = [
-  http.get('/assistant-trust-policy', ({ response }) => response(200).json(policy)),
+  http.get('/agent-trust-policy', ({ response }) => response(200).json(policy)),
   // The mock's caller is an admin.
-  http.put('/assistant-trust-policy', async ({ request, response }) => {
+  http.put('/agent-trust-policy', async ({ request, response }) => {
     const body = await request.json();
     if (!fits(body)) return response('default').json(problem(422), { status: 422 });
     policy = body;
-    mockRealtime.emit(`user:${me()}`, { type: 'assistant_trust_policy.changed' });
+    mockRealtime.emit(`user:${me()}`, { type: 'agent_trust_policy.changed' });
     return response(200).json(policy);
   }),
 ];

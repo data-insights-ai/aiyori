@@ -60,7 +60,7 @@ test('connecting a channel asks for the tool, the summarizing assistant and a me
   await userEvent.click(feeds.getByRole('button', { name: 'Connect a meeting tool' }));
   const dialog = await screen.findByRole('dialog', { name: 'Connect a meeting tool' });
   expect(within(dialog).getByLabelText('Meeting tool')).toHaveValue('zoom');
-  expect(within(dialog).getByLabelText('Assistant that summarizes')).toHaveValue('');
+  expect(within(dialog).getByLabelText('Agent that summarizes')).toHaveValue('');
   expect(within(dialog).getByLabelText(/^Meeting ID/)).toHaveValue('');
   expect(within(dialog).getByRole('button', { name: 'Sign in and connect' })).toBeEnabled();
 });
@@ -166,7 +166,7 @@ test('a feed someone else connected offers no import, and widening it is refused
   await userEvent.clear(within(dialog).getByLabelText(/^Meeting ID/));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Only the person who connected the meeting tool chooses its assistant or widens its meetings.',
+    'Only the person who connected the meeting tool chooses its agent or widens its meetings.',
   );
   // By now the signed-in person is known: the feed is not theirs to import into.
   expect(feeds.queryByRole('button', { name: 'Import a meeting' })).not.toBeInTheDocument();

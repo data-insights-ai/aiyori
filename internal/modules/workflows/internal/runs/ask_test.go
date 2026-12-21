@@ -4,12 +4,14 @@ package runs_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // askThen is an ask of people with two actions, and a post of its result.
@@ -57,6 +59,13 @@ func TestAnAskWaitsForTheFirstAnswer(t *testing.T) {
 	if !slices.Equal(ask.ui.People, []uuid.UUID{w.member}) || ask.ui.PerPerson || len(ask.ui.UI.Components) != 3 {
 		t.Fatalf("buttons %+v", ask.ui)
 	}
+	asked, err := w.store.AskedOf(t.Context(), w.member, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(asked) != 1 || asked[0].MessageID != msg || asked[0].RunID != run || !slices.Contains(w.store.Told, w.member) {
+		t.Fatalf("what waits for the member: %+v, %v", asked, err)
+	}
+	if others, _ := w.store.AskedOf(t.Context(), w.owner, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); len(others) != 0 {
+		t.Errorf("what waits for the owner: %+v", others)
+	}
 	if w.chat.answer(msg, w.owner, "a1", w.now) {
 		t.Fatal("someone the ask does not name answered")
 	}
@@ -76,6 +85,9 @@ func TestAnAskWaitsForTheFirstAnswer(t *testing.T) {
 	}
 	if !w.chat.askOf(msg).closed {
 		t.Error("the buttons stay open")
+	}
+	if asked, _ := w.store.AskedOf(t.Context(), w.member, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); len(asked) != 0 {
+		t.Errorf("waits after the answer: %+v", asked)
 	}
 }
 
@@ -183,5 +195,75 @@ func TestAnAskOfEveryoneGoesOnWithTheFirstAnswer(t *testing.T) {
 	}
 	if want := "No by <@" + w.member.String() + ">, timed out false"; posts[1].text != want {
 		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+}
+
+// A workflow deleted while a hold keeps its waiting run ends the run as
+// canceled, and its retirement closes the ask's buttons, this workflow's
+// alone, and disables the account that posted them: another workflow's
+// close that fails is not its to try, and its own that fails is retried
+// without keeping the account enabled.
+func TestADeletedWorkflowsHeldAskCloses(t *testing.T) {
+	w := newWorld(t)
+	w.held.Channels = []uuid.UUID{w.channel}
+	deleted := func(def string) (uuid.UUID, workflowstest.Retirement) {
+		wf := w.create(def)
+		started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+		posts := w.chat.posted()
+		if err := w.defs.Delete(w.as(w.owner), wf.ID); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := w.store.Run(context.Background(), started.ID); err != nil || r.State != workflows.RunCanceled {
+			t.Fatalf("the held run: %+v %v", r, err)
+		}
+		retired := w.store.Retired()
+		if len(retired) != 1 {
+			t.Fatalf("retired %v", retired)
+		}
+		return posts[len(posts)-1].id, retired[0]
+	}
+	other, _ := deleted(askThen(`"{{trigger.person}}"`, ""))
+	mine, retired := deleted(askThen(`"{{trigger.person}}"`, ""))
+	down := errors.New("chat is down")
+	w.chat.updateFails = map[uuid.UUID]error{other: down}
+	if err := w.runs.Retire(context.Background(), retired.AccountID, retired.WorkflowID); err != nil {
+		t.Fatal(err)
+	}
+	if !w.chat.askOf(mine).closed || !w.accounts.isDisabled(retired.AccountID) {
+		t.Errorf("closed %v, account disabled %v", w.chat.askOf(mine).closed, w.accounts.isDisabled(retired.AccountID))
+	}
+	if w.chat.askOf(other).closed {
+		t.Error("another workflow's ask closed")
+	}
+}
+
+// A retirement whose own close fails disables the account all the same
+// and fails, so River retries the close.
+func TestARetirementWhoseCloseFailsStillDisables(t *testing.T) {
+	w := newWorld(t)
+	w.held.Channels = []uuid.UUID{w.channel}
+	run, msg := w.startAsk(askThen(`"{{trigger.person}}"`, ""))
+	wf, err := w.store.Run(context.Background(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.defs.Delete(w.as(w.owner), wf.WorkflowID); err != nil {
+		t.Fatal(err)
+	}
+	retired := w.store.Retired()
+	if len(retired) != 1 {
+		t.Fatalf("retired %v", retired)
+	}
+	down := errors.New("chat is down")
+	w.chat.updateFails = map[uuid.UUID]error{msg: down}
+	if err := w.runs.Retire(context.Background(), retired[0].AccountID, wf.WorkflowID); !errors.Is(err, down) {
+		t.Errorf("the job: %v; want the close's error for River to retry", err)
+	}
+	if !w.accounts.isDisabled(retired[0].AccountID) {
+		t.Error("the account stays enabled")
 	}
 }

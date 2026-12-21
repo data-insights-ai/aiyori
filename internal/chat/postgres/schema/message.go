@@ -17,6 +17,7 @@ func Message(m gen.ChatMessage) chat.Message {
 		ID: m.ID, Seq: m.Seq.Int64, ChannelID: m.ChannelID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt,
 		AlsoInChannel: m.AlsoInChannel, Answer: answer(m), AgentDepth: int(m.AgentDepth), Imported: m.Imported,
 		System: FromJSON[chat.System](m.System), Persona: FromJSON[chat.Persona](m.Persona), Cards: Cards(m.Cards),
+		Automation: FromJSON[chat.Automation](m.Automation),
 		NoPreviews: m.NoPreviews,
 	}
 	if m.Priority != nil {

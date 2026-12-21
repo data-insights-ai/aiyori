@@ -12,8 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 )
 
-func aiKey(k AIKey) api.ExportedAiKey {
-	return api.ExportedAiKey{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
+func aiKey(k AIKey) api.ExportedAiProvider {
+	return api.ExportedAiProvider{Provider: k.Provider, Last4: k.Last4, MonthlyLimitUsd: k.MonthlyLimitUSD, CreatedAt: k.CreatedAt}
 }
 
 func skill(s Skill) api.ExportedSkill {
@@ -32,7 +32,7 @@ func skillProposal(p SkillProposal) api.ExportedSkillProposal {
 		files[i] = api.SkillFileInfo{Path: f.Path, Size: f.Size}
 	}
 	out := api.ExportedSkillProposal{
-		Scope: api.SkillScope(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
+		Scope: api.AgentScopeOf(p.Scope), Name: p.Name, Reason: p.Reason, Digest: p.Digest, Body: p.Body, Files: files, CreatedAt: p.CreatedAt,
 	}
 	if p.SkillID != (uuid.UUID{}) {
 		out.SkillId = new(types.UUID(p.SkillID))
@@ -42,7 +42,7 @@ func skillProposal(p SkillProposal) api.ExportedSkillProposal {
 
 func aiRule(r AIRule) api.ExportedAiRule {
 	out := api.ExportedAiRule{
-		Name: r.Name, Action: api.AssistantHookAction(r.Action), Tools: r.Tools, Targets: r.Targets, Priority: r.Priority,
+		Name: r.Name, Action: api.AgentHookAction(r.Action), Tools: r.Tools, Targets: r.Targets, Priority: r.Priority,
 		Mode: api.ExportedAiRuleMode(r.Mode), CreatedAt: r.CreatedAt,
 	}
 	if r.Pattern != "" {
@@ -52,21 +52,21 @@ func aiRule(r AIRule) api.ExportedAiRule {
 		out.MaxChars = &r.MaxChars
 	}
 	if r.Level != "" {
-		out.Level, out.ChannelId, out.ExpiresAt = new(api.AssistantTrustLevel(r.Level)), optional(r.ChannelID), r.ExpiresAt
+		out.Level, out.ChannelId, out.ExpiresAt = new(api.AgentTrustLevel(r.Level)), optional(r.ChannelID), r.ExpiresAt
 		out.Unattended, out.CallsPerHour, out.ExternalPerHour = new(r.Unattended), new(r.CallsPerHour), new(r.ExternalPerHour)
 	}
 	return out
 }
 
-func aiConfirmation(c runs.Confirmation) api.AssistantConfirmation {
+func aiConfirmation(c runs.Confirmation) api.AgentConfirmation {
 	input := c.Call.Input
 	if input == nil {
 		input = map[string]any{}
 	}
-	out := api.AssistantConfirmation{
-		Id: types.UUID(c.ID), AssistantId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID),
+	out := api.AgentConfirmation{
+		Id: types.UUID(c.ID), AgentId: types.UUID(c.Job.AssistantID), ChannelId: types.UUID(c.Job.ChannelID),
 		ReplyId: types.UUID(c.Job.ReplyID), ThreadRootId: optional(c.Job.ThreadRootID), Tool: c.Call.Name, Input: input,
-		Target: c.Target, State: api.AssistantConfirmationState(c.State), CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt,
+		Target: c.Target, State: api.AgentConfirmationState(c.State), CreatedAt: c.CreatedAt, ExpiresAt: c.ExpiresAt,
 	}
 	if c.Answer != "" {
 		out.Answer = new(c.Answer)
@@ -76,7 +76,7 @@ func aiConfirmation(c runs.Confirmation) api.AssistantConfirmation {
 
 func aiSummary(s summaries.Summary) api.ConversationSummary {
 	return api.ConversationSummary{
-		AssistantId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
+		AgentId: types.UUID(s.AssistantID), ChannelId: types.UUID(s.ChannelID), Text: s.Text, Messages: len(s.Messages),
 		ThroughId: types.UUID(s.Through), UpdatedAt: s.UpdatedAt.UTC(),
 	}
 }
@@ -84,7 +84,7 @@ func aiSummary(s summaries.Summary) api.ConversationSummary {
 // aiEventRule is an event rule the person set or that names them.
 func aiEventRule(r AIEventRule) api.ExportedAiEventRule {
 	out := api.ExportedAiEventRule{
-		ChannelId: types.UUID(r.ChannelID), AssistantId: types.UUID(r.AssistantID), Name: r.Name, Kind: api.AssistantEventRuleKind(r.Kind),
+		ChannelId: types.UUID(r.ChannelID), AgentId: types.UUID(r.AssistantID), Name: r.Name, Kind: api.AgentEventRuleKind(r.Kind),
 		Words: r.Words, CreatedByMe: r.CreatedByMe, NamesMe: r.NamesMe, Paused: r.Paused, CreatedAt: r.CreatedAt,
 	}
 	if out.Words == nil {

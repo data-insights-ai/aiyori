@@ -24,7 +24,7 @@ func TestASweepWaitsForARetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := workflows.StepRun{
-		Path: "/steps/0", StepID: "a", Kind: "assistant", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runsAt.Add(time.Second),
+		Path: "/steps/0", StepID: "a", Kind: "agent", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runsAt.Add(time.Second),
 	}
 	if _, err := store.ClaimStep(t.Context(), r.ID, st); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestASweepWaitsForARetry(t *testing.T) {
 	if err := store.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
-	found, err := store.AbandonedSteps(t.Context(), "assistant", 10)
+	found, err := store.AbandonedSteps(t.Context(), "agent", uuid.UUID{}, 10)
 	if err != nil || len(found) != 1 {
 		t.Fatalf("abandoned %+v, %v", found, err)
 	}

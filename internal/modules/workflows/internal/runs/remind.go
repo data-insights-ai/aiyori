@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -32,7 +33,7 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a person the run does not hold fails the step
 	}
-	switch err := s.p.Chat.Readable(ctx, person, a.r.ChannelID); {
+	switch err := s.reminds(ctx, a, person); {
 	case refused(err):
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	case err != nil:
@@ -42,7 +43,7 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	as, failed, err := s.account(ctx, a, a.r.ChannelID)
+	as, failed, err := s.setter(ctx, a)
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
@@ -62,4 +63,31 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 		return outcome{}, err
 	}
 	return outcome{values: map[string]string{}, acted: acted(a, a.r.ChannelID, map[string]string{"personId": person.String(), "reminderId": in.ID.String()})}, nil
+}
+
+// reminds is nil when the step may remind person: one who reads the
+// run's channel, as a mention there would reach them. A person's own
+// workflow, which has no channel, reminds its person, and anyone else
+// only where they read the trigger's place.
+func (s *Service) reminds(ctx context.Context, a act, person uuid.UUID) error {
+	if !a.w.Personal() {
+		return s.p.Chat.Readable(ctx, person, a.r.ChannelID)
+	}
+	if person == a.w.OwnerID {
+		return nil
+	}
+	place, err := uuid.Parse(a.r.Data["trigger.place"])
+	if err != nil {
+		return chat.ErrForbidden
+	}
+	return s.p.Chat.Readable(ctx, person, place)
+}
+
+// setter is who sets a step's reminder: the workflow's own account, in
+// the run's channel, or a person's own workflow's person.
+func (s *Service) setter(ctx context.Context, a act) (context.Context, *outcome, error) {
+	if a.w.Personal() {
+		return a.owner, nil, nil
+	}
+	return s.account(ctx, a, a.r.ChannelID)
 }

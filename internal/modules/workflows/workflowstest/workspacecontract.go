@@ -146,14 +146,14 @@ func workspacePauses(t *testing.T, s workflows.Store) {
 		}
 		return paused
 	}
-	if !pause(w.ID, workflows.ErrorAssistantLimit) || pause(w.ID, workflows.PauseFailures) || pause(uuid.NewV7(), workflows.PauseFailures) {
+	if !pause(w.ID, workflows.ErrorAgentLimit) || pause(w.ID, workflows.PauseFailures) || pause(uuid.NewV7(), workflows.PauseFailures) {
 		t.Error("paused once, only a workflow that is there")
 	}
 	inHere, err := s.Labeled(t.Context(), []uuid.UUID{w.LabelID, other.LabelID}, here)
 	if err != nil || len(inHere) != 2 {
 		t.Fatalf("as they stand here: %+v %v", inHere, err)
 	}
-	if got := inHere[0]; got.ID != w.ID || got.Enabled || got.PausedReason != workflows.ErrorAssistantLimit || got.LabelID != w.LabelID {
+	if got := inHere[0]; got.ID != w.ID || got.Enabled || got.PausedReason != workflows.ErrorAgentLimit || got.LabelID != w.LabelID {
 		t.Errorf("paused here: %+v", got)
 	}
 	if !inHere[1].Enabled {
@@ -317,5 +317,63 @@ func workspaceResume(t *testing.T, s workflows.Store) {
 	vs, err := s.Versions(t.Context(), w.ID, 0, 1)
 	if err != nil || len(vs) != 1 || vs[0].CreatedBy != w.WrittenBy {
 		t.Errorf("written by: %+v %v", vs, err)
+	}
+}
+
+// busiest: a workflow's runs of the last hour and its open ones count in
+// each channel apart; a skipped run is no run of the hour, and an older
+// run still open counts only as open.
+func busiest(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	one, two := uuid.NewV7(), uuid.NewV7()
+	l := workflows.RunLimits{PerHour: 2, AtOnce: 5}
+	old := newRun(w, "member:old", runAt.Add(-2*time.Hour))
+	old.ChannelID = one
+	if _, _, err := s.InsertRun(t.Context(), old, l); err != nil {
+		t.Fatal(err)
+	}
+	insert := inChannel(t, s, w, l)
+	insert(one, "member:a")
+	insert(one, "member:b")
+	skipped := insert(one, "member:c")
+	if skipped.State != workflows.RunSkipped {
+		t.Fatalf("past the hour's runs: %s", skipped.State)
+	}
+	insert(two, "member:d")
+	all, err := s.BusiestWorkflows(t.Context(), runAt.Add(-time.Hour), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := slices.DeleteFunc(all, func(u workflows.RunUse) bool { return u.WorkflowID != w.ID })
+	want := []workflows.RunUse{
+		{WorkflowID: w.ID, ChannelID: one, Name: w.Name, LastHour: 2, Open: 3},
+		{WorkflowID: w.ID, ChannelID: two, Name: w.Name, LastHour: 1, Open: 1},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("busiest = %+v, want %+v", got, want)
+	}
+}
+
+// workspaceResumedIn: when a workspace workflow was resumed in one
+// channel; zero where it never was.
+func workspaceResumedIn(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	here := uuid.NewV7()
+	never, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !never.IsZero() {
+		t.Errorf("before a resume: %v %v", never, err)
+	}
+	_, err = s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt, workflows.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := runAt.Add(time.Hour)
+	_, err = s.ResumeIn(t.Context(), w.ID, here, at, workflows.Event{WorkflowID: w.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ResumedIn(t.Context(), w.ID, here)
+	if err != nil || !got.Equal(at) {
+		t.Errorf("resumed at %v, want %v: %v", got, at, err)
 	}
 }

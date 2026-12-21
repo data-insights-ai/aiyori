@@ -42,15 +42,22 @@ const (
 // Agent is one agent as the list shows it.
 type Agent struct {
 	ID                    uuid.UUID
-	Kind                  identity.Kind
 	DisplayName, Initials string
 	// Owner is the person it belongs to, Nobody for the organization's.
-	Owner      uuid.UUID
-	Disabled   bool
-	Runtime    runtime.Runtime
+	Owner    uuid.UUID
+	Disabled bool
+	// Runtime is hosted or external, as the API shows it; Askable: an
+	// external one is asked where it is no member; Host is where its
+	// webhook sends to.
+	Runtime    identity.Runtime
+	Askable    bool
+	Host       string
 	Addressing []Addressing
+	// Hosted is a hosted agent as its module gives it, with its
+	// settings; nil for an external one.
+	Hosted *module.HostedAgent
 	// Grant is what a call where it is no member reads by default; nil
-	// for runtime none.
+	// for an external agent that is not askable.
 	Grant *grants.Grant
 	// LogVisible: the caller reads its invocations, as an admin or its
 	// owner.
@@ -63,9 +70,9 @@ type Sources struct {
 	// Assistants are the assistants the caller sees (listAssistants) and
 	// one of them by id (getAssistant): none without the assistant module
 	// or while it is switched off (module.Core.Agents).
-	Assistants module.Agents
+	Assistants Assistants
 	// Own are the caller's own service accounts (listMyServiceAccounts),
-	// a few at most (serviceaccounts.MaxOwned).
+	// a few at most (externalagents.MaxOwned).
 	Own func(ctx context.Context) ([]identity.User, error)
 	// Every is a page of at most limit service accounts after cursor, by
 	// name, and the next cursor, empty after the last (listUsers with
@@ -74,8 +81,16 @@ type Sources struct {
 	// there.
 	Every   func(ctx context.Context, cursor string, limit int) ([]identity.User, string, error)
 	Account func(ctx context.Context, id uuid.UUID) (identity.User, error)
-	// Runtimes derive the service accounts' runtimes (identity.Runtimes).
-	Runtimes func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error)
+	// Describe tells what the service accounts are (identity.Runtimes):
+	// only agents are listed, never a workflow's or a system account.
+	Describe func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error)
+}
+
+// Assistants are the hosted agents the caller sees and one of them by id
+// (module.Agents, the assistant module's).
+type Assistants interface {
+	Visible(ctx context.Context) ([]module.HostedAgent, error)
+	VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAgent, bool, error)
 }
 
 // Sealer seals a page cursor bound to its use, so the caller can neither
@@ -129,20 +144,33 @@ func (s *Service) List(ctx context.Context, cursor string, limit int) ([]Agent, 
 // Get is one agent List shows the caller, looked up by id in its source;
 // invocations.ErrNotFound for any other.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Agent, error) {
+	return s.get(ctx, id, identity.ScopeAssistantRead, identity.ScopeIdentityRead)
+}
+
+// Managed is Get for an operation that changes the agent: looked up with
+// the write scope of its runtime, as the operation it replaced was, so a
+// key needs no read scope beside it.
+func (s *Service) Managed(ctx context.Context, id uuid.UUID) (Agent, error) {
+	return s.get(ctx, id, identity.ScopeAssistantWrite, identity.ScopeIdentityWrite)
+}
+
+// get is one agent by id, the hosted one asked with hosted's scope, the
+// external one with external's.
+func (s *Service) get(ctx context.Context, id uuid.UUID, hosted, external string) (Agent, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Agent{}, err
 	}
-	if as, err := p.Doing(identity.ScopeAssistantRead); err == nil && s.src.Assistants != nil {
+	if as, err := p.Doing(hosted); err == nil && s.src.Assistants != nil {
 		h, ok, err := s.src.Assistants.VisibleOne(identity.WithPrincipal(ctx, as), id)
 		switch {
 		case err != nil:
 			return Agent{}, err
 		case ok:
-			return hostedAgent(p, h), nil
+			return Hosted(p, h), nil
 		}
 	}
-	as, err := p.Doing(identity.ScopeIdentityRead)
+	as, err := p.Doing(external)
 	if err != nil {
 		return Agent{}, invocations.ErrNotFound
 	}
@@ -157,9 +185,23 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Agent, error) {
 	case err != nil:
 		return Agent{}, err
 	}
-	agents, err := s.serviceAgents(ctx, p, []identity.User{u})
+	return s.External(ctx, u)
+}
+
+// External is the service account u as the list shows it to the caller;
+// invocations.ErrNotFound for a workflow's or a system account, which
+// is no agent.
+func (s *Service) External(ctx context.Context, u identity.User) (Agent, error) {
+	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Agent{}, err
+	}
+	agents, err := s.serviceAgents(ctx, p, []identity.User{u})
+	switch {
+	case err != nil:
+		return Agent{}, err
+	case len(agents) == 0:
+		return Agent{}, invocations.ErrNotFound
 	}
 	return agents[0], nil
 }
@@ -191,15 +233,16 @@ func (s *Service) assistants(ctx context.Context, p identity.Principal) ([]Agent
 	}
 	out := make([]Agent, len(hosted))
 	for i, h := range hosted {
-		out[i] = hostedAgent(p, h)
+		out[i] = Hosted(p, h)
 	}
 	return byName(out), nil
 }
 
-func hostedAgent(p identity.Principal, h module.HostedAgent) Agent {
+// Hosted is a hosted agent as the list shows it to p.
+func Hosted(p identity.Principal, h module.HostedAgent) Agent {
 	return agent(p, Agent{
-		ID: h.ID, Kind: identity.KindAssistant, DisplayName: h.DisplayName, Initials: h.Initials,
-		Owner: h.Owner, Disabled: h.Disabled, Runtime: runtime.Hosted,
+		ID: h.ID, DisplayName: h.DisplayName, Initials: h.Initials,
+		Owner: h.Owner, Disabled: h.Disabled, Runtime: identity.RuntimeHosted, Hosted: &h,
 	})
 }
 
@@ -253,26 +296,35 @@ func (s *Service) services(ctx context.Context, p identity.Principal, at place, 
 	return rest[:n], next, err
 }
 
-// serviceAgents are users as agents, with their runtimes.
+// serviceAgents are those of users that are agents, as the list shows
+// them; a workflow's and a system account are left out.
 func (s *Service) serviceAgents(ctx context.Context, p identity.Principal, users []identity.User) ([]Agent, error) {
 	ids := make([]uuid.UUID, len(users))
 	for i, u := range users {
 		ids[i] = u.ID
 	}
-	runtimes, err := s.src.Runtimes(ctx, ids)
+	described, err := s.src.Describe(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("derive the runtimes: %w", err)
+		return nil, fmt.Errorf("describe the agents: %w", err)
 	}
-	out := make([]Agent, len(users))
-	for i, u := range users {
+	out := make([]Agent, 0, len(users))
+	for _, u := range users {
+		d, ok := described[u.ID]
+		if !ok {
+			// Without the module that describes them, every one is an agent.
+			d = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal}
+		}
+		if !d.Agent() {
+			continue
+		}
 		a := Agent{
-			ID: u.ID, Kind: u.Kind, DisplayName: u.DisplayName, Owner: invocations.Nobody,
-			Disabled: u.Disabled, Runtime: runtime.Runtime(cmp.Or(runtimes[u.ID], identity.RuntimeNone)),
+			ID: u.ID, DisplayName: u.DisplayName, Owner: invocations.Nobody,
+			Disabled: u.Disabled, Runtime: identity.RuntimeExternal, Askable: d.Askable, Host: d.Host,
 		}
 		if u.OwnerID != nil {
 			a.Owner = *u.OwnerID
 		}
-		out[i] = agent(p, a)
+		out = append(out, agent(p, a))
 	}
 	return out, nil
 }
@@ -282,16 +334,19 @@ func (s *Service) serviceAgents(ctx context.Context, p identity.Principal, users
 // in the agents' area (listAgentInvocations) or its owner.
 func agent(p identity.Principal, a Agent) Agent {
 	a.Addressing = []Addressing{Membership}
-	switch a.Runtime {
-	case runtime.Hosted:
-		a.Addressing = append(a.Addressing, Direct, Mention)
-	case runtime.External:
-		a.Addressing = append(a.Addressing, Mention)
+	call := runtime.None
+	switch {
+	case a.Runtime == identity.RuntimeHosted:
+		a.Addressing, call = append(a.Addressing, Direct, Mention), runtime.Hosted
+	case a.Askable:
+		a.Addressing, call = append(a.Addressing, Mention), runtime.External
 	}
-	if g, ok := grants.Default(a.Runtime); ok {
+	if g, ok := grants.Default(call); ok {
 		a.Grant = &g
 	}
-	a.LogVisible = p.ActsAsAdmin() || a.Owner != invocations.Nobody && a.Owner == p.UserID
+	// As listAgentInvocations decides (agent:read): a key's admin rights
+	// there are its agent area's, whichever scope it called this with.
+	a.LogVisible = p.ForOperation(identity.ScopeAgentRead).ActsAsAdmin() || a.Owner != invocations.Nobody && a.Owner == p.UserID
 	return a
 }
 

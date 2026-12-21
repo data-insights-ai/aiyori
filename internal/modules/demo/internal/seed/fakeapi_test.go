@@ -78,21 +78,21 @@ func (f *fakeAPI) chatRoutes(mux *http.ServeMux) {
 }
 
 func (f *fakeAPI) assistantRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/assistants", f.keyed(func(w http.ResponseWriter, _ *http.Request) { f.reply(w, api.AssistantList{Items: f.assistants}) }))
-	mux.HandleFunc("GET /api/v1/assistant-models", f.keyed(func(w http.ResponseWriter, _ *http.Request) {
-		f.reply(w, api.AssistantModelList{Items: []api.AssistantModel{
+	mux.HandleFunc("GET /api/v1/agents", f.keyed(func(w http.ResponseWriter, _ *http.Request) { f.reply(w, api.AgentList{Items: f.assistants}) }))
+	mux.HandleFunc("GET /api/v1/agent-models", f.keyed(func(w http.ResponseWriter, _ *http.Request) {
+		f.reply(w, api.AgentModelList{Items: []api.AgentModel{
 			{Provider: "anthropic", Id: "unkeyed", Priced: true},
 			{Provider: "scripted", Id: "scripted-assistant", Keyed: true, Priced: true},
 		}})
 	}))
-	mux.HandleFunc("POST /api/v1/assistants", f.keyed(func(w http.ResponseWriter, r *http.Request) {
-		var req api.AssistantRequest
+	mux.HandleFunc("POST /api/v1/agents", f.keyed(func(w http.ResponseWriter, r *http.Request) {
+		var req api.AgentRequest
 		f.read(r, &req)
-		if req.Model != "scripted-assistant" {
+		if req.Runtime != api.AgentRuntimeHosted || req.Hosted == nil || req.Hosted.Model != "scripted-assistant" {
 			http.Error(w, "a model without a key", http.StatusBadRequest)
 			return
 		}
-		a := api.Assistant{Id: newID(), DisplayName: req.DisplayName, Provider: req.Provider, Model: req.Model}
+		a := api.Agent{Id: newID(), DisplayName: req.DisplayName, Runtime: api.AgentRuntimeHosted}
 		f.mu.Lock()
 		f.assistants = append(f.assistants, a)
 		f.mu.Unlock()
@@ -114,13 +114,13 @@ func (f *fakeAPI) assistantRoutes(mux *http.ServeMux) {
 		f.skills[0].Approved = req.Digest == f.skills[0].Digest
 		f.reply(w, f.skills[0])
 	}))
-	mux.HandleFunc("GET /api/v1/assistant-hooks", f.keyed(func(w http.ResponseWriter, _ *http.Request) {
-		f.reply(w, api.AssistantHookList{Items: f.hooks})
+	mux.HandleFunc("GET /api/v1/agent-hooks", f.keyed(func(w http.ResponseWriter, _ *http.Request) {
+		f.reply(w, api.AgentHookList{Items: f.hooks})
 	}))
-	mux.HandleFunc("POST /api/v1/assistant-hooks", f.keyed(func(w http.ResponseWriter, r *http.Request) {
-		var req api.AssistantHookRequest
+	mux.HandleFunc("POST /api/v1/agent-hooks", f.keyed(func(w http.ResponseWriter, r *http.Request) {
+		var req api.AgentHookRequest
 		f.read(r, &req)
-		h := api.AssistantHook{Id: newID(), Name: req.Name, Action: req.Action, Tools: *req.Tools}
+		h := api.AgentHook{Id: newID(), Name: req.Name, Action: req.Action, Tools: *req.Tools}
 		f.mu.Lock()
 		f.hooks = append(f.hooks, h)
 		f.mu.Unlock()

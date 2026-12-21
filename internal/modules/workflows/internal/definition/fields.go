@@ -33,9 +33,12 @@ const (
 	FieldPlace       FieldType = "place"
 	FieldPerson      FieldType = "person"
 	FieldPeople      FieldType = "people"
-	FieldAssistant   FieldType = "assistant"
+	FieldAgent       FieldType = "agent"
 	FieldComparisons FieldType = "comparisons"
 	FieldSteps       FieldType = "steps"
+	FieldURL         FieldType = "url"
+	FieldFields      FieldType = "fields"
+	FieldBranches    FieldType = "branches"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -83,10 +86,16 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		}
 	case FieldChoice:
 		c.oneOf(path, v, f.Values)
-	case FieldPlace, FieldPerson, FieldAssistant:
+	case FieldPlace, FieldPerson, FieldAgent:
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)
+	case FieldURL:
+		c.url(path, v)
+	case FieldFields:
+		c.pairs(path, v, f.Max, scope)
+	case FieldBranches:
+		c.branches(path, f, v, scope)
 	default:
 		c.checkList(path, f, v, scope)
 	}
@@ -249,9 +258,9 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 		c.add(path, CodeTargetValue, nil)
 		return
 	}
-	want := map[FieldType]ValueType{FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldAssistant: ValuePerson}[t]
+	want := map[FieldType]ValueType{FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldAgent: ValuePerson}[t]
 	if ref, whole := wholeReference(s); whole {
-		if got, ok := scope.lookup(ref); !ok || got != want || t == FieldAssistant {
+		if got, ok := scope.lookup(ref); !ok || got != want || t == FieldAgent {
 			c.add(path, CodeTargetReference, Params{"ref": ref, "type": string(t)})
 		}
 		return

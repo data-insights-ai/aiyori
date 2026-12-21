@@ -24,7 +24,7 @@ func joined(t testing.TB, pre, mid, post string) (definition.Definition, []defin
 			map[string]any{"name": "a", "type": "text", "maxLength": 100, "example": "x"},
 			map[string]any{"name": "b", "type": "text", "maxLength": 100, "example": "y"},
 		},
-		"parts": []any{map[string]any{"kind": "assistant", "displayName": "Joined", "instructions": pre + "{{params.a}}" + mid + "{{params.b}}" + post}},
+		"parts": []any{map[string]any{"kind": "agent", "displayName": "Joined", "instructions": pre + "{{params.a}}" + mid + "{{params.b}}" + post}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -135,10 +135,10 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 		"texts":      map[string]any{"en": map[string]any{"title": "Filled", "summary": "Fills.", "parameters": map[string]any{"channel": "C"}}},
 		"parameters": []any{map[string]any{"name": "channel", "type": "channel", "example": "Team"}},
 		"parts": []any{
-			map[string]any{"kind": "assistant", "displayName": "Bot"},
+			map[string]any{"kind": "agent", "displayName": "Bot"},
 			map[string]any{"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Ask", "definition": map[string]any{
 				"trigger": map[string]any{"kind": "member"},
-				"steps":   []any{map[string]any{"id": "a", "kind": "assistant", "assistantId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
+				"steps":   []any{map[string]any{"id": "a", "kind": "agent", "agentId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
 			}},
 		},
 	})
@@ -156,7 +156,7 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 	}
 	fields := definition.WithAssistant(parts[1], "a1", catalog())
 	steps := fields["definition"].(map[string]any)["steps"].([]any)
-	if got := steps[0].(map[string]any)["assistantId"]; got != "a1" || fields["channelId"] != c1 || fields["name"] != "Ask" {
+	if got := steps[0].(map[string]any)["agentId"]; got != "a1" || fields["channelId"] != c1 || fields["name"] != "Ask" {
 		t.Errorf("filled %+v", fields)
 	}
 	if got := definition.WithAssistant(parts[0], "a1", catalog()); got["displayName"] != "Bot" {

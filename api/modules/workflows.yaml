@@ -36,7 +36,7 @@ paths:
   /workflows:
     get:
       operationId: listWorkflows
-      summary: List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+      summary: List the workflows of a channel the caller reads, the caller's own, or every workflow of the workspace for admins, oldest first.
       description: >-
         With `channelId`, every member of the channel sees name, definition
         and state of its workflows and of the workspace workflows its
@@ -49,13 +49,17 @@ paths:
         owner, and the workspace workflows, each with its label (the
         admins' overview), as chat keeps a private channel's from an admin
         who is not in it, and none of an end-to-end encrypted channel; 403
-        for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none,
+        for anyone else, a key limited to channels too; it never holds a
+        person's own workflow. With scope person and without channelId,
+        every person lists their own workflows (one page, at most the
+        policy's workflowsPerPerson), which nobody else sees; a key
+        limited to channels gets none. A page may hold fewer items than limit, or none,
         while nextCursor is set; the cursor is opaque and opens only for
         the admin it was given to.
         A key limited to channels gets, with channelId, only the workflows
         whose every place is one of them.
       tags: [workflow]
-      x-permission: signed-in; without channelId an admin
+      x-permission: signed-in; without channelId an admin, but for scope person every member, no guest
       x-channels: true
       parameters:
         - name: channelId
@@ -70,7 +74,8 @@ paths:
             Without channelId, the admins' overview of one scope alone,
             paged with the same cursor: workspace the workspace workflows,
             each with pausedChannels; channel the channels' workflows.
-            Absent, both. Ignored with channelId.
+            Absent, both. person the caller's own workflows instead, for
+            every person. Ignored with channelId.
           schema:
             $ref: "#/components/schemas/WorkflowScope"
         - $ref: "#/components/parameters/Cursor"
@@ -91,14 +96,21 @@ paths:
       operationId: createWorkflow
       x-body-limit: 294912
       x-idempotent: get getWorkflow
-      summary: Create a workflow of a channel the caller manages, or a workspace workflow for admins.
+      summary: Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
       description: >-
         Scope channel: the caller becomes its owner: it may do what the
         owner may, in the places the owner reaches. Scope workspace (admins
         alone, 403 for anyone else): its place is the label `labelId`, it
         runs in every channel with that label, each run in one of them, and
         has no owner: it acts as its own account, which joins a labelled
-        channel, and names no place (problem workspacePlace). Refused (422 with every problem, as
+        channel, and names no place (problem workspacePlace). Scope
+        person: every person's own, which only they see and change; it
+        has no channel, so it names the place of its trigger and of every
+        step that acts in one (problem personPlace), its direct
+        conversations too, and starts from startWorkflowRun, not a slash
+        command (personCommand); it counts toward the policy's
+        workflowsPerPerson (409 past it), and 403 while the policy's
+        personWorkflows is off. Refused (422 with every problem, as
         validateWorkflow lists them) for a definition that does not hold,
         a place the caller does not read or that is end-to-end encrypted,
         and a direct conversation as the workflow's channel. A step of a
@@ -107,7 +119,7 @@ paths:
         the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets
         admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin; scope person every member for themselves, no guest
       x-channels: true
       requestBody:
         required: true
@@ -132,7 +144,7 @@ paths:
       description: >-
         The same body as createWorkflow. Returns every problem with the path
         of its field, the places the definition names and who pays each
-        assistant step. Stores nothing and is no permission to create. 404
+        agent step. Stores nothing and is no permission to create. 404
         for a channel the caller does not read.
       tags: [workflow]
       x-permission: signed-in
@@ -157,7 +169,7 @@ paths:
       - $ref: "#/components/parameters/WorkflowId"
     get:
       operationId: getWorkflow
-      summary: Get a workflow of a channel the caller reads, or a workspace workflow for admins.
+      summary: Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
@@ -185,11 +197,13 @@ paths:
         owner, and the definition is checked against their rights;
         renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling
         is 403 for a channel's owner when the policy lets admins alone
-        create workflows. A workspace workflow is the admins' and keeps
+        create workflows. The caller's own workflow (scope person) only
+        they change, and it stays theirs; sending a definition or enabling
+        it is 403 while the policy's personWorkflows is off. A workspace workflow is the admins' and keeps
         no owner; enabling it, also while it is enabled, resumes it in
         every channel it paused in.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin; a person's own workflow its person alone
       x-channels: true
       requestBody:
         required: true
@@ -208,9 +222,9 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteWorkflow
-      summary: Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
+      summary: Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin; a person's own workflow its person alone
       x-channels: true
       responses:
         "204":
@@ -243,6 +257,136 @@ paths:
       responses:
         "200":
           description: The workflow as it stands in that channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/endpoints:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: getWorkflowEndpoints
+      summary: What a workflow holds for its webhook trigger and its calls.
+      description: >-
+        Its webhook's URL once a token was issued (without the token), each
+        URL its call steps and action URLs send to with whether a bearer
+        token is set, and whether its current version's calls send
+        without asking: confirmed in a browser session by its owner, for a
+        workspace workflow by an admin (confirmWorkflow). Never a token or
+        secret.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-channels: true
+      responses:
+        "200":
+          description: What it holds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowEndpoints"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/webhook-token:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: rotateWorkflowWebhookToken
+      summary: Give a workflow's webhook trigger a new token, shown once.
+      description: >-
+        The URL an outside system posts to (postWorkflowWebhook), with the
+        new token; the token before stops working. Kept only as its
+        SHA-256. 409 for a workflow without a webhook trigger. Audited as
+        workflow.changed with part webhookToken.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-channels: true
+      responses:
+        "200":
+          description: The URL and token, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowWebhookToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/signing-secret:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: rotateWorkflowSigningSecret
+      summary: Give a workflow a new signing secret, shown once.
+      description: >-
+        Its calls and the answers sent to its action URLs are signed with
+        it from now on (X-Aiyori-Signature, as outgoing webhooks are),
+        those still queued too. The secret is derived from the server's
+        INTEGRATION_KEY, the workflow's id and a generation this counts
+        up, so it is stored nowhere. Audited as workflow.changed with part
+        signingSecret.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-channels: true
+      responses:
+        "200":
+          description: The new secret, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowSigningSecret"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/bearer-token:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    put:
+      operationId: setWorkflowBearerToken
+      summary: Set the bearer token a workflow sends to one of its URLs.
+      description: >-
+        For a receiver that takes a request only with `Authorization:
+        Bearer <token>`, sent beside the signature. Sealed and bound to the
+        URL, so a step that names another URL never sends it; an empty
+        token removes it. 422 for a URL none of its steps names. Audited
+        as workflow.changed with part bearerToken, never the token.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowBearerToken"
+      responses:
+        "200":
+          description: What the workflow holds now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowEndpoints"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: confirmWorkflow
+      summary: Let a workflow's calls send without asking.
+      description: >-
+        A call step and an action URL send data out of Aiyori: a version
+        written or enabled with an API key waits at its first call until
+        its owner (for a workspace workflow the admin who enabled it),
+        who finds it among what waits for them (listProposals, kind
+        callConfirm), confirms it here, in a browser session, so a leaked
+        key cannot give itself a standing pass (docs/explanation/workflows.md, "Autonomy"). Writing or enabling a version
+        in a browser session confirms it. Its runs that wait go on. 403 for
+        anyone else. Audited as workflow.changed with part confirmed.
+      tags: [workflow]
+      x-permission: the workflow's owner; a workspace workflow an admin
+      x-api-key: false
+      responses:
+        "200":
+          description: The workflow.
           content:
             application/json:
               schema:
@@ -283,7 +427,9 @@ paths:
       description: >-
         Every member of the workflow's channel sees each run's trigger,
         state, steps and times; `data`, the values its trigger and steps
-        gave, only the channel's owners and admins (getWorkflowRun). A
+        gave, only the channel's owners and admins (getWorkflowRun). The
+        runs of the caller's own workflow (scope person) only they read,
+        `data` included. A
         workspace workflow's runs in one channel (`channelId`), also
         after its label came off it, are read so by that channel's
         people, its owners too; `data` only admins see, and only they
@@ -325,11 +471,14 @@ paths:
         rights, as the command's slash command and button do. `text` is
         the command's input ({{trigger.text}}). A workspace workflow's run
         starts in `channelId`, a channel its label is on, as its account.
+        The caller's own workflow (scope person) only they start; it acts
+        as them, and its run belongs to them, not to a channel; 403 while
+        the policy's personWorkflows is off.
         409 for a disabled workflow, one without owner, one paused in that
         channel, or one whose trigger is no command; a run past the
         runs per hour of its channel is returned as skipped.
       tags: [workflow]
-      x-permission: a member of the workflow's channel who may post there
+      x-permission: a member of the workflow's channel who may post there; a person's own workflow its person alone
       x-channels: true
       requestBody:
         required: true
@@ -374,7 +523,7 @@ paths:
         It stops before its next step; what its steps did stays. 409 for a
         run that ended.
       tags: [workflow]
-      x-permission: an owner of the workflow's channel, or an admin
+      x-permission: an owner of the workflow's channel, or an admin; a person's own workflow's run its person alone
       x-channels: true
       responses:
         "200":
@@ -394,12 +543,13 @@ paths:
       description: >-
         The step runs again on the run's version, for the workflow's
         owner as they are now; queued while the workflow's runs at once
-        are full. 409 for a run that did not fail, that timed out, of a
+        are full. A run of a person's own workflow is 403 while the
+        policy's personWorkflows is off. 409 for a run that did not fail, that timed out, of a
         version that is no longer the workflow's, of a workflow that is
         disabled or has no owner, or whose data its channel's retention
         emptied: such a run is started anew, not retried.
       tags: [workflow]
-      x-permission: an owner of the workflow's channel, or an admin
+      x-permission: an owner of the workflow's channel, or an admin; a person's own workflow's run its person alone
       x-channels: true
       responses:
         "200":
@@ -464,6 +614,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflow-run-use:
+    get:
+      operationId: getWorkflowRunUse
+      summary: Get the workflows that started the most runs in the last hour, each in its channel, with its open runs.
+      description: >-
+        For admins, beside the limits of getWorkflowPolicy: the ten
+        workflows with the most runs started in the hour before now in one
+        channel, most first, which `runsPerHour` limits, and their runs not
+        ended, which `runsAtOnce` limits. A skipped run is not counted.
+      tags: [workflow]
+      x-permission: admin
+      responses:
+        "200":
+          description: The workflows' use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunUse"
         default:
           $ref: "#/components/responses/Problem"
   /channels/{channelId}/workflow-limits:
@@ -588,7 +758,7 @@ components:
           type: integer
           minimum: 2
           maximum: 100000
-          description: Branches of a parallel step (5 by default), checked once that kind comes.
+          description: Branches of a parallel step (5 by default).
         minIntervalMinutes:
           type: integer
           minimum: 1
@@ -633,10 +803,54 @@ components:
           description: >-
             Days after its end a run's data is kept, when shorter than its
             channel's retention; 0 follows the channel's alone.
+        personWorkflows:
+          type: boolean
+          description: >-
+            Whether people keep workflows of their own (scope person); true
+            when absent. Off, none is created, written as a new version,
+            enabled, started or run by its trigger or schedule (403); the ones
+            there stay for their persons to read and delete.
+        workflowsPerPerson:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Workflows of their own a person keeps; 50 when absent.
+    WorkflowRunUse:
+      type: object
+      additionalProperties: false
+      required: [workflows]
+      properties:
+        workflows:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/WorkflowRunUseItem"
+    WorkflowRunUseItem:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name, channelId, runsLastHour, runsOpen]
+      description: One workflow's runs in one channel.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        channelId:
+          type: string
+          format: uuid
+        runsLastHour:
+          type: integer
+          minimum: 0
+          description: Runs started in the hour before now, skipped ones not counted.
+        runsOpen:
+          type: integer
+          minimum: 0
+          description: Runs running or waiting now.
     WorkflowPolicy:
       type: object
       additionalProperties: false
-      required: [version, creators, limits, retentionDays, ceilings]
+      required: [version, creators, limits, retentionDays, ceilings, personWorkflows, workflowsPerPerson]
       properties:
         version:
           type: integer
@@ -655,6 +869,13 @@ components:
           type: integer
           minimum: 0
           description: Days after its end a run's data is kept at most; 0 follows the channel's retention alone.
+        personWorkflows:
+          type: boolean
+          description: Whether people keep workflows of their own (scope person); true by default.
+        workflowsPerPerson:
+          type: integer
+          minimum: 1
+          description: Workflows of their own a person keeps (50 by default, at most 1000).
         ceilings:
           $ref: "#/components/schemas/WorkflowLimits"
         updatedBy:
@@ -765,12 +986,16 @@ components:
           format: date-time
     WorkflowScope:
       type: string
-      enum: [channel, workspace]
+      enum: [channel, workspace, person]
       description: >-
         Whose the workflow is. channel the channel's (its side pays, its
         owners manage); workspace the admins', whose place is a label: it
         runs in every channel with the label, each run in one of them,
-        whose side pays and whose limits and autonomy hold.
+        whose side pays and whose limits and autonomy hold; person a
+        person's own, which only they create, see and change (admins
+        neither): it acts as them wherever they may act, every message it
+        posts marked as automation on their behalf, its agent steps paid by
+        their personal side, and it is erased with their account.
     WorkflowNode:
       type: object
       required: [kind]
@@ -781,7 +1006,7 @@ components:
         listWorkflowKinds gives for the kind. A text field may name a value
         of the trigger or of an earlier step between double braces
         ({{trigger.author}}, {{steps.<id>.text}}); a field that names a
-        place, a person or an assistant takes an id, or a reference to a
+        place, a person or an agent takes an id, or a reference to a
         value of that type the engine produced, or in validateWorkflow an
         example value {"example": "<label>"}.
       properties:
@@ -816,7 +1041,8 @@ components:
           format: uuid
           description: >-
             The channel the workflow belongs to; for a workspace workflow
-            the channel whose list showed it, absent elsewhere.
+            the channel whose list showed it, absent elsewhere and for a
+            person's own workflow.
         labelId:
           type: string
           format: uuid
@@ -845,7 +1071,7 @@ components:
           description: >-
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
-            assistantLost, assistantLimit or stepNotAllowed, as a run's
+            agentLost, agentLimit or stepNotAllowed, as a run's
             error names them. Absent while it is enabled or a person
             disabled it; enabling it again (updateWorkflow) resumes it.
         manageable:
@@ -963,13 +1189,89 @@ components:
           description: >-
             The values the problem names, by name, as its message puts them
             in: max and min (numbers), values (a list as text), ref (a
-            reference without braces), type (place, person or assistant),
+            reference without braces), type (place, person or agent),
             id (a step's id), of (what has no such field), error (why a
             pattern does not compile), deadline (a step's deadline in
             minutes).
         message:
           type: string
           description: The problem in English, with its params put in.
+    WorkflowCallConfirmation:
+      type: object
+      additionalProperties: false
+      required: [workflowId, scope, name, version]
+      description: >-
+        A workflow's version whose calls wait for the caller to confirm
+        them (listProposals, kind callConfirm): in a browser session, with
+        confirmWorkflow, never through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/WorkflowScope"
+        name:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+
+    WorkflowEndpoints:
+      type: object
+      additionalProperties: false
+      required: [calls, callsConfirmed]
+      properties:
+        webhookUrl:
+          type: string
+          description: Where its webhook trigger takes posts, without the token; absent until a token was issued.
+        calls:
+          type: array
+          description: The URLs its steps send to, as its current version names them.
+          items:
+            $ref: "#/components/schemas/WorkflowCallUrl"
+        callsConfirmed:
+          type: boolean
+          description: Its current version's calls send without asking (confirmWorkflow).
+    WorkflowCallUrl:
+      type: object
+      additionalProperties: false
+      required: [url, bearerTokenSet]
+      properties:
+        url:
+          type: string
+        bearerTokenSet:
+          type: boolean
+    WorkflowWebhookToken:
+      type: object
+      additionalProperties: false
+      required: [url, token]
+      properties:
+        url:
+          type: string
+          description: The URL with the token in its query, for a tool that can only call a URL.
+        token:
+          type: string
+          description: The token, for the header X-Aiyori-Token.
+    WorkflowSigningSecret:
+      type: object
+      additionalProperties: false
+      required: [signingSecret]
+      properties:
+        signingSecret:
+          type: string
+    WorkflowBearerToken:
+      type: object
+      additionalProperties: false
+      required: [url, bearerToken]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: A URL a call step or an action URL of the workflow names.
+        bearerToken:
+          type: string
+          maxLength: 4112
+          description: The token, with or without "Bearer "; empty removes it.
     WorkflowProblemCode:
       type: string
       description: >-
@@ -977,9 +1279,11 @@ components:
         a later release may add codes, and a client shows the message of one
         it does not know.
       enum:
-        - assistant
+        - actionWithWebhook
+        - agent
         - autonomy
         - boolean
+        - branch
         - channel
         - command
         - commandBuiltin
@@ -989,9 +1293,16 @@ components:
         - deadlineWithWait
         - definition
         - duplicateId
+        - eventTrigger
         - example
         - exampleValue
+        - fieldName
+        - fields
+        - fieldsWithEvent
+        - https
+        - internalHost
         - intervalAlone
+        - joinN
         - label
         - limitCeiling
         - limitFloor
@@ -1005,12 +1316,16 @@ components:
         - oneOf
         - operandWithEmpty
         - optionComma
+        - overdueMinutes
         - patternInvalid
         - patternLength
         - person
+        - personCommand
+        - personPlace
         - placeEncrypted
         - placeUnreadable
         - plainText
+        - policyBranches
         - policyInterval
         - policySteps
         - pollsNotAllowed
@@ -1031,6 +1346,7 @@ components:
         - targetReference
         - targetValue
         - text
+        - textOrWebhook
         - timeOfDay
         - timesOrInterval
         - timeZone
@@ -1040,6 +1356,8 @@ components:
         - triggerKind
         - unknownField
         - unknownReference
+        - url
+        - webhookTrigger
         - weekdaysOrDay
         - workspacePlace
         - zoneWithTimes
@@ -1053,8 +1371,11 @@ components:
           type: string
         side:
           type: string
-          enum: [channel]
-          description: channel the channel side of the run's channel, whichever place the step acts in (docs/explanation/assistants.md#who-pays, ADR 0037).
+          enum: [channel, personal]
+          description: >-
+            channel the channel side of the run's channel, whichever place
+            the step acts in; personal the personal side of a person's own
+            workflow's owner (docs/explanation/assistants.md#who-pays, ADR 0037).
         channelId:
           type: string
           format: uuid
@@ -1082,14 +1403,14 @@ components:
             format: uuid
         payers:
           type: array
-          description: Who pays each assistant step.
+          description: Who pays each agent step.
           items:
             $ref: "#/components/schemas/WorkflowPayer"
         examples:
           type: array
           description: >-
             The example values the definition holds where a place, a person
-            or an assistant goes, written {"example": "<label>"}: checked for
+            or an agent goes, written {"example": "<label>"}: checked for
             their type only, so a shipped template validates without a
             workspace. createWorkflow and updateWorkflow refuse them; whoever
             applies the template puts an id there.
@@ -1126,7 +1447,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, assistant]
+          enum: [place, person, agent]
         label:
           type: string
     WorkflowKind:
@@ -1204,7 +1525,7 @@ components:
           format: uuid
         reason:
           type: string
-          description: Why it paused there, as pausedReason names it (failures, placeLost, assistantLimit, ...).
+          description: Why it paused there, as pausedReason names it (failures, placeLost, agentLimit, ...).
         pausedAt:
           type: string
           format: date-time
@@ -1269,7 +1590,7 @@ components:
     WorkflowRun:
       type: object
       additionalProperties: false
-      required: [id, workflowId, version, channelId, state, trigger, steps, createdAt, updatedAt]
+      required: [id, workflowId, version, state, trigger, steps, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -1284,7 +1605,10 @@ components:
         channelId:
           type: string
           format: uuid
-          description: The run's channel, whose side pays.
+          description: >-
+            The run's channel, whose side pays; absent for a run of a
+            person's own workflow (scope person), which belongs to the person
+            and has no channel.
         state:
           $ref: "#/components/schemas/WorkflowRunState"
         trigger:
@@ -1300,10 +1624,10 @@ components:
             Why it failed or was skipped: stepFailed, ownerLost (the owner
             was disabled or deleted), placeLost (the owner no longer reaches
             a place), accountLost (the workflow's own account was disabled),
-            assistantLost (an assistant step's assistant may not answer in
-            its place: assistants are off there, or it is no member),
-            assistantLimit (a cap, the hour's runs or billing refused an
-            assistant step),
+            agentLost (an agent step's agent may not answer in its
+            place: assistants are off there, or it is no member),
+            agentLimit (a cap, the hour's runs or billing refused an
+            agent step),
             ownerChanged (another person took the workflow over with a newer
             version), timedOut (still open 30 days after it started, in any
             state), versionGone, stepUnavailable (a kind this release does
@@ -1333,7 +1657,7 @@ components:
           format: double
           minimum: 0
           description: >-
-            What its assistant steps cost so far, rho-llm's estimate in US
+            What its agent steps cost so far, rho-llm's estimate in US
             dollars, paid by its channel's side; only for the channel's
             owners and admins, as `data`.
         createdAt:
@@ -1370,13 +1694,13 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command]
+          enum: [schedule, message, member, command, recordChanged]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started.
           items:
             type: string
-            enum: [starter, author, member]
+            enum: [starter, author, member, owner]
         text:
           type: string
           description: What the person wrote with the command, when they started it.
@@ -1386,7 +1710,7 @@ components:
     ExportedWorkflow:
       type: object
       additionalProperties: false
-      required: [id, channelId, name, createdAt]
+      required: [id, name, createdAt]
       properties:
         id:
           type: string
@@ -1394,6 +1718,12 @@ components:
         channelId:
           type: string
           format: uuid
+          description: The workflow's channel; absent for the person's own workflow, which has none.
+        scope:
+          $ref: "#/components/schemas/WorkflowScope"
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+          description: The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's.
         name:
           type: string
         createdAt:
@@ -1417,7 +1747,7 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone.
-  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run.

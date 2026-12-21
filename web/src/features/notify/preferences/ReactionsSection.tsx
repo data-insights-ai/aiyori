@@ -20,7 +20,7 @@ export function ReactionsSection({ settings }: { settings: NotificationSettings 
   const id = useId();
   const update = useUpdateSettings();
   const [choice, setChoice] = useState<Choice>(settings.reactions);
-  const [assistants, setAssistants] = useState(settings.assistantReactions);
+  const [assistants, setAssistants] = useState(settings.agentReactions);
   return (
     <SettingsSection
       title={t('notify.reactions.title')}
@@ -29,19 +29,19 @@ export function ReactionsSection({ settings }: { settings: NotificationSettings 
           <Fact label={t('notify.reactions.title')}>
             {t(`notify.reactions.${settings.reactions}`)}
           </Fact>
-          <Fact label={t('notify.reactions.assistants')}>
-            {t(settings.assistantReactions ? 'notify.settings.on' : 'notify.settings.off')}
+          <Fact label={t('notify.reactions.agents')}>
+            {t(settings.agentReactions ? 'notify.settings.on' : 'notify.settings.off')}
           </Fact>
         </FactList>
       }
       onEdit={() => {
         setChoice(settings.reactions);
-        setAssistants(settings.assistantReactions);
+        setAssistants(settings.agentReactions);
         update.reset();
       }}
       onSave={(done) => {
         update.mutate(
-          { ...toUpdate(toDraft(settings)), reactions: choice, assistantReactions: assistants },
+          { ...toUpdate(toDraft(settings)), reactions: choice, agentReactions: assistants },
           { onSuccess: done },
         );
       }}
@@ -64,8 +64,8 @@ export function ReactionsSection({ settings }: { settings: NotificationSettings 
         id={`${id}-assistants`}
         on={assistants}
         onToggle={setAssistants}
-        title={t('notify.reactions.assistants')}
-        description={t('notify.reactions.assistantsHint')}
+        title={t('notify.reactions.agents')}
+        description={t('notify.reactions.agentsHint')}
         layout="row"
       />
       <ErrorText error={update.error} />

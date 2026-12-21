@@ -11,7 +11,7 @@ import { ApplyDialog } from './ApplyDialog';
 /**
  * The gallery: the templates the release ships, each with its summary; a
  * row opens the template with its form and the preview of what applying
- * creates. assistant-template.changed refetches it.
+ * creates. agent-template.changed refetches it.
  */
 export function Gallery() {
   const { t } = useTranslation();

@@ -33,6 +33,7 @@ import (
 	notifyhttp "github.com/data-insights-ai/aiyori/internal/notify/httpapi"
 	notifypostgres "github.com/data-insights-ai/aiyori/internal/notify/postgres"
 	"github.com/data-insights-ai/aiyori/internal/notify/preferences"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 	"github.com/data-insights-ai/aiyori/internal/realtime"
 
@@ -110,8 +111,10 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.RunCosts = runCosts{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Agents = hostedAgents{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Webhooks = webhooks{built: &m.features}
+	core.Systems = systems{built: &m.features}
 	core.Skills = func() module.Skills { return skillsOf(m.features) }
 	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
+	m.notifyParts.Waiting.SetSources(func() []waiting.Source { return proposalSources(m.features, core.On) })
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
 	core.Audit, core.Notify, core.NotifyParts = m.audits, m.notifications, m.notifyParts

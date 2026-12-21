@@ -13,7 +13,7 @@ import { AppliedDialog } from './AppliedDialog';
 /**
  * The applied templates the person owns or applied, and for an admin the
  * organization's, newest first; a row opens one with its parts and its
- * removal. applied-assistant-template.changed refetches the list.
+ * removal. applied-agent-template.changed refetches the list.
  */
 export function AppliedTemplates() {
   const { t } = useTranslation();

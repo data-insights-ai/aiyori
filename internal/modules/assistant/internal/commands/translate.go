@@ -20,9 +20,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// problemNoAssistant: no assistant answers the caller, so nothing
+// problemNoAgent: no assistant answers the caller, so nothing
 // translates.
-const problemNoAssistant = "noAssistant"
+const problemNoAgent = "noAgent"
 
 // Translate starts translating a message, or its thread, for the caller
 // alone, as a personal command: their assistant translates, the personal
@@ -52,7 +52,7 @@ func (c *Commands) Translate(ctx context.Context, req assistant.TranslationReque
 	}
 	who, ok, err := c.answering(ctx, p.UserID)
 	if err != nil || !ok {
-		return assistant.Translation{Problem: problemNoAssistant}, err
+		return assistant.Translation{Problem: problemNoAgent}, err
 	}
 	out := assistant.Translation{AssistantID: who.ID}
 	if view.AssistantMode == chat.AssistantOff {

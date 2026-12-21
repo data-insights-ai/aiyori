@@ -5,52 +5,65 @@ import { act, render, screen } from '@testing-library/react';
 import { api } from '../../../api/client';
 import { createQueryClient } from '../../../app/queryClient';
 import { SignedInTopics } from '../../../realtime/useTopic';
+import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { resetIdentityMock } from '../../identity/mocks/identity';
-import { envelopes, mockRuntimeChanged, researchAgent } from '../../invocations/mocks/agents';
+import { seededAccount } from '../../integrations/mocks/integrationAccounts';
+import {
+  mockAgentHost,
+  mockRuntimeChanged,
+  researchAgent,
+  webhookHosts,
+} from '../../invocations/mocks/agents';
 import { me } from '../mocks/chatState';
 import { renderPage } from '../testing';
-import { KindBadge } from './AuthorBadges';
+import { AutomationBadge, KindBadge } from './AuthorBadges';
 
-test("a person's own service account reads as their app", async () => {
+test("a person's own agent outside reads as theirs, without a host until it can be asked", async () => {
   resetIdentityMock(true);
-  const { data } = await api.POST('/service-accounts', {
-    body: { displayName: 'Grok', personal: true },
+  const { data } = await api.POST('/agents', {
+    body: { runtime: 'external', displayName: 'Grok', owner: 'me' },
   });
-  const workspaces = await api.POST('/service-accounts', { body: { displayName: 'Nightly' } });
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <KindBadge kind="service" authorId={data?.id ?? ''} />
-      <KindBadge kind="service" authorId={workspaces.data?.id ?? ''} />
+      <KindBadge kind="agent" authorId={data?.id ?? ''} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('App of Ada Admin')).toBeInTheDocument();
-  expect(screen.getByText('App')).toBeInTheDocument();
+  expect(await screen.findByText('Agent of Ada Admin · outside')).toBeInTheDocument();
 });
 
-test("another person's badge follows the owner's opt-out live", async () => {
+test("an outside agent's badge names its webhook's host and follows its removal live", async () => {
   renderPage(
-    () => <KindBadge kind="service" authorId={researchAgent.id} />,
+    () => <KindBadge kind="agent" authorId={researchAgent.id} />,
     <SignedInTopics me={me()} />,
   );
-  expect(await screen.findByText('Outside agent')).toBeInTheDocument();
-  // The owner opts out elsewhere; the server tells the directory.
+  expect(await screen.findByText(`Agent · outside · ${mockAgentHost}`)).toBeInTheDocument();
+  // Its webhook is removed elsewhere; the server tells the directory.
   act(() => {
-    envelopes.delete(researchAgent.id);
+    webhookHosts.delete(researchAgent.id);
     mockRuntimeChanged(researchAgent.id);
   });
-  expect(await screen.findByText('App')).toBeInTheDocument();
-  expect(screen.queryByText('Outside agent')).not.toBeInTheDocument();
+  expect(await screen.findByText('Agent · outside')).toBeInTheDocument();
 });
 
-test('an outside agent reads as one, an assistant as one, and each says its calls are logged', async () => {
+test('a hosted agent reads as an agent and says its calls are logged; a workflow as a workflow', async () => {
   resetIdentityMock(true);
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <KindBadge kind="service" authorId={researchAgent.id} />
-      <KindBadge kind="assistant" authorId={researchAgent.id} />
+      <KindBadge kind="agent" authorId={mockReleaseHelper()?.id ?? ''} />
+      <KindBadge kind="workflow" authorId={seededAccount('Deploy bot').id} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Outside agent')).toBeInTheDocument();
-  expect(screen.getByText('Assistant')).toBeInTheDocument();
-  expect(screen.getAllByText('Every call of an agent is logged.')).toHaveLength(2);
+  expect(await screen.findByText('Agent')).toBeInTheDocument();
+  expect(screen.getByText('Workflow')).toBeInTheDocument();
+  expect(screen.getAllByText('Every call of an agent is logged.')).toHaveLength(1);
+});
+
+test("a person's message their own workflow posted names the workflow", async () => {
+  renderPage(() => (
+    <>
+      <AutomationBadge automation={{ workflowName: 'Morning digest' }} />
+      <AutomationBadge automation={undefined} />
+    </>
+  ));
+  expect(await screen.findByText('by workflow Morning digest')).toBeInTheDocument();
 });

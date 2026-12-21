@@ -46,6 +46,12 @@
   itself. Refusing a call or answering a question needs only
   `assistant:write`. The operation names the extra scope
   (`x-also-scopes`), and its service checks it.
+- **Agents.** An operation on an agent of either runtime (`/agents`,
+  ADR 0040) needs the scope of the agent's runtime only:
+  `assistant:read` or `assistant:write` for a hosted agent,
+  `identity:read` or `identity:write` for an external one. The key
+  needs one of them to call it (`x-runtime-scopes`); its service checks
+  the one of the agent it acts on.
 - **Run keys.** A skill's script that reads its channel gets a key of the
   person who asked, for its one run ([Agent tools and sandbox](../explanation/agent-tools.md)), with read scopes and the
   run's channel; the person's yes is the consent.

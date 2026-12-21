@@ -59,7 +59,7 @@ export function ApplyDialog({ templateId, onClose }: { templateId: string; onClo
 
 /**
  * The parameter form, with the assistant to use, beside the preview of
- * what applying creates (previewAssistantTemplate), made again once the
+ * what applying creates (previewAgentTemplate), made again once the
  * values settle. Apply is open while the preview shows the values as
  * they are and no part is refused; it names the version and the skills'
  * digests that preview showed, so a template changed since is refused.
@@ -137,14 +137,14 @@ function useApplication(template: Template) {
     mode: 'me',
     provider: '',
     model: '',
-    assistantId: '',
+    agentId: '',
   });
   // A new assistant starts with the first model that has a key.
   const assistant = draft.provider ? draft : { ...draft, ...firstModel(models.data?.items ?? []) };
   const body: Application = {
     templateId: template.id,
     values,
-    assistant: assistantChoice(assistant),
+    agent: assistantChoice(assistant),
   };
   const typed = JSON.stringify(body);
   const settled = useSettled(typed);

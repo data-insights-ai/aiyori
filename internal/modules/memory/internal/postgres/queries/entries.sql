@@ -64,6 +64,7 @@ FROM memory.entries
 WHERE channel_id = @channel_id AND kind = @kind AND (state = 'confirmed' OR acting) AND closed_at IS NULL AND owner_id IS NOT NULL
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END >= @from_at::timestamptz
     AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END < @to_at::timestamptz
+    AND id > @after::uuid
 ORDER BY id LIMIT @lim;
 
 -- name: EntriesOfPerson :many
@@ -169,3 +170,13 @@ DELETE FROM memory.entries
 WHERE proposed_by = sqlc.arg(visitor)::uuid OR requested_by = sqlc.arg(visitor)::uuid
    OR message_id = ANY(sqlc.arg(messages)::uuid[]) OR channel_id = ANY(sqlc.arg(channels)::uuid[])
 RETURNING *;
+
+-- name: ProposalsIn :many
+-- The proposals that wait for a person in the channels, oldest first,
+-- behind the cursor (its creation, then id); an entry in effect (acting)
+-- waits for nobody. A channel holds at most 200, read through its index.
+SELECT *
+FROM memory.entries
+WHERE channel_id = ANY(sqlc.arg(channel_ids)::uuid[]) AND state = 'proposed' AND NOT acting
+  AND (created_at, id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY created_at, id LIMIT sqlc.arg(row_limit);

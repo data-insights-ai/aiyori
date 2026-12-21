@@ -90,7 +90,10 @@ const updates: Record<string, QueryKey[]> = {
     ['billing', 'keys'],
     ['assistant', 'models'],
   ],
-  'ai_usage.changed': [['billing', 'usage']],
+  'ai_usage.changed': [
+    ['billing', 'usage'],
+    ['billing', 'run-use'],
+  ],
   'answer.rated': [['assistant', 'ratings', 'x1']],
   'answer.updated': [
     ['chat', 'message', 'm1'],
@@ -100,19 +103,18 @@ const updates: Record<string, QueryKey[]> = {
     ['identity', 'api-keys'],
     ['identity', 'service-account-keys'],
   ],
-  'assistant-notes.changed': [['memory', 'notes', 'a1']],
-  'assistant-tasks.changed': [['schedule', 'assistant-tasks']],
-  'assistant.confirmation.updated': [['assistant', 'confirmations']],
-  'assistant_instructions.changed': [
+  'agent-notes.changed': [['memory', 'notes', 'a1']],
+  'agent-tasks.changed': [['schedule', 'assistant-tasks']],
+  'agent_instructions.changed': [
     ['assistant', 'instructions'],
     ['assistant', 'capabilities'],
   ],
-  'assistant_trust_policy.changed': [
+  'agent_trust_policy.changed': [
     ['assistant', 'trust-policy'],
     ['assistant', 'capabilities'],
   ],
-  'assistant_results.updated': [['assistant', 'versions', 'a1']],
-  'assistants.changed': [
+  'agent_results.updated': [['assistant', 'versions', 'a1']],
+  'agents.changed': [
     ['assistant', 'list'],
     ['assistant', 'capabilities'],
     ['invocations', 'agents'],
@@ -217,7 +219,7 @@ const updates: Record<string, QueryKey[]> = {
     ['workflows', 'run'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
-  'applied-assistant-template.changed': [['templates', 'applied']],
+  'applied-agent-template.changed': [['templates', 'applied']],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],
@@ -253,7 +255,6 @@ const updates: Record<string, QueryKey[]> = {
   'member.added': membership,
   'member.removed': membership,
   'mention.added': [['chat', 'positions', 'c1']],
-  'message-proposals.changed': [['schedule', 'message-proposals']],
   'message.acknowledged': onTheMessage,
   'message.deleted': [
     ['chat', 'messages', 'c1'],
@@ -307,6 +308,7 @@ const updates: Record<string, QueryKey[]> = {
     ['identity', 'sessions'],
   ],
   'preferences.changed': [['identity', 'preferences']],
+  'proposals.changed': [['notify', 'proposals']],
   // Only the lists that show the person (holdingKey), and their profile.
   'profile.updated': [
     ['~holding', 'u1', 'identity', 'users'],
@@ -351,10 +353,9 @@ const updates: Record<string, QueryKey[]> = {
   'skill.updated': [
     ['skills', 'list'],
     ['skills', 'one', 's1'],
-    ['skill-proposals'],
+    ['notify', 'proposals'],
     ['assistant', 'capabilities'],
   ],
-  'skill_proposal.updated': [['skill-proposals']],
   'statistics.changed': [['workspace', 'statistics']],
   'thread.advanced': [['chat', 'positions']],
   'thread.followed': following,
@@ -387,7 +388,7 @@ const event = (type: string): RealtimeEvent => ({
   messageId: 'm1',
   userId: 'u1',
   threadRootId: 'r1',
-  assistantId: 'a1',
+  agentId: 'a1',
   answerId: 'x1',
   webhookId: 'w1',
   accountId: 'sa1',

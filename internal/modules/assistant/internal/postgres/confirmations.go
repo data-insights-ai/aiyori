@@ -162,7 +162,7 @@ func (h *Hooks) tell(ctx context.Context, kind runs.ConfirmationKind, personID, 
 	if kind == runs.ConfirmationSandbox {
 		return nil
 	}
-	payload, err := json.Marshal(map[string]string{"type": runs.ConfirmationUpdated, "confirmationId": id.String()}, json.Deterministic(true))
+	payload, err := json.Marshal(map[string]string{"type": runs.ConfirmationUpdated, "proposalId": id.String()}, json.Deterministic(true))
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
 	}

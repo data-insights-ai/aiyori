@@ -17,7 +17,7 @@ const initial: Policy = {
   messageDays: 0,
   notificationReadDays: 90,
   notificationDays: 365,
-  assistantRunDays: 3653,
+  agentRunDays: 3653,
   auditDays: 365,
 };
 
@@ -37,10 +37,10 @@ function channelRetention(channelId: string) {
 }
 
 /** A run an event rule of #general started, as the export lists it. */
-function ruleRun(at: string): Export['assistantRuns'][number] {
+function ruleRun(at: string): Export['agentRuns'][number] {
   return {
     startedAt: at,
-    assistantId: '0193a5d0-0000-7000-8000-0000000000e1',
+    agentId: '0193a5d0-0000-7000-8000-0000000000e1',
     trigger: 'eventRule',
     channelId: 'c1',
     model: 'claude-sonnet-5-5',
@@ -72,7 +72,7 @@ const defaultNotificationSettings: Export['notificationSettings'] = {
   timeZone: 'UTC',
   scheduleEnabled: false,
   reactions: 'activity',
-  assistantReactions: false,
+  agentReactions: false,
 };
 
 function exportedAccount(at: string): Export['account'] {
@@ -102,7 +102,7 @@ function exported(): Export {
     apiKeys: [],
     groups: [],
     signOnLinks: [],
-    serviceAccounts: [],
+    agents: [],
     channelMemberships: [],
     channelRemovals: [],
     savedMessages: [],
@@ -126,16 +126,16 @@ function exported(): Export {
     ],
     reactions: [],
     notifications: [],
-    assistantRuns: [ruleRun(at)],
+    agentRuns: [ruleRun(at)],
     answerRatings: [],
-    assistantVersions: [],
+    agentVersions: [],
     evaluationSets: [],
     evaluations: [],
     evaluationStarts: [],
     importedAccounts: [],
     deliveryChoice: [{ push: false, digestConfirmed: false }],
     pushSubscriptions: [],
-    aiKeys: [],
+    aiProviders: [],
     aiRules: [],
     aiEventRules: [],
     aiConfirmations: [],
@@ -146,7 +146,7 @@ function exported(): Export {
     connectors: [],
     connectorConnections: [],
     connectorApps: [],
-    serviceAccountWebhooks: [],
+    agentWebhooks: [],
     meetingFeeds: [],
     followedCalls: [],
     drafts: [],
@@ -164,7 +164,7 @@ function exported(): Export {
     workflowVersions: [],
     workflowRuns: [],
     appliedTemplates: [],
-    assistantNotes: [],
+    agentNotes: [],
     channelEntries: [],
     auditEvents: [],
   };

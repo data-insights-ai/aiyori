@@ -1,31 +1,54 @@
 # AI
 
-**Administration → AI** is one section with a page each:
-**Instructions**, **Skills**, **Rules**, **Connectors** and **Keys and
-usage**. The workspace's assistants are on **Administration → Agents**
-([Agents](agents.md)). A channel's own AI settings (what assistants do there, its
-skills, rules, connectors and keys) are on the channel's **Details → Agents**.
+**Administration → AI** is one section with a page each: **Rules for
+agents**, **Connectors** (the catalog and the organization's sign-ins)
+and **AI providers and usage**. The workspace's assistants are on
+**Administration → Agents** ([Agents](agents.md)), every limit on what
+agents use on **Administration → Limits**. A channel's own rules for
+agents and AI providers are on the channel's **Details → Agents**, an
+agent's own rules in its dialog under **Rules for** its name.
 
 ## Choose who pays
 
-1. Go to **Administration → AI → Keys and usage**.
+1. Go to **Administration → AI → AI providers and usage**.
 2. Under **Who pays**, choose **Edit** and pick a **Billing policy**:
    - **The organization pays everything**.
-   - **Channels and people pay their own**: a channel's key pays for
-     mentions there; each person's key pays for their own questions.
+   - **Channels and people pay their own**: a channel's AI providers
+     pay for mentions there; each person's pay for their own questions.
    - **Channels pay, else the organization; people pay their own**.
 3. Choose **Save the policy**.
 
-## Add AI keys and limits
+## Add AI providers
 
-1. On the same page, under **Organization keys**, choose **Add key**.
+An AI provider is the organization's, a channel's or a person's
+account at a model provider, with its API key.
+
+1. On the same page, under **The organization's AI providers**, choose
+   **Add AI provider**.
 2. Choose the **Provider** and paste its **API key**.
 3. Optionally set a **Monthly limit in US dollars** and a **Limit per
    person in US dollars**.
-4. Choose **Add key**.
+4. Choose **Add AI provider**.
 
-To give one person another limit, use **Set a limit** under **Personal
-limits**.
+## Read and set the limits
+
+**Administration → Limits** holds every limit on what agents use, each
+with what the busiest used of it:
+
+- **Agent invocations**: how often one person and one conversation may
+  ask agents of every kind in an hour, with the askers and conversations
+  that asked most in the last hour.
+- **Runs per person**: how many runs of agents in Aiyori one person
+  starts in an hour, with the people who started most.
+- **Money per person**: each AI provider's limit per person, what people
+  spent this month, and **Personal limits**: to give one person another
+  limit, choose **Set a limit**.
+- **Workflow runs**: how many runs one workflow starts in an hour and
+  keeps open at once, with the workflows that ran most; they are changed
+  in the workflows' policy.
+
+The operator sets the hourly limits in the configuration
+([Configuration](../../reference/configuration.md)).
 
 **Usage** shows what every answer used and cost, by person, conversation
 or model.
@@ -83,7 +106,7 @@ Each is off for a new assistant.
   screenshots.
 
 To stop all of it for everyone, add an organization rule under
-**Rules**: deny `run`, `write_file`, `web_fetch` or `web_search`, or ask
+**Rules for agents**: deny `run`, `write_file`, `web_fetch` or `web_search`, or ask
 to confirm them. Rules can also match where a call goes:
 `workspace/<path>`, `run/internet`, `web/<host>` or `web/.<domain>`
 (every host of a domain) and `web-search`. Every call is in the audit
@@ -94,7 +117,7 @@ log.
 Rules that hold for every assistant, such as a tone, what never to
 share or whom to send people to, are set once for the organization.
 
-1. Go to **Administration → AI → Instructions**.
+1. Go to **Administration → AI → Rules for agents**.
 2. Under **Instructions for every assistant**, choose **Edit
    instructions** and write them, at most 20,000 characters.
 3. Choose **Save instructions**. Leave the field empty to remove them.
@@ -112,14 +135,21 @@ not the text.
 Assistants and `/ask` find messages by what they mean, not only by
 their words.
 
-1. On **Keys and usage**, under **Workspace search**, choose **Change
+1. On **AI providers and usage**, under **Workspace search**, choose **Change
    the model**.
 2. Pick an **Embedding model** and choose **Save the model**.
 
 Changing the model processes every message again, which costs as much as
 a mention in its channel.
 
-## Rules, skills and connectors
+## Rules for agents
+
+**Rules for agents** is one page per scope, each with what comes before
+it: the workspace's under **Administration → AI** (its instructions,
+rules, skills and connectors), a person's own under **Settings → AI**, a
+channel's on its **Details → Agents** and an agent's in its dialog.
+Aiyori's own rules come first, then the workspace's, then a channel's or
+the asking person's, then the agent's own.
 
 - **Rules** allow, deny or ask to confirm the tools assistants call,
   hide text that matches a pattern, and cut long results. The

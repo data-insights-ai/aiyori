@@ -32,7 +32,7 @@ paths:
       operationId: updateAgentSettings
       summary: Turn mention without membership on or off for the workspace.
       description: >-
-        Off by default; for an admin who is a person, never a service account
+        Off by default; for an admin who is a person, never an agent or another account
         with the admin role (403). Off ends at once every outside agent's
         read handle and closes its open calls as stopped; no new call
         without membership starts until it is on again.
@@ -51,6 +51,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentWorkspaceSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-invocation-use:
+    get:
+      operationId: getAgentInvocationUse
+      summary: Get the caps of agents' invocations, with the askers and conversations that used most of them in the last hour.
+      description: >-
+        For admins. The ten askers and the ten conversations with the most
+        invocations the caps count in the hour before now, most first;
+        a delivery to a member, an outgoing webhook's firing and a slash
+        command are not counted, nor a wake no person asked among the
+        askers.
+      tags: [agent]
+      x-permission: admin
+      responses:
+        "200":
+          description: The caps and their use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationUse"
         default:
           $ref: "#/components/responses/Problem"
   /agent-invocations:
@@ -86,21 +107,20 @@ paths:
   /agents:
     get:
       operationId: listAgents
+      x-runtime-scopes: [assistant, identity]
       summary: List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
       description: >-
-        One list of what listAssistants, listMyServiceAccounts and, for an
-        admin, listUsers with kind service show the caller, and nothing
-        more: the assistants the caller sees (the organization's and their
-        own, every one for an admin) and their own service accounts, every
-        service account for an admin. Each part counts only where the
-        caller may call its operation: an API key needs assistant:read for
-        the assistants and identity:read for the service accounts
-        (identity:admin-read for everyone's), and the assistants are left
-        out while the assistant module is switched off. Assistants first,
-        by display name, then the service accounts in the order of their
-        own list; a page may end in either part and the next one goes on
-        from there. The cursor is opaque and opens only for the caller it
-        was given to.
+        The organization's hosted agents and the caller's own, every one
+        for an admin; the caller's own external agents, every one for an
+        admin. Workflows' accounts and system accounts are no agents and
+        never listed. Each part counts only where the caller may read it:
+        an API key needs assistant:read for the hosted agents and
+        identity:read for the external ones (identity:admin-read for
+        everyone's), and the hosted agents are left out while the assistant
+        module is switched off. Hosted agents first, by display name, then
+        the external ones; a page may end in either part and the next one
+        goes on from there, and may hold fewer than the limit. The cursor
+        is opaque and opens only for the caller it was given to.
       tags: [agent]
       x-permission: signed-in
       parameters:
@@ -115,18 +135,170 @@ paths:
                 $ref: "#/components/schemas/AgentList"
         default:
           $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAgent
+      x-runtime-scopes: [assistant, identity]
+      x-idempotent: get getAgent
+      summary: Create an agent, hosted in Aiyori or external, outside.
+      description: >-
+        The runtime is chosen now and never changes. A hosted agent takes
+        its settings (`hosted`; 422 without them) and answers in Aiyori: an
+        admin creates the organization's, everyone their own; 503
+        switched-off and agentUnreachable while the assistant module is off.
+        An external agent acts through API keys (createAgentApiKey) and, if
+        it wants to be told, a webhook (setAgentWebhook); 422 with
+        `hosted`. It is a person's own, a member shown with its owner, when
+        the workspace's externalAgentCreation lets everyone create one, at
+        most 5 enabled each (409); admins always may, and the
+        organization's is an admin's only (403 for others), as an admin or
+        a member (`role`). Guests create none. Needs a browser session for
+        an external agent, as it gives access.
+      tags: [agent]
+      x-permission: admin for the organization's, any person for their own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+      responses:
+        "201":
+          description: The agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        default:
+          $ref: "#/components/responses/Problem"
   /agents/{agentId}:
     parameters:
       - $ref: "#/components/parameters/AgentId"
     get:
       operationId: getAgent
-      summary: Get one agent the caller sees, as listAgents shows it.
-      description: 404 for an agent listAgents does not show the caller.
+      x-runtime-scopes: [assistant, identity]
+      summary: Get one agent the caller sees, as listAgents shows it, with a hosted agent's settings.
+      description: 404 for an agent listAgents does not show the caller, and for any account that is no agent.
       tags: [agent]
       x-permission: signed-in
       responses:
         "200":
           description: The agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateAgent
+      x-runtime-scopes: [assistant, identity]
+      summary: Rename an agent, or change a hosted agent's settings.
+      description: >-
+        `displayName` for every agent; `hosted` only for a hosted agent
+        (409 wrongRuntime otherwise): its initials, model, instructions,
+        switches or the connectors it may use, by the rules of
+        HostedAgentChange. An admin changes the organization's, the owner or
+        an admin a person's; an external agent's name only from a browser
+        session.
+      tags: [agent]
+      x-permission: admin for the organization's, owner or admin for a person's
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentChange"
+      responses:
+        "200":
+          description: The changed agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/capabilities:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgentCapabilities
+      x-runtime-scopes: [assistant, identity]
+      summary: What an agent can do when the caller asks it.
+      description: >-
+        For a hosted agent (`hosted`) the effective setup of a run asked by
+        the caller (docs/explanation/connectors.md): a summary of Aiyori's own rules, whether the
+        organization set instructions for every agent, the agent's
+        instructions, its switches, the skills, connectors and rules
+        (hooks) that would apply, each with whether it is active and why
+        not. For an external agent (`external`) what a call reads where it
+        is no member (its grant) and what it may post with its keys.
+        Without `channelId` as in a direct conversation with it; with it as
+        when mentioned in that channel, which the caller must be a member
+        of (404 otherwise), and then with the channel's skills, connectors,
+        rules and grant. It names only the caller's own connections, never
+        another person's, nor a rule's targets or pattern; a skill the run
+        would not read (not approved, or in another's place) and a rule's
+        name only to whoever manages their scope. A key without
+        `connector:read` gets the connectors without accounts, one without
+        `skill:read` no skills (`withheld`).
+      tags: [agent]
+      x-permission: signed-in for the organization's, owner or admin for a person's
+      parameters:
+        - name: channelId
+          in: query
+          required: false
+          description: A channel the caller is a member of, to see the agent as mentioned there.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: What it can do.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentCapabilities"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/disable:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    post:
+      operationId: disableAgent
+      x-runtime-scopes: [assistant, identity]
+      summary: Disable an agent.
+      description: >-
+        It no longer acts; an external agent's API keys end at once. Its
+        messages stay. An admin disables any agent, an owner their own.
+      tags: [agent]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "200":
+          description: The disabled agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/enable:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    post:
+      operationId: enableAgent
+      x-runtime-scopes: [assistant, identity]
+      summary: Enable a disabled agent again.
+      description: >-
+        Its old keys stay ended. A hosted agent's owner or an admin; an
+        external agent only an admin (403 for its owner, who creates a new
+        one instead, so disabling and enabling never passes the limit of
+        enabled agents).
+      tags: [agent]
+      x-permission: admin; the owner of a hosted agent
+      x-api-key: false
+      responses:
+        "200":
+          description: The enabled agent.
           content:
             application/json:
               schema:
@@ -203,8 +375,8 @@ paths:
       - $ref: "#/components/parameters/AgentId"
     get:
       operationId: getAgentEnvelope
-      summary: The owner's opt-in of a service account to the invocation envelope.
-      description: 404 without one, and for an account the caller does not own.
+      summary: The owner's opt-in of an external agent to the invocation envelope.
+      description: 404 without one, and for an agent the caller does not own; 409 wrongRuntime for a hosted agent.
       tags: [agent]
       x-permission: admin for the organization's, the owner for a person's
       responses:
@@ -218,10 +390,10 @@ paths:
           $ref: "#/components/responses/Problem"
     put:
       operationId: optInToAgentEnvelope
-      summary: Opt a service account in to the invocation envelope (accountInvoked).
+      summary: Opt an external agent in to the invocation envelope (accountInvoked).
       description: >-
-        With its webhook the account becomes an outside agent (runtime
-        external) that can be mentioned where it is no member. Only from a
+        With its webhook the agent becomes askable: it can be mentioned
+        where it is no member. 409 wrongRuntime for a hosted agent. Only from a
         browser session, as it gives access; the version must be the
         envelope's current one (422 otherwise).
       tags: [agent]
@@ -244,9 +416,9 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: optOutOfAgentEnvelope
-      summary: Withdraw a service account's opt-in to the invocation envelope.
+      summary: Withdraw an external agent's opt-in to the invocation envelope.
       description: >-
-        Its runtime becomes none: its open calls where it is no member close
+        It is no longer askable: its open calls where it is no member close
         as agentUnreachable and their read handles end at once, in the same
         transaction. Without an opt-in it still ends them (204), so a retry
         ends what is open.
@@ -288,7 +460,7 @@ paths:
       summary: Turn mention without membership off in a conversation, or back to the workspace's switch.
       description: >-
         For a channel's owners and admins, and the people of a direct or
-        group conversation; never for a service account, even one that owns
+        group conversation; never for an account that is no person, even one that owns
         the channel or is in the conversation (403). Off ends the read
         handles of outside agents there at once and closes their calls.
       tags: [agent]
@@ -317,10 +489,10 @@ paths:
       operationId: setChannelAgentPolicy
       summary: Set what an agent that is no member of a channel reads there.
       description: >-
-        For the channel's owners and admins who are people, never a service
+        For the channel's owners and admins who are people, never an
         account that owns it (403); a direct or group conversation
-        decides by its people's yeses (409). The agent is an active service
-        account or assistant that is no member of the channel (400
+        decides by its people's yeses (409). The agent is an active
+        agent that is no member of the channel (400
         otherwise). The agent's open read handles there end, so its next
         call reads by the new grant, and the channel's line about it is
         posted in the same transaction. The grant never reaches beyond what
@@ -397,14 +569,6 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 components:
-  parameters:
-    AgentId:
-      name: agentId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
   schemas:
     AgentList:
       type: object
@@ -417,27 +581,26 @@ components:
             $ref: "#/components/schemas/Agent"
         nextCursor:
           type: string
-          description: Absent; the list is one page.
+          description: Absent after the last page.
     Agent:
       type: object
       additionalProperties: false
-      required: [id, kind, displayName, disabled, runtime, addressing, logVisible]
+      required: [id, displayName, disabled, runtime, addressing, logVisible]
       description: >-
-        An agent (ADR 0040): an assistant (kind assistant, runtime hosted)
-        or a service account (kind service, runtime external or none). Its
-        settings are its kind's: getAssistant for an assistant, the service
-        account's keys and webhook for a service account.
+        An agent (ADR 0040), a user of kind agent: hosted in Aiyori or
+        external, outside. What only one runtime has lives under
+        /agents/{agentId} and answers 409 wrongRuntime for the other: a
+        hosted agent's versions, evaluations and notes; an external one's
+        API keys, webhook and envelope opt-in.
       properties:
         id:
           type: string
           format: uuid
-        kind:
-          $ref: "#/components/schemas/Kind"
         displayName:
           type: string
         initials:
           type: string
-          description: An assistant's avatar initials; absent for a service account.
+          description: A hosted agent's avatar initials; absent for an external one.
         ownerId:
           type: string
           format: uuid
@@ -445,17 +608,22 @@ components:
         disabled:
           type: boolean
         runtime:
+          $ref: "#/components/schemas/AgentRuntime"
+        askable:
+          type: boolean
+          description: As User's askable; absent for a hosted agent.
+        host:
           type: string
-          enum: [hosted, external, none]
-          description: As User's runtime, derived and never set.
+          description: The host an external agent's webhook sends to; absent without a webhook.
         addressing:
           type: array
           description: >-
             How it is asked while it is enabled: as a member wherever it is
-            one (every agent), in a direct conversation with it (an
-            assistant answers every message there), and by a mention where
-            it is no member (hosted and external, as far as the workspace's
-            and the conversation's switches let it).
+            one (every agent), in a direct conversation with it (a hosted
+            agent answers every message there), and by a mention where it is
+            no member (a hosted agent, and an external one that is askable,
+            as far as the workspace's and the conversation's switches let
+            it).
           items:
             type: string
             enum: [membership, direct, mention]
@@ -463,10 +631,10 @@ components:
           $ref: "#/components/schemas/InvocationGrant"
           description: >-
             What a call where it is no member reads by default, without a
-            channel's grant or every person's yes: the thread for an
-            assistant, the asking message for an outside agent; never more
-            than the asker reads. Absent for runtime none, which is never
-            asked where it is no member.
+            channel's grant or every person's yes: the thread for a hosted
+            agent, the asking message for an external one; never more than
+            the asker reads. Absent for an external agent that is not
+            askable, which is never asked where it is no member.
         logVisible:
           type: boolean
           description: >-
@@ -474,6 +642,88 @@ components:
             (listAgentInvocations), an owner their own's
             (listMyAgentInvocations). Every agent's invocations are logged,
             whoever reads them.
+        hosted:
+          $ref: "#/components/schemas/HostedAgent"
+          description: >-
+            A hosted agent's settings, in every read and answer; absent for
+            an external agent.
+    AgentOwner:
+      type: string
+      enum: [organization, me]
+      description: Who an agent belongs to; "me" is the caller.
+    AgentRequest:
+      type: object
+      additionalProperties: false
+      required: [runtime, displayName, owner]
+      properties:
+        runtime:
+          $ref: "#/components/schemas/AgentRuntime"
+        displayName:
+          type: string
+          maxLength: 100
+        owner:
+          $ref: "#/components/schemas/AgentOwner"
+        role:
+          $ref: "#/components/schemas/Role"
+          description: An external agent of the organization's acts as an admin or a member; member when left out. A person's is always a member (400 otherwise), and a hosted agent takes none (422).
+        hosted:
+          $ref: "#/components/schemas/HostedAgentSettings"
+          description: A hosted agent's settings; required with runtime hosted, refused (422) with external.
+    AgentChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        displayName:
+          type: string
+          maxLength: 100
+        hosted:
+          $ref: "#/components/schemas/HostedAgentChange"
+          description: A hosted agent's settings; 409 wrongRuntime for an external agent. A displayName here and beside it must agree (422).
+    AgentCapabilities:
+      type: object
+      additionalProperties: false
+      required: [runtime]
+      properties:
+        runtime:
+          $ref: "#/components/schemas/AgentRuntime"
+        hosted:
+          $ref: "#/components/schemas/HostedAgentCapabilities"
+          description: What a hosted agent's run can do; absent for an external agent.
+        external:
+          $ref: "#/components/schemas/ExternalAgentCapabilities"
+          description: What an external agent reads and may post; absent for a hosted agent.
+    ExternalAgentCapabilities:
+      type: object
+      additionalProperties: false
+      required: [askable]
+      properties:
+        askable:
+          type: boolean
+          description: It can be asked where it is no member (User's askable).
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+          description: >-
+            What a call where it is no member reads: with channelId the
+            channel's grant for it, else its default; absent when it is not
+            askable. Never more than the asker reads.
+        documents:
+          type: boolean
+          description: The grant takes in the conversation's documents; with grant.
+        host:
+          type: string
+          description: The host its webhook sends to, where what it reads leaves Aiyori; absent without a webhook.
+        posts:
+          type: array
+          description: >-
+            What it may post with its live API keys: a reply or a message
+            (chat:write), a reaction (chat:write), a proposal its owner sends
+            or drops (schedule:write, a person's agent only). Empty without
+            a live key; absent for a caller who does not manage its keys
+            (an admin, or its owner, in a browser session).
+          items:
+            type: string
+            enum: [message, reaction, proposal]
     AgentSettings:
       type: object
       additionalProperties: false
@@ -504,6 +754,29 @@ components:
           type: integer
           minimum: 1
           description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+    AgentInvocationUse:
+      type: object
+      additionalProperties: false
+      required: [invocationsPerAskerPerHour, invocationsPerChannelPerHour, askers, channels]
+      properties:
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+        askers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
+        channels:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/HourlyUse"
     AgentInvocationList:
       type: object
       additionalProperties: false
@@ -630,7 +903,7 @@ components:
     ExportedInvocation:
       type: object
       additionalProperties: false
-      required: [id, agentId, trigger, hops, grant, documents, runtime, host, createdAt]
+      required: [id, agentId, trigger, hops, grant, documents, host, createdAt]
       properties:
         id:
           type: string
@@ -665,8 +938,8 @@ components:
         documents:
           type: boolean
         runtime:
-          type: string
-          enum: [hosted, external, none]
+          $ref: "#/components/schemas/AgentRuntime"
+          description: Absent for the firing of an integration (trigger command or outgoingWebhook), whose account is no agent.
         host:
           type: string
           description: The host an external agent's webhook sends to; empty for any other.

@@ -51,7 +51,7 @@ func (c *Commands) Revise(ctx context.Context, req assistant.DraftRevisionReques
 	}
 	who, ok, err := c.reviser(ctx, p.UserID, req.AssistantID)
 	if err != nil || !ok {
-		return assistant.DraftRevision{Problem: problemNoAssistant}, err
+		return assistant.DraftRevision{Problem: problemNoAgent}, err
 	}
 	if err := c.contextReadable(ctx, p, who.ID, view.ID, ask.Context); err != nil {
 		return assistant.DraftRevision{}, err
@@ -122,7 +122,7 @@ func (c *Commands) reviser(ctx context.Context, person, id uuid.UUID) (identity.
 	}
 	i := slices.IndexFunc(slices.Concat(u.own, u.shared), func(a identity.User) bool { return a.ID == id })
 	if i < 0 {
-		return identity.User{}, false, fmt.Errorf("%w: assistantId: not an assistant you may use", assistant.ErrInvalidInput)
+		return identity.User{}, false, fmt.Errorf("%w: agentId: not an assistant you may use", assistant.ErrInvalidInput)
 	}
 	return slices.Concat(u.own, u.shared)[i], true, nil
 }

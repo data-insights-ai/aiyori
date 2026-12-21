@@ -8,6 +8,9 @@
 package workflows
 
 import (
+	"context"
+	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -23,8 +26,7 @@ const ModuleName = "workflows"
 // Scope is whose a workflow is.
 type Scope string
 
-// The scopes of this release (docs/explanation/workflows.md, "Who creates, sees and runs"). A
-// person's follows (ticket WF-11).
+// The scopes (docs/explanation/workflows.md, "Who creates, sees and runs").
 const (
 	// ScopeChannel is a channel's workflow: its owners manage it and its
 	// side pays.
@@ -34,6 +36,12 @@ const (
 	// whose side pays and whose limits and autonomy hold (docs/explanation/workflows.md, "A
 	// label as a place"). It has no owner and no channel of its own.
 	ScopeWorkspace Scope = "workspace"
+	// ScopePerson is a person's own workflow: only they create, see and
+	// change it, it acts as them wherever they may act, every effect
+	// marked as automation on their behalf, and the personal side pays.
+	// It has no channel; its runs belong to the person, and it is erased
+	// with their account.
+	ScopePerson Scope = "person"
 )
 
 // MaxNameLen is the longest name, in characters.
@@ -55,7 +63,8 @@ type Workflow struct {
 	Scope Scope
 	// ChannelID is a channel's workflow's channel. A workspace workflow has
 	// none, but as the engine and a channel's list see it in one labeled
-	// channel (InChannel), where it is that channel.
+	// channel (InChannel), where it is that channel. A person's workflow
+	// has none at all.
 	ChannelID uuid.UUID
 	// LabelID is a workspace workflow's place: every channel with the
 	// label (chat's labels); zero for a channel's workflow.
@@ -63,7 +72,8 @@ type Workflow struct {
 	// OwnerID is the person it acts for; zero once they were erased, which
 	// pauses it until someone resumes it and becomes its owner. A
 	// workspace workflow has none: it acts as its own account, within
-	// what the channels' owners let in by putting the label on.
+	// what the channels' owners let in by putting the label on. A
+	// person's workflow's is its person, for as long as it exists.
 	OwnerID uuid.UUID
 	// WrittenBy is who wrote the version stored with it (Store.Insert):
 	// its owner, or the admin who wrote a workspace workflow.
@@ -127,6 +137,9 @@ func Stored(w Workflow) Workflow {
 // Workspace reports whether w is a workspace workflow.
 func (w Workflow) Workspace() bool { return w.Scope == ScopeWorkspace }
 
+// Personal reports whether w is a person's own workflow.
+func (w Workflow) Personal() bool { return w.Scope == ScopePerson }
+
 // InChannel is w as it runs in channelID: a workspace workflow's run
 // belongs to one labeled channel, whose limits, payer, autonomy and
 // topic hold for it ("the place"). A channel's workflow stays as it is.
@@ -161,7 +174,8 @@ type Version struct {
 type Request struct {
 	Scope Scope
 	// ChannelID is a channel's workflow's channel, LabelID a workspace
-	// workflow's label; each scope takes its own and not the other.
+	// workflow's label; each scope takes its own and not the other, and a
+	// person's workflow neither.
 	ChannelID  uuid.UUID
 	LabelID    uuid.UUID
 	Name       string
@@ -241,7 +255,7 @@ func under(prefix string, problems []Problem) []Problem {
 	return out
 }
 
-// Payer is who pays an assistant step: the channel side of the run's
+// Payer is who pays an agent step: the channel side of the run's
 // channel (docs/explanation/assistants.md#who-pays, ADR 0037 "Billing"): a channel's workflow's channel,
 // or for a workspace workflow each channel with LabelID, the one a run
 // belongs to.
@@ -252,8 +266,12 @@ type Payer struct {
 	LabelID   uuid.UUID
 }
 
-// SideChannel is the channel side of a place.
-const SideChannel = "channel"
+// The sides that pay an agent step: the channel side of the run's
+// channel, or the personal side of a person's workflow's owner.
+const (
+	SideChannel  = "channel"
+	SidePersonal = "personal"
+)
 
 // Validation is a checked request.
 type Validation struct {
@@ -298,4 +316,21 @@ type WrittenVersion struct {
 	WorkflowID uuid.UUID
 	Number     int
 	CreatedAt  time.Time
+}
+
+// AccountName is how a workflow's account is shown: as a workflow.
+func AccountName(name string) string { return "Workflow: " + name }
+
+// usableAccount refuses to enable a workflow whose account identity has
+// disabled: that is an admin's decision, which a new account must not
+// get around. An admin enables the account again, then the workflow.
+func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
+	if w.AccountID == (uuid.UUID{}) {
+		return nil
+	}
+	active, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{w.AccountID})
+	if err != nil || slices.Contains(active, w.AccountID) {
+		return err
+	}
+	return fmt.Errorf("%w: the workflow's account is disabled; an admin enables it again", ErrConflict)
 }

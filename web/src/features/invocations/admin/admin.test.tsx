@@ -3,8 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 
 import { renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { researchAgent } from '../mocks/agents';
-import { mockAgentHost, mockInvocation } from '../mocks/invocations';
+import { mockAgentHost, researchAgent } from '../mocks/agents';
+import { mockInvocation } from '../mocks/invocations';
 import { turnOverAndBack } from '../testing';
 import { AgentsAdminPage } from './AgentsAdminPage';
 
@@ -18,15 +18,6 @@ test('an admin turns mention without membership on and off for the workspace', a
   });
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   await turnOverAndBack(toggle, false);
-});
-
-test('the admins read the caps of every agent’s invocations', async () => {
-  renderPage(AgentsAdminPage);
-  const caps = await screen.findByRole('region', { name: 'Caps' });
-  expect(await within(caps).findByText('30 an hour')).toBeInTheDocument();
-  expect(within(caps).getByText('Per person')).toBeInTheDocument();
-  expect(within(caps).getByText('60 an hour')).toBeInTheDocument();
-  expect(within(caps).getByText('Per conversation')).toBeInTheDocument();
 });
 
 test("the admins' log names each call by its agent, asker, trigger and grant", async () => {

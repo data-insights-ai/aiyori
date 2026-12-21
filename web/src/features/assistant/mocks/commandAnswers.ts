@@ -24,16 +24,16 @@ export function resetCommandAnswerMock() {
   answers.clear();
 }
 
-/** Starts streaming markdown as assistantId's answer and returns its id;
+/** Starts streaming markdown as agentId's answer and returns its id;
  * a translation's answer is marked with what it translates. */
 export function streamCommandAnswer(
-  assistantId: string,
+  agentId: string,
   markdown: string,
   translation?: StreamedAnswer['translation'],
 ): string {
   const answer: StreamedAnswer = {
     id: crypto.randomUUID(),
-    assistantId,
+    agentId,
     state: 'writing',
     markdown: '',
     ...(translation === undefined ? {} : { translation }),

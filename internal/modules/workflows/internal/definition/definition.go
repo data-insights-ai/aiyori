@@ -36,14 +36,22 @@ type Checked struct {
 	Places     []Named
 	People     []Named
 	Assistants []Named
-	// AssistantSteps are the ids of the assistant steps, for who pays.
-	AssistantSteps []string
+	// Unplaced are the place fields left empty, by path: the workflow's own
+	// channel there, which a person's workflow does not have.
+	Unplaced []string
+	// AgentSteps are the ids of the agent steps, for who pays.
+	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
 	StepKinds []StepKind
 	// Steps counts the steps, nested ones included, and Interval is the
 	// schedule's shortest (zero without one): the policy bounds both.
 	Steps    int
 	Interval Interval
+	// URLs are the URLs the steps call and send answers to, for the
+	// check of their hosts.
+	URLs []URL
+	// Branches are the parallel steps' branches, for the policy.
+	Branches []Branches
 	// Examples are the example values where a target goes.
 	Examples []Example
 	Problems []Problem
@@ -55,6 +63,12 @@ type Example struct {
 	Path  string
 	Type  FieldType
 	Label string
+}
+
+// URL is a URL a definition names and the field it is in.
+type URL struct {
+	Path string
+	URL  string
 }
 
 // StepKind is a step's kind and its field.
@@ -77,7 +91,7 @@ func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
 		c.Places = append(c.Places, n)
 	case FieldPerson:
 		c.People = append(c.People, n)
-	case FieldAssistant:
+	case FieldAgent:
 		c.Assistants = append(c.Assistants, n)
 	}
 }
@@ -115,6 +129,12 @@ type checker struct {
 	count int
 	depth int
 	ids   map[string]bool
+	// triggerKind is the trigger's, which some steps depend on (a call that
+	// sends the trigger's event).
+	triggerKind string
+	// joined are the values each parallel step's branches give, by
+	// the path of its branches.
+	joined map[string]map[string]ValueType
 }
 
 func (c *checker) add(path string, code Code, params Params) {
@@ -156,16 +176,18 @@ func (c *checker) trigger(v any) map[string]ValueType {
 	if k.check != nil {
 		k.check(n, c)
 	}
-	return prefixed("trigger.", k.Results)
+	c.triggerKind = k.Name
+	return results("trigger.", k)
 }
 
 // steps checks a list of steps; each sees the values of the steps before
-// it in its list and in the lists around it.
-func (c *checker) steps(path string, v any, outer scope) {
+// it in its list and in the lists around it. It returns what the list's
+// steps give.
+func (c *checker) steps(path string, v any, outer scope) map[string]ValueType {
 	items, ok := v.([]any)
 	if !ok || len(items) == 0 {
 		c.add(path, CodeSteps, nil)
-		return
+		return nil
 	}
 	if c.depth++; c.depth > MaxDepth {
 		c.add(path, CodeTooDeep, Params{"max": MaxDepth})
@@ -176,6 +198,7 @@ func (c *checker) steps(path string, v any, outer scope) {
 		results := c.step(itemPath(path, i), item, sc)
 		maps.Copy(sc.values, results)
 	}
+	return sc.values
 }
 
 // step checks one step and returns the values it gives the steps after it.
@@ -198,13 +221,14 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if k.check != nil {
 		k.check(n, c)
 	}
-	if k.Name == "assistant" {
-		c.out.AssistantSteps = append(c.out.AssistantSteps, id)
+	if k.Name == "agent" {
+		c.out.AgentSteps = append(c.out.AgentSteps, id)
 	}
+	given := c.joined[path+"/branches"]
 	if id == "" {
-		return nil
+		return given
 	}
-	return prefixed("steps."+id+".", k.Results)
+	return mergedValues(results("steps."+id+".", k), given)
 }
 
 var stepID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
@@ -242,6 +266,8 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 			c.checkValue(n.path+"/"+f.Name, f, v, sc)
 		case f.Required:
 			c.add(n.path+"/"+f.Name, CodeNeeded, nil)
+		case f.Type == FieldPlace:
+			c.out.Unplaced = append(c.out.Unplaced, n.path+"/"+f.Name)
 		}
 	}
 }
@@ -262,7 +288,7 @@ type scope struct {
 }
 
 func (s scope) lookup(ref string) (ValueType, bool) {
-	if t, ok := s.values[ref]; ok {
+	if t, ok := TypeOf(s.values, ref); ok {
 		return t, true
 	}
 	if s.outer != nil {
@@ -302,3 +328,9 @@ func prefixed(prefix string, results map[string]ValueType) map[string]ValueType 
 }
 
 func itemPath(path string, i int) string { return path + "/" + strconv.Itoa(i) }
+
+// mergedValues is a and b in one map.
+func mergedValues(a, b map[string]ValueType) map[string]ValueType {
+	maps.Copy(a, b)
+	return a
+}

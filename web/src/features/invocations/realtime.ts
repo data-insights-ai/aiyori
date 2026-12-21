@@ -21,7 +21,7 @@ export function invocationEventKeys(event: RealtimeEvent): QueryKey[] | undefine
     // assistant changed: the list of every agent.
     case 'account.created':
     case 'role.changed':
-    case 'assistants.changed':
+    case 'agents.changed':
       return [invocationKeys.agents];
     // A renamed agent or another runtime: the list only while it shows it.
     case 'profile.updated':

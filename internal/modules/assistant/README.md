@@ -59,7 +59,9 @@ file holds is in its package doc comment.
    rules it reads itself let it (`moduletools.cleared`). The response phase
    redacts the result, and the call is audited (`audit.go`).
 6. A call that needs the person stores a confirmation and the answer
-   waits; deciding it enqueues the job again (`resuming.go`). Otherwise
+   waits; deciding it enqueues the job again (`resuming.go`). The call, and a
+   proposed skill, wait as kinds `toolCall` and `skill` of notify's
+   `/proposals` (`internal/httpapi/waiting.go`). Otherwise
    `Answerer.finish` closes the answer.
 
 ## Rules

@@ -19,7 +19,8 @@ func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
 		URL: maybe.Value(r.Url), TriggerWords: r.TriggerWords, Description: r.Description, ArgumentHint: r.ArgumentHint,
 		Visibility: module.SlashVisibility(maybe.Value(r.Visibility)), TokenHash: r.TokenHash, SecretSalt: r.SecretSalt,
 		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
-		Bearer: r.Bearer,
+		Bearer:     r.Bearer,
+		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32),
 	}
 }
 

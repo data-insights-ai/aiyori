@@ -8,7 +8,7 @@ import {
   Stack,
   TextField,
 } from '@data-insights-ai/ui';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -21,7 +21,7 @@ import {
   type AssistantHook,
   type AssistantHookAction,
   type AssistantHookRequest,
-  type AssistantHookScope,
+  type AgentScope,
   useAssistantHooks,
   useCreateAssistantHook,
   useDeleteAssistantHook,
@@ -41,7 +41,7 @@ const guards = [
 /** The actions a scope's rule may take here: trust, which lets the tools
  * it names run without asking, is the organization's; a person allows
  * always from a confirmation, where the call shows what it covers. */
-const actionsOf = (scope: AssistantHookScope) =>
+const actionsOf = (scope: AgentScope) =>
   scope === 'organization' ? actions : actions.filter((a) => a !== 'trust');
 
 /** The rule hooks of one scope, in the order they run; "New rule" adds
@@ -51,14 +51,11 @@ export function HookPanel({
   note,
   scope,
   ownerId,
-  picker,
 }: {
   label: string;
   note: string;
-  scope: AssistantHookScope;
+  scope: AgentScope;
   ownerId?: string;
-  /** The channel or assistant picker, in the toolbar. */
-  picker?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
@@ -75,7 +72,6 @@ export function HookPanel({
         note={note}
         newLabel={t('hooks.new')}
         onNew={creating.start}
-        {...(picker === undefined ? {} : { filters: picker })}
         pending={isPending}
         empty={rules?.length === 0 && { title: t('hooks.none'), body: t('hooks.noneBody') }}
       >
@@ -185,7 +181,7 @@ const emptyDraft: Draft = {
  * action takes. */
 function requestOf(
   draft: Draft,
-  scope: AssistantHookScope,
+  scope: AgentScope,
   ownerId: string | undefined,
 ): AssistantHookRequest {
   const tools = draft.tools
@@ -218,7 +214,7 @@ function NewHook({
   ownerId,
   onClose,
 }: {
-  scope: AssistantHookScope;
+  scope: AgentScope;
   ownerId?: string | undefined;
   onClose: () => void;
 }) {

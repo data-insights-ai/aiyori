@@ -106,11 +106,15 @@ pays it (`billed_channel_id`) wherever the step answers; the run names
 its workflow run. A workspace workflow's step has no owner: it is for
 the workflow's own account, and `Wake.Unowned` keeps it out of every
 person's hour, so only the channel's event-rule runs count it. Chat
-opens such a wake only for a service account asking without a key. The
+opens such a wake only for an external agent asking without a key. The
 answer's run rebuilds the account held to the channel that pays
 (`runs.AskerOf`, a keyed caller limited to that channel): its tools,
 search, citations and the material it reads reach that channel alone,
-though the account is a member of every channel with the label. The step's instruction is the only text that
+though the account is a member of every channel with the label. A
+person's own workflow's step (`Wake.Personal`) has no channel to pay
+it: its person's personal side pays (`billing.ResolvePayer` with
+`Call.Personal`), and it counts in that person's runs of the hour alone,
+not in any channel's event-rule runs. The step's instruction is the only text that
 instructs: the values it names come as material, and a message as its
 id, whose text the run reads as the owner when it starts.
 
@@ -217,7 +221,7 @@ itself (`moduletools.cleared`): it prepares the call as the work role
 does (`tools.ModuleCall`) and runs the same evaluator (`hooks.Chain`)
 on the rules and the policy it reads from its database. A denial
 refuses the write. One that asks runs only on a yes that
-`decideAssistantConfirmation` wrote (`confirmations.confirmed_by`,
+`acceptProposal` of the call wrote (`confirmations.confirmed_by`,
 which the work role cannot write), for this run and exactly this tool
 and input (`callHash`), and only once (`spent_at`); one a trust rule
 lifts runs when the api finds that rule holds and the call stays within
@@ -264,7 +268,7 @@ compared in one form (`module.Disguised`,
 `module.ToolDestination.Format`, `module.IDFormat`).
 
 A call to confirm stores the rounds so far and the answer waits.
-`decideAssistantConfirmation` decides only while the stored call still
+`acceptProposal` decides a call only while the stored call still
 has the `callHash` the person was shown, else 409, and enqueues the job
 once. An answer gets no link preview, as a link could carry out what the
 assistant read.
@@ -285,7 +289,7 @@ accounts start no decision.
 
 ## Event rules
 
-Up to 20 per channel (`/assistant-event-rules`), heard from
+Up to 20 per channel (`/agent-event-rules`), heard from
 `message.posted` and `member.added` as River jobs.
 
 | Kind | Fires on | Does |
@@ -446,8 +450,9 @@ open a script run.
 `propose_skill` stores a pending proposal, never used, from a run a
 person asked for with a key that has `skill:write`. It asks first when
 someone it tells does not read the conversation, or after any tool
-result. Whoever may write the skill accepts (through `replaceSkillFiles`
-or `createSkill`, as them) or rejects it; either deletes the proposal.
+result. Whoever may write the skill accepts it (`acceptProposal`, which
+writes it as `replaceSkillFiles` or `createSkill` would, as them) or
+rejects it (`rejectProposal`); either deletes the proposal.
 Proposals are personal data of both people (export `skillProposals`).
 
 ## Sandbox
@@ -479,14 +484,22 @@ Chat calls its port `chat.Invocations` in the transaction that stores
 the message or the wake; without the module chat's default refuses
 every mention without membership.
 
-| Runtime | Account | Where it is no member |
+| Agent | Account | Where it is no member |
 |---|---|---|
 | `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors [Agent tools and sandbox](../explanation/agent-tools.md) allows that channel |
-| `external` | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
-| `none` | every other account, whatever keys it holds | never asked; reached as a member as before |
+| `external`, askable | an external agent of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
+| `external`, not askable | such an external agent without the webhook or the opt-in | never asked; reached as a member as before |
+
+A workflow's account (a workflow's or an integration's) and a system
+account (a provisioning connection's or a meeting feed's) are no agents:
+never listed among them, never asked where they are no member, whatever
+keys they hold. `/agents` is the one collection of agents of both
+runtimes ([Agents](../explanation/agents.md), "One thing: the agent"); a hosted agent's settings,
+versions, evaluations and notes are under it, and so are an external
+one's keys, webhook and envelope.
 
 - **A member** answers as before and is logged with trigger
-  `membership`, uncapped; a service account that is a member gets
+  `membership`, uncapped; an external agent that is a member gets
   `accountReached` as before, never an envelope.
 - **The grant** defaults to the thread (hosted) or the message
   (external). A channel's owners set it per agent (`agentGrant` system

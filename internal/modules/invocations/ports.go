@@ -14,11 +14,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/calllog"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/envelopes"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/notices"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/optins"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personaldata"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/rules"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
 // Store keeps the module's whole schema, which one adapter implements
@@ -37,6 +39,7 @@ type Store interface {
 	admission.Store
 	envelopes.Store
 	personaldata.Store
+	limits.UseStore
 }
 
 // Holds reads what legal holds keep by conversation and person (chat's
@@ -115,6 +118,10 @@ type Ports struct {
 	// Webhooks derive the service accounts' runtimes; the api's core binds
 	// them late, to integrations' (module.Core.Webhooks).
 	Webhooks Webhooks
+	// Systems tell the accounts a module runs for a connection (the
+	// meetings module's feeds, module.Core.Systems), which are no agents;
+	// the api's core binds them late, nil elsewhere.
+	Systems runtime.Systems
 	// Erasures tell the retention sweep which accounts are erased
 	// (identity's records); without them ForgetErased refuses.
 	Erasures identity.Erasures

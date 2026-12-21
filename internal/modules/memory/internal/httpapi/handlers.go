@@ -14,6 +14,7 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/notes"
@@ -24,13 +25,22 @@ import (
 // Handlers implements the memory part of api.StrictServerInterface: the
 // record's operations and the notes'.
 type Handlers struct {
-	record *record.Service
-	notes  *notes.Service
+	record   *record.Service
+	notes    *notes.Service
+	runtimes identity.RuntimeTeller
 }
 
-// NewHandlers returns the handlers on the record and the notes.
-func NewHandlers(r *record.Service, n *notes.Service) *Handlers {
-	return &Handlers{record: r, notes: n}
+// NewHandlers returns the handlers on the record and the notes; runtimes
+// tell an external agent the caller manages from no agent, nil: none is.
+func NewHandlers(r *record.Service, n *notes.Service, runtimes identity.RuntimeTeller) *Handlers {
+	return &Handlers{record: r, notes: n, runtimes: runtimes}
+}
+
+// hosted is err of an operation only a hosted agent has (ADR 0040): an
+// external agent the caller manages is identity.ErrWrongRuntime instead
+// of not found; anyone else's and any other error stay as they are.
+func (h *Handlers) hosted(ctx context.Context, agentID types.UUID, err error) error {
+	return identity.OrWrongRuntime(ctx, h.runtimes, uuid.UUID(agentID), identity.RuntimeHosted, err, memory.ErrNotFound)
 }
 
 // Status maps a memory error to its HTTP status; false for any other
@@ -103,15 +113,6 @@ func (h *Handlers) ProposeChannelEntries(ctx context.Context, r api.ProposeChann
 	return api.ProposeChannelEntries201JSONResponse{Items: toEntries(entries)}, nil
 }
 
-// ConfirmChannelEntry implements api.StrictServerInterface.
-func (h *Handlers) ConfirmChannelEntry(ctx context.Context, r api.ConfirmChannelEntryRequestObject) (api.ConfirmChannelEntryResponseObject, error) {
-	e, err := h.record.Confirm(ctx, uuid.UUID(r.EntryId), memory.Change{Text: r.Body.Text, OwnerID: optionalPtr(r.Body.OwnerId), DueAt: r.Body.DueAt})
-	if err != nil {
-		return nil, err
-	}
-	return api.ConfirmChannelEntry200JSONResponse(toEntry(e)), nil
-}
-
 // UpdateChannelEntry implements api.StrictServerInterface.
 func (h *Handlers) UpdateChannelEntry(ctx context.Context, r api.UpdateChannelEntryRequestObject) (api.UpdateChannelEntryResponseObject, error) {
 	e, err := h.record.Update(ctx, uuid.UUID(r.EntryId), memory.Change{
@@ -147,7 +148,7 @@ func toEntry(e memory.Entry) api.ChannelEntry {
 		ConfirmedBy: optionalID(e.ConfirmedBy), ConfirmedAt: optionalTime(e.ConfirmedAt), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 	}
 	if e.By.Kind != "" {
-		out.By = &api.ChannelEntryBy{Kind: api.ChannelEntryByKind(e.By.Kind), RunId: optionalID(e.By.RunID)}
+		out.By = &api.ChannelEntryBy{Kind: byKind(e.By.Kind), RunId: optionalID(e.By.RunID)}
 	}
 	if len(e.Foreign) == 0 {
 		return out
@@ -191,4 +192,13 @@ func optionalTime(t time.Time) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+// byKind is what proposed an entry as the API names it: an assistant's
+// run is an agent's (ADR 0040), which the table keeps as assistant.
+func byKind(k memory.ByKind) api.ChannelEntryByKind {
+	if k == memory.ByAssistant {
+		return api.ChannelEntryByKindAgent
+	}
+	return api.ChannelEntryByKind(k)
 }

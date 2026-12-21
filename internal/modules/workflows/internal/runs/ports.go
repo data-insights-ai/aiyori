@@ -37,6 +37,12 @@ type Definitions interface {
 	// ForChannel is the policy as it applies in a channel, its limits
 	// narrowed by the channel's own, checking no caller.
 	ForChannel(ctx context.Context, channelID uuid.UUID) (workflows.Policy, error)
+	// Confirmed reports whether version's calls send without asking: its
+	// owner confirmed it in a browser session, for a workspace workflow an
+	// admin did.
+	Confirmed(ctx context.Context, w workflows.Workflow, version int) (bool, error)
+	// Confirmer is who confirms a version's calls, zero when nobody may.
+	Confirmer(ctx context.Context, w workflows.Workflow, version int) (uuid.UUID, error)
 }
 
 // Chat is what runs need of conversations, for the caller in the context;
@@ -47,8 +53,8 @@ type Chat interface {
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	// Messages and Replies list a channel's messages and a thread's
-	// replies older than before, newest first: what an assistant step's
-	// assistant read before its answer, which an entry step hands the
+	// replies older than before, newest first: what an agent step's
+	// assistant read before its answer, which a record step hands the
 	// record as material.
 	Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
@@ -71,7 +77,7 @@ type Chat interface {
 	// WakeAssistant opens an assistant's answer no message asked for,
 	// checking no caller (chat's wake).
 	WakeAssistant(ctx context.Context, r wake.Request) error
-	// CancelAnswer ends the open answer a run's assistant step opened,
+	// CancelAnswer ends the open answer a run's agent step opened,
 	// checking no caller; ErrForbidden for any other answer.
 	CancelAnswer(ctx context.Context, replyID, runID, by uuid.UUID) (chat.Message, error)
 }
@@ -102,7 +108,7 @@ type Accounts interface {
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 }
 
-// Costs tells what the assistant steps of workflow runs cost, each run's
+// Costs tells what the agent steps of workflow runs cost, each run's
 // summed, in US dollars; the assistant module answers it, which keeps
 // its runs' usage.
 type Costs interface {

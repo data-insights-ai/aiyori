@@ -4,6 +4,7 @@ import { channelHasLabel } from '../../chat/mocks/labels';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
+import { mockPersonPolicy } from './policy';
 import { current, runChanged, state, viewedRun } from './workflowState';
 
 type Workflow = components['schemas']['Workflow'];
@@ -12,14 +13,14 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 // A workflow's runs. A run started in the mock ends at once: the mock
 // runs no step.
 
-function startedRun(w: Workflow, channelId: string, text?: string): WorkflowRun {
+function startedRun(w: Workflow, channelId: string | undefined, text?: string): WorkflowRun {
   const now = new Date().toISOString();
   const caller = mockAccounts()[0]?.id;
   return {
     id: crypto.randomUUID(),
     workflowId: w.id,
     version: w.version,
-    channelId,
+    ...(channelId ? { channelId } : {}),
     state: 'succeeded',
     trigger: 'command',
     ...(caller ? { startedBy: caller } : {}),
@@ -58,8 +59,13 @@ export const workflowRunsHandlers = [
     if (!w.enabled || w.definition.trigger.kind !== 'command')
       return response('default').json(problem(409), { status: 409 });
     const body = await request.json();
+    // A person's own runs in no channel, and not while the policy turns
+    // people's own workflows off.
+    if (w.scope === 'person' && !mockPersonPolicy().on)
+      return response('default').json(problem(403), { status: 403 });
     const channelId = w.scope === 'workspace' ? body.channelId : w.channelId;
-    if (!channelId) return response('default').json(problem(409), { status: 409 });
+    if (!channelId && w.scope !== 'person')
+      return response('default').json(problem(409), { status: 409 });
     const r = startedRun(w, channelId, body.text);
     runs.push(r);
     runChanged(r);
@@ -130,3 +136,35 @@ export function mockRunWorkflowCommand(channelId: string, name: string, text: st
   runChanged(r);
   return { visibility: 'public' as const, workflowRunId: r.id };
 }
+
+/** The workflows with the most runs started in the last hour, each in its
+ * channel, with their runs running or waiting, as the server counts them. */
+export const workflowRunUseHandlers = [
+  http.get('/workflow-run-use', ({ response }) => {
+    const since = Date.now() - 3_600_000;
+    const use = new Map<string, components['schemas']['WorkflowRunUseItem']>();
+    for (const r of current().runs) {
+      const recent = Date.parse(r.createdAt) > since && r.state !== 'skipped';
+      const open = r.state === 'running' || r.state === 'waiting';
+      // A person's own workflow's runs have no channel, and no admin sees them.
+      if ((!recent && !open) || r.channelId === undefined) continue;
+      const key = `${r.workflowId} ${r.channelId}`;
+      const u = use.get(key) ?? {
+        workflowId: r.workflowId,
+        name: current().workflows.find((w) => w.id === r.workflowId)?.name ?? '',
+        channelId: r.channelId,
+        runsLastHour: 0,
+        runsOpen: 0,
+      };
+      use.set(key, {
+        ...u,
+        runsLastHour: u.runsLastHour + (recent ? 1 : 0),
+        runsOpen: u.runsOpen + (open ? 1 : 0),
+      });
+    }
+    const items = [...use.values()].sort(
+      (a, b) => b.runsLastHour - a.runsLastHour || b.runsOpen - a.runsOpen,
+    );
+    return response(200).json({ workflows: items.slice(0, 10) });
+  }),
+];

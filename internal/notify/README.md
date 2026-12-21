@@ -1,8 +1,8 @@
 # notify
 
 What reaches a person about the work of others: the notification center,
-preferences, do not disturb, appearing offline, and the inbox
-(`getInbox`). It owns the schema `notify`. Decision:
+preferences, do not disturb, appearing offline, the inbox
+(`getInbox`), and what waits for a person's yes (`listProposals`). It owns the schema `notify`. Decision:
 `docs/explanation/notifications.md`.
 
 | Path | Holds |
@@ -12,8 +12,9 @@ preferences, do not disturb, appearing offline, and the inbox
 | `inbox/` | the notification center, the inbox, retention, export and erasure |
 | `preferences/` | level, keywords, do not disturb, conversation overrides, appearing offline |
 | `availability/` | what others learn of a person's do not disturb |
+| `waiting/` | `/proposals`: what waits for a person's yes, which the modules keep and notify lists and hands back to decide (below) |
 | `postgres/` | `Store` on the schema `notify`; migrations, queries, `gen/` |
-| `httpapi/` | the operations tagged `notifications` |
+| `httpapi/` | the operations tagged `notifications` and `proposals` |
 | `notifytest/` | in-memory fakes and the `Harness` the parts' tests run on |
 
 Each part is a package on the `Kernel`; a part with tables has its own `Store`.
@@ -72,3 +73,22 @@ module name no producer:
   came after the person's list
   stays. No badge counts it (`UnreadCount`,
   the inbox's `Reactions`), and it pushes only with the choice `push`.
+
+## What waits for a person (`waiting/`)
+
+`/proposals` is one collection over data notify does not own: each
+module that keeps something for a person's yes implements
+`waiting.Source` (defined in `waiting/`, where it is used) and offers it
+in `module.Provides.Proposals`; `internal/app` hands notify the sources
+of the modules that are on. notify merges their pages oldest first, cuts
+a limited key's reach to its channels, and hands a decision to the
+source that holds the proposal: the module keeps its data, scopes and
+rules; `proposals:read` and `proposals:write` stand in for every
+module's own scopes (`Source.Scopes`), and a key with a module's scope
+reaches that module's kinds (`x-any-scopes`) (`acceptProposal`'s edits are validated against the kind's schema
+there). A kind is open: a client ignores one it does not know, so a new
+module adds one (a `workflow` later) without a break. A workflow's `ask`
+is listed but not decided here (409): its message's buttons answer it.
+Every source writes `proposals.changed` (`waiting.EventChanged`) with
+the change; it owns no table, so a module switched off simply lists
+nothing.

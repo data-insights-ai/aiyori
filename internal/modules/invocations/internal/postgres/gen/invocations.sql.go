@@ -72,6 +72,83 @@ func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsI
 	return items, nil
 }
 
+const busiestAskers = `-- name: BusiestAskers :many
+SELECT asker_id AS id, count(*)::integer AS used FROM invocations.invocations
+WHERE created_at > $1 AND trigger <> ALL($2::text[])
+    AND asker_id <> '00000000-0000-0000-0000-000000000000'
+GROUP BY asker_id ORDER BY used DESC, asker_id LIMIT $3
+`
+
+type BusiestAskersParams struct {
+	Since    time.Time
+	Uncapped []string
+	Max      int32
+}
+
+type BusiestAskersRow struct {
+	ID   uuid.UUID
+	Used int32
+}
+
+// The askers with the most invocations the caps count since a time; a
+// wake no person asked has the nil asker and is no asker's.
+func (q *Queries) BusiestAskers(ctx context.Context, arg BusiestAskersParams) ([]BusiestAskersRow, error) {
+	rows, err := q.db.Query(ctx, busiestAskers, arg.Since, arg.Uncapped, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BusiestAskersRow{}
+	for rows.Next() {
+		var i BusiestAskersRow
+		if err := rows.Scan(&i.ID, &i.Used); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const busiestChannels = `-- name: BusiestChannels :many
+SELECT channel_id AS id, count(*)::integer AS used FROM invocations.invocations
+WHERE created_at > $1 AND trigger <> ALL($2::text[])
+GROUP BY channel_id ORDER BY used DESC, channel_id LIMIT $3
+`
+
+type BusiestChannelsParams struct {
+	Since    time.Time
+	Uncapped []string
+	Max      int32
+}
+
+type BusiestChannelsRow struct {
+	ID   uuid.UUID
+	Used int32
+}
+
+func (q *Queries) BusiestChannels(ctx context.Context, arg BusiestChannelsParams) ([]BusiestChannelsRow, error) {
+	rows, err := q.db.Query(ctx, busiestChannels, arg.Since, arg.Uncapped, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BusiestChannelsRow{}
+	for rows.Next() {
+		var i BusiestChannelsRow
+		if err := rows.Scan(&i.ID, &i.Used); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeInvocation = `-- name: CloseInvocation :execrows
 UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
 WHERE id = $3 AND closed_at IS NULL

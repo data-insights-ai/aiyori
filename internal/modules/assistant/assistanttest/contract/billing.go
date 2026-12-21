@@ -23,6 +23,7 @@ var billingCases = cases{
 	{"a key's secret and limits are replaced and the key deleted", changedKeys},
 	{"a person's own limit is set, listed and deleted", personLimits},
 	{"what a key paid and the usage are summed from the runs", spentAndUsage},
+	{"the busiest requesters count the runs of the hourly limit", busiestRequesters},
 }
 
 var billingEvent = assistant.Event{Type: assistant.BillingChanged}
@@ -239,6 +240,26 @@ func spentAndUsage(t *testing.T, s Stores) {
 	byModel := must(s.Billing.Usage(ctx, billing.UsageQuery{From: at(10), To: at(40), By: billing.ByModel}))(t)
 	if len(byModel) != 2 || byModel[0].Group != "gpt" || byModel[0].Provider != "openai" || byModel[1].Group != "claude" || byModel[1].Runs != 3 {
 		t.Errorf("by model: %+v", byModel)
+	}
+}
+
+// busiestRequesters: the runs since a time count per person, most first,
+// without evaluations, embeddings and searches, as the hourly limit
+// counts them.
+func busiestRequesters(t *testing.T, s Stores) {
+	ada, bob, bot := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	start(t, s, run(ada, bot, runs.TriggerMention, 5))
+	start(t, s, run(ada, bot, runs.TriggerMention, 20))
+	start(t, s, run(ada, bot, runs.TriggerMention, 21))
+	start(t, s, run(ada, bot, runs.TriggerEvaluation, 22))
+	start(t, s, run(bob, bot, runs.TriggerEmbed, 23))
+	start(t, s, run(bob, bot, runs.TriggerSearch, 24))
+	start(t, s, run(bob, bot, runs.TriggerMention, 25))
+	all := must(s.Billing.BusiestRequesters(t.Context(), at(10), 100))(t)
+	got := slices.DeleteFunc(all, func(r billing.Requested) bool { return r.PersonID != ada && r.PersonID != bob })
+	want := []billing.Requested{{PersonID: ada, Runs: 2}, {PersonID: bob, Runs: 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("busiest = %+v, want %+v", got, want)
 	}
 }
 

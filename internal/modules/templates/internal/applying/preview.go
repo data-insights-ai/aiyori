@@ -27,7 +27,7 @@ import (
 
 // kindOrder is the order applying creates the parts in (docs/explanation/templates.md): what
 // a later part names exists before it.
-var kindOrder = []string{definition.KindAssistant, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
+var kindOrder = []string{definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
 
 // plan is a preview with what applying needs of each part.
 type plan struct {
@@ -99,7 +99,7 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	var refusal error
 	var err error
 	switch st.part.Kind {
-	case definition.KindAssistant:
+	case definition.KindAgent:
 		refusal, err = s.checkAssistant(ctx, pl, st)
 	case definition.KindMembership:
 		refusal, err = s.checkMembership(ctx, pl, st)
@@ -162,7 +162,7 @@ func (s *Service) checkAssistant(ctx context.Context, pl *plan, st *step) (error
 }
 
 // keyed are the providers a key is in place for, for the caller
-// (listAssistantModels).
+// (listAgentModels).
 func (s *Service) keyed(ctx context.Context) (map[string]bool, error) {
 	models, err := s.p.Assistants.Models(ctx, false)
 	if err != nil {
@@ -315,8 +315,8 @@ func choiceProblems(c Choice) []templates.Problem {
 	if existing && !described || !existing && complete {
 		return nil
 	}
-	return []templates.Problem{workflows.NewProblem("/assistant", workflows.CodeOneOf,
-		workflows.Params{"values": "assistantId, or owner, provider and model"})}
+	return []templates.Problem{workflows.NewProblem("/agent", workflows.CodeOneOf,
+		workflows.Params{"values": "agentId, or owner, provider and model"})}
 }
 
 // valueProblems refuse an example where a channel or a person goes: a

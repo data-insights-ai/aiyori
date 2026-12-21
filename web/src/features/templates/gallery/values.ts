@@ -13,7 +13,7 @@ export interface AssistantDraft {
   mode: AssistantMode;
   provider: string;
   model: string;
-  assistantId: string;
+  agentId: string;
 }
 
 // The example of a value a person sets once (a text, a time, a choice) is
@@ -37,7 +37,7 @@ export function initialValues(parameters: readonly Parameter[], zone: string): V
 
 /** The assistant choice as the API takes it. */
 export function assistantChoice(d: AssistantDraft): AssistantChoice {
-  if (d.mode === 'existing') return { assistantId: d.assistantId };
+  if (d.mode === 'existing') return { agentId: d.agentId };
   return { owner: d.mode, provider: d.provider, model: d.model };
 }
 

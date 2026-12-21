@@ -15,8 +15,9 @@ import { useTranslation } from 'react-i18next';
 import type { Field } from './catalog';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
-import { ComparisonsField, LabelsField, ListField } from './ListFields';
-import { AssistantField, PeopleField, PlaceField } from './TargetField';
+import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
+import { PairsField } from './PairsField';
+import { AgentField, PeopleField, PlaceField } from './TargetField';
 import { ReferenceText } from './TextValue';
 
 /** What a field shows: its label, its hint and what validateWorkflow
@@ -237,8 +238,11 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   place: PlaceField,
   person: PeopleField,
   people: PeopleField,
-  assistant: AssistantField,
-  // A step's lists are its branches, which the step's card shows.
+  agent: AgentField,
+  url: PlainText,
+  fields: PairsField,
+  // A step's lists are the builder's list, not its form.
   steps: () => null,
+  branches: BranchesField,
   unknown: UnknownControl,
 };

@@ -41,13 +41,15 @@ func lacks(ctx context.Context, scope string) {
 	}
 }
 
-// lacksScope tells whether a grant's caller lacks scope; it is noted.
-func lacksScope(ctx context.Context, scope string) bool {
+// lacksScope tells whether a grant's caller lacks every one of scopes,
+// which an operation needs one of; the first is noted, the one a step-up
+// asks for.
+func lacksScope(ctx context.Context, scopes ...string) bool {
 	p, err := identity.PrincipalFrom(ctx)
-	if err != nil || !p.ViaGrant() || p.Allows(scope) {
+	if err != nil || !p.ViaGrant() || slices.ContainsFunc(scopes, p.Allows) {
 		return false
 	}
-	lacks(ctx, scope)
+	lacks(ctx, scopes[0])
 	return true
 }
 
@@ -111,8 +113,8 @@ func preflight(ctx context.Context, tool string) bool {
 	}
 	lacked := false
 	for _, name := range s.ops.needs[tool] {
-		if scope := s.ops.byName[name].Scope; !p.Allows(scope) {
-			lacks(ctx, scope)
+		if scopes := s.ops.byName[name].Scopes; !slices.ContainsFunc(scopes, p.Allows) {
+			lacks(ctx, scopes[0])
 			lacked = true
 		}
 	}

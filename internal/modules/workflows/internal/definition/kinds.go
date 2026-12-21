@@ -31,7 +31,10 @@ type Kind struct {
 	// ResultValues are the values a choice result takes, when the kind
 	// fixes them (an ask's labels are the definition's own).
 	ResultValues map[string][]string
-	check        func(n node, c *checker)
+	// Open are the prefixes of the results whose names come from outside
+	// (open.go): a text each.
+	Open  []string
+	check func(n node, c *checker)
 }
 
 // The steps' shared fields: what happens when a step fails (docs/explanation/workflows.md,
@@ -44,7 +47,7 @@ var failureFields = []Field{
 
 // placeField names the place a trigger listens in or a step acts in; the
 // workflow's own channel when absent.
-var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel; the workflow's channel when absent"}
+var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel; the workflow's channel when absent, which a person's workflow has none of"}
 
 // Triggers are the trigger kinds of this release (docs/explanation/workflows.md).
 var Triggers = []Kind{
@@ -73,22 +76,46 @@ var Triggers = []Kind{
 		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
 	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+	// A webhook trigger fires on a POST to the workflow's own URL with its
+	// token (integrations keeps both). The body is its value as text, each
+	// field of its top level one more under body.; none ever names a target.
+	{Name: "webhook", Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
+	// An entry of a place's record (memory's channel-entries.changed), or
+	// one overdue (the round): once per entry and change, and per due time.
+	{Name: "recordChanged", Fields: []Field{
+		placeField,
+		{Name: "change", Type: FieldChoice, Required: true, Values: entryChanges,
+			Doc: "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, " +
+				"or overdue: still open overdueMinutes after its time"},
+		{Name: "entryKind", Type: FieldChoice, Values: []string{"decision", "question", "actionItem"}, Doc: "only entries of this kind; any when absent"},
+		{Name: "overdueMinutes", Type: FieldNumber, Min: 0, Max: 43200,
+			Doc: "with overdue: minutes past an action item's due date, or after a question took effect; only entries that name a person"},
+	}, Results: map[string]ValueType{
+		"entry": ValueEntry, "message": ValueMessage, "place": ValuePlace, "text": ValueText, "owner": ValuePerson,
+		"entryKind": ValueChoice, "inEffect": ValueYesNo, "due": ValueTime,
+	}, ResultValues: map[string][]string{"entryKind": {"decision", "question", "actionItem"}}, check: checkRecordChanged},
 }
+
+// entryChanges are what a recordChanged trigger fires on.
+var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue"}
 
 // Steps are the step kinds of this release whose owning module exists;
 // document follows with docs/explanation/documents-and-polls.md's documents.
 var Steps = []Kind{
-	{Name: "assistant", Fields: []Field{
-		{Name: "assistantId", Type: FieldAssistant, Required: true, Doc: "the assistant that answers"},
+	{Name: "agent", Fields: []Field{
+		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
 		placeField,
 		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
 	{Name: "post", Fields: []Field{
 		placeField,
-		{Name: "text", Type: FieldText, Required: true, Max: 4000, Doc: "the message, in Markdown"},
+		{Name: "text", Type: FieldText, Max: 4000, Doc: "the message, in Markdown; needed unless message is webhook"},
+		{Name: "message", Type: FieldChoice, Values: []string{"text", "webhook"},
+			Doc: "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it"},
+		{Name: "actionUrl", Type: FieldURL, Doc: "where the answers to the webhook message's buttons and form go, signed as a call sends"},
 		threadField,
-	}, Results: map[string]ValueType{"message": ValueMessage}},
+	}, Results: map[string]ValueType{"message": ValueMessage}, check: checkPost},
 	{Name: "ask", Fields: []Field{
 		placeField,
 		{Name: "people", Type: FieldPeople, Required: true, Max: MaxAnswerers, Doc: "who is asked"},
@@ -125,7 +152,8 @@ var Steps = []Kind{
 		{Name: "then", Type: FieldSteps, Required: true},
 		{Name: "otherwise", Type: FieldSteps},
 	}},
-	{Name: "entry", Fields: []Field{
+	parallelKind,
+	{Name: "record", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
 		{Name: "text", Type: FieldText, Required: true, Max: 2000},
@@ -135,6 +163,15 @@ var Steps = []Kind{
 	}, Results: map[string]ValueType{
 		"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo, "decision": ValueChoice, "timedOut": ValueYesNo,
 	}, ResultValues: map[string][]string{"decision": {"accepted", "rejected"}}, check: checkEntry},
+	// A call sends a signed request to the URL the step names, through
+	// integrations (its secrets, egress guard and delivery log), and waits
+	// for its delivery without a process.
+	{Name: "call", Fields: []Field{
+		{Name: "url", Type: FieldURL, Required: true, Doc: "the URL, written here; https, or http to a host admins listed as internal"},
+		{Name: "body", Type: FieldChoice, Values: []string{"fields", "event"},
+			Doc: "fields: a JSON object of the fields below (the default); event: the trigger's message or command as outgoing webhooks and slash commands send it"},
+		{Name: "fields", Type: FieldFields, Max: 50, Doc: "the body's fields, each a text"},
+	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText}, Open: []string{"answer."}, check: checkCall},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},
@@ -212,7 +249,7 @@ func checkSchedule(n node, c *checker) {
 	}
 }
 
-// checkEntry allows a deadline only on an entry step that waits: one that
+// checkEntry allows a deadline only on a record step that waits: one that
 // does not would never reach it, and its writer would think it does.
 func checkEntry(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]
@@ -267,5 +304,21 @@ func checkWait(n node, c *checker) {
 		c.add(n.path, CodeMinutesOrUntil, nil)
 	case until != zone:
 		c.add(n.path+"/timeZone", CodeZoneWithUntil, nil)
+	}
+}
+
+// checkRecordChanged needs overdueMinutes with change overdue, and only
+// there, and keeps decisions, which are never open, out of it.
+func checkRecordChanged(n node, c *checker) {
+	_, minutes := n.fields["overdueMinutes"]
+	overdue := n.fields["change"] == "overdue"
+	switch {
+	case overdue && !minutes:
+		c.add(n.path+"/overdueMinutes", CodeNeeded, nil)
+	case minutes && !overdue:
+		c.add(n.path+"/overdueMinutes", CodeOverdueMinutes, nil)
+	}
+	if overdue && n.fields["entryKind"] == "decision" {
+		c.add(n.path+"/entryKind", CodeOneOf, Params{"values": "question, actionItem"})
 	}
 }

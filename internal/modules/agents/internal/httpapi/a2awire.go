@@ -91,7 +91,7 @@ type a2aArtifact struct {
 }
 
 // taskOf is an answer as an A2A task (README, "Answer states").
-func taskOf(reply api.Message, waiting *api.AssistantConfirmation, now time.Time) a2aTask {
+func taskOf(reply api.Message, waiting *api.AgentConfirmation, now time.Time) a2aTask {
 	t := a2aTask{ID: reply.Id.String(), ContextID: conversationOfReply(reply).id(), Status: a2aStatus{State: "TASK_STATE_WORKING", Timestamp: now}}
 	if reply.Answer == nil {
 		return t
@@ -129,7 +129,7 @@ func agentText(reply api.Message, text string) *a2aMessage {
 // confirmationMessage asks the caller to decide the call: a data part
 // names it, and the answer is a message with this task's id and a data
 // part {"confirm": true} or {"confirm": false}.
-func confirmationMessage(reply api.Message, c api.AssistantConfirmation) *a2aMessage {
+func confirmationMessage(reply api.Message, c api.AgentConfirmation) *a2aMessage {
 	m := agentText(reply, "The assistant asks you to confirm a tool call before it goes on: "+c.Tool+" on "+c.Target+
 		". Answer with a message naming this task and a data part {\"confirm\": true} to run it or {\"confirm\": false} to refuse it, before "+
 		c.ExpiresAt.UTC().Format(time.RFC3339)+". Approving needs a key with the scope "+identity.ScopeAssistantConfirmationWrite+

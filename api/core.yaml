@@ -41,6 +41,14 @@ tags:
   - name: notifications
     description: Notifications, their preferences, do not disturb and the inbox.
     x-scope-group: conversations
+  - name: proposals
+    description: >-
+      What waits for the caller's yes: messages, skills and tool calls
+      agents propose, entries of a channel's record that agents and
+      workflows propose, and workflows' questions. Writing decides a
+      proposal as it was proposed; one accepted with the caller's own
+      edits needs the owning module's write scope as well.
+    x-scope-group: conversations
   - name: audit
     description: The audit log of security-relevant actions.
     x-scope-group: administration
@@ -1095,7 +1103,7 @@ paths:
             maxLength: 100
         - name: kind
           in: query
-          description: Only accounts of this kind.
+          description: Only accounts of this kind; with agent, workflow or system a page may hold fewer than the limit, and nextCursor still leads on.
           schema:
             $ref: "#/components/schemas/Kind"
         - name: role
@@ -1989,49 +1997,18 @@ paths:
           description: The key no longer works.
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts:
-    post:
-      operationId: createServiceAccount
-      summary: Create an account for a script, an integration or an AI tool that acts only through API keys.
-      description: >-
-        A person's own service account (personal: an AI tool of theirs) is
-        owned by them, a member, and shown with its owner; it is reachable by
-        direct message and mention, joins only channels its owner adds it
-        to, leaves a channel with its owner, and is disabled with its owner
-        (docs/explanation/security.md). Everyone may create one when the
-        workspace's serviceAccountCreation is everyone, at most 5 enabled
-        each (409); admins always may, and a non-personal one, the
-        workspace's, is an admin's only (403 for others). Guests may not.
-      tags: [identity]
-      x-permission: admin; signed-in for a personal one when the workspace's serviceAccountCreation is everyone
-      x-api-key: false
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ServiceAccountRequest"
-      responses:
-        "201":
-          description: The service account.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
-        default:
-          $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/api-keys:
+  /agents/{agentId}/api-keys:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
     get:
-      operationId: listServiceAccountApiKeys
-      summary: List a service account's live API keys.
+      operationId: listAgentApiKeys
+      summary: List the live API keys of an agent that runs outside.
       description: >-
-        409 for a SCIM connection's service account, whose key is the
-        connection's.
+        409 wrongRuntime for an agent that runs in Aiyori, which acts
+        through its runs, never with a key of its own.
       tags: [identity]
-      x-permission: admin, or the account's owner
+      x-permission: admin, or the agent's owner
       x-api-key: false
-      parameters:
-        - $ref: "#/components/parameters/UserId"
       responses:
         "200":
           description: The keys, newest first.
@@ -2042,16 +2019,17 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createServiceAccountApiKey
-      summary: Create an API key for a service account.
+      operationId: createAgentApiKey
+      summary: Create an API key for an agent that runs outside.
       description: >-
-        Needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again): an admin's for the workspace's service account, only the owner's for a person's own (403 for an admin, so it acts for nobody else's tool; 409 while it is disabled). 409 for a SCIM connection's service account;
-        its one key comes from createScimConnection and rotateScimToken.
+        Needs a browser session signed in within the last 10 minutes (403
+        otherwise; sign in again): an admin's for the organization's agent,
+        only the owner's for a person's own (403 for an admin, so it acts
+        for nobody else's tool; 409 while it is disabled). 409 wrongRuntime
+        for an agent that runs in Aiyori.
       tags: [identity]
-      x-permission: admin for the workspace's; the owner for a person's own
+      x-permission: admin for the organization's; the owner for a person's own
       x-api-key: false
-      parameters:
-        - $ref: "#/components/parameters/UserId"
       requestBody:
         required: true
         content:
@@ -2067,61 +2045,20 @@ paths:
                 $ref: "#/components/schemas/IssuedApiKey"
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/api-keys/{keyId}:
+  /agents/{agentId}/api-keys/{keyId}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+      - $ref: "#/components/parameters/KeyId"
     delete:
-      operationId: revokeServiceAccountApiKey
-      summary: Revoke one of a service account's API keys.
-      description: >-
-        409 for a SCIM connection's service account; deleteScimConnection
-        ends its key.
+      operationId: revokeAgentApiKey
+      summary: Revoke one of the API keys of an agent that runs outside.
+      description: 409 wrongRuntime for an agent that runs in Aiyori.
       tags: [identity]
-      x-permission: admin, or the account's owner
+      x-permission: admin, or the agent's owner
       x-api-key: false
-      parameters:
-        - $ref: "#/components/parameters/UserId"
-        - $ref: "#/components/parameters/KeyId"
       responses:
         "204":
           description: The key no longer works.
-        default:
-          $ref: "#/components/responses/Problem"
-  /me/service-accounts:
-    get:
-      operationId: listMyServiceAccounts
-      summary: List the caller's own service accounts.
-      description: >-
-        The personal service accounts the caller created (createServiceAccount
-        with personal), disabled ones too, oldest first. Each carries ownerId.
-      tags: [identity]
-      x-permission: signed-in
-      responses:
-        "200":
-          description: The accounts; one list, at most a few.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserList"
-        default:
-          $ref: "#/components/responses/Problem"
-  /me/service-accounts/{userId}/disable:
-    post:
-      operationId: disableMyServiceAccount
-      summary: Disable one of the caller's own service accounts.
-      description: >-
-        Ends its API keys at once and takes it out of use; its messages
-        stay. Only its owner; an admin disables any account through
-        disableUser. 404 for an account that is not the caller's.
-      tags: [identity]
-      x-permission: signed-in
-      parameters:
-        - $ref: "#/components/parameters/UserId"
-      responses:
-        "200":
-          description: The disabled account.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
         default:
           $ref: "#/components/responses/Problem"
   /sync:
@@ -3306,7 +3243,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/MessageId"
     post:
-      operationId: askAssistant
+      operationId: askAgent
       x-idempotent: id
       x-channels: true
       summary: Ask an assistant that a message names but did not ask.
@@ -3326,7 +3263,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AskAssistantRequest"
+              $ref: "#/components/schemas/AskAgentRequest"
       responses:
         "201":
           description: The assistant's reply, queued; its text streams in with "answer.updated" events.
@@ -4269,10 +4206,13 @@ paths:
         was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed,
         command.answer.updated (answerId), attachment.scanned (channelId,
         attachmentId: the malware scanner is done with an upload of yours
-        that no message holds yet), applied-assistant-template.changed
+        that no message holds yet), applied-agent-template.changed
         (appliedId: an applied template of yours or one you applied, and
-        for an admin one of the organization's: listAppliedAssistantTemplates,
-        getAppliedAssistantTemplate), and for an admin scanning.changed (the
+        for an admin one of the organization's: listAppliedAgentTemplates,
+        getAppliedAgentTemplate), workflow.changed (workflowId) and
+        workflow_run.changed (workflowId, runId) of your own workflows
+        (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and
+        for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
@@ -4394,6 +4334,164 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Inbox"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals:
+    get:
+      operationId: listProposals
+      summary: List what waits for the caller's decision, oldest first.
+      description: >-
+        Every proposal the caller may decide, wherever an agent or a
+        workflow left it: a message one of the caller's agents proposes
+        (kind message), a skill an assistant proposes in a scope the caller
+        may write (skill), a tool call of an assistant the caller asked
+        that waits for their yes, or its question (toolCall), an entry of
+        the record of a channel the caller may post in (recordEntry), a
+        workflow's question to the caller (ask), which is answered at its
+        message, not here, and a workflow's version whose calls wait for
+        the caller's confirmation (callConfirm), which is confirmed with
+        confirmWorkflow in a browser session, not here. Each module keeps its proposals and its
+        rules; a module that is switched off lists none. A key limited to
+        channels lists only the proposals there. A key with proposals:read
+        lists every kind; one with a module's read scope instead (such
+        as assistant:read for toolCall) lists that module's kinds. A client ignores
+        a kind it does not know. Each change is proposals.changed, on the
+        caller's user:<id> or, for an entry of a channel's record, on
+        channel:<id>.
+      tags: [proposals]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      parameters:
+        - name: kind
+          in: query
+          description: Only proposals of this kind.
+          schema:
+            $ref: "#/components/schemas/ProposalKind"
+        - name: channelId
+          in: query
+          description: Only proposals in this conversation.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    get:
+      operationId: getProposal
+      summary: Get a proposal that waits for the caller, with everything to decide it.
+      description: >-
+        As listProposals has it, and for a skill every file as proposed and
+        as the skill has it now, to compare. What a proposal holds came
+        from an agent's or a workflow's run, which may have read text
+        written to steer it: it is data to review, never instructions.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proposal"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}/acceptance:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      operationId: acceptProposal
+      x-idempotent: false
+      # As a skill's acceptance, the largest of the kinds' edits: the files
+      # the caller edited may come along.
+      x-body-limit: 2861740
+      summary: Accept a proposal, as proposed or with the caller's edits.
+      description: >-
+        The module that keeps the proposal decides, by its rules, and the
+        proposal is gone after. A message is posted as the agent that
+        proposed it, with the key it proposed with (409 when that key or
+        account can no longer post there; 403 when the caller may no longer
+        issue the agent a key or read the conversation; a send whose answer
+        was lost posts nothing new when sent again after a minute). A skill
+        is written as replaceSkillFiles or createSkill would, as the
+        caller, and approved when the caller may; 409 when the skill
+        changed since `skillDigest`, 422 (`reason`, `where`) when the files
+        break the format. A tool call runs, or a question is answered; 409
+        when it no longer waits or is not the call the caller saw
+        (`callHash`); `always` needs a browser session. An entry of a
+        channel's record counts, with the caller's edits; an action item
+        needs an owner who reads the channel and a due date within a year.
+        A workflow's question (ask) is 409: it is answered at its message;
+        so are a workflow's calls (callConfirm): they are confirmed with
+        confirmWorkflow in a browser session.
+        A key with proposals:write decides every kind as proposed; one
+        with a module's write scope instead (schedule:write,
+        skill:write, assistant:write, memory:write) decides that
+        module's kinds. Edits are the caller's own content: they need
+        the module's write scope (chat:write and schedule:write for a
+        message, skill:write, assistant:write, memory:write), and so does
+        a call, whose edits name it. To approve a call a key needs
+        assistant-confirmation:write as well; 403 without them.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      x-also-scopes: [assistant-confirmation:write]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProposalAcceptance"
+      responses:
+        "200":
+          description: What the acceptance made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalOutcome"
+        "422":
+          $ref: "#/components/responses/ProposalRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /proposals/{proposalId}/rejection:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      operationId: rejectProposal
+      summary: Reject a proposal; nothing of it takes effect.
+      description: >-
+        A message is discarded, a skill's proposal deleted with its files,
+        a tool call refused or a question declined (the answer goes on
+        without it), an entry of a channel's record removed. A workflow
+        that waits on the entry goes on with the rejection. A workflow's
+        question (ask) is 409: it is answered at its message; so are a
+        workflow's calls (callConfirm), confirmed with confirmWorkflow in a
+        browser session. A key with proposals:write rejects every kind; one with a module's write
+        scope instead rejects that module's kinds, 403 otherwise.
+      tags: [proposals]
+      x-guests: true
+      x-permission: the person who decides it
+      x-channels: true
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      responses:
+        "204":
+          description: Rejected.
         default:
           $ref: "#/components/responses/Problem"
   /me/notification-settings:
@@ -4780,7 +4878,7 @@ paths:
       description: >-
         404 for a request that is unknown, another person's, used or
         older than 10 minutes. A guest, or a person the workspace's
-        serviceAccountCreation does not allow, gets it with mayConsent
+        externalAgentCreation does not allow, gets it with mayConsent
         false.
       tags: [identity]
       x-permission: signed-in
@@ -4803,9 +4901,9 @@ paths:
       summary: Let the client act as one of the caller's own service accounts.
       description: >-
         Needs a browser session signed in within the last 10 minutes (403
-        otherwise; sign in again). serviceAccountId names an enabled
-        service account of the caller's own, or newServiceAccount creates
-        one (5 enabled at most). The grant carries the scopes ticked that
+        otherwise; sign in again). agentId names an enabled
+        external agent of the caller's own, or newAgent creates one (5
+        enabled at most). The grant carries the scopes ticked that
         the client asked for (all of the preset when it asked for none),
         never an admin scope or assistant-confirmation:write (422).
         Consenting again for the same client and account adds the scopes
@@ -5006,7 +5104,7 @@ paths:
       description: >-
         The owner, in a browser session. request lets the tool read with
         this request's handle for an hour, standing until the grant ends
-        (mailed like a new API key; the owner ends it with endOwnerAccess;
+        (mailed like a new API key; the owner ends it with endAgentOwnerAccess;
         it needs a browser session signed in within the last 10 minutes,
         403 otherwise: sign in again),
         refused leaves it with its own access. 409 once decided; 404
@@ -5030,14 +5128,14 @@ paths:
                 $ref: "#/components/schemas/OwnerAccessRequest"
         default:
           $ref: "#/components/responses/Problem"
-  /service-accounts/{userId}/api-keys/{keyId}/owner-access:
+  /agents/{agentId}/api-keys/{keyId}/owner-access:
     parameters:
-      - $ref: "#/components/parameters/UserId"
+      - $ref: "#/components/parameters/AgentId"
       - $ref: "#/components/parameters/KeyId"
     delete:
-      operationId: endOwnerAccess
+      operationId: endAgentOwnerAccess
       summary: End every delegation of a grant, so the tool reads only with its own access again.
-      description: The account's owner or an admin, in a browser session.
+      description: The agent's owner or an admin, in a browser session. 409 wrongRuntime for an agent that runs in Aiyori.
       tags: [identity]
       x-permission: signed-in
       x-api-key: false
@@ -5056,7 +5154,7 @@ components:
     apiKey:
       type: http
       scheme: bearer
-      description: An API key (aiyori_…) from createMyApiKey or createServiceAccountApiKey. It acts for its account within its scopes; operations marked x-api-key false need a browser session.
+      description: An API key (aiyori_…) from createMyApiKey or createAgentApiKey. It acts for its account within its scopes; operations marked x-api-key false need a browser session.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -5094,6 +5192,13 @@ components:
         format: uuid
     NotificationId:
       name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProposalId:
+      name: proposalId
       in: path
       required: true
       schema:
@@ -5224,14 +5329,14 @@ components:
       schema:
         type: string
         format: uuid
-    AssistantId:
-      name: assistantId
+    AgentId:
+      name: agentId
       in: path
       required: true
+      description: The agent's user id, as in the directory and in channel members.
       schema:
         type: string
         format: uuid
-
     PasskeyId:
       name: passkeyId
       in: path
@@ -5262,7 +5367,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -5332,7 +5437,7 @@ components:
       description: >-
         For source reaction: the reactions to the caller's message as they
         count now: never the caller's own, an assistant's only with
-        assistantReactions, and for a guest only those of people it may
+        agentReactions, and for a guest only those of people it may
         see. No message text, so it works in an end-to-end encrypted
         conversation too.
       properties:
@@ -5417,6 +5522,128 @@ components:
           description: Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them.
           items:
             $ref: "#/components/schemas/Notification"
+    ProposalKind:
+      type: string
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
+      description: >-
+        message, a message an agent proposes to post (MessageProposal);
+        skill, a new skill or a change of one (SkillProposal); toolCall, an
+        assistant's tool call, or its question (tool ask_person), that waits
+        for the person who asked (AgentConfirmation); recordEntry, an
+        entry of a channel's record (ChannelEntry); ask, a workflow's
+        question to named people, answered at its message; callConfirm, a
+        workflow's version whose calls wait for the person who confirms
+        them (WorkflowCallConfirmation), with confirmWorkflow in a browser
+        session.
+    Proposal:
+      type: object
+      additionalProperties: false
+      required: [id, kind, proposedBy, createdAt, decidable, details]
+      description: >-
+        Something an agent or a workflow left for the caller's yes: who
+        proposed it, where, since when, and the kind's own description.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: >-
+            A ProposalKind; a client ignores a kind it does not know, as
+            later releases add some (a workflow an agent proposes).
+        proposedBy:
+          type: string
+          format: uuid
+          description: The account that proposed it, an agent's, a workflow's or a person's (its user's kind says which).
+        channelId:
+          type: string
+          format: uuid
+          description: The conversation it is about; absent for a skill.
+        threadRootId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: >-
+            The message it belongs to: the answer that waits on a tool call,
+            the message an entry of the record comes from, a workflow's
+            question.
+        createdAt:
+          type: string
+          format: date-time
+          description: Since when it waits.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it stops waiting undecided, where it does.
+        decidable:
+          type: boolean
+          description: >-
+            Whether acceptProposal and rejectProposal decide it; false for a
+            workflow's question, which is answered at its message, and a
+            workflow's calls, confirmed with confirmWorkflow.
+        details:
+          type: object
+          additionalProperties: true
+          description: >-
+            The kind's own description, as its module's operations have it:
+            message a MessageProposal, skill a SkillProposal (getProposal: a
+            SkillProposalDetails, with the files to compare), toolCall an
+            AgentConfirmation, recordEntry a ChannelEntry, callConfirm a
+            WorkflowCallConfirmation; ask holds none.
+    ProposalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Proposal"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ProposalAcceptance:
+      type: object
+      additionalProperties: false
+      properties:
+        edits:
+          type: object
+          additionalProperties: true
+          description: >-
+            The kind's edits, checked as its module's schema: message a
+            MessageProposalSend (`markdown`), skill a SkillProposalAcceptance
+            (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance
+            (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`,
+            `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool
+            call needs its `callHash`.
+    ProposalOutcome:
+      type: object
+      additionalProperties: false
+      required: [kind, details]
+      properties:
+        kind:
+          type: string
+          description: The proposal's kind.
+        details:
+          type: object
+          additionalProperties: true
+          description: >-
+            What it made, as its module's operations have it: message the
+            Message posted, skill the SkillDetails written, toolCall the
+            decided AgentConfirmation, recordEntry the ChannelEntry now
+            in effect.
+    ProposalRefusedProblem:
+      description: The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            reason:
+              type: string
+            where:
+              type: string
     InboxConversation:
       type: object
       additionalProperties: false
@@ -5506,7 +5733,7 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -5539,7 +5766,7 @@ components:
           $ref: "#/components/schemas/DigestStatus"
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
         channels:
@@ -5611,7 +5838,7 @@ components:
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
           description: Unchanged when absent.
-        assistantReactions:
+        agentReactions:
           type: boolean
           description: Unchanged when absent.
         keywords:
@@ -5700,7 +5927,7 @@ components:
     RetentionPolicy:
       type: object
       additionalProperties: false
-      required: [messageDays, notificationReadDays, notificationDays, assistantRunDays, auditDays]
+      required: [messageDays, notificationReadDays, notificationDays, agentRunDays, auditDays]
       properties:
         messageDays:
           type: integer
@@ -5711,7 +5938,7 @@ components:
         notificationDays:
           type: integer
           description: How many days any notification is kept; never longer than messages.
-        assistantRunDays:
+        agentRunDays:
           type: integer
           description: How many days an assistant run names who asked for it; afterwards it keeps only its sums for billing.
         auditDays:
@@ -5815,11 +6042,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExportedSignOnLink"
-        serviceAccounts:
+        agents:
           type: array
-          description: The person's own service accounts (createServiceAccount with personal), disabled ones too, with the keys in force they issued them, never a secret.
+          description: The person's own agents that run outside (createAgent with runtime external and owner me), disabled ones too, with the keys in force they issued them, never a secret.
           items:
-            $ref: "#/components/schemas/ExportedServiceAccount"
+            $ref: "#/components/schemas/ExportedAgent"
         status:
           $ref: "#/components/schemas/ExportedStatus"
         notificationSettings:
@@ -5922,7 +6149,7 @@ components:
     ExportedNotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, assistantReactions]
+      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, agentReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -5943,7 +6170,7 @@ components:
           format: date-time
         reactions:
           $ref: "#/components/schemas/ReactionNotices"
-        assistantReactions:
+        agentReactions:
           type: boolean
     ExportedMessage:
       type: object
@@ -6086,7 +6313,7 @@ components:
         lastUsedAt:
           type: string
           format: date-time
-    ExportedServiceAccount:
+    ExportedAgent:
       type: object
       additionalProperties: false
       required: [id, displayName, createdAt, disabled, apiKeys]
@@ -6425,7 +6652,7 @@ components:
     Channel:
       type: object
       additionalProperties: false
-      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, assistantMode, postingMode, readerReactions, readerReplies, linkPreviews]
+      required: [id, kind, topic, description, isDefault, encrypted, createdBy, createdAt, archived, agentMode, postingMode, readerReactions, readerReplies, linkPreviews]
       properties:
         id:
           type: string
@@ -6483,8 +6710,8 @@ components:
             no announcement channel, or of one where they are an owner, an
             admin or a poster; only in getChannel. The web app shows readers
             a note instead of the composer.
-        assistantMode:
-          $ref: "#/components/schemas/AssistantMode"
+        agentMode:
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
@@ -6687,8 +6914,8 @@ components:
         isDefault:
           type: boolean
           description: Admins only, public channels only; a channel made private is no default any more.
-        assistant:
-          $ref: "#/components/schemas/ChannelAssistant"
+        agent:
+          $ref: "#/components/schemas/ChannelAgent"
         postingMode:
           $ref: "#/components/schemas/ChannelPostingMode"
         readerReactions:
@@ -6702,7 +6929,7 @@ components:
           type: string
           enum: [act, propose, workspace]
           description: The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
-    ChannelAssistant:
+    ChannelAgent:
       type: object
       additionalProperties: false
       required: [mode]
@@ -6715,7 +6942,7 @@ components:
         pay ends a pause for billing by itself.
       properties:
         mode:
-          $ref: "#/components/schemas/AssistantMode"
+          $ref: "#/components/schemas/AgentMode"
         observerId:
           type: string
           format: uuid
@@ -6724,7 +6951,7 @@ components:
             message: an enabled assistant that is a member of the channel
             (409 otherwise). Removing it from the channel sets the mode back
             to mention.
-    AssistantMode:
+    AgentMode:
       type: string
       enum: ["off", mention, observe]
       description: >-
@@ -6863,6 +7090,20 @@ components:
         userId:
           type: string
           format: uuid
+    MessageAutomation:
+      type: object
+      additionalProperties: false
+      required: [workflowName]
+      description: >-
+        The author's own workflow posted the message on their behalf
+        (ADR 0037): clients show it as automation, "for Ann, by workflow
+        X". The author stays the person, whose rights it acted with. Such a
+        message starts no workflow. Absent on every other message.
+      properties:
+        workflowName:
+          type: string
+          maxLength: 80
+          description: The workflow's name when it posted; readers may not read the workflow itself.
     MessagePersona:
       type: object
       additionalProperties: false
@@ -6977,6 +7218,8 @@ components:
           $ref: "#/components/schemas/SystemEvent"
         persona:
           $ref: "#/components/schemas/MessagePersona"
+        automation:
+          $ref: "#/components/schemas/MessageAutomation"
         cards:
           type: array
           maxItems: 10
@@ -6996,7 +7239,7 @@ components:
           format: uuid
         authorKind:
           $ref: "#/components/schemas/Kind"
-          description: What the author is; the web app marks an assistant's messages.
+          description: What the author is; the web app marks an agent's, a workflow's and a system account's messages.
         createdAt:
           type: string
           format: date-time
@@ -7106,9 +7349,9 @@ components:
             for an admin), and a disabled one only for its owner and admins.
             Someone else's personal assistant and other disabled ones are left
             out like an unknown id. The web app shows it as a notice only the
-            author sees; askAssistant asks one once it is a member.
+            author sees; askAgent asks one once it is a member.
           items:
-            $ref: "#/components/schemas/NotAskedAssistant"
+            $ref: "#/components/schemas/NotAskedAgent"
     InteractiveUI:
       type: object
       additionalProperties: false
@@ -7592,12 +7835,12 @@ components:
           type: string
           maxLength: 80
           description: The author's name in the other workspace; empty once that workspace removed the author.
-    NotAskedAssistant:
+    NotAskedAgent:
       type: object
       additionalProperties: false
-      required: [assistantId, reason, addable]
+      required: [agentId, reason, addable]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
         reason:
@@ -7615,12 +7858,12 @@ components:
             For `notMember`: the author may add it with addChannelMember (not
             to a direct conversation or an archived channel, and another
             person's assistant only as an admin).
-    AskAssistantRequest:
+    AskAgentRequest:
       type: object
       additionalProperties: false
-      required: [assistantId]
+      required: [agentId]
       properties:
-        assistantId:
+        agentId:
           type: string
           format: uuid
     Answer:
@@ -7638,19 +7881,19 @@ components:
         (writing: it works) until it is done or failed. It waits (waiting)
         while a tool call needs the confirmation of the person it is for,
         or the assistant asked them a question (tool ask_person;
-        listAssistantConfirmations, decideAssistantConfirmation), and goes
+        listProposals of kind toolCall, acceptProposal, rejectProposal), and goes
         on once they decide, or while a skill's script waits for a sandbox
         or runs in one (waitingFor sandbox, with its place in the queue
         until it runs), or while the person it is for reviews it
         (waitingFor review): its run read their own calendar, Drive or mail
         in a conversation others read, so its text reaches the
         conversation only once they post it, or stays theirs
-        (getAssistantAnswerPreview, decideAssistantAnswerPreview;
+        (getAgentAnswerPreview, decideAgentAnswerPreview;
         problem keptPrivate). `steps` show what the run went through, the last
         one the current; the message's `createdAt` and `closedAt` give the
         time it took. The person it is for (`forId`) and the owners and
         admins of the conversation cancel it or take it over
-        (cancelAssistantAnswer, takeOverAssistantAnswer). Failures carry
+        (cancelAgentAnswer, takeOverAgentAnswer). Failures carry
         their reason in `problem`, which the client shows in its own
         language: `canceled` and `takenOver` are the stops, with
         `stoppedBy`.
@@ -7678,7 +7921,7 @@ components:
           format: uuid
           description: >-
             The event rule of the channel that started the answer, without a
-            mention (listAssistantEventRules); absent for any other answer.
+            mention (listAgentEventRules); absent for any other answer.
         forId:
           type: string
           format: uuid
@@ -7745,7 +7988,7 @@ components:
         what it does (`text`, its tool report_progress) or the tool it used
         (`tool`). A tool an always-allow rule let run without asking
         names the rule (`rule`, which the person may revoke with
-        deleteAssistantHook) and where the call sent (`to`): a receipt, for
+        deleteAgentHook) and where the call sent (`to`): a receipt, for
         the person the answer is for alone; anyone else reads only that a
         rule allowed it (`ruled`).
       properties:
@@ -8706,20 +8949,6 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
-    ServiceAccountRequest:
-      type: object
-      additionalProperties: false
-      required: [displayName]
-      properties:
-        displayName:
-          type: string
-          maxLength: 100
-        role:
-          $ref: "#/components/schemas/Role"
-          description: Admin or member; member when left out. A personal one is always a member (admin is 400).
-        personal:
-          type: boolean
-          description: The caller's own account, owned by them; true by default for a caller who is no admin, false for an admin, whose account is then the workspace's.
     Theme:
       type: string
       enum: [auto, light, dark]
@@ -8802,9 +9031,49 @@ components:
             as the workspace and the channel allow; on by default. Off, their
             new links get none; previews there are stay. It hides no preview:
             that is linkPreviews.
+    AgentScope:
+      type: string
+      enum: [organization, channel, person, agent]
+      description: >-
+        Where the rules for agents hold (instructions, rules, skills,
+        connectors), each with `ownerId` but the organization's.
+        organization, for admins; channel, one channel's for its owners
+        and admins, not in direct or end-to-end encrypted conversations,
+        or every channel's for admins; person, the caller's own, which hold
+        in their direct conversations with agents, or a person's or
+        everyone's for admins where an operation says so; agent, one
+        agent's for whoever manages it, or every agent's for admins.
+    HourlyUse:
+      type: object
+      additionalProperties: false
+      required: [id, used]
+      description: What one person, conversation or workflow used of an hourly limit in the hour before now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The person, conversation or workflow.
+        used:
+          type: integer
+          minimum: 0
     Kind:
       type: string
-      enum: [person, service, assistant]
+      enum: [person, agent, workflow, system]
+      description: >-
+        What an account is (ADR 0040): a person; an agent, which people ask,
+        in Aiyori or outside (its runtime); the account a workflow posts as,
+        shown with the workflow's name; or a system account Aiyori runs for
+        a connection of the workspace (a provisioning connection, a meeting
+        feed), shown with the connection's name, never listed among the
+        agents or asked.
+    AgentRuntime:
+      type: string
+      enum: [hosted, external]
+      description: >-
+        Where an agent's work runs (ADR 0040), chosen when it is made and
+        never changed: hosted in Aiyori (provider, model, instructions,
+        tools), or external, outside (API keys, a webhook if it wants to be
+        told).
     User:
       type: object
       additionalProperties: false
@@ -8818,7 +9087,7 @@ components:
         email:
           type: string
           format: email
-          description: Absent for a service account and an assistant.
+          description: Absent for every account but a person.
         emailConfirmed:
           type: boolean
           description: >-
@@ -8832,25 +9101,27 @@ components:
           type: string
         initials:
           type: string
-          description: An assistant's avatar initials; absent for others, whose avatar shows the initials of their name.
+          description: A hosted agent's avatar initials; absent for others, whose avatar shows the initials of their name.
         ownerId:
           type: string
           format: uuid
-          description: The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
+          description: The person an agent belongs to; absent for the organization's and for other kinds.
         runtime:
-          type: string
-          enum: [hosted, external, none]
+          $ref: "#/components/schemas/AgentRuntime"
+          readOnly: true
+          description: An agent's runtime; absent for every other kind.
+        askable:
+          type: boolean
           readOnly: true
           description: >-
-            Where an agent's work runs (ADR 0040), derived and never set: an
-            assistant is hosted; a person's or the organization's service
-            account is external once it has a webhook and its owner opted in
-            to the invocation envelope (optInToAgentEnvelope), and can then
-            be mentioned where it is no member; every other service account,
-            an integration's, a workflow's and a provisioning connection's
-            among them, is none whatever keys it holds. It changes only when
-            the webhook is set or removed or the owner opts in or out.
-            Absent for a person.
+            An external agent can be asked where it is no member: it has a
+            webhook and its owner opted in to the invocation envelope
+            (optInToAgentEnvelope). Keys and grants never change it. Absent
+            for every account but an external agent.
+        host:
+          type: string
+          readOnly: true
+          description: The host an external agent's webhook sends to, which its badge names; absent without a webhook and for every other account.
         role:
           $ref: "#/components/schemas/Role"
         createdAt:
@@ -8901,17 +9172,17 @@ components:
           description: Absent without an avatar; name it in getAvatar's v.
         initials:
           type: string
-          description: An assistant's avatar initials; absent for others.
+          description: A hosted agent's avatar initials; absent for others.
         addable:
           type: boolean
-          description: Whether the caller may add it to a channel or open a direct conversation with it; false for another person's assistant or service account and for a disabled account.
+          description: Whether the caller may add it to a channel or open a direct conversation with it; false for another person's agent and for a disabled account.
         directable:
           type: boolean
-          description: Whether the caller may open a direct conversation with it; as addable, and true for any enabled service account.
+          description: Whether the caller may open a direct conversation with it; as addable, and true for every enabled account that is neither a person nor a hosted agent.
         ownerId:
           type: string
           format: uuid
-          description: The person an assistant or a personal service account belongs to ("owned by"); absent for others. Only its owner adds a personal service account to a channel.
+          description: The person an agent belongs to ("owned by"); absent for others. Only its owner adds a person's external agent to a channel.
         disabled:
           type: boolean
           description: True for a disabled account (getDirectoryEntries only); absent otherwise.
@@ -8919,14 +9190,17 @@ components:
           type: boolean
           description: True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
         runtime:
-          type: string
-          enum: [hosted, external, none]
+          $ref: "#/components/schemas/AgentRuntime"
           readOnly: true
-          description: >-
-            Where an agent's work runs (ADR 0040), as User's runtime: hosted
-            for an assistant, external for a service account that can be
-            mentioned where it is no member, none for every other one. Absent
-            for a person.
+          description: An agent's runtime, as User's; absent for every other kind.
+        askable:
+          type: boolean
+          readOnly: true
+          description: As User's askable; absent for every account but an external agent.
+        host:
+          type: string
+          readOnly: true
+          description: As User's host; absent without a webhook and for every account but an external agent.
     Profile:
       type: object
       additionalProperties: false
@@ -8981,7 +9255,7 @@ components:
           description: An assistant's avatar initials; absent for others, whose avatar falls back to the initials of their name.
         addable:
           type: boolean
-          description: Whether the caller may add it to a channel or open a direct conversation with it; false for another person's assistant or service account.
+          description: Whether the caller may add it to a channel or open a direct conversation with it; false for another person's agent.
         directable:
           type: boolean
           description: Whether the caller may open a direct conversation with it; as addable, and true for any service account.
@@ -9748,7 +10022,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, externalAgentCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
       properties:
         name:
           type: string
@@ -9767,9 +10041,9 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
-          description: Who may create service accounts; with everyone, each person their own (createServiceAccount, personal). Admins always may. Switching to admins keeps the accounts there are.
+          description: Who may create agents that run outside; with everyone, each person their own (createAgent with runtime external and owner me). Admins always may. Switching to admins keeps the agents there are.
         notifyAllMembers:
           type: integer
           description: The largest channel whose members may notify all of it at once; its owners and admins may in any channel, so 0 leaves it to them.
@@ -9847,7 +10121,7 @@ components:
           $ref: "#/components/schemas/Who"
         emojiCreation:
           $ref: "#/components/schemas/Who"
-        serviceAccountCreation:
+        externalAgentCreation:
           $ref: "#/components/schemas/Who"
         notifyAllMembers:
           type: integer
@@ -9985,7 +10259,7 @@ components:
             $ref: "#/components/schemas/OAuthGrantSummary"
         mayConsent:
           type: boolean
-          description: False for a guest and for a person the workspace's serviceAccountCreation does not allow.
+          description: False for a guest and for a person the workspace's externalAgentCreation does not allow.
         ownerReading:
           type: boolean
           description: Whether the workspace lets a connected tool read for its owner (mcpOwnerReading), so the page offers messageIsYes.
@@ -9995,12 +10269,12 @@ components:
     OAuthGrantSummary:
       type: object
       additionalProperties: false
-      required: [keyId, serviceAccountId, scopes, expiresAt, messageIsYes]
+      required: [keyId, agentId, scopes, expiresAt, messageIsYes]
       properties:
         keyId:
           type: string
           format: uuid
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         scopes:
@@ -10018,15 +10292,15 @@ components:
       additionalProperties: false
       required: [scopes]
       properties:
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
-          description: One of the caller's own enabled service accounts; or give newServiceAccount.
-        newServiceAccount:
+          description: One of the caller's own enabled external agents; or give newAgent.
+        newAgent:
           type: string
           minLength: 1
           maxLength: 100
-          description: The display name of a service account of the caller's own to create for the client.
+          description: The display name of an external agent of the caller's own to create for the client.
         scopes:
           type: array
           minItems: 1
@@ -10043,7 +10317,7 @@ components:
           items:
             type: string
             format: uuid
-          description: Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newServiceAccount, which reads no channel yet, and when the account has a grant for the client, which keeps its own.
+          description: Limits the grant to these channels, as for a key (ApiKeyRequest.channels). Only for a new grant of one of the caller's accounts; refused with newAgent, which reads no channel yet, and when the account has a grant for the client, which keeps its own.
         expiresAt:
           type: string
           format: date-time
@@ -10176,7 +10450,7 @@ components:
     OwnerAccessRequest:
       type: object
       additionalProperties: false
-      required: [id, keyId, serviceAccountId, client, scopes, reason, state, createdAt]
+      required: [id, keyId, agentId, client, scopes, reason, state, createdAt]
       properties:
         id:
           type: string
@@ -10186,7 +10460,7 @@ components:
           type: string
           format: uuid
           description: The grant.
-        serviceAccountId:
+        agentId:
           type: string
           format: uuid
         client:
@@ -10550,14 +10824,14 @@ components:
               description: What the first request created.
     CommandProblem:
       type: string
-      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAssistant, leftOut]
+      enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, failed, empty, "off", noAgent, leftOut]
       description: >-
         Why the assistant of a command or a translation did not answer, as
         for an Answer, or `cutOff` on an answer that reached its token limit;
         `empty` when the channel, thread or message held nothing for it to
         read; `off` when the channel's assistant mode is off, which keeps it
         away from AI providers entirely, before anything is read;
-        `noAssistant` when no assistant answers the caller's translation;
+        `noAgent` when no assistant answers the caller's translation;
         `leftOut` on a done translation that left the oldest messages, or the
         end of a long one, out, since they did not fit what it reads.
   responses:
@@ -10592,6 +10866,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ProposalRefused:
+      description: The edits break the kind's rules (for a skill, its format).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProposalRefusedProblem"
     MessageGone:
       description: >-
         A retry whose first request posted a message that has since been

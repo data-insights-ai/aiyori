@@ -20,7 +20,7 @@ import (
 
 func TestTheOwnerKeepsEvaluationSets(t *testing.T) {
 	f := newFixture(t)
-	set, err := f.service.CreateEvaluationSet(f.as(f.ada), f.helper, feedback.NewEvaluationSet{
+	set, err := f.service.CreateAgentEvaluationSet(f.as(f.ada), f.helper, feedback.NewEvaluationSet{
 		Name: " Support ", Questions: []string{" How do I reset my password? "},
 	})
 	if err != nil {
@@ -37,26 +37,26 @@ func TestTheOwnerKeepsEvaluationSets(t *testing.T) {
 		{Name: "Too long", Questions: []string{strings.Repeat("x", 4001)}},
 	}
 	for _, in := range bad {
-		if _, err := f.service.CreateEvaluationSet(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrInvalidInput) {
+		if _, err := f.service.CreateAgentEvaluationSet(f.as(f.ada), f.helper, in); !errors.Is(err, assistant.ErrInvalidInput) {
 			t.Errorf("%q: %v", in.Name, err)
 		}
 	}
-	_, err = f.service.CreateEvaluationSet(f.as(f.bob), f.helper, feedback.NewEvaluationSet{Name: "x", Questions: []string{"q"}})
+	_, err = f.service.CreateAgentEvaluationSet(f.as(f.bob), f.helper, feedback.NewEvaluationSet{Name: "x", Questions: []string{"q"}})
 	if !errors.Is(err, assistant.ErrForbidden) {
 		t.Errorf("a reader: %v", err)
 	}
-	_, err = f.service.UpdateEvaluationSet(f.as(f.admin), f.org, set.ID, feedback.NewEvaluationSet{Name: "x", Questions: []string{"q"}})
+	_, err = f.service.UpdateAgentEvaluationSet(f.as(f.admin), f.org, set.ID, feedback.NewEvaluationSet{Name: "x", Questions: []string{"q"}})
 	if !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("another assistant's set: %v", err)
 	}
-	set, err = f.service.UpdateEvaluationSet(f.as(f.ada), f.helper, set.ID, feedback.NewEvaluationSet{Name: "Billing", Questions: []string{"a", "b"}})
+	set, err = f.service.UpdateAgentEvaluationSet(f.as(f.ada), f.helper, set.ID, feedback.NewEvaluationSet{Name: "Billing", Questions: []string{"a", "b"}})
 	if err != nil || set.Name != "Billing" || len(set.Questions) != 2 {
 		t.Fatalf("updated %+v, %v", set, err)
 	}
 	if sets, _ := f.service.EvaluationSets(f.as(f.ada), f.helper); len(sets) != 1 {
 		t.Errorf("sets %+v", sets)
 	}
-	if err := f.service.DeleteEvaluationSet(f.as(f.ada), f.helper, set.ID); err != nil {
+	if err := f.service.DeleteAgentEvaluationSet(f.as(f.ada), f.helper, set.ID); err != nil {
 		t.Fatal(err)
 	}
 	if evs := f.data.Events(); len(evs) != 3 || evs[0].Type != assistant.EvaluationSetUpdated || evs[0].Topics[0] != chat.UserTopic(f.ada) {
@@ -64,15 +64,15 @@ func TestTheOwnerKeepsEvaluationSets(t *testing.T) {
 	}
 }
 
-// startEvaluation starts helper's version 1 against a candidate on a set
+// startAgentEvaluation starts helper's version 1 against a candidate on a set
 // of two questions.
-func startEvaluation(t *testing.T, f *fixture, assistantID uuid.UUID, ctx context.Context) feedback.Evaluation {
+func startAgentEvaluation(t *testing.T, f *fixture, assistantID uuid.UUID, ctx context.Context) feedback.Evaluation {
 	t.Helper()
-	set, err := f.service.CreateEvaluationSet(ctx, assistantID, feedback.NewEvaluationSet{Name: "Support", Questions: []string{"First?", "Second?"}})
+	set, err := f.service.CreateAgentEvaluationSet(ctx, assistantID, feedback.NewEvaluationSet{Name: "Support", Questions: []string{"First?", "Second?"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := f.service.StartEvaluation(ctx, assistantID, feedback.NewEvaluation{SetID: set.ID, Sides: [2]feedback.SideChoice{
+	e, err := f.service.StartAgentEvaluation(ctx, assistantID, feedback.NewEvaluation{SetID: set.ID, Sides: [2]feedback.SideChoice{
 		{Version: 1},
 		{Candidate: &feedback.Version{Provider: "anthropic", Model: "claude-haiku-5", Instructions: "Be kind."}},
 	}})
@@ -84,7 +84,7 @@ func startEvaluation(t *testing.T, f *fixture, assistantID uuid.UUID, ctx contex
 
 func TestAnEvaluationComparesASavedVersionWithACandidate(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	if e.State != feedback.StateRunning || e.Sides[0].Version != 1 || e.Sides[0].Settings.Instructions != "Be brief." ||
 		e.Sides[1].Version != 0 || e.Sides[1].Settings.Model != "claude-haiku-5" || len(e.Questions) != 2 {
 		t.Errorf("evaluation %+v", e)
@@ -95,7 +95,7 @@ func TestAnEvaluationComparesASavedVersionWithACandidate(t *testing.T) {
 	if len(f.audit.entries) != 1 || f.audit.entries[0].Action != audit.AssistantEvaluated || f.audit.entries[0].Details["versions"] != "1,0" {
 		t.Errorf("audit %+v", f.audit.entries)
 	}
-	if err := f.service.DeleteEvaluation(f.as(f.ada), f.helper, e.ID); !errors.Is(err, assistant.ErrConflict) {
+	if err := f.service.DeleteAgentEvaluation(f.as(f.ada), f.helper, e.ID); !errors.Is(err, assistant.ErrConflict) {
 		t.Errorf("deleting a running one: %v", err)
 	}
 	sets, _ := f.service.EvaluationSets(f.as(f.ada), f.helper)
@@ -106,14 +106,14 @@ func TestAnEvaluationComparesASavedVersionWithACandidate(t *testing.T) {
 		{{Candidate: &feedback.Version{Provider: "anthropic", Model: "none"}}, {Version: 1}},
 	}
 	for _, sides := range bad {
-		_, err := f.service.StartEvaluation(f.as(f.ada), f.helper, feedback.NewEvaluation{SetID: sets[0].ID, Sides: sides})
+		_, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, feedback.NewEvaluation{SetID: sets[0].ID, Sides: sides})
 		if !errors.Is(err, assistant.ErrInvalidInput) {
 			t.Errorf("%+v: %v", sides, err)
 		}
 	}
 	f.queue.Err = errors.New("queue down")
 	sameTwice := feedback.NewEvaluation{SetID: sets[0].ID, Sides: [2]feedback.SideChoice{{Version: 1}, {Version: 1}}}
-	_, err := f.service.StartEvaluation(f.as(f.ada), f.helper, sameTwice)
+	_, err := f.service.StartAgentEvaluation(f.as(f.ada), f.helper, sameTwice)
 	if err == nil {
 		t.Error("started without a queue")
 	}
@@ -160,7 +160,7 @@ func evaluatorWithin(f *fixture, b *bills, w *assistanttest.Writer, limits runs.
 
 func TestTheWorkRoleAnswersEachQuestionOnBothSidesPaidByTheOwner(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	b := &bills{}
 	w := &assistanttest.Writer{Pieces: []string{"An ", "answer."}, Usage: runs.Usage{Model: "claude-sonnet-5-5", InputTokens: 10, CostUSD: 0.5}}
 	if err := newEvaluator(f, b, w).Evaluate(t.Context(), e.ID); err != nil {
@@ -190,14 +190,14 @@ func TestTheWorkRoleAnswersEachQuestionOnBothSidesPaidByTheOwner(t *testing.T) {
 	if err := newEvaluator(f, b, w).Evaluate(t.Context(), e.ID); err != nil || len(w.Calls()) != 4 {
 		t.Errorf("again: %v, %d calls", err, len(w.Calls()))
 	}
-	if err := f.service.DeleteEvaluation(f.as(f.ada), f.helper, e.ID); err != nil {
+	if err := f.service.DeleteAgentEvaluation(f.as(f.ada), f.helper, e.ID); err != nil {
 		t.Errorf("delete: %v", err)
 	}
 }
 
 func TestTheOrganizationPaysForItsAssistantsEvaluation(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.org, f.as(f.admin))
+	e := startAgentEvaluation(t, f, f.org, f.as(f.admin))
 	b := &bills{refuse: chat.ProblemNoOrganizationKey}
 	w := &assistanttest.Writer{Pieces: []string{"never"}}
 	if err := newEvaluator(f, b, w).Evaluate(t.Context(), e.ID); err != nil {
@@ -217,7 +217,7 @@ func TestTheOrganizationPaysForItsAssistantsEvaluation(t *testing.T) {
 
 func TestAnEvaluationWhoseJobGivesUpFails(t *testing.T) {
 	f := newFixture(t)
-	e := startEvaluation(t, f, f.helper, f.as(f.ada))
+	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	ev := newEvaluator(f, &bills{}, &assistanttest.Writer{Err: assistant.ErrUnavailable})
 	if err := ev.Evaluate(t.Context(), e.ID); err != nil {
 		t.Fatal(err)
@@ -226,7 +226,7 @@ func TestAnEvaluationWhoseJobGivesUpFails(t *testing.T) {
 	if got.Answers[0].State != chat.AnswerFailed || got.Answers[0].Problem != chat.ProblemUnavailable {
 		t.Errorf("answers %+v", got.Answers)
 	}
-	second := startEvaluation(t, f, f.helper, f.as(f.ada))
+	second := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	if err := ev.Abandon(t.Context(), second.ID); err != nil {
 		t.Fatal(err)
 	}

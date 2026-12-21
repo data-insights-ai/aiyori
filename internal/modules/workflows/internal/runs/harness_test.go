@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -34,6 +35,7 @@ type world struct {
 	record                    *fakeRecord
 	accounts                  *fakeAccounts
 	labels                    *fakeLabels
+	integrations              *workflowstest.Integrations
 	audit                     *auditLog
 	now                       time.Time
 	owner, member, other, bot uuid.UUID
@@ -41,6 +43,8 @@ type world struct {
 	// admin writes workspace workflows; customer is a label on channel
 	// and second.
 	admin, customer uuid.UUID
+	// held are the legal holds in force, which a test sets.
+	held records.HeldScope
 }
 
 func newWorld(t *testing.T) *world {
@@ -48,7 +52,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
-		admin: uuid.NewV7(), customer: uuid.NewV7(),
+		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{},
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
@@ -64,11 +68,13 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
+		Integrations: w.integrations,
+		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
+		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations,
 	})
 	return w
 }
@@ -136,6 +142,9 @@ type fakeChat struct {
 	posts    []post
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
+	// updateFails are the messages whose buttons or poll cannot change,
+	// with the error; a test sets them.
+	updateFails map[uuid.UUID]error
 	// polls are the posted messages' polls, by message; with adminPolls
 	// only admins create polls; now is chat's clock, which a poll's times
 	// are checked against.
@@ -159,11 +168,16 @@ type fakeChat struct {
 	// there is,
 	// as an answer may close meanwhile.
 	reading func(messageID uuid.UUID)
+	// posting, when set, runs once right before the next post or opened
+	// answer, as a person may cancel the run meanwhile.
+	posting func()
 }
 
 type post struct {
 	channel, author, id, root uuid.UUID
 	text                      string
+	// automation is the mark of a person's own workflow's post.
+	automation *chat.Automation
 }
 
 func (c *fakeChat) caller(ctx context.Context) uuid.UUID {
@@ -237,6 +251,13 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewM
 }
 
 func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	c.mu.Lock()
+	hook := c.posting
+	c.posting = nil
+	c.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	// A poll is checked before the post looks for its id, as chat's
 	// polls.Prepare is.
 	if err := c.preparePoll(ctx, in.Poll); err != nil {
@@ -254,9 +275,13 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 		return m, nil
 	}
 	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
+	if in.Automation != nil {
+		// A person's own workflow posts as its person.
+		m.AuthorKind, m.Automation = identity.KindPerson, in.Automation
+	}
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
-	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown})
+	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation})
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
 	}

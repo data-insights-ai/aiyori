@@ -32,7 +32,7 @@ func TestThePreviewShowsEachPartAndWritesNothing(t *testing.T) {
 		t.Fatalf("preview %+v", p)
 	}
 	kinds := []string{p.Parts[0].Kind, p.Parts[1].Kind, p.Parts[2].Kind}
-	if !slices.Equal(kinds, []string{"assistant", "membership", "workflow"}) {
+	if !slices.Equal(kinds, []string{"agent", "membership", "workflow"}) {
 		t.Errorf("order %v", kinds)
 	}
 	if a := p.Parts[0].Assistant; a == nil || a.DisplayName != "Standup" || !a.Keyed || a.Keeps || !strings.Contains(a.Instructions, "standup") {
@@ -67,7 +67,7 @@ func TestApplyingCreatesThePartsAndStoresWhatItCreated(t *testing.T) {
 		t.Error("the assistant is no member")
 	}
 	r := w.flows.created[0]
-	if r.Enabled == nil || !*r.Enabled || !strings.Contains(string(r.Definition), `"assistantId":"`+bot.String()+`"`) {
+	if r.Enabled == nil || !*r.Enabled || !strings.Contains(string(r.Definition), `"agentId":"`+bot.String()+`"`) {
 		t.Errorf("workflow %s", r.Definition)
 	}
 	if ev := w.store.Events(); len(ev) != 1 || ev[0].OwnerID != w.owner || !slices.Equal(ev[0].Topics(), []string{identity.UserTopic(w.owner)}) {
@@ -266,7 +266,7 @@ func TestValuesAndTheChoiceAreChecked(t *testing.T) {
 	for _, problem := range p.Problems {
 		paths = append(paths, problem.Path)
 	}
-	if !slices.Equal(paths, []string{"/assistant", "/values/channel"}) || len(p.Parts) != 0 {
+	if !slices.Equal(paths, []string{"/agent", "/values/channel"}) || len(p.Parts) != 0 {
 		t.Errorf("problems %v", paths)
 	}
 	if _, err := w.s.Apply(w.as(w.owner), r); !errors.Is(err, templates.ErrInvalidInput) {

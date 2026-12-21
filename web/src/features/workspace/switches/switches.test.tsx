@@ -20,16 +20,16 @@ test('an admin switches a module off and its parts, listed under it, follow', as
       <KillSwitches />
     </QueryClientProvider>,
   );
-  const assistants = await screen.findByRole('switch', { name: 'AI assistants' });
+  const assistants = await screen.findByRole('switch', { name: 'AI agents' });
   expect(assistants).toBeChecked();
-  const parts = within(screen.getByRole('list', { name: 'AI assistants' }));
+  const parts = within(screen.getByRole('list', { name: 'AI agents' }));
   expect(parts.getAllByRole('switch')).toHaveLength(4);
   expect(screen.queryByRole('switch', { name: /Legal holds/ })).not.toBeInTheDocument();
   await userEvent.click(assistants);
   await waitFor(() => {
-    expect(screen.getByRole('switch', { name: 'AI assistants' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'AI agents' })).not.toBeChecked();
   });
-  expect(parts.getByRole('switch', { name: 'Assistant runs' })).toHaveAccessibleDescription(
+  expect(parts.getByRole('switch', { name: 'Agent runs' })).toHaveAccessibleDescription(
     'Off with its module',
   );
 });

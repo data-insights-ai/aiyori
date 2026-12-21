@@ -10,7 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// serviceAccountsCases are what a serviceaccounts.Store holds of keys
+// serviceAccountsCases are what a externalagents.Store holds of keys
 // and assistants, and of people's own service accounts.
 var serviceAccountsCases = cases{
 	{"a key keeps what it was made with; an account's live keys are listed newest first", keyListing},

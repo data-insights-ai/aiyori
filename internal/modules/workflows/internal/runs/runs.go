@@ -30,17 +30,23 @@ type Ports struct {
 	Chat        Chat
 	// Labels find a workspace workflow's channels; without them no
 	// workspace workflow runs.
-	Labels    Labels
+	Labels Labels
+	// Calls send the call steps' requests and hand over the webhook
+	// triggers' bodies (integrations).
+	Calls     Calls
 	Accounts  Accounts
 	Reminders Reminders
 	Record    Record
-	Audit     Audit
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// Entries are the record the recordChanged trigger reads; without
+	// them it starts nothing.
+	Entries Entries
+	Audit   Audit
+	Logger  *slog.Logger
+	Now     func() time.Time
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
-	// Costs tells the runs' history what assistant steps cost; without it
+	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs Costs
 }
@@ -60,6 +66,9 @@ func NewService(p Ports) *Service {
 	if p.Logger == nil {
 		p.Logger = slog.Default()
 	}
+	if p.Calls == nil {
+		p.Calls = noCalls{}
+	}
 	return &Service{p: p, m: workflows.Measures()}
 }
 
@@ -67,7 +76,7 @@ func NewService(p Ports) *Service {
 type Detail struct {
 	workflows.Run
 	Steps []workflows.StepRun
-	// CostUSD is what its assistant steps cost, for the workflow's
+	// CostUSD is what its agent steps cost, for the workflow's
 	// managers as its data; nil for anyone else.
 	CostUSD *float64
 }
@@ -99,10 +108,18 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 	if err := s.pausedHere(ctx, w); err != nil {
 		return Detail{}, err
 	}
-	if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
-		return Detail{}, forbidden(err)
+	if err := s.personOff(ctx, w); err != nil {
+		return Detail{}, err
 	}
-	data := map[string]string{"trigger.person": p.UserID.String(), "trigger.place": w.ChannelID.String()}
+	data := map[string]string{"trigger.person": p.UserID.String()}
+	// A person's own workflow has no channel: its person starts it
+	// (AccessIn let no one else read it), and each step checks its place.
+	if !w.Personal() {
+		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
+			return Detail{}, forbidden(err)
+		}
+		data["trigger.place"] = w.ChannelID.String()
+	}
 	if text != "" {
 		data["trigger.text"] = text
 	}
@@ -117,7 +134,7 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 // start inserts a new run of w's current version and audits it.
 func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
-	if err != nil || st.Depth > pol.Limits.RunDepth {
+	if err != nil || st.Depth > pol.Limits.RunDepth || w.Personal() && !pol.PersonWorkflows {
 		return workflows.Run{}, err
 	}
 	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), pol.Limits.Runs())
@@ -149,18 +166,22 @@ func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
 // newRun is a new run of w's current version in w's channel: for a
 // workspace workflow the labeled channel it runs in (InChannel), whose
 // id its trigger key holds, since one event or time starts a run in each
-// channel.
+// channel. A person's own workflow's run belongs to its person.
 func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.Run {
 	now := s.p.Now()
 	key := st.TriggerKey
 	if w.Workspace() {
 		key += ":" + w.ChannelID.String()
 	}
-	return workflows.Run{
+	r := workflows.Run{
 		ID: uuid.NewV7(), WorkflowID: w.ID, Version: w.Version, ChannelID: w.ChannelID, Trigger: st.Trigger, TriggerKey: key,
 		StartedBy: st.StartedBy, Depth: st.Depth, Data: st.Data, Position: "/steps/0",
 		Deadline: now.Add(workflows.RunTimeout), CreatedAt: now, UpdatedAt: now,
 	}
+	if w.Personal() {
+		r.PersonID = w.OwnerID
+	}
+	return r
 }
 
 // Cancel ends a run that has not ended, for a manager of its workflow.
@@ -207,6 +228,9 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	w, err := s.retryable(ctx, r)
 	if err != nil {
+		return Detail{}, err
+	}
+	if err := s.personOff(ctx, w); err != nil {
 		return Detail{}, err
 	}
 	next := r

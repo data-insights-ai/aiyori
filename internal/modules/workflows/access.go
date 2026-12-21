@@ -4,7 +4,8 @@ package workflows
 
 // Who reads and who manages a workflow: a channel's by whoever reads its
 // channel, managed by its owners and the admins; a workspace workflow by
-// the admins, and in a channel its label is on by that channel's people.
+// the admins, and in a channel its label is on by that channel's people;
+// a person's by that person alone.
 
 import (
 	"context"
@@ -20,11 +21,20 @@ import (
 
 // read is a workflow the caller reads, with the caller and whether they
 // manage it (nil) or why not: a channel's workflow for whoever reads its
-// channel, a workspace workflow for admins alone, who manage it.
+// channel, a workspace workflow for admins alone, who manage it, a
+// person's workflow for that person alone.
 func (s *Service) read(ctx context.Context, id uuid.UUID) (Workflow, identity.Principal, error, error) {
 	w, err := s.p.Store.Workflow(ctx, id)
 	if err != nil {
 		return Workflow{}, identity.Principal{}, nil, err
+	}
+	if w.Personal() {
+		p, err := identity.PrincipalFrom(ctx)
+		if err != nil {
+			return Workflow{}, identity.Principal{}, nil, err
+		}
+		w, err = readOwn(p, w)
+		return w, p, nil, err
 	}
 	if w.Workspace() {
 		p, err := admin(ctx)
@@ -112,6 +122,9 @@ func manager(p identity.Principal, c chat.ChannelView) error {
 func reaches(p identity.Principal, w Workflow) bool {
 	if !p.Limited() {
 		return true
+	}
+	if w.Personal() {
+		return false // it has no channel, so none of the key's holds it
 	}
 	checked := definition.Check(w.Definition)
 	if len(checked.Problems) > 0 {

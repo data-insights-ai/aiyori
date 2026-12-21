@@ -4,12 +4,12 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me, state as chat } from '../../chat/mocks/chatState';
 
-type AssistantTask = components['schemas']['AssistantTask'];
+type AssistantTask = components['schemas']['AgentTask'];
 
 // What assistants do later for the signed-in person: a follow-up of the
 // release helper, a recurring task and a long job of the research aid
 // (Ada's own), and Bob's follow-up of the research aid, withheld from its
-// owner. With assistantId the list is that assistant's, as its owner or
+// owner. With agentId the list is that assistant's, as its owner or
 // an admin sees it; the mock's caller is an admin.
 
 const releaseHelper = '0193a5d0-0000-7000-8000-0000000000e1';
@@ -28,7 +28,7 @@ export function resetAssistantTaskMock() {
     {
       id: '0193a5d0-0000-7000-b000-000000000001',
       kind: 'followUp',
-      assistantId: releaseHelper,
+      agentId: releaseHelper,
       userId: user,
       ...(general ? { channelId: general.id } : {}),
       instruction: 'Check whether the migration finished.',
@@ -40,7 +40,7 @@ export function resetAssistantTaskMock() {
     {
       id: '0193a5d0-0000-7000-b000-000000000002',
       kind: 'recurring',
-      assistantId: researchAid,
+      agentId: researchAid,
       userId: user,
       ...(general ? { channelId: general.id } : {}),
       instruction: 'Summarize #general for me.',
@@ -54,7 +54,7 @@ export function resetAssistantTaskMock() {
     {
       id: '0193a5d0-0000-7000-b000-000000000003',
       kind: 'connector',
-      assistantId: researchAid,
+      agentId: researchAid,
       userId: user,
       ...(general ? { channelId: general.id } : {}),
       tool: 'drive__export',
@@ -66,7 +66,7 @@ export function resetAssistantTaskMock() {
     {
       id: '0193a5d0-0000-7000-b000-000000000004',
       kind: 'followUp',
-      assistantId: researchAid,
+      agentId: researchAid,
       userId: bob,
       runAt: inHours(5),
       canceled: false,
@@ -77,16 +77,16 @@ export function resetAssistantTaskMock() {
 }
 
 const changed = (id: string) => {
-  mockRealtime.emit(`user:${me()}`, { type: 'assistant-tasks.changed', assistantTaskId: id });
+  mockRealtime.emit(`user:${me()}`, { type: 'agent-tasks.changed', agentTaskId: id });
 };
 
 export const assistantTaskHandlers = [
-  http.post('/assistant-tasks', async ({ request, response }) => {
+  http.post('/agent-tasks', async ({ request, response }) => {
     const body = await request.json();
     const task: AssistantTask = {
       id: crypto.randomUUID(),
       kind: 'recurring',
-      assistantId: body.assistantId,
+      agentId: body.agentId,
       userId: me(),
       ...(body.channelId ? { channelId: body.channelId } : {}),
       instruction: body.instruction,
@@ -101,15 +101,13 @@ export const assistantTaskHandlers = [
     changed(task.id);
     return response(201).json(task);
   }),
-  http.get('/assistant-tasks', ({ query, response }) => {
-    const assistantId = query.get('assistantId');
-    const items = state.tasks.filter((t) =>
-      assistantId ? t.assistantId === assistantId : t.userId === me(),
-    );
+  http.get('/agent-tasks', ({ query, response }) => {
+    const agentId = query.get('agentId');
+    const items = state.tasks.filter((t) => (agentId ? t.agentId === agentId : t.userId === me()));
     return response(200).json({ items });
   }),
-  http.delete('/assistant-tasks/{assistantTaskId}', ({ params, response }) => {
-    const task = state.tasks.find((t) => t.id === params.assistantTaskId);
+  http.delete('/agent-tasks/{agentTaskId}', ({ params, response }) => {
+    const task = state.tasks.find((t) => t.id === params.agentTaskId);
     if (!task)
       return response('default').json(
         { type: 'about:blank', title: 'Not Found', status: 404 },

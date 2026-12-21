@@ -42,7 +42,7 @@ func TestSettingsAgainstPostgreSQL(t *testing.T) {
 	var told int
 	err = pool.Pool().QueryRow(ctx, `SELECT count(*) FROM outbox.outbox_entries WHERE message_type = $1`, string(assistant.AssistantsChanged)).Scan(&told)
 	if err != nil || told != 2 {
-		t.Errorf("%d assistants.changed, %v", told, err)
+		t.Errorf("%d agents.changed, %v", told, err)
 	}
 	all, err := store.AllSettings(ctx)
 	if got := all[in.AssistantID]; err != nil || len(all) != 1 || got.Model != "claude-haiku-5" || got.Instructions != "" || got.Version != 2 || !got.Browser {

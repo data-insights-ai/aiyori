@@ -55,7 +55,7 @@ export const signOnKeys = {
   links: ['identity', 'signOn', 'links'] as const,
 };
 
-export const myServiceAccountKeys = [...identityKeys.all, 'my-service-accounts'] as const;
+export const myExternalAgentKeys = [...identityKeys.all, 'my-service-accounts'] as const;
 
 export const connectKeys = {
   request: (id: string) => [...identityKeys.all, 'oauth-request', id] as const,

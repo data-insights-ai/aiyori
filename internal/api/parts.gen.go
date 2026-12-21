@@ -84,12 +84,9 @@ type CoreOperations interface {
 	ListMyApiKeys(ctx context.Context, request ListMyApiKeysRequestObject) (ListMyApiKeysResponseObject, error)
 	CreateMyApiKey(ctx context.Context, request CreateMyApiKeyRequestObject) (CreateMyApiKeyResponseObject, error)
 	RevokeMyApiKey(ctx context.Context, request RevokeMyApiKeyRequestObject) (RevokeMyApiKeyResponseObject, error)
-	CreateServiceAccount(ctx context.Context, request CreateServiceAccountRequestObject) (CreateServiceAccountResponseObject, error)
-	ListServiceAccountApiKeys(ctx context.Context, request ListServiceAccountApiKeysRequestObject) (ListServiceAccountApiKeysResponseObject, error)
-	CreateServiceAccountApiKey(ctx context.Context, request CreateServiceAccountApiKeyRequestObject) (CreateServiceAccountApiKeyResponseObject, error)
-	RevokeServiceAccountApiKey(ctx context.Context, request RevokeServiceAccountApiKeyRequestObject) (RevokeServiceAccountApiKeyResponseObject, error)
-	ListMyServiceAccounts(ctx context.Context, request ListMyServiceAccountsRequestObject) (ListMyServiceAccountsResponseObject, error)
-	DisableMyServiceAccount(ctx context.Context, request DisableMyServiceAccountRequestObject) (DisableMyServiceAccountResponseObject, error)
+	ListAgentApiKeys(ctx context.Context, request ListAgentApiKeysRequestObject) (ListAgentApiKeysResponseObject, error)
+	CreateAgentApiKey(ctx context.Context, request CreateAgentApiKeyRequestObject) (CreateAgentApiKeyResponseObject, error)
+	RevokeAgentApiKey(ctx context.Context, request RevokeAgentApiKeyRequestObject) (RevokeAgentApiKeyResponseObject, error)
 	SyncChanges(ctx context.Context, request SyncChangesRequestObject) (SyncChangesResponseObject, error)
 	ListMyChannels(ctx context.Context, request ListMyChannelsRequestObject) (ListMyChannelsResponseObject, error)
 	CreateChannel(ctx context.Context, request CreateChannelRequestObject) (CreateChannelResponseObject, error)
@@ -134,7 +131,7 @@ type CoreOperations interface {
 	CloseSealedPoll(ctx context.Context, request CloseSealedPollRequestObject) (CloseSealedPollResponseObject, error)
 	ListReplies(ctx context.Context, request ListRepliesRequestObject) (ListRepliesResponseObject, error)
 	ListMessageVersions(ctx context.Context, request ListMessageVersionsRequestObject) (ListMessageVersionsResponseObject, error)
-	AskAssistant(ctx context.Context, request AskAssistantRequestObject) (AskAssistantResponseObject, error)
+	AskAgent(ctx context.Context, request AskAgentRequestObject) (AskAgentResponseObject, error)
 	AddReaction(ctx context.Context, request AddReactionRequestObject) (AddReactionResponseObject, error)
 	RemoveReaction(ctx context.Context, request RemoveReactionRequestObject) (RemoveReactionResponseObject, error)
 	MarkThreadRead(ctx context.Context, request MarkThreadReadRequestObject) (MarkThreadReadResponseObject, error)
@@ -173,6 +170,10 @@ type CoreOperations interface {
 	MarkNotificationsRead(ctx context.Context, request MarkNotificationsReadRequestObject) (MarkNotificationsReadResponseObject, error)
 	MarkNotificationRead(ctx context.Context, request MarkNotificationReadRequestObject) (MarkNotificationReadResponseObject, error)
 	GetInbox(ctx context.Context, request GetInboxRequestObject) (GetInboxResponseObject, error)
+	ListProposals(ctx context.Context, request ListProposalsRequestObject) (ListProposalsResponseObject, error)
+	GetProposal(ctx context.Context, request GetProposalRequestObject) (GetProposalResponseObject, error)
+	AcceptProposal(ctx context.Context, request AcceptProposalRequestObject) (AcceptProposalResponseObject, error)
+	RejectProposal(ctx context.Context, request RejectProposalRequestObject) (RejectProposalResponseObject, error)
 	GetNotificationSettings(ctx context.Context, request GetNotificationSettingsRequestObject) (GetNotificationSettingsResponseObject, error)
 	UpdateNotificationSettings(ctx context.Context, request UpdateNotificationSettingsRequestObject) (UpdateNotificationSettingsResponseObject, error)
 	SetDoNotDisturb(ctx context.Context, request SetDoNotDisturbRequestObject) (SetDoNotDisturbResponseObject, error)
@@ -200,7 +201,7 @@ type CoreOperations interface {
 	RequestOwnerAccess(ctx context.Context, request RequestOwnerAccessRequestObject) (RequestOwnerAccessResponseObject, error)
 	GetOwnerAccessRequest(ctx context.Context, request GetOwnerAccessRequestRequestObject) (GetOwnerAccessRequestResponseObject, error)
 	DecideOwnerAccess(ctx context.Context, request DecideOwnerAccessRequestObject) (DecideOwnerAccessResponseObject, error)
-	EndOwnerAccess(ctx context.Context, request EndOwnerAccessRequestObject) (EndOwnerAccessResponseObject, error)
+	EndAgentOwnerAccess(ctx context.Context, request EndAgentOwnerAccessRequestObject) (EndAgentOwnerAccessResponseObject, error)
 }
 
 // CorePart answers the operations of api/core.yaml.
@@ -210,54 +211,45 @@ func (CorePart) fragment() string { return "api/core.yaml" }
 
 // AssistantOperations are the operations of api/modules/assistant.yaml.
 type AssistantOperations interface {
-	ListAssistants(ctx context.Context, request ListAssistantsRequestObject) (ListAssistantsResponseObject, error)
-	CreateAssistant(ctx context.Context, request CreateAssistantRequestObject) (CreateAssistantResponseObject, error)
-	GetAssistant(ctx context.Context, request GetAssistantRequestObject) (GetAssistantResponseObject, error)
-	UpdateAssistant(ctx context.Context, request UpdateAssistantRequestObject) (UpdateAssistantResponseObject, error)
-	GetAssistantCapabilities(ctx context.Context, request GetAssistantCapabilitiesRequestObject) (GetAssistantCapabilitiesResponseObject, error)
-	DisableAssistant(ctx context.Context, request DisableAssistantRequestObject) (DisableAssistantResponseObject, error)
-	EnableAssistant(ctx context.Context, request EnableAssistantRequestObject) (EnableAssistantResponseObject, error)
 	RateAnswer(ctx context.Context, request RateAnswerRequestObject) (RateAnswerResponseObject, error)
 	DeleteAnswerRating(ctx context.Context, request DeleteAnswerRatingRequestObject) (DeleteAnswerRatingResponseObject, error)
 	ListMyAnswerRatings(ctx context.Context, request ListMyAnswerRatingsRequestObject) (ListMyAnswerRatingsResponseObject, error)
-	ListAssistantVersions(ctx context.Context, request ListAssistantVersionsRequestObject) (ListAssistantVersionsResponseObject, error)
-	ListEvaluationSets(ctx context.Context, request ListEvaluationSetsRequestObject) (ListEvaluationSetsResponseObject, error)
-	CreateEvaluationSet(ctx context.Context, request CreateEvaluationSetRequestObject) (CreateEvaluationSetResponseObject, error)
-	UpdateEvaluationSet(ctx context.Context, request UpdateEvaluationSetRequestObject) (UpdateEvaluationSetResponseObject, error)
-	DeleteEvaluationSet(ctx context.Context, request DeleteEvaluationSetRequestObject) (DeleteEvaluationSetResponseObject, error)
-	ListEvaluations(ctx context.Context, request ListEvaluationsRequestObject) (ListEvaluationsResponseObject, error)
-	StartEvaluation(ctx context.Context, request StartEvaluationRequestObject) (StartEvaluationResponseObject, error)
-	GetEvaluation(ctx context.Context, request GetEvaluationRequestObject) (GetEvaluationResponseObject, error)
-	DeleteEvaluation(ctx context.Context, request DeleteEvaluationRequestObject) (DeleteEvaluationResponseObject, error)
-	ListAssistantModels(ctx context.Context, request ListAssistantModelsRequestObject) (ListAssistantModelsResponseObject, error)
-	GetAssistantInstructions(ctx context.Context, request GetAssistantInstructionsRequestObject) (GetAssistantInstructionsResponseObject, error)
-	SetAssistantInstructions(ctx context.Context, request SetAssistantInstructionsRequestObject) (SetAssistantInstructionsResponseObject, error)
-	GetAssistantTrustPolicy(ctx context.Context, request GetAssistantTrustPolicyRequestObject) (GetAssistantTrustPolicyResponseObject, error)
-	SetAssistantTrustPolicy(ctx context.Context, request SetAssistantTrustPolicyRequestObject) (SetAssistantTrustPolicyResponseObject, error)
+	ListAgentVersions(ctx context.Context, request ListAgentVersionsRequestObject) (ListAgentVersionsResponseObject, error)
+	ListAgentEvaluationSets(ctx context.Context, request ListAgentEvaluationSetsRequestObject) (ListAgentEvaluationSetsResponseObject, error)
+	CreateAgentEvaluationSet(ctx context.Context, request CreateAgentEvaluationSetRequestObject) (CreateAgentEvaluationSetResponseObject, error)
+	UpdateAgentEvaluationSet(ctx context.Context, request UpdateAgentEvaluationSetRequestObject) (UpdateAgentEvaluationSetResponseObject, error)
+	DeleteAgentEvaluationSet(ctx context.Context, request DeleteAgentEvaluationSetRequestObject) (DeleteAgentEvaluationSetResponseObject, error)
+	ListAgentEvaluations(ctx context.Context, request ListAgentEvaluationsRequestObject) (ListAgentEvaluationsResponseObject, error)
+	StartAgentEvaluation(ctx context.Context, request StartAgentEvaluationRequestObject) (StartAgentEvaluationResponseObject, error)
+	GetAgentEvaluation(ctx context.Context, request GetAgentEvaluationRequestObject) (GetAgentEvaluationResponseObject, error)
+	DeleteAgentEvaluation(ctx context.Context, request DeleteAgentEvaluationRequestObject) (DeleteAgentEvaluationResponseObject, error)
+	ListAgentModels(ctx context.Context, request ListAgentModelsRequestObject) (ListAgentModelsResponseObject, error)
+	GetAgentInstructions(ctx context.Context, request GetAgentInstructionsRequestObject) (GetAgentInstructionsResponseObject, error)
+	SetAgentInstructions(ctx context.Context, request SetAgentInstructionsRequestObject) (SetAgentInstructionsResponseObject, error)
+	GetAgentTrustPolicy(ctx context.Context, request GetAgentTrustPolicyRequestObject) (GetAgentTrustPolicyResponseObject, error)
+	SetAgentTrustPolicy(ctx context.Context, request SetAgentTrustPolicyRequestObject) (SetAgentTrustPolicyResponseObject, error)
 	SearchHandbook(ctx context.Context, request SearchHandbookRequestObject) (SearchHandbookResponseObject, error)
-	ListAssistantHooks(ctx context.Context, request ListAssistantHooksRequestObject) (ListAssistantHooksResponseObject, error)
-	CreateAssistantHook(ctx context.Context, request CreateAssistantHookRequestObject) (CreateAssistantHookResponseObject, error)
-	ListAssistantHookOwners(ctx context.Context, request ListAssistantHookOwnersRequestObject) (ListAssistantHookOwnersResponseObject, error)
-	DeleteAssistantHook(ctx context.Context, request DeleteAssistantHookRequestObject) (DeleteAssistantHookResponseObject, error)
-	ListAssistantConfirmations(ctx context.Context, request ListAssistantConfirmationsRequestObject) (ListAssistantConfirmationsResponseObject, error)
-	DecideAssistantConfirmation(ctx context.Context, request DecideAssistantConfirmationRequestObject) (DecideAssistantConfirmationResponseObject, error)
-	ListAssistantEventRules(ctx context.Context, request ListAssistantEventRulesRequestObject) (ListAssistantEventRulesResponseObject, error)
-	CreateAssistantEventRule(ctx context.Context, request CreateAssistantEventRuleRequestObject) (CreateAssistantEventRuleResponseObject, error)
-	UpdateAssistantEventRule(ctx context.Context, request UpdateAssistantEventRuleRequestObject) (UpdateAssistantEventRuleResponseObject, error)
-	DeleteAssistantEventRule(ctx context.Context, request DeleteAssistantEventRuleRequestObject) (DeleteAssistantEventRuleResponseObject, error)
-	CancelAssistantAnswer(ctx context.Context, request CancelAssistantAnswerRequestObject) (CancelAssistantAnswerResponseObject, error)
-	TakeOverAssistantAnswer(ctx context.Context, request TakeOverAssistantAnswerRequestObject) (TakeOverAssistantAnswerResponseObject, error)
-	GetAssistantAnswerPreview(ctx context.Context, request GetAssistantAnswerPreviewRequestObject) (GetAssistantAnswerPreviewResponseObject, error)
-	DecideAssistantAnswerPreview(ctx context.Context, request DecideAssistantAnswerPreviewRequestObject) (DecideAssistantAnswerPreviewResponseObject, error)
+	ListAgentHooks(ctx context.Context, request ListAgentHooksRequestObject) (ListAgentHooksResponseObject, error)
+	CreateAgentHook(ctx context.Context, request CreateAgentHookRequestObject) (CreateAgentHookResponseObject, error)
+	ListAgentHookOwners(ctx context.Context, request ListAgentHookOwnersRequestObject) (ListAgentHookOwnersResponseObject, error)
+	DeleteAgentHook(ctx context.Context, request DeleteAgentHookRequestObject) (DeleteAgentHookResponseObject, error)
+	ListAgentEventRules(ctx context.Context, request ListAgentEventRulesRequestObject) (ListAgentEventRulesResponseObject, error)
+	CreateAgentEventRule(ctx context.Context, request CreateAgentEventRuleRequestObject) (CreateAgentEventRuleResponseObject, error)
+	UpdateAgentEventRule(ctx context.Context, request UpdateAgentEventRuleRequestObject) (UpdateAgentEventRuleResponseObject, error)
+	DeleteAgentEventRule(ctx context.Context, request DeleteAgentEventRuleRequestObject) (DeleteAgentEventRuleResponseObject, error)
+	CancelAgentAnswer(ctx context.Context, request CancelAgentAnswerRequestObject) (CancelAgentAnswerResponseObject, error)
+	TakeOverAgentAnswer(ctx context.Context, request TakeOverAgentAnswerRequestObject) (TakeOverAgentAnswerResponseObject, error)
+	GetAgentAnswerPreview(ctx context.Context, request GetAgentAnswerPreviewRequestObject) (GetAgentAnswerPreviewResponseObject, error)
+	DecideAgentAnswerPreview(ctx context.Context, request DecideAgentAnswerPreviewRequestObject) (DecideAgentAnswerPreviewResponseObject, error)
 	GetAiBilling(ctx context.Context, request GetAiBillingRequestObject) (GetAiBillingResponseObject, error)
 	SetAiBilling(ctx context.Context, request SetAiBillingRequestObject) (SetAiBillingResponseObject, error)
 	GetAiSearch(ctx context.Context, request GetAiSearchRequestObject) (GetAiSearchResponseObject, error)
 	SetAiSearch(ctx context.Context, request SetAiSearchRequestObject) (SetAiSearchResponseObject, error)
-	ListAiKeys(ctx context.Context, request ListAiKeysRequestObject) (ListAiKeysResponseObject, error)
-	CreateAiKey(ctx context.Context, request CreateAiKeyRequestObject) (CreateAiKeyResponseObject, error)
-	DeleteAiKey(ctx context.Context, request DeleteAiKeyRequestObject) (DeleteAiKeyResponseObject, error)
-	ReplaceAiKeySecret(ctx context.Context, request ReplaceAiKeySecretRequestObject) (ReplaceAiKeySecretResponseObject, error)
-	SetAiKeyLimits(ctx context.Context, request SetAiKeyLimitsRequestObject) (SetAiKeyLimitsResponseObject, error)
+	ListAiProviders(ctx context.Context, request ListAiProvidersRequestObject) (ListAiProvidersResponseObject, error)
+	CreateAiProvider(ctx context.Context, request CreateAiProviderRequestObject) (CreateAiProviderResponseObject, error)
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	ReplaceAiProviderSecret(ctx context.Context, request ReplaceAiProviderSecretRequestObject) (ReplaceAiProviderSecretResponseObject, error)
+	SetAiProviderLimits(ctx context.Context, request SetAiProviderLimitsRequestObject) (SetAiProviderLimitsResponseObject, error)
 	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
 	CreateSkill(ctx context.Context, request CreateSkillRequestObject) (CreateSkillResponseObject, error)
 	GetSkill(ctx context.Context, request GetSkillRequestObject) (GetSkillResponseObject, error)
@@ -265,10 +257,7 @@ type AssistantOperations interface {
 	GetSkillFile(ctx context.Context, request GetSkillFileRequestObject) (GetSkillFileResponseObject, error)
 	ReplaceSkillFiles(ctx context.Context, request ReplaceSkillFilesRequestObject) (ReplaceSkillFilesResponseObject, error)
 	ApproveSkill(ctx context.Context, request ApproveSkillRequestObject) (ApproveSkillResponseObject, error)
-	ListSkillProposals(ctx context.Context, request ListSkillProposalsRequestObject) (ListSkillProposalsResponseObject, error)
-	GetSkillProposal(ctx context.Context, request GetSkillProposalRequestObject) (GetSkillProposalResponseObject, error)
-	AcceptSkillProposal(ctx context.Context, request AcceptSkillProposalRequestObject) (AcceptSkillProposalResponseObject, error)
-	RejectSkillProposal(ctx context.Context, request RejectSkillProposalRequestObject) (RejectSkillProposalResponseObject, error)
+	GetAiRunUse(ctx context.Context, request GetAiRunUseRequestObject) (GetAiRunUseResponseObject, error)
 	ListAiPersonLimits(ctx context.Context, request ListAiPersonLimitsRequestObject) (ListAiPersonLimitsResponseObject, error)
 	SetAiPersonLimit(ctx context.Context, request SetAiPersonLimitRequestObject) (SetAiPersonLimitResponseObject, error)
 	DeleteAiPersonLimit(ctx context.Context, request DeleteAiPersonLimitRequestObject) (DeleteAiPersonLimitResponseObject, error)
@@ -279,9 +268,9 @@ type AssistantOperations interface {
 	ResetConversationSummaries(ctx context.Context, request ResetConversationSummariesRequestObject) (ResetConversationSummariesResponseObject, error)
 	GetCommandAnswer(ctx context.Context, request GetCommandAnswerRequestObject) (GetCommandAnswerResponseObject, error)
 	DismissCommandAnswer(ctx context.Context, request DismissCommandAnswerRequestObject) (DismissCommandAnswerResponseObject, error)
-	ListAssistantTasks(ctx context.Context, request ListAssistantTasksRequestObject) (ListAssistantTasksResponseObject, error)
-	CreateAssistantTask(ctx context.Context, request CreateAssistantTaskRequestObject) (CreateAssistantTaskResponseObject, error)
-	CancelAssistantTask(ctx context.Context, request CancelAssistantTaskRequestObject) (CancelAssistantTaskResponseObject, error)
+	ListAgentTasks(ctx context.Context, request ListAgentTasksRequestObject) (ListAgentTasksResponseObject, error)
+	CreateAgentTask(ctx context.Context, request CreateAgentTaskRequestObject) (CreateAgentTaskResponseObject, error)
+	CancelAgentTask(ctx context.Context, request CancelAgentTaskRequestObject) (CancelAgentTaskResponseObject, error)
 }
 
 // AssistantPart answers the operations of api/modules/assistant.yaml.
@@ -527,11 +516,11 @@ type IntegrationsOperations interface {
 	RunCommand(ctx context.Context, request RunCommandRequestObject) (RunCommandResponseObject, error)
 	ListWebhooks(ctx context.Context, request ListWebhooksRequestObject) (ListWebhooksResponseObject, error)
 	CreateWebhook(ctx context.Context, request CreateWebhookRequestObject) (CreateWebhookResponseObject, error)
-	GetServiceAccountWebhook(ctx context.Context, request GetServiceAccountWebhookRequestObject) (GetServiceAccountWebhookResponseObject, error)
-	SetServiceAccountWebhook(ctx context.Context, request SetServiceAccountWebhookRequestObject) (SetServiceAccountWebhookResponseObject, error)
-	DeleteServiceAccountWebhook(ctx context.Context, request DeleteServiceAccountWebhookRequestObject) (DeleteServiceAccountWebhookResponseObject, error)
-	RotateServiceAccountWebhookSecret(ctx context.Context, request RotateServiceAccountWebhookSecretRequestObject) (RotateServiceAccountWebhookSecretResponseObject, error)
-	ListServiceAccountWebhookDeliveries(ctx context.Context, request ListServiceAccountWebhookDeliveriesRequestObject) (ListServiceAccountWebhookDeliveriesResponseObject, error)
+	GetAgentWebhook(ctx context.Context, request GetAgentWebhookRequestObject) (GetAgentWebhookResponseObject, error)
+	SetAgentWebhook(ctx context.Context, request SetAgentWebhookRequestObject) (SetAgentWebhookResponseObject, error)
+	DeleteAgentWebhook(ctx context.Context, request DeleteAgentWebhookRequestObject) (DeleteAgentWebhookResponseObject, error)
+	RotateAgentWebhookSecret(ctx context.Context, request RotateAgentWebhookSecretRequestObject) (RotateAgentWebhookSecretResponseObject, error)
+	ListAgentWebhookDeliveries(ctx context.Context, request ListAgentWebhookDeliveriesRequestObject) (ListAgentWebhookDeliveriesResponseObject, error)
 	ListSlashCommands(ctx context.Context, request ListSlashCommandsRequestObject) (ListSlashCommandsResponseObject, error)
 	CreateSlashCommand(ctx context.Context, request CreateSlashCommandRequestObject) (CreateSlashCommandResponseObject, error)
 	UpdateSlashCommand(ctx context.Context, request UpdateSlashCommandRequestObject) (UpdateSlashCommandResponseObject, error)
@@ -554,9 +543,15 @@ func (IntegrationsPart) fragment() string { return "api/modules/integrations.yam
 type InvocationsOperations interface {
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
 	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
+	GetAgentInvocationUse(ctx context.Context, request GetAgentInvocationUseRequestObject) (GetAgentInvocationUseResponseObject, error)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
 	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
+	CreateAgent(ctx context.Context, request CreateAgentRequestObject) (CreateAgentResponseObject, error)
 	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
+	UpdateAgent(ctx context.Context, request UpdateAgentRequestObject) (UpdateAgentResponseObject, error)
+	GetAgentCapabilities(ctx context.Context, request GetAgentCapabilitiesRequestObject) (GetAgentCapabilitiesResponseObject, error)
+	DisableAgent(ctx context.Context, request DisableAgentRequestObject) (DisableAgentResponseObject, error)
+	EnableAgent(ctx context.Context, request EnableAgentRequestObject) (EnableAgentResponseObject, error)
 	ListMyAgentInvocations(ctx context.Context, request ListMyAgentInvocationsRequestObject) (ListMyAgentInvocationsResponseObject, error)
 	GetAgentNotice(ctx context.Context, request GetAgentNoticeRequestObject) (GetAgentNoticeResponseObject, error)
 	AcknowledgeAgentNotice(ctx context.Context, request AcknowledgeAgentNoticeRequestObject) (AcknowledgeAgentNoticeResponseObject, error)
@@ -604,11 +599,10 @@ type MemoryOperations interface {
 	ProposeChannelEntries(ctx context.Context, request ProposeChannelEntriesRequestObject) (ProposeChannelEntriesResponseObject, error)
 	UpdateChannelEntry(ctx context.Context, request UpdateChannelEntryRequestObject) (UpdateChannelEntryResponseObject, error)
 	DeleteChannelEntry(ctx context.Context, request DeleteChannelEntryRequestObject) (DeleteChannelEntryResponseObject, error)
-	ConfirmChannelEntry(ctx context.Context, request ConfirmChannelEntryRequestObject) (ConfirmChannelEntryResponseObject, error)
-	ListAssistantNotes(ctx context.Context, request ListAssistantNotesRequestObject) (ListAssistantNotesResponseObject, error)
-	CreateAssistantNote(ctx context.Context, request CreateAssistantNoteRequestObject) (CreateAssistantNoteResponseObject, error)
-	UpdateAssistantNote(ctx context.Context, request UpdateAssistantNoteRequestObject) (UpdateAssistantNoteResponseObject, error)
-	DeleteAssistantNote(ctx context.Context, request DeleteAssistantNoteRequestObject) (DeleteAssistantNoteResponseObject, error)
+	ListAgentNotes(ctx context.Context, request ListAgentNotesRequestObject) (ListAgentNotesResponseObject, error)
+	CreateAgentNote(ctx context.Context, request CreateAgentNoteRequestObject) (CreateAgentNoteResponseObject, error)
+	UpdateAgentNote(ctx context.Context, request UpdateAgentNoteRequestObject) (UpdateAgentNoteResponseObject, error)
+	DeleteAgentNote(ctx context.Context, request DeleteAgentNoteRequestObject) (DeleteAgentNoteResponseObject, error)
 }
 
 // MemoryPart answers the operations of api/modules/memory.yaml.
@@ -659,11 +653,9 @@ type ScheduledmessagesOperations interface {
 	GetScheduledMessage(ctx context.Context, request GetScheduledMessageRequestObject) (GetScheduledMessageResponseObject, error)
 	UpdateScheduledMessage(ctx context.Context, request UpdateScheduledMessageRequestObject) (UpdateScheduledMessageResponseObject, error)
 	CancelScheduledMessage(ctx context.Context, request CancelScheduledMessageRequestObject) (CancelScheduledMessageResponseObject, error)
-	ListMessageProposals(ctx context.Context, request ListMessageProposalsRequestObject) (ListMessageProposalsResponseObject, error)
 	ProposeMessage(ctx context.Context, request ProposeMessageRequestObject) (ProposeMessageResponseObject, error)
 	GetMessageProposal(ctx context.Context, request GetMessageProposalRequestObject) (GetMessageProposalResponseObject, error)
 	DiscardMessageProposal(ctx context.Context, request DiscardMessageProposalRequestObject) (DiscardMessageProposalResponseObject, error)
-	SendMessageProposal(ctx context.Context, request SendMessageProposalRequestObject) (SendMessageProposalResponseObject, error)
 }
 
 // ScheduledmessagesPart answers the operations of api/modules/scheduledmessages.yaml.
@@ -701,14 +693,14 @@ func (SharesPart) fragment() string { return "api/modules/shares.yaml" }
 
 // TemplatesOperations are the operations of api/modules/templates.yaml.
 type TemplatesOperations interface {
-	ListAssistantTemplates(ctx context.Context, request ListAssistantTemplatesRequestObject) (ListAssistantTemplatesResponseObject, error)
-	GetAssistantTemplate(ctx context.Context, request GetAssistantTemplateRequestObject) (GetAssistantTemplateResponseObject, error)
-	ValidateAssistantTemplate(ctx context.Context, request ValidateAssistantTemplateRequestObject) (ValidateAssistantTemplateResponseObject, error)
-	PreviewAssistantTemplate(ctx context.Context, request PreviewAssistantTemplateRequestObject) (PreviewAssistantTemplateResponseObject, error)
-	ListAppliedAssistantTemplates(ctx context.Context, request ListAppliedAssistantTemplatesRequestObject) (ListAppliedAssistantTemplatesResponseObject, error)
-	ApplyAssistantTemplate(ctx context.Context, request ApplyAssistantTemplateRequestObject) (ApplyAssistantTemplateResponseObject, error)
-	GetAppliedAssistantTemplate(ctx context.Context, request GetAppliedAssistantTemplateRequestObject) (GetAppliedAssistantTemplateResponseObject, error)
-	RemoveAppliedAssistantTemplate(ctx context.Context, request RemoveAppliedAssistantTemplateRequestObject) (RemoveAppliedAssistantTemplateResponseObject, error)
+	ListAgentTemplates(ctx context.Context, request ListAgentTemplatesRequestObject) (ListAgentTemplatesResponseObject, error)
+	GetAgentTemplate(ctx context.Context, request GetAgentTemplateRequestObject) (GetAgentTemplateResponseObject, error)
+	ValidateAgentTemplate(ctx context.Context, request ValidateAgentTemplateRequestObject) (ValidateAgentTemplateResponseObject, error)
+	PreviewAgentTemplate(ctx context.Context, request PreviewAgentTemplateRequestObject) (PreviewAgentTemplateResponseObject, error)
+	ListAppliedAgentTemplates(ctx context.Context, request ListAppliedAgentTemplatesRequestObject) (ListAppliedAgentTemplatesResponseObject, error)
+	ApplyAgentTemplate(ctx context.Context, request ApplyAgentTemplateRequestObject) (ApplyAgentTemplateResponseObject, error)
+	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
+	RemoveAppliedAgentTemplate(ctx context.Context, request RemoveAppliedAgentTemplateRequestObject) (RemoveAppliedAgentTemplateResponseObject, error)
 }
 
 // TemplatesPart answers the operations of api/modules/templates.yaml.
@@ -726,6 +718,11 @@ type WorkflowsOperations interface {
 	UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error)
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
 	ResumeWorkflow(ctx context.Context, request ResumeWorkflowRequestObject) (ResumeWorkflowResponseObject, error)
+	GetWorkflowEndpoints(ctx context.Context, request GetWorkflowEndpointsRequestObject) (GetWorkflowEndpointsResponseObject, error)
+	RotateWorkflowWebhookToken(ctx context.Context, request RotateWorkflowWebhookTokenRequestObject) (RotateWorkflowWebhookTokenResponseObject, error)
+	RotateWorkflowSigningSecret(ctx context.Context, request RotateWorkflowSigningSecretRequestObject) (RotateWorkflowSigningSecretResponseObject, error)
+	SetWorkflowBearerToken(ctx context.Context, request SetWorkflowBearerTokenRequestObject) (SetWorkflowBearerTokenResponseObject, error)
+	ConfirmWorkflow(ctx context.Context, request ConfirmWorkflowRequestObject) (ConfirmWorkflowResponseObject, error)
 	ListWorkflowVersions(ctx context.Context, request ListWorkflowVersionsRequestObject) (ListWorkflowVersionsResponseObject, error)
 	ListWorkflowRuns(ctx context.Context, request ListWorkflowRunsRequestObject) (ListWorkflowRunsResponseObject, error)
 	StartWorkflowRun(ctx context.Context, request StartWorkflowRunRequestObject) (StartWorkflowRunResponseObject, error)
@@ -734,6 +731,7 @@ type WorkflowsOperations interface {
 	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
 	GetWorkflowPolicy(ctx context.Context, request GetWorkflowPolicyRequestObject) (GetWorkflowPolicyResponseObject, error)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
 	SetChannelWorkflowLimits(ctx context.Context, request SetChannelWorkflowLimitsRequestObject) (SetChannelWorkflowLimitsResponseObject, error)
 }
@@ -747,7 +745,7 @@ func (WorkflowsPart) fragment() string { return "api/modules/workflows.yaml" }
 // x-personal-data: what its personal-data part writes into the export.
 var PersonalFields = map[string][]string{
 	"agents":            {},
-	"assistant":         {"assistantRuns", "answerRatings", "assistantVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiKeys", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
+	"assistant":         {"agentRuns", "answerRatings", "agentVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiProviders", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
 	"connectors":        {"connectors", "connectorConnections", "connectorApps"},
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
@@ -760,11 +758,11 @@ var PersonalFields = map[string][]string{
 	"groups":            {"groups"},
 	"holds":             {"legalHolds"},
 	"imports":           {"importedAccounts"},
-	"integrations":      {"serviceAccountWebhooks"},
+	"integrations":      {"agentWebhooks"},
 	"invocations":       {"agentInvocations", "ownedAgentInvocations", "agentConsents", "agentPolicies", "agentSwitches", "agentNotices", "agentEnvelopeOptIns"},
 	"mcp":               {},
 	"meetings":          {"meetingFeeds", "followedCalls"},
-	"memory":            {"assistantNotes", "channelEntries"},
+	"memory":            {"agentNotes", "channelEntries"},
 	"previews":          {},
 	"reminders":         {"reminders"},
 	"scanning":          {},

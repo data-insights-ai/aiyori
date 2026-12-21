@@ -23,6 +23,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
+// ModuleName is the module's name: its schema, fragment and what the
+// modules that need it name (Module.Needs).
+const ModuleName = "integrations"
+
 // Kind is what an integration is.
 type Kind string
 
@@ -34,6 +38,10 @@ const (
 	KindOutgoing Kind = "outgoing"
 	KindCommand  Kind = "command"
 	KindAccount  Kind = "account"
+	// A workflow's own row (its webhook trigger's token and the generation
+	// of its signing secret) and a URL its call step sends to (workflows.go).
+	KindWorkflow Kind = "workflow"
+	KindEndpoint Kind = "endpoint"
 )
 
 // Integration is a webhook or a slash command. Its secrets are not kept:
@@ -75,8 +83,13 @@ type Integration struct {
 	// the resume settles; empty while it works.
 	PauseNotified []uuid.UUID
 	// CreatedBy is who created it or last resumed it.
-	CreatedBy uuid.UUID
-	CreatedAt time.Time
+	// WorkflowID is the workflow of a workflow's row or endpoint, which
+	// its CreatedBy names too; Generation counts its signing secret's
+	// rotations (WorkflowSalt).
+	WorkflowID uuid.UUID
+	Generation int
+	CreatedBy  uuid.UUID
+	CreatedAt  time.Time
 }
 
 // Issued is an integration with its new secrets, which are shown only

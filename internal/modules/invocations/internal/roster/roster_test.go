@@ -17,7 +17,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
 var (
@@ -28,6 +27,7 @@ var (
 	adasNotes  = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's notes", OwnerID: &ada}
 	adasTool   = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's tool", OwnerID: &ada}
 	ciBot      = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "CI"}
+	nightly    = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Nightly"}
 	bob        = identity.User{ID: uuid.NewV7(), Kind: identity.KindPerson, DisplayName: "Bob"}
 )
 
@@ -38,13 +38,15 @@ var (
 // identity's order by name, each by the scope its operation needs. asked
 // records which sources ran.
 type sources struct {
-	off   bool
+	off bool
+	// flows: identity's list ends with a workflow's account, no agent.
+	flows bool
 	asked []string
 }
 
 func (s *sources) of() roster.Sources {
 	return roster.Sources{
-		Assistants: s, Own: s.own, Every: s.every, Account: s.account, Runtimes: runtimes,
+		Assistants: s, Own: s.own, Every: s.every, Account: s.account, Describe: describe,
 	}
 }
 
@@ -60,7 +62,7 @@ func (s *sources) Visible(ctx context.Context) ([]module.HostedAgent, error) {
 
 // VisibleOne implements module.Agents.
 func (s *sources) VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAgent, bool, error) {
-	p, err := operation(ctx, identity.ScopeAssistantRead)
+	p, err := operation(ctx, identity.ScopeAssistantRead, identity.ScopeAssistantWrite)
 	if err != nil || s.off {
 		return module.HostedAgent{}, false, err
 	}
@@ -74,7 +76,7 @@ func (s *sources) VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAg
 }
 
 func (s *sources) own(ctx context.Context) ([]identity.User, error) {
-	p, err := operation(ctx, identity.ScopeIdentityRead)
+	p, err := operation(ctx, identity.ScopeIdentityRead, identity.ScopeIdentityWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +93,9 @@ func (s *sources) every(ctx context.Context, cursor string, limit int) ([]identi
 	}
 	s.asked = append(s.asked, "every "+cursor)
 	every := []identity.User{adasNotes, adasTool, ciBot}
+	if s.flows {
+		every = append(every, nightly)
+	}
 	from, _ := strconv.Atoi(cursor)
 	to := min(from+limit, len(every))
 	if to == len(every) {
@@ -104,7 +109,7 @@ func (s *sources) account(ctx context.Context, id uuid.UUID) (identity.User, err
 		return identity.User{}, err
 	}
 	s.asked = append(s.asked, "account")
-	for _, u := range []identity.User{adasNotes, adasTool, ciBot, bob} {
+	for _, u := range []identity.User{adasNotes, adasTool, ciBot, bob, nightly} {
 		if u.ID == id {
 			return u, nil
 		}
@@ -112,12 +117,16 @@ func (s *sources) account(ctx context.Context, id uuid.UUID) (identity.User, err
 	return identity.User{}, identity.ErrNotFound
 }
 
-func runtimes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
-	out := map[uuid.UUID]identity.Runtime{}
+// describe says Ada's tool is askable, the other service accounts are
+// agents that are not, Nightly a workflow's account.
+func describe(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
+	out := map[uuid.UUID]identity.Described{}
 	for _, id := range ids {
-		out[id] = identity.RuntimeNone
+		out[id] = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: id == adasTool.ID}
 	}
-	out[adasTool.ID] = identity.RuntimeExternal
+	if _, ok := out[nightly.ID]; ok {
+		out[nightly.ID] = identity.Described{Party: identity.PartyWorkflow}
+	}
 	return out, nil
 }
 
@@ -127,7 +136,7 @@ func sees(p identity.Principal, h module.HostedAgent) bool {
 
 // anAdmin refuses all but an admin in identity's area, as listUsers.
 func anAdmin(ctx context.Context) error {
-	p, err := operation(ctx, identity.ScopeIdentityRead)
+	p, err := operation(ctx, identity.ScopeIdentityRead, identity.ScopeIdentityWrite)
 	if err != nil {
 		return err
 	}
@@ -137,15 +146,15 @@ func anAdmin(ctx context.Context) error {
 	return nil
 }
 
-// operation is the caller, refused without scope, as the old operation's
+// operation is the caller, refused without one of scopes, as the old operation's
 // scopes middleware would. Its admin rights are those of the area the
 // caller acts in (identity.Principal.ForOperation).
-func operation(ctx context.Context, scope string) (identity.Principal, error) {
+func operation(ctx context.Context, scopes ...string) (identity.Principal, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return p, err
 	}
-	if !p.Allows(scope) {
+	if !slices.ContainsFunc(scopes, p.Allows) {
 		return p, errors.New("called without the scope of its operation")
 	}
 	return p, nil
@@ -314,18 +323,18 @@ func TestEachRuntimeIsAddressedAndGrantedAsItIsAsked(t *testing.T) {
 	for _, a := range got {
 		switch a.ID {
 		case orgs.ID:
-			if a.Runtime != runtime.Hosted || a.Kind != identity.KindAssistant || a.Grant == nil || *a.Grant != thread || a.Initials != "RE" ||
+			if a.Runtime != identity.RuntimeHosted || a.Grant == nil || *a.Grant != thread || a.Initials != "RE" ||
 				!slices.Equal(a.Addressing, []roster.Addressing{roster.Membership, roster.Direct, roster.Mention}) {
 				t.Errorf("an assistant: %+v", a)
 			}
 		case adasTool.ID:
-			if a.Runtime != runtime.External || a.Grant == nil || *a.Grant != message || a.Owner != ada ||
+			if a.Runtime != identity.RuntimeExternal || !a.Askable || a.Grant == nil || *a.Grant != message || a.Owner != ada ||
 				!slices.Equal(a.Addressing, []roster.Addressing{roster.Membership, roster.Mention}) {
 				t.Errorf("an outside agent: %+v", a)
 			}
 		case ciBot.ID:
-			if a.Runtime != runtime.None || a.Grant != nil || !slices.Equal(a.Addressing, []roster.Addressing{roster.Membership}) {
-				t.Errorf("an agent of runtime none: %+v", a)
+			if a.Runtime != identity.RuntimeExternal || a.Askable || a.Grant != nil || !slices.Equal(a.Addressing, []roster.Addressing{roster.Membership}) {
+				t.Errorf("an external agent that is not askable: %+v", a)
 			}
 		}
 	}
@@ -390,7 +399,62 @@ func TestOneAgentIsOneTheListShows(t *testing.T) {
 		}
 	}
 	got, err := newRoster(&sources{}).Get(as(ada, identity.RoleMember), adasTool.ID)
-	if err != nil || got.Runtime != runtime.External || !got.LogVisible {
+	if err != nil || got.Runtime != identity.RuntimeExternal || !got.LogVisible {
 		t.Errorf("as the list shows it: %+v, %v", got, err)
+	}
+}
+
+// A workflow's account is no agent: the list leaves it out, and it is
+// not found by id, an admin's either.
+func TestAWorkflowsAccountIsNoAgent(t *testing.T) {
+	got := every(t, newRoster(&sources{flows: true}), as(admin, identity.RoleAdmin))
+	if slices.Contains(got, nightly.ID) || !slices.Contains(got, ciBot.ID) {
+		t.Errorf("the list %v", got)
+	}
+	if _, err := newRoster(&sources{flows: true}).Get(as(admin, identity.RoleAdmin), nightly.ID); !errors.Is(err, invocations.ErrNotFound) {
+		t.Errorf("by id: %v", err)
+	}
+}
+
+// A change looks its agent up with the write scope of its runtime, as
+// updateAssistant and disableMyServiceAccount did: a key needs no read
+// scope beside it, and the read scope alone manages nothing.
+func TestAChangeFindsItsAgentByTheWriteScope(t *testing.T) {
+	for _, c := range []struct {
+		scope string
+		id    uuid.UUID
+	}{{identity.ScopeAssistantWrite, adas.ID}, {identity.ScopeIdentityWrite, adasTool.ID}} {
+		key := as(ada, identity.RoleMember, c.scope)
+		got, err := newRoster(&sources{}).Managed(key, c.id)
+		if err != nil || got.ID != c.id {
+			t.Errorf("with %s: %+v, %v", c.scope, got, err)
+		}
+		_, err = newRoster(&sources{}).Get(key, c.id)
+		if !errors.Is(err, invocations.ErrNotFound) {
+			t.Errorf("read with %s alone: %v", c.scope, err)
+		}
+	}
+	key := as(ada, identity.RoleMember, identity.ScopeAssistantRead, identity.ScopeIdentityRead)
+	if _, err := newRoster(&sources{}).Managed(key, adasTool.ID); !errors.Is(err, invocations.ErrNotFound) {
+		t.Errorf("a change with the read scopes: %v", err)
+	}
+}
+
+// Whether an admin's key reads an agent's log follows the log's own area,
+// agent, not the scope it listed the agents with.
+func TestTheLogIsVisibleByTheLogsArea(t *testing.T) {
+	for _, c := range []struct {
+		scopes []string
+		want   bool
+	}{
+		{[]string{identity.ScopeAssistantRead, identity.ScopeAssistantAdminRead}, false},
+		{[]string{identity.ScopeAssistantRead, identity.ScopeAgentAdminRead}, true},
+	} {
+		p := identity.Principal{UserID: admin, Role: identity.RoleAdmin, KeyID: uuid.NewV7(), Scopes: c.scopes}
+		ctx := identity.WithPrincipal(context.Background(), p.ForOperation(identity.ScopeAssistantRead))
+		got, err := newRoster(&sources{}).Get(ctx, orgs.ID)
+		if err != nil || got.LogVisible != c.want {
+			t.Errorf("%v: %+v, %v", c.scopes, got, err)
+		}
 	}
 }

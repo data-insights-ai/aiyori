@@ -64,10 +64,12 @@ func build(core module.Core, store scheduledmessages.Store, every time.Duration)
 	if core.Background != nil {
 		core.Background("scheduled-messages", module.Round(core.Logger, "scheduled messages round", every, s.Round))
 	}
+	h := httpapi.NewHandlers(s, d, r, core.Message)
 	return module.Provides{
-		API:      api.ScheduledmessagesPart{ScheduledmessagesOperations: httpapi.NewHandlers(s, d, r, core.Message)},
-		Status:   httpapi.Status,
-		Detail:   httpapi.Detail,
-		Personal: httpapi.Personal(s),
+		API:       api.ScheduledmessagesPart{ScheduledmessagesOperations: h},
+		Status:    httpapi.Status,
+		Detail:    httpapi.Detail,
+		Personal:  httpapi.Personal(s),
+		Proposals: h.Proposals(),
 	}, nil
 }

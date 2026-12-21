@@ -50,7 +50,7 @@ func run(ada, bot uuid.UUID, trigger runs.Trigger, minute int) runs.Run {
 	switch trigger {
 	case runs.TriggerEvaluation:
 		r.ChannelID, r.MessageID = uuid.UUID{}, uuid.UUID{}
-	case runs.TriggerCommand:
+	case runs.TriggerCommand, runs.TriggerEmbed, runs.TriggerSearch:
 		r.MessageID = uuid.UUID{}
 	}
 	return r

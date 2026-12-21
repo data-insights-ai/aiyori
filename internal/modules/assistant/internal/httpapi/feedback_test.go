@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // noMessages lets nobody read an answer in chat.
@@ -21,13 +22,19 @@ func (noMessages) Message(context.Context, uuid.UUID) (chat.MessageView, error) 
 }
 
 func TestVersionsAndEvaluationsThroughTheAPI(t *testing.T) {
-	h := newServer(t)
-	created := decode[api.Assistant](t, do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
-		DisplayName: "Desk", Owner: api.AssistantOwnerOrganization, Provider: "anthropic", Model: "claude-sonnet-5-5", Instructions: new("Be brief."),
-	}), http.StatusCreated)
-	path := "/assistants/" + created.Id.String()
-	decode[api.Assistant](t, do(t, h, http.MethodPatch, path, api.AssistantChange{Instructions: new("Be kind.")}), http.StatusOK)
-	versions := decode[api.AssistantVersionList](t, do(t, h, http.MethodGet, path+"/versions", nil), http.StatusOK)
+	h, handlers := newHandlers(t)
+	ctx := identity.WithPrincipal(t.Context(), asAdmin)
+	created, err := handlers.CreateHosted(ctx, "Desk", api.AgentOwnerOrganization, api.HostedAgentSettings{
+		Provider: "anthropic", Model: "claude-sonnet-5-5", Instructions: new("Be brief."),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/agents/" + created.Id.String()
+	if _, err := handlers.ChangeHosted(ctx, uuid.UUID(created.Id), api.HostedAgentChange{Instructions: new("Be kind.")}); err != nil {
+		t.Fatal(err)
+	}
+	versions := decode[api.AgentVersionList](t, do(t, h, http.MethodGet, path+"/versions", nil), http.StatusOK)
 	if len(versions.Items) != 2 || !versions.Items[0].Current || versions.Items[1].Instructions != "Be brief." {
 		t.Fatalf("versions %+v", versions)
 	}
@@ -72,12 +79,16 @@ func TestVersionsAndEvaluationsThroughTheAPI(t *testing.T) {
 // Past the hourly limit of evaluations a start answers 429, whichever
 // assistant it compares.
 func TestEvaluationsPastTheHourlyLimitAnswer429(t *testing.T) {
-	h := newServer(t)
+	h, handlers := newHandlers(t)
+	ctx := identity.WithPrincipal(t.Context(), asAdmin)
 	for i, want := range []int{http.StatusAccepted, http.StatusTooManyRequests} {
-		created := decode[api.Assistant](t, do(t, h, http.MethodPost, "/assistants", api.AssistantRequest{
-			DisplayName: fmt.Sprintf("Desk %d", i), Owner: api.AssistantOwnerOrganization, Provider: "anthropic", Model: "claude-sonnet-5-5",
-		}), http.StatusCreated)
-		path := "/assistants/" + created.Id.String()
+		created, err := handlers.CreateHosted(ctx, fmt.Sprintf("Desk %d", i), api.AgentOwnerOrganization, api.HostedAgentSettings{
+			Provider: "anthropic", Model: "claude-sonnet-5-5",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := "/agents/" + created.Id.String()
 		set := decode[api.EvaluationSet](t, do(t, h, http.MethodPost, path+"/evaluation-sets", api.EvaluationSetRequest{
 			Name: "Support", Questions: []string{"a"},
 		}), http.StatusCreated)
@@ -100,5 +111,31 @@ func TestAnAnswerNobodyMayReadIsNotRated(t *testing.T) {
 	}
 	if rec := do(t, h, http.MethodGet, "/answer-ratings", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("no answer named: %d", rec.Code)
+	}
+}
+
+// managedElsewhere manages one agent of the other runtime.
+type managedElsewhere struct{ id uuid.UUID }
+
+func (m managedElsewhere) WrongRuntime(_ context.Context, id uuid.UUID, _ identity.Runtime) error {
+	if id == m.id {
+		return identity.ErrWrongRuntime
+	}
+	return nil
+}
+
+// An external agent's versions, evaluation sets and evaluations answer
+// wrongRuntime to whoever manages it, and not found for every other id,
+// as before (ADR 0040).
+func TestVersionsAndEvaluationsOfTheOtherRuntimeAnswerWrongRuntime(t *testing.T) {
+	outside := uuid.NewV7()
+	h, _ := newHandlers(t, managedElsewhere{outside})
+	for _, sub := range []string{"/versions", "/evaluation-sets", "/evaluations"} {
+		if rec := do(t, h, http.MethodGet, "/agents/"+outside.String()+sub, nil); rec.Code != http.StatusConflict {
+			t.Errorf("%s of the manager's: %d %s", sub, rec.Code, rec.Body)
+		}
+		if rec := do(t, h, http.MethodGet, "/agents/"+uuid.NewV7().String()+sub, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("%s of any other id: %d", sub, rec.Code)
+		}
 	}
 }

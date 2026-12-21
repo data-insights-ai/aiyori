@@ -41,8 +41,7 @@ type Limits struct {
 	RunDepth int
 	// StepsPerDefinition counts nested steps too.
 	StepsPerDefinition int
-	// BranchesPerParallel holds a parallel step's branches; the kind comes
-	// with 0.6.0, until then the policy only keeps the value.
+	// BranchesPerParallel holds a parallel step's branches.
 	BranchesPerParallel int
 	// MinIntervalMinutes is the shortest interval of a schedule (and of
 	// repeat, from 0.6.0). Its ceiling is a floor: no policy goes below.
@@ -89,14 +88,15 @@ const maxDataPerRun = 1 << 30
 
 // CheckCeilings reports operator ceilings c that the release cannot keep:
 // more steps than a definition holds, a floor of more than a day, fewer
-// than two branches or more data per run than maxDataPerRun.
+// than two branches or more than a parallel step holds, or more data per
+// run than maxDataPerRun.
 func (c Limits) CheckCeilings() error {
 	var errs []error
 	if c.StepsPerDefinition > definition.MaxSteps {
 		errs = append(errs, redact.Safef("WORKFLOWS_MAX_STEPS must be at most %d", definition.MaxSteps))
 	}
-	if c.BranchesPerParallel < minBranches {
-		errs = append(errs, redact.Safef("WORKFLOWS_MAX_BRANCHES must be at least %d", minBranches))
+	if c.BranchesPerParallel < minBranches || c.BranchesPerParallel > definition.MaxBranches {
+		errs = append(errs, redact.Safef("WORKFLOWS_MAX_BRANCHES must be %d to %d", minBranches, definition.MaxBranches))
 	}
 	if c.MinIntervalMinutes > definition.MaxIntervalMinutes {
 		errs = append(errs, redact.Safef("WORKFLOWS_MIN_INTERVAL_MINUTES must be at most %d", definition.MaxIntervalMinutes))
@@ -138,6 +138,12 @@ type Policy struct {
 	// StepKinds are the step kinds workflows may use; nil, every kind.
 	StepKinds []string
 	Limits    Limits
+	// PersonWorkflows lets every person keep workflows of their own (scope
+	// person); off, none is created, changed into a new version, enabled
+	// or run, and the ones there stay for their persons to read and delete.
+	PersonWorkflows bool
+	// WorkflowsPerPerson is how many workflows of their own a person keeps.
+	WorkflowsPerPerson int
 	// RetentionDays is how long a run's data is kept after the run ended,
 	// when shorter than its channel's retention; 0 leaves the channel's.
 	RetentionDays int
@@ -149,8 +155,15 @@ type Policy struct {
 
 // DefaultPolicy holds until an admin sets one.
 func DefaultPolicy() Policy {
-	return Policy{Creators: CreatorsManagers, Limits: DefaultLimits}
+	return Policy{Creators: CreatorsManagers, Limits: DefaultLimits, PersonWorkflows: true, WorkflowsPerPerson: DefaultWorkflowsPerPerson}
 }
+
+// DefaultWorkflowsPerPerson and MaxWorkflowsPerPerson bound the workflows
+// of a person's own: the default, and the most a policy allows.
+const (
+	DefaultWorkflowsPerPerson = 50
+	MaxWorkflowsPerPerson     = 1000
+)
 
 // MaxRetentionDays is the longest retention a policy names.
 const MaxRetentionDays = 36500
@@ -191,6 +204,9 @@ func (p Policy) check(c Limits) []Problem {
 		if v < lo || v > hi {
 			out = append(out, problem("/limits/"+l.name, bound, definition.Params{"min": lo, "max": hi}))
 		}
+	}
+	if p.WorkflowsPerPerson < 1 || p.WorkflowsPerPerson > MaxWorkflowsPerPerson {
+		out = append(out, problem("/workflowsPerPerson", definition.CodeLimitCeiling, definition.Params{"min": 1, "max": MaxWorkflowsPerPerson}))
 	}
 	if p.RetentionDays < 0 || p.RetentionDays > MaxRetentionDays {
 		out = append(out, problem("/retentionDays", definition.CodeRetention, definition.Params{"max": MaxRetentionDays}))
@@ -246,6 +262,7 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 	}
 	details := map[string]string{
 		"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds, "retentionDays": strconv.Itoa(in.RetentionDays),
+		"personWorkflows": strconv.FormatBool(in.PersonWorkflows), "workflowsPerPerson": strconv.Itoa(in.WorkflowsPerPerson),
 	}
 	for _, l := range limitFields {
 		details[l.name] = strconv.Itoa(*l.of(&in.Limits))
@@ -285,12 +302,17 @@ func (s *Service) CheckDefinition(ctx context.Context, raw []byte) ([]Problem, e
 }
 
 // notAllowed lists what of a definition pol does not allow: a step of a
-// kind it leaves out, more steps than it holds, a schedule that fires
-// more often than its shortest interval.
+// kind it leaves out, more steps than it holds, a parallel step of more
+// branches, a schedule that fires more often than its shortest interval.
 func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
 	if checked.Steps > pol.Limits.StepsPerDefinition {
 		out = append(out, problem("/definition/steps", definition.CodePolicySteps, definition.Params{"max": pol.Limits.StepsPerDefinition}))
+	}
+	for _, b := range checked.Branches {
+		if b.Count > pol.Limits.BranchesPerParallel {
+			out = append(out, problem("/definition"+b.Path, definition.CodePolicyBranches, definition.Params{"max": pol.Limits.BranchesPerParallel}))
+		}
 	}
 	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
 		out = append(out, problem("/definition"+iv.Path, definition.CodePolicyInterval, definition.Params{"min": pol.Limits.MinIntervalMinutes}))

@@ -13,6 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
@@ -27,10 +29,24 @@ import (
 func core(t *testing.T) module.Core {
 	c := moduletest.Core(t)
 	c.Needed = map[string]any{
-		memory.ModuleName:    memory.NewService(memorytest.NewStore(), nil, nil, nil),
-		reminders.ModuleName: reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
+		memory.ModuleName:       memory.NewService(memorytest.NewStore(), nil, nil, nil),
+		reminders.ModuleName:    reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
+		integrations.ModuleName: integrationsOf(t),
 	}
 	return c
+}
+
+// integrationsOf is the integrations module's service on its fakes.
+func integrationsOf(t *testing.T) *integrations.Service {
+	t.Helper()
+	s, err := integrations.NewService(integrations.Deps{
+		Store: integrationstest.NewStore(), Hosts: integrationstest.Hosts{}, Sealer: integrationstest.NewSealer(),
+		SecretOf: func([]byte) string { return "secret" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 // The module answers its operations and its workflows' slash commands,
@@ -56,7 +72,7 @@ func (w *wakes) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time)
 }
 
 // What a waiting step waits for reaches the engine, which wakes the step
-// by its message, the step's effect id: a decision on an entry step's
+// by its message, the step's effect id: a decision on a record step's
 // proposal (memory's event), a poll step's poll that closed (chat's).
 func TestTheModuleHearsWhatAWaitingStepWaitsFor(t *testing.T) {
 	for event, other := range map[string]string{
@@ -166,5 +182,28 @@ func TestALabelChangeTellsTheMenusOfAWorkspaceCommand(t *testing.T) {
 	err = hear(t.Context(), payload)
 	if err != nil || !slices.ContainsFunc(store.Events(), func(e workflows.Event) bool { return e.Commands }) {
 		t.Errorf("with a command: %v %+v", err, store.Events())
+	}
+}
+
+// An entry's change, memory's event, reaches the engine, which looks for
+// the recordChanged triggers of its channel.
+func TestTheModuleHearsAnEntrysChange(t *testing.T) {
+	store := &joins{Store: &workflowstest.Store{}}
+	p, err := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(memory.EntriesChanged)]
+	if hear == nil {
+		t.Fatal("the module does not hear channel-entries.changed")
+	}
+	payload := `{"type":"channel-entries.changed","channelId":"` + uuid.NewV7().String() + `","entryId":"` + uuid.NewV7().String() + `","change":"done"}`
+	err = hear(t.Context(), []byte(payload))
+	if err != nil {
+		t.Error(err)
+	}
+	err = hear(t.Context(), []byte(`{"channelId":1}`))
+	if err == nil {
+		t.Error("a payload that is no event was heard")
 	}
 }

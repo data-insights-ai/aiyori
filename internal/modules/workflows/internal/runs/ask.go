@@ -71,10 +71,33 @@ func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
 	}
 	deadline := deadlineOf(a)
 	done := len(page.Items) > 0 && (!all || len(page.Items) >= len(people))
+	waiting := yetToAnswer(people, page.Items)
 	if done || !a.now.Before(deadline) {
+		waiting = nil
+	}
+	// Whom it waits for find it among what waits for them (listProposals).
+	asked := workflows.Asked{
+		MessageID: p.m.ID, RunID: a.r.ID, ChannelID: p.place, ThreadRootID: p.m.ThreadRootID, AccountID: posterID(a.w),
+		CreatedAt: a.claim.StartedAt, ExpiresAt: deadline,
+	}
+	if err := s.p.Store.SetAsked(ctx, asked, waiting); err != nil {
+		return outcome{}, err
+	}
+	if waiting == nil {
 		return s.asked(ctx, a, p, page.Items, !done)
 	}
 	return s.waitForAnswers(a, p, people, page.Items, deadline)
+}
+
+// yetToAnswer are those of people who gave no answer yet; nil for none.
+func yetToAnswer(people []uuid.UUID, answers []chat.InteractionAnswer) []uuid.UUID {
+	var out []uuid.UUID
+	for _, person := range people {
+		if !slices.ContainsFunc(answers, func(ans chat.InteractionAnswer) bool { return ans.UserID == person }) {
+			out = append(out, person)
+		}
+	}
+	return out
 }
 
 // maxAnswers reads every answer of an ask in one page: it names at most

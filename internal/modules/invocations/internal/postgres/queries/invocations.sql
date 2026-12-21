@@ -225,3 +225,16 @@ FROM invocations.handles h
 WHERE h.invocation_id = i.id AND i.closed_at IS NULL AND i.runtime = 'external' AND NOT i.member
     AND (h.ended_at IS NOT NULL OR h.expires_at <= sqlc.arg(at)::timestamptz)
 RETURNING i.id;
+
+-- name: BusiestAskers :many
+-- The askers with the most invocations the caps count since a time; a
+-- wake no person asked has the nil asker and is no asker's.
+SELECT asker_id AS id, count(*)::integer AS used FROM invocations.invocations
+WHERE created_at > sqlc.arg(since) AND trigger <> ALL(sqlc.arg(uncapped)::text[])
+    AND asker_id <> '00000000-0000-0000-0000-000000000000'
+GROUP BY asker_id ORDER BY used DESC, asker_id LIMIT sqlc.arg(max);
+
+-- name: BusiestChannels :many
+SELECT channel_id AS id, count(*)::integer AS used FROM invocations.invocations
+WHERE created_at > sqlc.arg(since) AND trigger <> ALL(sqlc.arg(uncapped)::text[])
+GROUP BY channel_id ORDER BY used DESC, channel_id LIMIT sqlc.arg(max);

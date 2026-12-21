@@ -232,7 +232,7 @@ func TestAPolicyOfAdminsHoldsAnAdminsKeyToItsScopes(t *testing.T) {
 func TestThePolicyNarrowsStepKindsAndWorkflowsPerChannel(t *testing.T) {
 	w := newWorld(t)
 	w.setPolicy(t, func(p *workflows.Policy) {
-		p.StepKinds = []string{"assistant"}
+		p.StepKinds = []string{"agent"}
 		p.Limits.WorkflowsPerChannel = 1
 	})
 	v, err := w.s.Validate(w.as(w.owner), w.request(w.welcome()))
@@ -240,7 +240,7 @@ func TestThePolicyNarrowsStepKindsAndWorkflowsPerChannel(t *testing.T) {
 		!strings.Contains(v.Problems[0].Message, "policy") {
 		t.Fatalf("problems %+v, %v; want the post step's kind", v.Problems, err)
 	}
-	if !slices.Equal(v.Allowed.StepKinds, []string{"assistant"}) || v.Allowed.Limits.WorkflowsPerChannel != 1 {
+	if !slices.Equal(v.Allowed.StepKinds, []string{"agent"}) || v.Allowed.Limits.WorkflowsPerChannel != 1 {
 		t.Errorf("allowed %+v", v.Allowed)
 	}
 	w.setPolicy(t, func(p *workflows.Policy) { p.StepKinds = nil })

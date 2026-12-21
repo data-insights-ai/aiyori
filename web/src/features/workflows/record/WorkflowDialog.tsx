@@ -29,10 +29,11 @@ import {
   useReason,
   useTrigger,
 } from './describe';
+import { WorkflowEndpoints } from '../endpoints';
 import { WorkflowAutonomy } from './WorkflowAutonomy';
 
 /** An action of the record that opens a dialog in its place. */
-export type Back = 'edit' | 'start';
+export type Back = 'start';
 
 /**
  * A workflow opened from its row: its state, what starts it, whom it acts
@@ -55,7 +56,7 @@ export function WorkflowDialog({
   channel?: ReactNode;
   onRun: (runId: string) => void;
   onStart: () => void;
-  /** Opens the editor of its trigger and steps. */
+  /** Opens the builder of its trigger and steps. */
   onEdit: () => void;
   onClose: () => void;
   /** The action whose dialog replaced this one and closed: the focus
@@ -104,6 +105,7 @@ export function WorkflowDialog({
         {/* A channel's list shows only its own pause: the overview lists them all. */}
         {workflow.channelId === undefined && <ChannelPauses workflow={workflow} />}
         <WorkflowAutonomy workflow={workflow} />
+        <WorkflowEndpoints workflow={workflow} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>
@@ -140,11 +142,7 @@ function WorkflowActions({
     <Stack gap={8}>
       <Toolbar>
         {workflow.manageable && (
-          <Button
-            variant="secondary"
-            data-autofocus={back === 'edit' || undefined}
-            onClick={onEdit}
-          >
+          <Button variant="secondary" onClick={onEdit}>
             {t('workflows.record.edit')}
           </Button>
         )}

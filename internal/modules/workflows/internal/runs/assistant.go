@@ -17,11 +17,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
-// assistantDeadline is how long an assistant step waits for its answer
+// assistantDeadline is how long an agent step waits for its answer
 // to close; chat closes an answer whose run stalls well before.
 const assistantDeadline = time.Hour
 
-// AnswerChanged wakes the run whose assistant step waits on the answer
+// AnswerChanged wakes the run whose agent step waits on the answer
 // messageID, once the answer closed (chat's answer.updated, which also
 // comes each time a streaming answer grows, so only a close wakes). An
 // answer the owner can no longer read wakes the run too: its step finds
@@ -74,7 +74,7 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // A step that fails after it asked cancels its answer: nothing waits for
 // it any more.
 func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
-	out, err := s.askAssistant(ctx, a)
+	out, err := s.askAgent(ctx, a)
 	if err != nil || out.failed == "" {
 		return out, err
 	}
@@ -84,15 +84,15 @@ func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
 	return out, nil
 }
 
-// askAssistant asks the step's assistant once, and on each wake reads its
+// askAgent asks the step's assistant once, and on each wake reads its
 // answer: closed, the answer says how the step ended; open, the owner and
 // the assistant must still be able to act there.
-func (s *Service) askAssistant(ctx context.Context, a act) (outcome, error) {
+func (s *Service) askAgent(ctx context.Context, a act) (outcome, error) {
 	place, msg, failed, err := s.askPlace(ctx, a)
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	assistantID, err := targetOf(a, "assistantId")
+	assistantID, err := targetOf(a, "agentId")
 	if err != nil {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // an assistant the run does not hold fails the step
 	}
@@ -145,6 +145,11 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 			BilledChannelID: a.r.ChannelID,
 		},
 	}
+	if a.w.Personal() {
+		// A person's own workflow has no channel: its person's personal side
+		// pays, within their own runs of the hour (docs/explanation/workflows.md, "Billing").
+		req.Wake.Personal = true
+	}
 	if a.w.Workspace() {
 		// A workspace workflow's run is for its own account, no person:
 		// only the channel's limits count (docs/explanation/workflows.md, "Billing"). Chat
@@ -166,10 +171,10 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 // answersThere is nil when the assistant answers in place, read as the
 // assistant as identity rebuilds it now, as an event rule's is: an active
 // account, a member of the place, not archived, with the channel's
-// assistants on. Failed as assistantLost, which pauses the workflow,
+// assistants on. Failed as agentLost, which pauses the workflow,
 // when it does not.
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
-	lost := &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+	lost := &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
 	if refused(err) {
 		return lost, nil
@@ -217,7 +222,7 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if root == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = reply.String()
 	}
-	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "assistantId": assistantID.String()})}, nil
+	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "agentId": assistantID.String()})}, nil
 }
 
 // unanswered is how a closed answer without an answer fails its step:
@@ -227,9 +232,9 @@ func unanswered(m chat.MessageView) *outcome {
 	case m.Deleted():
 		return &outcome{failed: workflows.ErrorStepFailed}
 	case limited(m.Answer.Problem):
-		return &outcome{failed: workflows.ErrorAssistantLimit, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
 	case m.Answer.Problem == chat.ProblemNoAccess || m.Answer.Problem == chat.ProblemDisabled:
-		return &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	case m.Answer.Problem != "":
 		return &outcome{failed: workflows.ErrorStepFailed}
 	}
@@ -249,10 +254,10 @@ func limited(p chat.AnswerProblem) bool {
 }
 
 // material is what the instruction's references name, by name: the
-// values the run holds, and each message whose text a reference names
+// values the run holds and each message whose text a reference names
 // ({{trigger.text}}) by its id, never its text, which the assistant's run
-// reads as the owner when it starts. A reference without a value is left
-// out.
+// reads as the owner when it starts. A reference without a value, and an
+// entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
 	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
@@ -260,10 +265,19 @@ func (s *Service) material(a act, instruction string) (map[string]string, map[st
 			values[ref] = v
 			return v, true, nil
 		}
-		if prefix, ok := strings.CutSuffix(ref, ".text"); ok {
-			if id, err := uuid.Parse(a.r.Data[prefix+".message"]); err == nil {
-				messages[ref] = id
-			}
+		prefix, ok := strings.CutSuffix(ref, ".text")
+		if !ok {
+			return "", false, nil
+		}
+		// An entry's text goes to no job: the wake's job carries no text
+		// (chat's wakes), and an entry is no message its run could read.
+		// The assistant gets the entry's id ({{trigger.entry}}) and reads
+		// the channel's record itself.
+		if _, named := a.r.Data[prefix+".entry"]; named {
+			return "", false, nil
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".message"]); err == nil {
+			messages[ref] = id
 		}
 		return "", false, nil
 	})

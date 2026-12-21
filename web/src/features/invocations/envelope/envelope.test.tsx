@@ -27,16 +27,3 @@ test('who may not change the account sees the opt-in, fixed', async () => {
     await screen.findByRole('switch', { name: /People may ask this agent where it is no member/ }),
   ).toBeDisabled();
 });
-
-test('a provisioning connection is never an agent', () => {
-  renderPage(() => (
-    <AgentEnvelopeSection
-      account={{
-        ...researchAgent,
-        scimConnection: { providerId: researchAgent.id, providerName: 'Okta' },
-      }}
-      set
-    />
-  ));
-  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-});

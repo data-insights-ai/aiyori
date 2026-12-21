@@ -9,7 +9,7 @@ import { PeoplePicker } from '../../people/picker';
 import { type FieldProps, useEditing } from './context';
 import { useReferenceLabel } from './TextValue';
 
-// A field that names a place, a person or an assistant takes an id, or a
+// A field that names a place, a person or an agent takes an id, or a
 // whole value of that type the engine produced ({{trigger.author}}), never
 // text (docs/explanation/workflows.md, "Data fills text, never targets"): each is chosen from
 // a list, so nothing else can be typed in.
@@ -28,11 +28,12 @@ function useOptions(type: string, references: FieldProps['references']) {
  * Where a step acts or a trigger listens: the workflow's channel (the
  * field left out), a place the trigger or an earlier step gave, or
  * another channel found by name. A workspace workflow acts in each run's
- * channel and names no other (docs/explanation/workflows.md, "A label as a place").
+ * channel and names no other (docs/explanation/workflows.md, "A label as a place"); a person's
+ * own has no channel and names each place.
  */
 export function PlaceField({ id, field, value, set, text, references }: FieldProps) {
   const { t } = useTranslation();
-  const { workspace } = useEditing();
+  const { workspace, personal } = useEditing();
   const options = useOptions('place', references);
   const [other, setOther] = useState(false);
   const current = typeof value === 'string' ? value : '';
@@ -52,7 +53,13 @@ export function PlaceField({ id, field, value, set, text, references }: FieldPro
       >
         {!field.required && (
           <option value="">
-            {t(workspace ? 'workflows.editor.runChannel' : 'workflows.editor.thisChannel')}
+            {t(
+              personal
+                ? 'workflows.editor.choose'
+                : workspace
+                  ? 'workflows.editor.runChannel'
+                  : 'workflows.editor.thisChannel',
+            )}
           </option>
         )}
         {field.required && <option value="">{t('workflows.editor.choose')}</option>}
@@ -113,9 +120,9 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
   );
 }
 
-/** An enabled assistant by name; an assistant is never a value a run
- * produced. */
-export function AssistantField({ id, field, value, set, text }: FieldProps) {
+/** An enabled agent that runs in Aiyori, by name; an agent is never a
+ * value a run produced. The assistants are the agents of runtime hosted. */
+export function AgentField({ id, field, value, set, text }: FieldProps) {
   const { t } = useTranslation();
   const assistants = useAssistants();
   const current = typeof value === 'string' ? value : '';
@@ -133,7 +140,7 @@ export function AssistantField({ id, field, value, set, text }: FieldProps) {
     >
       <option value="">{t('workflows.editor.choose')}</option>
       {current !== '' && !known && (
-        <option value={current}>{t('workflows.editor.unknownAssistant')}</option>
+        <option value={current}>{t('workflows.editor.unknownAgent')}</option>
       )}
       {enabled.map((a) => (
         <option key={a.id} value={a.id}>

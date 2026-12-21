@@ -40,7 +40,11 @@ func keyedCases(t *testing.T) []areaCase {
 			if op.Extensions["x-api-key"] == false || op.Extensions["x-permission"] == "compliance" {
 				continue
 			}
-			out = append(out, areaCase{op.OperationID, api.OperationScope(method, op), api.Scope(method, op), op.Extensions["x-permission"] == "admin"})
+			operation := api.OperationScope(method, op)
+			if alternatives := api.Scopes(method, op); len(alternatives) > 1 {
+				operation = alternatives[0] // x-runtime-scopes: the area of the scope held
+			}
+			out = append(out, areaCase{op.OperationID, operation, api.Scope(method, op), op.Extensions["x-permission"] == "admin"})
 		}
 	}
 	return out
@@ -164,5 +168,57 @@ func TestTheScopeConstantsAreTheContracts(t *testing.T) {
 	slices.Sort(contract)
 	if !slices.Equal(constants, contract) {
 		t.Errorf("identity's Scope constants %v, the contract's scopes %v", constants, contract)
+	}
+}
+
+// An operation on an agent of either runtime (x-runtime-scopes, ADR 0040)
+// takes the scope of either runtime, and no agent scope: its service
+// checks the one of the agent it acts on.
+func TestAnAgentOperationTakesEitherRuntimesScope(t *testing.T) {
+	scopes, err := httpapi.LoadScopes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, held := range [][]string{{identity.ScopeAssistantWrite}, {identity.ScopeIdentityWrite}} {
+		_, err := callAs(t, scopes, "CreateAgent", held)
+		if err != nil {
+			t.Errorf("createAgent with %v: %v", held, err)
+		}
+	}
+	_, err = callAs(t, scopes, "CreateAgent", []string{identity.ScopeAgentWrite})
+	if !errors.Is(err, httpapi.ErrKeyNotAllowed) {
+		t.Errorf("createAgent with agent:write alone: %v", err)
+	}
+}
+
+// A key that held the scope of an operation /proposals replaced (such as
+// assistant:read and assistant:write for an agent's calls over A2A or
+// AG-UI) still calls its replacement, as one with the proposals' scopes
+// does; a key with neither does not (x-any-scopes).
+func TestAModulesScopeCallsTheProposalsAsTheProposalsScopesDo(t *testing.T) {
+	scopes, err := httpapi.LoadScopes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) { return nil, nil }
+	for _, c := range []struct {
+		operation string
+		scopes    []string
+		ok        bool
+	}{
+		{"ListProposals", []string{identity.ScopeProposalsRead}, true},
+		{"ListProposals", []string{identity.ScopeAssistantRead}, true},
+		{"GetProposal", []string{identity.ScopeSkillRead}, true},
+		{"ListProposals", []string{identity.ScopeChatRead}, false},
+		{"AcceptProposal", []string{identity.ScopeAssistantWrite, identity.ScopeAssistantConfirmationWrite}, true},
+		{"AcceptProposal", []string{identity.ScopeProposalsWrite}, true},
+		{"RejectProposal", []string{identity.ScopeMemoryWrite}, true},
+		{"RejectProposal", []string{identity.ScopeChatWrite}, false},
+	} {
+		p := identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: c.scopes}
+		_, err := scopes.Middleware()(pass, c.operation)(identity.WithPrincipal(t.Context(), p), nil, nil, nil)
+		if (err == nil) != c.ok {
+			t.Errorf("%s with %v: %v, want allowed %v", c.operation, c.scopes, err, c.ok)
+		}
 	}
 }

@@ -138,7 +138,7 @@ test('Enter on the menu completes; a public command posts in the channel', async
   expect(await within(list).findByText('production')).toBeInTheDocument();
   const answer = within(list).getAllByRole('article').at(-1) ?? list;
   expect(within(answer).getByText('Deploy')).toBeInTheDocument();
-  expect(within(answer).getByText('App')).toBeInTheDocument();
+  expect(within(answer).getByText('Workflow')).toBeInTheDocument();
 });
 
 test('/poll posts a poll; too few options answer with the usage, other refusals with their reason', async () => {
@@ -223,9 +223,9 @@ test('a webhook message shows its account with the App badge', async () => {
   renderAt(`/channels/${engineering}`);
   const list = await messages();
   const item = await within(list).findByRole('article', { name: /^Deploy bot at/ });
-  expect(within(item).getByText('App')).toBeInTheDocument();
+  expect(within(item).getByText('Workflow')).toBeInTheDocument();
   expect(within(item).getByText('Deployed').tagName).toBe('STRONG');
-  expect(within(list).getAllByText('App')).toHaveLength(1);
+  expect(within(list).getAllByText('Workflow')).toHaveLength(1);
 });
 
 test('an incoming webhook is created and its URL shown once', async () => {

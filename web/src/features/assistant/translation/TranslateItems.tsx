@@ -17,7 +17,7 @@ export function TranslateItems({ message, close }: { message: Message; close: ()
   const shown =
     channel !== undefined &&
     !channel.encrypted &&
-    channel.assistantMode !== 'off' &&
+    channel.agentMode !== 'off' &&
     message.markdown !== '';
   if (!shown) return null;
   const item = closingItem(close);
@@ -32,7 +32,7 @@ export function TranslateItems({ message, close }: { message: Message; close: ()
       },
       {
         onError: () => {
-          toast({ title: t('assistants.translation.failed') });
+          toast({ title: t('agents.translation.failed') });
         },
       },
     );
@@ -40,11 +40,11 @@ export function TranslateItems({ message, close }: { message: Message; close: ()
   const inThread = message.threadRootId !== undefined || message.replyCount > 0;
   return (
     <>
-      {item(t('assistants.translation.translate'), () => {
+      {item(t('agents.translation.translate'), () => {
         run(false);
       })}
       {inThread &&
-        item(t('assistants.translation.translateThread'), () => {
+        item(t('agents.translation.translateThread'), () => {
           run(true);
         })}
     </>

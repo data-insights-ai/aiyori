@@ -15,21 +15,21 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
-// ListAssistantTasks implements api.StrictServerInterface.
-func (h *Handlers) ListAssistantTasks(ctx context.Context, r api.ListAssistantTasksRequestObject) (api.ListAssistantTasksResponseObject, error) {
+// ListAgentTasks implements api.StrictServerInterface.
+func (h *Handlers) ListAgentTasks(ctx context.Context, r api.ListAgentTasksRequestObject) (api.ListAgentTasksResponseObject, error) {
 	after, err := paging.Cursor(r.Params.Cursor, tasks.ErrInvalidInput)
 	if err != nil {
 		return nil, err
 	}
 	var assistantID uuid.UUID
-	if r.Params.AssistantId != nil {
-		assistantID = uuid.UUID(*r.Params.AssistantId)
+	if r.Params.AgentId != nil {
+		assistantID = uuid.UUID(*r.Params.AgentId)
 	}
 	p, err := h.tasks.AssistantTasks(ctx, assistantID, after, maybe.Value(r.Params.Limit))
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.AssistantTask, len(p.Items))
+	items := make([]api.AgentTask, len(p.Items))
 	for i, t := range p.Items {
 		items[i] = toAssistantTask(t)
 	}
@@ -37,40 +37,40 @@ func (h *Handlers) ListAssistantTasks(ctx context.Context, r api.ListAssistantTa
 	if p.Next != (uuid.UUID{}) {
 		next = new(p.Next.String())
 	}
-	return api.ListAssistantTasks200JSONResponse{Items: items, NextCursor: next}, nil
+	return api.ListAgentTasks200JSONResponse{Items: items, NextCursor: next}, nil
 }
 
-// CancelAssistantTask implements api.StrictServerInterface.
-func (h *Handlers) CancelAssistantTask(ctx context.Context, r api.CancelAssistantTaskRequestObject) (api.CancelAssistantTaskResponseObject, error) {
-	if err := h.tasks.CancelAssistantTask(ctx, uuid.UUID(r.AssistantTaskId)); err != nil {
+// CancelAgentTask implements api.StrictServerInterface.
+func (h *Handlers) CancelAgentTask(ctx context.Context, r api.CancelAgentTaskRequestObject) (api.CancelAgentTaskResponseObject, error) {
+	if err := h.tasks.CancelAgentTask(ctx, uuid.UUID(r.AgentTaskId)); err != nil {
 		return nil, err
 	}
-	return api.CancelAssistantTask204Response{}, nil
+	return api.CancelAgentTask204Response{}, nil
 }
 
-// CreateAssistantTask implements api.StrictServerInterface.
-func (h *Handlers) CreateAssistantTask(ctx context.Context, r api.CreateAssistantTaskRequestObject) (api.CreateAssistantTaskResponseObject, error) {
+// CreateAgentTask implements api.StrictServerInterface.
+func (h *Handlers) CreateAgentTask(ctx context.Context, r api.CreateAgentTaskRequestObject) (api.CreateAgentTaskResponseObject, error) {
 	b := r.Body
 	in := tasks.NewRecurring{Instruction: b.Instruction, First: b.FirstRunAt, Repeat: tasks.Repeat(b.Repeat), TimeZone: b.TimeZone}
 	if b.ChannelId != nil {
 		in.ChannelID = uuid.UUID(*b.ChannelId)
 	}
-	t, err := h.tasks.SetRecurring(ctx, uuid.UUID(b.AssistantId), in)
+	t, err := h.tasks.SetRecurring(ctx, uuid.UUID(b.AgentId), in)
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateAssistantTask201JSONResponse(toAssistantTask(t)), nil
+	return api.CreateAgentTask201JSONResponse(toAssistantTask(t)), nil
 }
 
-func toAssistantTask(t tasks.AssistantTask) api.AssistantTask {
-	out := api.AssistantTask{
-		Id: types.UUID(t.ID), Kind: api.AssistantTaskKind(t.Kind), AssistantId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
+func toAssistantTask(t tasks.AssistantTask) api.AgentTask {
+	out := api.AgentTask{
+		Id: types.UUID(t.ID), Kind: api.AgentTaskKind(t.Kind), AgentId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),
 		ChannelId: taskID(t.ChannelID), ThreadRootId: taskID(t.ThreadRootID), Instruction: optional(t.Instruction),
 		RunAt: taskTime(t.RunAt), TimeZone: optional(t.TimeZone), Tool: optional(t.Tool), Status: optional(t.Status),
 		Canceled: t.Canceled, Withheld: t.Withheld, CreatedAt: t.CreatedAt,
 	}
 	if t.Repeat != "" {
-		out.Repeat = new(api.AssistantTaskRepeat(t.Repeat))
+		out.Repeat = new(api.AgentTaskRepeat(t.Repeat))
 	}
 	return out
 }

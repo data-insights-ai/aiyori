@@ -15,8 +15,9 @@ paths:
       description: >-
         Entries in effect count (inEffect): those a person confirmed, and
         automation's in a channel that acts; any other proposal waits for
-        a person to confirm or reject it. Changes reach channel:<id> as
-        channel-entries.changed.
+        a person to accept or reject it (listProposals, kind recordEntry).
+        Changes reach channel:<id> as channel-entries.changed, and a
+        proposal's as proposals.changed too.
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -69,7 +70,7 @@ paths:
       summary: Propose entries for a channel's record, each linked to a message of the channel.
       description: >-
         Each stays a proposal until a person who may post in the channel
-        confirms it (confirmChannelEntry) or rejects it (deleteChannelEntry).
+        accepts it (acceptProposal) or rejects it (rejectProposal).
         A channel holds at most 200 proposals; an end-to-end encrypted channel
         keeps no record.
       tags: [memory]
@@ -97,7 +98,7 @@ paths:
       operationId: updateChannelEntry
       summary: Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
       description: >-
-        Assistants and service accounts get 403. For an action item in effect
+        Agents get 403. For an action item in effect
         (confirmed, or by automation where the channel acts), a new owner or
         date replaces the owner's reminder and tells them in their inbox;
         closing it removes both.
@@ -121,7 +122,7 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteChannelEntry
-      summary: Reject a proposal, or remove a confirmed entry.
+      summary: Remove an entry, or reject a proposal as rejectProposal does.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -130,47 +131,18 @@ paths:
           description: Removed.
         default:
           $ref: "#/components/responses/Problem"
-  /channel-entries/{entryId}/confirmation:
+  /agents/{agentId}/notes:
     parameters:
-      - $ref: "#/components/parameters/EntryId"
-    post:
-      operationId: confirmChannelEntry
-      summary: Confirm a proposal, with edits.
-      description: >-
-        Assistants and service accounts get 403, an entry already confirmed
-        409. An action item needs an owner who reads the channel and a due
-        date within a year; it goes into the owner's inbox (source
-        actionItem) and becomes their reminder on that date.
-      tags: [memory]
-      x-permission: channel member, a person
-      x-channels: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ChannelEntryConfirmation"
-      responses:
-        "200":
-          description: The confirmed entry.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ChannelEntry"
-        default:
-          $ref: "#/components/responses/Problem"
-  /assistants/{assistantId}/notes:
-    parameters:
-      - $ref: "#/components/parameters/AssistantId"
+      - $ref: "#/components/parameters/AgentId"
     get:
-      operationId: listAssistantNotes
-      summary: List the caller's notes for one of their own assistants, oldest first.
+      operationId: listAgentNotes
+      summary: List the caller's notes for one of their own hosted agents, oldest first.
       description: >-
         Preferences and context the assistant reads in the caller's own
         runs (their direct conversation with it, its tasks, their slash
         commands). Only the caller sees them, admins included; another
-        person's assistant is 404. Changes reach the caller's user:<id> as
-        assistant-notes.changed.
+        person's assistant is 404, an external agent 409 wrongRuntime. Changes reach the caller's user:<id> as
+        agent-notes.changed.
       tags: [memory]
       x-permission: owner
       responses:
@@ -179,12 +151,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNoteList"
+                $ref: "#/components/schemas/AgentNoteList"
         default:
           $ref: "#/components/responses/Problem"
     post:
-      operationId: createAssistantNote
-      summary: Add a note for one of the caller's own assistants.
+      operationId: createAgentNote
+      summary: Add a note for one of the caller's own hosted agents; 409 wrongRuntime for an external one.
       tags: [memory]
       x-permission: owner
       requestBody:
@@ -192,21 +164,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantNoteRequest"
+              $ref: "#/components/schemas/AgentNoteRequest"
       responses:
         "201":
           description: The note.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNote"
+                $ref: "#/components/schemas/AgentNote"
         default:
           $ref: "#/components/responses/Problem"
-  /assistant-notes/{noteId}:
+  /agent-notes/{noteId}:
     parameters:
       - $ref: "#/components/parameters/NoteId"
     patch:
-      operationId: updateAssistantNote
+      operationId: updateAgentNote
       summary: Change the text of one of the caller's notes.
       tags: [memory]
       x-permission: owner
@@ -215,18 +187,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantNoteRequest"
+              $ref: "#/components/schemas/AgentNoteRequest"
       responses:
         "200":
           description: The changed note.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AssistantNote"
+                $ref: "#/components/schemas/AgentNote"
         default:
           $ref: "#/components/responses/Problem"
     delete:
-      operationId: deleteAssistantNote
+      operationId: deleteAgentNote
       summary: Remove one of the caller's notes.
       tags: [memory]
       x-permission: owner
@@ -353,11 +325,11 @@ components:
       properties:
         kind:
           type: string
-          enum: [person, assistant, workflow, poll]
+          enum: [person, agent, workflow, poll]
         runId:
           type: string
           format: uuid
-          description: The assistant's answer or the workflow run that wrote it.
+          description: The agent's answer or the workflow run that wrote it.
     ChannelEntryForeignInput:
       type: object
       additionalProperties: false
@@ -437,7 +409,7 @@ components:
     ChannelEntryConfirmation:
       type: object
       additionalProperties: false
-      description: Edits made while confirming; each absent field stays as proposed.
+      description: acceptProposal's edits of a recordEntry; each absent field stays as proposed.
       properties:
         text:
           type: string
@@ -467,15 +439,15 @@ components:
         closed:
           type: boolean
           description: Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
-    AssistantNote:
+    AgentNote:
       type: object
       additionalProperties: false
-      required: [id, assistantId, text, createdAt, updatedAt]
+      required: [id, agentId, text, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
-        assistantId:
+        agentId:
           type: string
           format: uuid
         text:
@@ -487,7 +459,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-    AssistantNoteList:
+    AgentNoteList:
       type: object
       additionalProperties: false
       required: [items]
@@ -495,11 +467,11 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/AssistantNote"
+            $ref: "#/components/schemas/AgentNote"
         nextCursor:
           type: string
           description: Absent after the last page.
-    AssistantNoteRequest:
+    AgentNoteRequest:
       type: object
       additionalProperties: false
       required: [text]
@@ -509,11 +481,11 @@ components:
           minLength: 1
           maxLength: 1000
 x-personal-data:
-  assistantNotes:
+  agentNotes:
     type: array
     description: The notes the person gave their own assistants.
     items:
-      $ref: "#/components/schemas/AssistantNote"
+      $ref: "#/components/schemas/AgentNote"
   channelEntries:
     type: array
     description: The channels' entries that name the person as owner, proposer, the one an assistant proposed for, or who confirmed.

@@ -16,6 +16,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/guests"
 	"github.com/data-insights-ai/aiyori/internal/identity/hosts"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -26,7 +27,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/pictures"
 	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 	"github.com/data-insights-ai/aiyori/internal/identity/visitors"
@@ -38,7 +38,7 @@ type Store interface {
 	identity.Store
 	people.Store
 	passkeys.Store
-	serviceaccounts.Store
+	externalagents.Store
 	invitations.Store
 	guests.Store
 	hosts.Store

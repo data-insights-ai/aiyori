@@ -8,7 +8,7 @@ depends: [TPL-10]
 docs/explanation/templates.md, "Applied templates". Nothing updates by itself; an update
 runs as the caller with the rights applying needs, and keeps what
 people edited. Removing an applied template is done
-(`removeAppliedAssistantTemplate`); `archiveChannels` comes with the
+(`removeAppliedAgentTemplate`); `archiveChannels` comes with the
 `channel` part (TPL-2).
 
 Done when:

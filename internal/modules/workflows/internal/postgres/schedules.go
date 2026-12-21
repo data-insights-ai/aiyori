@@ -161,7 +161,7 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fi
 		w := toWorkflow(gen.WorkflowRow{
 			ID: row.ID, Scope: row.Scope, ChannelID: row.ChannelID, OwnerID: row.OwnerID, Name: row.Name, Enabled: row.Enabled,
 			Version: row.Version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Definition: row.Definition, AccountID: row.AccountID,
-			Autonomy: row.Autonomy, PausedReason: row.PausedReason, LabelID: row.LabelID,
+			Autonomy: row.Autonomy, PausedReason: row.PausedReason, LabelID: row.LabelID, PersonID: row.PersonID,
 		})
 		var due time.Time
 		if row.DueAt != nil {
@@ -223,22 +223,13 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 	var n int64
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := q.LockHolds(ctx); err != nil {
-			return err
-		}
-		h, err := held(ctx)
+		h, err := holdsIn(ctx, q, held)
 		if err != nil {
 			return err
 		}
-		// A nil list would reach PostgreSQL as NULL, which keeps every run.
-		h.Channels, h.Custodians = nonNil(h.Channels), nonNil(h.Custodians)
-		custodians := make([]string, len(h.Custodians))
-		for i, c := range h.Custodians {
-			custodians[i] = c.String()
-		}
 		n, err = q.ExpireRunData(ctx, gen.ExpireRunDataParams{
 			Before: e.Before, ChannelID: e.Channel, HeldChannels: h.Channels, Custodians: h.Custodians,
-			CustodianIds: custodians, MaxRuns: safecast.IntToInt32(limit),
+			MaxRuns: safecast.IntToInt32(limit),
 		})
 		return err
 	})
@@ -253,15 +244,22 @@ func nonNil(ids []uuid.UUID) []uuid.UUID {
 }
 
 // AbandonedSteps implements workflows.RunStore.
-func (s *Store) AbandonedSteps(ctx context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
-	rows, err := s.q(ctx).AbandonedSteps(ctx, gen.AbandonedStepsParams{Kind: kind, MaxSteps: safecast.IntToInt32(limit)})
+func (s *Store) AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]workflows.Abandoned, error) {
+	rows, err := s.q(ctx).AbandonedSteps(ctx, gen.AbandonedStepsParams{Kind: kind, WorkflowID: workflowID, MaxSteps: safecast.IntToInt32(limit)})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]workflows.Abandoned, 0, len(rows))
 	for _, r := range rows {
+		owner := orZero(r.OwnerID)
+		if r.PersonID != nil {
+			owner = *r.PersonID
+		}
 		out = append(out, workflows.Abandoned{
 			RunID: r.RunID, WorkflowID: r.WorkflowID, RunState: workflows.RunState(r.RunState), RunError: orEmpty(r.RunError),
+			Workflow: workflows.Workflow{
+				ID: r.WorkflowID, Scope: workflows.Scope(r.Scope), OwnerID: owner, AccountID: orZero(r.AccountID),
+			},
 			Step: workflows.StepRun{
 				Path: r.Path, StepID: r.StepID, Kind: r.Kind, State: workflows.StepRunning, EffectID: r.EffectID, StartedAt: r.StartedAt,
 			},
@@ -297,4 +295,14 @@ func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end
 		return cancel(ctx)
 	})
 	return settled && err == nil, err
+}
+
+// BusiestWorkflows implements workflows.RunStore.
+func (s *Store) BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]workflows.RunUse, error) {
+	rows, err := s.q(ctx).BusiestWorkflows(ctx, gen.BusiestWorkflowsParams{Since: since, Max: safecast.IntToInt32(n)})
+	out := make([]workflows.RunUse, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.RunUse{WorkflowID: r.WorkflowID, Name: r.Name, ChannelID: r.ChannelID, LastHour: int(r.LastHour), Open: int(r.Open)}
+	}
+	return out, err
 }

@@ -15,7 +15,7 @@ const kinds: EventRuleKind[] = ['message', 'file', 'member', 'question', 'action
 interface Draft {
   name: string;
   kind: EventRuleKind;
-  assistantId: string;
+  agentId: string;
   words: string;
   pattern: string;
   senderId: string;
@@ -26,7 +26,7 @@ interface Draft {
 const emptyDraft: Draft = {
   name: '',
   kind: 'message',
-  assistantId: '',
+  agentId: '',
   words: '',
   pattern: '',
   senderId: '',
@@ -62,7 +62,7 @@ function requestOf(draft: Draft, channelId: string): EventRuleRequest {
   const message = draft.kind === 'message';
   return {
     channelId,
-    assistantId: draft.assistantId,
+    agentId: draft.agentId,
     name: draft.name,
     kind: draft.kind,
     ...(message && words.length > 0 ? { words } : {}),
@@ -79,7 +79,8 @@ function useMemberOptions(channelId: string, assistants: boolean) {
   const lookup = usePersonLookup();
   return (useMembers(channelId).data ?? []).flatMap((m) => {
     const e = lookup(m.userId);
-    if (!e || e.disabled || (e.kind === 'assistant') !== assistants) return [];
+    if (!e || e.disabled || (e.kind === 'agent' && e.runtime === 'hosted') !== assistants)
+      return [];
     return [{ id: e.id, name: e.displayName }];
   });
 }
@@ -131,15 +132,15 @@ export function NewEventRule({ channelId, onClose }: { channelId: string; onClos
       </Select>
       <Select
         id={`${id}-assistant`}
-        label={t('eventRules.assistant')}
-        hint={t('eventRules.assistantHint')}
-        value={draft.assistantId}
+        label={t('eventRules.agent')}
+        hint={t('eventRules.agentHint')}
+        value={draft.agentId}
         required
         onChange={(event) => {
-          set({ assistantId: event.target.value });
+          set({ agentId: event.target.value });
         }}
       >
-        <option value="">{t('eventRules.chooseAssistant')}</option>
+        <option value="">{t('eventRules.chooseAgent')}</option>
         {assistants.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name}

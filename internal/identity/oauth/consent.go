@@ -17,8 +17,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
@@ -254,16 +254,16 @@ func (s *Service) checkConsented(req Request, scopes []string) error {
 func (s *Service) account(ctx context.Context, p identity.Principal, a Approval, c identity.OAuthClient) (identity.User, bool, error) {
 	switch {
 	case a.ServiceAccountID != nil && a.NewServiceAccount != "":
-		return identity.User{}, false, fmt.Errorf("%w: serviceAccountId or newServiceAccount, not both", identity.ErrInvalidInput)
+		return identity.User{}, false, fmt.Errorf("%w: agentId or newAgent, not both", identity.ErrInvalidInput)
 	case a.ServiceAccountID != nil:
 		u, err := s.store.UserByID(ctx, *a.ServiceAccountID)
 		switch {
 		case errors.Is(err, identity.ErrNotFound):
-			return identity.User{}, false, fmt.Errorf("%w: serviceAccountId: not a service account of your own", identity.ErrInvalidInput)
+			return identity.User{}, false, fmt.Errorf("%w: agentId: not an external agent of your own", identity.ErrInvalidInput)
 		case err != nil:
 			return identity.User{}, false, err
 		case u.Kind != identity.KindService || u.OwnerID == nil || *u.OwnerID != p.UserID:
-			return identity.User{}, false, fmt.Errorf("%w: serviceAccountId: not a service account of your own", identity.ErrInvalidInput)
+			return identity.User{}, false, fmt.Errorf("%w: agentId: not an external agent of your own", identity.ErrInvalidInput)
 		case u.Disabled:
 			return identity.User{}, false, fmt.Errorf("%w: the service account is disabled", identity.ErrConflict)
 		}
@@ -279,7 +279,7 @@ func (s *Service) account(ctx context.Context, p identity.Principal, a Approval,
 		name = c.Name
 	}
 	personal := true
-	u, err := s.accounts.CreateServiceAccount(ctx, serviceaccounts.NewServiceAccount{DisplayName: name, Personal: &personal})
+	u, err := s.accounts.CreateServiceAccount(ctx, externalagents.NewServiceAccount{DisplayName: name, Personal: &personal})
 	return u, err == nil, err
 }
 

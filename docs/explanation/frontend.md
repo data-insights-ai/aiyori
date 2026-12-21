@@ -126,7 +126,14 @@ check pass.
   (ESLint refuses `refetchInterval`). The realtime client tries to
   connect again at once when the person returns to the tab or the
   browser comes back online, and waits at most 5 s between attempts
-  otherwise. Lost for 10 s, realtime counts as down
+  otherwise. A connection it still counts as up is asked then (and in
+  Chromium when the browser sees another network) whether it still
+  carries anything; one the network dropped without an offline event
+  does not answer within 5 s and is made anew, instead of waiting up
+  to 35 s for the server's next ping. A visible page that sees its clock
+  jump (a laptop that slept) connects anew at once; after a sleep longer
+  than the server's history, its topics refetch. Lost for 10 s, realtime
+  counts as down
   (`src/realtime/status.ts`): the page says so and refetches when the
   person returns to the tab or the browser comes back online. Once it is
   back, each topic recovers what it missed from the server's history; a
@@ -225,7 +232,7 @@ exact keys of each event and fails for an event from
 | the channel labels, a channel's labels | `labels.changed`, `channel_labels.changed` |
 | presence, status, do not disturb | `presence.states` |
 | the sidebar's sections | `sidebar.changed` |
-| the bell, the inbox, notification settings | `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
+| the bell, the inbox, notification settings, Waiting for you | `proposals.changed`, `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
 | names, avatars, the directory, people, assistants | `profile.updated`, `account.created` |
 | who one is; preferences; devices and passkeys | `role.changed`, `preferences.changed`, `passkey.removed`, `session.ended` |
 | the workspace's name, logo and settings | `workspace.updated` |
@@ -239,18 +246,18 @@ exact keys of each event and fails for an event from
 | what a conversation allows agents that are no member (its Agents tab and banner), the workspace's switch | `agent_access.changed`, `agent_settings.changed` |
 | an agent's runtime in its badge, the mention list and the lists of accounts | `agent_runtime.changed` |
 | groups | `group.updated`, `group.member_added`, `group.member_removed` |
-| reminders, scheduled messages, message proposals, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `message-proposals.changed`, `drafts.changed` |
+| reminders, scheduled messages, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `drafts.changed` |
 | encryption groups, keys, devices and welcomes | `encryption.committed`, `encryption.devices_changed`, `encryption.keys_changed`, `encryption.welcomed`, `member.added`, `member.removed` |
 | custom emoji, GIFs, dictation, malware scanning and, for an admin, how many stored files it still has to check, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
 | webhooks, service accounts' webhooks, deliveries, meeting tools, feeds and imports | `webhooks.changed`, `account_webhook.changed`, `delivery.updated`, `meeting_apps.changed`, `meeting_feeds.changed`, `meeting_import.updated` |
-| a channel's record, an assistant's notes and tasks | `channel-entries.changed`, `assistant-notes.changed`, `assistant-tasks.changed` |
+| a channel's record, an assistant's notes and tasks | `channel-entries.changed`, `agent-notes.changed`, `agent-tasks.changed` |
 | a channel's workflows and their limits | `workflow.changed` |
 | a workflow's runs | `workflow_run.changed` |
 | the admins' overview of workflows (to every admin, without ids) | `workflow_overview.changed` |
-| the applied assistant templates (to their owner, or the admins for the organization's, and to who applied them) | `applied-assistant-template.changed` |
-| confirmations, command answers, skills, proposals, AI keys, event rules, ratings, results, evaluations | `assistant.confirmation.updated`, `command.answer.updated`, `skill.updated`, `skill_proposal.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `assistant_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
+| the applied assistant templates (to their owner, or the admins for the organization's, and to who applied them) | `applied-agent-template.changed` |
+| command answers, skills, AI providers, event rules, ratings, results, evaluations | `command.answer.updated`, `skill.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `agent_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
 | the connectors' catalog, connectors and connections | `connector_server.updated`, `connector.updated`, `connector_connection.updated` |
-| assistants, instructions, AI rules, always-allow caps, billing, usage | `assistants.changed`, `assistant_instructions.changed`, `hook.changed`, `assistant_trust_policy.changed`, `billing.changed`, `ai_usage.changed` |
+| assistants, instructions, AI rules, always-allow caps, billing, usage | `agents.changed`, `agent_instructions.changed`, `hook.changed`, `agent_trust_policy.changed`, `billing.changed`, `ai_usage.changed` |
 | retention, legal holds, sharing, imports | `retention.updated`, `channel.retention_updated`, `hold.updated`, `share.changed`, `import.updated` |
 | nothing | `channel.private`, `account.disabled`, `guest.admitted`, `typing.started` |
 

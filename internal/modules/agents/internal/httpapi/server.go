@@ -5,7 +5,7 @@
 // is posted as the key's account, asking the assistant; the answer is
 // followed by id and read through getMessage, and a tool call that waits
 // for a confirmation is A2A's input-required or AG-UI's interrupt,
-// answered through decideAssistantConfirmation.
+// answered through acceptProposal or rejectProposal.
 package httpapi
 
 import (
@@ -23,10 +23,10 @@ import (
 var Patterns = []string{
 	http.MethodPost + " " + a2aPath,
 	http.MethodGet + " " + a2aPath + "/agent-card.json",
-	http.MethodPost + " " + basePath + "/ag-ui/assistants/{assistantId}",
+	http.MethodPost + " " + basePath + "/ag-ui/agents/{agentId}",
 }
 
-const a2aPath = basePath + "/a2a/assistants/{assistantId}"
+const a2aPath = basePath + "/a2a/agents/{agentId}"
 
 // Settings configure the endpoints.
 type Settings struct {

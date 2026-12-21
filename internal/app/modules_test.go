@@ -65,10 +65,10 @@ var fakePorts = map[string]func(*module.Ports){
 	"Runtimes":         func(p *module.Ports) { p.Runtimes = noRuntimes{} },
 }
 
-// noRuntimes derives none.
+// noRuntimes describes none.
 type noRuntimes struct{}
 
-func (noRuntimes) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+func (noRuntimes) DescribeServices(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
 	return nil, nil
 }
 
@@ -228,17 +228,17 @@ func TestTheRuntimesReachIdentity(t *testing.T) {
 	if err := wireCorePorts(s, []module.Built{with}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := w.app.identities.RuntimesOf(t.Context(), []identity.User{{ID: agent, Kind: identity.KindService}})
-	if err != nil || got[agent] != identity.RuntimeExternal {
+	got, err := w.app.identities.Describe(t.Context(), []identity.User{{ID: agent, Kind: identity.KindService}})
+	if err != nil || !got[agent].Askable {
 		t.Errorf("identity shows %v, %v", got, err)
 	}
 }
 
-// external derives one account external.
+// external describes one account an askable external agent.
 type external struct{ id uuid.UUID }
 
-func (e external) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
-	return map[uuid.UUID]identity.Runtime{e.id: identity.RuntimeExternal}, nil
+func (e external) DescribeServices(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
+	return map[uuid.UUID]identity.Described{e.id: {Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: true}}, nil
 }
 
 // Every role that builds chat wires its core ports and checks them before

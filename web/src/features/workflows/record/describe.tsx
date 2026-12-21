@@ -91,12 +91,14 @@ export function useCommandShadowed() {
 }
 
 /** Whom a workflow acts for, by name: a workspace workflow for its own
- * account, no person. */
+ * account, no person; the caller's own as them. */
 export function useOwner() {
   const { t } = useTranslation();
   const lookup = usePersonLookup();
   return (w: Workflow) => {
     if (w.scope === 'workspace') return t('workflows.ownAccount');
+    // A person's own workflow acts as its person, who alone sees it.
+    if (w.scope === 'person') return t('workflows.ownWorkflow');
     return w.ownerId
       ? (lookup(w.ownerId)?.displayName ?? t('workflows.someone'))
       : t('workflows.noOwner');

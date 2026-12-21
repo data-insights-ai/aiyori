@@ -153,13 +153,13 @@ export function parseWords(text: string): string[] {
 
 export type AccountWebhook = components['schemas']['AccountWebhook'];
 
-/** A service account's webhook; null when it has none. */
+/** An outside agent's webhook; null when it has none. */
 export function useAccountWebhook(accountId: string) {
   return useQuery({
     queryKey: integrationKeys.accountWebhook(accountId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/service-accounts/{userId}/webhook', {
-        params: { path: { userId: accountId } },
+      const { data, error, response } = await api.GET('/agents/{agentId}/webhook', {
+        params: { path: { agentId: accountId } },
       });
       if (response.status === 404) return null;
       if (error) fail(error, response);
@@ -168,7 +168,7 @@ export function useAccountWebhook(accountId: string) {
   });
 }
 
-/** A change to a service account's webhook; it refetches. */
+/** A change to an outside agent's webhook; it refetches. */
 function useAccountWebhookMutation<T, R>(accountId: string, run: (input: T) => Promise<R>) {
   return useRefetchingMutation(integrationKeys.accountWebhook(accountId), run);
 }
@@ -178,8 +178,8 @@ export function useSetAccountWebhook(accountId: string) {
   return useAccountWebhookMutation(
     accountId,
     async (body: { url: string; bearerToken?: string }) => {
-      const { data, error, response } = await api.PUT('/service-accounts/{userId}/webhook', {
-        params: { path: { userId: accountId } },
+      const { data, error, response } = await api.PUT('/agents/{agentId}/webhook', {
+        params: { path: { agentId: accountId } },
         body,
       });
       if (error) fail(error, response);
@@ -190,8 +190,8 @@ export function useSetAccountWebhook(accountId: string) {
 
 export function useRotateAccountWebhook(accountId: string) {
   return useAccountWebhookMutation(accountId, async () => {
-    const { data, error, response } = await api.POST('/service-accounts/{userId}/webhook/secret', {
-      params: { path: { userId: accountId } },
+    const { data, error, response } = await api.POST('/agents/{agentId}/webhook/secret', {
+      params: { path: { agentId: accountId } },
     });
     if (error) fail(error, response);
     return data;
@@ -200,21 +200,20 @@ export function useRotateAccountWebhook(accountId: string) {
 
 export function useDeleteAccountWebhook(accountId: string) {
   return useAccountWebhookMutation(accountId, async () => {
-    const { error, response } = await api.DELETE('/service-accounts/{userId}/webhook', {
-      params: { path: { userId: accountId } },
+    const { error, response } = await api.DELETE('/agents/{agentId}/webhook', {
+      params: { path: { agentId: accountId } },
     });
     if (error) fail(error, response);
   });
 }
 
-/** A service account's webhook's deliveries, under its webhook's key, which
+/** An outside agent's webhook's deliveries, under its webhook's key, which
  * delivery.updated names. */
 export function useAccountWebhookDeliveries(accountId: string, webhookId: string) {
   return useDeliveryLog(integrationKeys.deliveries(webhookId), async (query) => {
-    const { data, error, response } = await api.GET(
-      '/service-accounts/{userId}/webhook/deliveries',
-      { params: { path: { userId: accountId }, query } },
-    );
+    const { data, error, response } = await api.GET('/agents/{agentId}/webhook/deliveries', {
+      params: { path: { agentId: accountId }, query },
+    });
     if (error) fail(error, response);
     return data;
   });

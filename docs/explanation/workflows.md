@@ -92,7 +92,7 @@ read the same catalog.
 | `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the document update (clients send theirs with `sendDocumentUpdates`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
-| `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a workflow an admin owns or a workspace workflow. Retries as deliveries do | status and JSON answer |
+| `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a channel's workflow an admin owns or a workspace workflow, never a person's own. Retries as deliveries do | status and JSON answer |
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
 | `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
@@ -266,12 +266,14 @@ undoes them, from the item itself.
   for a workspace workflow an admin. The `ask` goes to them, other
   answers do not approve, and `workflow.approval.decided` names who did.
 - **`call` and `connector` are open to whoever may create that
-  integration or use that connection.** A `call` reaches an endpoint
-  registered in `integrations`, which keeps secrets, signing, the
-  egress guard (ADR 0013), the delivery log and `X-Aiyori-Delivery`;
-  whoever may register the endpoint may call it from a workflow, as an
-  outgoing webhook sends without asking. A person's workflow calls only
-  endpoints the person registered. A `connector` step uses
+  integration or use that connection.** A `call` sends to the URL
+  written in its step, never one a value names; `integrations` keeps an
+  endpoint row per URL, made when the step first sends, with its secrets,
+  signing, the egress guard (ADR 0013), the delivery log and
+  `X-Aiyori-Delivery`. Whoever may write the workflow may call a public
+  https URL from it, as an outgoing webhook sends without asking; a host
+  admins listed as internal only a workspace workflow or a channel's one
+  an admin owns, never a person's own, checked at save and at sending. A `connector` step uses
   the connections its owner may use: a channel's workflow the channel's
   shared ones and the organization's an admin allowed there, a person's
   workflow the person's own, also when it posts the result in a
@@ -281,7 +283,7 @@ undoes them, from the item itself.
   the targets written in the step, the same as a level-3 trust rule
   marked "also unattended" ([Trust rules](../explanation/trust-rules.md)), listed with the person's rules
   and revoked with the workflow. It is held to the organization's caps:
-  it is offered and runs only where `setAssistantTrustPolicy` allows
+  it is offered and runs only where `setAgentTrustPolicy` allows
   level 3 and unattended use for the tool's group, and otherwise asks
   its owner on each run. A `call` step sends data out of Aiyori and is
   a standing yes for its endpoint the same way. Both are given in a
@@ -481,7 +483,7 @@ workflow, by itself, with no step of the operator's:
 
 - **Nothing outside notices.** URLs, tokens, payloads and signatures
   stay: a signing secret is still derived from `INTEGRATION_KEY` and the
-  integration's id, which the workflow keeps.
+  integration's own salt, whose row the workflow keeps using.
 - **Who it acts for.** A channel owner's integration becomes a channel
   workflow owned by its creator, and pauses as that webhook paused; one
   an admin made is owned by that admin (admins keep access everywhere)
@@ -494,9 +496,13 @@ workflow, by itself, with no step of the operator's:
   grant of an integration's account in the form v0.4.9 honours
   (`revoked_at`), and rotating, disabling or deleting a copied workflow
   writes the same to its integration's, rule's or task's row (token
-  hash, paused, deleted).
+  hash, paused, deleted). A copied workflow's `webhook` trigger and
+  `call` endpoint keep pointing at the integration's own row (the same
+  URL, token and salt-derived secret), so those writes land where
+  v0.4.9 reads; the kind check of that table is widened `NOT VALID`
+  for the workflows' new endpoints.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
-  `/assistant-event-rules`, the recurring tasks' and the
+  `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names
   the workflow operation for each. Follow-ups an assistant set itself
   and connectors' long jobs stay tasks; observe mode is an agent's

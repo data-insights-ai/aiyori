@@ -57,7 +57,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) 
 	}
 	var assistantID uuid.UUID
 	for _, part := range a.Parts {
-		if part.Kind == definition.KindAssistant {
+		if part.Kind == definition.KindAgent {
 			assistantID = part.ID
 		}
 	}
@@ -79,7 +79,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) 
 // removePart runs the part's removal as the caller with its operation's
 // scope; what is not there any more is gone.
 func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, keepAssistant bool) (Outcome, error) {
-	if !part.Created || (part.Kind == definition.KindAssistant && keepAssistant) {
+	if !part.Created || (part.Kind == definition.KindAgent && keepAssistant) {
 		return Kept, nil
 	}
 	scope, remove, done := s.remover(part, assistantID)
@@ -121,7 +121,7 @@ func (s *Service) remover(part AppliedPart, assistantID uuid.UUID) (string, func
 		return identity.ScopeChatWrite, func(ctx context.Context) error {
 			return s.p.Channels.TakeBackAdd(ctx, part.ID, assistantID, *part.Joined)
 		}, Removed
-	case definition.KindAssistant:
+	case definition.KindAgent:
 		return identity.ScopeAssistantWrite, func(ctx context.Context) error {
 			_, err := s.p.Assistants.SetDisabled(ctx, part.ID, true)
 			return err

@@ -266,8 +266,8 @@ func (f *Feedback) InsertEvaluationSet(_ context.Context, s feedback.EvaluationS
 	return nil
 }
 
-// UpdateEvaluationSet implements feedback.Store.
-func (f *Feedback) UpdateEvaluationSet(_ context.Context, s feedback.EvaluationSet, ev assistant.Event) error {
+// UpdateAgentEvaluationSet implements feedback.Store.
+func (f *Feedback) UpdateAgentEvaluationSet(_ context.Context, s feedback.EvaluationSet, ev assistant.Event) error {
 	defer f.lock()()
 	if _, ok := f.sets[s.ID]; !ok {
 		return assistant.ErrNotFound
@@ -277,9 +277,9 @@ func (f *Feedback) UpdateEvaluationSet(_ context.Context, s feedback.EvaluationS
 	return nil
 }
 
-// DeleteEvaluationSet implements feedback.Store: its evaluations keep
+// DeleteAgentEvaluationSet implements feedback.Store: its evaluations keep
 // their questions and lose the set.
-func (f *Feedback) DeleteEvaluationSet(_ context.Context, id uuid.UUID, ev assistant.Event) error {
+func (f *Feedback) DeleteAgentEvaluationSet(_ context.Context, id uuid.UUID, ev assistant.Event) error {
 	defer f.lock()()
 	if _, ok := f.sets[id]; !ok {
 		return assistant.ErrNotFound

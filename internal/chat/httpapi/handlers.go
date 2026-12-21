@@ -143,7 +143,7 @@ func mappedIDs(in []uuid.UUID) []types.UUID {
 func toChannel(c chat.ChannelView) api.Channel {
 	out := api.Channel{
 		Id: types.UUID(c.ID), Kind: api.ChannelKind(c.Kind), Topic: c.Topic, Encrypted: c.Encrypted,
-		Description: c.Description, IsDefault: c.Default, AssistantMode: api.AssistantMode(c.AssistantMode),
+		Description: c.Description, IsDefault: c.Default, AgentMode: api.AgentMode(c.AssistantMode),
 		CreatedBy: types.UUID(c.CreatedBy), CreatedAt: c.CreatedAt, Archived: c.Archived(),
 		PostingMode: api.ChannelPostingMode(c.Posting.Mode), ReaderReactions: c.Posting.ReaderReactions, ReaderReplies: c.Posting.ReaderReplies,
 		LinkPreviews: c.LinkPreviews,
@@ -192,7 +192,7 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 		files[i] = toAttachment(a)
 	}
 	out := api.Message{
-		Id: types.UUID(m.ID), ChannelId: types.UUID(m.ChannelID), AuthorId: types.UUID(m.AuthorID), AuthorKind: api.Kind(m.AuthorKind),
+		Id: types.UUID(m.ID), ChannelId: types.UUID(m.ChannelID), AuthorId: types.UUID(m.AuthorID), AuthorKind: api.Kind(m.AuthorPartyOrKind()),
 		CreatedAt: m.CreatedAt, EditedAt: m.EditedAt, Deleted: m.Deleted(), Markdown: m.Markdown,
 		ReplyCount: m.Thread.Replies, Attachments: files, Reactions: toReactions(m.Reactions), Saved: m.Saved,
 	}
@@ -219,6 +219,9 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 	out.System = toSystem(m.System)
 	if !m.Deleted() { // a deleted message shows nothing of its words
 		out.Cards = api.CardsOf(m.Cards)
+	}
+	if a := m.Automation; a != nil {
+		out.Automation = &api.MessageAutomation{WorkflowName: a.Name}
 	}
 	if p := m.Persona; p != nil {
 		out.Persona = &api.MessagePersona{Name: p.Name}

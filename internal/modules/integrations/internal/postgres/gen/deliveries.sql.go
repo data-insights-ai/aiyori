@@ -22,7 +22,7 @@ WHERE id IN (
     ORDER BY d.next_attempt_at LIMIT $4
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id
+RETURNING id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id, body, answer
 `
 
 type ClaimDueDeliveriesParams struct {
@@ -66,6 +66,8 @@ func (q *Queries) ClaimDueDeliveries(ctx context.Context, arg ClaimDueDeliveries
 			&i.AnswerMessageID,
 			&i.AnsweredBy,
 			&i.InvocationID,
+			&i.Body,
+			&i.Answer,
 		); err != nil {
 			return nil, err
 		}
@@ -90,7 +92,7 @@ func (q *Queries) DeleteDeliveriesBefore(ctx context.Context, createdAt time.Tim
 }
 
 const deliveriesOf = `-- name: DeliveriesOf :many
-SELECT id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id FROM integrations.deliveries WHERE integration_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+SELECT id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id, body, answer FROM integrations.deliveries WHERE integration_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
 
 type DeliveriesOfParams struct {
@@ -124,6 +126,8 @@ func (q *Queries) DeliveriesOf(ctx context.Context, arg DeliveriesOfParams) ([]I
 			&i.AnswerMessageID,
 			&i.AnsweredBy,
 			&i.InvocationID,
+			&i.Body,
+			&i.Answer,
 		); err != nil {
 			return nil, err
 		}
@@ -149,8 +153,10 @@ func (q *Queries) DeliveryExists(ctx context.Context, id uuid.UUID) (bool, error
 const finishDelivery = `-- name: FinishDelivery :execrows
 UPDATE integrations.deliveries
 SET status = $1, attempts = $2, status_code = $3, error = $4,
-    next_attempt_at = $5, updated_at = $6
-WHERE id = $7 AND status = 'pending' AND next_attempt_at = $8
+    next_attempt_at = $5, updated_at = $6,
+    -- A call keeps the answer it got, for the step that waits on it.
+    answer = coalesce($7, answer)
+WHERE id = $8 AND status = 'pending' AND next_attempt_at = $9
 `
 
 type FinishDeliveryParams struct {
@@ -160,6 +166,7 @@ type FinishDeliveryParams struct {
 	Error         *string
 	NextAttemptAt *time.Time
 	UpdatedAt     time.Time
+	Answer        []byte
 	ID            uuid.UUID
 	Lease         *time.Time
 }
@@ -176,6 +183,7 @@ func (q *Queries) FinishDelivery(ctx context.Context, arg FinishDeliveryParams) 
 		arg.Error,
 		arg.NextAttemptAt,
 		arg.UpdatedAt,
+		arg.Answer,
 		arg.ID,
 		arg.Lease,
 	)

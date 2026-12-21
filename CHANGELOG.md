@@ -11,7 +11,140 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Breaking
+
+- **An agent is one thing in the API** (ADR 0040). `/agents` is the one
+  collection of agents, hosted in Aiyori or running outside; the
+  assistant and service-account paths are gone. A client calls instead:
+
+  | Before | Now |
+  |---|---|
+  | `GET /assistants` | `GET /agents` (`listAgents`), a hosted agent's settings in `hosted` |
+  | `POST /assistants` | `POST /agents` with `runtime: hosted` and the settings in `hosted` (`createAgent`) |
+  | `POST /service-accounts` | `POST /agents` with `runtime: external`, `owner` `me` or `organization`, `role` |
+  | `GET`, `PATCH /assistants/{assistantId}` | `GET`, `PATCH /agents/{agentId}` (`getAgent`, `updateAgent`; settings in `hosted`) |
+  | `POST /assistants/{assistantId}/disable`, `/enable`, `POST /me/service-accounts/{userId}/disable` | `POST /agents/{agentId}/disable`, `/enable` |
+  | `GET /assistants/{assistantId}/capabilities` | `GET /agents/{agentId}/capabilities` (`getAgentCapabilities`, a hosted agent's in `hosted`) |
+  | `GET /me/service-accounts` | `GET /agents`, filtered by `ownerId` |
+  | `/assistants/{assistantId}/versions`, `/evaluation-sets`, `/evaluations`, `/notes` | the same under `/agents/{agentId}/` (`listAgentVersions`, `listAgentNotes`, `createAgentNote`) |
+  | `/service-accounts/{userId}/api-keys`, `endOwnerAccess` | `/agents/{agentId}/api-keys` (`listAgentApiKeys`, `createAgentApiKey`, `revokeAgentApiKey`, `endAgentOwnerAccess`) |
+  | `/service-accounts/{userId}/webhook`, its secret and deliveries | `/agents/{agentId}/webhook` (`getAgentWebhook`, `setAgentWebhook`, `deleteAgentWebhook`, `rotateAgentWebhookSecret`, `listAgentWebhookDeliveries`) |
+  | `/assistant-notes/{noteId}` (`updateAssistantNote`, `deleteAssistantNote`) | `/agent-notes/{noteId}` (`updateAgentNote`, `deleteAgentNote`) |
+  | `listEvaluationSets`, `createEvaluationSet`, `updateEvaluationSet`, `deleteEvaluationSet`, `listEvaluations`, `startEvaluation`, `getEvaluation`, `deleteEvaluation` | the same paths as `listAgentEvaluationSets`, `createAgentEvaluationSet`, `updateAgentEvaluationSet`, `deleteAgentEvaluationSet`, `listAgentEvaluations`, `startAgentEvaluation`, `getAgentEvaluation`, `deleteAgentEvaluation` (and their MCP tools) |
+  | A2A `/a2a/assistants/{assistantId}` and its `agent-card.json`, AG-UI `/ag-ui/assistants/{assistantId}` | `/a2a/agents/{agentId}`, `/a2a/agents/{agentId}/agent-card.json`, `/ag-ui/agents/{agentId}`; the card's `url` follows |
+  | the export's `serviceAccounts` | `agents` |
+  | `approveOAuthRequest`'s `newServiceAccount` and `serviceAccountId`; `serviceAccountId` of an OAuth grant and of an owner access request | `newAgent`, `agentId` |
+  | `assistantId` in every request, answer, query and export (asking, answers, tasks, event rules, hooks, tool calls, ratings, evaluations, versions, notes, commands, translations, draft revisions, skill proposals, meeting feeds, templates) | `agentId` |
+  | `updateChannel`'s `assistant`; a channel's `assistantMode` | `agent`; `agentMode` |
+  | the workspace setting `serviceAccountCreation` | `externalAgentCreation` |
+  | the notification setting `assistantReactions` | `agentReactions` |
+  | the retention policy's `assistantRunDays` | `agentRunDays` |
+  | the export's `serviceAccountWebhooks`, `assistantRuns`, `assistantVersions`, `assistantNotes` | `agentWebhooks`, `agentRuns`, `agentVersions`, `agentNotes` |
+  | `/assistant-models`, `/assistant-instructions`, `/assistant-trust-policy`, `/assistant-hooks`, `/assistant-event-rules`, `/assistant-answers`, `/assistant-tasks`, `/assistant-templates`, `/assistant-template-validations`, `/assistant-template-previews`, `/applied-assistant-templates` | the same paths starting `/agent-` and `/applied-agent-templates`; `{assistantTaskId}` is `{agentTaskId}` |
+  | every operation and MCP tool named `…Assistant…` (`askAssistant`, `listAssistantTasks`, `applyAssistantTemplate` and the others on those paths) | the same name with `Agent` (`askAgent`, `listAgentTasks`, `applyAgentTemplate`) |
+  | a template part of kind `assistant`; a template application's and a preview part's `assistant`; `removeAppliedAssistantTemplate`'s `keepAssistant`; the template problems `assistantPart` and `templateAssistant` | kind `agent`; `agent`; `keepAgent`; `agentPart` and `templateAgent` |
+  | a command's `source` `assistant` | `agent` |
+  | the problem `noAssistant` of a translation, a draft revision or an answer | `noAgent` |
+  | the schemas `Assistant`, `AssistantChange`, `AssistantCapabilities` and every other `…Assistant…` schema (`AssistantNote`, `AssistantTemplate`, `NotAskedAssistant` …) | `HostedAgent`, `HostedAgentChange`, `HostedAgentCapabilities` and the same name with `Agent` (`AgentNote`, `AgentTemplate`, `NotAskedAgent` …); a generated client's types follow |
+  | the A2A card's name and texts "An assistant" | "An agent" |
+  | a channel entry's `by.kind` `assistant` | `agent` |
+
+  What only one runtime has answers the problem `wrongRuntime` (409)
+  for an agent of the other runtime to whoever manages it. A user's,
+  a directory entry's and a message author's `kind` is `person`,
+  `agent`, `workflow` or `system` instead of `person`, `assistant` or
+  `service`, and `listUsers` filters by these; an agent's `runtime` is
+  `hosted` or `external`, no longer `none`, and an external agent says
+  with `askable` whether it is asked where it is no member. A workflow's
+  or integration's account is `workflow`, a provisioning connection's or
+  meeting feed's account `system`; neither is listed among agents. An
+  operation on an agent needs only the scope of its runtime:
+  `assistant:*` for a hosted agent, `identity:*` for an external one.
+  MCP tools follow the operations' new names.
+- AI keys are AI providers: `/ai-keys` is `/ai-providers`, its
+  operations and MCP tools are `listAiProviders`, `createAiProvider`,
+  `deleteAiProvider`, `replaceAiProviderSecret` and
+  `setAiProviderLimits`, the path parameter is `aiProviderId`, and a
+  person's export holds `aiProviders` in place of `aiKeys`. The web app
+  says "AI providers and usage" under `/settings/ai/providers` and
+  `/admin/ai/providers`.
+- Rules, skills, skill proposals and connectors name their scope with
+  one schema, `AgentScope` (`organization`, `channel`, `person`,
+  `agent`), in place of `AssistantHookScope`, `SkillScope`,
+  `ConnectorScope` and the scope of a capability's rule. A client sends
+  and reads `agent` where it used `assistant`, for example
+  `listSkills?scope=agent&ownerId=…`.
+
+For clients of the REST API and of MCP's `call_api`: one collection,
+`/proposals` (`listProposals`, `getProposal`, `acceptProposal`,
+`rejectProposal`, scopes `proposals:read` and `proposals:write`), holds
+what waits for a person, each with its `kind` (`message`, `skill`,
+`toolCall`, `recordEntry`, `ask`), who proposed it, where and since
+when. A client ignores a kind it does not know. These operations are
+gone:
+
+- `listMessageProposals` and `sendMessageProposal`: use
+  `listProposals?kind=message` and `acceptProposal` with the edits
+  `{"markdown": …}`.
+- `listSkillProposals`, `getSkillProposal`, `acceptSkillProposal` and
+  `rejectSkillProposal`: use `listProposals?kind=skill`, `getProposal`
+  (its `details` hold the files compared), `acceptProposal` with the
+  edits `{"skillDigest": …, "files": […]}`, and `rejectProposal`.
+- `listAssistantConfirmations` and `decideAssistantConfirmation`: use
+  `listProposals?kind=toolCall`, `acceptProposal` with the edits
+  `{"callHash": …, "readChannel"?, "always"?, "answer"?}`, and
+  `rejectProposal` in place of `confirm: false`.
+- `confirmChannelEntry`: use `acceptProposal` with the edits of
+  `ChannelEntryConfirmation`; it also confirms an entry automation put
+  in effect.
+- The events `message-proposals.changed`, `skill_proposal.updated` and
+  `assistant.confirmation.updated` are one, `proposals.changed`, with
+  `proposalId`, on your own topic; for a record entry it goes to the
+  channel's topic, without an id.
+- Keys keep working with no step: a key with a module's scope (such as
+  `assistant:read` and `assistant:write`, as an agent uses over A2A or
+  AG-UI) reaches that module's kinds on `/proposals`, and
+  `proposals:read` and `proposals:write` cover every kind. Accepting
+  with your own edits (a message's text, a skill's files, an entry's
+  fields, an answer) and approving a call still need the module's write
+  scope, and approving a call `assistant-confirmation:write` as well.
+
+A refused edit answers 422 with `reason` and `where`, an `ask` (answered
+on its message) 409.
+
+### Added
+
+- **Activity → Waiting for you** lists, oldest first and counted, what
+  waits for your yes: messages your agents propose, skills assistants
+  propose, tool calls and questions an answer waits for, entries
+  proposed for a conversation's record, and a workflow's question to
+  you, which links to its message. Each is decided in place; the other
+  places say how many wait and link there. The page of skill proposals
+  under **Settings → AI** is gone.
+- Admins read what the hourly limits used in the last hour:
+  `getAgentInvocationUse` names the askers and conversations with the
+  most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`
+  and `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, `getAiRunUse` the people
+  with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
+  `getWorkflowRunUse` the workflows with the most runs, each in its
+  channel, with their open runs.
+- **Administration → Limits** shows every limit on what agents use, each
+  beside what the busiest used of it: agent invocations per person and
+  conversation, runs per person, money per person on the AI providers,
+  and workflow runs. The caps left **Administration → Agents** and the
+  personal spending limits left **AI providers and usage** for it.
+- One **Rules for agents** page per scope holds its instructions, rules,
+  skills and connectors and says what comes before it: **Administration
+  → AI → Rules for agents** for the workspace, **Settings → AI → Rules
+  for agents** for oneself, a channel's **Details → Agents**, and an
+  agent's dialog. It replaces the pages Instructions, Skills and Rules;
+  their old addresses lead to it.
+
 ### Changed
+
+- The web app shows every agent as an **Agent**: **New agent** first
+  asks whether it runs in Aiyori or outside, and an agent that runs
+  outside is marked **Agent · outside** with the host it sends to.
 
 - A chain of agents stops at 3 hops, for members and every other agent
   alike: a person's message is 0 hops deep, and an agent it asks runs

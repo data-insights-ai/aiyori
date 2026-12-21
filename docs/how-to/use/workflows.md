@@ -5,30 +5,46 @@ people, runs a poll, writes to the channel's record or sets a reminder.
 It has one trigger (**When**) and a list of steps (**Then**). Why
 workflows work the way they do: [ADR 0037](../../adr/0037-workflows.md).
 
-Open the channel's **Details → Workflows**. Everyone in the channel sees
+Open the channel's **Details → Workflows**, or **Settings → Workflows**
+for your own ([below](#your-own-workflows)). Everyone in the channel sees
 its workflows, their steps and the state of their runs. The channel's
 owners and the workspace's admins create and change them. Direct
 conversations and end-to-end encrypted channels have no workflows.
 
 ## Create a workflow
 
+A workflow is built on a page of its own, the **workflow builder**. It
+opens from **New workflow** or a workflow's **Edit** in the channel's
+**Workflows**, and from the admins' overview of workflows.
+
 1. In the channel's **Workflows**, choose **New workflow**.
 2. Give it a **Name**. It is unique in the channel.
-3. Under **When**, choose what **Starts** it and fill in its fields.
-4. Under **Then**, choose the **Kind of the next step** and **Add
-   step**. Fill in each step. **Move up**, **Move down** and **Remove
-   step** change the order.
-5. Choose **Create workflow**.
+3. The list shows **When** (the trigger) and **Then** (the steps). Choose
+   a row to open its form in the panel beside the list (on a phone, over
+   it). Under **When**, choose what **Starts** it and fill in its fields.
+4. Choose **Add step** where the step goes: before a step, or at the end
+   of a list. Pick the **Kind of the next step**, then fill in its form.
+   **Move up**, **Move down**, **Move to branch** and **Remove step**
+   change the order; a row marked **Has problems** has a field to fix.
+   On a wider screen the workflow is also drawn as a graph beside the
+   list: choose a step there to open its form, drag a kind from **Add a
+   step** onto a place, or drag a step to move it. The arrow keys go
+   from step to step, and a step's menu moves it without dragging.
+5. Choose **Save version**.
+
+Your changes are a draft until you save a version: the workflow runs on
+its saved version, and a run finishes on the version it started with.
+The draft stays while you leave the page and come back.
 
 Aiyori checks the workflow as you save. Each problem is marked on its
 field, for example a channel you cannot read or more steps than the
 channel allows. If your admins let only admins create workflows, the
-editor says so when you save.
+builder says so when you save.
 
 A workflow acts for the person who saved its steps or turned it on last:
 **Acts for** names them. It does only what that person may do, in the
 places they reach. If someone else saves changed steps, it acts for them
-from then on, and the editor warns them before they save. Renaming it,
+from then on, and the builder warns them before they save. Renaming it,
 turning it off and changing its autonomy keep whom it acts for.
 
 What a workflow posts comes from its own account, named
@@ -38,12 +54,14 @@ deleted.
 
 ## Triggers
 
-| Trigger | In the editor | Starts a run |
+| Trigger | In the builder | Starts a run |
 |---|---|---|
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
-| `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
+| `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
-| `command` | **With /\<command\>** | when a person types its **Command** in this channel or starts it (below) |
+| `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
+| `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
+| `recordChanged` | **When the record changes** | when an entry of the **Channel**'s record (a decision, an open question, an action item) is **Written** (proposed or written in effect), **Changed** (its text, owner or due date, or reopened), **Confirmed** by a person, or **Done or answered**; or, with **Overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -52,34 +70,88 @@ time. A time that passed while the workflow was off fires nothing.
 Messages of a workflow, an assistant or an integration start no
 `message` trigger, and only people start a `member` trigger.
 
+A `recordChanged` trigger starts one run per entry and change: once
+when it is written, confirmed or overdue (per due date), once each time
+it is done or changed. An entry that was already overdue when the
+workflow was turned on starts nothing. It reads the entry as the
+workflow's owner (a workspace workflow as its own account), so it hears
+only channels they read. The run keeps the entry's id, not its text: a
+step that names `{{trigger.text}}` reads the text when it acts, so an
+edited entry shows its new text and a removed one none. An **Ask an
+agent** step gets the entry's id, not its text, and reads the channel's
+record itself. An entry a workflow wrote, or an assistant answering for
+one, starts the next workflow one level deeper, and past the policy's
+depth nothing starts. To remind people of overdue action items, as an
+event rule of kind `actionItem` did, use **Overdue** with a **Remind
+someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
+
 ## Steps
 
 | Step | Does | Gives later steps |
 |---|---|---|
-| **Post** | posts the **Text** (Markdown) in a channel | the message |
-| **Ask** | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
-| **Poll** | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
-| **Assistant** | runs the **Assistant** in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
-| **Entry** | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
-| **Reminder** | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
-| **Wait** | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
-| **Condition** | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#add-a-webhook-to-a-channel) would post it; the answers to its buttons and form go to its **Action URL** | the message |
+| **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
+| **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
+| **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
+| **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
+| **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
+| **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+| **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
+| **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
 
-**Post**, **Ask**, **Poll**, **Assistant** and **Entry** act in this
+**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
 channel unless you choose **Another channel** you may post in. The
-**Thread** of **Post**, **Poll** and **Assistant** is the channel, the
+**Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
 default).
 
 Only the **Instruction** instructs an assistant. Values from the trigger
 or earlier steps reach it as material, not as instructions.
 
-Where only admins create polls, only an admin can add a **Poll** step.
+Where only admins create polls, only an admin can add a **Start a poll** step.
 Polls themselves: [Start a poll](write.md#start-a-poll).
 
-Steps nest up to four levels deep. Every step has **If it fails**:
+A step in a branch reads the values of the steps before the parallel
+step and of its own branch, not those of another branch. Steps nest up
+to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
+
+## Hear and call outside systems
+
+::: v-pre
+A workflow with the trigger **When an outside system posts to it** has
+its own webhook URL. Open the workflow, then under **Webhook and calls**
+choose **Create a new URL** and copy it: it is shown once, and a new one
+replaces it. The system posts a JSON object (at most 256 KiB) to it; each
+field is a value of the run as text, `{{trigger.body.<field>}}`, and the
+whole body is `{{trigger.body}}`. A value from the body never chooses a
+channel, a person, an agent or a URL.
+
+A **Call an outside system** step sends to the **URL** written in the
+step, never one a value names: https, or http to a host admins listed as
+internal, which only a workspace workflow or a channel's one an admin
+owns may call; your own workflows never do.
+Its **Fields** are texts that may hold values, such as
+`{{trigger.body.ticket}}`; its answer gives `{{steps.<id>.status}}` and
+each JSON field as `{{steps.<id>.answer.<field>}}`. Each request is
+signed as outgoing webhooks are (`X-Aiyori-Signature`) with the
+workflow's signing secret: **Show a new signing secret** shows a new
+one once. A receiver that wants a bearer token gets one per URL, sent
+only to that URL.
+:::
+
+A call sends data out of Aiyori, so saving or turning on a workflow in
+the browser confirms its calls. A version saved with an API key waits at
+its first call until its owner chooses **Confirm calls** in the browser;
+they get a notification once per version, and it waits for them in
+**Waiting for you** on the Activity page. Your own workflow waits for
+you alone. For a workspace workflow, the
+admin who last saved or turned on the version confirms, and their
+confirmation counts only while they are an admin. If the owner of a
+workflow that calls an internal host is no longer an admin, its calls
+there fail, also those already being retried.
 
 ## Use values between steps
 
@@ -161,7 +233,9 @@ steps cost the channel), and only they act on runs: **Cancel run** ends a
 run that has not ended, **Retry** goes on with a failed run from the step
 that failed. A step that already posted does not post again.
 
-A run that is still open after 30 days fails.
+A run that is still open after 30 days fails. When a run ends while a
+step waits, by a cancel, a failure or its time, the step's buttons and
+poll close and an agent's answer stops.
 
 ## Pauses
 
@@ -174,8 +248,8 @@ example:
 | **Whom it acts for left or lost access.** | that person left the workspace or lost the channel |
 | **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
 | **Its account is gone.** | an admin disabled the workflow's account |
-| **Its assistant is gone.** | the assistant may no longer answer there |
-| **Its assistant reached a limit.** | a cap, the hour's runs or billing refused the answer |
+| **Its agent is gone.** | the agent may no longer answer there |
+| **Its agent reached a limit.** | a cap, the hour's runs or billing refused the answer |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
 
@@ -213,7 +287,7 @@ keeps the data.
 
 ## Autonomy
 
-A workflow's **Entry** steps write to the channel's record. Whether such
+A workflow's **Add to the record** steps write to the channel's record. Whether such
 an entry counts at once or waits for a person follows the autonomy of
 the channel it writes in (**Details → Settings → Autonomy**,
 [Confirm decisions and action items](assistants.md#confirm-decisions-and-action-items)).
@@ -235,12 +309,42 @@ Such a workflow is listed in the channel's **Workflows** with
 Everyone in the channel, its owners too, sees it and its runs, but only
 admins change it or act on its runs. It runs in this channel with this
 channel's limits, autonomy and retention, and the channel side pays for
-its assistant steps.
+its agent steps.
+
+## Your own workflows
+
+Under **Settings → Workflows** you keep workflows of your own, for
+example a digest each morning or a reminder when someone posts a word.
+Only you see them; admins do not. Guests have none. Choose **New workflow**; the editor is
+the same as a channel's.
+
+- **They act as you.** A workflow of your own posts, asks and runs polls
+  as you, wherever you may post, your direct conversations too (not an
+  end-to-end encrypted one). Every message it posts shows **by workflow
+  \<name\>** next to your name, so people see that it was automation.
+  Such a message starts no workflow. A reminder it sets for someone else
+  shows you as who set it.
+- **They name each place.** They have no channel of their own, so the
+  trigger of a `message` or `member` workflow and every step that posts
+  name their channel. They start on a schedule, on a message or a new
+  member in a channel you read, or when you choose **Start**; a slash
+  command belongs to a channel, so they have none.
+- **You pay.** Their **Ask an agent** steps are paid by your personal AI
+  budget and count toward your own runs per hour.
+- **Limits and retention.** You keep at most 50 unless your admins set
+  another number, and admins may turn people's own workflows off: then
+  none is created, gets new steps, is turned on or runs, and you can
+  still read, rename, turn off and delete yours. Their runs count with the
+  workspace's limits, and their data follows the workspace's default
+  retention.
+- If you can no longer reach a channel a step posts in, or your account
+  is disabled, the workflow pauses and you are told.
 
 ## Your data
 
-Your export holds the workflows that act for you, the versions you wrote
-and every run that
-names you: runs you started, runs your message started, and runs of a
-`member` trigger for you. When your account is erased, the workflows you
-owned pause, and your id and what quotes you leave their runs.
+Your export holds your own workflows with their steps, the workflows
+that act for you, the versions you wrote and every run that names you:
+runs you started, runs your message started, and runs of a `member`
+trigger for you. When your account is erased, your own workflows and
+their runs are deleted, the channels' workflows you owned pause, and your
+id and what quotes you leave their runs.

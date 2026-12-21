@@ -16,11 +16,11 @@ import { DangerPanel, FormDialog, SideDialog } from '../../../ui/page/dialogs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { EvaluationList } from './EvaluationList';
-import { StartEvaluation } from './EvaluationStart';
+import { StartAgentEvaluation } from './EvaluationStart';
 import { type EvaluationSet, useEvaluationSets, useSaveEvaluationSet } from './feedbackQueries';
 import type { Assistant } from '..';
 
-type Model = components['schemas']['AssistantModel'];
+type Model = components['schemas']['AgentModel'];
 
 /** An assistant's sets of example questions, a collection whose sets
  * open with their questions and the comparison of two versions on them
@@ -42,15 +42,15 @@ export function AssistantEvaluations({
     <Stack gap={16}>
       <Collection
         error={<ErrorText error={sets.error} />}
-        title={t('assistants.evaluations.sets')}
-        note={t('assistants.evaluations.intro')}
-        newLabel={t('assistants.evaluations.newSet')}
+        title={t('agents.evaluations.sets')}
+        note={t('agents.evaluations.intro')}
+        newLabel={t('agents.evaluations.newSet')}
         onNew={creating.start}
         pending={sets.isPending}
         empty={
           sets.data?.length === 0 && {
-            title: t('assistants.evaluations.noSets'),
-            body: t('assistants.evaluations.noSetsBody'),
+            title: t('agents.evaluations.noSets'),
+            body: t('agents.evaluations.noSetsBody'),
           }
         }
       >
@@ -63,7 +63,7 @@ export function AssistantEvaluations({
             }}
           >
             <RecordDetail>
-              {t('assistants.evaluations.count', { count: set.questions.length })}
+              {t('agents.evaluations.count', { count: set.questions.length })}
             </RecordDetail>
           </RecordRow>
         ))}
@@ -71,8 +71,8 @@ export function AssistantEvaluations({
       {open && (
         <SetDialog assistant={assistant} models={models} set={open} onClose={opened.close} />
       )}
-      {creating.opened && <NewSet assistantId={assistant.id} onClose={creating.close} />}
-      <EvaluationList assistantId={assistant.id} name={assistant.displayName} />
+      {creating.opened && <NewSet agentId={assistant.id} onClose={creating.close} />}
+      <EvaluationList agentId={assistant.id} name={assistant.displayName} />
     </Stack>
   );
 }
@@ -103,7 +103,7 @@ function SetFields({
     <>
       <TextField
         id={`${id}-name`}
-        label={t('assistants.evaluations.name')}
+        label={t('agents.evaluations.name')}
         value={name}
         onChange={(e) => {
           onName(e.target.value);
@@ -113,8 +113,8 @@ function SetFields({
       />
       <TextArea
         id={`${id}-questions`}
-        label={t('assistants.evaluations.questions')}
-        hint={t('assistants.evaluations.questionsHint')}
+        label={t('agents.evaluations.questions')}
+        hint={t('agents.evaluations.questionsHint')}
         value={questions}
         onChange={(e) => {
           onQuestions(e.target.value);
@@ -127,15 +127,15 @@ function SetFields({
 }
 
 /** Saves a new set. */
-function NewSet({ assistantId, onClose }: { assistantId: string; onClose: () => void }) {
+function NewSet({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const save = useSaveEvaluationSet(assistantId);
+  const save = useSaveEvaluationSet(agentId);
   const [name, setName] = useState('');
   const [questions, setQuestions] = useState('');
   return (
     <FormDialog
-      title={t('assistants.evaluations.newSet')}
-      submitLabel={t('assistants.evaluations.createSet')}
+      title={t('agents.evaluations.newSet')}
+      submitLabel={t('agents.evaluations.createSet')}
       pending={save.isPending}
       onClose={onClose}
       onSubmit={() => {
@@ -143,13 +143,13 @@ function NewSet({ assistantId, onClose }: { assistantId: string; onClose: () => 
       }}
     >
       <SetFields
-        id={`evaluation-set-new-${assistantId}`}
+        id={`evaluation-set-new-${agentId}`}
         name={name}
         questions={questions}
         onName={setName}
         onQuestions={setQuestions}
       />
-      <ErrorText error={save.error} invalid={t('assistants.evaluations.invalidSet')} />
+      <ErrorText error={save.error} invalid={t('agents.evaluations.invalidSet')} />
     </FormDialog>
   );
 }
@@ -172,23 +172,23 @@ function SetDialog({
   const [comparing, setComparing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   return (
-    <SideDialog title={set.name} eyebrow={t('assistants.evaluations.setEyebrow')} onClose={onClose}>
+    <SideDialog title={set.name} eyebrow={t('agents.evaluations.setEyebrow')} onClose={onClose}>
       <Stack gap={24}>
-        <SetQuestions assistantId={assistant.id} set={set} />
+        <SetQuestions agentId={assistant.id} set={set} />
         <div>
           <Button
             onClick={() => {
               setComparing(true);
             }}
           >
-            {t('assistants.evaluations.compare')}
+            {t('agents.evaluations.compare')}
           </Button>
         </div>
         <DangerPanel
           actions={[
             {
-              title: t('assistants.evaluations.deleteSet', { name: set.name }),
-              body: t('assistants.evaluations.deleteBody'),
+              title: t('agents.evaluations.deleteSet', { name: set.name }),
+              body: t('agents.evaluations.deleteBody'),
               onClick: () => {
                 setDeleting(true);
               },
@@ -197,7 +197,7 @@ function SetDialog({
         />
       </Stack>
       {comparing && (
-        <StartEvaluation
+        <StartAgentEvaluation
           assistant={assistant}
           models={models}
           set={set}
@@ -209,9 +209,9 @@ function SetDialog({
       <ConfirmDialog
         open={deleting}
         tone="danger"
-        title={t('assistants.evaluations.deleteSet', { name: set.name })}
-        body={t('assistants.evaluations.deleteBody')}
-        confirmLabel={t('assistants.evaluations.deleteConfirm')}
+        title={t('agents.evaluations.deleteSet', { name: set.name })}
+        body={t('agents.evaluations.deleteBody')}
+        confirmLabel={t('agents.evaluations.deleteConfirm')}
         cancelLabel={t('ui.cancel')}
         busy={save.isPending}
         onConfirm={() => {
@@ -231,14 +231,14 @@ function SetDialog({
 }
 
 /** A set's questions, read first and changed with its name by Edit. */
-function SetQuestions({ assistantId, set }: { assistantId: string; set: EvaluationSet }) {
+function SetQuestions({ agentId, set }: { agentId: string; set: EvaluationSet }) {
   const { t } = useTranslation();
-  const save = useSaveEvaluationSet(assistantId, set.id);
+  const save = useSaveEvaluationSet(agentId, set.id);
   const [name, setName] = useState(set.name);
   const [questions, setQuestions] = useState('');
   return (
     <SettingsSection
-      title={t('assistants.evaluations.questions')}
+      title={t('agents.evaluations.questions')}
       facts={
         <ol>
           {set.questions.map((q, index) => (
@@ -264,7 +264,7 @@ function SetQuestions({ assistantId, set }: { assistantId: string; set: Evaluati
         onName={setName}
         onQuestions={setQuestions}
       />
-      <ErrorText error={save.error} invalid={t('assistants.evaluations.invalidSet')} />
+      <ErrorText error={save.error} invalid={t('agents.evaluations.invalidSet')} />
     </SettingsSection>
   );
 }

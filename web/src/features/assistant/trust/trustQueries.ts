@@ -6,10 +6,10 @@ import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { assistantKeys } from '..';
 
-export type TrustPolicy = components['schemas']['AssistantTrustPolicy'];
-export type TrustLevel = components['schemas']['AssistantTrustLevel'];
-export type ConfirmationAsk = components['schemas']['AssistantConfirmationAsk'];
-export type Always = NonNullable<components['schemas']['AssistantConfirmationDecision']['always']>;
+export type TrustPolicy = components['schemas']['AgentTrustPolicy'];
+export type TrustLevel = components['schemas']['AgentTrustLevel'];
+export type ConfirmationAsk = components['schemas']['AgentConfirmationAsk'];
+export type Always = NonNullable<components['schemas']['AgentConfirmationAcceptance']['always']>;
 
 /** The tool groups the organization's caps name, in the order shown. */
 export const trustGroups = [
@@ -29,7 +29,7 @@ export function useTrustPolicy() {
   return useQuery({
     queryKey: assistantKeys.trustPolicy,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-trust-policy');
+      const { data, error, response } = await api.GET('/agent-trust-policy');
       if (error) fail(error, response);
       return data;
     },
@@ -41,7 +41,7 @@ export function useSetTrustPolicy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: TrustPolicy) => {
-      const { data, error, response } = await api.PUT('/assistant-trust-policy', { body });
+      const { data, error, response } = await api.PUT('/agent-trust-policy', { body });
       if (error) fail(error, response);
       return data;
     },

@@ -23,13 +23,13 @@ func (h *Handlers) ReviseDraft(ctx context.Context, req api.ReviseDraftRequestOb
 		ask.Context = append(ask.Context, assistant.DraftContext(c))
 	}
 	r, err := h.service.ReviseDraft(ctx, assistant.DraftRevisionRequest{
-		ChannelID: uuid.UUID(req.ChannelId), ThreadRootID: uuid.UUID(maybe.Value(b.ThreadRootId)), AssistantID: uuid.UUID(maybe.Value(b.AssistantId)), Ask: ask,
+		ChannelID: uuid.UUID(req.ChannelId), ThreadRootID: uuid.UUID(maybe.Value(b.ThreadRootId)), AssistantID: uuid.UUID(maybe.Value(b.AgentId)), Ask: ask,
 	})
 	if err != nil {
 		return nil, err
 	}
 	var out api.DraftRevisionResult
-	out.AssistantId, out.AnswerId, out.Problem = started(r.AssistantID, r.AnswerID, r.Problem)
+	out.AgentId, out.AnswerId, out.Problem = started(r.AssistantID, r.AnswerID, r.Problem)
 	return api.ReviseDraft200JSONResponse(out), nil
 }
 

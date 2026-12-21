@@ -16,7 +16,8 @@ import (
 // expiringData: the data of runs that ended before an expiry goes, in
 // its channel or in every channel, a batch at a time, oldest first; a
 // run not ended, one that ended later, and one a hold keeps (its channel,
-// or a custodian who started it or whom its data names) keep theirs.
+// or a custodian who started it, whose own workflow ran it or whom its
+// data names) keep theirs.
 func expiringData(t *testing.T, s workflows.Store) {
 	w, held := enabledWorkflow(t, s, memberDef), enabledWorkflow(t, s, memberDef)
 	custodian := uuid.NewV7()
@@ -34,6 +35,9 @@ func expiringData(t *testing.T, s workflows.Store) {
 	// below would take it.
 	inHeld := ended(held, "member:1", runAt, map[string]string{"trigger.text": "held"})
 	byCustodian := endedRun(t, s, w, "member:6", runAt.Add(150*time.Second), map[string]string{"trigger.text": "theirs"}, custodian)
+	// A run of the custodian's own workflow, which no data names.
+	byOwner := func(r *workflows.Run) { r.PersonID = custodian }
+	custodians := endedRunOf(t, s, w, "member:7", runAt.Add(170*time.Second), map[string]string{"trigger.text": "own"}, byOwner)
 	holds := func(context.Context) (records.HeldScope, error) {
 		return records.HeldScope{Channels: []uuid.UUID{held.ChannelID}, Custodians: []uuid.UUID{custodian}}, nil
 	}
@@ -51,6 +55,7 @@ func expiringData(t *testing.T, s workflows.Store) {
 	}
 	for what, r := range map[string]workflows.Run{
 		"named a custodian": named, "a custodian started": byCustodian, "ended later": later, "not ended": open, "in a held channel": inHeld,
+		"is the custodian's own": custodians,
 	} {
 		if len(dataOf(t, s, r)) == 0 {
 			t.Errorf("a run that %s lost its data", what)
@@ -99,8 +104,16 @@ func retryingExpired(t *testing.T, s workflows.Store) {
 // ends it at at with data; a run without data stays running.
 func endedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key string, at time.Time, data map[string]string, startedBy uuid.UUID) workflows.Run {
 	t.Helper()
+	return endedRunOf(t, s, w, key, at, data, func(r *workflows.Run) { r.StartedBy = startedBy })
+}
+
+// endedRunOf is endedRun with whose run it is set by who.
+func endedRunOf(
+	t *testing.T, s workflows.Store, w workflows.Workflow, key string, at time.Time, data map[string]string, who func(*workflows.Run),
+) workflows.Run {
+	t.Helper()
 	start := newRun(w, key, runAt)
-	start.StartedBy = startedBy
+	who(&start)
 	r, _, err := s.InsertRun(t.Context(), start, workflows.RunLimits{PerHour: 50, AtOnce: 50})
 	if err != nil {
 		t.Fatal(err)
@@ -114,4 +127,40 @@ func endedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key string,
 		t.Fatal(err)
 	}
 	return done
+}
+
+// heldPersonRuns: a run of a person's own workflow has no channel, so a
+// hold on a channel keeps its data when the run acted there: a place its
+// version names, or one its data holds (a trigger's place).
+func heldPersonRuns(t *testing.T, s workflows.Store) {
+	held, free, ann := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	own := func(place uuid.UUID) workflows.Workflow {
+		t.Helper()
+		w := workflows.Workflow{
+			ID: uuid.NewV7(), Scope: workflows.ScopePerson, OwnerID: ann, Name: "Digest " + place.String(), Enabled: true, Version: 1,
+			Definition: []byte(`{"trigger":{"kind":"member","place":"` + free.String() + `"},"steps":[{"id":"a","kind":"post","place":"` +
+				place.String() + `","text":"x"}]}`),
+			CreatedAt: runAt.Add(-time.Hour), UpdatedAt: runAt.Add(-time.Hour),
+		}
+		if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	mine := func(r *workflows.Run) { r.PersonID = ann }
+	at := runAt.Add(time.Minute)
+	named := endedRunOf(t, s, own(held), "member:1", at, map[string]string{"trigger.text": "named"}, mine)
+	elsewhere := own(free)
+	inData := endedRunOf(t, s, elsewhere, "member:2", at, map[string]string{"trigger.place": held.String()}, mine)
+	gone := endedRunOf(t, s, elsewhere, "member:3", at, map[string]string{"trigger.place": free.String()}, mine)
+	holds := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{held}}, nil
+	}
+	n, err := s.ExpireRunData(t.Context(), records.Expiry{Before: runAt.Add(time.Hour)}, holds, 10)
+	if err != nil || n != 1 || len(dataOf(t, s, gone)) != 0 {
+		t.Errorf("expired %d %v; want the run that acted only where no hold is emptied", n, err)
+	}
+	if len(dataOf(t, s, named)) == 0 || len(dataOf(t, s, inData)) == 0 {
+		t.Error("a run that acted in a held channel lost its data")
+	}
 }

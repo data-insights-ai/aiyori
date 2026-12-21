@@ -9,7 +9,8 @@ test('an admin binds a server to the organization and imports its skills', async
   await openTab(page, 'Administration', 'AI', 'Connectors');
   await expect(page.getByRole('heading', { name: 'Drive', exact: true })).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('tab', { name: 'Organization' }).click();
+  // The organization's connectors are among its rules for agents.
+  await openTab(page, 'Administration', 'AI', 'Rules for agents');
   const bind = await openNew(page, 'Add connector');
   await bind.getByRole('button', { name: 'Add connector' }).click();
   const drive = await openRecord(page, 'Drive');

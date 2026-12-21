@@ -158,7 +158,7 @@ func (s *Service) Recipients(ctx context.Context, in runs.SkillProposal) ([]uuid
 	return s.Writer.Writers(ctx, scope, owner)
 }
 
-// event is skill_proposal.updated for the people named.
+// event is proposals.changed for the people named.
 func event(p Proposal, people []uuid.UUID) assistant.Event {
 	topics := make([]string, 0, len(people))
 	for _, id := range people {

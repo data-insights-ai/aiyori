@@ -3,10 +3,12 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"time"
 	"uuid"
 
@@ -178,6 +180,13 @@ func (k Kernel) AuthorKind(ctx context.Context, id uuid.UUID) (identity.Kind, er
 	return k.s.authorKind(ctx, id)
 }
 
+// Author is what the account id is as an author, kind and party, for a
+// message's echo.
+func (k Kernel) Author(ctx context.Context, id uuid.UUID) (identity.Kind, identity.Party, error) {
+	v, err := k.s.author(ctx, id)
+	return v.AuthorKind, v.AuthorParty, err
+}
+
 // InWindow refuses an author's change of m (what: "edited", "deleted")
 // once the workspace's window of minutes for it has passed.
 func (k Kernel) InWindow(what string, minutes int, m Message) error {
@@ -218,4 +227,59 @@ func (k Kernel) Show(ctx context.Context, channelID, userID uuid.UUID) error {
 // edits.
 func (k Kernel) PreviewsOff(ctx context.Context, c Channel, authorID uuid.UUID) (bool, error) {
 	return k.s.PreviewsOff(ctx, c, authorID)
+}
+
+// withAuthors adds what each author is. An id identity does not know, a
+// deleted account's, shows as a person, the plain mark.
+func (s *Service) withAuthors(ctx context.Context, views []MessageView) error {
+	ids := make([]uuid.UUID, 0, len(views))
+	for _, v := range views {
+		ids = append(ids, v.AuthorID)
+	}
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	kinds, err := s.accounts.Kinds(ctx, slices.Compact(ids))
+	if err != nil {
+		return fmt.Errorf("look up authors: %w", err)
+	}
+	var services []uuid.UUID
+	for id, kind := range kinds {
+		if kind == identity.KindService {
+			services = append(services, id)
+		}
+	}
+	parties := map[uuid.UUID]identity.Party{}
+	if len(services) > 0 {
+		if parties, err = s.accounts.Parties(ctx, services); err != nil {
+			return fmt.Errorf("look up authors: %w", err)
+		}
+	}
+	for i := range views {
+		views[i].AuthorKind = cmp.Or(kinds[views[i].AuthorID], identity.KindPerson)
+		views[i].AuthorParty = cmp.Or(parties[views[i].AuthorID], identity.PartyOf(views[i].AuthorKind))
+	}
+	return nil
+}
+
+// authorKind is what the caller is, for the echo of Post and Edit; asked
+// before the change, so a failed lookup never answers an error for a
+// message that was saved.
+func (s *Service) authorKind(ctx context.Context, id uuid.UUID) (identity.Kind, error) {
+	v, err := s.author(ctx, id)
+	return v.AuthorKind, err
+}
+
+// author is a view of nothing but what the account id is as an author
+// (AuthorKind, AuthorParty), for the echo of Post and Edit.
+func (s *Service) author(ctx context.Context, id uuid.UUID) (MessageView, error) {
+	views := []MessageView{{AuthorID: id}}
+	if err := s.withAuthors(ctx, views); err != nil {
+		return MessageView{}, err
+	}
+	return views[0], nil
+}
+
+// AuthorPartyOrKind is what the API shows the author as: AuthorParty,
+// or what AuthorKind tells where it was not looked up.
+func (v MessageView) AuthorPartyOrKind() identity.Party {
+	return cmp.Or(v.AuthorParty, identity.PartyOf(v.AuthorKind))
 }

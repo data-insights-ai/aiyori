@@ -40,7 +40,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, err := s.k.AuthorKind(ctx, a.Caller.UserID)
+	kind, party, err := s.k.Author(ctx, a.Caller.UserID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
 	return chat.MessageView{
-		Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply(),
+		Message: m, AuthorKind: kind, AuthorParty: party, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply(),
 		SealedPoll: polls.PostedSealed(m, in, m.CreatedAt),
 	}, nil
 }
@@ -103,6 +103,20 @@ func (s *Service) timely(id uuid.UUID) error {
 	return nil
 }
 
+// sealedOnly refuses what a sealed message cannot carry: a text the server
+// reads, a mark or origin it shows, and alsoInChannel off a reply.
+func sealedOnly(in chat.NewMessage) error {
+	switch {
+	case strings.TrimSpace(in.Markdown) != "":
+		return fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
+	case in.Structured() || in.Persona != nil || in.Automation != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
+		return fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
+	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
+		return fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)
+	}
+	return nil
+}
+
 // sealable checks a sealed message: a member's, in an encrypted channel
 // that takes messages, with ciphertext and nothing the server would have
 // to read.
@@ -120,13 +134,8 @@ func (s *Service) sealable(ctx context.Context, channelID uuid.UUID, in chat.New
 	if err := s.k.MayAct(ctx, a, chat.ActOf(in.ThreadRootID, in.AlsoInChannel)); err != nil {
 		return chat.Access{}, "", err
 	}
-	switch {
-	case strings.TrimSpace(in.Markdown) != "":
-		return chat.Access{}, "", fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
-	case in.Structured() || in.Persona != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
-		return chat.Access{}, "", fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
-	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
-		return chat.Access{}, "", fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)
+	if err := sealedOnly(in); err != nil {
+		return chat.Access{}, "", err
 	}
 	if err := in.Priority.Check(in.ThreadRootID != (uuid.UUID{})); err != nil {
 		return chat.Access{}, "", err
@@ -161,7 +170,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 			return chat.MessageView{}, err
 		}
 	}
-	kind, err := s.k.AuthorKind(ctx, m.AuthorID)
+	kind, party, err := s.k.Author(ctx, m.AuthorID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -192,7 +201,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 		return chat.MessageView{}, err
 	}
 	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached}}
+	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Ciphertext: ciphertext, Attachments: attached}}
 	if err := s.k.WithSaved(ctx, view); err != nil {
 		return chat.MessageView{}, err
 	}

@@ -31,13 +31,13 @@ func writeAccess(o *writer, e compliance.Export) {
 	array(o, "signOnLinks", all(a.SignOnLinks), func(l identity.SignOnLink) api.ExportedSignOnLink {
 		return api.ExportedSignOnLink{Issuer: l.Issuer, Subject: l.Subject, CreatedAt: l.CreatedAt, LastUsedAt: l.LastUsedAt}
 	})
-	array(o, "serviceAccounts", all(a.ServiceAccounts), func(owned idrecords.OwnedAccount) api.ExportedServiceAccount {
+	array(o, "agents", all(a.ServiceAccounts), func(owned idrecords.OwnedAccount) api.ExportedAgent {
 		u := owned.Account
 		keys := make([]api.ExportedApiKey, len(owned.APIKeys))
 		for i, k := range owned.APIKeys {
 			keys[i] = apiKey(k)
 		}
-		return api.ExportedServiceAccount{Id: types.UUID(u.ID), DisplayName: u.DisplayName, CreatedAt: u.CreatedAt, Disabled: u.Disabled, ApiKeys: keys}
+		return api.ExportedAgent{Id: types.UUID(u.ID), DisplayName: u.DisplayName, CreatedAt: u.CreatedAt, Disabled: u.Disabled, ApiKeys: keys}
 	})
 }
 

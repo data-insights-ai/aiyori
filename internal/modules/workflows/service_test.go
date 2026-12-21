@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
@@ -38,6 +39,8 @@ type world struct {
 	labeled map[uuid.UUID][]uuid.UUID
 	// others are the other sources' command names, which a test changes.
 	others *[]string
+	// held are the legal holds in force, which a test changes.
+	held *records.HeldScope
 }
 
 func newWorld(t *testing.T) world {
@@ -47,6 +50,7 @@ func newWorld(t *testing.T) world {
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
 		customer: uuid.NewV7(), unused: uuid.NewV7(), account: uuid.NewV7(),
+		held: &records.HeldScope{},
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
@@ -70,6 +74,7 @@ func newWorld(t *testing.T) world {
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
+		Held:          func(context.Context) (records.HeldScope, error) { return *w.held, nil },
 	})
 	return w
 }
@@ -88,7 +93,7 @@ func (w world) request(def string) workflows.Request {
 
 func (w world) welcome() string {
 	return `{"trigger":{"kind":"member"},"steps":[
-	  {"id":"hi","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
+	  {"id":"hi","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
 	  {"id":"tell","kind":"post","place":"` + w.other.String() + `","text":"{{trigger.member}} joined."}]}`
 }
 
@@ -121,7 +126,7 @@ func TestAWorkflowNamesOnlyPlacesAndAccountsItsOwnerMayUse(t *testing.T) {
 	cases := map[string]struct{ def, path string }{
 		"a place the owner does not read": {strings.ReplaceAll(w.welcome(), w.other.String(), uuid.NewV7().String()), "/definition/steps/1/place"},
 		"an encrypted place":              {strings.ReplaceAll(w.welcome(), w.other.String(), w.sealed.String()), "/definition/steps/1/place"},
-		"a person as the assistant":       {strings.ReplaceAll(w.welcome(), w.bot.String(), w.member.String()), "/definition/steps/0/assistantId"},
+		"a person as the assistant":       {strings.ReplaceAll(w.welcome(), w.bot.String(), w.member.String()), "/definition/steps/0/agentId"},
 		"a definition of no kind":         {`{"trigger":{"kind":"rain"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`, "/definition/trigger/kind"},
 	}
 	for name, c := range cases {
@@ -471,7 +476,7 @@ func TestANameIsCheckedAlone(t *testing.T) {
 func TestADefinitionIsCheckedWithoutAChannel(t *testing.T) {
 	w := newWorld(t)
 	def := []byte(`{"trigger":{"kind":"member","place":{"example":"Team"}},"steps":[
-	  {"id":"hi","kind":"assistant","assistantId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
+	  {"id":"hi","kind":"agent","agentId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
 	problems, err := w.s.CheckDefinition(context.Background(), def)
 	if err != nil || len(problems) != 0 {
 		t.Fatalf("checked %+v %v", problems, err)
@@ -552,4 +557,10 @@ func (a *auditLog) last() audit.Entry {
 // count is how many entries of action were recorded.
 func (a *auditLog) count(action audit.Action) int {
 	return len(slices.DeleteFunc(a.actions(), func(got audit.Action) bool { return got != action }))
+}
+
+// PrincipalOf is every account as a member: no test here asks for an
+// admin's privilege.
+func (a accounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
 }

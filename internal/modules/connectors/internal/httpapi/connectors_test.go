@@ -35,7 +35,7 @@ func TestAConnectorIsAddedBoundAndConnectedThroughTheAPI(t *testing.T) {
 		api.ConnectorServerChange{ChannelsUseOrganization: new(true)}), http.StatusOK); !changed.ChannelsUseOrganization {
 		t.Errorf("changed %+v", changed)
 	}
-	bind := do(t, h, http.MethodPost, "/connectors", api.ConnectorRequest{ServerId: srv.Id, Scope: api.ConnectorScopeOrganization})
+	bind := do(t, h, http.MethodPost, "/connectors", api.ConnectorRequest{ServerId: srv.Id, Scope: api.AgentScopeOrganization})
 	bound := decode[api.Connector](t, bind, http.StatusCreated)
 	if bound.ServerId != srv.Id || bound.OwnerId != nil {
 		t.Errorf("connector %+v", bound)

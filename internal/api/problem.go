@@ -82,6 +82,10 @@ var (
 	// ProblemSwitchedOff is an operation of a module an admin or the
 	// operator switched off (listSwitches): retry once it is on again.
 	ProblemSwitchedOff = ProblemType{"switched-off", http.StatusServiceUnavailable, "Switched off"}
+	// ProblemWrongRuntime is an operation of one runtime asked of an agent
+	// of the other (ADR 0040): a hosted agent's versions of an external
+	// one, an external agent's keys of a hosted one.
+	ProblemWrongRuntime = ProblemType{"wrong-runtime", http.StatusConflict, "Wrong runtime"}
 )
 
 // ProblemTypes are every problem type, for the handbook's check.
@@ -97,7 +101,7 @@ func CoreProblemTypes() []ProblemType {
 		ProblemTimeout, ProblemConflict, ProblemGone, ProblemTooLarge, ProblemUnprocessable, ProblemRateLimited,
 		ProblemInternal, ProblemUpstream, ProblemUnavailable, ProblemStorageFull,
 		ProblemIdempotencyInFlight, ProblemIdempotencyReused, ProblemMessageDeleted, ProblemMessageEdited,
-		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff,
+		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff, ProblemWrongRuntime,
 	}
 }
 

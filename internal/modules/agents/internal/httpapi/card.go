@@ -10,13 +10,13 @@ import (
 	"os"
 )
 
-// card is an assistant's agent card (A2A 1.0): its name, the JSON-RPC
+// card is a hosted agent's card (A2A 1.0): its name, the JSON-RPC
 // interface, that it takes an API key as a bearer token, and one skill,
 // conversing. It names no instructions or model, only what the directory
 // shows every member. The card takes the key too: a name is the
 // workspace's, not the public's.
 func (s *server) card(w http.ResponseWriter, r *http.Request) {
-	a, err := s.ops.assistant(r.Context(), r.PathValue("assistantId"))
+	a, err := s.ops.assistant(r.Context(), r.PathValue("agentId"))
 	if err != nil {
 		status := http.StatusInternalServerError
 		if ref, ok := errors.AsType[*refusal](err); ok {
@@ -26,15 +26,15 @@ func (s *server) card(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.MarshalWrite(w, Card(a.DisplayName, s.public+basePath+"/a2a/assistants/"+a.Id.String())) // the client went away
+	_ = json.MarshalWrite(w, Card(a.DisplayName, s.public+basePath+"/a2a/agents/"+a.Id.String())) // the client went away
 }
 
-// Card is the agent card of the assistant called name, whose JSON-RPC
+// Card is the agent card of the hosted agent called name, whose JSON-RPC
 // interface is at endpoint.
 func Card(name, endpoint string) map[string]any {
 	return map[string]any{
 		"name": name,
-		"description": "An assistant of this Aiyori workspace. " +
+		"description": "An agent of this Aiyori workspace. " +
 			"It answers in a conversation of the workspace as the API key's account: a channel or thread the key reaches" +
 			" (contextId channel:<id> or thread:<channel>:<message>), else the account's direct conversation with it.",
 		"version": "1",
@@ -43,7 +43,7 @@ func Card(name, endpoint string) map[string]any {
 		},
 		"capabilities": map[string]any{"streaming": false, "pushNotifications": false, "extendedAgentCard": false},
 		"securitySchemes": map[string]any{"aiyoriApiKey": map[string]any{"httpAuthSecurityScheme": map[string]any{
-			"scheme": "Bearer", "description": "An Aiyori API key: the assistant acts with its scopes and channels.",
+			"scheme": "Bearer", "description": "An Aiyori API key: the agent acts with its scopes and channels.",
 		}}},
 		"securityRequirements": []map[string]any{{"schemes": map[string]any{"aiyoriApiKey": map[string]any{"list": []string{}}}}},
 		"defaultInputModes":    []string{"text/plain", "application/json"},
@@ -55,11 +55,11 @@ func Card(name, endpoint string) map[string]any {
 	}
 }
 
-// WriteCardSurface writes an assistant's card, as a client of another
+// WriteCardSurface writes a hosted agent's card, as a client of another
 // release reads it, to path: the snapshot `make api-breaking` compares
 // with the last release's (ADR 0033, internal/changelog Surface).
 func WriteCardSurface(path string) error {
-	raw, err := json.Marshal(Card("An assistant", "https://aiyori.example"+basePath+"/a2a/assistants/{assistantId}"),
+	raw, err := json.Marshal(Card("An agent", "https://aiyori.example"+basePath+"/a2a/agents/{agentId}"),
 		jsontext.WithIndent("  "), json.Deterministic(true))
 	if err != nil {
 		return err

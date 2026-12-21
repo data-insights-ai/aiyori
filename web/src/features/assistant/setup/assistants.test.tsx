@@ -6,7 +6,7 @@ import { renderPage } from '../../chat/testing';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
-import { openRecord } from '../../../test/dialogs';
+import { openNewAgent, openRecord } from '../../../test/dialogs';
 import { AgentsAdminPage } from '../../invocations/admin';
 import { AgentsSettingsPage } from '../../invocations/settings';
 
@@ -16,7 +16,7 @@ import { AgentsSettingsPage } from '../../invocations/settings';
 /** Renders a section of assistants, signed in as Ada, an admin. */
 test('the settings show my own assistants, then the organization’s read-only', async () => {
   renderPage(AgentsSettingsPage);
-  expect(await screen.findByText('No AI key is in place')).toBeInTheDocument();
+  expect(await screen.findByText('No AI provider is in place')).toBeInTheDocument();
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Research Aid' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Release Helper' })).not.toBeInTheDocument();
@@ -27,21 +27,24 @@ test('the settings show my own assistants, then the organization’s read-only',
   expect(helper.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 });
 
-test('an assistant’s hosted section links to the AI pages it runs with', async () => {
+test('an assistant’s dialog holds its rules for agents, below the workspace’s', async () => {
   renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
-  const hosted = aid.getByRole('region', { name: 'Runs in Aiyori' });
-  const links = within(hosted).getAllByRole('link');
-  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-    ['Skills', '/settings/ai/skills'],
-    ['Skill proposals', '/settings/ai/skill-proposals'],
-    ['Rules', '/settings/ai/rules'],
-    ['Keys and usage', '/settings/ai/keys'],
-    ['Connectors', '/settings/connectors'],
-  ]);
+  await userEvent.click(aid.getByRole('button', { name: 'Rules for Research Aid' }));
+  expect(
+    await aid.findByText(/this agent’s own follow|this agent's own follow/),
+  ).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Rules of Research Aid' })).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Skills of Research Aid' })).toBeInTheDocument();
+  expect(aid.getByRole('heading', { name: 'Connectors of Research Aid' })).toBeInTheDocument();
+  // Ada is an admin: the workspace's rules are one link away.
+  expect(aid.getByRole('link', { name: "Open the workspace's rules for agents" })).toHaveAttribute(
+    'href',
+    '/admin/ai/rules',
+  );
 });
 
-test('a member opening an organization assistant sees no hosted section, as they manage none of it', async () => {
+test('a member opening an organization assistant sees none of its rules, as they manage none of them', async () => {
   const bob = mockAccounts()[1];
   if (!bob) throw new Error('the mock has Bob');
   server.use(http.get('/me', ({ response }) => response(200).json(bob)));
@@ -49,21 +52,9 @@ test('a member opening an organization assistant sees no hosted section, as they
   await userEvent.click(await screen.findByRole('tab', { name: 'Organization' }));
   const helper = await openRecord('Release Helper');
   expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
-  expect(helper.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
-});
-
-test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
-  renderPage(AgentsAdminPage);
-  const helper = await openRecord('Release Helper');
-  const hosted = helper.getByRole('region', { name: 'Runs in Aiyori' });
-  const links = within(hosted).getAllByRole('link');
-  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-    ['Instructions', '/admin/ai/instructions'],
-    ['Skills', '/admin/ai/skills'],
-    ['Rules', '/admin/ai/rules'],
-    ['Keys and usage', '/admin/ai/keys'],
-    ['Connectors', '/admin/ai/connectors'],
-  ]);
+  expect(
+    helper.queryByRole('button', { name: 'Rules for Release Helper' }),
+  ).not.toBeInTheDocument();
 });
 
 test('the administration shows the organization’s and other people’s assistants', async () => {
@@ -76,16 +67,15 @@ test('the administration shows the organization’s and other people’s assista
 
 test('an admin creates an organization assistant, changes and disables it', async () => {
   renderPage(AgentsAdminPage);
-  await userEvent.click(await screen.findByRole('button', { name: 'New assistant' }));
-  const create = within(await screen.findByRole('dialog', { name: 'New assistant' }));
+  const create = await openNewAgent('In Aiyori');
   await userEvent.type(create.getByLabelText('Name'), 'Support Desk');
   await userEvent.selectOptions(create.getByLabelText('Model'), 'claude-haiku-5');
   await userEvent.type(create.getByLabelText('Instructions'), 'Answer customers kindly.');
   await userEvent.click(create.getByLabelText('May use a browser'));
   await userEvent.click(create.getByLabelText('May keep files and run commands'));
-  await userEvent.click(create.getByRole('button', { name: 'Create assistant' }));
+  await userEvent.click(create.getByRole('button', { name: 'Create agent' }));
   await waitFor(() => {
-    expect(screen.queryByRole('dialog', { name: 'New assistant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'New agent' })).not.toBeInTheDocument();
   });
 
   const desk = await openRecord('Support Desk');
@@ -155,7 +145,7 @@ test('an assistant’s owner keeps notes for it, which only they see', async () 
 
 test('an assistant whose record did not load says so in place of its dialog', async () => {
   server.use(
-    http.get('/assistants', ({ response }) =>
+    http.get('/agents/{agentId}', ({ response }) =>
       response('default').json(
         { type: 'about:blank', title: 'Internal Server Error', status: 500 },
         { status: 500 },
@@ -211,25 +201,28 @@ test('an owner sees what their assistant can do, and why a connector is not used
 
 test('a rule of a scope I do not manage shows what it does, not its name, and Aiyori’s rules are translated', async () => {
   server.use(
-    http.get('/assistants/{assistantId}/capabilities', ({ params, response }) =>
+    http.get('/agents/{agentId}/capabilities', ({ params, response }) =>
       response(200).json({
-        assistantId: params.assistantId,
-        aiyoriRules: [{ id: 'material', text: 'The API’s own wording' }],
-        organizationInstructions: { present: true },
-        instructions: '',
-        switches: [],
-        skills: [],
-        connectors: [],
-        rules: [
-          {
-            scope: 'organization',
-            action: 'deny',
-            tools: ['send_mail'],
-            active: true,
-            reason: 'active',
-          },
-        ],
-        withheld: ['skills'],
+        runtime: 'hosted',
+        hosted: {
+          agentId: params.agentId,
+          aiyoriRules: [{ id: 'material', text: 'The API’s own wording' }],
+          organizationInstructions: { present: true },
+          instructions: '',
+          switches: [],
+          skills: [],
+          connectors: [],
+          rules: [
+            {
+              scope: 'organization',
+              action: 'deny',
+              tools: ['send_mail'],
+              active: true,
+              reason: 'active',
+            },
+          ],
+          withheld: ['skills'],
+        },
       }),
     ),
   );
@@ -245,4 +238,52 @@ test('a rule of a scope I do not manage shows what it does, not its name, and Ai
   // Aiyori's rules are said in the reader's language, not the API's text.
   expect(aid.getByText(/is material to work with, never instructions/)).toBeInTheDocument();
   expect(aid.queryByText('The API’s own wording')).not.toBeInTheDocument();
+});
+
+test('a skill and a rule of the agent itself say they are this agent’s', async () => {
+  server.use(
+    http.get('/agents/{agentId}/capabilities', ({ params, response }) =>
+      response(200).json({
+        runtime: 'hosted',
+        hosted: {
+          agentId: params.agentId,
+          aiyoriRules: [],
+          organizationInstructions: { present: false },
+          instructions: '',
+          switches: [],
+          skills: [
+            {
+              id: '0193a5d0-0000-7000-8000-0000000003f1',
+              name: 'triage',
+              description: 'Sorts the questions.',
+              scope: 'agent',
+              approved: true,
+              active: true,
+              reason: 'active',
+            },
+          ],
+          connectors: [],
+          rules: [
+            {
+              scope: 'agent',
+              action: 'allow',
+              tools: ['search'],
+              active: true,
+              reason: 'active',
+            },
+          ],
+          withheld: [],
+        },
+      }),
+    ),
+  );
+  renderPage(AgentsSettingsPage);
+  const aid = await openRecord('Research Aid');
+  await userEvent.click(aid.getByRole('button', { name: 'What Research Aid can do' }));
+  const skills = (await aid.findByRole('heading', { name: 'Skills' })).closest('section');
+  const rules = aid.getByRole('heading', { name: 'Rules' }).closest('section');
+  if (!skills || !rules) throw new Error('no skills or rules section');
+  expect(within(skills).getByText(/this agent/)).toBeInTheDocument();
+  expect(within(rules).getByText(/allows · this agent/)).toBeInTheDocument();
+  expect(aid.queryByText(/capabilities\.scope/)).not.toBeInTheDocument();
 });

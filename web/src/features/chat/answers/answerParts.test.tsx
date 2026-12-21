@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 
 import type { components } from '../../../api/schema.gen';
 import { createQueryClient } from '../../../app/queryClient';
-import { assistantKeys } from '../../assistant';
+import { waitingKeys } from '../../notify';
 import { AnswerBody } from './AnswerBody';
 
 // What a waiting answer shows comes from chat and the assistant feature's
@@ -14,9 +14,9 @@ import { AnswerBody } from './AnswerBody';
 
 type Answer = NonNullable<components['schemas']['Message']['answer']>;
 
-const pendingCall: components['schemas']['AssistantConfirmation'] = {
+const pendingCall: components['schemas']['AgentConfirmation'] = {
   id: 'k1',
-  assistantId: 'a1',
+  agentId: 'a1',
   channelId: 'c1',
   replyId: 'r1',
   tool: 'react',
@@ -32,7 +32,16 @@ const pendingCall: components['schemas']['AssistantConfirmation'] = {
 
 function renderWaiting(answer: Answer) {
   const client = createQueryClient();
-  client.setQueryData(assistantKeys.confirmations, [pendingCall]);
+  client.setQueryData(waitingKeys.list('toolCall'), [
+    {
+      id: pendingCall.id,
+      kind: 'toolCall',
+      proposedBy: pendingCall.agentId,
+      createdAt: pendingCall.createdAt,
+      decidable: true,
+      details: pendingCall,
+    },
+  ]);
   render(
     <AnswerBody
       id="r1"

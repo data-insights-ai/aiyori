@@ -5,7 +5,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 
-export type AnswerPreview = components['schemas']['AssistantAnswerPreview'];
+export type AnswerPreview = components['schemas']['AgentAnswerPreview'];
 
 const previewKey = (answerId: string) => ['assistant', 'answer-preview', answerId] as const;
 
@@ -16,7 +16,7 @@ export function useAnswerPreview(answerId: string, mine: boolean) {
     queryKey: previewKey(answerId),
     enabled: mine,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-answers/{answerId}/preview', {
+      const { data, error, response } = await api.GET('/agent-answers/{answerId}/preview', {
         params: { path: { answerId } },
       });
       if (error) fail(error, response);
@@ -32,7 +32,7 @@ export function useDecideAnswerPreview(preview: AnswerPreview) {
   return useMutation({
     mutationFn: async (post: boolean) => {
       const { data, error, response } = await api.PUT(
-        '/assistant-answers/{answerId}/preview/decision',
+        '/agent-answers/{answerId}/preview/decision',
         {
           params: { path: { answerId: preview.answerId } },
           body: { post, textHash: preview.textHash },

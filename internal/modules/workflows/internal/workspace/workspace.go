@@ -120,8 +120,8 @@ func (w *Part) Check(ctx context.Context, r workflows.Request, checked definitio
 			out = append(out, definition.NewProblem("/definition"+e.Path, definition.CodeWorkspacePlace, nil))
 		}
 	}
-	payers := make([]workflows.Payer, 0, len(checked.AssistantSteps))
-	for _, id := range checked.AssistantSteps {
+	payers := make([]workflows.Payer, 0, len(checked.AgentSteps))
+	for _, id := range checked.AgentSteps {
 		payers = append(payers, workflows.Payer{StepID: id, Side: workflows.SideChannel, LabelID: r.LabelID})
 	}
 	return out, payers, nil
@@ -167,6 +167,7 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 		return err
 	}
 	ev.Commands = workflows.HasCommand(read, next)
+	ev.Enables = newVersion || resume
 	if err := w.p.Store.Update(ctx, next, read, newVersion, by, ev); err != nil {
 		return err
 	}

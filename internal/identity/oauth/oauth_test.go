@@ -18,9 +18,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/oauth"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
 )
 
 const (
@@ -84,7 +84,7 @@ func (w world) code(t *testing.T, id uuid.UUID, a oauth.Approval) string {
 	case a.ServiceAccountID != nil || a.NewServiceAccount != "":
 	case a.Channels != nil:
 		// Only an account that exists can be limited to channels it reads.
-		u, err := w.h.ServiceAccounts.CreateServiceAccount(w.h.As(w.person.Token), serviceaccounts.NewServiceAccount{DisplayName: "Tool", Personal: new(true)})
+		u, err := w.h.ServiceAccounts.CreateServiceAccount(w.h.As(w.person.Token), externalagents.NewServiceAccount{DisplayName: "Tool", Personal: new(true)})
 		if err != nil {
 			t.Fatal(err)
 		}

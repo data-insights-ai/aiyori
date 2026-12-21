@@ -152,29 +152,6 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
   /message-proposals:
-    get:
-      operationId: listMessageProposals
-      summary: List the message proposals waiting for the caller's decision.
-      description: >-
-        The proposals of the caller's own service accounts (their AI tools),
-        which only they see and decide on, by creation, oldest first. A key
-        limited to channels lists only the proposals to them.
-      tags: [schedule]
-      x-guests: true
-      x-permission: signed-in
-      x-channels: true
-      parameters:
-        - $ref: "#/components/parameters/Cursor"
-        - $ref: "#/components/parameters/Limit"
-      responses:
-        "200":
-          description: One page; nextCursor leads to the next.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MessageProposalList"
-        default:
-          $ref: "#/components/responses/Problem"
     post:
       operationId: proposeMessage
       x-idempotent: get getMessageProposal
@@ -186,12 +163,13 @@ paths:
         Only a person's own service account proposes (403 for any other
         caller), in a channel or thread it may post to now, as for a post
         (end-to-end encrypted channels refuse it, 409). Nothing is posted:
-        its owner sees a private preview and sends it as the account,
-        edits it first, or discards it. At most 20 wait per account (409).
+        it waits among its owner's proposals (listProposals, kind message),
+        who sends it as the account (acceptProposal), edits it first, or
+        discards it (rejectProposal). At most 20 wait per account (409).
         One not sent within 7 days, or of an account that is disabled, is
         dropped.
         An API key needs chat:write as well (403). The owner's sessions hear
-        message-proposals.changed.
+        proposals.changed.
       tags: [schedule]
       x-guests: true
       x-permission: a person's service account, channel member
@@ -234,8 +212,8 @@ paths:
       operationId: discardMessageProposal
       summary: Discard a message proposal; nothing is posted.
       description: >-
-        The owner discards it, or the service account takes it back. The
-        owner's sessions hear message-proposals.changed.
+        The service account takes it back, or the owner discards it (as
+        rejectProposal does). The owner's sessions hear proposals.changed.
       tags: [schedule]
       x-guests: true
       x-permission: the account's owner, or the account
@@ -243,47 +221,6 @@ paths:
       responses:
         "204":
           description: Discarded.
-        default:
-          $ref: "#/components/responses/Problem"
-  /message-proposals/{messageProposalId}/send:
-    parameters:
-      - $ref: "#/components/parameters/MessageProposalId"
-    post:
-      operationId: sendMessageProposal
-      x-idempotent: id
-      # A message's text (40000 characters, up to 4 bytes each, more when
-      # JSON escapes them), as a post has.
-      x-body-limit: 262144
-      summary: Send a message proposal as the service account that made it, with the owner's edit if any.
-      description: >-
-        Only the account's owner sends it. It is posted as the account, with
-        what the key that proposed it may do now: 409 when that key is
-        revoked or expired, the account is disabled, or the account may no
-        longer post there, and the proposal stays to discard; 403 when the
-        owner may no longer issue the account a key (a guest, or the
-        workspace lets only admins create service accounts) or no longer
-        reads the conversation. 409 too while another send of it runs; a
-        send whose answer was lost posts nothing new when sent again after a
-        minute, and its message is answered. An edited text is checked as
-        for a post. An API key needs chat:write as well (403). The
-        owner's sessions hear message-proposals.changed, the channel's
-        readers message.posted.
-      tags: [schedule]
-      x-guests: true
-      x-permission: the account's owner
-      x-channels: true
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MessageProposalSend"
-      responses:
-        "201":
-          description: The message, posted as the service account.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Message"
         default:
           $ref: "#/components/responses/Problem"
 components:
@@ -331,18 +268,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    MessageProposalList:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/MessageProposal"
-        nextCursor:
-          type: string
-          description: Leads to the next page; absent after the last.
     MessageProposalRequest:
       type: object
       additionalProperties: false
@@ -367,7 +292,7 @@ components:
           type: string
           minLength: 1
           maxLength: 40000
-          description: The owner's edit, sent instead of the proposed text; absent sends it as proposed.
+          description: The owner's edit, sent instead of the proposed text; absent sends it as proposed (acceptProposal's edits of a message).
     ExportedMessageProposal:
       type: object
       additionalProperties: false

@@ -6,10 +6,10 @@ import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { billingKeys, modelsKey, type UsageGrouping } from '..';
 
-export type AiKey = components['schemas']['AiKey'];
-export type AiKeyScope = components['schemas']['AiKeyScope'];
-export type AiKeyLimits = components['schemas']['AiKeyLimits'];
-export type AiKeyRequest = components['schemas']['AiKeyRequest'];
+export type AiProvider = components['schemas']['AiProvider'];
+export type AiProviderScope = components['schemas']['AiProviderScope'];
+export type AiProviderLimits = components['schemas']['AiProviderLimits'];
+export type AiProviderRequest = components['schemas']['AiProviderRequest'];
 export type AiPersonLimit = components['schemas']['AiPersonLimit'];
 export type AiUsageRow = components['schemas']['AiUsageRow'];
 export type AiBillingPolicy = components['schemas']['AiBillingPolicy'];
@@ -51,11 +51,11 @@ export function useSetAiBilling() {
 
 /** The keys of a scope the caller manages; a channel's with channelId,
  * every channel's for an admin without it. */
-export function useAiKeys(scope: AiKeyScope, channelId?: string) {
+export function useAiProviders(scope: AiProviderScope, channelId?: string) {
   return useQuery({
     queryKey: billingKeys.keys(scope, channelId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/ai-keys', {
+      const { data, error, response } = await api.GET('/ai-providers', {
         params: { query: { scope, ...(channelId ? { channelId } : {}) } },
       });
       if (error) fail(error, response);
@@ -64,11 +64,11 @@ export function useAiKeys(scope: AiKeyScope, channelId?: string) {
   });
 }
 
-export function useCreateAiKey() {
+export function useCreateAiProvider() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (body: AiKeyRequest) => {
-      const { data, error, response } = await api.POST('/ai-keys', { body });
+    mutationFn: async (body: AiProviderRequest) => {
+      const { data, error, response } = await api.POST('/ai-providers', { body });
       if (error) fail(error, response);
       return data;
     },
@@ -76,12 +76,12 @@ export function useCreateAiKey() {
   });
 }
 
-export function useReplaceAiKeySecret(aiKeyId: string) {
+export function useReplaceAiProviderSecret(aiProviderId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (key: string) => {
-      const { data, error, response } = await api.PUT('/ai-keys/{aiKeyId}/secret', {
-        params: { path: { aiKeyId } },
+      const { data, error, response } = await api.PUT('/ai-providers/{aiProviderId}/secret', {
+        params: { path: { aiProviderId } },
         body: { key },
       });
       if (error) fail(error, response);
@@ -91,12 +91,12 @@ export function useReplaceAiKeySecret(aiKeyId: string) {
   });
 }
 
-export function useSetAiKeyLimits(aiKeyId: string) {
+export function useSetAiProviderLimits(aiProviderId: string) {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (body: AiKeyLimits) => {
-      const { data, error, response } = await api.PUT('/ai-keys/{aiKeyId}/limits', {
-        params: { path: { aiKeyId } },
+    mutationFn: async (body: AiProviderLimits) => {
+      const { data, error, response } = await api.PUT('/ai-providers/{aiProviderId}/limits', {
+        params: { path: { aiProviderId } },
         body,
       });
       if (error) fail(error, response);
@@ -106,12 +106,12 @@ export function useSetAiKeyLimits(aiKeyId: string) {
   });
 }
 
-export function useDeleteAiKey(aiKeyId: string) {
+export function useDeleteAiProvider(aiProviderId: string) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.DELETE('/ai-keys/{aiKeyId}', {
-        params: { path: { aiKeyId } },
+      const { error, response } = await api.DELETE('/ai-providers/{aiProviderId}', {
+        params: { path: { aiProviderId } },
       });
       if (error) fail(error, response);
     },
@@ -197,7 +197,7 @@ export function useSearchModels() {
   return useQuery({
     queryKey: [...modelsKey, 'search'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/assistant-models', {
+      const { data, error, response } = await api.GET('/agent-models', {
         params: { query: { purpose: 'search' } },
       });
       if (error) fail(error, response);

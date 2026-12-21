@@ -97,6 +97,10 @@ func (failingAccounts) Kinds(context.Context, []uuid.UUID) (map[uuid.UUID]identi
 	return nil, errors.New("identity down")
 }
 
+func (failingAccounts) Parties(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Party, error) {
+	return nil, errors.New("identity down")
+}
+
 func (failingAccounts) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) {
 	return nil, errors.New("identity down")
 }

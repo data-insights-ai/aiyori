@@ -17,7 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -271,7 +271,7 @@ func TestTheAPIMakesARunsKeyOnlyForARunThatGotTheYes(t *testing.T) {
 	if err != nil || token != "aiyori_x_y" {
 		t.Fatalf("token %q, %v", token, err)
 	}
-	want := serviceaccounts.RunKey{RunID: run, PersonID: person, ChannelID: channel, ExpiresAt: now.Add(time.Minute + sandbox.SandboxSetup)}
+	want := externalagents.RunKey{RunID: run, PersonID: person, ChannelID: channel, ExpiresAt: now.Add(time.Minute + sandbox.SandboxSetup)}
 	if issuer.got != want {
 		t.Errorf("asked for %+v, want %+v", issuer.got, want)
 	}
@@ -295,11 +295,11 @@ func (k keyRuns) KeyRun(_ context.Context, id uuid.UUID) (sandbox.KeyRun, error)
 }
 
 type issuer struct {
-	got serviceaccounts.RunKey
+	got externalagents.RunKey
 	err error
 }
 
-func (i *issuer) IssueRunKey(_ context.Context, r serviceaccounts.RunKey) (identity.IssuedAPIKey, error) {
+func (i *issuer) IssueRunKey(_ context.Context, r externalagents.RunKey) (identity.IssuedAPIKey, error) {
 	i.got = r
 	return identity.IssuedAPIKey{Token: "aiyori_x_y"}, i.err
 }
