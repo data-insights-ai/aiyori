@@ -527,6 +527,48 @@ func (q *Queries) UncopiedRecurringTasks(ctx context.Context, arg UncopiedRecurr
 	return items, nil
 }
 
+const uncopiedTaskForCopy = `-- name: UncopiedTaskForCopy :one
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1 AND kind = 'recurring' AND copied_at IS NULL FOR UPDATE
+`
+
+// Locks a recurring task not marked copied yet, to mark it only as the
+// copy read it.
+func (q *Queries) UncopiedTaskForCopy(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
+	row := q.db.QueryRow(ctx, uncopiedTaskForCopy, id)
+	var i AssistantTask
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AssistantID,
+		&i.UserID,
+		&i.ChannelID,
+		&i.ThreadRootID,
+		&i.Asked,
+		&i.Instruction,
+		&i.Depth,
+		&i.RunAt,
+		&i.Repeat,
+		&i.TimeZone,
+		&i.AttemptID,
+		&i.ClaimedUntil,
+		&i.ReplyID,
+		&i.ServerID,
+		&i.Tool,
+		&i.RemoteID,
+		&i.Status,
+		&i.Canceled,
+		&i.CreatedAt,
+		&i.AgentDepth,
+		&i.Guests,
+		&i.KeyID,
+		&i.SetByRun,
+		&i.PersonSet,
+		&i.ConfirmedBy,
+		&i.CopiedAt,
+	)
+	return i, err
+}
+
 const updateAssistantTask = `-- name: UpdateAssistantTask :execrows
 UPDATE assistant.tasks
 SET run_at = $2, attempt_id = $3, claimed_until = $4, status = $5, canceled = $6

@@ -29,6 +29,7 @@ import (
 // Store keeps the copies; the workflows store is one.
 type Store interface {
 	InsertCopy(ctx context.Context, c workflows.Copy) (bool, error)
+	RefreshCopy(ctx context.Context, c workflows.Copy) error
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
 }
@@ -37,9 +38,10 @@ type Store interface {
 // integrations module's service is one.
 type Webhooks interface {
 	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error)
-	MarkCopied(ctx context.Context, id uuid.UUID) error
+	MarkCopiedAsRead(ctx context.Context, i integrations.Integration) error
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
+	ResumeCopy(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error
 }
 
 // Accounts makes an integration's account its workflow's and rebuilds a
@@ -145,7 +147,7 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 		return err
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, s.p.Webhooks.MarkCopied)
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, s.markWebhook(i))
 }
 
 // command copies a registered slash command into a workspace workflow
@@ -160,7 +162,7 @@ func (s *Service) command(ctx context.Context, i integrations.Integration) error
 	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 		return err
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, By: i.CreatedBy}, s.p.Webhooks.MarkCopied)
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, By: i.CreatedBy}, s.markWebhook(i))
 }
 
 // rule copies an event rule into a workflow of its channel, owned by its
@@ -172,7 +174,7 @@ func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
 	if r.CreatedBy == zero {
 		w.PausedReason = workflows.ErrorOwnerLost
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w}, s.p.Rules.MarkCopied)
+	return s.settle(ctx, workflows.Copy{Workflow: w}, s.markSource(r.ID, r.Read))
 }
 
 // task copies a recurring task into its person's own workflow, whose
@@ -197,7 +199,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 		// Its person is told, and it waits in their Waiting for you list.
 		c.Notices = workflows.PausedNotice(w, workflows.ErrorReview, w.CreatedAt)
 	}
-	return s.settle(ctx, c, s.p.Rules.MarkCopied)
+	return s.settle(ctx, c, s.markSource(t.ID, t.Read))
 }
 
 // direct is the person's direct conversation with the task's agent,
@@ -245,16 +247,16 @@ const maxSuffixes = 100
 
 // insert stores c under its source's name, else that name with the
 // first number free after it.
-func (s *Service) insert(ctx context.Context, c workflows.Copy) error {
+func (s *Service) insert(ctx context.Context, c workflows.Copy) (bool, error) {
 	base := strings.TrimSpace(c.Workflow.Name)
 	for n := 1; n <= maxSuffixes; n++ {
 		c.Workflow.Name = numbered(base, n)
-		_, err := s.p.Store.InsertCopy(ctx, c)
+		added, err := s.p.Store.InsertCopy(ctx, c)
 		if !errors.Is(err, workflows.ErrNameTaken) {
-			return err
+			return added, err
 		}
 	}
-	return fmt.Errorf("%w: no free name for %q", workflows.ErrConflict, base)
+	return false, fmt.Errorf("%w: no free name for %q", workflows.ErrConflict, base)
 }
 
 // numbered is name, or name with " (n)" after it, within the longest name.
@@ -278,4 +280,24 @@ func taskName(instruction string) string {
 		return "Recurring task"
 	}
 	return first
+}
+
+// errChanged: a source changed through its own operations while it was
+// copied, so it stays unmarked and the next round copies it again.
+var errChanged = errors.New("it changed while it was copied; the next round copies it again")
+
+// markWebhook marks i copied as the copy read it.
+func (s *Service) markWebhook(i integrations.Integration) func(context.Context) error {
+	return func(ctx context.Context) error { return s.p.Webhooks.MarkCopiedAsRead(ctx, i) }
+}
+
+// markSource marks the rule or task id copied as the copy read it.
+func (s *Service) markSource(id uuid.UUID, read string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		marked, err := s.p.Rules.MarkCopied(ctx, id, read)
+		if err == nil && !marked {
+			err = errChanged
+		}
+		return err
+	}
 }

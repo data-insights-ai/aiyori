@@ -4,8 +4,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
@@ -37,7 +41,7 @@ func (c *Copies) UncopiedRules(ctx context.Context, after uuid.UUID, limit int) 
 		out[i] = module.CopiedRule{
 			ID: r.ID, ChannelID: r.ChannelID, AgentID: r.AssistantID, CreatedBy: maybe.Value(r.CreatedBy), SenderID: maybe.Value(r.SenderID),
 			Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Instruction: r.Instruction, Words: r.Words,
-			AfterMinutes: int(r.AfterMinutes), Paused: r.Paused,
+			AfterMinutes: int(r.AfterMinutes), Paused: r.Paused, Read: ruleRead(gen.AssistantEventRule(r)),
 		}
 	}
 	return out, err
@@ -52,22 +56,62 @@ func (c *Copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) 
 			ID: r.ID, AgentID: r.AssistantID, UserID: r.UserID, Instruction: r.Instruction, Repeat: maybe.Value(r.Repeat),
 			TimeZone: r.TimeZone, RunAt: maybe.Value(r.RunAt),
 			Bounded: r.KeyID != nil || r.ChannelID != nil || !r.PersonSet && maybe.Value(r.ConfirmedBy) != r.UserID,
+			Read:    taskRead(gen.AssistantTask(r)),
 		}
 	}
 	return out, err
 }
 
-// MarkCopied implements module.Copies: the id is a rule's or a task's.
-func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID) error {
+// MarkCopied implements module.Copies: the id is a rule's or a task's,
+// marked only while it is as the copy read it (read).
+func (c *Copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error) {
 	at := c.now()
-	return c.db.InTx(ctx, func(ctx context.Context) error {
-		if err := c.q(ctx).MarkEventRuleCopied(ctx, gen.MarkEventRuleCopiedParams{ID: id, CopiedAt: &at}); err != nil {
+	marked := false
+	err := c.db.InTx(ctx, func(ctx context.Context) error {
+		q := c.q(ctx)
+		r, err := q.UncopiedRuleForCopy(ctx, id)
+		if err == nil {
+			if marked = ruleRead(r) == read; !marked {
+				return nil
+			}
+			return q.MarkEventRuleCopied(ctx, gen.MarkEventRuleCopiedParams{ID: id, CopiedAt: &at})
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		return c.q(ctx).MarkTaskCopied(ctx, gen.MarkTaskCopiedParams{ID: id, CopiedAt: &at})
+		t, err := q.UncopiedTaskForCopy(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if marked = taskRead(t) == read; !marked {
+			return nil
+		}
+		return q.MarkTaskCopied(ctx, gen.MarkTaskCopiedParams{ID: id, CopiedAt: &at})
 	})
+	return marked, err
 }
 
+// ruleRead is what of a rule its copy depends on: a person's edit
+// writes updated_at.
+func ruleRead(r gen.AssistantEventRule) string { return r.UpdatedAt.UTC().Format(time.RFC3339Nano) }
+
+// taskRead is what of a recurring task its copy depends on: its
+// instruction, repeat and time of day (and weekday, weekly), and what
+// bounds it; not its next run, which moves as it runs.
+func taskRead(t gen.AssistantTask) string {
+	at, layout := maybe.Value(t.RunAt), "15:04"
+	if maybe.Value(t.Repeat) == "weekly" {
+		layout = "Mon 15:04"
+	}
+	if loc, err := time.LoadLocation(t.TimeZone); err == nil {
+		at = at.In(loc)
+	}
+	return fmt.Sprintf("%q %q %q %s %v %v %t %v", t.Instruction, maybe.Value(t.Repeat), t.TimeZone, at.Format(layout),
+		maybe.Value(t.KeyID), maybe.Value(t.ChannelID), t.PersonSet, maybe.Value(t.ConfirmedBy))
+}
 // ActiveCopies implements module.Copies.
 func (c *Copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return c.q(ctx).ActiveCopies(ctx, gen.ActiveCopiesParams{After: after, Lim: safecast.IntToInt32(limit)})
@@ -87,4 +131,10 @@ func (c *Copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) err
 		}
 		return q.DeleteCopiedTask(ctx, id)
 	})
+}
+
+// ResumeCopy implements module.Copies: the rule of a copy enabled again
+// runs again; a task, deleted when it stopped, stays gone.
+func (c *Copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
+	return c.q(ctx).ResumeCopiedRule(ctx, gen.ResumeCopiedRuleParams{ID: id, At: c.now()})
 }

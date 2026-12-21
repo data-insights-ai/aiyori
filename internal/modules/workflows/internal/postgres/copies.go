@@ -5,7 +5,13 @@ package postgres
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
+	"errors"
+	"reflect"
+	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -35,19 +41,8 @@ func (s *Store) InsertCopy(ctx context.Context, c workflows.Copy) (bool, error) 
 		if err != nil {
 			return err
 		}
-		by := cmp.Or(w.OwnerID, c.By)
-		if err := setEnabler(ctx, q, w, by, w.CreatedAt); err != nil {
+		if err := confirmCopy(ctx, q, c, 1, w.CreatedAt); err != nil {
 			return err
-		}
-		confirmer := by
-		if w.Workspace() {
-			confirmer = workflows.ByUpgrade
-		}
-		if c.Confirmed && confirmer != (uuid.UUID{}) {
-			err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: 1, ConfirmedBy: confirmer, ConfirmedAt: w.CreatedAt})
-			if err != nil {
-				return err
-			}
 		}
 		if c.Place == (uuid.UUID{}) || w.AccountID == (uuid.UUID{}) {
 			return nil
@@ -73,4 +68,69 @@ func copyEvent(c workflows.Copy) workflows.Event {
 	return workflows.Event{
 		WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
 	}
+}
+
+// confirmCopy records who enabled version of c's workflow and, for one
+// confirmed, who confirmed its calls: its owner, or the upgrade for a
+// workspace workflow (workflows.ByUpgrade).
+func confirmCopy(ctx context.Context, q *gen.Queries, c workflows.Copy, version int, at time.Time) error {
+	w := c.Workflow
+	w.Version = version
+	by := cmp.Or(w.OwnerID, c.By)
+	if err := setEnabler(ctx, q, w, by, at); err != nil {
+		return err
+	}
+	confirmer := by
+	if w.Workspace() {
+		confirmer = workflows.ByUpgrade
+	}
+	if !c.Confirmed || confirmer == (uuid.UUID{}) {
+		return nil
+	}
+	return q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: w.ID, Version: version32(version), ConfirmedBy: confirmer, ConfirmedAt: at})
+}
+
+// RefreshCopy implements workflows.Store: a copy not running yet takes
+// c's definition, when it differs, as a new version, and c's pause.
+func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
+	w := c.Workflow
+	return s.inTx(ctx, func(q *gen.Queries) error {
+		at, err := q.WorkflowForUpdate(ctx, w.ID)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && at.Enabled {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		def, err := q.VersionOf(ctx, gen.VersionOfParams{WorkflowID: w.ID, Version: at.Version})
+		if err != nil {
+			return err
+		}
+		if sameJSON(def, w.Definition) {
+			_, err := q.RefreshCopiedWorkflow(ctx, gen.RefreshCopiedWorkflowParams{
+				ID: w.ID, Version: at.Version, PausedReason: maybe.Of(w.PausedReason), UpdatedAt: w.CreatedAt,
+			})
+			return err
+		}
+		next, now := int(at.Version)+1, w.CreatedAt
+		err = q.InsertVersion(ctx, gen.InsertVersionParams{
+			WorkflowID: w.ID, Version: version32(next), Definition: w.Definition, CreatedBy: nullable(w.OwnerID), CreatedAt: now,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := q.RefreshCopiedWorkflow(ctx, gen.RefreshCopiedWorkflowParams{
+			ID: w.ID, Version: version32(next), PausedReason: maybe.Of(w.PausedReason), UpdatedAt: now,
+		}); err != nil {
+			return err
+		}
+		return confirmCopy(ctx, q, c, next, now)
+	})
+}
+
+// sameJSON reports whether a and b hold the same JSON value, as jsonb
+// keeps it in its own order.
+func sameJSON(a, b []byte) bool {
+	var x, y any
+	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
 }

@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 )
 
@@ -200,6 +201,46 @@ func (s *Store) RetireCopiedCommand(_ context.Context, id uuid.UUID, at time.Tim
 	defer s.lock()()
 	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindCommand {
 		i.Kind, i.WorkflowID, i.Generation, i.Visibility, i.CopiedAt = integrations.KindEndpoint, id, 0, "", cmp.Or(i.CopiedAt, &at)
+		s.d.integrations[id] = i
+	}
+	return nil
+}
+
+// MarkCopiedAsRead implements integrations.Store.
+func (s *Store) MarkCopiedAsRead(_ context.Context, read integrations.Integration, at time.Time) (bool, error) {
+	defer s.lock()()
+	i, ok := s.d.integrations[read.ID]
+	if !ok || i.CopiedAt != nil || !sameAsRead(i, read) {
+		return false, nil
+	}
+	i.CopiedAt = &at
+	s.d.integrations[read.ID] = i
+	return true, nil
+}
+
+// sameAsRead reports whether i is as read was in what a copy reads.
+func sameAsRead(i, read integrations.Integration) bool {
+	pausedSame := (i.PausedAt == nil) == (read.PausedAt == nil) && (i.PausedAt == nil || i.PausedAt.Equal(*read.PausedAt))
+	return i.URL == read.URL && slices.Equal(i.TriggerWords, read.TriggerWords) && i.Description == read.Description &&
+		i.ArgumentHint == read.ArgumentHint && i.Visibility == read.Visibility && i.Overrides == read.Overrides &&
+		i.Privileged == read.Privileged && pausedSame
+}
+
+// ResumeCopied implements integrations.Store.
+func (s *Store) ResumeCopied(_ context.Context, id uuid.UUID) error {
+	defer s.lock()()
+	if i, ok := s.d.integrations[id]; ok && (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) && i.CopiedAt != nil {
+		i.PausedAt = nil
+		s.d.integrations[id] = i
+	}
+	return nil
+}
+
+// RestoreCopiedCommand implements integrations.Store.
+func (s *Store) RestoreCopiedCommand(_ context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
+	defer s.lock()()
+	if i, ok := s.d.integrations[id]; ok && i.Kind == integrations.KindEndpoint && i.WorkflowID == id && i.CopiedAt != nil {
+		i.Kind, i.WorkflowID, i.Visibility = integrations.KindCommand, uuid.UUID{}, visibility
 		s.d.integrations[id] = i
 	}
 	return nil

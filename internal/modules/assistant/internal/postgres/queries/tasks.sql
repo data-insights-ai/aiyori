@@ -81,3 +81,8 @@ SELECT * FROM assistant.tasks WHERE kind = 'recurring' AND copied_at IS NULL AND
 
 -- name: MarkTaskCopied :exec
 UPDATE assistant.tasks SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;
+
+-- name: UncopiedTaskForCopy :one
+-- Locks a recurring task not marked copied yet, to mark it only as the
+-- copy read it.
+SELECT * FROM assistant.tasks WHERE id = $1 AND kind = 'recurring' AND copied_at IS NULL FOR UPDATE;

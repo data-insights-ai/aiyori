@@ -182,3 +182,24 @@ func (s *Store) PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) err
 func (s *Store) RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error {
 	return s.q(ctx).RetireCopiedCommand(ctx, gen.RetireCopiedCommandParams{ID: id, At: &at})
 }
+
+// MarkCopiedAsRead implements integrations.Store.
+func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration, at time.Time) (bool, error) {
+	n, err := s.q(ctx).MarkCopiedAsRead(ctx, gen.MarkCopiedAsReadParams{
+		At: &at, ID: i.ID, Url: maybe.Of(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description,
+		ArgumentHint: i.ArgumentHint, Visibility: maybe.Of(string(i.Visibility)), Overrides: i.Overrides, Privileged: i.Privileged,
+		PausedAt: i.PausedAt,
+	})
+	return n == 1, err
+}
+
+// ResumeCopied implements integrations.Store.
+func (s *Store) ResumeCopied(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).ResumeCopied(ctx, id)
+}
+
+// RestoreCopiedCommand implements integrations.Store.
+func (s *Store) RestoreCopiedCommand(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
+	v := string(visibility)
+	return s.q(ctx).RestoreCopiedCommand(ctx, gen.RestoreCopiedCommandParams{ID: id, Visibility: &v})
+}

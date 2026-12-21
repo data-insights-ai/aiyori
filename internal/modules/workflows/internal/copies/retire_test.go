@@ -6,9 +6,11 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
@@ -186,5 +188,82 @@ func checkRetired(t *testing.T, src *sources, hook []uuid.UUID) {
 	paused, pausedOK := src.retired[hook[0]]
 	if !pausedOK || paused || !src.retired[hook[1]] {
 		t.Errorf("retired %v", src.retired)
+	}
+}
+
+// A source edited through its own operations while it is copied stays
+// unmarked, firing itself; the next round copies it again as it is now
+// and only then lets its workflow run.
+func TestASourceEditedWhileCopiedIsCopiedAgain(t *testing.T) {
+	src, hook := webhooks(1)
+	src.hooks[0].Kind, src.hooks[0].URL = integrations.KindOutgoing, "https://old.example.org/hook"
+	src.onMark = func() { src.hooks[0].URL = "https://new.example.org/hook" }
+	store := &workflowstest.Store{}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err == nil {
+		t.Fatal("the copy of an edited source reported nothing")
+	}
+	held, err := store.Workflow(t.Context(), hook[0])
+	if err != nil || held.Enabled || slices.Contains(src.copied, hook[0]) {
+		t.Fatalf("after the edit: %+v %v, copied %v; want it held and the source unmarked", held, err, src.copied)
+	}
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), hook[0])
+	if err != nil || !got.Enabled || !strings.Contains(string(got.Definition), "new.example.org") || !slices.Contains(src.copied, hook[0]) {
+		t.Errorf("the next round: %+v %s %v; want the new URL, running", got, got.Definition, err)
+	}
+}
+
+// Enabling a stopped copy again resumes its source, so a rollback after
+// it keeps it working.
+func TestEnablingACopyAgainResumesItsSource(t *testing.T) {
+	src, hook := webhooks(1)
+	base := &workflowstest.Store{}
+	c := newCopy(base, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	store := copies.Retiring{Store: base, Copies: c, Logger: slog.New(slog.DiscardHandler)}
+	on, err := store.Workflow(t.Context(), hook[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := on
+	off.Enabled = false
+	if err := store.Update(t.Context(), off, on, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if !src.paused(hook[0]) && len(src.retired) != 1 {
+		t.Fatalf("disabled: retired %v", src.retired)
+	}
+	if err := store.Update(t.Context(), on, off, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(src.resumed, []uuid.UUID{hook[0], hook[0]}) {
+		t.Errorf("resumed %v; want the webhook and the rule source asked", src.resumed)
+	}
+}
+
+// A rule edited while it is copied is marked only once copied as it is
+// now, as a webhook is.
+func TestARuleEditedWhileCopiedIsCopiedAgain(t *testing.T) {
+	id := ids(4)
+	src := &sources{rules: []module.CopiedRule{{
+		ID: id[0], ChannelID: id[1], AgentID: id[2], CreatedBy: id[3], Name: "Triage", Kind: "file", Instruction: "Sum it up.", Read: "v1",
+	}}}
+	src.onMark = func() { src.rules[0].Instruction, src.rules[0].Read = "Sum it up in German.", "v2" }
+	store := &workflowstest.Store{}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err == nil || slices.Contains(src.copied, id[0]) {
+		t.Fatalf("an edited rule was marked: %v %v", err, src.copied)
+	}
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), id[0])
+	if err != nil || !got.Enabled || !strings.Contains(string(got.Definition), "German") {
+		t.Errorf("the next round: %+v %s %v", got, got.Definition, err)
 	}
 }

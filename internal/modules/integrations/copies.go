@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // The upgrade to 0.5.0 copies every incoming and outgoing webhook into a
@@ -30,6 +31,36 @@ func (s *Service) Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]I
 // nothing.
 func (s *Service) MarkCopied(ctx context.Context, id uuid.UUID) error {
 	return s.p.Store.MarkCopied(ctx, id, s.p.Now())
+}
+
+// MarkCopiedAsRead marks i copied only while it is as the copy read it
+// (Uncopied): one changed through its own operations meanwhile is a
+// conflict and stays uncopied, so the next round copies it from what it is
+// now. One another replica marked is done.
+func (s *Service) MarkCopiedAsRead(ctx context.Context, i Integration) error {
+	marked, err := s.p.Store.MarkCopiedAsRead(ctx, i, s.p.Now())
+	if err != nil || marked {
+		return err
+	}
+	now, err := s.p.Store.IntegrationByID(ctx, i.ID)
+	if err != nil {
+		return err
+	}
+	if now.CopiedAt != nil {
+		return nil
+	}
+	return fmt.Errorf("%w: %s changed while it was copied", ErrConflict, i.ID)
+}
+
+// ResumeCopy undoes RetireCopy for a copy whose workflow runs again: its
+// webhook resumes, and a command, given the visibility it answers with,
+// is a command again, so after a rollback the release before runs it as
+// the workflow does. Another id changes nothing.
+func (s *Service) ResumeCopy(ctx context.Context, id uuid.UUID, visibility module.SlashVisibility) error {
+	if err := s.p.Store.ResumeCopied(ctx, id); err != nil || visibility == "" {
+		return err
+	}
+	return s.p.Store.RestoreCopiedCommand(ctx, id, visibility)
 }
 
 // ActiveCopies are up to limit copied webhooks that would fire after a

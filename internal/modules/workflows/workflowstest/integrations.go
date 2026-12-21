@@ -257,3 +257,33 @@ func (s *Store) KeepCopyLimits(id uuid.UUID) {
 		s.workflows[i].CopyLimits = true
 	}
 }
+
+// RefreshCopy implements workflows.Store.
+func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(c.Workflow.ID)
+	if i < 0 || s.workflows[i].Enabled {
+		return nil
+	}
+	w := &s.workflows[i]
+	w.PausedReason = c.Workflow.PausedReason
+	if bytes.Equal(w.Definition, c.Workflow.Definition) {
+		return nil
+	}
+	w.Version++
+	w.Definition = bytes.Clone(c.Workflow.Definition)
+	s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
+		Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: c.Workflow.CreatedAt,
+	})
+	by := cmp.Or(w.OwnerID, c.By)
+	s.setEnabler(w.ID, w.Version, by)
+	confirmer := by
+	if w.Workspace() {
+		confirmer = workflows.ByUpgrade
+	}
+	if c.Confirmed && confirmer != (uuid.UUID{}) {
+		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: w.Version, by: confirmer})
+	}
+	return nil
+}

@@ -32,6 +32,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) integrations.Store) {
 	t.Run("a service account's webhook, one per account", func(t *testing.T) { accounts(t, open(t)) })
 	t.Run("the webhooks and integrations' accounts among a list", func(t *testing.T) { accountsAmong(t, open(t)) })
 	t.Run("a workflow's rows, its received bodies and its calls", func(t *testing.T) { workflowRows(t, open(t)) })
+	t.Run("a copied source marked as read, retired and resumed", func(t *testing.T) { copiedRows(t, open(t)) })
 }
 
 // now is a time the database keeps exactly: microseconds, UTC.

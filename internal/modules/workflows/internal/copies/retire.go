@@ -9,7 +9,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	catalog "github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // A rollback widens nothing (ADR 0037): a copy that stops or goes pauses
@@ -18,18 +20,26 @@ import (
 // what that missed (reconcile).
 
 // settle stores c, held back while it is to run, marks its source with
-// mark, then lets it run: until the source is marked only the source
+// mark (only as the copy read it), then lets it run: until the source is marked only the source
 // fires, never both. One stopped in between is let run by the next
 // round (reconcile).
-func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(context.Context, uuid.UUID) error) error {
+func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(context.Context) error) error {
 	run := c.Workflow.Enabled
 	if run {
 		c.Workflow.Enabled, c.Workflow.PausedReason = false, workflows.ErrorCopying
 	}
-	if err := s.insert(ctx, c); err != nil {
+	added, err := s.insert(ctx, c)
+	if err != nil {
 		return err
 	}
-	if err := mark(ctx, c.Workflow.ID); err != nil {
+	// A copy an earlier round made whose source changed before it was
+	// marked takes the source as it is now.
+	if !added {
+		if err := s.p.Store.RefreshCopy(ctx, c); err != nil {
+			return err
+		}
+	}
+	if err := mark(ctx); err != nil {
 		return err
 	}
 	if !run {
@@ -61,6 +71,21 @@ func (s *Service) Retire(ctx context.Context, id uuid.UUID, deleted bool) error 
 	err := s.p.Webhooks.RetireCopy(ctx, id, deleted)
 	if s.p.Rules != nil {
 		err = errors.Join(err, s.p.Rules.RetireCopy(ctx, id, deleted))
+	}
+	return err
+}
+
+// Resume undoes Retire for a copied workflow enabled again: its webhook
+// or rule runs again and its command is a command again, so a rollback
+// after it keeps it working. A task Retire deleted stays gone.
+func (s *Service) Resume(ctx context.Context, w workflows.Workflow) error {
+	var visibility module.SlashVisibility
+	if on, v := catalog.EverywhereOf(w.Definition); on {
+		visibility = module.SlashVisibility(v)
+	}
+	err := s.p.Webhooks.ResumeCopy(ctx, w.ID, visibility)
+	if s.p.Rules != nil {
+		err = errors.Join(err, s.p.Rules.ResumeCopy(ctx, w.ID))
 	}
 	return err
 }
@@ -121,6 +146,10 @@ func (r Retiring) Update(ctx context.Context, w, read workflows.Workflow, newVer
 	if !w.Enabled && w.PausedReason != workflows.ErrorCopying && (read.Enabled || read.PausedReason == workflows.ErrorCopying) {
 		r.retire(ctx, w.ID, false)
 	}
+	// One enabled again by a person runs its source again for a rollback.
+	if w.Enabled && !read.Enabled && read.PausedReason != workflows.ErrorCopying {
+		r.resume(ctx, w)
+	}
 	return nil
 }
 
@@ -153,5 +182,11 @@ func (r Retiring) ErasePerson(
 func (r Retiring) retire(ctx context.Context, id uuid.UUID, deleted bool) {
 	if err := r.Copies.Retire(ctx, id, deleted); err != nil {
 		r.Logger.LogAttrs(ctx, slog.LevelError, "workflows copies: retire the source", slog.String("workflowId", id.String()), slog.Any("error", err))
+	}
+}
+
+func (r Retiring) resume(ctx context.Context, w workflows.Workflow) {
+	if err := r.Copies.Resume(ctx, w); err != nil {
+		r.Logger.LogAttrs(ctx, slog.LevelError, "workflows copies: resume the source", slog.String("workflowId", w.ID.String()), slog.Any("error", err))
 	}
 }

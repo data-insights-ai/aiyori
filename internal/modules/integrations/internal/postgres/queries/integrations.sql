@@ -81,6 +81,29 @@ ORDER BY id LIMIT $2;
 -- name: MarkCopied :exec
 UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;
 
+-- name: MarkCopiedAsRead :execrows
+-- Marks it copied only as the copy read it: an edit through its own
+-- operations meanwhile leaves it uncopied, and the next round copies it
+-- again from what it is now.
+UPDATE integrations.integrations SET copied_at = sqlc.arg(at)
+WHERE id = sqlc.arg(id) AND copied_at IS NULL
+  AND url IS NOT DISTINCT FROM sqlc.narg(url) AND trigger_words = sqlc.arg(trigger_words)::text[]
+  AND description = sqlc.arg(description) AND argument_hint = sqlc.arg(argument_hint)
+  AND visibility IS NOT DISTINCT FROM sqlc.narg(visibility) AND overrides = sqlc.arg(overrides)
+  AND privileged = sqlc.arg(privileged) AND paused_at IS NOT DISTINCT FROM sqlc.narg(paused_at);
+
+-- name: ResumeCopied :exec
+-- Resumes the webhook of a copy enabled again, so after a rollback it
+-- runs as its workflow does.
+UPDATE integrations.integrations SET paused_at = NULL
+WHERE id = $1 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL;
+
+-- name: RestoreCopiedCommand :exec
+-- A copied command whose workflow was enabled again is a command again
+-- (RetireCopiedCommand undone), so after a rollback it runs.
+UPDATE integrations.integrations SET kind = 'command', workflow_id = NULL, visibility = sqlc.arg(visibility)
+WHERE id = sqlc.arg(id) AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NULL;
+
 -- name: ActiveCopies :many
 -- The copied webhooks that would fire after a rollback, a page after the
 -- cursor id: the workflows module pauses or deletes each whose workflow

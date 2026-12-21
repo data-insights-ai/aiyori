@@ -35,6 +35,11 @@ type Store interface {
 	// when a workflow of its id is there already. ErrNameTaken when its
 	// channel or person has a workflow of its name.
 	InsertCopy(ctx context.Context, c Copy) (bool, error)
+	// RefreshCopy makes a copy that does not run yet (its source not marked)
+	// c as its source is now: c's definition as a new version when it
+	// differs, confirmed as InsertCopy confirms, and c's pause. One that
+	// runs or is gone stays as it is.
+	RefreshCopy(ctx context.Context, c Copy) error
 	// SettleCopy enables a copy held back as ErrorCopying, or pauses it
 	// for reason when it is not "": another workflow, one a person or an
 	// erasure changed meanwhile, or one without an owner stays as it is.

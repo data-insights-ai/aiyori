@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 )
 
@@ -129,5 +130,42 @@ func received(t *testing.T, s integrations.Store, wf uuid.UUID) {
 	gone, err := s.DeleteReceivedBefore(ctx, now.Add(time.Second))
 	if err != nil || gone != 1 {
 		t.Errorf("deleted %d, %v", gone, err)
+	}
+}
+
+// copiedRows: a source is marked copied only as read; a retired copied
+// command and a paused copied webhook come back with their workflow.
+func copiedRows(t *testing.T, s integrations.Store) {
+	hook, cmd := webhook(integrations.KindOutgoing, uuid.NewV7(), uuid.NewV7()), command("deploy")
+	insert(t, s, hook, cmd)
+	edited := cmd
+	edited.URL = "https://cmd.example.org/edited"
+	if marked, err := s.MarkCopiedAsRead(t.Context(), edited, now); err != nil || marked {
+		t.Errorf("marked as read after an edit: %v %v", marked, err)
+	}
+	for _, i := range []integrations.Integration{hook, cmd} {
+		if marked, err := s.MarkCopiedAsRead(t.Context(), i, now); err != nil || !marked {
+			t.Fatalf("mark %s as read: %v %v", i.Kind, marked, err)
+		}
+	}
+	if err := s.PauseCopied(t.Context(), hook.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RetireCopiedCommand(t.Context(), cmd.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ResumeCopied(t.Context(), hook.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID, module.SlashPrivate); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.IntegrationByID(t.Context(), hook.ID)
+	if err != nil || got.PausedAt != nil {
+		t.Errorf("the webhook resumed: %+v %v", got, err)
+	}
+	got, err = s.IntegrationByID(t.Context(), cmd.ID)
+	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPrivate || got.WorkflowID != (uuid.UUID{}) {
+		t.Errorf("the command restored: %+v %v", got, err)
 	}
 }

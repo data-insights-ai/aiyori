@@ -87,6 +87,15 @@ SELECT * FROM assistant.event_rules WHERE copied_at IS NULL AND id > @after ORDE
 -- name: MarkEventRuleCopied :exec
 UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;
 
+-- name: UncopiedRuleForCopy :one
+-- Locks a rule not marked copied yet, to mark it only as the copy read it.
+SELECT * FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL FOR UPDATE;
+
+-- name: ResumeCopiedRule :exec
+-- The rule of a copy enabled again runs again, so after a rollback it
+-- fires as its workflow does.
+UPDATE assistant.event_rules SET paused = false, updated_at = @at WHERE id = @id AND copied_at IS NOT NULL;
+
 -- name: ActiveCopies :many
 -- The copied rules and recurring tasks that would fire after a rollback,
 -- a page after the cursor id: the workflows module pauses or deletes

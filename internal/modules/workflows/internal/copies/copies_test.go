@@ -34,6 +34,8 @@ type sources struct {
 	retired  map[uuid.UUID]bool // true: deleted
 	failMark int                // how many marks fail, as an interrupted copy
 	gone     uuid.UUID          // a person who may no longer sign in
+	resumed  []uuid.UUID        // the sources ResumeCopy resumed
+	onMark   func()             // an edit through the source's own operations, before its next mark
 }
 
 func (s *sources) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
@@ -58,7 +60,8 @@ func uncopied[T any](all []T, copied []uuid.UUID, after uuid.UUID, limit int, id
 	return out
 }
 
-func (s *sources) MarkCopied(_ context.Context, id uuid.UUID) error {
+// mark marks id copied, unless a failMark interrupts it.
+func (s *sources) mark(id uuid.UUID) error {
 	if s.failMark > 0 {
 		s.failMark--
 		return errInterrupted
@@ -98,7 +101,7 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
 	return copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: src, Accounts: src, Directs: src, Now: func() time.Time { return now },
+		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Now: func() time.Time { return now },
 	})
 }
 
@@ -271,7 +274,7 @@ func (s *sources) paused(id uuid.UUID) bool {
 
 func (s *sources) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
 	// A source is retired by its id, marked copied or not, and marked so.
-	if err := s.MarkCopied(ctx, id); err != nil {
+	if err := s.mark(id); err != nil {
 		return err
 	}
 	if s.retired == nil {
@@ -332,5 +335,54 @@ func TestACommandBecomesAWorkspaceWorkflowEverywhere(t *testing.T) {
 	by, err := store.ConfirmedBy(t.Context(), id, 1)
 	if err != nil || !slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) || !slices.Contains(src.copied, id) || !slices.Equal(src.adopted, []uuid.UUID{account}) {
 		t.Errorf("confirmed by %v, copied %v, adopted %v: %v", by, src.copied, src.adopted, err)
+	}
+}
+
+// MarkCopiedAsRead marks a webhook only as it is now in hooks.
+func (s *sources) MarkCopiedAsRead(_ context.Context, read integrations.Integration) error {
+	s.edit()
+	i := slices.IndexFunc(s.hooks, func(h integrations.Integration) bool { return h.ID == read.ID })
+	if i >= 0 && (s.hooks[i].URL != read.URL || (s.hooks[i].PausedAt == nil) != (read.PausedAt == nil)) {
+		return integrations.ErrConflict
+	}
+	return s.mark(read.ID)
+}
+
+// MarkCopied marks a rule or task only as it is now (Read).
+func (s *sources) MarkCopied(_ context.Context, id uuid.UUID, read string) (bool, error) {
+	s.edit()
+	for _, r := range s.rules {
+		if r.ID == id && r.Read != read {
+			return false, nil
+		}
+	}
+	for _, t := range s.tasks {
+		if t.ID == id && t.Read != read {
+			return false, nil
+		}
+	}
+	return true, s.mark(id)
+}
+
+func (s *sources) ResumeCopy(_ context.Context, id uuid.UUID, _ module.SlashVisibility) error {
+	s.resumed = append(s.resumed, id)
+	return nil
+}
+
+// rulesOf is the sources as module.Copies, whose ResumeCopy takes no
+// visibility.
+type rulesOf struct{ *sources }
+
+func (r rulesOf) ResumeCopy(_ context.Context, id uuid.UUID) error {
+	r.resumed = append(r.resumed, id)
+	return nil
+}
+
+// edit runs onMark once, as a person who edits the source while it is
+// copied.
+func (s *sources) edit() {
+	if f := s.onMark; f != nil {
+		s.onMark = nil
+		f()
 	}
 }

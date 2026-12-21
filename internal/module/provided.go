@@ -210,8 +210,10 @@ type BuiltinTool struct {
 type Copies interface {
 	UncopiedRules(ctx context.Context, after uuid.UUID, limit int) ([]CopiedRule, error)
 	UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]CopiedTask, error)
-	// MarkCopied marks a rule or a task copied; again, it changes nothing.
-	MarkCopied(ctx context.Context, id uuid.UUID) error
+	// MarkCopied marks a rule or a task copied while it is as the copy read
+	// it (CopiedRule.Read, CopiedTask.Read); false when it changed since,
+	// or was marked before.
+	MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error)
 	// ActiveCopies are the copied rules and tasks that would fire after a
 	// rollback, by id after after. RetireCopy pauses a copied rule, or
 	// deletes it, and deletes a copied task, once its workflow stopped or
@@ -219,6 +221,9 @@ type Copies interface {
 	// nothing.
 	ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error
+	// ResumeCopy undoes RetireCopy's pause of a rule once its workflow runs
+	// again; a task it deleted stays gone.
+	ResumeCopy(ctx context.Context, id uuid.UUID) error
 }
 
 // CopiedRule is a channel's event rule as the copy reads it: Kind is
@@ -230,6 +235,8 @@ type CopiedRule struct {
 	Words                                       []string
 	AfterMinutes                                int
 	Paused                                      bool
+	// Read is what the copy read of it, for MarkCopied.
+	Read string
 }
 
 // CopiedTask is a person's recurring task of their own agent: it
@@ -244,4 +251,6 @@ type CopiedTask struct {
 	// which bounds what its agent reads, in a channel, whose scope bounds
 	// it, or by an agent without the person's yes.
 	Bounded bool
+	// Read is what the copy read of it, for MarkCopied.
+	Read string
 }

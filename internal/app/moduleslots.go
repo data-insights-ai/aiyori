@@ -261,11 +261,11 @@ func (c copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) (
 	return nil, nil
 }
 
-func (c copies) MarkCopied(ctx context.Context, id uuid.UUID) error {
+func (c copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error) {
 	if p := c.provider(); p != nil {
-		return p.MarkCopied(ctx, id)
+		return p.MarkCopied(ctx, id, read)
 	}
-	return nil
+	return false, nil
 }
 
 func (c copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
@@ -278,6 +278,13 @@ func (c copies) ActiveCopies(ctx context.Context, after uuid.UUID, limit int) ([
 func (c copies) RetireCopy(ctx context.Context, id uuid.UUID, deleted bool) error {
 	if p := c.provider(); p != nil {
 		return p.RetireCopy(ctx, id, deleted)
+	}
+	return nil
+}
+
+func (c copies) ResumeCopy(ctx context.Context, id uuid.UUID) error {
+	if p := c.provider(); p != nil {
+		return p.ResumeCopy(ctx, id)
 	}
 	return nil
 }

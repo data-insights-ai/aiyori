@@ -520,6 +520,22 @@ func (q *Queries) PruneEventRuleRuns(ctx context.Context, openedAt time.Time) er
 	return err
 }
 
+const resumeCopiedRule = `-- name: ResumeCopiedRule :exec
+UPDATE assistant.event_rules SET paused = false, updated_at = $1 WHERE id = $2 AND copied_at IS NOT NULL
+`
+
+type ResumeCopiedRuleParams struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+// The rule of a copy enabled again runs again, so after a rollback it
+// fires as its workflow does.
+func (q *Queries) ResumeCopiedRule(ctx context.Context, arg ResumeCopiedRuleParams) error {
+	_, err := q.db.Exec(ctx, resumeCopiedRule, arg.At, arg.ID)
+	return err
+}
+
 const uncopiedEventRules = `-- name: UncopiedEventRules :many
 SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE copied_at IS NULL AND id > $1 ORDER BY id LIMIT $2
 `
@@ -565,6 +581,34 @@ func (q *Queries) UncopiedEventRules(ctx context.Context, arg UncopiedEventRules
 		return nil, err
 	}
 	return items, nil
+}
+
+const uncopiedRuleForCopy = `-- name: UncopiedRuleForCopy :one
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL FOR UPDATE
+`
+
+// Locks a rule not marked copied yet, to mark it only as the copy read it.
+func (q *Queries) UncopiedRuleForCopy(ctx context.Context, id uuid.UUID) (AssistantEventRule, error) {
+	row := q.db.QueryRow(ctx, uncopiedRuleForCopy, id)
+	var i AssistantEventRule
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.AssistantID,
+		&i.Name,
+		&i.Kind,
+		&i.Words,
+		&i.Pattern,
+		&i.SenderID,
+		&i.Instruction,
+		&i.AfterMinutes,
+		&i.Paused,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CopiedAt,
+	)
+	return i, err
 }
 
 const updateEventRule = `-- name: UpdateEventRule :execrows

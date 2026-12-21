@@ -983,6 +983,33 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 	return items, nil
 }
 
+const refreshCopiedWorkflow = `-- name: RefreshCopiedWorkflow :execrows
+UPDATE workflows.workflows SET version = $1, paused_reason = $2, updated_at = $3
+WHERE id = $4 AND NOT enabled AND deleted_at IS NULL
+`
+
+type RefreshCopiedWorkflowParams struct {
+	Version      int32
+	PausedReason *string
+	UpdatedAt    time.Time
+	ID           uuid.UUID
+}
+
+// A copy whose source changed before it was marked takes the source as
+// it is now, in a new version, still held as the copy holds it.
+func (q *Queries) RefreshCopiedWorkflow(ctx context.Context, arg RefreshCopiedWorkflowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, refreshCopiedWorkflow,
+		arg.Version,
+		arg.PausedReason,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const resumeChannels = `-- name: ResumeChannels :many
 DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 `

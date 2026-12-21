@@ -452,6 +452,50 @@ func (q *Queries) MarkCopied(ctx context.Context, arg MarkCopiedParams) error {
 	return err
 }
 
+const markCopiedAsRead = `-- name: MarkCopiedAsRead :execrows
+UPDATE integrations.integrations SET copied_at = $1
+WHERE id = $2 AND copied_at IS NULL
+  AND url IS NOT DISTINCT FROM $3 AND trigger_words = $4::text[]
+  AND description = $5 AND argument_hint = $6
+  AND visibility IS NOT DISTINCT FROM $7 AND overrides = $8
+  AND privileged = $9 AND paused_at IS NOT DISTINCT FROM $10
+`
+
+type MarkCopiedAsReadParams struct {
+	At           *time.Time
+	ID           uuid.UUID
+	Url          *string
+	TriggerWords []string
+	Description  string
+	ArgumentHint string
+	Visibility   *string
+	Overrides    bool
+	Privileged   bool
+	PausedAt     *time.Time
+}
+
+// Marks it copied only as the copy read it: an edit through its own
+// operations meanwhile leaves it uncopied, and the next round copies it
+// again from what it is now.
+func (q *Queries) MarkCopiedAsRead(ctx context.Context, arg MarkCopiedAsReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCopiedAsRead,
+		arg.At,
+		arg.ID,
+		arg.Url,
+		arg.TriggerWords,
+		arg.Description,
+		arg.ArgumentHint,
+		arg.Visibility,
+		arg.Overrides,
+		arg.Privileged,
+		arg.PausedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const outgoingOfChannel = `-- name: OutgoingOfChannel :many
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' AND copied_at IS NULL ORDER BY id
 `
@@ -543,6 +587,35 @@ func (q *Queries) PauseWebhook(ctx context.Context, arg PauseWebhookParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const restoreCopiedCommand = `-- name: RestoreCopiedCommand :exec
+UPDATE integrations.integrations SET kind = 'command', workflow_id = NULL, visibility = $1
+WHERE id = $2 AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NULL
+`
+
+type RestoreCopiedCommandParams struct {
+	Visibility *string
+	ID         uuid.UUID
+}
+
+// A copied command whose workflow was enabled again is a command again
+// (RetireCopiedCommand undone), so after a rollback it runs.
+func (q *Queries) RestoreCopiedCommand(ctx context.Context, arg RestoreCopiedCommandParams) error {
+	_, err := q.db.Exec(ctx, restoreCopiedCommand, arg.Visibility, arg.ID)
+	return err
+}
+
+const resumeCopied = `-- name: ResumeCopied :exec
+UPDATE integrations.integrations SET paused_at = NULL
+WHERE id = $1 AND kind IN ('incoming', 'outgoing') AND copied_at IS NOT NULL
+`
+
+// Resumes the webhook of a copy enabled again, so after a rollback it
+// runs as its workflow does.
+func (q *Queries) ResumeCopied(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, resumeCopied, id)
+	return err
 }
 
 const resumeWebhook = `-- name: ResumeWebhook :execrows
