@@ -200,28 +200,30 @@ func EmitToAdmins(ctx context.Context, tx Store, t EventType) error {
 	return nil
 }
 
-// RevokeAPIKeys revokes every key of the account in tx and tells its open
-// pages; the keys of a service account an admin manages tell the admins
-// too, who list them (APIKeysChanged).
-func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, at time.Time) error {
+// RevokeAPIKeys revokes every key of the account in tx that is not revoked
+// yet, tells its open pages and returns the keys it revoked, for a caller
+// whose audit entry does not already name them; the keys of a service
+// account an admin manages tell the admins too, who list them
+// (APIKeysChanged).
+func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, at time.Time) ([]uuid.UUID, error) {
 	revoked, err := tx.RevokeAPIKeysOfUser(ctx, userID, at)
 	if err != nil {
-		return fmt.Errorf("revoke keys: %w", err)
+		return nil, fmt.Errorf("revoke keys: %w", err)
 	}
 	// A revoked grant's refresh family would otherwise stay until the
 	// grant's original end.
 	for _, id := range revoked {
 		if err := tx.DeleteOAuthTokensOfKey(ctx, id); err != nil {
-			return fmt.Errorf("delete the tokens of a revoked grant: %w", err)
+			return nil, fmt.Errorf("delete the tokens of a revoked grant: %w", err)
 		}
 	}
 	if err := tx.Emit(ctx, APIKeysEvent(userID)); err != nil {
-		return err
+		return nil, err
 	}
 	if kind != KindService {
-		return nil
+		return revoked, nil
 	}
-	return EmitToAdmins(ctx, tx, APIKeysChanged)
+	return revoked, EmitToAdmins(ctx, tx, APIKeysChanged)
 }
 
 func sessionEnded(userID uuid.UUID) Event {

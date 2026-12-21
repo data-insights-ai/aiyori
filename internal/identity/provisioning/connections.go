@@ -130,7 +130,7 @@ func (s *Service) RotateToken(ctx context.Context, providerID uuid.UUID) (Connec
 		return Connected{}, err
 	}
 	err = identity.InTxAs(ctx, s.kernel, func(ctx context.Context, tx Store) error {
-		if err := identity.RevokeAPIKeys(ctx, tx, a.AccountID, identity.KindService, s.kernel.Now()); err != nil {
+		if _, err := identity.RevokeAPIKeys(ctx, tx, a.AccountID, identity.KindService, s.kernel.Now()); err != nil {
 			return err
 		}
 		if err := tx.InsertAPIKey(ctx, key.Key); err != nil {

@@ -76,6 +76,7 @@ type Ports struct {
 	Accounts Accounts
 	Directs  Directs
 	Channels Channels
+	Audit    workflows.Audit
 	Now      func() time.Time
 }
 
@@ -160,7 +161,7 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 		return err
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, s.markWebhook(i))
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, Place: i.ChannelID}, string(i.Kind), s.markWebhook(i))
 }
 
 // command copies a registered slash command into a workspace workflow
@@ -175,7 +176,7 @@ func (s *Service) command(ctx context.Context, i integrations.Integration) error
 	if err := s.p.Accounts.AdoptForWorkflow(ctx, i.AccountID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 		return err
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, By: i.CreatedBy}, s.markWebhook(i))
+	return s.settle(ctx, workflows.Copy{Workflow: w, Confirmed: true, By: i.CreatedBy}, string(i.Kind), s.markWebhook(i))
 }
 
 // rule copies an event rule into a workflow of its channel, owned by its
@@ -190,7 +191,7 @@ func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
 	case r.Paused:
 		w.PausedReason = workflows.ErrorSourcePaused
 	}
-	return s.settle(ctx, workflows.Copy{Workflow: w}, s.markSource(r.ID, r.Read))
+	return s.settle(ctx, workflows.Copy{Workflow: w}, "eventRule", s.markSource(r.ID, r.Read))
 }
 
 // task copies a recurring task into its person's own workflow, whose
@@ -215,7 +216,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 		// Its person is told, and it waits in their Waiting for you list.
 		c.Notices = workflows.PausedNotice(w, workflows.ErrorReview, w.CreatedAt)
 	}
-	return s.settle(ctx, c, s.markSource(t.ID, t.Read))
+	return s.settle(ctx, c, "recurringTask", s.markSource(t.ID, t.Read))
 }
 
 // direct is the person's direct conversation with the task's agent,

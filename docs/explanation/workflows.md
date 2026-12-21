@@ -536,9 +536,11 @@ workflow, by itself, with no step of the operator's:
   while the workflow may. Each change of a copy applies the rule in its
   own transaction (a source that cannot be paused or deleted fails the
   change), and each round applies it to every copy and every
-  copied source. Upgrading again after a rollback keeps the
-  workflows: what the release before changed in a copied source
-  meanwhile is not copied again, and the source follows its copy.
+  copied source. A rollback through `deploy.sh` restores the backup
+  taken before the upgrade (`STOP=v0.5.0`), so the copies, and all
+  written since, are gone, and upgrading again copies the sources
+  again; the rule matters for a release before started on the
+  upgraded database without that restore.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

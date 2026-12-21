@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -222,5 +223,34 @@ func TestARulesSourceStaysActiveForAnOwnerWhoIsNoMember(t *testing.T) {
 	round(t, c)
 	if got := src.state(id); got != module.CopySourceActive {
 		t.Errorf("%q; want it active", got)
+	}
+}
+
+// Each copy the upgrade stores is audited as a workflow created by no
+// one, naming its source, so an admin sees where a workflow came from; a
+// round that copies nothing records nothing.
+func TestEveryCopyIsAudited(t *testing.T) {
+	id := ids(5)
+	channel, owner, account := id[0], id[1], id[2]
+	src := &sources{
+		hooks: []integrations.Integration{{ID: id[3], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel,
+			AccountID: account, CreatedBy: owner}},
+		rules: []module.CopiedRule{{ID: id[4], ChannelID: channel, AgentID: owner, CreatedBy: owner, Name: "Files", Kind: "file",
+			Instruction: "Sum it up."}},
+	}
+	c := newCopy(&workflowstest.Store{}, src)
+	round(t, c)
+	round(t, c)
+	entries := src.audit.Entries()
+	want := map[string]string{id[3].String(): "incoming", id[4].String(): "eventRule"}
+	if len(entries) != len(want) {
+		t.Fatalf("recorded %+v", entries)
+	}
+	for _, e := range entries {
+		source := strings.TrimPrefix(e.Target, "workflows/")
+		if e.Action != audit.WorkflowCreated || e.Actor != (uuid.UUID{}) || e.Details["source"] != want[source] ||
+			e.Details["channelId"] != channel.String() {
+			t.Errorf("recorded %+v", e)
+		}
 	}
 }

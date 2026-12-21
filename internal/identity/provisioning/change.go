@@ -192,7 +192,7 @@ func leaveSubject(ctx context.Context, tx Store, u identity.User, m identity.Man
 	if err := identity.EmitSessionsEnded(ctx, tx, id); err != nil {
 		return err
 	}
-	if err := identity.RevokeAPIKeys(ctx, tx, id, u.Kind, now); err != nil {
+	if _, err := identity.RevokeAPIKeys(ctx, tx, id, u.Kind, now); err != nil {
 		return err
 	}
 	old, err := tx.SignOnLinkBySubject(ctx, m.ProviderID, m.ExternalID)

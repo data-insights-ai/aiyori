@@ -5,8 +5,10 @@ package copies
 import (
 	"context"
 	"errors"
+	"strconv"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -22,9 +24,12 @@ import (
 // settle copies c in one transaction under the copy lock of its id: its
 // source is marked as the copy read it, the workflow stored, and the
 // source set as the workflow is. A copy interrupted anywhere leaves
-// nothing, and the next round copies the source again as it is then.
-func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(context.Context) error) error {
-	id := c.Workflow.ID
+// nothing, and the next round copies the source again as it is then. A
+// copy stored is audited with its source (incoming, outgoing, command,
+// eventRule, recurringTask), by no one: the upgrade created it, and an
+// admin who finds a new workflow sees where it came from.
+func (s *Service) settle(ctx context.Context, c workflows.Copy, source string, mark func(context.Context) error) error {
+	id, added := c.Workflow.ID, false
 	err := s.p.Store.InCopy(ctx, id, func(ctx context.Context) error {
 		st, err := s.p.Store.CopyOf(ctx, id)
 		if err != nil || st.Found || st.Deleted {
@@ -36,7 +41,7 @@ func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(contex
 		if err := mark(ctx); err != nil {
 			return err
 		}
-		if _, err := s.insert(ctx, c); err != nil {
+		if added, err = s.insert(ctx, c); err != nil {
 			return err
 		}
 		_, err = s.follow(ctx, id)
@@ -45,7 +50,22 @@ func (s *Service) settle(ctx context.Context, c workflows.Copy, mark func(contex
 	if errors.Is(err, module.ErrCopySourceGone) {
 		return nil // deleted since it was listed: nothing to copy
 	}
+	if err == nil && added {
+		s.record(ctx, c.Workflow, source)
+	}
 	return err
+}
+
+// record audits a stored copy by identifiers only, as the workflows
+// service audits a workflow created.
+func (s *Service) record(ctx context.Context, w workflows.Workflow, source string) {
+	details := map[string]string{"source": source, "scope": string(w.Scope), "version": strconv.Itoa(w.Version)}
+	if w.ChannelID != zero {
+		details["channelId"] = w.ChannelID.String()
+	}
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: audit.WorkflowCreated, Target: "workflows/" + w.ID.String(), Outcome: audit.OutcomeSuccess, Details: details,
+	})
 }
 
 // runnable pauses w as ownerLost when it would run without an owner who
