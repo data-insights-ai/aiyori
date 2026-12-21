@@ -287,15 +287,29 @@ func refreshed(t *testing.T, s workflows.Store, newWorkflow maker) {
 			t.Fatal(err)
 		}
 	}
-	got, err := s.Workflow(t.Context(), held.ID)
-	by, byErr := s.ConfirmedBy(t.Context(), held.ID, got.Version)
-	if err != nil || byErr != nil || got.Version != 2 || !strings.Contains(strings.ReplaceAll(string(got.Definition), " ", ""), `"minutes":2`) ||
-		!slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) {
-		t.Errorf("the held copy: %+v %s, confirmed by %v: %v %v", got, got.Definition, by, err, byErr)
+	if got, by := refreshedTo(t, s, held.ID); got.Version != 2 || !waitsTwo(got) || !slices.Equal(by, []uuid.UUID{workflows.ByUpgrade}) {
+		t.Errorf("the held copy: %+v %s, confirmed by %v", got, got.Definition, by)
 	}
-	got, err = s.Workflow(t.Context(), touched.ID)
-	by, byErr = s.ConfirmedBy(t.Context(), touched.ID, got.Version)
-	if err != nil || byErr != nil || got.Version != 2 || strings.Contains(strings.ReplaceAll(string(got.Definition), " ", ""), `"minutes":2`) || slices.Contains(by, workflows.ByUpgrade) {
-		t.Errorf("the copy a person changed: %+v %s, confirmed by %v: %v %v", got, got.Definition, by, err, byErr)
+	if got, by := refreshedTo(t, s, touched.ID); got.Version != 2 || waitsTwo(got) || slices.Contains(by, workflows.ByUpgrade) {
+		t.Errorf("the copy a person changed: %+v %s, confirmed by %v", got, got.Definition, by)
 	}
+}
+
+// refreshedTo reads workflow id and who confirmed its version.
+func refreshedTo(t *testing.T, s workflows.Store, id uuid.UUID) (workflows.Workflow, []uuid.UUID) {
+	t.Helper()
+	got, err := s.Workflow(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by, err := s.ConfirmedBy(t.Context(), id, got.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got, by
+}
+
+// waitsTwo reports whether w holds the refreshed definition.
+func waitsTwo(w workflows.Workflow) bool {
+	return strings.Contains(strings.ReplaceAll(string(w.Definition), " ", ""), `"minutes":2`)
 }

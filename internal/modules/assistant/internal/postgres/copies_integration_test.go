@@ -22,10 +22,12 @@ func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
 	copies := postgres.NewCopies(pool, func() time.Time { return at })
 	db := pool.Querier(t.Context())
 	rule, task, channel, agent, person := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	_, err := db.Exec(t.Context(), `INSERT INTO assistant.event_rules (id, channel_id, assistant_id, name, kind, words, instruction, created_by, created_at, updated_at)
+	_, err := db.Exec(t.Context(), `INSERT INTO assistant.event_rules
+		(id, channel_id, assistant_id, name, kind, words, instruction, created_by, created_at, updated_at)
 		VALUES ($1, $2, $3, 'Triage', 'message', '{bug}', 'Triage it.', $4, $5, $5)`, rule, channel, agent, person, at)
 	if err == nil {
-		_, err = db.Exec(t.Context(), `INSERT INTO assistant.tasks (id, kind, assistant_id, user_id, asked, instruction, run_at, repeat, time_zone, created_at, person_set)
+		_, err = db.Exec(t.Context(), `INSERT INTO assistant.tasks
+			(id, kind, assistant_id, user_id, asked, instruction, run_at, repeat, time_zone, created_at, person_set)
 			VALUES ($1, 'recurring', $2, $3, 'direct', 'Plan my day', $4, 'daily', 'Europe/Vienna', $4, true)`, task, agent, person, at)
 	}
 	if err != nil {

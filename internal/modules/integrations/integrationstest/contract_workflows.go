@@ -133,17 +133,9 @@ func received(t *testing.T, s integrations.Store, wf uuid.UUID) {
 	}
 }
 
-// copiedRows: a source is marked copied only as read; a retired copied
-// command comes back with the visibility it was copied with, and a
-// paused copied webhook resumes.
-func copiedRows(t *testing.T, s integrations.Store) {
-	hook, cmd := webhook(integrations.KindOutgoing, uuid.NewV7(), uuid.NewV7()), command("deploy")
-	insert(t, s, hook, cmd)
-	edited := cmd
-	edited.URL = "https://cmd.example.org/edited"
-	if marked, err := s.MarkCopiedAsRead(t.Context(), edited, now); err != nil || marked {
-		t.Errorf("marked as read after an edit: %v %v", marked, err)
-	}
+// retired marks hook and cmd copied as read, pauses hook and retires cmd.
+func retired(t *testing.T, s integrations.Store, hook, cmd integrations.Integration) {
+	t.Helper()
 	for _, i := range []integrations.Integration{hook, cmd} {
 		if marked, err := s.MarkCopiedAsRead(t.Context(), i, now); err != nil || !marked {
 			t.Fatalf("mark %s as read: %v %v", i.Kind, marked, err)
@@ -155,6 +147,20 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	if err := s.RetireCopiedCommand(t.Context(), cmd.ID, now); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// copiedRows: a source is marked copied only as read; a retired copied
+// command comes back with the visibility it was copied with, and a
+// paused copied webhook resumes.
+func copiedRows(t *testing.T, s integrations.Store) {
+	hook, cmd := webhook(integrations.KindOutgoing, uuid.NewV7(), uuid.NewV7()), command("deploy")
+	insert(t, s, hook, cmd)
+	edited := cmd
+	edited.URL = "https://cmd.example.org/edited"
+	if marked, err := s.MarkCopiedAsRead(t.Context(), edited, now); err != nil || marked {
+		t.Errorf("marked as read after an edit: %v %v", marked, err)
+	}
+	retired(t, s, hook, cmd)
 	if err := s.ResumeCopied(t.Context(), hook.ID); err != nil {
 		t.Fatal(err)
 	}

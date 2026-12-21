@@ -31,19 +31,7 @@ type Store interface {
 	// insert. The workspace workflows, which have no channel, count
 	// together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
-	// InsertCopy stores a copy (Copy) at version 1, with no limit; false
-	// when a workflow of its id is there already. ErrNameTaken when its
-	// channel or person has a workflow of its name.
-	InsertCopy(ctx context.Context, c Copy) (bool, error)
-	// RefreshCopy makes a copy that does not run yet (its source not marked)
-	// c as its source is now: c's definition as a new version when it
-	// differs, confirmed as InsertCopy confirms, and c's pause. One that
-	// runs or is gone stays as it is.
-	RefreshCopy(ctx context.Context, c Copy) error
-	// SettleCopy enables a copy held back as ErrorCopying, or pauses it
-	// for reason when it is not "": another workflow, one a person or an
-	// erasure changed meanwhile, or one without an owner stays as it is.
-	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
+	CopyStore
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
 	// is disabled with the pause's reason.

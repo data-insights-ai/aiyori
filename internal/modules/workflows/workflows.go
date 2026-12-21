@@ -366,3 +366,20 @@ type Copy struct {
 	// person is told that its copy waits for them to check it.
 	Notices []notify.Request
 }
+
+// CopyStore keeps the copies (Copy) as the Store.
+type CopyStore interface {
+	// InsertCopy stores a copy at version 1, with no limit; false when a
+	// workflow of its id is there already. ErrNameTaken when its channel
+	// or person has a workflow of its name.
+	InsertCopy(ctx context.Context, c Copy) (bool, error)
+	// RefreshCopy gives a copy only the copy wrote, not running yet, c's
+	// definition as a new version when it differs, confirmed as
+	// InsertCopy confirms, and c's pause. One a person enabled, disabled
+	// or wrote a version of stays as it is, with no confirmation added.
+	RefreshCopy(ctx context.Context, c Copy) error
+	// SettleCopy enables a copy held back as ErrorCopying, or pauses it
+	// for reason when it is not "": another workflow, one a person or an
+	// erasure changed meanwhile, or one without an owner stays as it is.
+	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
+}
