@@ -46,7 +46,7 @@ func outgoing(i integrations.Integration) []byte {
 		trigger["pattern"] = firstWord(i.TriggerWords)
 	}
 	answer := func(field string) object {
-		return object{"id": "post" + field, "kind": "post", "text": "{{steps.call.answer." + field + "}}", "thread": "trigger"}
+		return object{"id": "post" + field, "kind": "post", "text": "{{steps.call.answer." + field + "}}", "thread": "beside"}
 	}
 	// A text is filled when it sorts after a blank one (a comparison trims
 	// both sides): the catalog has no "not empty", and an empty answer

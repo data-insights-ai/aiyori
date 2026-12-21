@@ -342,10 +342,10 @@
         },
         "thread": {
           "type": "string",
-          "enum": ["none", "trigger", "run"],
+          "enum": ["none", "trigger", "beside", "run"],
           "x-order": 4,
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)"
         },
         "onFailure": {
           "x-field-type": "choice",
@@ -408,9 +408,9 @@
           "const": "post"
         },
         "thread": {
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["none", "trigger", "run"],
+          "enum": ["none", "trigger", "beside", "run"],
           "x-order": 5,
           "x-field-type": "choice"
         },
@@ -649,9 +649,9 @@
         },
         "thread": {
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["none", "trigger", "run"],
+          "enum": ["none", "trigger", "beside", "run"],
           "x-order": 8
         },
         "onFailure": {

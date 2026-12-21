@@ -5145,6 +5145,7 @@
       "thread": {
         "none": "En el canal",
         "trigger": "En el hilo del mensaje desencadenante",
+        "beside": "Donde está el mensaje desencadenante",
         "run": "En un hilo para la ejecución"
       },
       "onFailure": {

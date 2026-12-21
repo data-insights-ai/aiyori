@@ -267,13 +267,14 @@ func resolved(a act, v string) string {
 }
 
 // thread is the root of the thread a post goes to: none, the trigger's
-// message's thread where the post goes to that message's place, or one
+// message's thread where the post goes to that message's place (beside:
+// none for a message at the top, as an outgoing webhook answered), or one
 // thread of the run per place (the default), started by its first post.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 	switch threadMode(a.step) {
 	case "none":
 		return uuid.UUID{}, nil
-	case "trigger":
+	case "trigger", "beside":
 		id, err := uuid.Parse(a.r.Data["trigger.message"])
 		if err != nil || a.r.Data["trigger.place"] != place.String() {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
@@ -284,6 +285,9 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 		}
 		if err != nil {
 			return uuid.UUID{}, err
+		}
+		if threadMode(a.step) == "beside" {
+			return m.ThreadRootID, nil
 		}
 		return cmp.Or(m.ThreadRootID, m.ID), nil
 	}

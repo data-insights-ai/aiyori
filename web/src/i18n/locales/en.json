@@ -5145,6 +5145,7 @@
       "thread": {
         "none": "In the channel",
         "trigger": "In the thread of the trigger's message",
+        "beside": "Where the trigger's message is",
         "run": "In one thread for the run"
       },
       "onFailure": {

@@ -226,7 +226,7 @@ func TestAProblemNamesItsCodeAndValues(t *testing.T) {
 	want := map[string]definition.Problem{
 		"/steps/0/text": {Code: definition.CodeUnknownReference, Params: definition.Params{"ref": "steps.nope.text"},
 			Message: "names {{steps.nope.text}}, which the trigger or an earlier step does not give"},
-		"/steps/0/thread":   {Code: definition.CodeOneOf, Params: definition.Params{"values": "none, trigger, run"}, Message: "one of none, trigger, run"},
+		"/steps/0/thread":   {Code: definition.CodeOneOf, Params: definition.Params{"values": "none, trigger, beside, run"}, Message: "one of none, trigger, beside, run"},
 		"/steps/1/id":       {Code: definition.CodeDuplicateID, Params: definition.Params{"id": "hi"}, Message: "hi is the id of another step"},
 		"/steps/1/personId": {Code: definition.CodeNeeded, Message: "is needed"},
 	}

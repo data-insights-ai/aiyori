@@ -180,8 +180,8 @@ var Steps = []Kind{
 }
 
 // threadField says where a step's message goes.
-var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "run"},
-	Doc: "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"}
+var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "beside", "run"},
+	Doc: "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)"}
 
 // The fixed bounds of this release, which protect the server whatever the
 // operator configures. The policy's limits (ADR 0037, "Limits") on

@@ -5145,6 +5145,7 @@
       "thread": {
         "none": "Im Kanal",
         "trigger": "Im Thread der auslösenden Nachricht",
+        "beside": "Dort, wo die auslösende Nachricht steht",
         "run": "In einem Thread für den Lauf"
       },
       "onFailure": {
