@@ -78,49 +78,6 @@ func TestACopyHeldAfterItsMarkRunsNextRound(t *testing.T) {
 	}
 }
 
-// Disabling a copy pauses its source and deleting it deletes the source
-// at once, through the store the module uses; what bypassed it the
-// round settles.
-func TestDisablingOrDeletingACopyRetiresItsSource(t *testing.T) {
-	for name, retiring := range map[string]bool{"at once": true, "in the round": false} {
-		t.Run(name, func(t *testing.T) {
-			src, hook := webhooks(2)
-			base := &workflowstest.Store{}
-			c := newCopy(base, src)
-			if _, err := c.Copy(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			var store workflows.Store = base
-			if retiring {
-				store = copies.Retiring{Store: base, Copies: c, Logger: slog.New(slog.DiscardHandler)}
-			}
-			w, err := store.Workflow(t.Context(), hook[0])
-			if err != nil {
-				t.Fatal(err)
-			}
-			off := w
-			off.Enabled = false
-			if err := store.Update(t.Context(), off, w, false, uuid.UUID{}, workflows.Event{}); err != nil {
-				t.Fatal(err)
-			}
-			if err := store.Delete(t.Context(), hook[1], workflowstest.NoHolds, workflows.Event{}); err != nil {
-				t.Fatal(err)
-			}
-			if !retiring {
-				n, err := c.Copy(t.Context())
-				if err != nil || n != 2 {
-					t.Fatalf("settled %d: %v", n, err)
-				}
-			}
-			paused, pausedOK := src.retired[hook[0]]
-			deleted := src.retired[hook[1]]
-			if !pausedOK || paused || !deleted {
-				t.Errorf("retired %v", src.retired)
-			}
-		})
-	}
-}
-
 // A copy deleted while it is held back, before its source was marked,
 // deletes its source, so no round brings it back; one disabled so pauses
 // its source.
@@ -174,5 +131,60 @@ func TestAHeldCopyOfAnOwnerGonePauses(t *testing.T) {
 	got, err := store.Workflow(t.Context(), hook[0])
 	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// Disabling a copy pauses its source and deleting it deletes the source
+// at once, through the store the module uses.
+func TestDisablingOrDeletingACopyRetiresItsSourceAtOnce(t *testing.T) {
+	src, hook, c, base := copiedWebhooks(t)
+	stopBoth(t, copies.Retiring{Store: base, Copies: c, Logger: slog.New(slog.DiscardHandler)}, hook)
+	checkRetired(t, src, hook)
+}
+
+// What disabled or deleted a copy past that store the round settles.
+func TestTheRoundRetiresTheSourceOfACopyStoppedElsewhere(t *testing.T) {
+	src, hook, c, base := copiedWebhooks(t)
+	stopBoth(t, base, hook)
+	n, err := c.Copy(t.Context())
+	if err != nil || n != 2 {
+		t.Fatalf("settled %d: %v", n, err)
+	}
+	checkRetired(t, src, hook)
+}
+
+func copiedWebhooks(t *testing.T) (*sources, []uuid.UUID, *copies.Service, *workflowstest.Store) {
+	t.Helper()
+	src, hook := webhooks(2)
+	base := &workflowstest.Store{}
+	c := newCopy(base, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return src, hook, c, base
+}
+
+// stopBoth disables the first copy and deletes the second.
+func stopBoth(t *testing.T, store workflows.Store, hook []uuid.UUID) {
+	t.Helper()
+	w, err := store.Workflow(t.Context(), hook[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	off := w
+	off.Enabled = false
+	if err := store.Update(t.Context(), off, w, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(t.Context(), hook[1], workflowstest.NoHolds, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkRetired(t *testing.T, src *sources, hook []uuid.UUID) {
+	t.Helper()
+	paused, pausedOK := src.retired[hook[0]]
+	if !pausedOK || paused || !src.retired[hook[1]] {
+		t.Errorf("retired %v", src.retired)
 	}
 }

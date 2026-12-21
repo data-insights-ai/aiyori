@@ -591,12 +591,14 @@ event rule and recurring task into a workflow by itself (ADR 0037): at
 start and every 10 minutes, so nothing waits on the operator, and again
 for what a rollback's release added meanwhile. It logs `workflows
 copies` with how many it copied, and at error one it could not copy,
-which the next round tries again. An integration's account keeps no key:
-the keys an admin issued it are revoked. After a rollback the release
-before fires its own rows again; a workflow disabled or deleted since
-has paused or deleted its row, and a rotated token or secret is the
-row's, so nothing fires that the workflow no longer would. A key the
-upgrade revoked stays revoked.
+which the next round tries again. A copy waits (`pausedReason`
+`copying`) until its source is marked copied, so the two never both
+fire. An integration's account keeps no key: the keys an admin issued it
+are revoked. After a rollback the release before fires its own rows
+again; a workflow disabled or deleted since has paused or deleted its
+row (at once, and each round settles what that missed), and a rotated
+token or secret is the row's, so nothing fires that the workflow no
+longer would. A key the upgrade revoked stays revoked.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so

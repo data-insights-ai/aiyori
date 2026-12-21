@@ -122,11 +122,13 @@ on its message) 409.
     is posted as the webhook's account at the top of the channel.
     `threadRootId`, files, `username` and `icon_emoji` are no longer
     used.
-  - An outgoing webhook's answer is posted in the thread of the message
-    that triggered it.
   - The webhooks' own operations (`updateWebhook`, `deleteWebhook` and the
-    others) refuse a copied webhook with `409`. It is changed as its
-    workflow.
+    others) refuse a copied webhook with `409`, and `listWebhooks` no
+    longer lists it. It is listed and changed as its workflow.
+  - A recurring task an agent set without your yes, or one set with an
+    API key or in a channel, is copied paused (`pausedReason` `review`):
+    as a workflow it would act on your full access. Check it, then
+    enable it.
   - An integration's account keeps no API key: the keys an admin issued
     it are revoked.
 
