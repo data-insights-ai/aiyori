@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -113,5 +114,44 @@ func TestOnlyTheWebhookThatPostedGetsTheAnswer(t *testing.T) {
 	}
 	if _, err := rich.ParseUI([]byte(`{"components":[{"id":"root","component":"Script"}]}`)); !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("a component outside the catalog: %v", err)
+	}
+}
+
+// An answer to a copied incoming webhook's message from before the copy
+// goes to its action URL from here; one its workflow posted after is the
+// workflow's to send, so the URL gets each answer once.
+func TestACopiedWebhooksAnswersGoOnce(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, aliceID := h.Member()
+	c := h.Channel(alice, "ops", chat.KindPublic)
+	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy", URL: "https://deploy.example.org/answers"})
+	ui, err := rich.ParseUI([]byte(deployForm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := h.Receive(t.Context(), w.ID, w.Secret, webhooks.IncomingMessage{Markdown: "Deploy 1.4?", Interaction: &chat.NewInteraction{UI: ui}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Now = h.Now.Add(time.Minute)
+	if err := h.MarkCopied(w.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, err := h.Parts.Post(integrations.AsAccount(t.Context(), w.AccountID), c.ID,
+		chat.NewMessage{Markdown: "Deploy 1.5?", Interaction: &chat.NewInteraction{UI: ui}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []uuid.UUID{before.ID, after.ID} {
+		if _, err := h.Parts.AnswerInteraction(alice, m, "approve", nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.Webhooks.InteractionAnswered(t.Context(), c.ID, m, aliceID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := h.Store.AllDeliveries()
+	if len(d) != 1 || d[0].MessageID != before.ID {
+		t.Errorf("deliveries %+v", d)
 	}
 }

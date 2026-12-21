@@ -1072,8 +1072,12 @@ components:
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
             agentLost, agentLimit or stepNotAllowed, as a run's
-            error names them. Absent while it is enabled or a person
-            disabled it; enabling it again (updateWorkflow) resumes it.
+            error names them; sourcePaused for an event rule the upgrade to
+            0.5.0 copied while it was paused, and review
+            for a copied recurring task an agent set without the person's
+            yes or a key or channel bounded. Absent while it is enabled or
+            a person disabled it; enabling it again (updateWorkflow)
+            resumes it.
         manageable:
           type: boolean
           description: Whether the caller may change it.
@@ -1215,6 +1219,22 @@ components:
         version:
           type: integer
           minimum: 1
+    WorkflowReview:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name]
+      description: >-
+        A person's own workflow the upgrade copied paused from a recurring
+        task with limits a workflow does not keep (pausedReason review),
+        which waits for its person to check it (listProposals, kind
+        workflowReview): it is decided by enabling or deleting it, never
+        through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
 
     WorkflowEndpoints:
       type: object
@@ -1280,6 +1300,7 @@ components:
         it does not know.
       enum:
         - actionWithWebhook
+        - answerFirst
         - agent
         - autonomy
         - boolean
@@ -1294,6 +1315,7 @@ components:
         - definition
         - duplicateId
         - eventTrigger
+        - everywhereCommand
         - example
         - exampleValue
         - fieldName

@@ -49,6 +49,9 @@ type Ports struct {
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs Costs
+	// Invocations log the commands that work everywhere; without them
+	// (tests) none is logged or limited.
+	Invocations Invocations
 }
 
 // Service runs workflows.
@@ -68,6 +71,9 @@ func NewService(p Ports) *Service {
 	}
 	if p.Calls == nil {
 		p.Calls = noCalls{}
+	}
+	if p.Invocations == nil {
+		p.Invocations = noInvocations{}
 	}
 	return &Service{p: p, m: workflows.Measures()}
 }
@@ -133,7 +139,7 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 
 // start inserts a new run of w's current version and audits it.
 func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil || st.Depth > pol.Limits.RunDepth || w.Personal() && !pol.PersonWorkflows {
 		return workflows.Run{}, err
 	}
@@ -235,7 +241,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -306,4 +312,14 @@ func refused(err error) bool {
 // refusals are chat's errors that refuse what the caller asked.
 var refusals = []error{
 	chat.ErrNotFound, chat.ErrForbidden, chat.ErrArchived, chat.ErrNotPoster, chat.ErrEncrypted, chat.ErrInvalidInput, chat.ErrConflict,
+}
+
+// policyIn is the policy as it applies to w's runs in channelID: a copy
+// keeps its source's limits until a version of it is written.
+func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (workflows.Policy, error) {
+	pol, err := s.p.Definitions.ForChannel(ctx, channelID)
+	if err == nil && w.CopyLimits {
+		pol.Limits = workflows.CopiedLimits(pol.Limits)
+	}
+	return pol, err
 }

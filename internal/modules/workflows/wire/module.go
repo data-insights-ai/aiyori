@@ -32,6 +32,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
@@ -46,6 +47,11 @@ const Name = workflows.ModuleName
 // ended and fires the schedules that are due; a schedule's times are
 // minutes, so a run starts within this of its time.
 const roundEvery = 30 * time.Second
+
+// copyEvery is how often each api replica copies what is not copied yet
+// into workflows: once at start does the upgrade; the later rounds find
+// only what the release before added after a rollback.
+const copyEvery = 10 * time.Minute
 
 // cursorPurpose binds the admins' overview's page cursors to their use
 // under SECRETS_KEK; a rotation only makes an open page start over.
@@ -90,15 +96,24 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if err != nil {
 		return module.Provides{}, err
 	}
+	// Each change of a workflow the upgrade copied sets its source at once
+	// (ADR 0037, "Rollback widens nothing").
+	copier := copier(core, store, calls)
+	retiring := copies.Retiring{Store: store, Copies: copier, Logger: core.Logger}
+	store = retiring
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core), Integrations: calls,
-		Held: held(core),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
+		Integrations: copies.Rotating{Integrations: calls, Retiring: retiring},
+		Held:         held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
 	calls.UseWorkflowPrivileges(s)
+	// A copied webhook's source reaches internal hosts only while its
+	// workflow may.
+	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
 		Calls: calls,
@@ -110,11 +125,20 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
 		Costs: core.RunCosts,
+		// A command that works everywhere is an invocation of its account,
+		// as the registered command it was copied from (ADR 0040).
+		Invocations: calls,
 	})
+	// A copied incoming webhook's old URL posts through its workflow in the
+	// request, as integrations cannot need this module either.
+	calls.UseWorkflowPosts(r)
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
 			return 0, r.Round(ctx)
 		}))
+		// The upgrade's copy of integrations, event rules and recurring
+		// tasks: at start, and again for what a rollback's release added.
+		core.Background("workflows-copies", module.Round(core.Logger, "workflows copies", copyEvery, copier.Copy))
 	}
 	handlers := httpapi.NewHandlers(s, r)
 	return module.Provides{
@@ -317,4 +341,12 @@ func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) modu
 		}
 		return hear(ctx, ids)
 	}
+}
+
+// copier is the upgrade's copy of webhooks, event rules and recurring
+// tasks into workflows (ADR 0037), as each api replica runs it.
+func copier(core module.Core, store workflows.Store, hooks *integrations.Service) *copies.Service {
+	return copies.NewService(copies.Ports{
+		Store: store, Webhooks: hooks, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Channels: core.Chat, Now: time.Now,
+	})
 }

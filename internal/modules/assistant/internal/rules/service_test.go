@@ -304,3 +304,37 @@ func TestAnAdminManagesTheRulesOfAPublicChannel(t *testing.T) {
 		t.Errorf("an admin set a rule of a public channel: %v", err)
 	}
 }
+
+// A rule the upgrade copied into a workflow is changed as its workflow:
+// its own operations refuse it, so it never fires after a rollback what
+// the workflow does not.
+func TestACopiedRuleIsChangedAsItsWorkflow(t *testing.T) {
+	h := newHarness(t)
+	w := h.world()
+	rule := h.create(w.owner, rules.Rule{
+		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "alerts", Kind: rules.KindMessage, Words: []string{"alert"}, Instruction: alertInstruction,
+	})
+	copied := rule
+	copied.Copied = true
+	if err := h.store.InsertRule(t.Context(), copied, 10, assistant.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	name := "pages"
+	_, err := h.service.Update(w.owner, rule.ID, rules.Change{Version: rule.UpdatedAt, Name: &name})
+	if !errors.Is(err, assistant.ErrConflict) {
+		t.Errorf("a copied rule changed: %v", err)
+	}
+	err = h.service.Delete(w.owner, rule.ID)
+	if !errors.Is(err, assistant.ErrConflict) {
+		t.Errorf("a copied rule deleted: %v", err)
+	}
+	// The copy may mark it between an operation's read and its write.
+	err = h.store.UpdateRule(t.Context(), rule, rule.UpdatedAt, assistant.Event{})
+	if !errors.Is(err, rules.ErrCopied) {
+		t.Errorf("a copied rule changed as read before: %v", err)
+	}
+	err = h.store.DeleteRule(t.Context(), rule.ID, assistant.Event{})
+	if !errors.Is(err, rules.ErrCopied) {
+		t.Errorf("a copied rule deleted as read before: %v", err)
+	}
+}

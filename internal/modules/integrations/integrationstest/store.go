@@ -182,13 +182,13 @@ func (s *Store) IntegrationsOfChannel(_ context.Context, channelID uuid.UUID) ([
 // OutgoingOfChannel implements integrations.Store.
 func (s *Store) OutgoingOfChannel(_ context.Context, channelID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
-		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing
+		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing && i.CopiedAt == nil
 	}, byID), nil
 }
 
 // Commands implements integrations.Store.
 func (s *Store) Commands(context.Context) ([]integrations.Integration, error) {
-	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand },
+	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand && i.CopiedAt == nil },
 		func(a, b integrations.Integration) int { return cmp.Compare(a.Name, b.Name) }), nil
 }
 

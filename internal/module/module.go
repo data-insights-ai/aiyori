@@ -205,6 +205,9 @@ type Core struct {
 	// assistant module; bound late as SlashCommands, it knows none while
 	// that module is not built or switched off.
 	RunCosts RunCosts
+	// Copies: the agents' event rules and tasks the upgrade copies into
+	// workflows (Provides.Copies), bound late even while switched off.
+	Copies Copies
 	// Agents are the hosted agents (the assistant module's Provides.Agents)
 	// for the invocations module's /agents; bound late as RunCosts, none
 	// while that module is not built or switched off.
@@ -295,6 +298,8 @@ type Provides struct {
 	// RunCosts tells what the assistant runs of workflow runs cost
 	// (assistant module), which Core.RunCosts hands the workflows module.
 	RunCosts RunCosts
+	// Copies: the rules and tasks to copy (assistant), for Core.Copies.
+	Copies Copies
 	// Agents: the hosted agents (assistant), for Core.Agents.
 	Agents Agents
 	// Webhooks: the accounts' webhooks (integrations), for Core.Webhooks.

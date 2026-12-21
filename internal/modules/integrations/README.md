@@ -95,6 +95,36 @@ composer; a workflow hears its own webhook and calls URLs through it
   (at most 64 KiB) is kept on the delivery, and `call.settled` tells the
   workflows module when it ended. Deleting the workflow takes its rows
   (`RemoveWorkflow`).
+- An incoming or outgoing webhook the upgrade to 0.5.0 copied into a
+  workflow (ADR 0037, `copies.go`) keeps its row, marked `copied_at`, and
+  that row is the workflow's endpoint: its URL, token hash and salt, so
+  its old URL, token and signing secret stay. The workflow's id is the
+  row's. From then on only the workflow fires it: its own operations
+  refuse it (409, after the check of who manages its channel), a
+  message triggers it no more, and its legacy route posts through the
+  workflow in the request (`PostCopied`): the workflow's leading post of
+  the webhook's message runs before the response, with the thread, the
+  files, the display name and the mentions checked as before, and the
+  route answers 201 with the message, as 0.4.9 did; once its workflow is
+  edited so it no longer posts that message first, it answers 409. Rotating its token or secret writes the row, and
+  the workflows module sets it as its workflow is (`SetCopySource`:
+  active, paused or gone), so the release before, after a rollback, fires nothing the
+  workflow no longer would.
+- A registered slash command the upgrade copied keeps its row the same
+  way: it leaves `listSlashCommands` and the menu's registered commands,
+  its own operations refuse it, and its workflow (a workspace workflow
+  whose command works everywhere) calls its URL with today's payload and
+  signature in the request (`CallNow`, logged as a delivery of the row)
+  and answers as before. Each call is an invocation of the workflow's
+  account (`FireCommand`, `CommandDelivered`), limited in hops as the
+  registered command's was. A workflow that stops turns the row into
+  its `endpoint` (`RetireCopiedCommand`), as the release before ignores
+  a paused command, so after a rollback it runs no more. Enabling the
+  workflow again unchanged (no version a person wrote) makes it a command
+  again with the visibility it was copied with (`copied_visibility`); a changed
+  workflow leaves it retired. The copy marks a source copied only as it
+  read it (`MarkCopiedAsRead`), in the transaction that stores its
+  workflow.
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without

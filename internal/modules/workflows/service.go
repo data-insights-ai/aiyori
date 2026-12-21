@@ -227,6 +227,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 		return Workflow{}, err
 	}
 	newVersion := ch.Definition != nil
+	// A version written ends a copy's own limits (the store's too).
+	next.CopyLimits = w.CopyLimits && !newVersion
 	// A workspace workflow is enabled also while it is: that resumes it
 	// in every channel it paused in.
 	enabling := ch.Enabled != nil && *ch.Enabled && (!w.Enabled || w.Workspace())

@@ -3,12 +3,18 @@
 package workflowstest
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
 // Integrations is an in-memory fake of what the integrations module
@@ -23,6 +29,8 @@ type Integrations struct {
 	calls    map[uuid.UUID]SentCall
 	outcomes map[uuid.UUID]integrations.CallOutcome
 	removed  []uuid.UUID
+	// Answer is what a call sent at once answers (CallNow).
+	Answer integrations.CallOutcome
 }
 
 // SentCall is a call as the fake queued it.
@@ -174,4 +182,155 @@ func (f *Integrations) CallOutcomeOf(_ context.Context, id uuid.UUID) (integrati
 func (f *Integrations) Removed() []uuid.UUID {
 	defer f.lock()()
 	return append([]uuid.UUID(nil), f.removed...)
+}
+
+// CallNow implements runs.Calls: sent at once, it answers Answer, and is
+// kept as a call it sent.
+func (f *Integrations) CallNow(ctx context.Context, c integrations.Call) (integrations.CallOutcome, error) {
+	if err := f.Call(ctx, c); err != nil {
+		return integrations.CallOutcome{}, err
+	}
+	defer f.lock()()
+	out := f.Answer
+	out.Settled = true
+	return out, nil
+}
+
+// KeepCopyLimits makes the workflow id one the upgrade copied, which keeps
+// its source's limits (Workflow.CopyLimits), as a test sets it.
+func (s *Store) KeepCopyLimits(id uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 {
+		s.workflows[i].CopyLimits = true
+	}
+}
+
+// InsertCopy implements workflows.Store, as postgres does: a copy of an
+// id there already or deleted adds nothing, a name taken refuses it.
+func (s *Store) InsertCopy(_ context.Context, c workflows.Copy) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w := c.Workflow
+	if s.index(w.ID) >= 0 || s.tombstones[w.ID] {
+		return false, nil
+	}
+	for _, o := range s.workflows {
+		if holder(o) == holder(w) && o.Name == w.Name {
+			return false, workflows.ErrNameTaken
+		}
+	}
+	w.Version, w.UpdatedAt, w.CopyLimits = 1, w.CreatedAt, true
+	s.workflows = append(s.workflows, clone(w))
+	if s.copies == nil {
+		s.copies = map[uuid.UUID]bool{}
+	}
+	s.copies[w.ID] = true
+	if w.Enabled {
+		if s.enabledAt == nil {
+			s.enabledAt = map[uuid.UUID]time.Time{}
+		}
+		s.enabledAt[w.ID] = w.CreatedAt
+	}
+	if s.versions == nil {
+		s.versions = map[uuid.UUID][]workflows.Version{}
+	}
+	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
+	by := cmp.Or(w.OwnerID, c.By)
+	s.setEnabler(w.ID, 1, by)
+	s.told(w, c, by)
+	return true, nil
+}
+
+// told records who confirmed c's workflow w, its account's place and its
+// event, as InsertCopy does in postgres. The caller holds s.mu.
+func (s *Store) told(w workflows.Workflow, c workflows.Copy, by uuid.UUID) {
+	confirmer := by
+	if w.Workspace() {
+		confirmer = workflows.ByUpgrade
+	}
+	if c.Confirmed && confirmer != (uuid.UUID{}) {
+		s.confirmations = append(s.confirmations, confirmation{workflowID: w.ID, version: 1, by: confirmer})
+	}
+	if c.Place != (uuid.UUID{}) && w.AccountID != (uuid.UUID{}) {
+		if s.places == nil {
+			s.places = map[uuid.UUID][]uuid.UUID{}
+		}
+		s.places[w.AccountID] = append(s.places[w.AccountID], c.Place)
+	}
+	if w.Personal() {
+		s.events = append(s.events, workflows.Event{
+			WorkflowID: w.ID, PersonID: w.OwnerID, Notices: c.Notices, Review: w.PausedReason == workflows.ErrorReview,
+		})
+	} else {
+		s.events = append(s.events, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID, Notices: c.Notices, Commands: w.Command() != ""})
+	}
+}
+
+// InCopy implements workflows.Store: the fake has no transaction, and a
+// test that needs one interrupted fails a step after the writes it wants.
+func (s *Store) InCopy(ctx context.Context, _ uuid.UUID, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
+
+// CopyOf implements workflows.Store.
+func (s *Store) CopyOf(_ context.Context, id uuid.UUID) (workflows.CopyState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := workflows.CopyState{Deleted: s.tombstones[id]}
+	if i := s.index(id); i >= 0 {
+		st.Workflow, st.Found = clone(s.workflows[i]), true
+	}
+	return st, nil
+}
+
+// bury keeps a deleted copy's id until its source goes (EndCopy), as
+// postgres does. The caller holds s.mu.
+func (s *Store) bury(id uuid.UUID) {
+	if !s.copies[id] {
+		return
+	}
+	if s.tombstones == nil {
+		s.tombstones = map[uuid.UUID]bool{}
+	}
+	s.tombstones[id] = true
+}
+
+// EndCopy implements workflows.Store.
+func (s *Store) EndCopy(_ context.Context, id uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.tombstones, id)
+	return nil
+}
+
+// CopyIDs implements workflows.Store.
+func (s *Store) CopyIDs(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []uuid.UUID
+	for id := range s.copies {
+		if (s.index(id) >= 0 || s.tombstones[id]) && after.Compare(id) < 0 {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// DropHeldCopy implements workflows.Store.
+func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(id)
+	// One that ran may have held runs, as in postgres.
+	if _, ran := s.enabledAt[id]; i < 0 || ran || !workflows.Held(s.workflows[i]) {
+		return false, nil
+	}
+	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
+		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
+	}
+	s.remove(i, records.HeldScope{})
+	s.events = append(s.events, ev)
+	return true, nil
 }

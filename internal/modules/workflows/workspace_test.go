@@ -504,3 +504,23 @@ func TestResumingInOneChannelIsTheAdminsAndAWorkspaceWorkflows(t *testing.T) {
 		t.Errorf("a disabled account: %v, paused %v", err, paused)
 	}
 }
+
+// A command that works in every channel is a workspace workflow's, which
+// then needs no label; a channel's workflow may not have one.
+func TestACommandEverywhereIsAWorkspaceWorkflowsWithoutALabel(t *testing.T) {
+	w := newWorld(t)
+	const def = `{"trigger":{"kind":"command","command":"ticket","everywhere":true},"steps":[
+	  {"id":"a","kind":"post","text":"Noted: {{trigger.text}}","answer":true}]}`
+	r := w.workspace(def)
+	r.LabelID = uuid.UUID{}
+	got, err := w.s.Validate(w.as(w.admin), r)
+	if err != nil || len(got.Problems) != 0 {
+		t.Fatalf("a workspace workflow without a label: %+v %v", got.Problems, err)
+	}
+	channels := w.request(w.welcome())
+	channels.Definition = []byte(def)
+	got, err = w.s.Validate(w.as(w.owner), channels)
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/everywhere" }) {
+		t.Errorf("a channel's workflow: %+v %v", got.Problems, err)
+	}
+}

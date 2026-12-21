@@ -135,7 +135,7 @@ const (
 // the test services each find their own. It is built under another name
 // and renamed when complete, so a run that stopped halfway leaves none.
 func makeTemplate(ctx context.Context) (string, string, error) {
-	initSQL, err := os.ReadFile(repoFile("deploy/compose/postgres/init.sql"))
+	initSQL, err := os.ReadFile(repoFile(initFile))
 	if err != nil {
 		return "", "", err
 	}

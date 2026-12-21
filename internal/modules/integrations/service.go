@@ -80,6 +80,9 @@ type Service struct {
 	// the workflow may still reach a host admins listed as internal
 	// (UseWorkflowPrivileges); none answers no.
 	privileges atomic.Pointer[privilegesOf]
+	// posts posts a copied incoming webhook's message through its
+	// workflow (UseWorkflowPosts).
+	posts atomic.Pointer[postsOf]
 }
 
 // Ports returns a copy of what the service was built on, so a part reads
@@ -209,16 +212,26 @@ func (s *Service) Insert(ctx context.Context, e Event, i Integration) error {
 	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.InsertIntegration(ctx, i) })
 }
 
-// Update stores a changed integration with its event e in one transaction.
+// Update stores a changed integration with its event e in one
+// transaction; ErrCopied when the upgrade copied it since it was read.
 func (s *Service) Update(ctx context.Context, e Event, i Integration) error {
-	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.UpdateIntegration(ctx, i) })
+	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error {
+		if err := tx.LockUncopied(ctx, i.ID); err != nil {
+			return err
+		}
+		return tx.UpdateIntegration(ctx, i)
+	})
 }
 
 // Delete removes the webhook or command i with its event e in one
 // transaction, which also closes its agent's firings still open
-// (Invocations.Removed): its queued deliveries go with it.
+// (Invocations.Removed): its queued deliveries go with it. ErrCopied
+// when the upgrade copied it since it was read.
 func (s *Service) Delete(ctx context.Context, e Event, i Integration) error {
 	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error {
+		if err := tx.LockUncopied(ctx, i.ID); err != nil {
+			return err
+		}
 		if err := tx.DeleteIntegration(ctx, i.ID); err != nil {
 			return err
 		}

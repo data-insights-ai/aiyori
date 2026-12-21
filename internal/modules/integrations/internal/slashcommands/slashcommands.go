@@ -138,6 +138,10 @@ func (s *Service) command(ctx context.Context, id uuid.UUID) (integrations.Integ
 	if err == nil && i.Kind != integrations.KindCommand {
 		err = integrations.ErrNotFound
 	}
+	// One the upgrade copied is changed as its workflow (ADR 0037).
+	if err == nil && i.CopiedAt != nil {
+		err = integrations.ErrCopied
+	}
 	return i, err
 }
 

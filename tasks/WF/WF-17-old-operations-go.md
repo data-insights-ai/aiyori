@@ -2,7 +2,7 @@
 id: WF-17
 title: The operations of integrations, event rules and recurring tasks go
 status: open
-depends: [WF-16]
+depends: []
 ---
 
 ADR 0037, "The operations go" (0.5.0, with the agents' break of ADR

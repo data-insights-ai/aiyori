@@ -88,6 +88,9 @@ func (s *EventRules) taken(r rules.Rule) bool {
 func (s *EventRules) UpdateRule(_ context.Context, r rules.Rule, readAt time.Time, ev assistant.Event) error {
 	defer s.lock()()
 	old, ok := s.rules[r.ID]
+	if old.Copied {
+		return rules.ErrCopied
+	}
 	if !ok || !old.UpdatedAt.Equal(readAt) || s.taken(r) {
 		return fmt.Errorf("%w: version", assistant.ErrConflict)
 	}
@@ -103,6 +106,9 @@ func (s *EventRules) DeleteRule(_ context.Context, id uuid.UUID, ev assistant.Ev
 	defer s.lock()()
 	if _, ok := s.rules[id]; !ok {
 		return assistant.ErrNotFound
+	}
+	if s.rules[id].Copied {
+		return rules.ErrCopied
 	}
 	delete(s.rules, id)
 	for k := range s.firings {

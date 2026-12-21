@@ -66,6 +66,11 @@ file holds is in its package doc comment.
 
 ## Rules
 
+- An event rule or a recurring task the upgrade to 0.5.0 copied into a
+  workflow (`Provides.Copies`, `postgres/copies.go`) is marked
+  `copied_at` and fires no more here; the workflows module keeps it as
+  its workflow is (`SetCopySource`: active, paused, gone), for the
+  release before after a rollback.
 - An assistant answers through the chat service with its own account
   and permissions, and writes only its own answer.
 - It needs the module `invocations` (ADR 0040): chat logs and admits

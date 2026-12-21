@@ -36,6 +36,7 @@ type world struct {
 	accounts                  *fakeAccounts
 	labels                    *fakeLabels
 	integrations              *workflowstest.Integrations
+	invocations               *fakeInvocations
 	audit                     *auditLog
 	now                       time.Time
 	owner, member, other, bot uuid.UUID
@@ -52,7 +53,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
-		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{},
+		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{}, invocations: &fakeInvocations{},
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
@@ -74,7 +75,7 @@ func newWorld(t *testing.T) *world {
 	})
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
 	})
 	return w
 }
@@ -178,6 +179,9 @@ type post struct {
 	text                      string
 	// automation is the mark of a person's own workflow's post.
 	automation *chat.Automation
+	// files and persona are what a copied webhook's old URL took beside it.
+	files   []uuid.UUID
+	persona *chat.Persona
 }
 
 func (c *fakeChat) caller(ctx context.Context) uuid.UUID {
@@ -281,7 +285,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	}
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
-	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation})
+	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation,
+		files: in.AttachmentIDs, persona: in.Persona,
+	})
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
 	}

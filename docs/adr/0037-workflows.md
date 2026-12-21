@@ -469,7 +469,7 @@ workflow, by itself, with no step of the operator's:
 |---|---|
 | incoming webhook | `webhook` (the same URL and token) → `post` of the payload as today, its answers to the action URL |
 | outgoing webhook | `message` (its channel, words and pattern) → `call` with today's payload and signature → `post` of an answer in the thread |
-| slash command | `command` (the same name) → `call` with today's payload → `post` of the answer, in the channel or for the caller alone |
+| slash command | a workspace workflow: `command` (the same name and hint) that works `everywhere` → `call` with today's payload → `answer` in the caller's thread or for the caller alone |
 | event rule `message`, `file`, `member` | that trigger → `agent` |
 | event rule `question`, `actionItem` | `recordChanged` (overdue after its minutes) → `remind` |
 | recurring task | a person's workflow: `schedule` → `agent` in their direct conversation |
@@ -477,14 +477,24 @@ workflow, by itself, with no step of the operator's:
 - **Nothing outside notices.** URLs, tokens, payloads and signatures
   stay: a signing secret is still derived from `INTEGRATION_KEY` and the
   integration's own salt, whose row the workflow keeps using.
-- **Who it acts for.** A channel owner's integration becomes a channel
-  workflow owned by its creator, and pauses as that webhook paused; one
-  an admin made is owned by that admin (admins keep access everywhere)
-  and may call internal hosts.
-- **Rollback widens nothing.** The migration expands only: new rows, and
-  one nullable column that marks an integration, rule or task as copied.
-  From 0.5.0 on only workflows fire; the release before ignores the
-  column and fires its own rows. So that it fires nothing 0.5.0 stopped
+- **Who it acts for.** A webhook becomes a channel workflow owned by
+  its creator, and pauses as that webhook paused; one an admin made may
+  call internal hosts. A slash command becomes a workspace workflow,
+  with no owner, managed by any current admin; its calls are confirmed
+  by the upgrade (`ByUpgrade`), as they ran before it. A recurring task
+  an agent set without its person's yes, or set with an API key or in a
+  channel, is copied paused (`review`) and waits in its person's
+  Waiting for you until they check it.
+- **The limits stay.** A copy keeps its source's limits as its own
+  (`copy_limits`): an incoming webhook 60 posts a minute, no runs per
+  hour, no pause after failed runs, bodies up to 256 KiB. The first
+  version someone writes brings the workflow policy.
+- **Rollback widens nothing.** The migrations expand only: new rows; nullable
+  or defaulted columns that mark an integration, rule or task as copied,
+  keep a copied command's visibility (`copied_visibility`) and a copy's
+  limits (`copy_limits`); checks widened `NOT VALID` and validated
+  apart. From 0.5.0 on only workflows fire; the release before ignores
+  the columns and fires its own rows. So that it fires nothing 0.5.0 stopped
   and lets in no one 0.5.0 shut out, the upgrade revokes every key and
   grant of an integration's account in the form v0.4.9 honours
   (`revoked_at`), and rotating, disabling or deleting a copied workflow
@@ -494,6 +504,29 @@ workflow, by itself, with no step of the operator's:
   URL, token and salt-derived secret), so those writes land where
   v0.4.9 reads; the kind check of that table is widened `NOT VALID`
   for the workflows' new endpoints.
+- **Copied once, as read.** A source is marked copied and its workflow
+  stored in one transaction, under a lock of its id, so the two never
+  both fire. A source is marked only as the copy read it: one edited or
+  deleted meanwhile is not copied, and the next round copies it as it
+  is then. A paused rule is copied paused (`sourcePaused`). A copy still
+  paused as the copy left it (`sourcePaused`, `ownerLost`, `review`)
+  that never ran goes once its source is deleted (after a rollback), but
+  a person's.
+- **The source follows its copy.** One rule: the source is active while
+  its copy runs as it was copied, paused while the copy is disabled,
+  has a version written since or an owner who may no longer sign in
+  or reach its channel (a recurring task, which has no pause, is
+  deleted), and deleted once the copy is; a deleted copy keeps its id
+  until then, so it never comes back. A paused command becomes its
+  workflow's endpoint, which the release before ignores; a resumed one
+  comes back with the visibility it was copied with, a resumed webhook
+  as the person who owns the workflow, reaching internal hosts only
+  while the workflow may. Each change of a copy applies the rule in its
+  own transaction (a source that cannot be paused or deleted fails the
+  change), and each round applies it to every copy and every
+  copied source. Upgrading again after a rollback keeps the
+  workflows: what the release before changed in a copied source
+  meanwhile is not copied again, and the source follows its copy.
 - **The operations go** in 0.5.0, with the agents' break (ADR 0040):
   `/agent-event-rules`, the recurring tasks' and the
   integrations' webhook and command operations; `BREAKING CHANGE` names

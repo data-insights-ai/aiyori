@@ -109,7 +109,8 @@ func (w *Part) Check(ctx context.Context, r workflows.Request, checked definitio
 	if err != nil {
 		return nil, nil, err
 	}
-	if !known {
+	// A command that works in every channel needs no label to bring it.
+	if !known && (r.LabelID != (uuid.UUID{}) || !checked.Everywhere) {
 		out = append(out, definition.NewProblem("/labelId", definition.CodeLabel, nil))
 	}
 	for _, n := range checked.Places {

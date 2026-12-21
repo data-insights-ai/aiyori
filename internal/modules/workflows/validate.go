@@ -77,7 +77,17 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 // checkScope checks what the request's scope names: a channel's
 // workflow's channel, or a workspace workflow's label (Workspaces.Check,
 // which also says who pays its agent steps).
+// A command that works in every channel is a workspace workflow's alone,
+// as admins registered commands.
 func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
+	out, payers, err := s.scopeChecks(ctx, r, checked)
+	if checked.Everywhere && r.Scope != ScopeWorkspace {
+		out = append(out, problem("/definition/trigger/everywhere", definition.CodeScopeField, definition.Params{"scope": ScopeWorkspace}))
+	}
+	return out, payers, err
+}
+
+func (s *Service) scopeChecks(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
 	case r.Scope == ScopeChannel:
 		more, err := s.checkChannel(ctx, r)

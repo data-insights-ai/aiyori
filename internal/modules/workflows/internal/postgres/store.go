@@ -83,15 +83,27 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 			return err
 		}
 		for _, ev := range evs {
-			if err := writeChanged(ctx, s.events, ev); err != nil {
-				return err
-			}
-			if err := s.notify(ctx, ev.Notices); err != nil {
+			if err := s.tell(ctx, ev); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// tell writes ev in ctx's transaction: the lists' event, its notices
+// and, for a review, the person's Waiting for you.
+func (s *Store) tell(ctx context.Context, ev workflows.Event) error {
+	if err := writeChanged(ctx, s.events, ev); err != nil {
+		return err
+	}
+	if err := s.notify(ctx, ev.Notices); err != nil {
+		return err
+	}
+	if !ev.Review {
+		return nil
+	}
+	return s.tellChanged(ctx, ev.WorkflowID, []uuid.UUID{ev.PersonID})
 }
 
 // writeCommandsChanged tells every composer that its menu may have
@@ -224,6 +236,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 				ID: w.ID, OwnerID: ownerIDOf(w), Name: w.Name, Enabled: w.Enabled,
 				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
 				PausedReason: maybe.Of(w.PausedReason),
+				NewVersion:   newVersion,
 			})
 			if err != nil {
 				return nameTaken(err)
@@ -285,7 +298,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
-		LabelID: orZero(r.LabelID),
+		LabelID: orZero(r.LabelID), CopyLimits: r.CopyLimits,
 	})
 	if w.Personal() {
 		// A person's workflow has its person in person_id, not owner_id,

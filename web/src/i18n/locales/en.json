@@ -4849,7 +4849,9 @@
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
       "agentLost": "Its agent is gone.",
-      "agentLimit": "Its agent reached a limit."
+      "agentLimit": "Its agent reached a limit.",
+      "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
+      "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -5057,6 +5059,8 @@
       "personPlace": "Choose a channel or a {{open}}reference{{close}}: a workflow of your own has no channel of its own.",
       "personCommand": "Leave it empty: a workflow of your own starts from its button, a slash command belongs to a channel.",
       "actionWithWebhook": "Only with the webhook’s message, whose buttons and form it answers.",
+      "answerFirst": "A post answers the command only at the top, after nothing but calls.",
+      "everywhereCommand": "Only with a command that works in every channel.",
       "eventTrigger": "The trigger’s event is sent only for a message or command trigger.",
       "fieldName": "A field name of letters, digits, _ and -, at most 64 characters.",
       "fields": "1 to {{max}} fields.",
@@ -5116,7 +5120,11 @@
       "body": "Body",
       "fields": "Fields",
       "message": "Message",
-      "actionUrl": "Action URL"
+      "actionUrl": "Action URL",
+      "everywhere": "In every channel",
+      "visibility": "Who sees the answer",
+      "answer": "Answers the command",
+      "argumentHint": "What it takes"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5139,13 +5147,22 @@
       "n": "With “When this many ended”: how many branches end before the run goes on.",
       "url": "Written here, never taken from a value: https, or http to a host admins listed as internal.",
       "fields": "Each field a text; values of the trigger and earlier steps go between double braces.",
-      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call."
+      "actionUrl": "Where the answers to the message’s buttons and form go, signed as a call.",
+      "everywhere": "Only a workspace workflow’s command: it works in every channel and direct conversation, as a registered command did.",
+      "visibility": "The channel when empty.",
+      "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
+      "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch]."
     },
     "choice": {
       "thread": {
         "none": "In the channel",
         "trigger": "In the thread of the trigger's message",
+        "beside": "Where the trigger's message is",
         "run": "In one thread for the run"
+      },
+      "visibility": {
+        "public": "The channel",
+        "private": "The caller alone"
       },
       "onFailure": {
         "stop": "Stop the run",
@@ -5232,7 +5249,8 @@
       "endedCount": "number of branches that ended",
       "body": "body",
       "status": "status",
-      "answer": "answer"
+      "answer": "answer",
+      "reply": "reply"
     },
     "overview": {
       "title": "Workflows",
@@ -5308,7 +5326,9 @@
       "none": "No workflows of your own yet",
       "noneBody": "A workflow of yours posts, asks or reminds for you on a schedule, a message or when you start it.",
       "off": "Your admins turned people's own workflows off. You can read, rename, turn off and delete yours, but not create one, change its steps, turn one on or start one.",
-      "full": "You keep as many workflows of your own as allowed."
+      "full": "You keep as many workflows of your own as allowed.",
+      "review": "{{name}} waits for you to check it",
+      "openReview": "Open the workflow to check it"
     },
     "ownWorkflow": "you (your own workflow)",
     "builder": {

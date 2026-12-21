@@ -13,7 +13,7 @@ import (
 )
 
 const activeEventRules = `-- name: ActiveEventRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused AND copied_at IS NULL ORDER BY created_at, id
 `
 
 type ActiveEventRulesParams struct {
@@ -22,6 +22,7 @@ type ActiveEventRulesParams struct {
 }
 
 // The rules of a channel that fire on an event of kind, not paused.
+// A rule the upgrade copied into a workflow fires only as that workflow.
 func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesParams) ([]AssistantEventRule, error) {
 	rows, err := q.db.Query(ctx, activeEventRules, arg.ChannelID, arg.Kinds)
 	if err != nil {
@@ -46,6 +47,7 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -55,6 +57,59 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const copiedSources = `-- name: CopiedSources :many
+SELECT r.id FROM assistant.event_rules r WHERE r.copied_at IS NOT NULL AND r.id > $2
+UNION ALL
+SELECT t.id FROM assistant.tasks t WHERE t.copied_at IS NOT NULL AND t.kind = 'recurring' AND t.id > $2
+ORDER BY 1 LIMIT $1
+`
+
+type CopiedSourcesParams struct {
+	Lim   int32
+	After uuid.UUID
+}
+
+// The copied rules and recurring tasks, paused or not, a page after the
+// cursor id: the workflows module keeps each as its workflow is (ADR
+// 0037, "Rollback widens nothing").
+func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiedSources, arg.Lim, arg.After)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copySourceState = `-- name: CopySourceState :one
+SELECT COALESCE(
+    (SELECT CASE WHEN r.copied_at IS NULL THEN 'uncopied' WHEN r.paused THEN 'paused' ELSE 'active' END
+        FROM assistant.event_rules r WHERE r.id = $1::uuid),
+    (SELECT CASE WHEN t.copied_at IS NULL THEN 'uncopied' ELSE 'active' END
+        FROM assistant.tasks t WHERE t.id = $1::uuid AND t.kind = 'recurring'),
+    '')::text AS state
+`
+
+// What the rule or recurring task of the id is for its copy: uncopied,
+// active, paused (a rule), or ” when there is none.
+func (q *Queries) CopySourceState(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, copySourceState, id)
+	var state string
+	err := row.Scan(&state)
+	return state, err
 }
 
 const countEventRules = `-- name: CountEventRules :one
@@ -68,10 +123,29 @@ func (q *Queries) CountEventRules(ctx context.Context, channelID uuid.UUID) (int
 	return count, err
 }
 
-const deleteEventRule = `-- name: DeleteEventRule :execrows
+const deleteCopiedRule = `-- name: DeleteCopiedRule :exec
 DELETE FROM assistant.event_rules WHERE id = $1
 `
 
+func (q *Queries) DeleteCopiedRule(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCopiedRule, id)
+	return err
+}
+
+const deleteCopiedTask = `-- name: DeleteCopiedTask :exec
+DELETE FROM assistant.tasks WHERE id = $1 AND kind = 'recurring'
+`
+
+func (q *Queries) DeleteCopiedTask(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCopiedTask, id)
+	return err
+}
+
+const deleteEventRule = `-- name: DeleteEventRule :execrows
+DELETE FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL
+`
+
+// Not one the upgrade copied, as UpdateEventRule.
 func (q *Queries) DeleteEventRule(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteEventRule, id)
 	if err != nil {
@@ -123,7 +197,7 @@ func (q *Queries) EraseEventRulesCreator(ctx context.Context, createdBy *uuid.UU
 }
 
 const eraseEventRulesSender = `-- name: EraseEventRulesSender :many
-DELETE FROM assistant.event_rules WHERE sender_id = $1 RETURNING id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at
+DELETE FROM assistant.event_rules WHERE sender_id = $1 RETURNING id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at
 `
 
 // A rule that names a deleted person as sender could never fire again.
@@ -151,6 +225,7 @@ func (q *Queries) EraseEventRulesSender(ctx context.Context, senderID *uuid.UUID
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -163,7 +238,7 @@ func (q *Queries) EraseEventRulesSender(ctx context.Context, senderID *uuid.UUID
 }
 
 const eventRule = `-- name: EventRule :one
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE id = $1
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE id = $1
 `
 
 func (q *Queries) EventRule(ctx context.Context, id uuid.UUID) (AssistantEventRule, error) {
@@ -184,6 +259,7 @@ func (q *Queries) EventRule(ctx context.Context, id uuid.UUID) (AssistantEventRu
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -205,7 +281,7 @@ func (q *Queries) EventRuleRunsSince(ctx context.Context, arg EventRuleRunsSince
 }
 
 const eventRulesOfChannel = `-- name: EventRulesOfChannel :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) ([]AssistantEventRule, error) {
@@ -232,6 +308,7 @@ func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -244,7 +321,7 @@ func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) 
 }
 
 const eventRulesOfPerson = `-- name: EventRulesOfPerson :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE created_by = $1 OR sender_id = $1 ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE created_by = $1 OR sender_id = $1 ORDER BY created_at, id
 `
 
 // The rules a person created or that name them as sender, for their export.
@@ -272,6 +349,7 @@ func (q *Queries) EventRulesOfPerson(ctx context.Context, createdBy *uuid.UUID) 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -284,8 +362,8 @@ func (q *Queries) EventRulesOfPerson(ctx context.Context, createdBy *uuid.UUID) 
 }
 
 const followUpRules = `-- name: FollowUpRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules
-WHERE kind IN ('question', 'actionItem') AND NOT paused AND id > $1
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules
+WHERE kind IN ('question', 'actionItem') AND NOT paused AND copied_at IS NULL AND id > $1
 ORDER BY id LIMIT $2
 `
 
@@ -294,7 +372,7 @@ type FollowUpRulesParams struct {
 	Lim   int32
 }
 
-// The follow-up rules not paused, a page after the cursor id.
+// The follow-up rules not paused nor copied, a page after the cursor id.
 func (q *Queries) FollowUpRules(ctx context.Context, arg FollowUpRulesParams) ([]AssistantEventRule, error) {
 	rows, err := q.db.Query(ctx, followUpRules, arg.After, arg.Lim)
 	if err != nil {
@@ -319,6 +397,7 @@ func (q *Queries) FollowUpRules(ctx context.Context, arg FollowUpRulesParams) ([
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -420,6 +499,36 @@ func (q *Queries) LockEventRules(ctx context.Context, dollar_1 string) error {
 	return err
 }
 
+const markEventRuleCopied = `-- name: MarkEventRuleCopied :exec
+UPDATE assistant.event_rules SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL
+`
+
+type MarkEventRuleCopiedParams struct {
+	ID       uuid.UUID
+	CopiedAt *time.Time
+}
+
+func (q *Queries) MarkEventRuleCopied(ctx context.Context, arg MarkEventRuleCopiedParams) error {
+	_, err := q.db.Exec(ctx, markEventRuleCopied, arg.ID, arg.CopiedAt)
+	return err
+}
+
+const pauseCopiedRule = `-- name: PauseCopiedRule :exec
+UPDATE assistant.event_rules SET paused = true, updated_at = $1, copied_at = coalesce(copied_at, $1) WHERE id = $2
+`
+
+type PauseCopiedRuleParams struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+// Only a copy has a rule's or a task's id; one paused before it was
+// marked is marked now, so it is never copied again.
+func (q *Queries) PauseCopiedRule(ctx context.Context, arg PauseCopiedRuleParams) error {
+	_, err := q.db.Exec(ctx, pauseCopiedRule, arg.At, arg.ID)
+	return err
+}
+
 const pruneEventRuleRuns = `-- name: PruneEventRuleRuns :exec
 DELETE FROM assistant.event_rule_runs WHERE opened_at <= $1
 `
@@ -429,11 +538,103 @@ func (q *Queries) PruneEventRuleRuns(ctx context.Context, openedAt time.Time) er
 	return err
 }
 
+const resumeCopiedRule = `-- name: ResumeCopiedRule :exec
+UPDATE assistant.event_rules SET paused = false, updated_at = $1, copied_at = coalesce(copied_at, $1) WHERE id = $2
+`
+
+type ResumeCopiedRuleParams struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+// The rule of a copy that runs as it was copied fires again after a
+// rollback, as its workflow does; marked copied, so only the workflow
+// fires it now.
+func (q *Queries) ResumeCopiedRule(ctx context.Context, arg ResumeCopiedRuleParams) error {
+	_, err := q.db.Exec(ctx, resumeCopiedRule, arg.At, arg.ID)
+	return err
+}
+
+const uncopiedEventRules = `-- name: UncopiedEventRules :many
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE copied_at IS NULL AND id > $1 ORDER BY id LIMIT $2
+`
+
+type UncopiedEventRulesParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The rules the upgrade to 0.5.0 has not copied into workflows yet (ADR
+// 0037), a page after the cursor id.
+func (q *Queries) UncopiedEventRules(ctx context.Context, arg UncopiedEventRulesParams) ([]AssistantEventRule, error) {
+	rows, err := q.db.Query(ctx, uncopiedEventRules, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssistantEventRule{}
+	for rows.Next() {
+		var i AssistantEventRule
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AssistantID,
+			&i.Name,
+			&i.Kind,
+			&i.Words,
+			&i.Pattern,
+			&i.SenderID,
+			&i.Instruction,
+			&i.AfterMinutes,
+			&i.Paused,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CopiedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const uncopiedRuleForCopy = `-- name: UncopiedRuleForCopy :one
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE id = $1 AND copied_at IS NULL FOR UPDATE
+`
+
+// Locks a rule not marked copied yet, to mark it only as the copy read it.
+func (q *Queries) UncopiedRuleForCopy(ctx context.Context, id uuid.UUID) (AssistantEventRule, error) {
+	row := q.db.QueryRow(ctx, uncopiedRuleForCopy, id)
+	var i AssistantEventRule
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.AssistantID,
+		&i.Name,
+		&i.Kind,
+		&i.Words,
+		&i.Pattern,
+		&i.SenderID,
+		&i.Instruction,
+		&i.AfterMinutes,
+		&i.Paused,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CopiedAt,
+	)
+	return i, err
+}
+
 const updateEventRule = `-- name: UpdateEventRule :execrows
 UPDATE assistant.event_rules
 SET name = $1, words = $2, pattern = $3, instruction = $4, after_minutes = $5,
     paused = $6, updated_at = $7
-WHERE id = $8 AND updated_at = $9
+WHERE id = $8 AND updated_at = $9 AND copied_at IS NULL
 `
 
 type UpdateEventRuleParams struct {
@@ -449,7 +650,8 @@ type UpdateEventRuleParams struct {
 }
 
 // Only a rule as it was read is changed (updated_at), so two editors do
-// not overwrite each other.
+// not overwrite each other, and only one the upgrade has not copied: the
+// copy marks it under the same row lock.
 func (q *Queries) UpdateEventRule(ctx context.Context, arg UpdateEventRuleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateEventRule,
 		arg.Name,
@@ -469,7 +671,7 @@ func (q *Queries) UpdateEventRule(ctx context.Context, arg UpdateEventRuleParams
 }
 
 const visitorEventRules = `-- name: VisitorEventRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE created_by = $1::uuid OR channel_id = ANY($2::uuid[]) ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE created_by = $1::uuid OR channel_id = ANY($2::uuid[]) ORDER BY created_at, id
 `
 
 type VisitorEventRulesParams struct {
@@ -502,6 +704,7 @@ func (q *Queries) VisitorEventRules(ctx context.Context, arg VisitorEventRulesPa
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}

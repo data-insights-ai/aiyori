@@ -80,7 +80,7 @@ func (s *EventRules) UpdateRule(ctx context.Context, r rules.Rule, readAt time.T
 			return ruleNameTaken(err)
 		}
 		if n == 0 {
-			return fmt.Errorf("%w: version: the rule changed meanwhile; read it again", assistant.ErrConflict)
+			return unchanged(ctx, q, r.ID, fmt.Errorf("%w: version: the rule changed meanwhile; read it again", assistant.ErrConflict))
 		}
 		return nil
 	})
@@ -91,10 +91,23 @@ func (s *EventRules) DeleteRule(ctx context.Context, id uuid.UUID, ev assistant.
 	return s.changes.inTx(ctx, ev, func(q *gen.Queries) error {
 		n, err := q.DeleteEventRule(ctx, id)
 		if err == nil && n == 0 {
-			return assistant.ErrNotFound
+			return unchanged(ctx, q, id, assistant.ErrNotFound)
 		}
 		return err
 	})
+}
+
+// unchanged is why a write to the rule of id changed nothing: the upgrade
+// copied it since it was read, or else other.
+func unchanged(ctx context.Context, q *gen.Queries, id uuid.UUID, other error) error {
+	row, err := q.EventRule(ctx, id)
+	switch {
+	case err == nil && row.CopiedAt != nil:
+		return rules.ErrCopied
+	case err != nil && !errors.Is(err, pgx.ErrNoRows):
+		return err
+	}
+	return other
 }
 
 // ActiveRules implements rules.Store.
@@ -216,6 +229,6 @@ func toEventRule(r gen.AssistantEventRule) rules.Rule {
 	return rules.Rule{
 		ID: r.ID, ChannelID: r.ChannelID, AssistantID: r.AssistantID, Name: r.Name, Kind: rules.Kind(r.Kind), Words: r.Words,
 		Pattern: r.Pattern, SenderID: maybe.Value(r.SenderID), Instruction: r.Instruction, AfterMinutes: int(r.AfterMinutes),
-		Paused: r.Paused, CreatedBy: maybe.Value(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Paused: r.Paused, CreatedBy: maybe.Value(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Copied: r.CopiedAt != nil,
 	}
 }

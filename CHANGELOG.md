@@ -11,6 +11,14 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Upgrade
+
+- The upgrade from 0.4.9 stops the api and the work role before the
+  migrations (`STOP=v0.5.0`), with the backup and `BACKUP_IDENTITY` such
+  an upgrade needs: a 0.4.9 replica beside the new one would fire a
+  webhook, event rule or recurring task its workflow fires as well, and
+  change what the upgrade copied.
+
 ### Breaking
 
 - **An agent is one thing in the API** (ADR 0040). `/agents` is the one
@@ -111,6 +119,43 @@ gone:
 
 A refused edit answers 422 with `reason` and `where`, an `ask` (answered
 on its message) 409.
+
+- **Incoming and outgoing webhooks, slash commands, event rules and
+  recurring tasks are workflows** (ADR 0037). The upgrade copies each
+  into a workflow of the same id, owned and paused as before; nobody has
+  to do anything. Webhook URLs, tokens, signing secrets and payloads
+  stay the same: an incoming webhook still answers `201` with the
+  message, and a registered slash command becomes a workspace workflow
+  whose command works in every channel and direct conversation, calls
+  its service with the same payload and answers as before. A caller
+  notices this:
+  - The webhooks' and slash commands' own operations (`updateWebhook`,
+    `deleteWebhook` and the others) refuse a copied one with `409`, and
+    `listWebhooks` no longer lists it. It is listed and changed as its
+    workflow.
+  - `updateAgentEventRule`, `deleteAgentEventRule` and `cancelAgentTask`
+    refuse a copied event rule or recurring task with `409`: it is
+    changed or deleted as its workflow.
+  - A copy keeps its source's limits (no runs per hour, no pause after
+    failed runs) until a version of it is written; then the workflow
+    policy applies. A copied incoming webhook whose workflow was edited
+    so it no longer posts the message first answers `409` on its old
+    URL.
+  - Disabling a copy, or writing a version of it, stops its webhook,
+    rule or command for a rollback too; deleting it deletes them.
+    Enabling it again unchanged brings it back as it was. A webhook,
+    rule or task edited during the upgrade is copied again as it is
+    now. A paused event rule is copied paused (`pausedReason`
+    `sourcePaused`).
+  - A channel's workflow may not take the name of a copied slash
+    command, which works in every channel.
+  - A recurring task an agent set without your yes, or one set with an
+    API key or in a channel, is copied paused (`pausedReason` `review`):
+    as a workflow it would act on your full access. You are told, and
+    it waits in Waiting for you (kind `workflowReview`) until you check
+    and enable or delete it.
+  - An integration's account keeps no API key: the keys an admin issued
+    it are revoked.
 
 ### Added
 

@@ -31,6 +31,7 @@ type Store interface {
 	// insert. The workspace workflows, which have no channel, count
 	// together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
+	CopyStore
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
 	// is disabled with the pause's reason.
@@ -65,6 +66,9 @@ type Store interface {
 	// WorkspaceCommandNames are the commands of the enabled workspace
 	// workflows whose current trigger has one, each once.
 	WorkspaceCommandNames(ctx context.Context) ([]string, error)
+	// Everywhere are the enabled workspace workflows whose command works in
+	// every channel.
+	Everywhere(ctx context.Context) ([]Workflow, error)
 	// LabelsChanged writes module.SlashCommandsChanged when a workspace
 	// workflow's trigger is a command: a label on or off a channel brings
 	// or takes its command there.

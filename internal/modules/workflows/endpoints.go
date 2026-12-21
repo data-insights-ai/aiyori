@@ -228,9 +228,16 @@ func (s *Service) Confirmer(ctx context.Context, w Workflow, version int) (uuid.
 	return by, err
 }
 
-// Confirmed reports whether version's calls send without asking: its
-// confirmer confirmed it, and a workspace workflow's is still an admin.
+// Confirmed reports whether version's calls send without asking: the
+// upgrade confirmed a copied command's (ByUpgrade), else its confirmer
+// did, and a workspace workflow's is still an admin.
 func (s *Service) Confirmed(ctx context.Context, w Workflow, version int) (bool, error) {
+	if w.Workspace() {
+		by, err := s.p.Store.ConfirmedBy(ctx, w.ID, version)
+		if err != nil || slices.Contains(by, ByUpgrade) {
+			return err == nil, err
+		}
+	}
 	confirmer, err := s.Confirmer(ctx, w, version)
 	if err != nil || confirmer == (uuid.UUID{}) {
 		return false, err

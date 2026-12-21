@@ -4152,12 +4152,13 @@ func (e ProfileAvatarSource) Valid() bool {
 
 // Defines values for ProposalKind.
 const (
-	ProposalKindAsk         ProposalKind = "ask"
-	ProposalKindCallConfirm ProposalKind = "callConfirm"
-	ProposalKindMessage     ProposalKind = "message"
-	ProposalKindRecordEntry ProposalKind = "recordEntry"
-	ProposalKindSkill       ProposalKind = "skill"
-	ProposalKindToolCall    ProposalKind = "toolCall"
+	ProposalKindAsk            ProposalKind = "ask"
+	ProposalKindCallConfirm    ProposalKind = "callConfirm"
+	ProposalKindMessage        ProposalKind = "message"
+	ProposalKindRecordEntry    ProposalKind = "recordEntry"
+	ProposalKindSkill          ProposalKind = "skill"
+	ProposalKindToolCall       ProposalKind = "toolCall"
+	ProposalKindWorkflowReview ProposalKind = "workflowReview"
 )
 
 // Valid indicates whether the value is a known member of the ProposalKind enum.
@@ -4174,6 +4175,8 @@ func (e ProposalKind) Valid() bool {
 	case ProposalKindSkill:
 		return true
 	case ProposalKindToolCall:
+		return true
+	case ProposalKindWorkflowReview:
 		return true
 	default:
 		return false
@@ -4808,6 +4811,7 @@ func (e WorkflowPayerSide) Valid() bool {
 const (
 	WorkflowProblemCodeActionWithWebhook    WorkflowProblemCode = "actionWithWebhook"
 	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
+	WorkflowProblemCodeAnswerFirst          WorkflowProblemCode = "answerFirst"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
 	WorkflowProblemCodeBranch               WorkflowProblemCode = "branch"
@@ -4821,6 +4825,7 @@ const (
 	WorkflowProblemCodeDefinition           WorkflowProblemCode = "definition"
 	WorkflowProblemCodeDuplicateId          WorkflowProblemCode = "duplicateId"
 	WorkflowProblemCodeEventTrigger         WorkflowProblemCode = "eventTrigger"
+	WorkflowProblemCodeEverywhereCommand    WorkflowProblemCode = "everywhereCommand"
 	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
 	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
 	WorkflowProblemCodeFieldName            WorkflowProblemCode = "fieldName"
@@ -4898,6 +4903,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeAgent:
 		return true
+	case WorkflowProblemCodeAnswerFirst:
+		return true
 	case WorkflowProblemCodeAutonomy:
 		return true
 	case WorkflowProblemCodeBoolean:
@@ -4923,6 +4930,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeDuplicateId:
 		return true
 	case WorkflowProblemCodeEventTrigger:
+		return true
+	case WorkflowProblemCodeEverywhereCommand:
 		return true
 	case WorkflowProblemCodeExample:
 		return true
@@ -12616,7 +12625,7 @@ type Proposal struct {
 	// Decidable Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow.
 	Decidable bool `json:"decidable"`
 
-	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none.
+	// Details The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none.
 	Details map[string]interface{} `json:"details"`
 
 	// ExpiresAt When it stops waiting undecided, where it does.
@@ -12640,7 +12649,7 @@ type ProposalAcceptance struct {
 	Edits *map[string]interface{} `json:"edits,omitempty"`
 }
 
-// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
+// ProposalKind message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
 type ProposalKind string
 
 // ProposalList defines model for ProposalList.
@@ -14253,7 +14262,7 @@ type Workflow struct {
 	// PausedChannels A workspace workflow in the admins' overview (scope workspace): how many channels it paused in alone, while it stays enabled elsewhere; enabling it (updateWorkflow) resumes them. Absent while it paused in none.
 	PausedChannels *int `json:"pausedChannels,omitempty"`
 
-	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
+	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
 	PausedReason *string `json:"pausedReason,omitempty"`
 
 	// Pauses A workspace workflow's pauses in one channel alone: in the admins' overview (scope workspace) those in the channels the admin reads, in a channel's list the one in that channel. resumeWorkflow ends one. Absent while there is none.
@@ -14545,6 +14554,12 @@ type WorkflowRequest struct {
 type WorkflowResume struct {
 	// ChannelId The channel to resume the workspace workflow in.
 	ChannelId openapi_types.UUID `json:"channelId"`
+}
+
+// WorkflowReview A person's own workflow the upgrade copied paused from a recurring task with limits a workflow does not keep (pausedReason review), which waits for its person to check it (listProposals, kind workflowReview): it is decided by enabling or deleting it, never through acceptProposal.
+type WorkflowReview struct {
+	Name       string             `json:"name"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
 // WorkflowRun defines model for WorkflowRun.

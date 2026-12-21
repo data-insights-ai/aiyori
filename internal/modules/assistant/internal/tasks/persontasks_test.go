@@ -53,3 +53,21 @@ func TestAPersonSetsARecurringTaskOfTheirOwnAssistant(t *testing.T) {
 		t.Error("no agent-tasks.changed")
 	}
 }
+
+// A recurring task the upgrade copied into a workflow is canceled as its
+// workflow: canceling it here would leave the workflow running.
+func TestACopiedTaskIsCanceledAsItsWorkflow(t *testing.T) {
+	h := newHarness(t)
+	ada, adaID := h.Person()
+	_, botID := h.Assistant(adaID)
+	in := tasks.NewRecurring{Instruction: "Summarize the day.", First: h.Now.Add(time.Hour), Repeat: tasks.RepeatDaily, TimeZone: "Europe/Vienna"}
+	task, err := h.Service.SetRecurring(ada, botID, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Store.MarkCopied(task.ID)
+	err = h.Service.CancelAgentTask(ada, task.ID)
+	if !errors.Is(err, tasks.ErrConflict) {
+		t.Errorf("a copied task canceled: %v", err)
+	}
+}

@@ -199,3 +199,75 @@ func (q *Queries) InsertAsked(ctx context.Context, arg InsertAskedParams) error 
 	)
 	return err
 }
+
+const reviewing = `-- name: Reviewing :many
+SELECT w.id, w.name, w.created_at
+FROM workflows.workflows w
+WHERE w.person_id = $1 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+  AND (w.created_at, w.id) > ($2::timestamptz, $3::uuid)
+ORDER BY w.created_at, w.id
+LIMIT $4
+`
+
+type ReviewingParams struct {
+	PersonID *uuid.UUID
+	AfterAt  time.Time
+	AfterID  uuid.UUID
+	RowLimit int32
+}
+
+type ReviewingRow struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+// A person's own workflows the upgrade copied paused for them to check.
+func (q *Queries) Reviewing(ctx context.Context, arg ReviewingParams) ([]ReviewingRow, error) {
+	rows, err := q.db.Query(ctx, reviewing,
+		arg.PersonID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewingRow{}
+	for rows.Next() {
+		var i ReviewingRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reviewingOne = `-- name: ReviewingOne :one
+SELECT w.id, w.name, w.created_at
+FROM workflows.workflows w
+WHERE w.person_id = $1 AND w.id = $2 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+`
+
+type ReviewingOneParams struct {
+	PersonID *uuid.UUID
+	ID       uuid.UUID
+}
+
+type ReviewingOneRow struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+}
+
+func (q *Queries) ReviewingOne(ctx context.Context, arg ReviewingOneParams) (ReviewingOneRow, error) {
+	row := q.db.QueryRow(ctx, reviewingOne, arg.PersonID, arg.ID)
+	var i ReviewingOneRow
+	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
+	return i, err
+}

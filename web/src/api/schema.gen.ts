@@ -3426,14 +3426,14 @@ export interface paths {
         post?: never;
         /**
          * Remove an event rule of a channel the caller manages.
-         * @description An answer the rule started stays, and names the rule no longer.
+         * @description An answer the rule started stays, and names the rule no longer. 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
          */
         delete: operations["deleteAgentEventRule"];
         options?: never;
         head?: never;
         /**
          * Change, pause or resume an event rule of a channel the caller manages.
-         * @description Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`.
+         * @description Only the fields sent change; the kind, the assistant and the sender stay. 409 when the rule changed since `version`, or when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
          */
         patch: operations["updateAgentEventRule"];
         trace?: never;
@@ -3949,7 +3949,7 @@ export interface paths {
         post?: never;
         /**
          * Cancel a follow-up, a recurring task or a long job.
-         * @description For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed.
+         * @description For the person it is for, the assistant's owner or an admin. A follow-up or a task is removed at once; a long job is marked canceled until its MCP task is canceled and its answer closed. 409 for a recurring task the upgrade to 0.5.0 copied into a workflow, which is deleted instead.
          */
         delete: operations["cancelAgentTask"];
         options?: never;
@@ -5920,7 +5920,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List a channel's incoming and outgoing webhooks. */
+        /**
+         * List a channel's incoming and outgoing webhooks.
+         * @description One the upgrade to 0.5.0 copied into a workflow is not listed: it is listed and changed as its workflow.
+         */
         get: operations["listWebhooks"];
         put?: never;
         /**
@@ -6015,7 +6018,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the slash commands integrations registered. */
+        /**
+         * List the slash commands integrations registered.
+         * @description One the upgrade to 0.5.0 copied into a workflow is not listed: it is listed and changed as its workflow.
+         */
         get: operations["listSlashCommands"];
         put?: never;
         /**
@@ -6041,11 +6047,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a slash command. */
+        /**
+         * Remove a slash command.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
+         */
         delete: operations["deleteSlashCommand"];
         options?: never;
         head?: never;
-        /** Change a registered slash command. */
+        /**
+         * Change a registered slash command.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
+         */
         patch: operations["updateSlashCommand"];
         trace?: never;
     };
@@ -6081,7 +6093,7 @@ export interface paths {
         put?: never;
         /**
          * Replace a slash command's signing secret.
-         * @description The old one stops at once.
+         * @description The old one stops at once. 409 when the upgrade to 0.5.0 copied it into a workflow, whose secret is rotated instead.
          */
         post: operations["rotateSlashCommandSecret"];
         delete?: never;
@@ -6104,12 +6116,15 @@ export interface paths {
         post?: never;
         /**
          * Delete a webhook.
-         * @description Its token or secret stops working and its account leaves the channel.
+         * @description Its token or secret stops working and its account leaves the channel. 409 when the upgrade to 0.5.0 copied it into a workflow, which is deleted instead.
          */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
-        /** Change an outgoing webhook's URL or trigger words. */
+        /**
+         * Change an outgoing webhook's URL or trigger words.
+         * @description 409 when the upgrade to 0.5.0 copied it into a workflow, which is changed instead.
+         */
         patch: operations["updateWebhook"];
         trace?: never;
     };
@@ -6148,7 +6163,7 @@ export interface paths {
         put?: never;
         /**
          * Replace a webhook's token or signing secret.
-         * @description The old one stops working at once. Only an admin rotates a privileged webhook's (one an admin created or set the URL of).
+         * @description The old one stops working at once. Only an admin rotates a privileged webhook's (one an admin created or set the URL of). 409 when the upgrade to 0.5.0 copied it into a workflow, whose secret is rotated instead.
          */
         post: operations["rotateWebhookSecret"];
         delete?: never;
@@ -6170,7 +6185,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused webhook.
-         * @description A channel owner's webhook pauses when its creator's account is disabled or leaves the channel. Whoever resumes it becomes its creator, so it acts on their access from then on. 409 when it is not paused.
+         * @description A channel owner's webhook pauses when its creator's account is disabled or leaves the channel. Whoever resumes it becomes its creator, so it acts on their access from then on. 409 when it is not paused, or when the upgrade to 0.5.0 copied it into a workflow, which is enabled instead.
          */
         post: operations["resumeWebhook"];
         delete?: never;
@@ -7911,10 +7926,10 @@ export interface components {
             reactions: components["schemas"]["Notification"][];
         };
         /**
-         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session.
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
          * @enum {string}
          */
-        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm";
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm" | "workflowReview";
         /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
         Proposal: {
             /** Format: uuid */
@@ -7950,7 +7965,7 @@ export interface components {
             expiresAt?: string;
             /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow. */
             decidable: boolean;
-            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation; ask holds none. */
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none. */
             details: {
                 [key: string]: unknown;
             };
@@ -15528,7 +15543,7 @@ export interface components {
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
              */
             ownerId?: string;
-            /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
+            /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
             pausedReason?: string;
             /** @description Whether the caller may change it. */
             manageable: boolean;
@@ -15595,6 +15610,12 @@ export interface components {
             name: string;
             version: number;
         };
+        /** @description A person's own workflow the upgrade copied paused from a recurring task with limits a workflow does not keep (pausedReason review), which waits for its person to check it (listProposals, kind workflowReview): it is decided by enabling or deleting it, never through acceptProposal. */
+        WorkflowReview: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+        };
         WorkflowEndpoints: {
             /** @description Where its webhook trigger takes posts, without the token; absent until a token was issued. */
             webhookUrl?: string;
@@ -15626,7 +15647,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "actionWithWebhook" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "eventTrigger" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -29167,7 +29188,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
-export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm", "workflowReview"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];
@@ -29332,7 +29353,7 @@ export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<Flatten
 export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "eventTrigger", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];

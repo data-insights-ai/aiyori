@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -113,7 +114,10 @@ func (s *Service) Webhooks(ctx context.Context, channelID uuid.UUID) ([]integrat
 	if _, err := s.ManageChannel(ctx, channelID); err != nil {
 		return nil, err
 	}
-	return s.Store.IntegrationsOfChannel(ctx, channelID)
+	list, err := s.Store.IntegrationsOfChannel(ctx, channelID)
+	// A copied webhook is listed with the channel's workflows (ADR 0037),
+	// where it is changed.
+	return slices.DeleteFunc(list, func(i integrations.Integration) bool { return i.CopiedAt != nil }), err
 }
 
 // webhook loads a webhook whose channel the caller manages; anything else
@@ -130,7 +134,16 @@ func (s *Service) webhook(ctx context.Context, id uuid.UUID) (integrations.Integ
 	if errors.Is(err, chat.ErrNotFound) {
 		return integrations.Integration{}, integrations.Managed{}, integrations.ErrNotFound
 	}
-	return i, m, err
+	if err != nil {
+		return integrations.Integration{}, integrations.Managed{}, err
+	}
+	// A copied webhook's row is its workflow's (ADR 0037): only the workflows
+	// module changes it, after its own check of the workflow's managers.
+	// Only one who manages the channel learns that it is one.
+	if i.CopiedAt != nil {
+		return integrations.Integration{}, integrations.Managed{}, integrations.ErrCopied
+	}
+	return i, m, nil
 }
 
 // UpdateWebhook changes an outgoing webhook's URL or trigger words, or an

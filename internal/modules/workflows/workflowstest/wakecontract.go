@@ -179,3 +179,30 @@ func endedBranch(t *testing.T, s workflows.Store, running workflows.Run, step wo
 		t.Errorf("a claim in a branch the run is not in: %v; want a conflict", err)
 	}
 }
+
+// heldRun inserts a held run: no job is queued for it, the move of the
+// request that holds it queues one, and the run is stored as any.
+func heldRun(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	run := newRun(w, "webhook:1", runAt)
+	run.Held, run.Trigger = true, "webhook" // a webhook's run, which the check once refused
+	r, added, err := s.InsertRun(t.Context(), run, workflows.RunLimits{PerHour: 3, AtOnce: 2})
+	if err != nil || !added || r.State != workflows.RunRunning {
+		t.Fatalf("held: %+v %v %v", r, added, err)
+	}
+	if got := enqueued(); len(got) != 0 {
+		t.Errorf("enqueued %v; want none for a held run", got)
+	}
+	stored, err := s.Run(t.Context(), r.ID)
+	if err != nil || stored.Held {
+		t.Fatalf("stored %+v, %v", stored, err)
+	}
+	next := stored
+	next.Position, next.UpdatedAt = "/steps/1", runAt.Add(time.Second)
+	if err := s.MoveRun(t.Context(), next, stored, nil, workflows.RunEventOf(next)); err != nil {
+		t.Fatal(err)
+	}
+	if got := enqueued(); !slices.Equal(got, []uuid.UUID{r.ID}) {
+		t.Errorf("enqueued %v after the move; want the run", got)
+	}
+}
