@@ -4998,7 +4998,8 @@
       "everywhere": "In every channel",
       "visibility": "Who sees the answer",
       "answer": "Answers the command",
-      "argumentHint": "What it takes"
+      "argumentHint": "What it takes",
+      "overrides": "Allow a name and icon of its own"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5025,7 +5026,8 @@
       "everywhere": "Only a workspace workflow’s command: it works in every channel and direct conversation, as a registered command did.",
       "visibility": "The channel when empty.",
       "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
-      "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch]."
+      "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
+      "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded."
     },
     "choice": {
       "thread": {
@@ -5485,9 +5487,10 @@
       "title": "A morning summary from {{name}}",
       "intro": "{{name}} can write you a summary on weekdays, in your direct conversation with it, paid as your own use. It becomes a workflow of your own, which you change or delete under Settings → Workflows.",
       "time": "At",
+      "channel": "Of channel (optional)",
       "setUp": "Set up the morning summary",
       "set": "The morning summary comes on weekdays at {{time}}.",
-      "invalid": "Please check the time.",
+      "invalid": "Please check the time and the channel.",
       "instruction": "Summarize for me what happened since yesterday: decisions, open questions and what concerns me. Keep it short.",
       "workflow": "Morning summary from {{name}}"
     },

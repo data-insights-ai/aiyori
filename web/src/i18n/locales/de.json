@@ -4998,7 +4998,8 @@
       "everywhere": "In jedem Kanal",
       "visibility": "Wer die Antwort sieht",
       "answer": "Beantwortet den Befehl",
-      "argumentHint": "Was er erwartet"
+      "argumentHint": "Was er erwartet",
+      "overrides": "Eigenen Namen und eigenes Symbol erlauben"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5025,7 +5026,8 @@
       "everywhere": "Nur der Befehl eines Workflows des Arbeitsbereichs: Er funktioniert in jedem Kanal und jeder Direktnachricht, wie ein registrierter Befehl.",
       "visibility": "Der Kanal, wenn leer.",
       "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht.",
-      "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch]."
+      "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
+      "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen."
     },
     "choice": {
       "thread": {
@@ -5485,9 +5487,10 @@
       "title": "Eine Morgenzusammenfassung von {{name}}",
       "intro": "{{name}} kann Ihnen an Werktagen eine Zusammenfassung in Ihre Direktnachricht schreiben, bezahlt als Ihre eigene Nutzung. Sie wird ein eigener Workflow, den Sie unter Einstellungen → Workflows ändern oder löschen.",
       "time": "Um",
+      "channel": "Aus Kanal (optional)",
       "setUp": "Morgenzusammenfassung einrichten",
       "set": "Die Morgenzusammenfassung kommt an Werktagen um {{time}}.",
-      "invalid": "Bitte prüfen Sie die Uhrzeit.",
+      "invalid": "Bitte prüfen Sie die Uhrzeit und den Kanal.",
       "instruction": "Fassen Sie für mich zusammen, was seit gestern geschehen ist: Entscheidungen, offene Fragen und was mich betrifft. Halten Sie es kurz.",
       "workflow": "Morgenzusammenfassung von {{name}}"
     },

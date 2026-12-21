@@ -94,7 +94,7 @@ func (s *Service) Receive(ctx context.Context, id uuid.UUID, in IncomingMessage)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	persona, err := personaOf(i, in.Persona)
+	persona, err := integrations.PersonaOf(i.Overrides, in.Persona)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -190,7 +190,7 @@ func (s *Service) ReceiveCopied(ctx context.Context, id uuid.UUID, body []byte, 
 	if err := integrations.MayNotify(i, in.Markdown); err != nil {
 		return chat.MessageView{}, err
 	}
-	persona, err := personaOf(i, in.Persona)
+	persona, err := integrations.PersonaOf(i.Overrides, in.Persona)
 	if err != nil {
 		return chat.MessageView{}, err
 	}

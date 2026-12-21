@@ -221,3 +221,19 @@ func TestACopiedTaskWaitsForItsPersonsReview(t *testing.T) {
 		t.Errorf("after enabling and deleting: %+v %v", left, err)
 	}
 }
+
+// An agent step reads a channel beside its place only in a person's own
+// workflow, a channel the person reads; a channel's workflow may not.
+func TestOnlyAPersonsAgentStepReadsAChannel(t *testing.T) {
+	w := newWorld(t)
+	def := []byte(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[
+	  {"id":"sum","kind":"agent","agentId":"` + w.bot.String() + `","place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","instruction":"Sum up the day."}]}`)
+	got, err := w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Digest", Definition: def})
+	if err != nil || len(got.Problems) != 0 {
+		t.Fatalf("a person's: %+v %v", got.Problems, err)
+	}
+	got, err = w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Digest", Definition: def})
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/steps/0/reads" }) {
+		t.Errorf("a channel's: %+v %v", got.Problems, err)
+	}
+}

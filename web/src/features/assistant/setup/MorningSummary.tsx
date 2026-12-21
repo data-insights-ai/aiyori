@@ -9,13 +9,15 @@ import { useTimeZone } from '../../people';
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
+import { ChannelField } from '..';
 
 /** The weekdays of a workflow's schedule trigger. */
 const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri'];
 
 /** Sets up the summary as the person's own workflow (ADR 0037): on
  * weekdays at the time in their zone, the agent answers in their direct
- * conversation with it, which opens first. Settings → Workflows lists it,
+ * conversation with it, which opens first, reading the channel they chose
+ * as them. Settings → Workflows lists it,
  * and workflow.changed tells the list. */
 function useSetMorningSummary() {
   return useMutation({
@@ -25,6 +27,7 @@ function useSetMorningSummary() {
       instruction: string;
       time: string;
       timeZone: string;
+      channelId: string;
     }) => {
       const direct = await api.POST('/direct-channels', { body: { userIds: [s.agentId] } });
       if (direct.error) fail(direct.error, direct.response);
@@ -41,6 +44,7 @@ function useSetMorningSummary() {
                 agentId: s.agentId,
                 place: direct.data.id,
                 instruction: s.instruction,
+                ...(s.channelId ? { reads: s.channelId } : {}),
                 thread: 'none',
               },
             ],
@@ -55,7 +59,8 @@ function useSetMorningSummary() {
 
 /**
  * Offers a person who just set up their own assistant a ready workflow of
- * their own: a summary on weekdays at a time, answered in their direct
+ * their own: a summary on weekdays at a time, of a channel they read if
+ * they choose one, answered in their direct
  * conversation with it and paid as their own use. The instruction is in
  * their language, so the assistant answers in it. Nothing runs unless
  * they set it up.
@@ -66,6 +71,7 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
   const id = useId();
   const set = useSetMorningSummary();
   const [time, setTime] = useState('08:00');
+  const [channelId, setChannelId] = useState('');
   if (set.data)
     return (
       <Notice tone="ok" variant="line">
@@ -83,6 +89,7 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
             instruction: t('agents.morning.instruction'),
             time,
             timeZone: zone,
+            channelId,
           });
         }}
       >
@@ -97,6 +104,12 @@ export function MorningSummary({ agentId, name }: { agentId: string; name: strin
             onChange={(event) => {
               setTime(event.target.value);
             }}
+          />
+          <ChannelField
+            id={`${id}-channel`}
+            label={t('agents.morning.channel')}
+            value={channelId}
+            onChange={setChannelId}
           />
           <div>
             <Button type="submit" loading={set.isPending}>

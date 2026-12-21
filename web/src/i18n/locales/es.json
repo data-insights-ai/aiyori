@@ -4998,7 +4998,8 @@
       "everywhere": "En todos los canales",
       "visibility": "Quién ve la respuesta",
       "answer": "Responde al comando",
-      "argumentHint": "Qué recibe"
+      "argumentHint": "Qué recibe",
+      "overrides": "Permitir un nombre y un icono propios"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5025,7 +5026,8 @@
       "everywhere": "Solo el comando de un flujo de trabajo del espacio de trabajo: funciona en todos los canales y mensajes directos, como un comando registrado.",
       "visibility": "El canal, si está vacío.",
       "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
-      "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch]."
+      "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch].",
+      "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan."
     },
     "choice": {
       "thread": {
@@ -5485,9 +5487,10 @@
       "title": "Un resumen matutino de {{name}}",
       "intro": "{{name}} puede escribirle un resumen los días laborables, en su conversación directa con él, pagado como su propio uso. Se convierte en un flujo de trabajo propio, que usted cambia o elimina en Configuración → Flujos de trabajo.",
       "time": "A las",
+      "channel": "Del canal (opcional)",
       "setUp": "Configurar el resumen matutino",
       "set": "El resumen matutino llega los días laborables a las {{time}}.",
-      "invalid": "Compruebe la hora.",
+      "invalid": "Revise la hora y el canal, por favor.",
       "instruction": "Resúmame lo que ha pasado desde ayer: decisiones, preguntas abiertas y lo que me afecta. Sea breve.",
       "workflow": "Resumen matutino de {{name}}"
     },

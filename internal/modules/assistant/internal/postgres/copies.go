@@ -55,8 +55,9 @@ func (c *Copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) 
 		out[i] = module.CopiedTask{
 			ID: r.ID, AgentID: r.AssistantID, UserID: r.UserID, Instruction: r.Instruction, Repeat: maybe.Value(r.Repeat),
 			TimeZone: r.TimeZone, RunAt: maybe.Value(r.RunAt),
-			Bounded: r.KeyID != nil || r.ChannelID != nil || !r.PersonSet && maybe.Value(r.ConfirmedBy) != r.UserID,
-			Read:    taskRead(gen.AssistantTask(r)),
+			ChannelID: maybe.Value(r.ChannelID),
+			Bounded:   r.KeyID != nil || !r.PersonSet && maybe.Value(r.ConfirmedBy) != r.UserID,
+			Read:      taskRead(gen.AssistantTask(r)),
 		}
 	}
 	return out, err

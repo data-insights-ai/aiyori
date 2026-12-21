@@ -74,13 +74,14 @@ func TestAPersonsWorkflowPostsAsThemMarkedAsAutomation(t *testing.T) {
 	}
 }
 
-// A person's own workflow's agent step is paid by their personal side,
-// and its reminder for its person is set by that person.
+// A person's own workflow's agent step is paid by their personal side
+// and reads the channel it names as them; its reminder for its person is
+// set by that person.
 func TestAPersonsWorkflowIsPaidByThemAndRemindsThem(t *testing.T) {
 	w := newWorld(t)
 	w.chat.join(w.channel, w.bot)
 	wf := w.own(`{"trigger":{"kind":"command"},"steps":[
-	  {"id":"ask","kind":"agent","place":"` + w.channel.String() + `","agentId":"` + w.bot.String() + `","instruction":"Sum up."},
+	  {"id":"ask","kind":"agent","place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","agentId":"` + w.bot.String() + `","instruction":"Sum up."},
 	  {"id":"r","kind":"remind","personId":"` + w.owner.String() + `","text":"Read it"}]}`)
 	started, err := w.runs.Start(w.as(w.owner), wf.ID, "")
 	if err != nil {
@@ -88,7 +89,8 @@ func TestAPersonsWorkflowIsPaidByThemAndRemindsThem(t *testing.T) {
 	}
 	w.work()
 	woken := w.chat.woken()
-	if len(woken) != 1 || !woken[0].Wake.Personal || woken[0].Wake.BilledChannelID != (uuid.UUID{}) || woken[0].For != w.owner {
+	if len(woken) != 1 || !woken[0].Wake.Personal || woken[0].Wake.BilledChannelID != (uuid.UUID{}) || woken[0].For != w.owner ||
+		woken[0].Wake.ScopeID != w.channel {
 		t.Fatalf("wakes %+v", woken)
 	}
 	w.chat.closeAnswer(woken[0].ReplyID, "Summed up.", "")

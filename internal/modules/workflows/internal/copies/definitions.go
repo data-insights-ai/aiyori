@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -34,7 +35,11 @@ func incoming(i integrations.Integration) []byte {
 	if i.URL != "" {
 		post["actionUrl"] = i.URL
 	}
-	return definition(object{"kind": "webhook"}, post)
+	trigger := object{"kind": "webhook"}
+	if i.Overrides {
+		trigger["overrides"] = true
+	}
+	return definition(trigger, post)
 }
 
 // outgoing: a message that starts with one of its trigger words (any
@@ -130,6 +135,9 @@ func task(t module.CopiedTask, dm string) []byte {
 	step := object{"id": "agent", "kind": "agent", "agentId": t.AgentID.String(), "instruction": t.Instruction, "thread": "none"}
 	if dm != "" {
 		step["place"] = dm
+	}
+	if t.ChannelID != (uuid.UUID{}) {
+		step["reads"] = t.ChannelID.String()
 	}
 	return definition(trigger, step)
 }

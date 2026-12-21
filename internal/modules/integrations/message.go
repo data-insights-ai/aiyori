@@ -7,18 +7,22 @@ import (
 	"encoding/json/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 )
 
 // WebhookMessage is the message a body in today's incoming webhook
 // payload describes, as a workflow's post step posts it (ADR 0037,
-// "Steps"): its text, its cards, and buttons and a form. What would name
-// a target is left out, since data never chooses one: the people who
-// may answer, a thread, files to fetch, a display name.
+// "Steps"): its text, its cards, buttons and a form, and the display
+// name and emoji it asks to show under, which only a webhook trigger that
+// allows overrides takes (PersonaOf). What would name a target is left
+// out, since data never chooses one: the people who may answer, a
+// thread, files to fetch.
 type WebhookMessage struct {
 	Markdown    string
 	Cards       []rich.Card
 	Interaction *chat.NewInteraction
+	Persona     chat.Persona
 }
 
 // incomingBody is the part of the incoming webhook payload a workflow's
@@ -26,6 +30,8 @@ type WebhookMessage struct {
 type incomingBody struct {
 	Markdown    *string `json:"markdown"`
 	Text        *string `json:"text"`
+	Username    string  `json:"username"`
+	IconEmoji   string  `json:"icon_emoji"`
 	Attachments []struct {
 		Color      string           `json:"color"`
 		Pretext    string           `json:"pretext"`
@@ -51,7 +57,7 @@ func ParseWebhookMessage(raw []byte) (WebhookMessage, error) {
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return WebhookMessage{}, Invalid("body", "an incoming webhook's message")
 	}
-	var out WebhookMessage
+	out := WebhookMessage{Persona: chat.Persona{Name: b.Username, Emoji: b.IconEmoji}}
 	switch {
 	case b.Markdown != nil:
 		out.Markdown = *b.Markdown
@@ -70,6 +76,30 @@ func ParseWebhookMessage(raw []byte) (WebhookMessage, error) {
 			return WebhookMessage{}, Invalid("interaction", err.Error())
 		}
 		out.Interaction = &chat.NewInteraction{UI: ui, PerPerson: b.Interaction.PerPerson}
+	}
+	return out, nil
+}
+
+// PersonaOf is the name and icon a webhook's message shows under: none
+// unless the webhook allows overrides and the message names a display
+// name, as in Mattermost, where an icon alone keeps the webhook's name.
+// The icon is one emoji or a custom emoji's ":name:"; anything else
+// (Slack's ":ghost:" names of standard emoji, which Aiyori does not map)
+// leaves the icon out rather than refusing the message. An icon URL is
+// never taken (the contract's icon_url says why).
+func PersonaOf(allowed bool, asked chat.Persona) (*chat.Persona, error) {
+	if !allowed || asked.Name == "" {
+		return nil, nil
+	}
+	name, err := NormalizeText("username", asked.Name, 1, 80)
+	if err != nil {
+		return nil, err
+	}
+	out := &chat.Persona{Name: name}
+	if e, ok := reactions.NormalizeEmoji(asked.Emoji); ok {
+		out.Emoji = e
+	} else if reactions.CustomEmojiToken(asked.Emoji) {
+		out.Emoji = asked.Emoji
 	}
 	return out, nil
 }

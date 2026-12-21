@@ -105,8 +105,12 @@ func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMess
 	if a.r.Data[leadMentions] == "kept" {
 		text = m.Markdown // a copied webhook's, checked as it was (integrations.MayNotify)
 	}
+	// A name the body may not show under leaves the message under the
+	// account's, as the post runs after the request was answered.
+	allowed, _ := a.prog.Trigger()["overrides"].(bool)
+	persona, _ := integrations.PersonaOf(allowed, m.Persona)
 	return func() (string, error) { return text, nil }, func(msg *chat.NewMessage) {
-		msg.Cards, msg.Interaction = m.Cards, m.Interaction
+		msg.Cards, msg.Interaction, msg.Persona = m.Cards, m.Interaction, persona
 		withLead(a, msg)
 	}, true
 }

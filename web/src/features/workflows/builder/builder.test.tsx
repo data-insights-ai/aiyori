@@ -330,6 +330,18 @@ test("a command's name", async () => {
   expect(def?.trigger).toEqual({ kind: 'command', command: 'daily' });
 });
 
+test('a webhook lets its message show under a name and icon of its own', async () => {
+  const dialog = await edit({
+    trigger: { kind: 'webhook' },
+    steps: [{ id: 'post', kind: 'post', message: 'webhook' }],
+  });
+  await userEvent.click(
+    within(dialog).getByRole('checkbox', { name: 'Allow a name and icon of its own' }),
+  );
+  const def = await save(dialog);
+  expect(def?.trigger).toEqual({ kind: 'webhook', overrides: true });
+});
+
 test('a name another workflow of the channel has is marked on the name, and the draft stays', async () => {
   const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   resetWorkflowsMock([w, { ...stored(w.definition), name: 'Standup' }]);

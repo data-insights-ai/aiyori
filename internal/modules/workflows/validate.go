@@ -26,6 +26,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	v.Problems = append(v.Problems, readsElsewhere(r.Scope, checked)...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	more, err = s.otherCommand(ctx, r.Definition)
 	if err != nil {
@@ -130,4 +131,20 @@ func storable(v Validation) Validation {
 		v.Problems = append(v.Problems, problem(e.Path, definition.CodeExampleValue, definition.Params{"type": e.Type}))
 	}
 	return v
+}
+
+// readsElsewhere refuses a channel an agent step reads beside its place
+// to every workflow but a person's own: the agent reads as that person,
+// and only their own workflow is theirs alone to point where it answers;
+// a channel's or the workspace's would hand what one person reads to
+// whoever manages it.
+func readsElsewhere(scope Scope, c definition.Checked) []Problem {
+	if scope == ScopePerson {
+		return nil
+	}
+	out := make([]Problem, 0, len(c.Reads))
+	for _, path := range c.Reads {
+		out = append(out, problem("/definition"+path, definition.CodeScopeField, definition.Params{"scope": ScopePerson}))
+	}
+	return out
 }
