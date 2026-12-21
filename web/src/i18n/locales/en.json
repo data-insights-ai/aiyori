@@ -5028,7 +5028,7 @@
       "visibility": "The channel when empty.",
       "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
       "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
-      "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded.",
+      "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded. Only a channel’s workflow, which posts as its own account.",
       "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own."
     },
     "choice": {

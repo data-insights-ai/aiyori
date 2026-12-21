@@ -39,9 +39,9 @@ type Checked struct {
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.
 	Unplaced []string
-	// Reads are the agent steps' channels they read beside their place,
-	// by path: a person's own workflow's alone.
-	Reads []string
+	// Scoped are the fields set that only one scope of workflow may set
+	// (Field.Only).
+	Scoped []Scoped
 	// AgentSteps are the ids of the agent steps, for who pays.
 	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
@@ -274,8 +274,8 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 		switch {
 		case has:
 			c.checkValue(n.path+"/"+f.Name, f, v, sc)
-			if f.Name == "reads" {
-				c.out.Reads = append(c.out.Reads, n.path+"/"+f.Name)
+			if f.Only != "" && v != false {
+				c.out.Scoped = append(c.out.Scoped, Scoped{Path: n.path + "/" + f.Name, Only: f.Only})
 			}
 		case f.Required:
 			c.add(n.path+"/"+f.Name, CodeNeeded, nil)
@@ -346,4 +346,9 @@ func itemPath(path string, i int) string { return path + "/" + strconv.Itoa(i) }
 func mergedValues(a, b map[string]ValueType) map[string]ValueType {
 	maps.Copy(a, b)
 	return a
+}
+
+// Scoped is a field set that only the scope Only may set, by path.
+type Scoped struct {
+	Path, Only string
 }

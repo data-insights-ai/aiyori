@@ -129,8 +129,8 @@ choose **Create a new URL** and copy it: it is shown once, and a new one
 replaces it. The system posts a JSON object (at most 256 KiB) to it; each
 field is a value of the run as text, `{{trigger.body.<field>}}`, and the
 whole body is `{{trigger.body}}`. A value from the body never chooses a
-channel, a person, an agent or a URL. With **Allow a name and icon of
-its own** on the trigger, a **Post a message** step that posts the
+channel, a person, an agent or a URL. In a channel's workflow, with
+**Allow a name and icon of its own** on the trigger, a **Post a message** step that posts the
 webhook's message shows it under the `username` and `icon_emoji` the body
 names, still marked as the workflow's. With **Allow a name and icon of
 its own** on the trigger, a **Post a message** step that posts the

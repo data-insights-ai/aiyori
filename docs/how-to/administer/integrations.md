@@ -37,8 +37,8 @@ curl -X POST "https://chat.example.org/api/v1/hooks/<webhook id>" \
   -d '{"markdown": "Deploy of **web** finished"}'
 ```
 
-A webhook whose trigger has **Allow a name and icon of its own** on
-takes `username` and `icon_emoji`, as in Mattermost and Slack, for the
+A channel's webhook workflow whose trigger has **Allow a name and icon
+of its own** on takes `username` and `icon_emoji`, as in Mattermost and Slack, for the
 message its **Post a message** step posts; a copied webhook keeps the
 setting it had. Its messages still show the **App** mark. An `icon_url` is ignored: Aiyori never
 loads an icon from another site.

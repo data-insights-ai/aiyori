@@ -5028,7 +5028,7 @@
       "visibility": "Der Kanal, wenn leer.",
       "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht.",
       "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
-      "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen.",
+      "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen. Nur in einem Workflow eines Kanals, der als eigenes Konto postet.",
       "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow."
     },
     "choice": {

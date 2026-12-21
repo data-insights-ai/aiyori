@@ -69,7 +69,7 @@ read the same catalog.
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
 | `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
-| `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets | `integrations` emits `webhook.received`; it keeps the body for the run |
+| `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets. A channel's workflow may let a `post` of the webhook's message show under the `username` and `icon_emoji` the body names (`overrides`), as an incoming webhook did; it posts as the workflow's own account, which stays beside it. A person's own may not: it posts as them | `integrations` emits `webhook.received`; it keeps the body for the run |
 | `poll` | a poll in a place closed | `poll.closed` (ADR 0038) |
 | `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
 
@@ -77,7 +77,7 @@ read the same catalog.
 
 | Kind | Does | Result |
 |---|---|---|
-| `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`) | the answer's message; fields the step declares |
+| `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
@@ -482,9 +482,11 @@ workflow, by itself, with no step of the operator's:
   call internal hosts. A slash command becomes a workspace workflow,
   with no owner, managed by any current admin; its calls are confirmed
   by the upgrade (`ByUpgrade`), as they ran before it. A recurring task
-  an agent set without its person's yes, or set with an API key or in a
-  channel, is copied paused (`review`) and waits in its person's
-  Waiting for you until they check it.
+  is the person's own workflow: its agent answers in their direct
+  conversation and reads the channel the task read (`reads`). One an
+  agent set without its person's yes, or set with an API key, is copied
+  paused (`review`) and waits in its person's Waiting for you until they
+  check it.
 - **The limits stay.** A copy keeps its source's limits as its own
   (`copy_limits`): an incoming webhook 60 posts a minute, no runs per
   hour, no pause after failed runs, bodies up to 256 KiB. The first
@@ -532,7 +534,10 @@ workflow, by itself, with no step of the operator's:
   integrations' webhook and command operations; `BREAKING CHANGE` names
   the workflow operation for each. Follow-ups an assistant set itself
   and connectors' long jobs stay tasks; observe mode is an agent's
-  addressing, no workflow.
+  addressing, no workflow. A person's own assistant's
+  `schedule_task` sets up their own workflow (`schedule` → `agent` in
+  their direct conversation), only with their yes, which no trust rule
+  lifts.
 
 ### Authoring
 

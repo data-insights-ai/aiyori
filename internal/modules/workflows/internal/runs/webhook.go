@@ -106,8 +106,11 @@ func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMess
 		text = m.Markdown // a copied webhook's, checked as it was (integrations.MayNotify)
 	}
 	// A name the body may not show under leaves the message under the
-	// account's, as the post runs after the request was answered.
+	// account's, as the post runs after the request was answered. Only a
+	// channel's workflow, which posts as its own account, takes one
+	// (definition.Field.Only).
 	allowed, _ := a.prog.Trigger()["overrides"].(bool)
+	allowed = allowed && a.w.Scope == workflows.ScopeChannel
 	persona, _ := integrations.PersonaOf(allowed, m.Persona)
 	return func() (string, error) { return text, nil }, func(msg *chat.NewMessage) {
 		msg.Cards, msg.Interaction, msg.Persona = m.Cards, m.Interaction, persona

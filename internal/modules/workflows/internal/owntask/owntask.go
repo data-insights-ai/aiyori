@@ -44,17 +44,18 @@ type Accounts interface {
 	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 }
 
-// Directs opens the caller's direct conversation; chat's channels part
-// answers it.
-type Directs interface {
-	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
+// Channels reads a conversation as the person in ctx; chat answers it.
+// Offering the tool writes nothing: it reads the run's conversation,
+// never opens one.
+type Channels interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
 }
 
 // Source is the tool's source.
 type Source struct {
 	Workflows Workflows
 	Accounts  Accounts
-	Directs   Directs
+	Channels  Channels
 	// Now is the clock the first run is bounded by; nil is time.Now.
 	Now func() time.Time
 }
@@ -112,20 +113,17 @@ func (s Source) own(ctx context.Context, at module.AssistantToolContext) (bool, 
 	if err != nil || a.OwnerID == nil || *a.OwnerID != at.PersonID {
 		return false, nil //nolint:nilerr // no assistant of the person's own: nothing to offer
 	}
-	dm, err := s.direct(ctx, at)
-	if err != nil {
-		return false, nil //nolint:nilerr // a person who may no longer open it is offered nothing
-	}
-	return dm == at.ChannelID, nil
-}
-
-func (s Source) direct(ctx context.Context, at module.AssistantToolContext) (uuid.UUID, error) {
 	p, err := s.Accounts.PrincipalOf(ctx, at.PersonID, at.KeyID)
 	if err != nil {
-		return uuid.UUID{}, err
+		return false, nil //nolint:nilerr // a person who may no longer sign in is offered nothing
 	}
-	c, err := s.Directs.OpenDirect(identity.WithPrincipal(ctx, p), []uuid.UUID{at.AssistantID})
-	return c.ID, err
+	c, err := s.Channels.Channel(identity.WithPrincipal(ctx, p), at.ChannelID)
+	if err != nil {
+		return false, nil //nolint:nilerr // a conversation they no longer read is offered nothing
+	}
+	members := c.DirectMembers()
+	return c.Kind == chat.KindDirect && len(members) == 2 && slices.Contains(members, at.PersonID) &&
+		slices.Contains(members, at.AssistantID), nil
 }
 
 // input is what the tool takes.

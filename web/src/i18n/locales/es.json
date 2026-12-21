@@ -5028,7 +5028,7 @@
       "visibility": "El canal, si está vacío.",
       "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
       "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch].",
-      "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan.",
+      "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan. Solo en un flujo de trabajo de un canal, que publica como su propia cuenta.",
       "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio."
     },
     "choice": {

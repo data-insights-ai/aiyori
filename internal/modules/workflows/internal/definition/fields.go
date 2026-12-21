@@ -51,6 +51,9 @@ type Field struct {
 	Min, Max int
 	Values   []string
 	Doc      string
+	// Only is the one scope of workflow that may set it (a value of
+	// workflows.Scope); any when empty.
+	Only string
 }
 
 // listMin is the fewest items of a list field: its Min, at least one.

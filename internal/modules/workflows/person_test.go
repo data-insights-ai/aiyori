@@ -238,3 +238,19 @@ func TestOnlyAPersonsAgentStepReadsAChannel(t *testing.T) {
 		t.Errorf("a channel's: %+v %v", got.Problems, err)
 	}
 }
+
+// A person's own workflow may not post a webhook's message under a name
+// of its own: it posts as them, and would show them under any name.
+func TestAPersonsWebhookPostsUnderNoNameOfItsOwn(t *testing.T) {
+	w := newWorld(t)
+	def := []byte(`{"trigger":{"kind":"webhook","overrides":true},"steps":[
+	  {"id":"post","kind":"post","place":"` + w.channel.String() + `","message":"webhook"}]}`)
+	got, err := w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Hook", Definition: def})
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/overrides" }) {
+		t.Errorf("a person's: %+v %v", got.Problems, err)
+	}
+	got, err = w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Hook", Definition: def})
+	if err != nil || slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/overrides" }) {
+		t.Errorf("a channel's: %+v %v", got.Problems, err)
+	}
+}

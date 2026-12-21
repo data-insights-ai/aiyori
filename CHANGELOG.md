@@ -190,8 +190,8 @@ on its message) 409.
 
 ### Added
 
-- **A webhook workflow may post under a name of its own**: its trigger's
-  `overrides` (**Allow a name and icon of its own**) lets the body's
+- **A channel's webhook workflow may post under a name of its own**: its
+  trigger's `overrides` (**Allow a name and icon of its own**) lets the body's
   `username` and `icon_emoji` name the message, as an incoming webhook
   that allowed it did. An `agent` step of a person's own workflow may
   read a channel beside where it answers (`reads`), as the person may

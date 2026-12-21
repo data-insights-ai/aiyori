@@ -153,7 +153,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// The templates module checks its workflow parts with the catalog.
 		Offers: s,
 		// A person's own assistant sets up their own workflow on a schedule.
-		AssistantTools: owntask.Source{Workflows: s, Accounts: core.Accounts(), Directs: core.ChatParts.Channels},
+		AssistantTools: owntask.Source{Workflows: s, Accounts: core.Accounts(), Channels: core.Chat},
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },

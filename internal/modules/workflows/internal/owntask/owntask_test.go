@@ -50,17 +50,21 @@ func (f *fakes) PrincipalOf(_ context.Context, userID, keyID uuid.UUID) (identit
 	return identity.Principal{UserID: userID, KeyID: keyID, Role: identity.RoleMember}, nil
 }
 
-func (f *fakes) OpenDirect(_ context.Context, others []uuid.UUID) (chat.ChannelView, error) {
-	if len(others) == 1 && others[0] == f.mine {
-		return chat.ChannelView{ID: f.dm}, nil
+// Channel reads f.dm as the person's direct conversation with their
+// assistant, any other as a channel; the port reads, so a list of the
+// tools writes nothing.
+func (f *fakes) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	if id == f.dm {
+		_, key := chat.DirectKey([]uuid.UUID{f.person, f.mine})
+		return chat.ChannelView{ID: id, Kind: chat.KindDirect, DirectKey: key}, nil
 	}
-	return chat.ChannelView{ID: uuid.NewV7()}, nil
+	return chat.ChannelView{ID: id, Kind: chat.KindPublic}, nil
 }
 
 func newFakes() (*fakes, owntask.Source) {
 	f := &fakes{person: uuid.NewV7(), mine: uuid.NewV7(), others: uuid.NewV7(), dm: uuid.NewV7(), taken: map[string]bool{}}
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	return f, owntask.Source{Workflows: f, Accounts: f, Directs: f, Now: func() time.Time { return now }}
+	return f, owntask.Source{Workflows: f, Accounts: f, Channels: f, Now: func() time.Time { return now }}
 }
 
 // The tool is offered only to a person's own assistant, in their direct
