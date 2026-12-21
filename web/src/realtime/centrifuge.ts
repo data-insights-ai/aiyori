@@ -139,9 +139,9 @@ export const wakeCheck = { everyMs: 5_000, gapMs: 15_000 };
  * allows 10 s more), and the page misses every event meanwhile. Any answer
  * will do: the server offers no method to call, and its refusal comes on
  * the connection too (a no-op method and a shorter server ping wait for
- * rho-kit, https://github.com/bds421/rho-kit/issues/181). No answer within the client's timeout: the client
- * connects anew, and the topics recover what they missed or refetch. One
- * question at a time.
+ * rho-kit, https://github.com/bds421/rho-kit/issues/181). No answer
+ * within the client's timeout: the client connects anew, and the topics
+ * recover what they missed or refetch. One question at a time.
  *
  * A laptop that slept and woke, perhaps on another network, may tell the
  * page nothing at all, and the client's own wait for the ping stood still

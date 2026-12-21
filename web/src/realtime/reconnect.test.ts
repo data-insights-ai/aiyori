@@ -79,6 +79,7 @@ function connect() {
 afterEach(() => {
   resetRealtimeStatus();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 test('the client tries at once when the person returns to the tab or the browser to a network', () => {
@@ -198,5 +199,4 @@ test('a tab shown again after the background keeps its connection', () => {
   visibility.mockReturnValue('visible');
   vi.advanceTimersByTime(wakeCheck.everyMs);
   expect(client.remade).toBe(0);
-  visibility.mockRestore();
 });
