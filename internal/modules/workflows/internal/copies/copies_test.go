@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package copies_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+)
+
+var now = time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+
+// sources is what the release before left: webhooks, rules and tasks,
+// with what the copy marked copied.
+type sources struct {
+	hooks   []integrations.Integration
+	rules   []module.CopiedRule
+	tasks   []module.CopiedTask
+	copied  []uuid.UUID
+	adopted []uuid.UUID
+	gone    uuid.UUID // a person who may no longer sign in
+}
+
+func (s *sources) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
+	return uncopied(s.hooks, s.copied, after, limit, func(i integrations.Integration) uuid.UUID { return i.ID }), nil
+}
+
+func (s *sources) UncopiedRules(_ context.Context, after uuid.UUID, limit int) ([]module.CopiedRule, error) {
+	return uncopied(s.rules, s.copied, after, limit, func(r module.CopiedRule) uuid.UUID { return r.ID }), nil
+}
+
+func (s *sources) UncopiedTasks(_ context.Context, after uuid.UUID, limit int) ([]module.CopiedTask, error) {
+	return uncopied(s.tasks, s.copied, after, limit, func(t module.CopiedTask) uuid.UUID { return t.ID }), nil
+}
+
+func uncopied[T any](all []T, copied []uuid.UUID, after uuid.UUID, limit int, id func(T) uuid.UUID) []T {
+	var out []T
+	for _, x := range all {
+		if !slices.Contains(copied, id(x)) && after.Compare(id(x)) < 0 && len(out) < limit {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func (s *sources) MarkCopied(_ context.Context, id uuid.UUID) error {
+	if !slices.Contains(s.copied, id) {
+		s.copied = append(s.copied, id)
+	}
+	return nil
+}
+
+func (s *sources) AdoptForWorkflow(_ context.Context, id uuid.UUID) error {
+	s.adopted = append(s.adopted, id)
+	return nil
+}
+
+func (s *sources) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
+	if userID == s.gone {
+		return identity.Principal{}, identity.ErrUnauthenticated
+	}
+	return identity.Principal{UserID: userID}, nil
+}
+
+// dms are the direct conversations opened, by assistant.
+var dms = map[uuid.UUID]uuid.UUID{}
+
+func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
+	if _, err := identity.PrincipalFrom(ctx); err != nil {
+		return chat.ChannelView{}, err
+	}
+	id, ok := dms[others[0]]
+	if !ok {
+		id = uuid.NewV7()
+		dms[others[0]] = id
+	}
+	return chat.ChannelView{Channel: chat.Channel{ID: id, Kind: chat.KindDirect}}, nil
+}
+
+func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
+	return copies.NewService(copies.Ports{
+		Store: store, Webhooks: src, Rules: src, Accounts: src, Directs: src, Now: func() time.Time { return now },
+	})
+}
+
+func ids(n int) []uuid.UUID {
+	out := make([]uuid.UUID, n)
+	for i := range out {
+		out[i] = uuid.NewV7()
+	}
+	return out
+}
+
+// Every kind becomes a workflow of its id that the catalog accepts as
+// ADR 0037's table says, owned as its source was and paused as it
+// paused, and its source is marked copied; an integration's account is
+// its workflow's, and adopted.
+func TestEveryKindBecomesItsWorkflow(t *testing.T) {
+	id := ids(12)
+	channel, owner, account, assistantID, person := id[0], id[1], id[2], id[3], id[4]
+	src := &sources{
+		hooks: []integrations.Integration{
+			{ID: id[5], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: account, URL: "https://ops.example.org/answers", CreatedBy: owner},
+			{ID: id[6], Kind: integrations.KindOutgoing, Name: "CI", ChannelID: channel, AccountID: account, URL: "https://ci.example.org/hook",
+				TriggerWords: []string{"deploy", "c++"}, CreatedBy: owner, PausedAt: &now},
+		},
+		rules: []module.CopiedRule{
+			{ID: id[7], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Triage", Kind: "message", Words: []string{"bug"},
+				Pattern: "^err", SenderID: person, Instruction: "Triage it."},
+			{ID: id[8], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Files", Kind: "file", Instruction: "Sum it up."},
+			{ID: id[9], ChannelID: channel, AssistantID: assistantID, CreatedBy: owner, Name: "Welcome", Kind: "member", Instruction: "Greet.", Paused: true},
+			{ID: id[10], ChannelID: channel, AssistantID: assistantID, Name: "Chase", Kind: "actionItem", AfterMinutes: 60},
+		},
+		tasks: []module.CopiedTask{{ID: id[11], AssistantID: assistantID, UserID: person, Instruction: "Plan my week\nin detail",
+			Repeat: "weekly", TimeZone: "Europe/Vienna", RunAt: time.Date(2026, 12, 21, 7, 30, 0, 0, time.UTC)}},
+	}
+	store := &workflowstest.Store{}
+	n, err := newCopy(store, src).Copy(t.Context())
+	if err != nil || n != 7 {
+		t.Fatalf("copied %d: %v", n, err)
+	}
+	want := map[uuid.UUID]struct {
+		trigger string
+		enabled bool
+		owner   uuid.UUID
+	}{
+		id[5]: {"webhook", true, owner}, id[6]: {"message", false, owner}, id[7]: {"message", true, owner}, id[8]: {"message", true, owner},
+		id[9]: {"member", false, owner}, id[10]: {"recordChanged", false, uuid.UUID{}}, id[11]: {"schedule", true, person},
+	}
+	for source, w := range want {
+		got, err := store.Workflow(t.Context(), source)
+		if err != nil {
+			t.Fatalf("%s: %v", source, err)
+		}
+		checked := definition.Check(got.Definition)
+		if len(checked.Problems) != 0 || got.Personal() && len(checked.Unplaced) != 0 {
+			t.Errorf("%s: %s: %+v %v", got.Name, got.Definition, checked.Problems, checked.Unplaced)
+		}
+		if definition.TriggerKindOf(got.Definition) != w.trigger || got.Enabled != w.enabled || got.OwnerID != w.owner {
+			t.Errorf("%s: %+v", got.Name, got)
+		}
+		if !slices.Contains(src.copied, source) {
+			t.Errorf("%s not marked copied", got.Name)
+		}
+	}
+	hook, err := store.Workflow(t.Context(), id[6])
+	if err != nil || hook.AccountID != account || hook.ChannelID != channel || hook.PausedReason != workflows.ErrorOwnerLost {
+		t.Errorf("the outgoing webhook's workflow: %+v %v", hook, err)
+	}
+	if !slices.Equal(src.adopted, []uuid.UUID{account, account}) {
+		t.Errorf("adopted %v", src.adopted)
+	}
+	task, err := store.Workflow(t.Context(), id[11])
+	var def struct {
+		Trigger struct {
+			Times    []string `json:"times"`
+			Weekdays []string `json:"weekdays"`
+		} `json:"trigger"`
+		Steps []struct {
+			Place string `json:"place"`
+		} `json:"steps"`
+	}
+	if err == nil {
+		err = json.Unmarshal(task.Definition, &def)
+	}
+	if err != nil || !task.Personal() || task.Name != "Plan my week" || !slices.Equal(def.Trigger.Times, []string{"08:30"}) ||
+		!slices.Equal(def.Trigger.Weekdays, []string{"mon"}) || def.Steps[0].Place != dms[assistantID].String() {
+		t.Errorf("the task's workflow: %+v %s %v", task, task.Definition, err)
+	}
+}
+
+// A copy that runs again, or after one that stopped before it marked its
+// source, adds nothing and marks what is left; a name taken in the
+// channel gets the first number free.
+func TestACopyRunsAgainAndTakesAFreeName(t *testing.T) {
+	id := ids(4)
+	channel, owner := id[0], id[1]
+	hook := integrations.Integration{ID: id[2], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: id[3], CreatedBy: owner}
+	store := &workflowstest.Store{}
+	taken := workflows.Workflow{ID: uuid.NewV7(), Scope: workflows.ScopeChannel, ChannelID: channel, OwnerID: owner, Name: "Alerts", Version: 1,
+		Definition: []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`), CreatedAt: now}
+	if err := store.Insert(t.Context(), taken, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	src := &sources{hooks: []integrations.Integration{hook}}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	src.copied = nil // as if it stopped before it marked the webhook
+	n, err := c.Copy(t.Context())
+	if err != nil || n != 1 || !slices.Equal(src.copied, []uuid.UUID{hook.ID}) {
+		t.Fatalf("again: %d %v %v", n, src.copied, err)
+	}
+	list, err := store.Workflows(t.Context(), channel)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("workflows %+v %v", list, err)
+	}
+	got, err := store.Workflow(t.Context(), hook.ID)
+	if err != nil || got.Name != "Alerts (2)" {
+		t.Errorf("copy %+v %v", got, err)
+	}
+	n, err = c.Copy(t.Context())
+	if err != nil || n != 0 {
+		t.Errorf("a third run copied %d: %v", n, err)
+	}
+}
+
+// A recurring task of a person who may no longer sign in is copied
+// paused, as it ran no more for them.
+func TestATaskOfAPersonGoneIsCopiedPaused(t *testing.T) {
+	id := ids(3)
+	src := &sources{gone: id[1], tasks: []module.CopiedTask{{ID: id[0], AssistantID: id[2], UserID: id[1], Instruction: "Report", Repeat: "daily", RunAt: now}}}
+	store := &workflowstest.Store{}
+	if _, err := newCopy(store, src).Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Workflow(t.Context(), id[0])
+	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost || !slices.Contains(src.copied, id[0]) {
+		t.Errorf("%+v %v", got, err)
+	}
+}

@@ -32,6 +32,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
@@ -46,6 +47,11 @@ const Name = workflows.ModuleName
 // ended and fires the schedules that are due; a schedule's times are
 // minutes, so a run starts within this of its time.
 const roundEvery = 30 * time.Second
+
+// copyEvery is how often each api replica copies what is not copied yet
+// into workflows: once at start does the upgrade; the later rounds find
+// only what the release before added after a rollback.
+const copyEvery = 10 * time.Minute
 
 // cursorPurpose binds the admins' overview's page cursors to their use
 // under SECRETS_KEK; a rotation only makes an open page start over.
@@ -115,6 +121,12 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
 			return 0, r.Round(ctx)
 		}))
+		// The upgrade's copy of integrations, event rules and recurring
+		// tasks: at start, and again for what a rollback's release added.
+		copier := copies.NewService(copies.Ports{
+			Store: store, Webhooks: calls, Rules: core.Copies, Accounts: core.Accounts(), Directs: core.ChatParts.Channels, Now: time.Now,
+		})
+		core.Background("workflows-copies", module.Round(core.Logger, "workflows copies", copyEvery, copier.Copy))
 	}
 	handlers := httpapi.NewHandlers(s, r)
 	return module.Provides{
