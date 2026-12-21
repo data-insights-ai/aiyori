@@ -7,6 +7,7 @@ package app
 import (
 	"crypto/sha256"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -39,16 +40,12 @@ var (
 	}
 	rc1 = func() map[string]int {
 		out := map[string]int{}
-		for set, n := range v049 {
-			out[set] = n
-		}
-		for set, n := range map[string]int{
+		maps.Copy(out, v049)
+		maps.Copy(out, map[string]int{
 			"public.identity_migrations": 37, "public.chat_migrations": 57, "public.notify_migrations": 17, "public.invocations_migrations": 9,
 			"public.assistant_migrations": 29, "public.integrations_migrations": 9, "public.memory_migrations": 9,
 			"public.templates_migrations": 1, "public.workflows_migrations": 17,
-		} {
-			out[set] = n
-		}
+		})
 		return out
 	}()
 )
@@ -160,7 +157,8 @@ func seed(t *testing.T, migrate string, workflows bool) release {
 		{`INSERT INTO identity.users (id, display_name, role, webauthn_handle, created_at, kind, owner_id, initials)
 			VALUES ($1, 'Helper', 'member', $2, $3, 'assistant', $4, 'HE')`, []any{r.ids["assistant"], handle(3), r.before, r.ids["owner"]}},
 		{`INSERT INTO identity.api_keys (id, user_id, name, secret_hash, scopes, created_by, created_at, expires_at)
-			VALUES ($1, $2, 'tool', $3, '{chat:read}', $4, $5, $6)`, []any{r.ids["key"], r.ids["account"], handle(4), r.ids["owner"], r.before, r.before.Add(24 * time.Hour)}},
+			VALUES ($1, $2, 'tool', $3, '{chat:read}', $4, $5, $6)`,
+			[]any{r.ids["key"], r.ids["account"], handle(4), r.ids["owner"], r.before, r.before.Add(24 * time.Hour)}},
 		{`INSERT INTO integrations.integrations (id, kind, name, channel_id, account_id, url, token_hash, secret_salt, created_by, created_at)
 			VALUES ($1, 'incoming', 'Alerts', $2, $3, 'https://ops.example.org/answers', $4, $5, $6, $7)`,
 			[]any{r.ids["incoming"], r.ids["channel"], r.ids["account"], hash[:], r.incomingSalt, r.ids["owner"], r.before}},
@@ -218,7 +216,8 @@ func checkCopies(t *testing.T, migrate string, r release) {
 	}
 	var copied int
 	err := db.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM integrations.integrations WHERE copied_at IS NOT NULL)
-		+ (SELECT count(*) FROM assistant.event_rules WHERE copied_at IS NOT NULL) + (SELECT count(*) FROM assistant.tasks WHERE copied_at IS NOT NULL)`).Scan(&copied)
+		+ (SELECT count(*) FROM assistant.event_rules WHERE copied_at IS NOT NULL)
+		+ (SELECT count(*) FROM assistant.tasks WHERE copied_at IS NOT NULL)`).Scan(&copied)
 	if err != nil || copied != 5 {
 		t.Errorf("marked copied: %d %v", copied, err)
 	}

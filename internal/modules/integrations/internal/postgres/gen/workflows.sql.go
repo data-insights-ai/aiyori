@@ -50,7 +50,7 @@ WHERE (workflow_id = $1::uuid AND kind IN ('workflow', 'endpoint'))
 `
 
 // A copied webhook's row goes with its workflow, so the release before
-// honours it no more after a rollback; its deliveries go with it.
+// honors it no more after a rollback; its deliveries go with it.
 func (q *Queries) DeleteWorkflowRows(ctx context.Context, workflowID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteWorkflowRows, workflowID)
 	if err != nil {

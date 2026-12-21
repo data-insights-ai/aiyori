@@ -49,33 +49,38 @@ func Endpoint(s *webhooks.Service, message func(context.Context, chat.MessageVie
 			return s.VerifyToken(r.Context(), id, token)
 		},
 		Serve: func(c module.Calls) (http.Handler, error) {
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.PathValue("workflowId") != "" {
-					received(s, c, w, r, r.PathValue("workflowId"), nil)
-					return
-				}
-				// A webhook the upgrade copied into a workflow (ADR 0037) keeps
-				// its URL and token; its body goes to the workflow, checked as
-				// the message it always was.
-				if copied, err := s.Copied(r.Context(), r.PathValue("webhookId")); err != nil || copied {
-					if err != nil {
-						c.Problem(w, r, err)
-						return
-					}
-					received(s, c, w, r, r.PathValue("webhookId"), webhookMessage)
-					return
-				}
-				m, err := post(s, r)
-				if err != nil {
-					c.Problem(w, r, err)
-					return
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusCreated)
-				_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
-			}), nil
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serve(s, c, message, w, r) }), nil
 		},
 	}
+}
+
+// serve answers a verified request: a workflow's webhook keeps its body
+// for its runs, an incoming webhook posts its message.
+func serve(s *webhooks.Service, c module.Calls, message func(context.Context, chat.MessageView) api.Message, w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("workflowId") != "" {
+		received(s, c, w, r, r.PathValue("workflowId"), nil)
+		return
+	}
+	// A webhook the upgrade copied into a workflow (ADR 0037) keeps its URL
+	// and token; its body goes to the workflow, checked as the message it
+	// always was.
+	copied, err := s.Copied(r.Context(), r.PathValue("webhookId"))
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	if copied {
+		received(s, c, w, r, r.PathValue("webhookId"), webhookMessage)
+		return
+	}
+	m, err := post(s, r)
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
 }
 
 // post reads the message of a verified request and posts it.

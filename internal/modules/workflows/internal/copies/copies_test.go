@@ -86,7 +86,7 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 		id = uuid.NewV7()
 		dms[others[0]] = id
 	}
-	return chat.ChannelView{Channel: chat.Channel{ID: id, Kind: chat.KindDirect}}, nil
+	return chat.ChannelView{ID: id, Kind: chat.KindDirect}, nil
 }
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
@@ -112,7 +112,8 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	channel, owner, account, assistantID, person := id[0], id[1], id[2], id[3], id[4]
 	src := &sources{
 		hooks: []integrations.Integration{
-			{ID: id[5], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: account, URL: "https://ops.example.org/answers", CreatedBy: owner},
+			{ID: id[5], Kind: integrations.KindIncoming, Name: "Alerts", ChannelID: channel, AccountID: account,
+				URL: "https://ops.example.org/answers", CreatedBy: owner},
 			{ID: id[6], Kind: integrations.KindOutgoing, Name: "CI", ChannelID: channel, AccountID: account, URL: "https://ci.example.org/hook",
 				TriggerWords: []string{"deploy", "c++"}, CreatedBy: owner, PausedAt: &now},
 		},
@@ -162,7 +163,14 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 	if !slices.Equal(src.adopted, []uuid.UUID{account, account}) {
 		t.Errorf("adopted %v", src.adopted)
 	}
-	task, err := store.Workflow(t.Context(), id[11])
+	checkTask(t, store, id[11], dms[assistantID])
+}
+
+// checkTask: a weekly task at 07:30 UTC on a Monday runs Mondays at 08:30
+// in Vienna, in the direct conversation dm, named by its first line.
+func checkTask(t *testing.T, store *workflowstest.Store, id, dm uuid.UUID) {
+	t.Helper()
+	task, err := store.Workflow(t.Context(), id)
 	var def struct {
 		Trigger struct {
 			Times    []string `json:"times"`
@@ -176,7 +184,7 @@ func TestEveryKindBecomesItsWorkflow(t *testing.T) {
 		err = json.Unmarshal(task.Definition, &def)
 	}
 	if err != nil || !task.Personal() || task.Name != "Plan my week" || !slices.Equal(def.Trigger.Times, []string{"08:30"}) ||
-		!slices.Equal(def.Trigger.Weekdays, []string{"mon"}) || def.Steps[0].Place != dms[assistantID].String() {
+		!slices.Equal(def.Trigger.Weekdays, []string{"mon"}) || def.Steps[0].Place != dm.String() {
 		t.Errorf("the task's workflow: %+v %s %v", task, task.Definition, err)
 	}
 }

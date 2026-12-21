@@ -75,33 +75,37 @@ var zero uuid.UUID
 
 // Copy copies what is not copied yet and returns how many it copied.
 func (s *Service) Copy(ctx context.Context) (int, error) {
-	hooks, err := s.webhooks(ctx)
+	hooks, err := each(ctx, "webhook", s.p.Webhooks.Uncopied, func(i integrations.Integration) uuid.UUID { return i.ID }, s.webhook)
 	if s.p.Rules == nil {
 		return hooks, err
 	}
-	rules, rulesErr := s.rules(ctx)
-	tasks, tasksErr := s.tasks(ctx)
+	rules, rulesErr := each(ctx, "event rule", s.p.Rules.UncopiedRules, func(r module.CopiedRule) uuid.UUID { return r.ID }, s.rule)
+	tasks, tasksErr := each(ctx, "recurring task", s.p.Rules.UncopiedTasks, func(t module.CopiedTask) uuid.UUID { return t.ID }, s.task)
 	return hooks + rules + tasks, errors.Join(err, rulesErr, tasksErr)
 }
 
-func (s *Service) webhooks(ctx context.Context) (int, error) {
-	// One source that fails is tried again in the next round; the others
-	// are copied meanwhile.
+// each copies every source list gives, a page at a time by id. One that
+// fails is tried again in the next round; the others are copied
+// meanwhile.
+func each[T any](
+	ctx context.Context, kind string, list func(context.Context, uuid.UUID, int) ([]T, error), id func(T) uuid.UUID,
+	copyOne func(context.Context, T) error,
+) (int, error) {
 	n, errs := 0, []error(nil)
 	for after := zero; ; {
-		list, err := s.p.Webhooks.Uncopied(ctx, after, page)
+		sources, err := list(ctx, after, page)
 		if err != nil {
 			return n, errors.Join(append(errs, err)...)
 		}
-		for _, i := range list {
-			after = i.ID
-			if err := s.webhook(ctx, i); err != nil {
-				errs = append(errs, fmt.Errorf("copy webhook %s: %w", i.ID, err))
+		for _, src := range sources {
+			after = id(src)
+			if err := copyOne(ctx, src); err != nil {
+				errs = append(errs, fmt.Errorf("copy %s %s: %w", kind, after, err))
 				continue
 			}
 			n++
 		}
-		if len(list) < page {
+		if len(sources) < page {
 			return n, errors.Join(errs...)
 		}
 	}
@@ -133,59 +137,19 @@ func (s *Service) webhook(ctx context.Context, i integrations.Integration) error
 	return s.p.Webhooks.MarkCopied(ctx, i.ID)
 }
 
-func (s *Service) rules(ctx context.Context) (int, error) {
-	// One source that fails is tried again in the next round; the others
-	// are copied meanwhile.
-	n, errs := 0, []error(nil)
-	for after := zero; ; {
-		list, err := s.p.Rules.UncopiedRules(ctx, after, page)
-		if err != nil {
-			return n, errors.Join(append(errs, err)...)
-		}
-		for _, r := range list {
-			w := s.workflow(r.ID, r.Name, rule(r))
-			w.ChannelID, w.OwnerID, w.Enabled = r.ChannelID, r.CreatedBy, !r.Paused && r.CreatedBy != zero
-			if r.CreatedBy == zero {
-				w.PausedReason = workflows.ErrorOwnerLost
-			}
-			after = r.ID
-			err := s.insert(ctx, workflows.Copy{Workflow: w})
-			if err == nil {
-				err = s.p.Rules.MarkCopied(ctx, r.ID)
-			}
-			if err != nil {
-				errs = append(errs, fmt.Errorf("copy event rule %s: %w", r.ID, err))
-				continue
-			}
-			n++
-		}
-		if len(list) < page {
-			return n, errors.Join(errs...)
-		}
+// rule copies an event rule into a workflow of its channel, owned by its
+// creator and paused as it paused; one whose creator was erased waits
+// paused for someone to enable it.
+func (s *Service) rule(ctx context.Context, r module.CopiedRule) error {
+	w := s.workflow(r.ID, r.Name, rule(r))
+	w.ChannelID, w.OwnerID, w.Enabled = r.ChannelID, r.CreatedBy, !r.Paused && r.CreatedBy != zero
+	if r.CreatedBy == zero {
+		w.PausedReason = workflows.ErrorOwnerLost
 	}
-}
-
-func (s *Service) tasks(ctx context.Context) (int, error) {
-	// One source that fails is tried again in the next round; the others
-	// are copied meanwhile.
-	n, errs := 0, []error(nil)
-	for after := zero; ; {
-		list, err := s.p.Rules.UncopiedTasks(ctx, after, page)
-		if err != nil {
-			return n, errors.Join(append(errs, err)...)
-		}
-		for _, t := range list {
-			after = t.ID
-			if err := s.task(ctx, t); err != nil {
-				errs = append(errs, fmt.Errorf("copy recurring task %s: %w", t.ID, err))
-				continue
-			}
-			n++
-		}
-		if len(list) < page {
-			return n, errors.Join(errs...)
-		}
+	if err := s.insert(ctx, workflows.Copy{Workflow: w}); err != nil {
+		return err
 	}
+	return s.p.Rules.MarkCopied(ctx, r.ID)
 }
 
 // task copies a recurring task into its person's own workflow, whose
@@ -229,7 +193,10 @@ func (s *Service) direct(ctx context.Context, t module.CopiedTask) (string, erro
 }
 
 func refused(err error) bool {
-	for _, r := range []error{identity.ErrNotFound, identity.ErrUnauthenticated, identity.ErrForbidden, chat.ErrNotFound, chat.ErrForbidden, chat.ErrInvalidInput} {
+	refusals := []error{
+		identity.ErrNotFound, identity.ErrUnauthenticated, identity.ErrForbidden, chat.ErrNotFound, chat.ErrForbidden, chat.ErrInvalidInput,
+	}
+	for _, r := range refusals {
 		if errors.Is(err, r) {
 			return true
 		}

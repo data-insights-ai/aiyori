@@ -14,7 +14,7 @@ import (
 // upgrade copied into a workflow that workflow's (ADR 0037, "Who it acts
 // for"): keyless from now on, so a key or grant an admin issued it
 // authenticates nothing, and each of them revoked as the release before
-// honours it (revoked_at), so a rollback lets in no one this release
+// honors it (revoked_at), so a rollback lets in no one this release
 // shut out. It may run again: a keyless account stays keyless, and a
 // revoked key stays revoked. Like CreateWorkflowAccount it trusts the
 // module to have checked the caller; it refuses anything but a member
