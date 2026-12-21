@@ -11,8 +11,10 @@ import (
 	"time"
 	"uuid"
 
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
@@ -140,4 +142,28 @@ func (s *Store) RefreshCopy(ctx context.Context, c workflows.Copy) error {
 func sameJSON(a, b []byte) bool {
 	var x, y any
 	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// DropHeldCopy implements workflows.Store: a copy only the copy wrote
+// (HeldCopyForRefresh), which never ran, goes as Delete takes a workflow;
+// one a person enabled, disabled or wrote a version of meanwhile stays.
+func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := s.q(ctx).LockWorkflowRuns(ctx, id); err != nil {
+			return err
+		}
+		return s.inTx(ctx, func(q *gen.Queries) error {
+			if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			} else if err != nil {
+				return err
+			}
+			accounts, err := removeWorkflows(ctx, q, []uuid.UUID{id}, records.HeldScope{})
+			if err != nil || len(accounts) == 0 {
+				return err
+			}
+			tx, _ := pgxbackend.TxFromContext(ctx)
+			return s.queue.RetireTx(ctx, tx, accounts[0], id)
+		}, ev)
+	})
 }

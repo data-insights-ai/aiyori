@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -197,19 +196,22 @@ func (r Retiring) resume(ctx context.Context, w workflows.Workflow, by uuid.UUID
 	}
 }
 
-// noHolds: a copy held back never ran, so no legal hold keeps a run of it.
-func noHolds(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
-
-// drop deletes a copy whose source was deleted before it was marked, so
-// nobody enables what its source's person deleted. One a person enabled,
-// disabled or wrote a version of meanwhile stays theirs.
+// drop deletes a copy whose source was deleted before it was marked, held
+// to run or paused as its source was (ownerLost, review), so nobody
+// enables what its source's person deleted. The store keeps one a person
+// enabled, disabled or wrote a version of meanwhile (DropHeldCopy). Its
+// lists hear of it, a person's Waiting for you too.
 func (s *Service) drop(ctx context.Context, id uuid.UUID) error {
 	w, err := s.p.Store.Workflow(ctx, id)
-	if errors.Is(err, workflows.ErrNotFound) || err == nil && (w.PausedReason != workflows.ErrorCopying || !w.CopyLimits) {
+	if errors.Is(err, workflows.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return s.p.Store.Delete(ctx, id, noHolds, workflows.Event{})
+	ev := workflows.Event{WorkflowID: id, ChannelID: w.ChannelID, Commands: w.Command() != "", Review: w.PausedReason == workflows.ErrorReview}
+	if w.Personal() {
+		ev.ChannelID, ev.PersonID = uuid.UUID{}, w.OwnerID
+	}
+	return s.p.Store.DropHeldCopy(ctx, id, ev)
 }

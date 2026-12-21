@@ -84,13 +84,15 @@ UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at 
 -- name: MarkCopiedAsRead :execrows
 -- Marks it copied only as the copy read it: an edit through its own
 -- operations meanwhile leaves it uncopied, and the next round copies it
--- again from what it is now.
+-- again from what it is now; so does a pause and resume that made it
+-- another person's (created_by).
 UPDATE integrations.integrations SET copied_at = sqlc.arg(at)
 WHERE id = sqlc.arg(id) AND copied_at IS NULL
   AND url IS NOT DISTINCT FROM sqlc.narg(url) AND trigger_words = sqlc.arg(trigger_words)::text[]
   AND description = sqlc.arg(description) AND argument_hint = sqlc.arg(argument_hint)
   AND visibility IS NOT DISTINCT FROM sqlc.narg(visibility) AND overrides = sqlc.arg(overrides)
-  AND privileged = sqlc.arg(privileged) AND paused_at IS NOT DISTINCT FROM sqlc.narg(paused_at);
+  AND privileged = sqlc.arg(privileged) AND paused_at IS NOT DISTINCT FROM sqlc.narg(paused_at)
+  AND created_by = sqlc.arg(created_by);
 
 -- name: ResumeCopied :exec
 -- Resumes the webhook of a copy enabled again, so after a rollback it

@@ -347,7 +347,7 @@ func (s *sources) MarkCopiedAsRead(_ context.Context, read integrations.Integrat
 	if i < 0 {
 		return fmt.Errorf("%w: %s", integrations.ErrNotFound, read.ID)
 	}
-	if i >= 0 && (s.hooks[i].URL != read.URL || (s.hooks[i].PausedAt == nil) != (read.PausedAt == nil)) {
+	if i >= 0 && (s.hooks[i].URL != read.URL || s.hooks[i].CreatedBy != read.CreatedBy || (s.hooks[i].PausedAt == nil) != (read.PausedAt == nil)) {
 		return integrations.ErrConflict
 	}
 	return s.mark(read.ID)
@@ -356,6 +356,10 @@ func (s *sources) MarkCopiedAsRead(_ context.Context, read integrations.Integrat
 // MarkCopied marks a rule or task only as it is now (Read).
 func (s *sources) MarkCopied(_ context.Context, id uuid.UUID, read string) (bool, error) {
 	s.edit()
+	if !slices.ContainsFunc(s.rules, func(r module.CopiedRule) bool { return r.ID == id }) &&
+		!slices.ContainsFunc(s.tasks, func(t module.CopiedTask) bool { return t.ID == id }) {
+		return false, module.ErrCopySourceGone
+	}
 	for _, r := range s.rules {
 		if r.ID == id && r.Read != read {
 			return false, nil

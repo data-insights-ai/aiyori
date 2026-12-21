@@ -11,6 +11,7 @@ import (
 	"sync"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -299,4 +300,20 @@ func (s *Store) RefreshCopy(_ context.Context, c workflows.Copy) error {
 func heldCopy(w workflows.Workflow) bool {
 	return !w.Enabled && w.CopyLimits &&
 		slices.Contains([]string{workflows.ErrorCopying, workflows.ErrorOwnerLost, workflows.ErrorReview}, w.PausedReason)
+}
+
+// DropHeldCopy implements workflows.Store.
+func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(id)
+	if i < 0 || !heldCopy(s.workflows[i]) {
+		return nil
+	}
+	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
+		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
+	}
+	s.remove(i, records.HeldScope{})
+	s.events = append(s.events, ev)
+	return nil
 }

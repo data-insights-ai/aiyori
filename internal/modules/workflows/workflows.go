@@ -382,4 +382,7 @@ type CopyStore interface {
 	// for reason when it is not "": another workflow, one a person or an
 	// erasure changed meanwhile, or one without an owner stays as it is.
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
+	// DropHeldCopy deletes a copy, with ev, only while only the copy wrote
+	// it (as RefreshCopy checks): its source went before it was marked.
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) error
 }

@@ -189,7 +189,7 @@ func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration
 	n, err := s.q(ctx).MarkCopiedAsRead(ctx, gen.MarkCopiedAsReadParams{
 		At: &at, ID: i.ID, Url: maybe.Of(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description,
 		ArgumentHint: i.ArgumentHint, Visibility: maybe.Of(string(i.Visibility)), Overrides: i.Overrides, Privileged: i.Privileged,
-		PausedAt: i.PausedAt,
+		PausedAt: i.PausedAt, CreatedBy: i.CreatedBy,
 	})
 	return n == 1, err
 }

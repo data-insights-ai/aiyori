@@ -27,7 +27,7 @@ type ActiveCopiesParams struct {
 
 // The copied rules and recurring tasks that would fire after a rollback,
 // a page after the cursor id: the workflows module pauses or deletes
-// each whose workflow no longer runs (ADR 0037, "A rollback widens
+// each whose workflow no longer runs (ADR 0037, "Rollback widens
 // nothing").
 func (q *Queries) ActiveCopies(ctx context.Context, arg ActiveCopiesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, activeCopies, arg.Lim, arg.After)

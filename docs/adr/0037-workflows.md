@@ -489,10 +489,12 @@ workflow, by itself, with no step of the operator's:
   (`copy_limits`): an incoming webhook 60 posts a minute, no runs per
   hour, no pause after failed runs, bodies up to 256 KiB. The first
   version someone writes brings the workflow policy.
-- **Rollback widens nothing.** The migration expands only: new rows, and
-  one nullable column that marks an integration, rule or task as copied.
-  From 0.5.0 on only workflows fire; the release before ignores the
-  column and fires its own rows. So that it fires nothing 0.5.0 stopped
+- **Rollback widens nothing.** The migrations expand only: new rows; nullable
+  or defaulted columns that mark an integration, rule or task as copied,
+  keep a copied command's visibility (`copied_visibility`) and a copy's
+  limits (`copy_limits`); checks widened `NOT VALID` and validated
+  apart. From 0.5.0 on only workflows fire; the release before ignores
+  the columns and fires its own rows. So that it fires nothing 0.5.0 stopped
   and lets in no one 0.5.0 shut out, the upgrade revokes every key and
   grant of an integration's account in the form v0.4.9 honours
   (`revoked_at`), and rotating, disabling or deleting a copied workflow

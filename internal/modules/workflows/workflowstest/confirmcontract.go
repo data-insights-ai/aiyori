@@ -320,16 +320,19 @@ func waitsTwo(w workflows.Workflow) bool {
 func reowned(t *testing.T, s workflows.Store, newWorkflow maker) {
 	before, after := uuid.NewV7(), uuid.NewV7()
 	w := newWorkflow(uuid.NewV7(), before, "Resumed")
-	w.Enabled, w.PausedReason = false, workflows.ErrorCopying
+	// Paused at the read, as its creator had left, and resumed before
+	// the mark by another.
+	w.Enabled, w.PausedReason = false, workflows.ErrorOwnerLost
 	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
 		t.Fatal(err)
 	}
-	w.OwnerID = after
+	w.OwnerID, w.PausedReason = after, workflows.ErrorCopying
 	if err := s.RefreshCopy(t.Context(), workflows.Copy{Workflow: w, Confirmed: true}); err != nil {
 		t.Fatal(err)
 	}
 	got, by := refreshedTo(t, s, w.ID)
-	if got.OwnerID != after || got.Version != 2 || !slices.Equal(by, []uuid.UUID{after}) {
-		t.Errorf("the copy resumed by another: owner %v version %d confirmed by %v; want %v's", got.OwnerID, got.Version, by, after)
+	enabler, err := s.EnablerOf(t.Context(), w.ID, 2)
+	if got.OwnerID != after || got.Version != 2 || !slices.Equal(by, []uuid.UUID{after}) || err != nil || enabler != after {
+		t.Errorf("the copy resumed by another: owner %v version %d confirmed by %v, enabled by %v %v; want %v's", got.OwnerID, got.Version, by, enabler, err, after)
 	}
 }

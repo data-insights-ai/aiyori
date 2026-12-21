@@ -160,6 +160,11 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	if marked, err := s.MarkCopiedAsRead(t.Context(), edited, now); err != nil || marked {
 		t.Errorf("marked as read after an edit: %v %v", marked, err)
 	}
+	handed := hook
+	handed.CreatedBy = uuid.NewV7()
+	if marked, err := s.MarkCopiedAsRead(t.Context(), handed, now); err != nil || marked {
+		t.Errorf("marked as read though another person's now: %v %v", marked, err)
+	}
 	retired(t, s, hook, cmd)
 	resumer := uuid.NewV7()
 	if err := s.ResumeCopied(t.Context(), hook.ID, resumer); err != nil {

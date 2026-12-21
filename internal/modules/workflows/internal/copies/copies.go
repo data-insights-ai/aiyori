@@ -32,7 +32,7 @@ type Store interface {
 	RefreshCopy(ctx context.Context, c workflows.Copy) error
 	SettleCopy(ctx context.Context, id uuid.UUID, reason string) error
 	Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
-	Delete(ctx context.Context, id uuid.UUID, held workflows.Holds, ev workflows.Event) error
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Event) error
 }
 
 // Webhooks hands over the incoming and outgoing webhooks; the

@@ -466,6 +466,7 @@ WHERE id = $2 AND copied_at IS NULL
   AND description = $5 AND argument_hint = $6
   AND visibility IS NOT DISTINCT FROM $7 AND overrides = $8
   AND privileged = $9 AND paused_at IS NOT DISTINCT FROM $10
+  AND created_by = $11
 `
 
 type MarkCopiedAsReadParams struct {
@@ -479,11 +480,13 @@ type MarkCopiedAsReadParams struct {
 	Overrides    bool
 	Privileged   bool
 	PausedAt     *time.Time
+	CreatedBy    uuid.UUID
 }
 
 // Marks it copied only as the copy read it: an edit through its own
 // operations meanwhile leaves it uncopied, and the next round copies it
-// again from what it is now.
+// again from what it is now; so does a pause and resume that made it
+// another person's (created_by).
 func (q *Queries) MarkCopiedAsRead(ctx context.Context, arg MarkCopiedAsReadParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markCopiedAsRead,
 		arg.At,
@@ -496,6 +499,7 @@ func (q *Queries) MarkCopiedAsRead(ctx context.Context, arg MarkCopiedAsReadPara
 		arg.Overrides,
 		arg.Privileged,
 		arg.PausedAt,
+		arg.CreatedBy,
 	)
 	if err != nil {
 		return 0, err

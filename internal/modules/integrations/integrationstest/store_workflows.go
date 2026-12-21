@@ -223,7 +223,7 @@ func sameAsRead(i, read integrations.Integration) bool {
 	pausedSame := (i.PausedAt == nil) == (read.PausedAt == nil) && (i.PausedAt == nil || i.PausedAt.Equal(*read.PausedAt))
 	return i.URL == read.URL && slices.Equal(i.TriggerWords, read.TriggerWords) && i.Description == read.Description &&
 		i.ArgumentHint == read.ArgumentHint && i.Visibility == read.Visibility && i.Overrides == read.Overrides &&
-		i.Privileged == read.Privileged && pausedSame
+		i.Privileged == read.Privileged && pausedSame && i.CreatedBy == read.CreatedBy
 }
 
 // ResumeCopied implements integrations.Store.
