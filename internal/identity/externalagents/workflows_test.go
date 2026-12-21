@@ -7,6 +7,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
 )
@@ -66,10 +68,11 @@ func TestAWorkflowsAccountHoldsNoKey(t *testing.T) {
 
 // An integration's account that becomes its copied workflow's takes no
 // key from then on, and the keys an admin issued it are revoked, as the
-// release before reads them, so a rollback lets none in again. Adopting
-// it twice changes nothing more.
+// release before reads them, so a rollback lets none in again; each key
+// revoked is audited, by no one. Adopting it twice changes nothing more.
 func TestAnAdoptedIntegrationAccountKeepsNoKey(t *testing.T) {
-	h := newHarness(t)
+	log := &audittest.Recorder{}
+	h := newHarness(t, identity.WithAudit(log))
 	admin := h.As(h.Admin().Token)
 	hook, err := h.accounts.CreateIntegrationAccount(admin, "Deploy hook")
 	if err != nil {
@@ -92,6 +95,16 @@ func TestAnAdoptedIntegrationAccountKeepsNoKey(t *testing.T) {
 	key, err := h.Store.APIKeyByID(t.Context(), issued.Key.ID)
 	if err != nil || !key.Revoked {
 		t.Errorf("the key as the release before reads it: %+v %v", key, err)
+	}
+	var revoked []audit.Entry
+	for _, e := range log.Entries() {
+		if e.Action == audit.APIKeyRevoked {
+			revoked = append(revoked, e)
+		}
+	}
+	if len(revoked) != 1 || revoked[0].Target != identity.KeyTarget(issued.Key.ID) || revoked[0].Actor != (uuid.UUID{}) ||
+		revoked[0].Details["owner"] != hook.ID.String() {
+		t.Errorf("audited %+v; want the one key revoked by no one", revoked)
 	}
 	_, err = h.accounts.CreateServiceAccountKey(admin, hook.ID, req)
 	if !errors.Is(err, identity.ErrForbidden) {

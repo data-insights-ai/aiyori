@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -18,7 +19,8 @@ import (
 // shut out. It may run again: a keyless account stays keyless, and a
 // revoked key stays revoked. Like CreateWorkflowAccount it trusts the
 // module to have checked the caller; it refuses anything but a member
-// service account.
+// service account. Each key it revokes is audited by no one, as the
+// upgrade revoked it, so an admin sees why the key stopped working.
 func (s *Service) AdoptForWorkflow(ctx context.Context, accountID uuid.UUID) error {
 	u, err := s.store.UserByID(ctx, accountID)
 	if err != nil {
@@ -27,9 +29,9 @@ func (s *Service) AdoptForWorkflow(ctx context.Context, accountID uuid.UUID) err
 	if u.Kind != identity.KindService || u.Role != identity.RoleMember {
 		return identity.ErrForbidden
 	}
-	now := s.kernel.Now()
-	return s.store.InTx(ctx, func(ctx context.Context, tx identity.Store) error {
-		if err := identity.RevokeAPIKeys(ctx, tx, u.ID, u.Kind, now); err != nil {
+	now, revoked := s.kernel.Now(), []uuid.UUID(nil)
+	err = s.store.InTx(ctx, func(ctx context.Context, tx identity.Store) error {
+		if revoked, err = identity.RevokeAPIKeys(ctx, tx, u.ID, u.Kind, now); err != nil {
 			return err
 		}
 		if err := tx.InsertKeylessAccount(ctx, u.ID, now); err != nil {
@@ -37,4 +39,15 @@ func (s *Service) AdoptForWorkflow(ctx context.Context, accountID uuid.UUID) err
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, id := range revoked {
+		s.kernel.Record(ctx, identity.Principal{}, audit.APIKeyRevoked, identity.KeyTarget(id),
+			map[string]string{"owner": u.ID.String(), "reason": "adoptedForWorkflow"})
+	}
+	if len(revoked) > 0 {
+		s.kernel.KeyRevoked(ctx, u.ID)
+	}
+	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -37,6 +38,7 @@ type sources struct {
 	left     []uuid.UUID        // the people who left every channel
 	outside  []uuid.UUID        // the people who read every public channel as no member
 	onMark   func()             // an edit through the source's own operations, before its next mark
+	audit    audittest.Recorder // what the copy recorded
 }
 
 // set is one SetCopySource.
@@ -115,7 +117,8 @@ func (s *sources) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 
 func newCopy(store *workflowstest.Store, src *sources) *copies.Service {
 	c := copies.NewService(copies.Ports{
-		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Channels: src, Now: func() time.Time { return now },
+		Store: store, Webhooks: src, Rules: rulesOf{src}, Accounts: src, Directs: src, Channels: src, Audit: &src.audit,
+		Now: func() time.Time { return now },
 	})
 	c.UsePrivileges(privileges{store, src})
 	return c

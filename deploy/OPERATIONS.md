@@ -603,18 +603,20 @@ tokens, signatures, payloads and answers stay as before. The operations
 that managed webhooks, slash commands, event rules and recurring tasks
 are gone in 0.5.0; their clients call the workflow operations instead
 (`CHANGELOG.md`, 0.5.0, Breaking). An integration's account keeps no key: the keys
-an admin issued it are revoked. A recurring task copied paused for its
-person to check (`review`) tells them and waits in their Waiting for
-you list. After a rollback the release before fires its own rows
-again; a workflow disabled, deleted or given a new version since has
-paused or deleted its row (at once, and each round repairs what that
-missed; a slash command's row becomes its workflow's endpoint, which
-that release does not run), and a rotated token or secret is the
-row's, so nothing fires that the workflow no longer would. A key the
-upgrade revoked stays revoked. Upgrading again after a rollback keeps
-the workflows as they were: what that release changed in a copied
-webhook, command, rule or task meanwhile is not copied again, and its
-row is paused, resumed or deleted as its workflow is.
+an admin issued it are revoked. The audit log names each copy as
+`workflow.created` by no one, with its source (`incoming`, `outgoing`,
+`command`, `eventRule`, `recurringTask`), and each key the copy revoked
+as `api_key.revoked` by no one (reason `adoptedForWorkflow`). A
+recurring task copied paused for its person to check (`review`) tells
+them and waits in their Waiting for you list. Since the upgrade stopped
+the release before, `deploy.sh rollback` restores the backup taken
+before the migrations: the webhooks, commands, rules and tasks are as
+they were before the upgrade, their keys included, and everything
+written since the backup is lost. Upgrading again copies them again.
+While a copy and its source share a database, the source follows its
+copy (paused, resumed or deleted as its workflow is), so a release
+before started on that database without its restore fires nothing that
+the workflow no longer would.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so
