@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { conversationAction, conversations } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a person arranges the sidebar by dragging and from the keyboard', async ({ page }) => {
   await join(page, 'Ada');

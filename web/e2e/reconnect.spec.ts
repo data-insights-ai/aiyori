@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, test } from './test';
 import { openPlace } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 const away = (page: import('@playwright/test').Page, now: boolean) =>
   page.evaluate((now) => {

@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { openConversation, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a name opens the profile card, the profile page and one’s own profile', async ({ page }) => {
   await join(page, 'Ada');

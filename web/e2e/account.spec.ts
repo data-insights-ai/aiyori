@@ -3,7 +3,8 @@ import { type Locator, type Page } from '@playwright/test';
 
 import { expect, test } from './test';
 import { conversations, openAccountMenu } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 /** Enter, Enter, Escape: the status dialog opens from the menu and closes
  * back onto the name, though the item that opened it is gone. axe checks

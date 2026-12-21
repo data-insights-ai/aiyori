@@ -3,7 +3,8 @@ import { expect, test } from './test';
 import { send } from './chat';
 
 import { openConversation, openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a person creates a group, mentions it and adds it to a channel', async ({ page }) => {
   await join(page, 'Ada');

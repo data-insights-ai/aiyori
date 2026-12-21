@@ -4,7 +4,8 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { finger, longPress } from './chat';
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // A message by touch: a long press opens its action sheet, a swipe to the
 // right replies, a tap shows nothing on it, a mention's chip alone opens
