@@ -64,6 +64,11 @@ type Store interface {
 	// and IsIntegrationAccount for a list of accounts, in one query each.
 	AccountWebhooksOf(ctx context.Context, accountIDs []uuid.UUID) ([]Integration, error)
 	IntegrationAccountsAmong(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error)
+	// Uncopied lists the incoming and outgoing webhooks the upgrade has not
+	// copied into a workflow yet, by id after after; MarkCopied marks one
+	// copied (ADR 0037).
+	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]Integration, error)
+	MarkCopied(ctx context.Context, id uuid.UUID, at time.Time) error
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.

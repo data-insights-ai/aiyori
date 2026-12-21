@@ -182,7 +182,7 @@ func (s *Store) IntegrationsOfChannel(_ context.Context, channelID uuid.UUID) ([
 // OutgoingOfChannel implements integrations.Store.
 func (s *Store) OutgoingOfChannel(_ context.Context, channelID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
-		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing
+		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing && i.CopiedAt == nil
 	}, byID), nil
 }
 

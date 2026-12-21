@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
+
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -20,7 +22,7 @@ func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
 		Visibility: module.SlashVisibility(maybe.Value(r.Visibility)), TokenHash: r.TokenHash, SecretSalt: r.SecretSalt,
 		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
 		Bearer:     r.Bearer,
-		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32),
+		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32), CopiedAt: r.CopiedAt,
 	}
 }
 
@@ -154,4 +156,14 @@ func (s *Store) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (inte
 		return integrations.Integration{}, mapErr(err)
 	}
 	return toIntegration(r), nil
+}
+
+// Uncopied implements integrations.Store.
+func (s *Store) Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).Uncopied(ctx, gen.UncopiedParams{ID: after, Limit: safecast.IntToInt32(limit)}))
+}
+
+// MarkCopied implements integrations.Store.
+func (s *Store) MarkCopied(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).MarkCopied(ctx, gen.MarkCopiedParams{ID: id, CopiedAt: &at})
 }

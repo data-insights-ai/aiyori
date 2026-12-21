@@ -68,6 +68,11 @@ func (s *Service) Receive(ctx context.Context, id uuid.UUID, in IncomingMessage)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
+	// From 0.5.0 on a copied webhook receives only as its workflow
+	// (ADR 0037), whose owner's access decides; the endpoint sends it there.
+	if i.CopiedAt != nil {
+		return chat.MessageView{}, fmt.Errorf("%w: the webhook is a workflow now", integrations.ErrConflict)
+	}
 	if i.PausedAt != nil {
 		return chat.MessageView{}, ErrPaused
 	}
@@ -140,4 +145,20 @@ func redactedURL(raw string) string {
 		return "the URL"
 	}
 	return u.Scheme + "://" + u.Host + "/…/" + path.Base(u.Path)
+}
+
+// Copied reports whether the incoming webhook rawID was copied into a
+// workflow (ADR 0037): a post to it then starts that workflow's runs
+// (ReceiveWorkflow) instead of posting itself. An id that is none is no
+// copy; VerifyToken refused it before.
+func (s *Service) Copied(ctx context.Context, rawID string) (bool, error) {
+	id, err := uuid.Parse(rawID)
+	if err != nil {
+		return false, nil //nolint:nilerr // VerifyToken refused it
+	}
+	i, err := s.Store.IntegrationByID(ctx, id)
+	if errors.Is(err, integrations.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && i.CopiedAt != nil, err
 }

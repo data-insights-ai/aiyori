@@ -45,11 +45,11 @@ WHERE account_id = ANY(sqlc.arg(ids)::uuid[]) AND kind <> 'account';
 SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind IN ('incoming', 'outgoing', 'account') ORDER BY id;
 
 -- name: WorkingWebhooks :many
--- The webhooks that act on their creator's access: unprivileged, not
--- paused and not copied into a workflow, which pauses itself when its
--- owner loses access.
-SELECT * FROM integrations.integrations
-WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged AND copied_at IS NULL ORDER BY id;
+-- The webhooks that act on their creator's access: unprivileged and not
+-- paused. A copied one's row pauses too, so a rollback to the release
+-- before lets in nobody who lost access (ADR 0037, "Rollback widens
+-- nothing"); its workflow checks its own owner.
+SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id;
 
 -- name: PauseWebhook :execrows
 -- Only a webhook that still works on the access of the creator the pause

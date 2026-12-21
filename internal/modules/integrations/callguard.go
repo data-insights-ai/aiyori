@@ -52,7 +52,7 @@ func (s *Service) CallTarget(ctx context.Context, h Integration) (bool, error) {
 	privileged := false
 	if p := s.privileges.Load(); p != nil {
 		var err error
-		if privileged, err = p.PrivilegedNow(ctx, h.WorkflowID); err != nil {
+		if privileged, err = p.PrivilegedNow(ctx, h.Workflow()); err != nil {
 			return false, err
 		}
 	}

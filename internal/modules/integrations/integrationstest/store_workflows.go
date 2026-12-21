@@ -15,14 +15,42 @@ import (
 )
 
 // workflowRow is the workflow's row of kind with url, as the store's
-// unique indexes find it.
+// unique indexes find it; for a workflow the upgrade copied from a
+// webhook, the webhook's own row stands in for its workflow row, and a
+// copied outgoing webhook's for its endpoint of its URL.
 func (s *Store) workflowRow(workflowID uuid.UUID, kind integrations.Kind, url string) (integrations.Integration, error) {
 	for _, i := range s.d.integrations {
 		if i.WorkflowID == workflowID && i.Kind == kind && i.URL == url {
 			return i, nil
 		}
 	}
+	if c, ok := s.d.integrations[workflowID]; ok && c.CopiedAt != nil {
+		switch {
+		case kind == integrations.KindWorkflow:
+			return c, nil
+		case kind == integrations.KindEndpoint && c.Kind == integrations.KindOutgoing && c.URL == url:
+			return c, nil
+		}
+	}
 	return integrations.Integration{}, integrations.ErrNotFound
+}
+
+// Uncopied implements integrations.Store.
+func (s *Store) Uncopied(_ context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
+	list := s.list(func(i integrations.Integration) bool {
+		return (i.Kind == integrations.KindIncoming || i.Kind == integrations.KindOutgoing) && i.CopiedAt == nil && after.Compare(i.ID) < 0
+	}, byID)
+	return list[:min(limit, len(list))], nil
+}
+
+// MarkCopied implements integrations.Store.
+func (s *Store) MarkCopied(_ context.Context, id uuid.UUID, at time.Time) error {
+	defer s.lock()()
+	if i, ok := s.d.integrations[id]; ok && i.CopiedAt == nil {
+		i.CopiedAt = &at
+		s.d.integrations[id] = i
+	}
+	return nil
 }
 
 // WorkflowRow implements integrations.Store.
@@ -40,7 +68,8 @@ func (s *Store) WorkflowEndpoint(_ context.Context, workflowID uuid.UUID, url st
 // WorkflowEndpoints implements integrations.Store.
 func (s *Store) WorkflowEndpoints(_ context.Context, workflowID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
-		return i.WorkflowID == workflowID && i.Kind == integrations.KindEndpoint
+		return i.WorkflowID == workflowID && i.Kind == integrations.KindEndpoint ||
+			i.ID == workflowID && i.CopiedAt != nil && i.Kind == integrations.KindOutgoing
 	}, func(a, b integrations.Integration) int { return strings.Compare(a.URL, b.URL) }), nil
 }
 

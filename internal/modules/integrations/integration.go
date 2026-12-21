@@ -90,6 +90,10 @@ type Integration struct {
 	Generation int
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
+	// CopiedAt: the upgrade to 0.5.0 copied the webhook into a workflow of
+	// its id (ADR 0037), which keeps this row as its own; it fires only as
+	// that workflow. Nil for every other row.
+	CopiedAt *time.Time
 }
 
 // Issued is an integration with its new secrets, which are shown only
@@ -225,4 +229,23 @@ func NormalizeCommandName(raw string) (string, error) {
 // ValidVisibility is a visibility a registered command may have.
 func ValidVisibility(v module.SlashVisibility) bool {
 	return v == module.SlashPublic || v == module.SlashPrivate
+}
+
+// IsCall reports whether d is a workflow's call: a delivery of a
+// workflow's endpoint, or one with a body through the row of a webhook
+// the upgrade copied into a workflow, which is that workflow's endpoint
+// for its URL. The release before skips such a delivery: it names no
+// message.
+func IsCall(i Integration, d Delivery) bool {
+	return i.Kind == KindEndpoint || d.Body != nil
+}
+
+// Workflow is the workflow a row serves: a workflow's own row's and
+// endpoint's, or a copied webhook's, which has its workflow's id; zero
+// for every other row.
+func (i Integration) Workflow() uuid.UUID {
+	if i.CopiedAt != nil {
+		return i.ID
+	}
+	return i.WorkflowID
 }

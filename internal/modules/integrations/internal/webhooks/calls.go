@@ -53,7 +53,7 @@ func (s *Service) attemptCall(ctx context.Context, h integrations.Integration, d
 // settledEvent tells the workflows module that a call ended for good;
 // false while it is retried.
 func settledEvent(h integrations.Integration, d integrations.Delivery) (integrations.Event, bool) {
-	if h.Kind != integrations.KindEndpoint || d.Status == egress.DeliveryPending {
+	if !integrations.IsCall(h, d) || d.Status == egress.DeliveryPending {
 		return integrations.Event{}, false
 	}
 	return integrations.SettledEvent(h, d), true

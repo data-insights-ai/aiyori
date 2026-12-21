@@ -668,13 +668,13 @@ func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 }
 
 const workingWebhooks = `-- name: WorkingWebhooks :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
-WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged AND copied_at IS NULL ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id
 `
 
-// The webhooks that act on their creator's access: unprivileged, not
-// paused and not copied into a workflow, which pauses itself when its
-// owner loses access.
+// The webhooks that act on their creator's access: unprivileged and not
+// paused. A copied one's row pauses too, so a rollback to the release
+// before lets in nobody who lost access (ADR 0037, "Rollback widens
+// nothing"); its workflow checks its own owner.
 func (q *Queries) WorkingWebhooks(ctx context.Context) ([]IntegrationsIntegration, error) {
 	rows, err := q.db.Query(ctx, workingWebhooks)
 	if err != nil {

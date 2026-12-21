@@ -93,6 +93,11 @@ func (s *Service) pause(ctx context.Context, i integrations.Integration) (bool, 
 	if err != nil {
 		return false, err
 	}
+	// A copied webhook's row pauses for the release before alone, after a
+	// rollback: its workflow tells its own owner, and nobody sees the row.
+	if i.CopiedAt != nil {
+		owners = nil
+	}
 	paused := false
 	// The database keeps microseconds; the notifications' ids derive from
 	// the time it keeps, so the resume finds them (pausedRequest).

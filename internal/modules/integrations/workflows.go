@@ -151,6 +151,11 @@ func (s *Service) IssueWorkflowToken(ctx context.Context, workflowID uuid.UUID) 
 	if err != nil {
 		return WorkflowHook{}, err
 	}
+	// A copied outgoing webhook's row holds no token, as the release
+	// before reads it.
+	if i.CopiedAt != nil && i.Kind != KindIncoming {
+		return WorkflowHook{}, fmt.Errorf("%w: a workflow copied from an outgoing webhook takes no webhook token", ErrConflict)
+	}
 	token, hash, err := newToken(s.p.Random)
 	if err != nil {
 		return WorkflowHook{}, err
@@ -168,6 +173,9 @@ func (s *Service) RotateWorkflowSecret(ctx context.Context, workflowID uuid.UUID
 	i, err := s.workflowRow(ctx, workflowID)
 	if err != nil {
 		return "", err
+	}
+	if i.CopiedAt != nil {
+		return s.rotateCopied(ctx, i)
 	}
 	salt := WorkflowSalt(workflowID, i.Generation+1)
 	if err := s.p.Store.RotateWorkflowSecret(ctx, workflowID, i.Generation+1, salt); err != nil {

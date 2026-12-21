@@ -108,7 +108,7 @@ func (s *Service) deliveryEvent(ctx context.Context, d integrations.Delivery) (i
 	if err != nil {
 		return integrations.Event{}, false, err
 	}
-	if e, ok := settledEvent(h, d); ok || h.Kind == integrations.KindEndpoint {
+	if e, ok := settledEvent(h, d); ok || integrations.IsCall(h, d) {
 		return e, ok, nil
 	}
 	if h.Kind != integrations.KindAccount {
@@ -150,7 +150,7 @@ func (s *Service) attempt(ctx context.Context, d integrations.Delivery) integrat
 	if h.Kind == integrations.KindAccount {
 		return s.attemptAccount(ctx, h, d)
 	}
-	if h.Kind == integrations.KindEndpoint {
+	if integrations.IsCall(h, d) {
 		return s.attemptCall(ctx, h, d)
 	}
 	if h.PausedAt != nil {
