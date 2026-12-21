@@ -81,11 +81,13 @@ type Store interface {
 	// false when it changed meanwhile, or was marked before.
 	MarkCopiedAsRead(ctx context.Context, i Integration, at time.Time) (bool, error)
 	// ResumeCopied marks a webhook or command copied and resumes a webhook
-	// as by, as the release before's own resume; RestoreCopiedCommand
+	// as by, as the release before's own resume, and returns the pause it
+	// ended and whom that told, read under the row's lock (none for a
+	// command, which keeps its pause); RestoreCopiedCommand
 	// makes a retired copied command a command again, with the visibility
 	// it was copied with. A webhook keeps reaching internal hosts only with
 	// mayReachInternal.
-	ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error
+	ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (EndedPause, error)
 	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the
@@ -203,3 +205,10 @@ type Limiter interface {
 type unlimited struct{}
 
 func (unlimited) Allow(context.Context, string) (bool, time.Duration, error) { return true, 0, nil }
+
+// EndedPause is a webhook's pause a resume ended: when it began (nil for
+// none) and whom it told.
+type EndedPause struct {
+	At   *time.Time
+	Told []uuid.UUID
+}

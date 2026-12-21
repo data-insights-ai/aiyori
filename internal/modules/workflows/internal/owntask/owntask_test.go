@@ -135,8 +135,8 @@ func TestScheduleTaskSetsUpThePersonsOwnWorkflow(t *testing.T) {
 	}
 }
 
-// A call the model got wrong (a first run past or more than a year
-// ahead among it), or one outside the person's own run, is
+// A call the model got wrong (a first run past, or later than the
+// schedule's next time, which it cannot start at, among it), or one outside the person's own run, is
 // refused in words it may read, and sets up nothing.
 func TestScheduleTaskRefusesAWrongCall(t *testing.T) {
 	f, s := newFakes()
@@ -145,6 +145,8 @@ func TestScheduleTaskRefusesAWrongCall(t *testing.T) {
 		`{"at":"tomorrow","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
 		`{"at":"2026-12-20T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
 		`{"at":"2028-01-01T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
+		`{"at":"2026-12-22T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"UTC"}`,
+		`{"at":"2027-01-04T09:00:00Z","instruction":"x","repeat":"weekly","timeZone":"UTC"}`,
 		`{"at":"2026-12-21T07:30:00Z","instruction":"x","repeat":"hourly","timeZone":"UTC"}`,
 		`{"at":"2026-12-21T07:30:00Z","instruction":"x","repeat":"daily","timeZone":"Mars/Olympus"}`,
 	} {

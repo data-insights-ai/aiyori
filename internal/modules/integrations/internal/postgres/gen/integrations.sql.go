@@ -615,12 +615,17 @@ func (q *Queries) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error 
 	return err
 }
 
-const resumeCopied = `-- name: ResumeCopied :exec
-UPDATE integrations.integrations SET copied_at = coalesce(copied_at, $1::timestamptz),
-    paused_at = CASE WHEN kind = 'command' THEN paused_at END,
-    created_by = CASE WHEN kind = 'command' THEN created_by ELSE $2::uuid END,
-    privileged = privileged AND $3::boolean
-WHERE id = $4 AND kind IN ('incoming', 'outgoing', 'command')
+const resumeCopied = `-- name: ResumeCopied :many
+WITH before AS (
+    SELECT b.id, b.paused_at, b.paused_notified FROM integrations.integrations b
+    WHERE b.id = $4 AND b.kind IN ('incoming', 'outgoing', 'command') FOR UPDATE
+)
+UPDATE integrations.integrations i SET copied_at = coalesce(i.copied_at, $1::timestamptz),
+    paused_at = CASE WHEN i.kind = 'command' THEN i.paused_at END,
+    created_by = CASE WHEN i.kind = 'command' THEN i.created_by ELSE $2::uuid END,
+    privileged = i.privileged AND $3::boolean
+FROM before WHERE i.id = before.id
+RETURNING i.kind, before.paused_at AS ended_pause, before.paused_notified AS ended_notified
 `
 
 type ResumeCopiedParams struct {
@@ -630,20 +635,43 @@ type ResumeCopiedParams struct {
 	ID               uuid.UUID
 }
 
+type ResumeCopiedRow struct {
+	Kind          string
+	EndedPause    *time.Time
+	EndedNotified []uuid.UUID
+}
+
 // Marks a webhook or command copied and resumes a webhook whose copy runs
 // as it was copied, so after a rollback it runs as its workflow does: as
 // the person who owns the workflow, whom it makes its creator, as the
 // release before's own resume of a webhook did; one an admin made
 // reaches internal hosts only while the workflow still may
-// (may_reach_internal).
-func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) error {
-	_, err := q.db.Exec(ctx, resumeCopied,
+// (may_reach_internal). It returns the pause it found and whom that told
+// (a command keeps its pause), read under the same row lock, so a pause
+// that comes first is the one returned and one after waits for it.
+func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) ([]ResumeCopiedRow, error) {
+	rows, err := q.db.Query(ctx, resumeCopied,
 		arg.At,
 		arg.ResumedBy,
 		arg.MayReachInternal,
 		arg.ID,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ResumeCopiedRow{}
+	for rows.Next() {
+		var i ResumeCopiedRow
+		if err := rows.Scan(&i.Kind, &i.EndedPause, &i.EndedNotified); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const retireCopiedCommand = `-- name: RetireCopiedCommand :exec

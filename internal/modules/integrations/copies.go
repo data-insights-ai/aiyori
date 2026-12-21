@@ -162,19 +162,22 @@ func (s *Service) PostCopied(ctx context.Context, id uuid.UUID, body []byte, wit
 // and nobody has a webhook left to resume, as the release before's own
 // resume settled them.
 func (s *Service) resumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool) error {
+	// The channel never changes; the pause is read under the resume's lock,
+	// so one that comes between is never left told.
 	i, err := s.p.Store.IntegrationByID(ctx, id)
-	if err != nil && !errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := tx.ResumeCopied(ctx, id, by, mayReachInternal, s.p.Now()); err != nil {
+		ended, err := tx.ResumeCopied(ctx, id, by, mayReachInternal, s.p.Now())
+		if err != nil || ended.At == nil {
 			return err
 		}
-		if i.PausedAt == nil {
-			return nil
-		}
-		for _, o := range i.PauseNotified {
-			err := tx.Notify(ctx, notify.Gone{UserID: o, ChannelID: i.ChannelID, RequestID: PausedNotice(i.ID, *i.PausedAt, o)})
+		for _, o := range ended.Told {
+			err := tx.Notify(ctx, notify.Gone{UserID: o, ChannelID: i.ChannelID, RequestID: PausedNotice(id, *ended.At, o)})
 			if err != nil {
 				return err
 			}

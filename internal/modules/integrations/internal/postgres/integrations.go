@@ -197,8 +197,12 @@ func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration
 }
 
 // ResumeCopied implements integrations.Store.
-func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) error {
-	return s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
+func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (integrations.EndedPause, error) {
+	rows, err := s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
+	if err != nil || len(rows) == 0 || rows[0].Kind == string(integrations.KindCommand) {
+		return integrations.EndedPause{}, err
+	}
+	return integrations.EndedPause{At: rows[0].EndedPause, Told: rows[0].EndedNotified}, nil
 }
 
 // RestoreCopiedCommand implements integrations.Store.

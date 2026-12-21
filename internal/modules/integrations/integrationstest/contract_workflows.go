@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -170,9 +171,7 @@ func copiedRows(t *testing.T, s integrations.Store) {
 	locked(t, s, hook.ID, integrations.ErrCopied)
 	locked(t, s, uuid.NewV7(), integrations.ErrNotFound)
 	resumer := uuid.NewV7()
-	if err := s.ResumeCopied(t.Context(), hook.ID, resumer, false, now); err != nil {
-		t.Fatal(err)
-	}
+	endedPauses(t, s, hook.ID, resumer, cmd.ID)
 	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -192,5 +191,30 @@ func locked(t *testing.T, s integrations.Store, id uuid.UUID, want error) {
 	err := s.LockUncopied(t.Context(), id)
 	if !errors.Is(err, want) || (want == nil) != (err == nil) {
 		t.Errorf("lock %v: %v; want %v", id, err, want)
+	}
+}
+
+// endedPauses: a copied webhook's resume (of copied as by) returns its
+// pause and whom that told, so the copy settles their notices; a
+// command's, which keeps its pause, returns none.
+func endedPauses(t *testing.T, s integrations.Store, copied, by, cmd uuid.UUID) {
+	ended, err := s.ResumeCopied(t.Context(), copied, by, false, now)
+	if err != nil || ended.At == nil || !ended.At.Equal(now) {
+		t.Fatalf("the pause ended: %+v %v", ended, err)
+	}
+	hook := webhook(integrations.KindIncoming, uuid.NewV7(), uuid.NewV7())
+	insert(t, s, hook)
+	owner := uuid.NewV7()
+	paused, err := s.PauseWebhook(t.Context(), hook.ID, now, []uuid.UUID{owner}, hook.CreatedBy)
+	if err != nil || !paused {
+		t.Fatalf("paused: %v %v", paused, err)
+	}
+	ended, err = s.ResumeCopied(t.Context(), hook.ID, uuid.NewV7(), false, now)
+	if err != nil || ended.At == nil || !ended.At.Equal(now) || !slices.Equal(ended.Told, []uuid.UUID{owner}) {
+		t.Errorf("the webhook's pause: %+v %v", ended, err)
+	}
+	ended, err = s.ResumeCopied(t.Context(), cmd, uuid.NewV7(), false, now)
+	if err != nil || ended.At != nil || len(ended.Told) != 0 {
+		t.Errorf("a command's: %+v %v", ended, err)
 	}
 }

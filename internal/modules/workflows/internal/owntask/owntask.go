@@ -59,10 +59,6 @@ type Source struct {
 	Now func() time.Time
 }
 
-// maxAhead is how far ahead the first run may be, as for a recurring
-// task.
-const maxAhead = 366 * 24 * time.Hour
-
 var _ module.AssistantTools = Source{}
 
 // The repeats the tool takes, as the recurring task's.
@@ -75,7 +71,10 @@ var tool = module.AssistantTool{
 	Schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"at":          map[string]any{"type": "string", "format": "date-time", "description": "The first run, RFC 3339 with offset"},
+			"at": map[string]any{
+				"type": "string", "format": "date-time",
+				"description": "The first run, RFC 3339 with offset: the next time the schedule fires, as it has no later start",
+			},
 			"instruction": map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "What to do each time"},
 			"repeat":      map[string]any{"type": "string", "enum": repeats},
 			"channel":     map[string]any{"type": "string", "description": "A channel you read each time as your owner, by its id or <#id>, if any"},
@@ -183,8 +182,8 @@ func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (defini
 	if err != nil {
 		return definition.ScheduledAgent{}, errors.New("at: a time, RFC 3339 with offset")
 	}
-	if now := s.now(); !first.After(now) || first.After(now.Add(maxAhead)) {
-		return definition.ScheduledAgent{}, errors.New("at: a time after now and within a year")
+	if !first.After(s.now()) {
+		return definition.ScheduledAgent{}, errors.New("at: a time after now")
 	}
 	zone, err := time.LoadLocation(in.TimeZone)
 	if in.TimeZone == "" || err != nil {
@@ -192,6 +191,11 @@ func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (defini
 	}
 	if !slices.Contains(repeats, in.Repeat) {
 		return definition.ScheduledAgent{}, errors.New("repeat: daily, weekdays or weekly")
+	}
+	// A schedule has no start: it fires at its next slot, so the first run
+	// the person says yes to is that slot, never a later one.
+	if next := nextSlot(s.now(), first.In(zone), in.Repeat); !first.Equal(next) {
+		return definition.ScheduledAgent{}, fmt.Errorf("at: the schedule's next time, %s; a later start is not possible", next.Format(time.RFC3339))
 	}
 	t := definition.ScheduledAgent{
 		AgentID: at.AssistantID, Instruction: in.Instruction, Repeat: in.Repeat, TimeZone: in.TimeZone, First: first.In(zone), Place: at.ChannelID,
@@ -228,4 +232,22 @@ func (s Source) now() time.Time {
 		return time.Now()
 	}
 	return s.Now()
+}
+
+// nextSlot is the first time after now that a schedule at first's time of
+// day in its zone fires on: any day, Monday to Friday, or first's weekday.
+func nextSlot(now, first time.Time, repeat string) time.Time {
+	loc := first.Location()
+	day := now.In(loc)
+	for d := range 8 {
+		at := time.Date(day.Year(), day.Month(), day.Day()+d, first.Hour(), first.Minute(), 0, 0, loc)
+		wd := at.Weekday()
+		fires := repeat == "daily" ||
+			repeat == "weekdays" && wd != time.Saturday && wd != time.Sunday ||
+			repeat == "weekly" && wd == first.Weekday()
+		if fires && at.After(now) {
+			return at
+		}
+	}
+	return first
 }
