@@ -5149,7 +5149,7 @@
       "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf.",
       "everywhere": "Nur der Befehl eines Workflows des Arbeitsbereichs: Er funktioniert in jedem Kanal und jeder Direktnachricht, wie ein registrierter Befehl.",
       "visibility": "Der Kanal, wenn leer.",
-      "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für Sie bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht."
+      "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht."
     },
     "choice": {
       "thread": {
