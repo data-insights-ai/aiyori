@@ -28,7 +28,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
-	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 )
 
 // The last migration of each set that v0.4.9 and v0.5.0-rc.1 had; 0 for a
@@ -343,7 +342,8 @@ func checkCommand(t *testing.T, built []module.Built, migrate string, r release)
 		t.Fatalf("the menu: %+v %v", listed, err)
 	}
 	_, ran, err := source.Run(ctx, at, module.SlashRun{Name: "deploy", Arguments: "main"})
-	if !ran || !errors.Is(err, integrations.ErrUnavailable) {
+	// The workflows module answers as integrations did: the service did not answer.
+	if !ran || err == nil || !strings.Contains(err.Error(), "did not answer") {
 		t.Fatalf("/deploy: ran %v, %v", ran, err)
 	}
 	var failed int
