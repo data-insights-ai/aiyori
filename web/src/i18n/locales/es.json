@@ -5059,6 +5059,8 @@
       "personPlace": "Elija un canal o una {{open}}referencia{{close}}: un flujo de trabajo propio no tiene canal propio.",
       "personCommand": "Déjelo vacío: un flujo de trabajo propio se inicia con su botón; un comando de barra pertenece a un canal.",
       "actionWithWebhook": "Solo con el mensaje del webhook, cuyos botones y formulario responde.",
+      "answerFirst": "Una publicación responde al comando solo arriba del todo, después de nada más que llamadas.",
+      "everywhereCommand": "Solo con un comando que funciona en todos los canales.",
       "eventTrigger": "El evento del desencadenante solo se envía con un desencadenante de mensaje o de comando.",
       "fieldName": "Un nombre de campo de letras, cifras, _ y -, de 64 caracteres como máximo.",
       "fields": "De 1 a {{max}} campos.",
@@ -5118,7 +5120,10 @@
       "body": "Contenido",
       "fields": "Campos",
       "message": "Mensaje",
-      "actionUrl": "URL de acción"
+      "actionUrl": "URL de acción",
+      "everywhere": "En todos los canales",
+      "visibility": "Quién ve la respuesta",
+      "answer": "Responde al comando"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5141,7 +5146,10 @@
       "n": "Con «Cuando terminen tantas»: cuántas ramas terminan antes de que la ejecución continúe.",
       "url": "Escrita aquí, nunca tomada de un valor: https, o http a un host que los administradores registraron como interno.",
       "fields": "Cada campo es un texto; los valores del desencadenante y de pasos anteriores van entre llaves dobles.",
-      "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada."
+      "actionUrl": "Adónde van las respuestas a los botones y al formulario del mensaje, firmadas como una llamada.",
+      "everywhere": "Solo el comando de un flujo de trabajo del espacio de trabajo: funciona en todos los canales y mensajes directos, como un comando registrado.",
+      "visibility": "El canal, si está vacío.",
+      "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo."
     },
     "choice": {
       "thread": {
@@ -5149,6 +5157,10 @@
         "trigger": "En el hilo del mensaje desencadenante",
         "beside": "Donde está el mensaje desencadenante",
         "run": "En un hilo para la ejecución"
+      },
+      "visibility": {
+        "public": "El canal",
+        "private": "Solo quien lo invoca"
       },
       "onFailure": {
         "stop": "Detener la ejecución",
@@ -5235,7 +5247,8 @@
       "endedCount": "número de ramas que terminaron",
       "body": "contenido",
       "status": "estado",
-      "answer": "respuesta"
+      "answer": "respuesta",
+      "reply": "réplica"
     },
     "overview": {
       "title": "Flujos de trabajo",

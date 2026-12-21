@@ -75,7 +75,12 @@ var Triggers = []Kind{
 	{Name: "command", Fields: []Field{
 		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
-	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+		{Name: "everywhere", Type: FieldBoolean,
+			Doc: "a workspace workflow's command works in every channel and direct conversation the caller may post in, " +
+				"as a registered command did; each run belongs to where it was typed"},
+		{Name: "visibility", Type: FieldChoice, Values: []string{"public", "private"},
+			Doc: "with everywhere: who sees the answer, the channel (the default) or the caller alone; sent in the call's event"},
+	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}, check: checkCommand},
 	// A webhook trigger fires on a POST to the workflow's own URL with its
 	// token (integrations keeps both). The body is its value as text, each
 	// field of its top level one more under body.; none ever names a target.
@@ -114,6 +119,10 @@ var Steps = []Kind{
 		{Name: "message", Type: FieldChoice, Values: []string{"text", "webhook"},
 			Doc: "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it"},
 		{Name: "actionUrl", Type: FieldURL, Doc: "where the answers to the webhook message's buttons and form go, signed as a call sends"},
+		{Name: "answer", Type: FieldBoolean,
+			Doc: "answers the command in the request, where it was typed: as the workflow's account in the caller's thread, " +
+				"or to the caller alone for a private command, an empty text or a direct conversation; " +
+				"only with a command that works everywhere, at the top after nothing but calls"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage}, check: checkPost},
 	{Name: "ask", Fields: []Field{
@@ -171,7 +180,7 @@ var Steps = []Kind{
 		{Name: "body", Type: FieldChoice, Values: []string{"fields", "event"},
 			Doc: "fields: a JSON object of the fields below (the default); event: the trigger's message or command as outgoing webhooks and slash commands send it"},
 		{Name: "fields", Type: FieldFields, Max: 50, Doc: "the body's fields, each a text"},
-	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText}, Open: []string{"answer."}, check: checkCall},
+	}, Results: map[string]ValueType{"status": ValueNumber, "answer": ValueText, "reply": ValueText}, Open: []string{"answer."}, check: checkCall},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},

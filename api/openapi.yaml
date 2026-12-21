@@ -27019,6 +27019,7 @@ components:
         What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
       enum:
         - actionWithWebhook
+        - answerFirst
         - agent
         - autonomy
         - boolean
@@ -27033,6 +27034,7 @@ components:
         - definition
         - duplicateId
         - eventTrigger
+        - everywhereCommand
         - example
         - exampleValue
         - fieldName

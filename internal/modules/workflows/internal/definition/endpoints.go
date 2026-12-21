@@ -87,4 +87,5 @@ func checkPost(n node, c *checker) {
 	if action && !webhook {
 		c.add(n.path+"/actionUrl", CodeActionWithWebhook, nil)
 	}
+	checkAnswer(n, c)
 }

@@ -1284,6 +1284,7 @@ components:
         it does not know.
       enum:
         - actionWithWebhook
+        - answerFirst
         - agent
         - autonomy
         - boolean
@@ -1298,6 +1299,7 @@ components:
         - definition
         - duplicateId
         - eventTrigger
+        - everywhereCommand
         - example
         - exampleValue
         - fieldName

@@ -5059,6 +5059,8 @@
       "personPlace": "Wählen Sie einen Kanal oder eine {{open}}Referenz{{close}}: Ein eigener Workflow hat keinen eigenen Kanal.",
       "personCommand": "Lassen Sie es leer: Ein eigener Workflow startet über seine Schaltfläche, ein Slash-Befehl gehört zu einem Kanal.",
       "actionWithWebhook": "Nur mit der Nachricht des Webhooks, deren Schaltflächen und Formular sie beantwortet.",
+      "answerFirst": "Ein Beitrag beantwortet den Befehl nur ganz oben, nach nichts als Aufrufen.",
+      "everywhereCommand": "Nur mit einem Befehl, der in jedem Kanal funktioniert.",
       "eventTrigger": "Das Ereignis des Auslösers wird nur bei einem Nachrichten- oder Befehlsauslöser gesendet.",
       "fieldName": "Ein Feldname aus Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen.",
       "fields": "1 bis {{max}} Felder.",
@@ -5118,7 +5120,10 @@
       "body": "Inhalt",
       "fields": "Felder",
       "message": "Nachricht",
-      "actionUrl": "Aktions-URL"
+      "actionUrl": "Aktions-URL",
+      "everywhere": "In jedem Kanal",
+      "visibility": "Wer die Antwort sieht",
+      "answer": "Beantwortet den Befehl"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5141,7 +5146,10 @@
       "n": "Bei „Wenn so viele beendet sind“: wie viele Zweige enden, bevor der Lauf weitergeht.",
       "url": "Hier geschrieben, nie aus einem Wert übernommen: https, oder http zu einem Host, den Administratoren als intern eingetragen haben.",
       "fields": "Jedes Feld ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern.",
-      "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf."
+      "actionUrl": "Wohin die Antworten auf die Schaltflächen und das Formular der Nachricht gehen, signiert wie ein Aufruf.",
+      "everywhere": "Nur der Befehl eines Workflows des Arbeitsbereichs: Er funktioniert in jedem Kanal und jeder Direktnachricht, wie ein registrierter Befehl.",
+      "visibility": "Der Kanal, wenn leer.",
+      "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für Sie bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht."
     },
     "choice": {
       "thread": {
@@ -5149,6 +5157,10 @@
         "trigger": "Im Thread der auslösenden Nachricht",
         "beside": "Dort, wo die auslösende Nachricht steht",
         "run": "In einem Thread für den Lauf"
+      },
+      "visibility": {
+        "public": "Der Kanal",
+        "private": "Nur wer ihn aufruft"
       },
       "onFailure": {
         "stop": "Den Lauf beenden",
@@ -5235,7 +5247,8 @@
       "endedCount": "Anzahl beendeter Zweige",
       "body": "Inhalt",
       "status": "Status",
-      "answer": "Antwort"
+      "answer": "Antwort",
+      "reply": "Rückmeldung"
     },
     "overview": {
       "title": "Workflows",
