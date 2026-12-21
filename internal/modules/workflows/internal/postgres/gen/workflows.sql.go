@@ -404,6 +404,48 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 	return result.RowsAffected(), nil
 }
 
+const insertCopiedWorkflow = `-- name: InsertCopiedWorkflow :execrows
+INSERT INTO workflows.workflows
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $8,
+    $9, $10, CASE WHEN $7::boolean THEN $8 END)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertCopiedWorkflowParams struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	PersonID     *uuid.UUID
+	Name         string
+	Enabled      bool
+	CreatedAt    time.Time
+	AccountID    *uuid.UUID
+	PausedReason *string
+}
+
+// A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
+// that runs again finds it there and adds nothing (ADR 0037).
+func (q *Queries) InsertCopiedWorkflow(ctx context.Context, arg InsertCopiedWorkflowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCopiedWorkflow,
+		arg.ID,
+		arg.Scope,
+		arg.ChannelID,
+		arg.OwnerID,
+		arg.PersonID,
+		arg.Name,
+		arg.Enabled,
+		arg.CreatedAt,
+		arg.AccountID,
+		arg.PausedReason,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertPolicy = `-- name: InsertPolicy :execrows
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,

@@ -31,6 +31,10 @@ type Store interface {
 	// insert. The workspace workflows, which have no channel, count
 	// together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
+	// InsertCopy stores a copy (Copy) at version 1, with no limit; false
+	// when a workflow of its id is there already. ErrNameTaken when its
+	// channel or person has a workflow of its name.
+	InsertCopy(ctx context.Context, c Copy) (bool, error)
 	// Labeled returns the workspace workflows of the labels, oldest
 	// first, each as it stands in channelID: one paused there (PauseIn)
 	// is disabled with the pause's reason.

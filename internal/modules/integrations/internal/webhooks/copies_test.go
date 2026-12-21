@@ -246,3 +246,26 @@ func TestRemovingACopiedWorkflowDeletesItsWebhook(t *testing.T) {
 		t.Errorf("the token still verifies: %v", err)
 	}
 }
+
+// Who does not manage a copied webhook's channel learns nothing of it:
+// the old operations answer as for any webhook they do not manage (not
+// found in a channel they cannot read, not allowed in one they can),
+// never that it is a workflow now.
+func TestACopiedWebhookIsNotFoundForWhoDoesNotManageIt(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, _ := h.Member()
+	stranger, _ := h.Member()
+	for kind, want := range map[chat.Kind]error{chat.KindPrivate: integrations.ErrNotFound, chat.KindPublic: integrations.ErrForbidden} {
+		c := h.Channel(alice, "ops-"+string(kind), kind)
+		w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
+		if err := h.Service.MarkCopied(t.Context(), w.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Webhooks.RotateWebhookSecret(stranger, w.ID); !errors.Is(err, want) {
+			t.Errorf("%s: rotate by a stranger: %v; want %v", kind, err, want)
+		}
+		if err := h.Webhooks.DeleteWebhook(stranger, w.ID); !errors.Is(err, want) {
+			t.Errorf("%s: delete by a stranger: %v; want %v", kind, err, want)
+		}
+	}
+}

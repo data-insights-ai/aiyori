@@ -258,3 +258,12 @@ JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.scope = 'workspace'
   AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
 ORDER BY 1;
+
+-- name: InsertCopiedWorkflow :execrows
+-- A workflow the upgrade to 0.5.0 copied, with its source's id: a copy
+-- that runs again finds it there and adds nothing (ADR 0037).
+INSERT INTO workflows.workflows
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at)
+VALUES (@id, @scope, @channel_id, sqlc.narg(owner_id), sqlc.narg(person_id), @name, @enabled, 1, @created_at, @created_at,
+    sqlc.narg(account_id), sqlc.narg(paused_reason), CASE WHEN @enabled::boolean THEN @created_at END)
+ON CONFLICT (id) DO NOTHING;
