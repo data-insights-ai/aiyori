@@ -109,8 +109,8 @@ func (s *Service) reconcile(ctx context.Context) (int, error) {
 	settle := func(ctx context.Context, id uuid.UUID) error {
 		w, err := s.p.Store.Workflow(ctx, id)
 		if err == nil {
-			// Its source is marked: the sweep below leaves it, though
-			// retiring a task deletes the task.
+			// Its source is marked: the sweep below leaves a person's copy
+			// of a recurring task, whose task retiring deletes.
 			err = s.p.Store.MarkCopySource(ctx, id)
 		}
 		switch {

@@ -352,36 +352,28 @@ func insertHeld(t *testing.T, s workflows.Store, ws ...workflows.Workflow) {
 }
 
 // dropped: a held copy whose source went is deleted, and listed held no
-// more, its source marked or not; one a person enabled stays.
+// more, its source marked or not; one a person enabled stays, and so does
+// a person's copy of a recurring task once marked, whose task went with
+// the copy's retire.
 func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
 	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Enabled")
-	marked := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Marked")
-	insertHeld(t, s, held, enabled, marked)
-	if err := s.SettleCopy(t.Context(), enabled.ID, ""); err != nil {
-		t.Fatal(err)
+	marked, mine := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Marked"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Mine")
+	mine.Scope, mine.ChannelID = workflows.ScopePerson, uuid.UUID{}
+	insertHeld(t, s, held, enabled, marked, mine)
+	err := errors.Join(s.SettleCopy(t.Context(), enabled.ID, ""), s.MarkCopySource(t.Context(), marked.ID), s.MarkCopySource(t.Context(), mine.ID))
+	want := []workflows.HeldCopy{{ID: held.ID}, {ID: marked.ID, SourceMarked: true}, {ID: mine.ID, SourceMarked: true}}
+	if got, listErr := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || listErr != nil || !slices.Equal(got, want) {
+		t.Errorf("held copies %v %v %v; want %v", got, err, listErr, want)
 	}
-	if err := s.MarkCopySource(t.Context(), marked.ID); err != nil {
-		t.Fatal(err)
-	}
-	want := []workflows.HeldCopy{{ID: held.ID}, {ID: marked.ID, SourceMarked: true}}
-	if got, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || !slices.Equal(got, want) {
-		t.Errorf("held copies %v %v; want %v", got, err, want)
-	}
-	for _, w := range []workflows.Workflow{held, enabled, marked} {
+	for _, w := range []workflows.Workflow{held, enabled, marked, mine} {
 		if err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Workflow(t.Context(), held.ID); !errors.Is(err, workflows.ErrNotFound) {
-		t.Errorf("the held copy: %v; want it gone", err)
-	}
-	if got, err := s.Workflow(t.Context(), enabled.ID); err != nil || !got.Enabled {
-		t.Errorf("the enabled copy: %+v %v; want it kept", got, err)
-	}
-	if _, err := s.Workflow(t.Context(), marked.ID); !errors.Is(err, workflows.ErrNotFound) {
-		t.Errorf("the held copy whose source was marked: %v; want it gone", err)
-	}
-	if ids, err := s.HeldCopies(t.Context(), uuid.UUID{}, 10); err != nil || len(ids) != 0 {
-		t.Errorf("held copies after %v %v", ids, err)
+	for w, keep := range map[string]bool{held.Name: false, enabled.Name: true, marked.Name: false, mine.Name: true} {
+		id := map[string]uuid.UUID{held.Name: held.ID, enabled.Name: enabled.ID, marked.Name: marked.ID, mine.Name: mine.ID}[w]
+		if _, err := s.Workflow(t.Context(), id); errors.Is(err, workflows.ErrNotFound) == keep {
+			t.Errorf("%s: %v; want it kept %v", w, err, keep)
+		}
 	}
 }

@@ -171,9 +171,13 @@ func (s *Store) DropHeldCopy(ctx context.Context, id uuid.UUID, ev workflows.Eve
 		if err := q.LockWorkflowRuns(ctx, id); err != nil {
 			return err
 		}
-		if _, err := q.HeldCopyForRefresh(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-			return nil // touched by a person: theirs
-		} else if err != nil {
+		held, err := q.HeldCopyForRefresh(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && held.CopyMarked && held.Personal {
+			// Touched by a person: theirs. Or a person's copy of a recurring
+			// task marked meanwhile, whose task the copy itself retired.
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 		accounts, err := removeWorkflows(ctx, q, []uuid.UUID{id}, records.HeldScope{})

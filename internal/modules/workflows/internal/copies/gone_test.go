@@ -175,3 +175,27 @@ func TestAWebhooksCopyGoesWithItWithoutTheAssistant(t *testing.T) {
 		t.Errorf("events %+v; want the channel told of the copy", store.Events())
 	}
 }
+
+// A rule copied held (its creator gone) and marked, then deleted after a
+// rollback, takes its held copy with it at the next round.
+func TestAMarkedRuleDeletedLaterTakesItsHeldCopy(t *testing.T) {
+	id := ids(4)
+	src := &sources{gone: id[3], rules: []module.CopiedRule{{
+		ID: id[0], ChannelID: id[1], AgentID: id[2], CreatedBy: id[3], Kind: "message", Words: []string{"bug"},
+	}}}
+	store := &workflowstest.Store{}
+	c := newCopy(store, src)
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), id[0]); err != nil || w.Enabled || !slices.Contains(src.copied, id[0]) {
+		t.Fatalf("the rule's copy: %+v %v; want it held, its rule marked", w, err)
+	}
+	src.rules = nil
+	if _, err := c.Copy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if w, err := store.Workflow(t.Context(), id[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("%+v %v; want the copy gone with its rule", w, err)
+	}
+}

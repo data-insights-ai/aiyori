@@ -318,7 +318,7 @@ func (s *Store) DropHeldCopy(_ context.Context, id uuid.UUID, ev workflows.Event
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
-	if i < 0 || !heldCopy(s.workflows[i]) {
+	if i < 0 || !heldCopy(s.workflows[i]) || s.sourceMarked[id] && s.workflows[i].Personal() {
 		return nil
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {

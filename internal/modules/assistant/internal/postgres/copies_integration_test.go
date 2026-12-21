@@ -60,6 +60,7 @@ func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
 	if _, err := copies.MarkCopied(t.Context(), uuid.NewV7(), tasks[0].Read); !errors.Is(err, module.ErrCopySourceGone) {
 		t.Errorf("a source deleted meanwhile: %v", err)
 	}
+	there(t, copies, rule, task)
 	if _, err := db.Exec(t.Context(), `UPDATE assistant.event_rules SET paused = true, copied_at = $2 WHERE id = $1`, rule, at); err != nil {
 		t.Fatal(err)
 	}
@@ -69,5 +70,20 @@ func TestACopiedSourceIsMarkedAsReadAndResumed(t *testing.T) {
 	var paused bool
 	if err := db.QueryRow(t.Context(), `SELECT paused FROM assistant.event_rules WHERE id = $1`, rule).Scan(&paused); err != nil || paused {
 		t.Errorf("the rule resumed: paused %v, %v", paused, err)
+	}
+}
+
+// there: a rule counts as there always, a task only when asked for, an
+// unknown id never.
+func there(t *testing.T, copies *postgres.Copies, rule, task uuid.UUID) {
+	t.Helper()
+	for _, c := range []struct {
+		id        uuid.UUID
+		withTasks bool
+		want      bool
+	}{{rule, false, true}, {task, false, false}, {task, true, true}, {uuid.NewV7(), true, false}} {
+		if got, err := copies.CopySourceThere(t.Context(), c.id, c.withTasks); err != nil || got != c.want {
+			t.Errorf("%v with tasks %v: there %v %v; want %v", c.id, c.withTasks, got, err, c.want)
+		}
 	}
 }

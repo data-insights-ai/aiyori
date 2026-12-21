@@ -427,7 +427,7 @@ func (q *Queries) HeldCopies(ctx context.Context, arg HeldCopiesParams) ([]HeldC
 }
 
 const heldCopyForRefresh = `-- name: HeldCopyForRefresh :one
-SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked FROM workflows.workflows
+SELECT version, COALESCE(owner_id, person_id, '00000000-0000-0000-0000-000000000000'::uuid) AS owner, paused_reason, copy_marked, (person_id IS NOT NULL)::boolean AS personal FROM workflows.workflows
 WHERE id = $1 AND NOT enabled AND copy_limits AND paused_reason IN ('copying', 'ownerLost', 'review') AND deleted_at IS NULL
 FOR UPDATE
 `
@@ -437,6 +437,7 @@ type HeldCopyForRefreshRow struct {
 	Owner        *uuid.UUID
 	PausedReason *string
 	CopyMarked   bool
+	Personal     bool
 }
 
 // Locks a copy only the copy has written: not running, paused as the copy
@@ -451,6 +452,7 @@ func (q *Queries) HeldCopyForRefresh(ctx context.Context, id uuid.UUID) (HeldCop
 		&i.Owner,
 		&i.PausedReason,
 		&i.CopyMarked,
+		&i.Personal,
 	)
 	return i, err
 }
@@ -759,7 +761,8 @@ const markCopySource = `-- name: MarkCopySource :exec
 UPDATE workflows.workflows SET copy_marked = true WHERE id = $1 AND NOT copy_marked
 `
 
-// The copy's source is marked copied: the round's sweep leaves it alone.
+// The copy's source is marked copied: the round's sweep then leaves a
+// person's copy of a recurring task, whose task the copy retires (deletes).
 func (q *Queries) MarkCopySource(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markCopySource, id)
 	return err
