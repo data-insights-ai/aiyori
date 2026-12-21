@@ -21,7 +21,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/copies"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/names"
 )
 
 // Name is the tool's name, which the assistants offered before 0.5.0 for
@@ -158,10 +159,10 @@ func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name s
 		return module.ToolResult{}, &module.ToolProblem{Err: errors.New("your owner may no longer set up a workflow")}
 	}
 	asPerson := identity.WithPrincipal(ctx, p)
-	r := workflows.Request{Scope: workflows.ScopePerson, Definition: copies.TaskDefinition(t, at.ChannelID.String())}
-	base := copies.TaskName(t.Instruction)
+	r := workflows.Request{Scope: workflows.ScopePerson, Definition: definition.Scheduled(t)}
+	base := names.OfInstruction(t.Instruction)
 	for n := 1; n <= maxNames; n++ {
-		r.Name = copies.Numbered(base, n)
+		r.Name = names.Numbered(base, n)
 		w, err := s.Workflows.Create(asPerson, r)
 		switch {
 		case errors.Is(err, workflows.ErrNameTaken):
@@ -169,38 +170,38 @@ func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name s
 		case err != nil:
 			return module.ToolResult{}, refusal(err)
 		}
-		return module.ToolResult{Text: fmt.Sprintf("Workflow %q set up; it runs %s at %s.", w.Name, t.Repeat, t.RunAt.Format("15:04"))}, nil
+		return module.ToolResult{Text: fmt.Sprintf("Workflow %q set up; it runs %s at %s.", w.Name, t.Repeat, t.First.Format("15:04"))}, nil
 	}
 	return module.ToolResult{}, &module.ToolProblem{Err: errors.New("your owner holds too many workflows of this name")}
 }
 
-// task is the input as the recurring task it stands for.
-func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (module.CopiedTask, error) {
+// task is the input as the scheduled agent it sets up, answering in the
+// run's conversation.
+func (s Source) task(at module.AssistantToolContext, raw jsontext.Value) (definition.ScheduledAgent, error) {
 	var in input
 	if err := json.Unmarshal(raw, &in); err != nil {
-		return module.CopiedTask{}, errors.New("the input is not the tool's")
+		return definition.ScheduledAgent{}, errors.New("the input is not the tool's")
 	}
 	first, err := time.Parse(time.RFC3339, in.At)
 	if err != nil {
-		return module.CopiedTask{}, errors.New("at: a time, RFC 3339 with offset")
+		return definition.ScheduledAgent{}, errors.New("at: a time, RFC 3339 with offset")
 	}
 	if now := s.now(); !first.After(now) || first.After(now.Add(maxAhead)) {
-		return module.CopiedTask{}, errors.New("at: a time after now and within a year")
+		return definition.ScheduledAgent{}, errors.New("at: a time after now and within a year")
 	}
 	zone, err := time.LoadLocation(in.TimeZone)
 	if in.TimeZone == "" || err != nil {
-		return module.CopiedTask{}, errors.New("timeZone: an IANA time zone")
+		return definition.ScheduledAgent{}, errors.New("timeZone: an IANA time zone")
 	}
 	if !slices.Contains(repeats, in.Repeat) {
-		return module.CopiedTask{}, errors.New("repeat: daily, weekdays or weekly")
+		return definition.ScheduledAgent{}, errors.New("repeat: daily, weekdays or weekly")
 	}
-	t := module.CopiedTask{
-		AgentID: at.AssistantID, UserID: at.PersonID, Instruction: in.Instruction, Repeat: in.Repeat, TimeZone: in.TimeZone,
-		RunAt: first.In(zone),
+	t := definition.ScheduledAgent{
+		AgentID: at.AssistantID, Instruction: in.Instruction, Repeat: in.Repeat, TimeZone: in.TimeZone, First: first.In(zone), Place: at.ChannelID,
 	}
 	if in.Channel != "" {
-		if t.ChannelID, err = uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(in.Channel, "<#"), ">")); err != nil {
-			return module.CopiedTask{}, errors.New("channel: a channel's id")
+		if t.Reads, err = uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(in.Channel, "<#"), ">")); err != nil {
+			return definition.ScheduledAgent{}, errors.New("channel: a channel's id")
 		}
 	}
 	return t, nil

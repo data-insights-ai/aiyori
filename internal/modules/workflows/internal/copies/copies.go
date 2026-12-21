@@ -18,7 +18,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -26,6 +25,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/names"
 )
 
 // Store keeps the copies; the workflows store is one.
@@ -202,7 +202,7 @@ func (s *Service) task(ctx context.Context, t module.CopiedTask) error {
 	if err != nil {
 		return err
 	}
-	w := s.workflow(t.ID, TaskName(t.Instruction), TaskDefinition(t, dm))
+	w := s.workflow(t.ID, names.OfInstruction(t.Instruction), scheduled(t, dm))
 	w.Scope, w.OwnerID, w.Enabled = workflows.ScopePerson, t.UserID, dm != "" && !t.Bounded
 	switch {
 	case dm == "":
@@ -266,36 +266,13 @@ const maxSuffixes = 100
 func (s *Service) insert(ctx context.Context, c workflows.Copy) (bool, error) {
 	base := strings.TrimSpace(c.Workflow.Name)
 	for n := 1; n <= maxSuffixes; n++ {
-		c.Workflow.Name = Numbered(base, n)
+		c.Workflow.Name = names.Numbered(base, n)
 		added, err := s.p.Store.InsertCopy(ctx, c)
 		if !errors.Is(err, workflows.ErrNameTaken) {
 			return added, err
 		}
 	}
 	return false, fmt.Errorf("%w: no free name for %q", workflows.ErrConflict, base)
-}
-
-// Numbered is name, or name with " (n)" after it, within the longest name.
-func Numbered(name string, n int) string {
-	suffix := ""
-	if n > 1 {
-		suffix = fmt.Sprintf(" (%d)", n)
-	}
-	limit := workflows.MaxNameLen - utf8.RuneCountInString(suffix)
-	if r := []rune(name); len(r) > limit {
-		name = strings.TrimSpace(string(r[:limit]))
-	}
-	return name + suffix
-}
-
-// TaskName names a recurring task's workflow by the start of its
-// instruction.
-func TaskName(instruction string) string {
-	first, _, _ := strings.Cut(strings.TrimSpace(instruction), "\n")
-	if first == "" {
-		return "Recurring task"
-	}
-	return first
 }
 
 // errChanged: a source changed through its own operations while it was
