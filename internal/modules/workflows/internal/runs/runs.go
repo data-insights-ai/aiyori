@@ -49,6 +49,9 @@ type Ports struct {
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs Costs
+	// Invocations log the commands that work everywhere; without them
+	// (tests) none is logged or limited.
+	Invocations Invocations
 }
 
 // Service runs workflows.
@@ -68,6 +71,9 @@ func NewService(p Ports) *Service {
 	}
 	if p.Calls == nil {
 		p.Calls = noCalls{}
+	}
+	if p.Invocations == nil {
+		p.Invocations = noInvocations{}
 	}
 	return &Service{p: p, m: workflows.Measures()}
 }

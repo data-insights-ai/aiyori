@@ -76,6 +76,7 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 		if out, failed, err = s.sendNow(ctx, a); failed != nil {
 			return *failed, err
 		}
+		commandOf(ctx).delivered = err == nil && out.Delivered
 	}
 	switch {
 	case err != nil:

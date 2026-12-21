@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -119,3 +120,19 @@ type Costs interface {
 type Audit interface {
 	Record(ctx context.Context, e audit.Entry)
 }
+
+// Invocations log a command that works everywhere as an invocation of
+// its workflow's account (ADR 0040), as its registered command was: Fire
+// refuses one past the chain of agents' depth, and the firing stays open
+// while the answer posts, so the answer counts its hops, until Delivered.
+type Invocations interface {
+	Fire(ctx context.Context, f invocations.Firing) (bool, error)
+	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
+}
+
+// noInvocations lets every firing out, in tests without the module.
+type noInvocations struct{}
+
+func (noInvocations) Fire(context.Context, invocations.Firing) (bool, error) { return true, nil }
+
+func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }

@@ -3,7 +3,11 @@
 package runs_test
 
 import (
+	"context"
 	"encoding/json/v2"
+	"errors"
+	"slices"
+	"sync"
 	"testing"
 	"uuid"
 
@@ -11,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -90,5 +95,87 @@ func TestACommandThatWorksEverywhereAnswersPrivately(t *testing.T) {
 	}
 	if posts := w.chat.posted(); len(posts) != 0 {
 		t.Errorf("%s posted %+v", pub.Name, posts)
+	}
+}
+
+// fakeInvocations records the firings of commands and their closes;
+// refuse refuses every firing, as one too deep.
+type fakeInvocations struct {
+	mu        sync.Mutex
+	refuse    bool
+	fired     []invocations.Firing
+	delivered map[uuid.UUID]bool
+}
+
+func (f *fakeInvocations) Fire(_ context.Context, firing invocations.Firing) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fired = append(f.fired, firing)
+	return !f.refuse, nil
+}
+
+func (f *fakeInvocations) Delivered(_ context.Context, id uuid.UUID, delivered bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.delivered == nil {
+		f.delivered = map[uuid.UUID]bool{}
+	}
+	f.delivered[id] = delivered
+	return nil
+}
+
+// A copied command is an invocation of its workflow's account by the
+// caller, as its registered command was: open while it answers, closed
+// as delivered once its call reached the service; one too deep in a
+// chain of agents is refused and calls nothing.
+func TestACommandThatWorksEverywhereIsAnInvocation(t *testing.T) {
+	w := newWorld(t)
+	wf := w.deploy("public")
+	w.integrations.Answer = integrations.CallOutcome{Delivered: true, StatusCode: 200, Answer: []byte(`{"text":"Deployed"}`)}
+	_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := w.invocations
+	if len(inv.fired) != 1 {
+		t.Fatalf("fired %+v", inv.fired)
+	}
+	f := inv.fired[0]
+	if f.Agent != wf.AccountID || f.Asker != w.member || f.Channel != w.channel || f.Trigger != invocations.TriggerCommand {
+		t.Errorf("firing %+v", f)
+	}
+	if delivered, closed := inv.delivered[f.ID]; !closed || !delivered {
+		t.Errorf("closed %v, delivered %v; want closed as delivered", closed, delivered)
+	}
+	inv.refuse = true
+	_, _, err = w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy"})
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("too deep: %v; want a conflict", err)
+	}
+	if calls := w.integrations.Calls(); len(calls) != 1 {
+		t.Errorf("calls %d; want none past the depth", len(calls))
+	}
+}
+
+// A copied command paused in a channel neither lists nor answers there,
+// as a run of it there is refused; elsewhere it still does.
+func TestACommandThatWorksEverywhereIsPausedWhereItPaused(t *testing.T) {
+	w := newWorld(t)
+	wf := w.deploy("public")
+	paused, err := w.store.PauseIn(t.Context(), wf.ID, w.channel, workflows.PauseFailures, w.now, workflows.Event{WorkflowID: wf.ID})
+	if err != nil || !paused {
+		t.Fatalf("pause: %v %v", paused, err)
+	}
+	listed, err := w.runs.Commands().Commands(w.as(w.member), w.at(w.member, w.channel))
+	if err != nil || slices.ContainsFunc(listed, func(c module.SlashCommand) bool { return c.Name == "deploy" }) {
+		t.Errorf("menu %+v %v; want no /deploy where it paused", listed, err)
+	}
+	_, _, err = w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy"})
+	if !errors.Is(err, workflows.ErrConflict) || len(w.integrations.Calls()) != 0 || len(w.invocations.fired) != 0 {
+		t.Errorf("run where paused: %v, %d calls; want a conflict and none", err, len(w.integrations.Calls()))
+	}
+	listed, err = w.runs.Commands().Commands(w.as(w.owner), w.at(w.owner, w.second))
+	if err != nil || !slices.ContainsFunc(listed, func(c module.SlashCommand) bool { return c.Name == "deploy" }) {
+		t.Errorf("menu elsewhere %+v %v", listed, err)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -162,6 +163,9 @@ type commanded struct {
 	visibility string
 	answer     *module.SlashResult
 	hold       bool
+	// delivered: its call reached the outside service, so its invocation
+	// closes as delivered.
+	delivered bool
 }
 
 type commandKey struct{}
@@ -191,19 +195,68 @@ func (c Commands) everywhere(ctx context.Context, at module.SlashContext) ([]wor
 	if at.Channel.Encrypted || at.Channel.Archived() {
 		return nil, nil
 	}
-	return c.s.p.Store.Everywhere(ctx)
+	ws, err := c.s.p.Store.Everywhere(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// One paused in this conversation neither lists nor answers its
+	// command here, as a run of it here is refused.
+	out := ws[:0]
+	for _, w := range ws {
+		err := c.s.pausedHere(ctx, w.InChannel(at.Channel.ID))
+		if errors.Is(err, workflows.ErrConflict) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, nil
 }
 
 // answerNow runs an everywhere command's workflow in the request: the
 // caller must be able to post there (and in the thread), as for a
-// registered command; the run belongs to where it was typed, and its
-// steps go on until one answers.
-func (c Commands) answerNow(ctx context.Context, w workflows.Workflow, at module.SlashContext, run module.SlashRun) (module.SlashResult, error) {
+// registered command, and the workflow must not be paused there. The
+// call is an invocation of the workflow's account (ADR 0040), refused
+// past the chain of agents' depth and open while its answer posts, so
+// the answer counts its hops.
+func (c Commands) answerNow(
+	ctx context.Context, w workflows.Workflow, at module.SlashContext, run module.SlashRun,
+) (result module.SlashResult, err error) {
 	s := c.s
 	if err := s.p.Chat.CanPost(ctx, at.Channel.ID, chat.NewMessage{ThreadRootID: run.ThreadRootID}); err != nil {
 		return module.SlashResult{}, forbidden(err)
 	}
+	here := w.InChannel(at.Channel.ID)
+	if err := s.pausedHere(ctx, here); err != nil {
+		return module.SlashResult{}, err
+	}
+	invocation := uuid.NewV7()
+	fired, err := s.p.Invocations.Fire(ctx, invocations.Firing{
+		ID: invocation, Agent: w.AccountID, Asker: at.Caller.UserID, Channel: at.Channel.ID, Trigger: invocations.TriggerCommand,
+	})
+	if err != nil {
+		return module.SlashResult{}, err
+	}
+	if !fired {
+		return module.SlashResult{}, fmt.Errorf("%w: /%s: the chain of agents is too deep", workflows.ErrConflict, run.Name)
+	}
 	_, visibility := definition.EverywhereOf(w.Definition)
+	cmd := &commanded{caller: ctx, at: at, run: run, visibility: visibility}
+	// The close is deferred, so it runs on a panic too, and outlives a
+	// canceled request: an open firing would raise the depth of the
+	// account's messages for good.
+	defer func() {
+		err = errors.Join(err, s.p.Invocations.Delivered(context.WithoutCancel(ctx), invocation, cmd.delivered))
+	}()
+	return c.runNow(ctx, here, cmd)
+}
+
+// runNow starts the command's run held and moves it in the request until
+// a post answered, at most maxInline steps.
+func (c Commands) runNow(ctx context.Context, w workflows.Workflow, cmd *commanded) (module.SlashResult, error) {
+	s, at, run := c.s, cmd.at, cmd.run
 	data := map[string]string{
 		"trigger.person": at.Caller.UserID.String(), "trigger.place": at.Channel.ID.String(), commandPlaceName: at.Channel.Name,
 	}
@@ -214,14 +267,13 @@ func (c Commands) answerNow(ctx context.Context, w workflows.Workflow, at module
 		data["trigger.text"] = run.Arguments
 	}
 	st := workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: at.Caller.UserID, Data: data}
-	r, err := s.startHeld(ctx, w.InChannel(at.Channel.ID), st)
+	r, err := s.startHeld(ctx, w, st)
 	if err != nil {
 		return module.SlashResult{}, err
 	}
 	if r.State == workflows.RunSkipped {
 		return module.SlashResult{}, fmt.Errorf("%w: /%s ran too often this hour", workflows.ErrConflict, run.Name)
 	}
-	cmd := &commanded{caller: ctx, at: at, run: run, visibility: visibility}
 	inRequest := context.WithValue(ctx, commandKey{}, cmd)
 	for n := 0; n < maxInline && cmd.answer == nil; n++ {
 		// The last move the request makes queues the job of what is left.
