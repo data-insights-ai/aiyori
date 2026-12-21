@@ -215,7 +215,9 @@ func (q *Queries) RotateWorkflowSecret(ctx context.Context, arg RotateWorkflowSe
 }
 
 const workflowEndpoint = `-- name: WorkflowEndpoint :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 AND url = $2
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
+ORDER BY kind = 'endpoint' DESC LIMIT 1
 `
 
 type WorkflowEndpointParams struct {
@@ -223,6 +225,7 @@ type WorkflowEndpointParams struct {
 	Url        *string
 }
 
+// A copied outgoing webhook's row is its workflow's endpoint for its URL.
 func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointParams) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowEndpoint, arg.WorkflowID, arg.Url)
 	var i IntegrationsIntegration
@@ -248,12 +251,15 @@ func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointPara
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const workflowEndpoints = `-- name: WorkflowEndpoints :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 ORDER BY url
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')
+ORDER BY url
 `
 
 func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -287,6 +293,7 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -299,9 +306,13 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 }
 
 const workflowRow = `-- name: WorkflowRow :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'workflow' AND workflow_id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at FROM integrations.integrations
+WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
+ORDER BY kind = 'workflow' DESC LIMIT 1
 `
 
+// A workflow's own row; for one the upgrade copied from a webhook, that
+// webhook's row, which has the workflow's id and keeps its token and salt.
 func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowRow, workflowID)
 	var i IntegrationsIntegration
@@ -327,6 +338,7 @@ func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (Integ
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
 	)
 	return i, err
 }

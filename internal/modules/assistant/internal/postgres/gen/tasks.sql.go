@@ -13,7 +13,7 @@ import (
 )
 
 const assistantTask = `-- name: AssistantTask :one
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks WHERE id = $1
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1
 `
 
 func (q *Queries) AssistantTask(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
@@ -47,12 +47,13 @@ func (q *Queries) AssistantTask(ctx context.Context, id uuid.UUID) (AssistantTas
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const assistantTaskForUpdate = `-- name: AssistantTaskForUpdate :one
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks WHERE id = $1 FOR UPDATE
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) AssistantTaskForUpdate(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
@@ -86,12 +87,13 @@ func (q *Queries) AssistantTaskForUpdate(ctx context.Context, id uuid.UUID) (Ass
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const assistantTasksOf = `-- name: AssistantTasksOf :many
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at
 FROM assistant.tasks
 WHERE id > $1::uuid
   AND (CASE WHEN $2::uuid = '00000000-0000-0000-0000-000000000000'::uuid
@@ -149,6 +151,7 @@ func (q *Queries) AssistantTasksOf(ctx context.Context, arg AssistantTasksOfPara
 			&i.SetByRun,
 			&i.PersonSet,
 			&i.ConfirmedBy,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -170,7 +173,7 @@ WITH due AS (
 UPDATE assistant.tasks AS t
 SET attempt_id = coalesce(t.attempt_id, $1::uuid), claimed_until = now() + make_interval(secs => $2::double precision)
 FROM due WHERE t.id = due.id
-RETURNING t.id, t.kind, t.assistant_id, t.user_id, t.channel_id, t.thread_root_id, t.asked, t.instruction, t.depth, t.run_at, t.repeat, t.time_zone, t.attempt_id, t.claimed_until, t.reply_id, t.server_id, t.tool, t.remote_id, t.status, t.canceled, t.created_at, t.agent_depth, t.guests, t.key_id, t.set_by_run, t.person_set, t.confirmed_by
+RETURNING t.id, t.kind, t.assistant_id, t.user_id, t.channel_id, t.thread_root_id, t.asked, t.instruction, t.depth, t.run_at, t.repeat, t.time_zone, t.attempt_id, t.claimed_until, t.reply_id, t.server_id, t.tool, t.remote_id, t.status, t.canceled, t.created_at, t.agent_depth, t.guests, t.key_id, t.set_by_run, t.person_set, t.confirmed_by, t.copied_at
 `
 
 type ClaimAssistantTaskParams struct {
@@ -212,6 +215,7 @@ func (q *Queries) ClaimAssistantTask(ctx context.Context, arg ClaimAssistantTask
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -362,7 +366,7 @@ func (q *Queries) InsertPersonTask(ctx context.Context, arg InsertPersonTaskPara
 }
 
 const longJobsBefore = `-- name: LongJobsBefore :many
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks
 WHERE kind = 'connector' AND created_at < $1
     AND (created_at, id) > ($2::timestamptz, $3::uuid)
 ORDER BY created_at, id LIMIT $4
@@ -417,6 +421,7 @@ func (q *Queries) LongJobsBefore(ctx context.Context, arg LongJobsBeforeParams) 
 			&i.SetByRun,
 			&i.PersonSet,
 			&i.ConfirmedBy,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -10,7 +10,8 @@ SELECT * FROM integrations.integrations WHERE id = $1;
 SELECT * FROM integrations.integrations WHERE channel_id = $1 ORDER BY id;
 
 -- name: OutgoingOfChannel :many
-SELECT * FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' ORDER BY id;
+-- A webhook the upgrade copied into a workflow fires only as that workflow.
+SELECT * FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' AND copied_at IS NULL ORDER BY id;
 
 -- name: Commands :many
 SELECT * FROM integrations.integrations WHERE kind = 'command' ORDER BY name;
@@ -44,9 +45,11 @@ WHERE account_id = ANY(sqlc.arg(ids)::uuid[]) AND kind <> 'account';
 SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind IN ('incoming', 'outgoing', 'account') ORDER BY id;
 
 -- name: WorkingWebhooks :many
--- The webhooks that act on their creator's access: unprivileged and not
--- paused.
-SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id;
+-- The webhooks that act on their creator's access: unprivileged, not
+-- paused and not copied into a workflow, which pauses itself when its
+-- owner loses access.
+SELECT * FROM integrations.integrations
+WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged AND copied_at IS NULL ORDER BY id;
 
 -- name: PauseWebhook :execrows
 -- Only a webhook that still works on the access of the creator the pause
@@ -66,3 +69,13 @@ SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = 
 
 -- name: AccountWebhooksOf :many
 SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
+
+-- name: Uncopied :many
+-- The incoming and outgoing webhooks the upgrade to 0.5.0 has not copied
+-- into a workflow yet (ADR 0037), oldest first.
+SELECT * FROM integrations.integrations
+WHERE kind IN ('incoming', 'outgoing') AND copied_at IS NULL AND id > $1
+ORDER BY id LIMIT $2;
+
+-- name: MarkCopied :exec
+UPDATE integrations.integrations SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL;

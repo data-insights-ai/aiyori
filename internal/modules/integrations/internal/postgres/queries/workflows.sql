@@ -1,11 +1,20 @@
 -- name: WorkflowRow :one
-SELECT * FROM integrations.integrations WHERE kind = 'workflow' AND workflow_id = $1;
+-- A workflow's own row; for one the upgrade copied from a webhook, that
+-- webhook's row, which has the workflow's id and keeps its token and salt.
+SELECT * FROM integrations.integrations
+WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
+ORDER BY kind = 'workflow' DESC LIMIT 1;
 
 -- name: WorkflowEndpoint :one
-SELECT * FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 AND url = $2;
+-- A copied outgoing webhook's row is its workflow's endpoint for its URL.
+SELECT * FROM integrations.integrations
+WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')) AND url = $2
+ORDER BY kind = 'endpoint' DESC LIMIT 1;
 
 -- name: WorkflowEndpoints :many
-SELECT * FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 ORDER BY url;
+SELECT * FROM integrations.integrations
+WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind = 'outgoing')
+ORDER BY url;
 
 -- name: InsertWorkflowRow :execrows
 -- Two calls of one workflow may make its row or an endpoint at once; the

@@ -52,6 +52,7 @@ type IntegrationsIntegration struct {
 	Bearer         []byte
 	WorkflowID     *uuid.UUID
 	Generation     pgtype.Int4
+	CopiedAt       *time.Time
 }
 
 type IntegrationsReceived struct {

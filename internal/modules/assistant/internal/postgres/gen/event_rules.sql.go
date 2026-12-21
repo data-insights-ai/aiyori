@@ -13,7 +13,7 @@ import (
 )
 
 const activeEventRules = `-- name: ActiveEventRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY($2::text[]) AND NOT paused ORDER BY created_at, id
 `
 
 type ActiveEventRulesParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) ActiveEventRules(ctx context.Context, arg ActiveEventRulesPara
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -123,7 +124,7 @@ func (q *Queries) EraseEventRulesCreator(ctx context.Context, createdBy *uuid.UU
 }
 
 const eraseEventRulesSender = `-- name: EraseEventRulesSender :many
-DELETE FROM assistant.event_rules WHERE sender_id = $1 RETURNING id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at
+DELETE FROM assistant.event_rules WHERE sender_id = $1 RETURNING id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at
 `
 
 // A rule that names a deleted person as sender could never fire again.
@@ -151,6 +152,7 @@ func (q *Queries) EraseEventRulesSender(ctx context.Context, senderID *uuid.UUID
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -163,7 +165,7 @@ func (q *Queries) EraseEventRulesSender(ctx context.Context, senderID *uuid.UUID
 }
 
 const eventRule = `-- name: EventRule :one
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE id = $1
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE id = $1
 `
 
 func (q *Queries) EventRule(ctx context.Context, id uuid.UUID) (AssistantEventRule, error) {
@@ -184,6 +186,7 @@ func (q *Queries) EventRule(ctx context.Context, id uuid.UUID) (AssistantEventRu
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -205,7 +208,7 @@ func (q *Queries) EventRuleRunsSince(ctx context.Context, arg EventRuleRunsSince
 }
 
 const eventRulesOfChannel = `-- name: EventRulesOfChannel :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) ([]AssistantEventRule, error) {
@@ -232,6 +235,7 @@ func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -244,7 +248,7 @@ func (q *Queries) EventRulesOfChannel(ctx context.Context, channelID uuid.UUID) 
 }
 
 const eventRulesOfPerson = `-- name: EventRulesOfPerson :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE created_by = $1 OR sender_id = $1 ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE created_by = $1 OR sender_id = $1 ORDER BY created_at, id
 `
 
 // The rules a person created or that name them as sender, for their export.
@@ -272,6 +276,7 @@ func (q *Queries) EventRulesOfPerson(ctx context.Context, createdBy *uuid.UUID) 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -284,7 +289,7 @@ func (q *Queries) EventRulesOfPerson(ctx context.Context, createdBy *uuid.UUID) 
 }
 
 const followUpRules = `-- name: FollowUpRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules
 WHERE kind IN ('question', 'actionItem') AND NOT paused AND id > $1
 ORDER BY id LIMIT $2
 `
@@ -319,6 +324,7 @@ func (q *Queries) FollowUpRules(ctx context.Context, arg FollowUpRulesParams) ([
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -469,7 +475,7 @@ func (q *Queries) UpdateEventRule(ctx context.Context, arg UpdateEventRuleParams
 }
 
 const visitorEventRules = `-- name: VisitorEventRules :many
-SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at FROM assistant.event_rules WHERE created_by = $1::uuid OR channel_id = ANY($2::uuid[]) ORDER BY created_at, id
+SELECT id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes, paused, created_by, created_at, updated_at, copied_at FROM assistant.event_rules WHERE created_by = $1::uuid OR channel_id = ANY($2::uuid[]) ORDER BY created_at, id
 `
 
 type VisitorEventRulesParams struct {
@@ -502,6 +508,7 @@ func (q *Queries) VisitorEventRules(ctx context.Context, arg VisitorEventRulesPa
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
