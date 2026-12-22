@@ -198,8 +198,9 @@ func (s *Service) relink(
 }
 
 // refusePrivileged refuses to give an admin's or a compliance account a way
-// in through provisioning: one admin, or a leaked token, would otherwise
-// take the account over with a subject of its choosing
+// in or another address through provisioning: one admin, or a leaked token,
+// would otherwise take the account over with a subject of its choosing, or
+// have its mail
 // (docs/explanation/provisioning.md). An admin makes it a member first,
 // which takes from the account what its role held.
 func refusePrivileged(u identity.User, field string) error {
@@ -236,27 +237,40 @@ func leaveSubject(ctx context.Context, tx Store, u identity.User, m identity.Man
 	return nil
 }
 
-// rename sets the managed address and name. A new address is no longer
+// moveAddress sets the managed address. An admin's or a compliance
+// account keeps its address (refusePrivileged): its security notices would
+// go to whoever holds the token. A new address is no longer
 // confirmed by mail, so no admin recovers the account to it, and the one
 // it replaced gets a notice. The open invitations to either address are
 // revoked: one to the old address would otherwise still recover the
 // account, and one to the new address is for another account.
+func (s *Service) moveAddress(ctx context.Context, tx Store, u identity.User, email string, done *changes) error {
+	if err := refusePrivileged(u, "userName"); err != nil {
+		return err
+	}
+	if err := tx.SetUserEmail(ctx, u.ID, email); err != nil {
+		return taken(err)
+	}
+	notice := identity.Notice{UserID: u.ID, Kind: identity.NoticeAddressChanged, Previous: u.Email}
+	if err := s.kernel.Notify(ctx, tx, notice); err != nil {
+		return err
+	}
+	done.notices = append(done.notices, notice)
+	for _, address := range []string{u.Email, email} {
+		if err := tx.RevokePendingInvites(ctx, address, s.kernel.Now()); err != nil {
+			return fmt.Errorf("revoke invitations: %w", err)
+		}
+	}
+	done.fields = append(done.fields, "userName")
+	return nil
+}
+
+// rename sets the managed address and name.
 func (s *Service) rename(ctx context.Context, tx Store, u identity.User, a Account, done *changes) error {
 	if a.Email != u.Email {
-		if err := tx.SetUserEmail(ctx, u.ID, a.Email); err != nil {
-			return taken(err)
-		}
-		notice := identity.Notice{UserID: u.ID, Kind: identity.NoticeAddressChanged, Previous: u.Email}
-		if err := s.kernel.Notify(ctx, tx, notice); err != nil {
+		if err := s.moveAddress(ctx, tx, u, a.Email, done); err != nil {
 			return err
 		}
-		done.notices = append(done.notices, notice)
-		for _, email := range []string{u.Email, a.Email} {
-			if err := tx.RevokePendingInvites(ctx, email, s.kernel.Now()); err != nil {
-				return fmt.Errorf("revoke invitations: %w", err)
-			}
-		}
-		done.fields = append(done.fields, "userName")
 	}
 	name, err := accounts.PersonName(a.Email, a.DisplayName)
 	if err != nil {

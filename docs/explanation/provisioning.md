@@ -33,6 +33,9 @@ and removes access (ADR 0009).
   409. Any other account's sessions and keys end, audited as
   `scim.user_relinked` with both subjects, also when an admin adopts it
   again under a new id.
+- **A new address** of an admin or a compliance account is 409 too: its
+  security notices go there. An admin makes it a member first. Any other
+  account's old address is told.
 - **Each new link is mailed** to the person, as every new way in is.
 - `active: false` and DELETE disable the account and end its sessions;
   DELETE also hides it until a later create. `active: true` enables only
@@ -59,6 +62,7 @@ and removes access (ADR 0009).
   `internal/modules/scim/scimtest/testdata` run in memory and on
   PostgreSQL.
 - A leaked token cannot create admins, take over an admin's or a
-  compliance account by moving its link, change emergency accounts under
-  SSO only or disable the last admin, and expires within a year.
+  compliance account by moving its link or its address, change
+  emergency accounts under SSO only or disable the last admin, and
+  expires within a year.
 - Bulk, sorting, ETags and `/Me` are not offered.

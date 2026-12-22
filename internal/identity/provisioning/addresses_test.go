@@ -143,3 +143,30 @@ func TestARecoveryInFlightDoesNotConfirmTheAddressAProviderSetMeanwhile(t *testi
 		t.Errorf("the provider's address is confirmed: %v, %v", confirmed, err)
 	}
 }
+
+// A provider's token does not move the address of an admin's or a
+// compliance account, where their security notices go; every other change
+// of the account still goes through.
+func TestAProviderNeverMovesAnAdminsAddress(t *testing.T) {
+	for _, role := range []identity.Role{identity.RoleAdmin, identity.RoleCompliance} {
+		h := newHarness(t)
+		p := h.create(dana)
+		if _, err := h.Accounts.SetRole(h.admin, p.User.ID, role); err != nil {
+			t.Fatal(err)
+		}
+		moved := dana
+		moved.Email = "mallory@admin.example"
+		if _, err := h.scim.UpdateUser(h.asConn, p.User.ID, moved); !errors.Is(err, identity.ErrConflict) {
+			t.Errorf("%s: the address moved: %v", role, err)
+		}
+		if u, err := h.Store.UserByID(t.Context(), p.User.ID); err != nil || u.Email != p.User.Email {
+			t.Errorf("%s: address %q, %v; want %q", role, u.Email, err, p.User.Email)
+		}
+		renamed := dana
+		renamed.DisplayName, renamed.Active = "Dana D.", false
+		got, err := h.scim.UpdateUser(h.asConn, p.User.ID, renamed)
+		if err != nil || got.User.DisplayName != "Dana D." || got.Active() {
+			t.Errorf("%s: another change: %+v, %v", role, got.User, err)
+		}
+	}
+}
