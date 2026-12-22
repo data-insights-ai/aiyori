@@ -4,10 +4,13 @@ package runs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
-	"math"
+	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -149,19 +152,22 @@ type noted struct {
 	once chat.Once
 }
 
+// leadPath is the leading post's: a run a retry moves may be past it.
+const leadPath = "/steps/0"
+
 // onceOf is the key of the request that moves its run itself, for its
 // leading post alone.
-func onceOf(ctx context.Context) chat.Once {
-	if n, ok := ctx.Value(postedKey{}).(*noted); ok && n.m.ID == (uuid.UUID{}) {
+func onceOf(ctx context.Context, path string) chat.Once {
+	if n, ok := ctx.Value(postedKey{}).(*noted); ok && path == leadPath {
 		return n.once
 	}
 	return nil
 }
 
-// notePosted notes a post step's message for the request that moves its
-// run itself (PostCopied).
-func notePosted(ctx context.Context, m chat.MessageView) {
-	if n, ok := ctx.Value(postedKey{}).(*noted); ok && n.m.ID == (uuid.UUID{}) {
+// notePosted notes the leading post's message for the request that moves
+// its run itself (PostCopied).
+func notePosted(ctx context.Context, path string, m chat.MessageView) {
+	if n, ok := ctx.Value(postedKey{}).(*noted); ok && path == leadPath {
 		n.m = m
 	}
 }
@@ -171,7 +177,8 @@ func notePosted(ctx context.Context, m chat.MessageView) {
 // the request names is checked before a run starts, so a refused request
 // fails no run: the owner's post there with its thread, and the files,
 // fetched and uploaded as the workflow's account. The run is held, so
-// this request moves its first step; that move queues the rest.
+// this request moves its first step; that move queues the rest. A request
+// lost after its run was stored leaves the run to its retry (keyedRun).
 func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []byte, with integrations.CopiedPost) (chat.MessageView, error) {
 	w, prog, err := s.copiedHook(ctx, workflowID)
 	if err != nil {
@@ -186,7 +193,7 @@ func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []b
 	}
 	data := definition.OpenValues("trigger.body", body)
 	leadData(data, with)
-	first, err := prog.Step("/steps/0")
+	first, err := prog.Step(leadPath)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -194,25 +201,84 @@ func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []b
 	if with.Once != nil && with.Once.Posted() != (uuid.UUID{}) {
 		return s.postedLead(ctx, a, with.Once)
 	}
-	if err := s.leadChecks(ctx, a, with.Attach); err != nil {
-		return chat.MessageView{}, err
+	r, trigger, err := s.keyedRun(ctx, w.ID, with.Once)
+	if errors.Is(err, workflows.ErrNotFound) {
+		if err := s.leadChecks(ctx, a, with.Attach); err != nil {
+			return chat.MessageView{}, err
+		}
+		r, err = s.startHeld(ctx, w, workflows.Started{Trigger: "webhook", TriggerKey: trigger, Data: data})
 	}
-	r, err := s.startHeld(ctx, w, workflows.Started{Trigger: "webhook", TriggerKey: "webhook:" + uuid.NewV7().String(), Data: data})
 	if err != nil {
 		return chat.MessageView{}, err
 	}
 	if r.State == workflows.RunSkipped {
 		return chat.MessageView{}, integrations.ErrRateLimited
 	}
-	n := &noted{once: with.Once}
-	if err := s.Advance(context.WithValue(ctx, postedKey{}, n), r.ID); err != nil {
+	return s.leadOf(ctx, a, r, with.Once)
+}
+
+// keyKept is how long an Idempotency-Key answers its retries (IdempotencyKey
+// in api/core.yaml).
+const keyKept = 24 * time.Hour
+
+// keyedRun is the run an earlier request with the key started within
+// keyKept, else ErrNotFound with the trigger key of a new one. The trigger
+// key names the day it started, so the key starts another run later.
+func (s *Service) keyedRun(ctx context.Context, workflowID uuid.UUID, key chat.Once) (workflows.Run, string, error) {
+	if key == nil || key.Key() == "" {
+		return workflows.Run{}, "webhook:" + uuid.NewV7().String(), workflows.ErrNotFound
+	}
+	now, sum := s.p.Now(), sha256.Sum256([]byte(key.Key()))
+	on := func(day time.Time) string {
+		return "webhook:" + day.UTC().Format(time.DateOnly) + ":" + hex.EncodeToString(sum[:])
+	}
+	for _, day := range []time.Time{now, now.Add(-keyKept)} {
+		r, err := s.p.Store.RunByTrigger(ctx, workflowID, on(day))
+		if err == nil && now.Sub(r.CreatedAt) < keyKept {
+			return r, r.TriggerKey, nil
+		}
+		if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+			return workflows.Run{}, "", err
+		}
+	}
+	return workflows.Run{}, on(now), workflows.ErrNotFound
+}
+
+// leadOf is the message of r's leading post, which this request makes
+// unless the run is past it: its job posts it, without the request's key,
+// once the request was lost.
+func (s *Service) leadOf(ctx context.Context, a act, r workflows.Run, key chat.Once) (chat.MessageView, error) {
+	if body, ok := r.Data["trigger.body"]; ok && body != a.r.Data["trigger.body"] {
+		return chat.MessageView{}, integrations.ErrKeyReused
+	}
+	if r.At(leadPath) {
+		n := &noted{once: key}
+		if err := s.Advance(context.WithValue(ctx, postedKey{}, n), r.ID); err != nil || n.m.ID != (uuid.UUID{}) {
+			return n.m, err
+		}
+	}
+	steps, err := s.p.Store.RunSteps(ctx, r.ID)
+	if err != nil {
 		return chat.MessageView{}, err
 	}
-	if n.m.ID == (uuid.UUID{}) {
+	i := slices.IndexFunc(steps, func(st workflows.StepRun) bool { return st.Path == leadPath && st.State == workflows.StepSucceeded })
+	if i < 0 {
 		return chat.MessageView{}, fmt.Errorf("%w: the webhook's workflow did not post; its run tells why", integrations.ErrConflict)
 	}
-	return n.m, nil
+	id := steps[i].EffectID
+	m, err := s.postedLead(ctx, a, postedAs(id))
+	if errors.Is(err, chat.ErrNotFound) {
+		m.ID, m.DeletedAt, err = id, new(s.p.Now()), nil // removed since
+	}
+	return m, err
 }
+
+// postedAs is a message a run posted, as the key that posted it.
+type postedAs uuid.UUID
+
+func (postedAs) Key() string                           { return "" }
+func (id postedAs) Posted() uuid.UUID                  { return uuid.UUID(id) }
+func (postedAs) Note(context.Context, uuid.UUID) error { return nil }
 
 // copiedHook is the workflow of a copied webhook, which acts and posts
 // the webhook's message first.
@@ -235,7 +301,7 @@ func (s *Service) copiedHook(ctx context.Context, id uuid.UUID) (workflows.Workf
 }
 
 func leadsWithWebhookPost(prog engine.Program) bool {
-	first, err := prog.Step("/steps/0")
+	first, err := prog.Step(leadPath)
 	return err == nil && first.Kind == "post" && first.Fields["message"] == "webhook"
 }
 
@@ -303,25 +369,6 @@ func orElse(err, otherwise error) error {
 		return err
 	}
 	return otherwise
-}
-
-// startHeld inserts a held run of w that never waits in the queue: the
-// request moves it at once, and the runs per hour bound it as any.
-func (s *Service) startHeld(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
-	if err != nil {
-		return workflows.Run{}, err
-	}
-	l := pol.Limits.Runs()
-	l.AtOnce = math.MaxInt
-	run := s.newRun(w, st)
-	run.Held = true
-	r, added, err := s.p.Store.InsertRun(ctx, run, l)
-	if err != nil || !added {
-		return r, err
-	}
-	s.recordStart(ctx, r)
-	return r, nil
 }
 
 // leadRoot is the thread the old URL named for the webhook's message.

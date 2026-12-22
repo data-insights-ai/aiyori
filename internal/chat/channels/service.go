@@ -42,8 +42,11 @@ type Store interface {
 	// DirectChannelsOf lists the direct conversations the account is a
 	// member of, by id.
 	DirectChannelsOf(ctx context.Context, userID uuid.UUID) ([]chat.Channel, error)
-	// DeleteMember removes the member; ErrNotFound when there is none.
-	DeleteMember(ctx context.Context, channelID, userID uuid.UUID) error
+	// DeleteMembers removes the members; ErrNotFound when one is none.
+	DeleteMembers(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error
+	// InsertSystemLines stores system messages (chat.SystemLine) of one
+	// change together.
+	InsertSystemLines(ctx context.Context, lines []chat.Message) error
 	// ReadableChannels returns the channels of ids the user reads (members
 	// theirs, and public ones with publicReads: the user is no guest) with
 	// the user's role; the others are left out.

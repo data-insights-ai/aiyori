@@ -140,6 +140,10 @@ func Limited(r Run, lastHour, open int, l RunLimits) Run {
 	switch {
 	case lastHour >= l.PerHour:
 		r.State, r.Error, r.EndedAt = RunSkipped, ErrorPerHour, r.CreatedAt
+		if r.Held {
+			// Its request is refused and may come again with its key.
+			r.TriggerKey = "skipped:" + r.ID.String()
+		}
 	case open >= l.AtOnce:
 		r.State = RunQueued
 	default:

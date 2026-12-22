@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package htmltext reads the text of an HTML page or mail, as a person
-// would see it: a line per block, without scripts, styles or the head.
+// would see it: a line per block, without scripts and styles, and the
+// page's title apart.
 package htmltext
 
 import (

@@ -60,14 +60,18 @@ func (s *Service) once(ctx context.Context, channelID uuid.UUID, key chat.Once) 
 	return view, ok, err
 }
 
-// asPosted is the caller's own message m whole, as its first post answered,
-// also once the caller no longer reads its channel.
+// asPosted is the caller's own message m whole, as its first post answered.
+// A caller who no longer reads its channel gets the message alone: its
+// thread, reactions and votes are what others did there since.
 func (s *Service) asPosted(ctx context.Context, m chat.Message) (chat.MessageView, error) {
-	c, err := s.store.ChannelByID(ctx, m.ChannelID)
-	if err != nil {
+	a, err := s.k.AccessTo(ctx, m.ChannelID)
+	switch {
+	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden):
+		return chat.MessageView{Message: m}, nil
+	case err != nil:
 		return chat.MessageView{}, err
 	}
-	page, err := s.k.Page(ctx, c, []chat.Message{m}, 1)
+	page, err := s.k.Page(ctx, a.Channel, []chat.Message{m}, 1)
 	if err != nil {
 		return chat.MessageView{}, err
 	}

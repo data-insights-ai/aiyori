@@ -43,17 +43,17 @@ func (q *Queries) CountMembersUpTo(ctx context.Context, arg CountMembersUpToPara
 	return count, err
 }
 
-const deleteMember = `-- name: DeleteMember :execrows
-DELETE FROM chat.members WHERE channel_id = $1 AND user_id = $2
+const deleteMembers = `-- name: DeleteMembers :execrows
+DELETE FROM chat.members WHERE channel_id = $1 AND user_id = ANY($2::uuid[])
 `
 
-type DeleteMemberParams struct {
+type DeleteMembersParams struct {
 	ChannelID uuid.UUID
-	UserID    uuid.UUID
+	UserIds   []uuid.UUID
 }
 
-func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteMember, arg.ChannelID, arg.UserID)
+func (q *Queries) DeleteMembers(ctx context.Context, arg DeleteMembersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteMembers, arg.ChannelID, arg.UserIds)
 	if err != nil {
 		return 0, err
 	}

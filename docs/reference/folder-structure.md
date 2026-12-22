@@ -27,6 +27,7 @@ Where each domain lives, and the shared pieces to reuse.
 | `internal/maybe/` | `Value` of an optional field or a NULL column |
 | `internal/gittest/` | git in a test's own repository |
 | `internal/outbox/` | the one outbox writer and the relay's order; `outboxtest/` in memory |
+| `internal/onetrip/` | the many writes of one change, sent to the database together |
 | `internal/egress/` | every outside HTTP call except to model providers, and signed deliveries |
 | `internal/pki/` | the internal certificate authority (ADR 0004) |
 | `internal/apidocs/` | the website's API reference, generated from the contract |
@@ -98,6 +99,7 @@ Each exists once; extend it instead of adding a second (AGENTS.md,
 | Rate limits and concurrent slots | rho-kit `app/ratelimit` `KeyedLimiter` (registered in `internal/app/limits`, a module's via `Module.Limits` and `Core.LimiterOf`); rho-kit `runtime/concurrency` `KeyedSlots` |
 | Sign-in at an outside service, token refresh | rho-kit `auth/oauth2` `Connector` |
 | A realtime event or notification in the change's transaction | `internal/outbox` `Writer.Write`; `Core.Events` in a module |
+| Many writes in one transaction that others wait for | `internal/onetrip`: `Do`; `Writer.Write` takes many entries |
 | A worker that drains a leased queue | rho-kit `runtime/batchworker` `New` around `DrainLeased` |
 | A background round | `module.Every` via `Core.Background`; `module.Round` |
 | A large file read at any offset | rho-kit `infra/storage` `OpenReaderAt` |

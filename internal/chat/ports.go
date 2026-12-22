@@ -20,12 +20,13 @@ import (
 type Store interface {
 	// InTx runs fn with a Store whose writes commit together or not at all.
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
-	// Emit writes a realtime event; only inside InTx, so it commits with
-	// the change it reports.
-	Emit(ctx context.Context, e Event) error
+	// Emit writes realtime events, in their order; only inside InTx, so
+	// they commit with the change they report. Many members of one channel
+	// that left follow each other for it to write them together.
+	Emit(ctx context.Context, events ...Event) error
 	// Notify writes what notify is asked for into the outbox; only inside
 	// InTx, so notifications go out exactly when the change commits.
-	Notify(ctx context.Context, m notify.Message) error
+	Notify(ctx context.Context, messages ...notify.Message) error
 
 	ReactionStore
 	AcknowledgementStore
@@ -196,9 +197,9 @@ type Accounts interface {
 	// Directable is Addable for a direct conversation: a person's service
 	// account for anyone too.
 	Directable(ctx context.Context, ids []uuid.UUID) error
-	// ServiceAccountsOwnedBy returns the ids of the person's own service
+	// ServiceAccountsOf returns the ids of each person's own service
 	// accounts, which leave a channel with them.
-	ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error)
+	ServiceAccountsOf(ctx context.Context, ownerIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
 	// ServiceAccountOwner is the owner of a person's service account, the
 	// zero UUID for any other account; it joins only where its owner is.
 	ServiceAccountOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)

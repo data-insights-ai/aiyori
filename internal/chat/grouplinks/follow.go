@@ -19,32 +19,39 @@ import (
 
 // Follow makes the channels linked to the group follow one of its
 // people: a member joins those they are not in, through the group; one
-// who left it leaves those they came to only through it, and a member
-// those whose link went (unlinkIf leaves most of a large group to it, as
-// Link does the joins). It checks no caller: the groups module calls it
+// who left it leaves those they came to only through it. Link leaves most
+// of a large group's joins to it. It checks no caller: the groups module calls it
 // once the change committed, locking the group shared so no later change
 // of the same person overtakes it, and calls it again should it fail.
-// Running it twice changes nothing.
+// Running it twice changes nothing. It holds one channel after another
+// until the caller's transaction ends, so it takes them all in the order
+// of their ids, whether it joins or leaves.
 // since is when the person joined the group: one taken out of a channel
 // by hand after that stays out (docs/explanation/user-groups.md).
 func (s *Service) Follow(ctx context.Context, groupID, userID uuid.UUID, member bool, since time.Time) error {
+	all, err := s.store.ChannelsThroughGroup(ctx, groupID, userID)
+	if err != nil {
+		return err
+	}
+	linked := map[uuid.UUID]bool{}
 	if member {
 		links, err := s.store.GroupLinksOfGroup(ctx, groupID)
 		if err != nil {
 			return err
 		}
 		for _, l := range links {
-			if err := s.join(ctx, l.ChannelID, groupID, userID, since); err != nil {
-				return err
-			}
+			linked[l.ChannelID] = true
+			all = append(all, l.ChannelID)
 		}
 	}
-	through, err := s.store.ChannelsThroughGroup(ctx, groupID, userID)
-	if err != nil {
-		return err
-	}
-	for _, channelID := range through {
-		if err := s.leave(ctx, channelID, groupID, userID, member); err != nil {
+	slices.SortFunc(all, uuid.UUID.Compare)
+	for _, channelID := range slices.Compact(all) {
+		if linked[channelID] {
+			err = s.join(ctx, channelID, groupID, userID, since)
+		} else {
+			_, err = s.leave(ctx, Followed{channelID, groupID}, []uuid.UUID{userID}, member)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -160,77 +167,111 @@ func (s *Service) alsoThrough(ctx context.Context, tx Store, events *chat.Events
 	return tx.AddMemberGroup(ctx, channelID, userID, groupID)
 }
 
-// leave forgets that the person came through the group; when it was the
-// last group they came through, they leave the channel. An owner stays:
-// a promotion is a hand's choice. One in the group still (member) leaves
-// only when the channel follows it no more.
-func (s *Service) leave(ctx context.Context, channelID, groupID, userID uuid.UUID, member bool) error {
-	if done, err := followed(ctx, s.store, channelID, groupID, member); err != nil || done {
-		return err
+// leave takes people out of a channel whom only the group kept there
+// (takeOut). Those still in the group (member) leave only when the channel
+// follows it no more.
+func (s *Service) leave(ctx context.Context, f Followed, people []uuid.UUID, member bool) (int, error) {
+	if done, err := followed(ctx, s.store, f, member); err != nil || done {
+		return 0, err
 	}
-	owned, err := s.k.Accounts().ServiceAccountsOwnedBy(ctx, userID)
-	if err != nil {
-		return fmt.Errorf("look up service accounts: %w", err)
-	}
-	left := false
-	var withThem []uuid.UUID
-	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+	var out left
+	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		out = left{}
 		// The channel first, as join takes it: a join through another
 		// group commits its row before this reads what is left.
-		if _, err := tx.ChannelForUpdate(ctx, channelID); err != nil {
+		if _, err := tx.ChannelForUpdate(ctx, f.ChannelID); err != nil {
 			return err
 		}
 		// Linked again meanwhile.
-		if done, err := followed(ctx, tx, channelID, groupID, member); err != nil || done {
+		if done, err := followed(ctx, tx, f, member); err != nil || done {
 			return err
 		}
-		if goes, err := dropGroup(ctx, tx, events, channelID, groupID, userID); err != nil || !goes {
-			return err
+		var err error
+		if out, err = s.takeOut(ctx, tx, events, f, people); err == nil && out.stayed {
+			events.Add(chat.ChannelEvent(chat.GroupLinksChanged, f.ChannelID))
 		}
-		if withThem, err = channels.RemoveWithOwned(ctx, tx, events, channelID, userID, owned, s.k.Now()); err != nil {
-			return err
-		}
-		left = true
-		return tx.Notify(ctx, notice(channelID, groupID, userID, SourceLeft))
+		return err
 	})
-	if err == nil && left {
-		s.k.Record(ctx, identity.Principal{}, audit.MemberRemoved, chat.MemberTarget(channelID, userID),
-			map[string]string{"group": groupID.String(), "reason": "group"})
-		channels.RecordOwnedLeft(ctx, s.k, identity.Principal{}, channelID, userID, withThem)
+	if err != nil {
+		return 0, err
 	}
-	return err
+	s.recordLeft(ctx, out)
+	return len(out.people), nil
 }
 
-// dropGroup forgets that the person came through the group, and reports
-// whether nothing else keeps them in the channel.
-func dropGroup(ctx context.Context, tx Store, events *chat.Events, channelID, groupID, userID uuid.UUID) (bool, error) {
-	dropped, err := tx.DropMemberGroup(ctx, channelID, userID, groupID)
-	if err != nil || !dropped {
-		return false, err
-	}
-	rest, err := tx.MemberGroups(ctx, channelID, userID)
-	if err != nil {
-		return false, err
-	}
-	m, err := tx.Member(ctx, channelID, userID)
-	if err != nil {
-		return false, err
-	}
-	if len(rest) > 0 || m.Role == chat.RoleOwner {
-		// Still a member, through one group fewer.
-		events.Add(chat.ChannelEvent(chat.GroupLinksChanged, channelID))
-		return false, nil
-	}
-	return true, nil
+// left are who left a channel with a group: people, the service accounts
+// of their own that left with them, by owner, and whether others stayed
+// who came through that group too.
+type left struct {
+	Followed
+	people   []uuid.UUID
+	withThem map[uuid.UUID][]uuid.UUID
+	stayed   bool
 }
 
-// followed reports whether the channel follows the group and the person is
-// one of its members (member): they stay then.
-func followed(ctx context.Context, s Store, channelID, groupID uuid.UUID, member bool) (bool, error) {
+// takeOut forgets in tx, which holds the channel, that people (nil for
+// everyone) came through the group. Those it was the last group of leave
+// the channel and are told; an owner stays: a promotion is a hand's
+// choice. All of them go in a few statements, as posting waits meanwhile.
+func (s *Service) takeOut(ctx context.Context, tx Store, events *chat.Events, f Followed, people []uuid.UUID) (left, error) {
+	leaving, stay, err := tx.LeaveGroup(ctx, f.ChannelID, f.GroupID, people)
+	if err != nil {
+		return left{}, err
+	}
+	out := left{Followed: f, people: leaving, stayed: len(stay) > 0}
+	if len(leaving) == 0 {
+		return out, nil
+	}
+	owned, err := s.k.Accounts().ServiceAccountsOf(ctx, leaving)
+	if err != nil {
+		return left{}, fmt.Errorf("look up service accounts: %w", err)
+	}
+	if out.withThem, err = channels.RemoveWithOwned(ctx, tx, events, f.ChannelID, leaving, owned, s.k.Now()); err != nil {
+		return left{}, err
+	}
+	notices := make([]notify.Message, len(leaving))
+	for i, userID := range leaving {
+		notices[i] = notice(f.ChannelID, f.GroupID, userID, SourceLeft)
+	}
+	return out, tx.Notify(ctx, notices...)
+}
+
+// recordLeft audits who left.
+func (s *Service) recordLeft(ctx context.Context, out left) {
+	for _, userID := range out.people {
+		s.k.Record(ctx, identity.Principal{}, audit.MemberRemoved, chat.MemberTarget(out.ChannelID, userID),
+			map[string]string{"group": out.GroupID.String(), "reason": "group"})
+		channels.RecordOwnedLeft(ctx, s.k, identity.Principal{}, out.ChannelID, userID, out.withThem[userID])
+	}
+}
+
+// Sweep takes out of every channel those who came through a group that is
+// linked there no more, and returns how many left. An unlink takes them
+// out itself; this finishes one of an earlier release whose work after
+// the answer was lost. The groups module calls it from time to time.
+func (s *Service) Sweep(ctx context.Context) (int, error) {
+	unfollowed, err := s.store.Unfollowed(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, f := range unfollowed {
+		gone, err := s.leave(ctx, f, nil, true)
+		if err != nil {
+			return n, err
+		}
+		n += gone
+	}
+	return n, nil
+}
+
+// followed reports whether the channel follows the group and its members
+// (member) are meant: they stay then.
+func followed(ctx context.Context, s Store, f Followed, member bool) (bool, error) {
 	if !member {
 		return false, nil
 	}
-	if _, err := s.GroupLink(ctx, channelID, groupID); errors.Is(err, chat.ErrNotFound) {
+	if _, err := s.GroupLink(ctx, f.ChannelID, f.GroupID); errors.Is(err, chat.ErrNotFound) {
 		return false, nil
 	} else if err != nil {
 		return false, err

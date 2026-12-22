@@ -28,7 +28,7 @@ type Closing interface {
 	// not voted.
 	PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
 	// Notify asks notify in the transaction (chat.Store).
-	Notify(ctx context.Context, m notify.Message) error
+	Notify(ctx context.Context, messages ...notify.Message) error
 	// Large reports whether the conversation is large (ADR 0032).
 	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
 	// An anonymous poll is sealed at closing (Seal), under the holds'

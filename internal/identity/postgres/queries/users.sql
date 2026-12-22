@@ -147,9 +147,9 @@ UPDATE identity.users SET sign_on_refused_at = @at
 WHERE id = @id AND (sign_on_refused_at IS NULL OR sign_on_refused_at <= @since);
 
 -- name: ServiceAccountsOwnedBy :many
--- A person's own service accounts, disabled ones too, oldest first.
-SELECT * FROM identity.users WHERE owner_id = $1 AND kind = 'service' AND deleted_at IS NULL ORDER BY created_at, id;
+-- People's own service accounts, disabled ones too, oldest first.
+SELECT * FROM identity.users WHERE owner_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND kind = 'service' AND deleted_at IS NULL ORDER BY created_at, id;
 
 -- name: ServiceAccountsOwnedByForWork :many
 -- ServiceAccountsOwnedBy for the work role, which reads the accounts view.
-SELECT * FROM identity.accounts WHERE owner_id = $1 AND kind = 'service' ORDER BY created_at, id;
+SELECT * FROM identity.accounts WHERE owner_id = ANY(sqlc.arg(owner_ids)::uuid[]) AND kind = 'service' ORDER BY created_at, id;

@@ -66,10 +66,27 @@ func (s *Store) AddMemberGroup(ctx context.Context, channelID, userID, groupID u
 	return s.q(ctx).AddMemberGroup(ctx, gen.AddMemberGroupParams{ChannelID: channelID, UserID: userID, GroupID: groupID})
 }
 
-// DropMemberGroup implements grouplinks.Store.
-func (s *Store) DropMemberGroup(ctx context.Context, channelID, userID, groupID uuid.UUID) (bool, error) {
-	rows, err := s.q(ctx).DropMemberGroup(ctx, gen.DropMemberGroupParams{ChannelID: channelID, UserID: userID, GroupID: groupID})
-	return rows == 1, err
+// LeaveGroup implements grouplinks.Store.
+func (s *Store) LeaveGroup(ctx context.Context, channelID, groupID uuid.UUID, people []uuid.UUID) (leave, stay []uuid.UUID, err error) {
+	rows, err := s.q(ctx).LeaveGroup(ctx, gen.LeaveGroupParams{ChannelID: channelID, GroupID: groupID, People: people})
+	for _, r := range rows {
+		if r.Leaves {
+			leave = append(leave, r.UserID)
+		} else {
+			stay = append(stay, r.UserID)
+		}
+	}
+	return leave, stay, err
+}
+
+// Unfollowed implements grouplinks.Store.
+func (s *Store) Unfollowed(ctx context.Context) ([]grouplinks.Followed, error) {
+	rows, err := s.q(ctx).Unfollowed(ctx)
+	out := make([]grouplinks.Followed, len(rows))
+	for i, r := range rows {
+		out[i] = grouplinks.Followed(r)
+	}
+	return out, err
 }
 
 // MemberGroups implements grouplinks.Store.
@@ -85,11 +102,6 @@ func (s *Store) MemberGroupsOfChannel(ctx context.Context, channelID uuid.UUID) 
 		out[r.UserID] = append(out[r.UserID], r.GroupID)
 	}
 	return out, err
-}
-
-// MembersThroughGroup implements grouplinks.Store.
-func (s *Store) MembersThroughGroup(ctx context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error) {
-	return s.q(ctx).MembersThroughGroup(ctx, gen.MembersThroughGroupParams{ChannelID: channelID, GroupID: groupID})
 }
 
 // ChannelsThroughGroup implements grouplinks.Store.

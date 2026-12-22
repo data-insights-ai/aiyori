@@ -264,23 +264,26 @@ func (s *Store) EraseMember(ctx context.Context, userID uuid.UUID, created bool)
 	return s.pool.InTx(ctx, func(ctx context.Context) error { return erase(s.q(ctx)) })
 }
 
-// EmitMember implements groups.Store: on the person's own topic, which a
+// EmitMembers implements groups.Store: on each person's own topic, which a
 // module hears from (module.Provides.Emits).
-func (s *Store) EmitMember(ctx context.Context, groupID, userID uuid.UUID, added bool) error {
+func (s *Store) EmitMembers(ctx context.Context, groupID uuid.UUID, added bool, userIDs ...uuid.UUID) error {
 	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
-		return errors.New("groups/postgres: EmitMember outside InTx")
+		return errors.New("groups/postgres: EmitMembers outside InTx")
 	}
 	kind := groups.EventMemberRemoved
 	if added {
 		kind = groups.EventMemberAdded
 	}
-	payload, err := json.Marshal(map[string]string{"type": kind, "groupId": groupID.String(), "userId": userID.String()}, json.Deterministic(true))
-	if err != nil {
-		return fmt.Errorf("encode event: %w", err)
+	entries := make([]outbox.Entry, len(userIDs))
+	for i, userID := range userIDs {
+		payload, err := json.Marshal(map[string]string{"type": kind, "groupId": groupID.String(), "userId": userID.String()}, json.Deterministic(true))
+		if err != nil {
+			return fmt.Errorf("encode event: %w", err)
+		}
+		entries[i] = outbox.Live(identity.UserTopic(userID), kind, payload)
 	}
-	err = s.events.Write(ctx, outbox.Live(identity.UserTopic(userID), kind, payload))
-	if err != nil {
-		return fmt.Errorf("write event: %w", err)
+	if err := s.events.Write(ctx, entries...); err != nil {
+		return fmt.Errorf("write the members' events: %w", err)
 	}
 	return nil
 }

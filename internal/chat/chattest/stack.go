@@ -267,7 +267,7 @@ func (s *Store) RemoveOnWrite(t testing.TB, channelID, userID uuid.UUID) {
 		if id != channelID {
 			return
 		}
-		if err := tx.(*Store).DeleteMember(t.Context(), channelID, userID); err != nil && !errors.Is(err, chat.ErrNotFound) {
+		if err := tx.(*Store).DeleteMembers(t.Context(), channelID, []uuid.UUID{userID}); err != nil && !errors.Is(err, chat.ErrNotFound) {
 			t.Error(err)
 		}
 	})

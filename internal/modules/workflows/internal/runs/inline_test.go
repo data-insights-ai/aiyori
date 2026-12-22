@@ -8,11 +8,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
 
 // copiedFlow is an incoming webhook's copy with a step after its post.
@@ -97,7 +99,12 @@ func TestACopiedWebhookRefusesBeforeARun(t *testing.T) {
 }
 
 // onceKey is a request's Idempotency-Key: the message it posted.
-type onceKey struct{ posted uuid.UUID }
+type onceKey struct {
+	name   string
+	posted uuid.UUID
+}
+
+func (k *onceKey) Key() string { return k.name }
 
 func (k *onceKey) Posted() uuid.UUID { return k.posted }
 
@@ -108,7 +115,7 @@ func (k *onceKey) Note(_ context.Context, id uuid.UUID) error { k.posted = id; r
 func TestACopiedWebhooksKeyPostsOnce(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(copiedFlow)
-	key := &onceKey{}
+	key := &onceKey{name: "build-7"}
 	with := integrations.CopiedPost{Once: key}
 	first, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
 	if err != nil {
@@ -120,5 +127,138 @@ func TestACopiedWebhooksKeyPostsOnce(t *testing.T) {
 	}
 	if posts, queued := w.chat.posted(), w.store.Enqueued(); len(posts) != 1 || len(queued) != 1 {
 		t.Errorf("posts %+v, runs %v; want one of each", posts, queued)
+	}
+}
+
+// lostBeforeItsPost sends body with the key name and loses its server once
+// the run is there and before its message is.
+func (w *world) lostBeforeItsPost(wf uuid.UUID, name, body string) {
+	w.t.Helper()
+	defer func() {
+		if recover() == nil {
+			w.t.Fatal("the request was not lost")
+		}
+	}()
+	w.chat.posting = func() { panic("the server is lost") }
+	_, err := w.runs.PostCopied(context.Background(), wf, []byte(body), integrations.CopiedPost{Once: &onceKey{name: name}})
+	w.t.Fatal(err)
+}
+
+// webhookRuns are the runs of a copied webhook's workflow.
+func (w *world) webhookRuns(wf uuid.UUID) []runs.Detail {
+	w.t.Helper()
+	list, _, err := w.runs.List(w.as(w.owner), wf, uuid.UUID{}, 100)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return list
+}
+
+// A retry goes on with the run of a request whose server was lost between
+// the run and its post, also once the run's job posted without the key.
+func TestACopiedWebhooksRetryGoesOnWithItsRun(t *testing.T) {
+	for name, meanwhile := range map[string]func(*world, uuid.UUID){
+		"nothing moved the run": func(*world, uuid.UUID) {},
+		"its job posted": func(w *world, run uuid.UUID) {
+			if err := w.runs.Advance(context.Background(), run); err != nil {
+				w.t.Fatal(err)
+			}
+		},
+		"its job ended it": func(w *world, run uuid.UUID) {
+			if err := w.runs.Advance(context.Background(), run); err != nil {
+				w.t.Fatal(err)
+			}
+			w.work()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(copiedFlow)
+			w.lostBeforeItsPost(wf.ID, "build-7", `{"text":"built"}`)
+			meanwhile(w, w.webhookRuns(wf.ID)[0].ID)
+			before := len(w.chat.posted())
+			fetched := func(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+				t.Error("the retry fetched the files again")
+				return nil, nil
+			}
+			got, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`),
+				integrations.CopiedPost{Once: &onceKey{name: "build-7"}, Attach: fetched})
+			if err != nil {
+				t.Fatal(err)
+			}
+			posts := w.chat.posted()
+			if len(posts) != max(before, 1) || posts[0].id != got.ID || posts[0].text != "built" {
+				t.Errorf("posts %+v after %d, answered %s; want the first request's message once", posts, before, got.ID)
+			}
+			if all := w.webhookRuns(wf.ID); len(all) != 1 {
+				t.Errorf("runs %+v, want the first request's alone", all)
+			}
+		})
+	}
+}
+
+// The key keeps to its body and its 24 hours, and a request over the
+// hour's runs leaves it free.
+func TestACopiedWebhooksKeyIsItsRequests(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(copiedFlow)
+	w.lostBeforeItsPost(wf.ID, "build-7", `{"text":"built"}`)
+	send := func(name, body string) (chat.MessageView, error) {
+		return w.runs.PostCopied(context.Background(), wf.ID, []byte(body), integrations.CopiedPost{Once: &onceKey{name: name}})
+	}
+	if _, err := send("build-7", `{"text":"broken"}`); !errors.Is(err, integrations.ErrKeyReused) {
+		t.Errorf("another body: %v, want ErrKeyReused", err)
+	}
+	w.now = w.now.Add(23 * time.Hour) // the next day
+	first, err := send("build-7", `{"text":"built"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(2 * time.Hour)
+	later, err := send("build-7", `{"text":"broken"}`)
+	if err != nil || later.ID == first.ID {
+		t.Errorf("the key after its 24 hours: %s, %v; want a new message", later.ID, err)
+	}
+	for err == nil {
+		_, err = send(uuid.NewV7().String(), `{"text":"built"}`)
+	}
+	_, over := send("build-8", `{"text":"built"}`)
+	if !errors.Is(err, integrations.ErrRateLimited) || !errors.Is(over, integrations.ErrRateLimited) {
+		t.Fatalf("over the hour's runs: %v, %v", err, over)
+	}
+	w.now = w.now.Add(2 * time.Hour)
+	if _, err := send("build-8", `{"text":"built"}`); err != nil {
+		t.Errorf("the retry an hour later: %v", err)
+	}
+}
+
+// A message its run posted that is edited, deleted or removed since comes
+// back marked so, and none is posted in its place.
+func TestACopiedWebhooksRetryTellsItsMessageChanged(t *testing.T) {
+	for name, change := range map[string]func(*fakeChat, uuid.UUID, time.Time){
+		"edited": func(c *fakeChat, id uuid.UUID, at time.Time) {
+			m := c.messages[id]
+			m.EditedAt = &at
+			c.messages[id] = m
+		},
+		"removed": func(c *fakeChat, id uuid.UUID, _ time.Time) { delete(c.messages, id) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(copiedFlow)
+			w.lostBeforeItsPost(wf.ID, "build-7", `{"text":"built"}`)
+			if err := w.runs.Advance(context.Background(), w.webhookRuns(wf.ID)[0].ID); err != nil {
+				t.Fatal(err)
+			}
+			id := w.chat.posted()[0].id
+			change(w.chat, id, w.now)
+			got, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), integrations.CopiedPost{Once: &onceKey{name: "build-7"}})
+			if err != nil || got.ID != id || (got.EditedAt == nil && got.DeletedAt == nil) {
+				t.Errorf("%+v, %v; want %s, changed", got, err, id)
+			}
+			if posts := w.chat.posted(); len(posts) != 1 {
+				t.Errorf("posts %+v, want one", posts)
+			}
+		})
 	}
 }

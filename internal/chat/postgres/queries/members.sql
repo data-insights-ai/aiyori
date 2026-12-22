@@ -46,8 +46,8 @@ SELECT count(*) FROM chat.members WHERE channel_id = $1;
 SELECT count(*) FROM (SELECT 1 FROM chat.members WHERE channel_id = sqlc.arg(channel_id)
     ORDER BY user_id LIMIT sqlc.arg(most)) m;
 
--- name: DeleteMember :execrows
-DELETE FROM chat.members WHERE channel_id = $1 AND user_id = $2;
+-- name: DeleteMembers :execrows
+DELETE FROM chat.members WHERE channel_id = $1 AND user_id = ANY(sqlc.arg(user_ids)::uuid[]);
 
 -- name: MarkRead :exec
 -- Moves the read position forward only, so an older tab cannot move it

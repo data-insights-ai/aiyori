@@ -98,7 +98,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	notePosted(ctx, p.m)
+	notePosted(ctx, a.step.Path, p.m)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String()})}, nil
 }
 
@@ -141,7 +141,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx)
+	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx, a.step.Path)
 	if with != nil {
 		with(&msg)
 	}

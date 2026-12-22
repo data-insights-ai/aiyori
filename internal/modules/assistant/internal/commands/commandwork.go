@@ -263,7 +263,12 @@ func (w *CommandWorker) stream(ctx context.Context, r runs.Run, p prepared, answ
 	st := rs.Start(p.call)
 	r.AssistantVersion = p.version
 	end := rs.Loop(ctx, runCtx, st)
-	text := shown(p, searching.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String()))
+	text, err := searching.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String())
+	if err != nil {
+		// Written and paid for, as an answer is.
+		w.log.LogAttrs(ctx, slog.LevelWarn, "a command's answer without its links", slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+	text = shown(p, text)
 	out := answering.Done(text, st.Usage)
 	switch {
 	case end.Refused != nil:

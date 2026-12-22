@@ -296,6 +296,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 		if m, ok := c.messages[in.Once.Posted()]; ok {
 			return m, nil
 		}
+		if in.Once.Posted() != (uuid.UUID{}) {
+			return chat.MessageView{}, chat.ErrNotFound // removed since
+		}
 		if err := in.Once.Note(ctx, in.ID); err != nil {
 			return chat.MessageView{}, err
 		}

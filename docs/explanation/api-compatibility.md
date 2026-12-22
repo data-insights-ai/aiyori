@@ -48,7 +48,9 @@ crashed; nothing compared the contract between releases.
   committed and before the answer was kept leaves the key locked for 2
   minutes. A post (`postMessage`, `quoteMessage`, an incoming webhook)
   names its message beside the key in its own transaction, so its retry
-  gets that message and posts no second one. Any other operation runs
+  gets that message and posts no second one. An incoming webhook that
+  became a workflow starts its run under the key first, so the retry goes
+  on with that run, whatever the run did meanwhile. Any other operation runs
   again then, so a create may be there twice: that is the limit of the
   key, and a client that must not repeat such a request looks for what it
   created before it retries after an answer lost for that long. The rule

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -26,6 +27,11 @@ import (
 // Name is the module's name: its schema and fragment.
 const Name = groups.ModuleName
 
+// sweepEvery is how often those are looked for whom a group brought into a
+// channel that follows it no more (Service.Sweep): only work an earlier
+// release lost leaves any.
+const sweepEvery = 15 * time.Minute
+
 // Module is the user groups, on the module's schema.
 func Module() module.Module {
 	return On(func(core module.Core) groups.Store { return postgres.NewStore(core.Pool, core.Events) })
@@ -39,6 +45,9 @@ func On(newStore func(module.Core) groups.Store) module.Module {
 			Providers: providers(core), Channels: channels(core)})
 		claimed := claims.New(service)
 		claimsPort := switchedClaims{on: func() bool { return core.On(Name) }, claims: claimed}
+		if core.Background != nil {
+			core.Background("group-leavers", module.Round(core.Logger, "group leavers round", sweepEvery, service.Sweep))
+		}
 		follow := hear(func(ctx context.Context, e memberEvent) error { return service.Follow(ctx, e.GroupID, e.UserID) })
 		recheck := hear(func(ctx context.Context, e memberEvent) error { return service.Recheck(ctx, e.GroupID) })
 		linker := hear(func(ctx context.Context, e memberEvent) error {

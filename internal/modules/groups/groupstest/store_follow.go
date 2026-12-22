@@ -20,12 +20,14 @@ type MemberEvent struct {
 	Added       bool
 }
 
-// EmitMember implements groups.Store: in a transaction only.
-func (s *Store) EmitMember(_ context.Context, groupID, userID uuid.UUID, added bool) error {
+// EmitMembers implements groups.Store: in a transaction only.
+func (s *Store) EmitMembers(_ context.Context, groupID uuid.UUID, added bool, userIDs ...uuid.UUID) error {
 	if !s.m.InTx() {
 		return moduletest.ErrOutsideTx
 	}
-	s.data().memberEvents = append(s.data().memberEvents, MemberEvent{groupID, userID, added})
+	for _, userID := range userIDs {
+		s.data().memberEvents = append(s.data().memberEvents, MemberEvent{groupID, userID, added})
+	}
 	return nil
 }
 

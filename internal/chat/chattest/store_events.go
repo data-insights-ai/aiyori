@@ -70,27 +70,39 @@ func (l changeLog) clone() changeLog {
 }
 
 // Emit implements chat.Store.
-func (s *Store) Emit(_ context.Context, e chat.Event) error {
+func (s *Store) Emit(_ context.Context, events ...chat.Event) error {
 	if !s.inTx {
 		return errors.New("chattest: Emit outside InTx")
 	}
-	if e.Positioned() {
-		e.Seq = s.position(e)
+	for _, e := range events {
+		if e.Positioned() {
+			e.Seq = s.position(e)
+		}
+		if userID, ok := e.Personal(); ok {
+			s.data.log.personal = append(s.data.log.personal, fakePersonal{userID: userID, tx: s.data.log.tx, at: s.data.now(),
+				change: changes.Personal{Kind: e.Type, ChannelID: e.ChannelID, MessageID: e.MessageID, ThreadRootID: e.ThreadRootID}})
+		}
+		s.data.events = append(s.data.events, e)
 	}
-	if userID, ok := e.Personal(); ok {
-		s.data.log.personal = append(s.data.log.personal, fakePersonal{userID: userID, tx: s.data.log.tx, at: s.data.now(),
-			change: changes.Personal{Kind: e.Type, ChannelID: e.ChannelID, MessageID: e.MessageID, ThreadRootID: e.ThreadRootID}})
-	}
-	s.data.events = append(s.data.events, e)
 	return nil
 }
 
 // Notify implements chat.Store.
-func (s *Store) Notify(_ context.Context, m notify.Message) error {
+func (s *Store) Notify(_ context.Context, messages ...notify.Message) error {
 	if !s.inTx {
 		return errors.New("chattest: Notify outside InTx")
 	}
-	s.data.notices = append(s.data.notices, m)
+	s.data.notices = append(s.data.notices, messages...)
+	return nil
+}
+
+// InsertSystemLines implements channels.Store.
+func (s *Store) InsertSystemLines(ctx context.Context, lines []chat.Message) error {
+	for _, m := range lines {
+		if err := s.InsertMessage(ctx, m); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
