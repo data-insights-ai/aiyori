@@ -6,6 +6,8 @@ import { http as anyHttp, HttpResponse } from 'msw';
 
 import { api } from '../../../../api/client';
 import { server } from '../../../../mocks/server';
+import { resetKept } from '../../../../ui/keptState';
+import { endAccount } from '../../../identity';
 import { engineering, fieldText, general, renderChat, send } from '../../testing';
 
 const box = (name = 'general') => screen.findByRole('textbox', { name: `Message #${name}` });
@@ -28,10 +30,11 @@ function heldPosts() {
   );
   return {
     posted,
-    answer: async (fails = false) => {
+    answer: async (fails = false, before?: () => void) => {
       await waitFor(() => {
         expect(waiting).not.toHaveLength(0);
       });
+      before?.();
       waiting.shift()?.(fails);
     },
   };
@@ -116,6 +119,50 @@ test('a message that fails after the person left says so and waits in its field'
   await waitFor(async () => {
     expect(await drafts()).toContain('please read');
   });
+});
+
+test('signing out ends what is on its way: no text comes back, the next message stays', async () => {
+  const posts = heldPosts();
+  renderChat(`/channels/${general}`);
+  const field = await box();
+  await send(field, 'on its way');
+  await send(field, 'behind it');
+  await posts.answer(true, endAccount);
+  // Another call and its answer: what the failed one leads to is through.
+  await act(() => api.GET('/channels'));
+  expect(posts.posted).toEqual(['on its way']);
+  expect(fieldText(field)).toBe('');
+});
+
+test('a file still uploading as its person signs out is not touched as the next one', async () => {
+  let land: () => void = () => undefined;
+  const landed = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  const uploading = vi.fn();
+  const deleted = vi.fn(() => new HttpResponse(null, { status: 204 }));
+  server.use(
+    anyHttp.post('/api/v1/channels/:id/attachments', async () => {
+      uploading();
+      await landed;
+      return undefined;
+    }),
+    anyHttp.delete('/api/v1/attachments/:id', deleted),
+  );
+  renderChat(`/channels/${general}`);
+  drop(await box(), new File(['x'], 'plan.txt'));
+  await waitFor(() => {
+    expect(uploading).toHaveBeenCalled();
+  });
+  act(() => {
+    endAccount();
+    resetKept();
+  });
+  land();
+  await act(() => api.GET('/channels'));
+  await act(() => api.GET('/channels'));
+  expect(deleted).not.toHaveBeenCalled();
+  expect(screen.queryByText('plan.txt')).not.toBeInTheDocument();
 });
 
 const drop = (field: HTMLElement, file: File) => {

@@ -50,7 +50,10 @@ function inWorker(userId: string, lost: () => void): Running {
   };
   const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextId = 0;
+  let closed = false;
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
+    // What it asked for before it was ended would go out as the next person.
+    if (closed) return;
     const m = event.data;
     if (m.kind === 'vanished') {
       lost();
@@ -73,7 +76,6 @@ function inWorker(userId: string, lost: () => void): Running {
       },
     );
   };
-  let closed = false;
   const ops = new Proxy({} as EngineOps, {
     get:
       (_, op: keyof EngineOps) =>

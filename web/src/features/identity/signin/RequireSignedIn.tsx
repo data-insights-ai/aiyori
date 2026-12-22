@@ -16,7 +16,7 @@ import type { components } from '../../../api/schema.gen';
 import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
-import { forgetAccount, useMe } from '..';
+import { forgetAccount, useAgreeWithTabs, useMe } from '..';
 import { rememberAfterSignIn } from './afterSignIn';
 import { forgetPersonalStorage } from './personalStorage';
 
@@ -50,23 +50,7 @@ export function RequireSignedIn({
     forgetPersonalStorage();
     void forgetAccount(queryClient, true);
   }, [signedOut, queryClient]);
-  // A session that died quietly in this tab while another tab signed in as
-  // someone else: the next refetch of me is that person, with this tab's
-  // cache still the first one's. Nothing renders for them until it is gone.
-  const account = me.data?.id;
-  const [shown, setShown] = useState(account);
-  const switched = shown !== undefined && account !== undefined && shown !== account;
-  if (!switched && shown !== account) setShown(account);
-  useEffect(() => {
-    if (!switched) return;
-    let current = true;
-    void forgetAccount(queryClient, true).then(() => {
-      if (current) setShown(account);
-    });
-    return () => {
-      current = false;
-    };
-  }, [switched, account, queryClient]);
+  const switched = useSwitched(me.data?.id);
   if (switched) return <Loading label={t('ui.loading')} shape="app" />;
   if (me.isPending && me.fetchStatus === 'paused') return offline;
   if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;
@@ -125,4 +109,29 @@ function useSignedInTexts(): 'loading' | 'ready' | 'failed' {
     };
   }, [state]);
   return state;
+}
+
+/** Whether another person is signed in than the page last showed, until
+ * the account is forgotten. */
+function useSwitched(account: string | undefined): boolean {
+  const queryClient = useQueryClient();
+  // A session that died quietly in this tab while another tab signed in as
+  // someone else: the next refetch of me is that person, with this tab's
+  // cache still the first one's. Nothing renders for them until it is gone.
+  const [shown, setShown] = useState(account);
+  const switched = shown !== undefined && account !== undefined && shown !== account;
+  // While it is asked anew (useAgreeWithTabs), the one shown last stays known.
+  if (!switched && account !== undefined && shown !== account) setShown(account);
+  useAgreeWithTabs(account);
+  useEffect(() => {
+    if (!switched) return;
+    let current = true;
+    void forgetAccount(queryClient, true).then(() => {
+      if (current) setShown(account);
+    });
+    return () => {
+      current = false;
+    };
+  }, [switched, account, queryClient]);
+  return switched;
 }

@@ -9,6 +9,7 @@ import { ProblemError } from '../../../api/problem';
 import type { ComposerAction } from '../../slots';
 import { ErrorText } from '../../../ui/ErrorText';
 import { fetchGoogleAccounts, useConnectGoogle } from '../../google';
+import { sameAccount } from '../../identity';
 import { callTools, type MeetingTool } from '../meetingQueries';
 import { useCreateMeetingCall } from './callQueries';
 import { connectPath } from './connectSearch';
@@ -36,7 +37,7 @@ export const meetAction: ComposerAction = function useMeetAction(context) {
   const meet = (args: string, done: () => void) => {
     const title = args.trim();
     // Also once the person looks elsewhere (mutate()'s own callbacks do not).
-    create.mutateAsync({ ...(title === '' ? {} : { title }), ...thread }).then(
+    sameAccount(create.mutateAsync({ ...(title === '' ? {} : { title }), ...thread })).then(
       () => {
         setAsked(undefined);
         done();
@@ -46,14 +47,18 @@ export const meetAction: ComposerAction = function useMeetAction(context) {
         // A 409 is also an archived conversation or a deleted thread:
         // only without a Google account (Settings → Connectors) is it
         // the person's to connect.
-        void fetchGoogleAccounts(queries)
-          .then((list) => list.length === 0)
-          .catch(() => true)
-          .then((missing) => {
-            if (!missing) return;
+        const missing = fetchGoogleAccounts(queries).then(
+          (list) => list.length === 0,
+          () => true,
+        );
+        sameAccount(missing).then(
+          (first) => {
+            if (!first) return;
             setAsked({ tool: callTools[0] ?? 'google', title });
             done();
-          });
+          },
+          () => undefined, // signed out meanwhile
+        );
       },
     );
   };

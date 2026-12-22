@@ -8,10 +8,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useKeptState, writeKept } from '../../../../ui/keptState';
+import { accountSignal } from '../../../identity';
 import {
   composerPlace,
   dropQuote,
@@ -77,6 +78,8 @@ export function useOutgoing(p: {
   const cache = useQueryClient().getMutationCache();
   const [error = null, setError] = useKeptState<Error>(failedKey(place));
   const report = useReport(p);
+  // Whoever is signed in as the composer opens sends from it.
+  const [account] = useState(accountSignal);
   useShown(place);
   useEffect(() => {
     if (quoting) document.getElementById(fieldId)?.focus();
@@ -86,11 +89,12 @@ export function useOutgoing(p: {
     // One at a time, so they arrive in the order they were sent.
     scope: { id: `sending:${place}` },
     mutationFn: async (message: Leaving) => {
+      account.throwIfAborted();
       try {
         await message.deliver();
       } catch (e) {
         // Signed out meanwhile: the text is not the next account's.
-        if (!cache.getAll().some((m) => m.state.variables === message)) return;
+        account.throwIfAborted();
         giveTextBack(place, message.text);
         message.giveBack();
         writeKept(failedKey(place), e);
@@ -124,11 +128,11 @@ export function useOutgoing(p: {
       run({
         text: message.text,
         deliver: async () => {
-          onSent(
-            await (quoting
-              ? quote.mutateAsync({ messageId: quoting.id, body: { ...body, channelId } })
-              : post.mutateAsync(body)),
-          );
+          const posted = await (quoting
+            ? quote.mutateAsync({ messageId: quoting.id, body: { ...body, channelId } })
+            : post.mutateAsync(body));
+          account.throwIfAborted();
+          onSent(posted);
         },
         giveBack: () => {
           if (quoting) returnQuote(place, quoting);

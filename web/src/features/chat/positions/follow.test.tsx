@@ -7,10 +7,11 @@ import type { ReactNode } from 'react';
 import { retryWait, tryNow } from '../../../api/keepTrying';
 import { createQueryClient } from '../../../app/queryClient';
 import { server } from '../../../mocks/server';
+import { forgetAccount } from '../../identity';
 import { resetIdentityMock } from '../../identity/mocks/identity';
 import { state } from '../mocks/chatState';
 import { mockMessageFromBob } from '../mocks/fromBob';
-import { useMyChannels } from '../queries';
+import { chatKeys, useMyChannels } from '../queries';
 import { followPositions } from './following';
 
 /** Fails the next `times` reads of single entries of the list. */
@@ -68,4 +69,33 @@ test.each([
   await waitFor(() => {
     expect(unread()).toBe(before + 1);
   });
+});
+
+// The entries asked for as one person must not land in the next one's list.
+test('an entry still being read as its person signs out stays out of the next list', async () => {
+  resetIdentityMock(true);
+  const client = createQueryClient();
+  client.setQueryData(chatKeys.mine, []);
+  let land: () => void = () => undefined;
+  const landed = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  const reading = vi.fn();
+  server.use(
+    mswHttp.get('/api/v1/channels', async () => {
+      reading();
+      await landed;
+      return undefined;
+    }),
+  );
+  const direct = state.channels.find((c) => c.kind === 'direct')?.id ?? '';
+  const following = followPositions(client, { channel: direct, thread: '' }).catch(() => undefined);
+  await waitFor(() => {
+    expect(reading).toHaveBeenCalled();
+  });
+  await forgetAccount(client);
+  client.setQueryData(chatKeys.mine, []);
+  land();
+  await following;
+  expect(client.getQueryData(chatKeys.mine)).toEqual([]);
 });

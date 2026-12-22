@@ -3,6 +3,7 @@ import { Notice, NoticeTitle, toast } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { sameAccount } from '../identity';
 import { useTimeZone } from '../people';
 import { useListTime } from '../people/preferences';
 
@@ -25,7 +26,9 @@ export const remindAction: ComposerAction = function useRemindAction() {
     setBadCommand(parsed === undefined);
     if (!parsed) return;
     // Also once the person looks elsewhere (mutate()'s own callbacks do not).
-    reminder.mutateAsync({ text: parsed.text, remindAt: parsed.at.toISOString() }).then(
+    sameAccount(
+      reminder.mutateAsync({ text: parsed.text, remindAt: parsed.at.toISOString() }),
+    ).then(
       () => {
         done();
         toast({ title: t('schedule.reminders.set', { when: listTime(parsed.at) }) });

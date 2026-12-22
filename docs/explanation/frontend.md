@@ -152,6 +152,12 @@ check pass.
   callbacks, or after `mutateAsync`, never into the callbacks given to
   `mutate()`: those are skipped once the component is gone (ESLint
   refuses clean-up there).
+- What outlives its component (a draft being saved, a message or a file
+  on its way) belongs to the account that began it: it takes
+  `accountSignal()` as it starts, hands it to its requests and checks it
+  after every wait, so it ends as the person signs out or another one is
+  signed in, also in another tab (`src/features/identity/accountTime.ts`,
+  `otherTabs.ts`).
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes

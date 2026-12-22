@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { ProblemError } from '../../../api/problem';
 import { plainOnly } from '../../chat';
+import { accountSignal } from '../../identity';
 import { slot } from '../../slots';
 import { readKept, useKeptState, writeKept } from '../../../ui/keptState';
 import {
@@ -88,11 +89,28 @@ function withScan(f: DraftFile, latest: Map<string, Attachment>): DraftFile {
  * plain upload names it to the server. The size is checked here on the
  * file, and as it goes on the encrypted file, which is a little larger
  * (uploadFile). */
-async function sealedUpload(channelId: string, file: File, maxSize: number): Promise<Attachment> {
+async function sealedUpload(
+  channelId: string,
+  file: File,
+  maxSize: number,
+  account: AbortSignal,
+): Promise<Attachment> {
   if (file.size > maxSize) throw new ProblemError(413, 'Content Too Large');
   const sealing = slot('sealing')[0];
   if (!sealing) throw new Error('end-to-end encryption is not installed');
-  return sealing.upload(channelId, file, (f) => uploadFile(channelId, f, maxSize));
+  return sealing.upload(channelId, file, (f) => uploadFile(channelId, f, maxSize, account));
+}
+
+/** Uploads a file to where the composer writes. */
+async function uploadTo(
+  client: QueryClient,
+  to: { channelId: string; sealed: boolean; maxSize: number },
+  file: File,
+  account: AbortSignal,
+): Promise<Attachment> {
+  if (to.sealed) return sealedUpload(to.channelId, file, to.maxSize, account);
+  await plainOnly(client, to.channelId);
+  return uploadFile(to.channelId, file, to.maxSize, account);
 }
 
 /** The files of one composer: uploaded as soon as they are chosen, attached
@@ -123,16 +141,17 @@ export function useDraftAttachments(
     setFiles((all) => all.map((f) => (f.key === key ? { ...f, ...change } : f)));
   };
   const upload = (key: string, file: File) => {
-    const uploading = sealed
-      ? sealedUpload(channelId, file, limits.maxSize)
-      : plainOnly(client, channelId).then(() => uploadFile(channelId, file, limits.maxSize));
-    uploading.then(
+    const account = accountSignal();
+    const to = { channelId, sealed, maxSize: limits.maxSize };
+    uploadTo(client, to, file, account).then(
       (attachment) => {
         // Taken out while it was still uploading: the upload goes too.
         if (!filesAt(place).some((f) => f.key === key)) drop(attachment.id);
         else update(key, { status: 'ready', attachment });
       },
       (error: unknown) => {
+        // Signed out meanwhile: it is nothing of the next account's.
+        if (account.aborted) return;
         const tooLarge = error instanceof ProblemError && error.status === 413;
         update(key, { status: tooLarge ? 'tooLarge' : 'failed' });
       },

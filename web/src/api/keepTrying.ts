@@ -20,29 +20,34 @@ export function tryNow() {
  * Runs work the person does not see failing until it succeeds: after a
  * failure that may pass it waits (retryWait), or until the connection is
  * back, and tries again, `tries` times at most. What the server refuses
- * (a 4xx) fails at once.
+ * (a 4xx) fails at once, and so does work whose `signal` ended (its
+ * account's, accountSignal), also while it waits.
  */
 export async function keepTrying<T>(
   work: () => Promise<T>,
+  signal: AbortSignal,
   tries = Number.POSITIVE_INFINITY,
 ): Promise<T> {
   for (let failures = 0; ; failures++) {
+    signal.throwIfAborted();
     try {
       return await work();
     } catch (e) {
       const refused = e instanceof ProblemError && e.status < 500;
       if (refused || failures + 1 >= tries) throw e;
-      await pause(Math.min(retryWait.ms * 2 ** failures, longest));
+      signal.throwIfAborted();
+      await pause(Math.min(retryWait.ms * 2 ** failures, longest), signal);
     }
   }
 }
 
-function pause(ms: number): Promise<void> {
+function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const go = () => {
       clearTimeout(timer);
       stop();
       waiting.delete(go);
+      signal.removeEventListener('abort', go);
       resolve();
     };
     const timer = setTimeout(go, ms);
@@ -50,5 +55,6 @@ function pause(ms: number): Promise<void> {
       if (online) go();
     });
     waiting.add(go);
+    signal.addEventListener('abort', go);
   });
 }

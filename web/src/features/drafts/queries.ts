@@ -27,9 +27,14 @@ export const draftKey = (channelId: string, threadRootId: string | undefined) =>
 
 /** The person's draft for a channel, or for a thread in it, with its full
  * text (the list has snippets only); empty when there is none. */
-export async function readDraft(channelId: string, threadRootId: string | undefined) {
+export async function readDraft(
+  channelId: string,
+  threadRootId: string | undefined,
+  signal: AbortSignal,
+) {
   const { data, error, response } = await api.GET('/drafts', {
     params: { query: { channelId, ...(threadRootId === undefined ? {} : { threadRootId }) } },
+    signal,
   });
   if (error) fail(error, response);
   return data.items[0]?.markdown ?? '';
@@ -56,10 +61,12 @@ export function saveDraftOnExit(client: QueryClient, body: DraftRequest) {
 }
 
 /** Saves a draft; an empty text removes it. The server reads it: only of a
- * channel known to be plain. */
-export async function saveDraft(client: QueryClient, body: DraftRequest) {
+ * channel known to be plain. It fails once `account` (accountSignal) ended. */
+export async function saveDraft(client: QueryClient, body: DraftRequest, account: AbortSignal) {
   await plainOnly(client, body.channelId);
-  const { error, response } = await api.PUT('/drafts', { body });
+  account.throwIfAborted();
+  const { error, response } = await api.PUT('/drafts', { body, signal: account });
+  account.throwIfAborted();
   if (error) fail(error, response);
   void refreshLater(client, scheduleKeys.drafts);
 }

@@ -14,7 +14,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 
 import { createQueryClient } from '../../../app/queryClient';
 import { server } from '../../../mocks/server';
-import { identityKeys } from '..';
+import { accountSignal, identityKeys } from '..';
 import { resetIdentityMock } from '../mocks/identity';
 import { RequireSignedIn } from './RequireSignedIn';
 
@@ -45,6 +45,19 @@ function renderGuarded() {
   return queryClient;
 }
 
+/** The guarded page as it shows Ada, who is signed in. */
+async function signedInAsAda() {
+  resetIdentityMock(true);
+  const queryClient = renderGuarded();
+  const me = await waitFor(() => {
+    const data = queryClient.getQueryData<{ id: string; displayName: string }>(identityKeys.me);
+    if (!data) throw new Error('not signed in yet');
+    return data;
+  });
+  expect(await screen.findByText(me.displayName)).toBeInTheDocument();
+  return { queryClient, me };
+}
+
 test('a session that ended sends to sign in and clears the worker caches', async () => {
   const remove = vi.fn(() => Promise.resolve(true));
   vi.stubGlobal('caches', { keys: () => Promise.resolve(['aiyori-shell-1']), delete: remove });
@@ -59,14 +72,7 @@ test('a session that ended sends to sign in and clears the worker caches', async
 // Another tab signed in as Bob while this one's session ended quietly:
 // the page shows Bob only once nothing of the first account is cached.
 test('another person found signed in sees nothing of the first account', async () => {
-  resetIdentityMock(true);
-  const queryClient = renderGuarded();
-  const me = await waitFor(() => {
-    const data = queryClient.getQueryData<{ id: string; displayName: string }>(identityKeys.me);
-    if (!data) throw new Error('not signed in yet');
-    return data;
-  });
-  expect(await screen.findByText(me.displayName)).toBeInTheDocument();
+  const { queryClient, me } = await signedInAsAda();
   const privateMessages = ['chat', 'messages', 'leadership'];
   queryClient.setQueryData(privateMessages, {
     pages: [{ items: [{ body: 'the board meets on Friday' }] }],
@@ -79,19 +85,52 @@ test('another person found signed in sees nothing of the first account', async (
   expect(queryClient.getQueryData(privateMessages)).toBeUndefined();
 });
 
+// The tabs share the session's cookie: once Bob signed in in another tab,
+// this one's requests are his, before the server is asked again who it is.
+test('a tab that hears of another person ends the account and shows them', async () => {
+  const { queryClient, me } = await signedInAsAda();
+  queryClient.setQueryData(['chat', 'messages', 'leadership'], { pages: [] });
+  const account = accountSignal();
+  const ended = new Promise((resolve) => {
+    account.addEventListener('abort', resolve);
+  });
+  const otherTab = new BroadcastChannel('aiyori-account');
+  onTestFinished(() => {
+    otherTab.close();
+  });
+  server.use(
+    http.get('/api/v1/me', () => HttpResponse.json({ ...me, id: 'bob', displayName: 'Bob' })),
+  );
+  otherTab.postMessage('bob');
+  await ended;
+  expect(await screen.findByText('Bob')).toBeInTheDocument();
+  expect(queryClient.getQueryData(['chat', 'messages', 'leadership'])).toBeUndefined();
+});
+
+test('a tab of the same person changes nothing', async () => {
+  const { me } = await signedInAsAda();
+  const account = accountSignal();
+  const otherTab = new BroadcastChannel('aiyori-account');
+  const heard = new BroadcastChannel('aiyori-account');
+  onTestFinished(() => {
+    otherTab.close();
+    heard.close();
+  });
+  const delivered = new Promise((resolve) => {
+    heard.onmessage = resolve;
+  });
+  otherTab.postMessage(me.id);
+  await delivered;
+  expect(account.aborted).toBe(false);
+  expect(screen.getByText(me.displayName)).toBeInTheDocument();
+});
+
 // A drop of the network while the page asks again who is signed in (as
 // realtime's resync does) put "Something went wrong" in the whole app's
 // place until a reload. The person shown stays; only a page that knows
 // nobody yet says the server could not be reached.
 test('a failed refetch of who is signed in leaves the app as it is', async () => {
-  resetIdentityMock(true);
-  const queryClient = renderGuarded();
-  const me = await waitFor(() => {
-    const data = queryClient.getQueryData<{ displayName: string }>(identityKeys.me);
-    if (!data) throw new Error('not signed in yet');
-    return data;
-  });
-  expect(await screen.findByText(me.displayName)).toBeInTheDocument();
+  const { queryClient, me } = await signedInAsAda();
   server.use(http.get('/api/v1/me', () => HttpResponse.error()));
   await act(() => queryClient.refetchQueries({ queryKey: identityKeys.me }));
   expect(queryClient.getQueryState(identityKeys.me)?.status).toBe('error');

@@ -12,8 +12,11 @@ import { draftKey, readDraft, saveDraft } from './queries';
  * the draft; tests set it. */
 export const draftTiming = { delay: 800 };
 
-/** A composer's place, whose text is the draft. */
-export type DraftPlace = Pick<ComposerContext, 'channelId' | 'threadRootId' | 'kept'>;
+/** A composer's place, whose text is the draft, and the time of the
+ * account it is written by (accountSignal): with it every save ends. */
+export type DraftPlace = Pick<ComposerContext, 'channelId' | 'threadRootId' | 'kept'> & {
+  account: AbortSignal;
+};
 
 const storedKey = (p: DraftPlace) => `draft:${p.channelId}:${p.threadRootId ?? ''}`;
 
@@ -44,13 +47,13 @@ export function merged(text: string, stored: string | undefined, server: string)
   return text === '' ? server : `${server.trimEnd()}\n\n${text}`;
 }
 
-/** The saves under way, by query client and place. */
-const saves = new WeakMap<QueryClient, Map<string, Promise<void>>>();
+/** The saves under way, by account and place. */
+const saves = new WeakMap<AbortSignal, Map<string, Promise<void>>>();
 
 /** Resolves once no save of the place is under way, so a read of the
  * draft does not bring back what a save is about to replace. */
-export async function saved(client: QueryClient, p: DraftPlace): Promise<void> {
-  await saves.get(client)?.get(storedKey(p));
+export async function saved(p: DraftPlace): Promise<void> {
+  await saves.get(p.account)?.get(storedKey(p));
 }
 
 /**
@@ -58,11 +61,12 @@ export async function saved(client: QueryClient, p: DraftPlace): Promise<void> {
  * while one is under way is served by it, as it goes on until the server
  * holds the text as it is then. It waits for a message on its way, whose
  * text comes back should it fail, and tries again after a failure that may
- * pass; what the server refuses waits for the next change of the text.
+ * pass; what the server refuses waits for the next change of the text. It
+ * ends with the account the text was written by.
  */
 export function save(client: QueryClient, p: DraftPlace): Promise<void> {
-  const under = saves.get(client) ?? new Map<string, Promise<void>>();
-  saves.set(client, under);
+  const under = saves.get(p.account) ?? new Map<string, Promise<void>>();
+  saves.set(p.account, under);
   const key = storedKey(p);
   let run = under.get(key);
   if (!run) {
@@ -78,30 +82,32 @@ async function saveUntilStored(client: QueryClient, p: DraftPlace) {
   let more = true;
   while (more) {
     await p.kept.settled();
-    more = await keepTrying(() => saveOnce(client, p));
+    more = await keepTrying(() => saveOnce(client, p), p.account);
   }
 }
 
 /** Saves the text as it is now; false when the server holds it already. A
  * text written before the draft could be read is saved with what the
- * server holds, never over it. */
+ * server holds, never over it. What is kept here may be the next
+ * account's after every wait, so each looks whether this one's ended. */
 async function saveOnce(client: QueryClient, p: DraftPlace): Promise<boolean> {
+  const { account } = p;
   if (p.kept.text().trim() === '' && storedAt(p) === undefined) return false;
   if (storedAt(p) === undefined) {
-    const server = await readDraft(p.channelId, p.threadRootId);
+    const server = await readDraft(p.channelId, p.threadRootId, account);
+    account.throwIfAborted();
     setStoredAt(p, server);
     if (server !== '') p.kept.replace(merged(p.kept.text(), undefined, server));
   }
   const text = p.kept.text();
   const before = storedAt(p);
   if (!unsaved(text, before)) return false;
-  await saveDraft(client, bodyOf(p, text));
-  // Signed out meanwhile: nothing is kept of the person any more.
-  if (storedAt(p) === undefined) return false;
+  await saveDraft(client, bodyOf(p, text), account);
   const stored = text.trimEnd();
   setStoredAt(p, stored);
   // A read that began before the save would bring back the older text.
   await client.cancelQueries({ queryKey: draftKey(p.channelId, p.threadRootId) });
+  account.throwIfAborted();
   client.setQueryData(draftKey(p.channelId, p.threadRootId), stored);
   return true;
 }

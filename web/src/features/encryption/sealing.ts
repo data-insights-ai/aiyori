@@ -5,7 +5,7 @@
 // it; the message itself is encrypted in the crypto worker (ADR 0006).
 import { Explained } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
-import { onForgetAccount } from '../identity';
+import { accountSignal, onForgetAccount } from '../identity';
 import { ClockOff, type SealedFile, sealFile } from './crypto';
 import { activeEngine } from './engineClient';
 
@@ -20,10 +20,13 @@ export async function upload<A extends { id: string }>(
   file: File,
   send: (sealedFile: File) => Promise<A>,
 ): Promise<A> {
+  const account = accountSignal();
   const { bytes, key } = await sealFile(new Uint8Array(await file.arrayBuffer()));
   const uploaded = await send(
     new File([new Uint8Array(bytes)], 'file', { type: 'application/octet-stream' }),
   );
+  // Signed out meanwhile: its key is not the next account's.
+  account.throwIfAborted();
   sealed.set(uploaded.id, {
     attachmentId: uploaded.id,
     key,

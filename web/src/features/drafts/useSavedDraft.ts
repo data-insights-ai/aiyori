@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { accountSignal } from '../identity';
 import type { ComposerContext } from '../slots';
 import {
   bodyOf,
@@ -31,16 +32,19 @@ import { draftKey, fitsKeepalive, readDraft, saveDraftOnExit } from './queries';
 export function useSavedDraft(context: ComposerContext) {
   const { channelId, threadRootId, text, replaceText, sending } = context;
   const client = useQueryClient();
+  // Whoever is signed in as the composer opens writes in it.
+  const [account] = useState(accountSignal);
   // The place and its text, for what runs after a render or the composer.
-  const place = useRef<DraftPlace>(context);
+  const place = useRef<DraftPlace>({ ...context, account });
   useEffect(() => {
-    place.current = context;
+    place.current = { ...context, account };
   });
   const { data: server } = useQuery({
     queryKey: draftKey(channelId, threadRootId),
     queryFn: async () => {
-      await saved(client, place.current);
-      return readDraft(channelId, threadRootId);
+      await saved(place.current);
+      account.throwIfAborted();
+      return readDraft(channelId, threadRootId, account);
     },
   });
 
@@ -66,6 +70,7 @@ export function useSavedDraft(context: ComposerContext) {
   useEffect(() => {
     const waiting = () => {
       const p = place.current;
+      if (p.account.aborted) return undefined;
       const all = p.kept.unsent();
       return unsaved(all, storedAt(p)) ? bodyOf(p, all) : undefined;
     };

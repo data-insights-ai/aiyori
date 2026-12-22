@@ -2,6 +2,8 @@
 // Identity's shared base: the signed-in account, its queries, the passkey
 // ceremonies.
 export { PasskeyCancelled, PrfUnsupported, prfCeremonies } from './webauthn';
+export { accountSignal, endAccount, sameAccount } from './accountTime';
+export { useAgreeWithTabs } from './otherTabs';
 export { everyAgent } from './agents';
 export {
   forgetAccount,

@@ -11,6 +11,7 @@ import { setRealtimeSource } from '../realtime/source';
 import { invalidatorSettings } from '../realtime/invalidator';
 import { resetRealtimeStatus } from '../realtime/status';
 import { draftTiming } from '../features/drafts';
+import { endAccount } from '../features/identity';
 import { resetMocks } from '../mocks/handlers';
 import { server } from '../mocks/server';
 import { loadEditor } from '../features/chat/composer/lazyParts';
@@ -208,6 +209,7 @@ afterEach(async () => {
     resetNotAsked();
     resetTyping();
     resetWatching();
+    endAccount();
     resetKept();
     resetComposerRequests();
     resetSealedChannels();

@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Clock, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { sameAccount } from '../identity';
 import { useTimeZone } from '../people';
 import { useListTime } from '../people/preferences';
 
@@ -38,7 +39,7 @@ export function useSendLater(context: ComposerContext): ComposerView {
     onPick: setAt,
   };
   const send = async (at: Date, draft: { markdown: string; attachmentIds: string[] }) => {
-    await schedule.mutateAsync({
+    const scheduled = schedule.mutateAsync({
       channelId: context.channelId,
       markdown: draft.markdown,
       ...(draft.attachmentIds.length > 0 ? { attachmentIds: draft.attachmentIds } : {}),
@@ -48,6 +49,7 @@ export function useSendLater(context: ComposerContext): ComposerView {
         : { threadRootId: context.threadRootId, alsoInChannel: context.alsoInChannel }),
       ...(context.priority ? { priority: context.priority } : {}),
     });
+    await sameAccount(scheduled);
     toast({
       title: t('schedule.sendLater.done', { when: listTime(at) }),
       action: {
