@@ -129,3 +129,30 @@ func TestAMemberInvitesOnlySoManyPeopleADay(t *testing.T) {
 		}
 	}
 }
+
+// Whoever is demoted or disabled while their invitation is issued issues
+// none: their pending ones are revoked already, so it would be good again
+// once the rights return.
+func TestAnInvitationIsRefusedOnceItsIssuerLostTheRight(t *testing.T) {
+	for name, change := range map[string]func(*identitytest.Stack, identity.User) error{
+		"demoted": func(h *identitytest.Stack, u identity.User) error {
+			return h.Store.SetUserRole(t.Context(), u.ID, identity.RoleMember)
+		},
+		"disabled": func(h *identitytest.Stack, u identity.User) error {
+			return h.Store.SetUserDisabled(t.Context(), u.ID, &h.Now)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := identitytest.NewStack(t)
+			h.Admin()
+			bob := h.Admin()
+			asBob := h.As(bob.Token) // read before the change
+			if err := change(h, bob.User); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.Invitations.Invite(asBob, "carol@example.org", identity.RoleMember); !errors.Is(err, identity.ErrForbidden) {
+				t.Errorf("invited: %v, want ErrForbidden", err)
+			}
+		})
+	}
+}
