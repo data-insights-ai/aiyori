@@ -21,16 +21,21 @@ function isOwn(path: string): boolean {
   // What the browser reads differently from what is written ("//host",
   // "/\\host", "/a/../b", a line break) is not followed.
   if (url?.origin !== window.location.origin || url.pathname + url.search !== path) return false;
-  return !/^\/(sign-in|join|api)(\/|$)/.test(url.pathname);
+  return !signsIn(url.pathname) && !/^\/api(\/|$)/.test(url.pathname);
 }
+
+/** The pages that sign in themselves. */
+const signsIn = (path: string) => /^\/(sign-in|join)([/?]|$)/.test(path);
 
 // Signed out on purpose: the next sign-in, which may be someone else's,
 // starts at home.
 let left = false;
 
 /** Keeps path (with its query) for after sign-in; for `userId` alone,
- * whose session ended on it. */
+ * whose session ended on it. A page that signs in leaves the one kept: the
+ * person is on the way there already. */
 export function rememberAfterSignIn(path: string, userId?: string) {
+  if (signsIn(path)) return;
   sessionStorage.removeItem(key);
   sessionStorage.removeItem(ownerKey);
   if (left || path === '/' || !isOwn(path)) return;

@@ -5,17 +5,21 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import {
   Outlet,
   RouterProvider,
+  createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
 } from '@tanstack/react-router';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 
 import { createQueryClient } from '../../../app/queryClient';
 import { server } from '../../../mocks/server';
 import { accountSignal, identityKeys } from '..';
 import { resetIdentityMock } from '../mocks/identity';
+import { afterSignIn } from '../afterSignIn';
 import { RequireSignedIn } from './RequireSignedIn';
 
 function renderGuarded() {
@@ -123,6 +127,59 @@ test('a tab of the same person changes nothing', async () => {
   await delivered;
   expect(account.aborted).toBe(false);
   expect(screen.getByText(me.displayName)).toBeInTheDocument();
+});
+
+// The authorization endpoint's page with the query of an MCP client: the
+// sign-in page is a chunk of its own, and until it is there the guard
+// renders on, at the sign-in's address already.
+test('the page asked for is kept while the sign-in page still loads', async () => {
+  resetIdentityMock(false);
+  const asked = '/connect?response_type=code&client_id=desk&state=a%2Bb%20c';
+  window.history.replaceState(null, '', asked);
+  let load: () => void = () => undefined;
+  const chunk = new Promise<{ SignIn: () => ReactNode }>((resolve) => {
+    load = () => {
+      resolve({ SignIn: () => <p>sign in</p> });
+    };
+  });
+  const root = createRootRoute({ component: Outlet });
+  const history = createBrowserHistory();
+  onTestFinished(() => {
+    history.destroy();
+  });
+  const router = createRouter({
+    history,
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: '/connect',
+        component: () => (
+          <RequireSignedIn offline={<p>offline</p>}>
+            {(me) => <p>{me.displayName}</p>}
+          </RequireSignedIn>
+        ),
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/sign-in',
+        component: lazyRouteComponent(() => chunk, 'SignIn'),
+      }),
+    ]),
+  });
+  const queryClient = createQueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/sign-in');
+  });
+  // Who is signed in is asked again meanwhile (realtime's resync).
+  await act(() => queryClient.resetQueries({ queryKey: identityKeys.me }));
+  load();
+  expect(await screen.findByText('sign in')).toBeInTheDocument();
+  expect(afterSignIn('ada')).toBe(asked);
 });
 
 // A drop of the network while the page asks again who is signed in (as

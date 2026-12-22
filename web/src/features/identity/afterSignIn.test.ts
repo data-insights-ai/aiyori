@@ -51,6 +51,12 @@ test('a page someone was signed out of is theirs: another person starts at home'
   expect(afterSignIn('bob')).toBe('/connect?x=1');
 });
 
+test.each(['/sign-in', '/join'])('%s, a page before sign-in, leaves the kept page', (path) => {
+  rememberAfterSignIn(query);
+  rememberAfterSignIn(path);
+  expect(afterSignIn()).toBe(query);
+});
+
 test('it stays kept until the page opened, then sign-in goes home', () => {
   rememberAfterSignIn(query);
   expect(afterSignIn()).toBe(query);

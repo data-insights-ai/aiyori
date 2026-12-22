@@ -65,10 +65,7 @@ export function RequireSignedIn({
   // return to the tab while realtime was down) leaves the app as it is,
   // instead of putting the error in its whole place.
   if (me.isError && me.data === undefined) return <ErrorText error={me.error} />;
-  if (!me.data) {
-    rememberAfterSignIn(window.location.pathname + window.location.search, last);
-    return <Navigate to="/sign-in" />;
-  }
+  if (!me.data) return <ToSignIn last={last} />;
   if (texts === 'failed')
     return (
       <Notice tone="danger">
@@ -89,6 +86,17 @@ export function RequireSignedIn({
     );
   if (texts === 'loading') return <Loading label={t('ui.loading')} shape="app" />;
   return children(me.data);
+}
+
+/** Goes to sign in, and keeps the page asked for until then: the one it
+ * was first shown on, as the address changes before the sign-in page has
+ * loaded. `last` is who was signed in on it. */
+function ToSignIn({ last }: { last: string | undefined }) {
+  const [asked] = useState(() => window.location.pathname + window.location.search);
+  useEffect(() => {
+    rememberAfterSignIn(asked, last);
+  }, [asked, last]);
+  return <Navigate to="/sign-in" />;
 }
 
 /** Loads the signed-in texts; the sign-in page needs none of them, so a
