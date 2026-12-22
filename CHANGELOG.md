@@ -11,13 +11,56 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+Agents become one thing, automation becomes workflows, and conversations
+get polls. 0.5.0 breaks the public API: "Breaking" and "API changes" say
+what a client calls instead. A Compose host deploys it from v0.4.9 or
+from a release candidate of 0.5.0, as "Upgrade" says; Kubernetes from
+v0.4.9.
+
 ### Upgrade
 
-- The upgrade from 0.4.9 stops the api and the work role before the
-  migrations (`STOP=v0.5.0`), with the backup and `BACKUP_IDENTITY` such
-  an upgrade needs: a 0.4.9 replica beside the new one would fire a
-  webhook, event rule or recurring task its workflow fires as well, and
-  change what the upgrade copied.
+- **From v0.4.9 or a candidate v0.5.0-rc.N.** A host on an older
+  release deploys v0.4.9 first (`FROM=v0.4.9`).
+- **The api and the work role stop before the migrations**
+  (`STOP=v0.5.0`). This applies on a host on v0.4.9 and on one on a
+  release candidate alike, since a candidate is older than v0.5.0. A
+  replica of the release before beside the new one would fire a
+  webhook, event rule or recurring task that its workflow fires as well,
+  and change what the upgrade copied. Requests to the api fail until the
+  new release is up.
+- **Such an upgrade needs the backup key's identity file.** It takes an
+  encrypted backup, which its rollback restores. On the host:
+
+  ```sh
+  BACKUP_IDENTITY=/path/to/aiyori-backup.key deploy/compose/deploy.sh release v0.5.0
+  ```
+
+  Remove the identity file from the host afterwards. On Kubernetes,
+  `BACKUP_IDENTITY=… deploy/kubernetes/deploy.sh <overlay> v0.5.0`
+  stops the same roles and takes the overlay's Job backup, encrypted to
+  a key in `backup-recipients`; an overlay without that Job needs a
+  backup taken first and `BACKUP_TAKEN=yes`. The cluster part needs
+  nothing new (`CLUSTER=v0.4.2`).
+- **The copies into workflows need no step.** The api copies every
+  webhook, slash command, event rule and recurring task at start and
+  again every 10 minutes, and logs `workflows copies` with how many it
+  copied. A source it could not copy is logged at error and tried again
+  in the next round. The keys an admin issued to an integration's
+  account are revoked.
+- **On a host coming from v0.4.9**, existing workspaces start with the
+  autonomy **act** (see "Changed").
+- **A rollback** (`deploy.sh rollback <backup>`, or by itself when a
+  step fails) restores the backup taken before the migrations. The
+  webhooks, commands, rules and tasks are as they were before the
+  upgrade, their keys included. Everything written since the backup is
+  lost. Upgrading again copies them again.
+- **A rollback to a candidate forgets who may ask an outside agent.**
+  The restored candidate lets anyone in a conversation of the owner's
+  ask an agent its owner opted in. After upgrading again such an agent
+  is at **Members of my conversations**; an owner who wants **Only me**
+  chooses it again.
 
 ### Breaking
 
@@ -190,45 +233,115 @@ on its message) 409.
 
 ### Added
 
-- **A channel's webhook workflow may post under a name of its own**: its
-  trigger's `overrides` (**Allow a name and icon of its own**) lets the body's
-  `username` and `icon_emoji` name the message, as an incoming webhook
-  that allowed it did. An `agent` step of a person's own workflow may
-  read a channel beside where it answers (`reads`), as the person may
-  read it when it runs; a recurring task that read a channel is copied
-  reading it.
+#### Agents
 
-- **Activity → Waiting for you** lists, oldest first and counted, what
-  waits for your yes: messages your agents propose, skills assistants
-  propose, tool calls and questions an answer waits for, entries
-  proposed for a conversation's record, and a workflow's question to
-  you, which links to its message. Each is decided in place; the other
-  places say how many wait and link there. The page of skill proposals
-  under **Settings → AI** is gone.
-- Admins read what the hourly limits used in the last hour:
-  `getAgentInvocationUse` names the askers and conversations with the
-  most agent invocations against `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`
-  and `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, `getAiRunUse` the people
-  with the most runs against `AI_RUNS_PER_PERSON_PER_HOUR`, and
-  `getWorkflowRunUse` the workflows with the most runs, each in its
-  channel, with their open runs.
-- **Administration → Limits** shows every limit on what agents use, each
-  beside what the busiest used of it: agent invocations per person and
-  conversation, runs per person, money per person on the AI providers,
-  and workflow runs. The caps left **Administration → Agents** and the
-  personal spending limits left **AI providers and usage** for it.
+- An agent is one thing in the web app: **New agent** asks first
+  whether it runs in Aiyori or outside. **Settings → Agents** and
+  **Administration → Agents** list every agent with where it runs and
+  what it reads where it is no member.
+- People ask an agent where it is no member, and its answer says what
+  it read. **Invocations of** an agent lists its calls.
+- **An owner chooses who may ask an outside agent where it is no
+  member**, under **Mention without membership**: **Nobody**, **Only
+  me** or **Members of my conversations**. A new choice defaults to
+  **Only me**. An agent opted in on a candidate keeps **Members of my
+  conversations**. Narrowing the choice ends the agent's open calls at
+  once. Over the API: `optInToAgentEnvelope` with `askers` `owner` or
+  `members`; `askers` is in the user, the directory entry and the
+  envelope. An organization's agent offers **Nobody** or **Everyone**
+  (`askers` `everyone`).
+- **AI providers** replace AI keys, under **Settings → AI** and
+  **Administration → AI → AI providers and usage**.
 - One **Rules for agents** page per scope holds its instructions, rules,
   skills and connectors and says what comes before it: **Administration
   → AI → Rules for agents** for the workspace, **Settings → AI → Rules
   for agents** for oneself, a channel's **Details → Agents**, and an
   agent's dialog. It replaces the pages Instructions, Skills and Rules;
   their old addresses lead to it.
+- **Administration → Limits** shows every limit on what agents use, each
+  beside what the busiest used of it in the last hour: agent invocations
+  per person and conversation, runs per person, money per person on the
+  AI providers, and workflow runs. The caps left **Administration →
+  Agents** and the personal spending limits left **AI providers and
+  usage** for it. Over the API: `getAgentInvocationUse`, `getAiRunUse`
+  and `getWorkflowRunUse`.
+- **Agent templates**: **Settings → AI → Templates** has a gallery,
+  starting with a daily standup. Preview one, apply it with your own
+  rights, and remove what it set up.
+
+#### Workflows
+
+- A channel's owners, the admins for the workspace, and each person for
+  themselves keep workflows: versioned definitions built on a page of
+  their own, with a graph and steps that run in parallel. A channel's
+  **Workflows** tab lists them with their runs, and **Administration →
+  Workflows** lists all of them with the workspace's policy.
+- A workflow starts on a schedule, a message, a new member, a command, a
+  webhook or a change to the channel's record. Its steps post, call
+  outside systems, run an agent, remind someone, ask people, start a
+  poll and go on with the winner, or propose an entry to the channel's
+  record and wait for the decision. Each step says what it does.
+- A channel's webhook workflow may post under a name of its own: its
+  trigger's **Allow a name and icon of its own** lets the body's
+  `username` and `icon_emoji` name the message. An `agent` step of a
+  person's own workflow may read a channel beside where it answers.
+- Admins set the policy: steps, schedule intervals and data per run. A
+  channel's owners set the channel's own limits and how long run data is
+  kept. The owner hears when the engine pauses a workflow or a run
+  fails, and stuck runs, failing runs and many pauses alert.
+- Workspace workflows run in every channel with their label. Typing a
+  workflow's command starts it. Over MCP, `list_workflows` and
+  `start_workflow` do the same.
+- The audit log names each workflow the upgrade copies
+  (`workflow.created`, by no one, with its source) and each API key it
+  revokes from an integration's account (`api_key.revoked`, reason
+  `adoptedForWorkflow`).
+
+#### Polls
+
+- Post a poll in a conversation with **/poll** or the composer, vote,
+  change your vote, see the results and close it. Agents post one with
+  `create_poll`.
+- Anonymous polls: nobody can link a vote to its voter.
+- End-to-end encrypted channels take sealed polls.
+- A closed poll records its decision in the channel's record.
+
+#### Channels
+
+- Admins keep channel labels, and a channel's owners put them on their
+  channel.
+
+#### Activity
+
+- **Activity → Waiting for you** lists, oldest first and counted, what
+  waits for your yes: messages your agents propose, skills agents
+  propose, tool calls and questions an answer waits for, entries
+  proposed for a conversation's record, and a workflow's question to
+  you. Each is decided in place. The page of skill proposals under
+  **Settings → AI** is gone.
+- Reactions to your messages show in Activity.
+- When the inbox cannot be read, Activity says so and offers **Try
+  again**, instead of showing that you are caught up.
+
+#### Web app
+
+- Aiyori reconnects and catches up by itself after a network drop or a
+  sleep, within seconds.
+- Reading a conversation closes its push notifications in that browser.
+
+#### Deploy and images
+
+- A Compose host deploys release candidates `vX.Y.Z-rc.N`, and from 0.6.0
+  betas `vX.Y.Z-beta.N` before them.
+- The aiyori-postgres and aiyori-web images run on Alpine 3.25 with
+  krb5-libs 1.22.5-r0 and busybox 1.38.0-r13, which fix CVE-2026-155441,
+  CVE-2026-124747, CVE-2026-38753 and CVE-2026-38755.
+  The scan accepts no finding.
 
 ### Changed
 
-- The web app shows every agent as an **Agent**: **New agent** first
-  asks whether it runs in Aiyori or outside, and an agent that runs
-  outside is marked **Agent · outside** with the host it sends to.
+- An agent that runs outside is marked **Agent · outside** with the
+  host it sends to.
 
 - A chain of agents stops at 3 hops, for members and every other agent
   alike: a person's message is 0 hops deep, and an agent it asks runs
@@ -250,6 +363,643 @@ on its message) 409.
   the API, an entry in effect has `inEffect: true` even while its
   `state` is `proposed`; a client that took `state: confirmed` to mean
   "counts" reads `inEffect` instead.
+
+### All changes
+
+#### Breaking
+
+- **api:** an agent is one thing in the web app and the API (AGT-4) (#120) ([63f5d1b](https://github.com/data-insights-ai/aiyori/commit/63f5d1bbba6ef51386ffbafe8bbef63cd5e0db07))
+
+  clients send and read the template part kind agent instead of assistant, agent instead of assistant in a template application and a preview part, keepAgent instead of keepAssistant, the template problems agentPart and templateAgent instead of assistantPart and templateAssistant, the command source agent instead of assistant, the problem noAgent instead of noAssistant, and the export's agentRuns, agentVersions and agentNotes instead of assistantRuns, assistantVersions and assistantNotes. The schemas Assistant, AssistantChange and AssistantCapabilities are HostedAgent, HostedAgentChange and HostedAgentCapabilities, and every other Assistant… schema is named with Agent; generated clients follow.
+- **workflows:** webhooks, slash commands, event rules and recurring tasks are workflows after the upgrade (WF-16) (#121) ([480a045](https://github.com/data-insights-ai/aiyori/commit/480a045e92588eb9bdecd941ccbef99fee73649b))
+
+  the pausedReason copying is gone; a copy is stored running or paused in one step. A paused event rule's copy has pausedReason sourcePaused.
+- **workflows:** webhooks, slash commands, event rules and recurring tasks are set up only as workflows (WF-17) (#130) ([3083223](https://github.com/data-insights-ai/aiyori/commit/3083223b460d4dfaeeb4d0eb4634ea112e0b7072))
+
+  these operations are removed; a client calls the workflow operation instead: - listWebhooks, createWebhook → listWorkflows, createWorkflow (channelId; trigger webhook with a post step, or trigger message with a call step) - updateWebhook → updateWorkflow; deleteWebhook → deleteWorkflow - rotateWebhookSecret → rotateWorkflowWebhookToken, rotateWorkflowSigningSecret - resumeWebhook → resumeWorkflow - listWebhookDeliveries, listSlashCommandDeliveries → listWorkflowRuns - listSlashCommands, createSlashCommand → listWorkflows, createWorkflow (scope workspace, trigger command, a call step) - updateSlashCommand → updateWorkflow; deleteSlashCommand → deleteWorkflow - rotateSlashCommandSecret → rotateWorkflowSigningSecret - listAgentEventRules, createAgentEventRule → listWorkflows, createWorkflow (channelId; trigger message, member or recordChanged; an agent or remind step) - updateAgentEventRule → updateWorkflow; deleteAgentEventRule → deleteWorkflow - createAgentTask → createWorkflow (scope person, trigger schedule, an agent step); listAgentTasks no longer lists a recurring task once it is copied into a workflow.
+- AI providers, rules for agents per scope, and one Limits page (AGT-6) (#117) ([5d4b1b1](https://github.com/data-insights-ai/aiyori/commit/5d4b1b1d73dd97a00b28a9118543adefefc19ec1))
+
+  `AssistantHookScope`, `SkillScope`, `ConnectorScope` and the inline scope of a capability's rule are `AgentScope`. A client sends and reads `agent` where it used `assistant`, for example `listSkills?scope=agent&ownerId=…`, `listAssistantHooks?scope=agent`, `listConnectors?scope=agent` and `"scope": "agent"` in their bodies.
+- one list of what waits for your yes, in Activity (AGT-5) (#114) ([0d8fc61](https://github.com/data-insights-ai/aiyori/commit/0d8fc61a4dc0ffd40c4485cf8be97e9ccb0004ed))
+
+  listMessageProposals, sendMessageProposal, listSkillProposals, getSkillProposal, acceptSkillProposal, rejectSkillProposal, listAssistantConfirmations, decideAssistantConfirmation and confirmChannelEntry are gone: use listProposals, getProposal, acceptProposal (with the kind's edits) and rejectProposal. The events message-proposals.changed, skill_proposal.updated and assistant.confirmation.updated are replaced by proposals.changed.
+
+#### Added
+
+- **agents:** an agent's owner chooses who may ask it where it is no member (#137) ([7d6cb23](https://github.com/data-insights-ai/aiyori/commit/7d6cb23d224af11f997b06cd7f6b1b23d8a33f30))
+- **assistant:** a workflow's step can run an assistant for its owner ([459f6cd](https://github.com/data-insights-ai/aiyori/commit/459f6cd27929a7ed0745ab4365471a4293e1151d))
+- **assistant:** a workflow's assistant step writes under its owner's unattended rules (#49) ([71c0da3](https://github.com/data-insights-ai/aiyori/commit/71c0da317efdde03ac53d8958a2d74d4836a26cf))
+- **chat:** admins keep channel labels, and a channel's owners put them on their channel (#68) ([f70f7ab](https://github.com/data-insights-ai/aiyori/commit/f70f7ab44f9ebb26946a65b85222403dd87e49a3))
+- **deploy:** a Compose host deploys release candidates vX.Y.Z-rc.N (#103) ([81b56a8](https://github.com/data-insights-ai/aiyori/commit/81b56a88c3b0251c642ae0be9adb643bfffeea44))
+- **deploy:** a Compose host deploys betas before release candidates (#111) ([e410041](https://github.com/data-insights-ai/aiyori/commit/e410041f014f20c1c7be229cab9b16d443079c92))
+- **identity:** a workflow's account never holds an API key ([d38ed53](https://github.com/data-insights-ai/aiyori/commit/d38ed5375c481dd109081d47578a172ab872f129))
+- **integrations:** outgoing webhooks and slash commands are triggers on an agent (AGT-3) (#73) ([2173f55](https://github.com/data-insights-ai/aiyori/commit/2173f5590d73a709f6d00eef4de131ace7ef1a5b))
+- **invocations:** people ask agents where they are no member (#62) ([dafc77a](https://github.com/data-insights-ai/aiyori/commit/dafc77ada945c8fa9a682bfa0564f0009a7f81b7))
+- **invocations:** one settings page for every agent (AGT-2, part 1) (#66) ([da7018c](https://github.com/data-insights-ai/aiyori/commit/da7018c624d2c19f2d8a53a6d64e53c68825f630))
+- **invocations:** one list of every agent, and what an agent's answer read (AGT-2) (#75) ([d953453](https://github.com/data-insights-ai/aiyori/commit/d95345362ebddfbb31d7a67e90db7cc1d5507c24))
+- **mcp:** list_workflows and start_workflow list a channel's workflows and start one by its command ([7707d01](https://github.com/data-insights-ai/aiyori/commit/7707d019aa1bcabcc0ec53b45a0a3b948f5368b7))
+- **memory:** a closed poll records its decision in the channel's record (POLL-6) (#84) ([90806ab](https://github.com/data-insights-ai/aiyori/commit/90806abcf48ebfb9903d8d331828bbd7ab1f3576))
+- **notify:** reactions to your messages show in Activity ([2431dd3](https://github.com/data-insights-ai/aiyori/commit/2431dd334ef4860e2825daa786ef26b91bff93bd))
+- **polls:** post a poll in a conversation, vote, change the vote and close it (POLL-1) (#69) ([10f06bc](https://github.com/data-insights-ai/aiyori/commit/10f06bc31be1609e761360defecaa76d9bc59f6f))
+- **polls:** start a poll with /poll, and assistants post one with create_poll (POLL-5) (#81) ([f4f6ede](https://github.com/data-insights-ai/aiyori/commit/f4f6ede8368603935ae434c205e79d33c82ce9f9))
+- **polls:** anonymous polls, whose votes nobody links to a voter (POLL-2) (#89) ([bb3c1c4](https://github.com/data-insights-ai/aiyori/commit/bb3c1c4a208880ec7f440bb170bb8ce3ede63287))
+- **polls:** encrypted channels take sealed polls with open ballots (POLL-8, server) (#99) ([0e7f9db](https://github.com/data-insights-ai/aiyori/commit/0e7f9dbb1951c86b32e574618c3c60751c99b773))
+- **polls:** vote, see the results and start a poll in the web app (POLL-3, POLL-4) (#98) ([4b39fcf](https://github.com/data-insights-ai/aiyori/commit/4b39fcf05c246e119572c07188d05e6e44d649d0))
+- **polls:** start, vote on and tally polls in end-to-end encrypted channels (POLL-8) (#100) ([2a4b474](https://github.com/data-insights-ai/aiyori/commit/2a4b474cfc5a561139e4fb9c00f89046ce62de22))
+- **release:** cut and publish release candidates vX.Y.Z-rc.N (builds on #103) (#102) ([bec6faa](https://github.com/data-insights-ai/aiyori/commit/bec6faaf5080375b0b3af21fad8b9bef012b0322))
+- **templates:** assistant templates with the shipped daily standup and their check (TPL-1) (#85) ([d0f3cd0](https://github.com/data-insights-ai/aiyori/commit/d0f3cd0ae9fad373d02cccd829112935a28ec498))
+- **templates:** preview, apply and remove an assistant template with your own rights (TPL-10, TPL-7, removal from TPL-3) (#95) ([e144578](https://github.com/data-insights-ai/aiyori/commit/e144578433723b3d40209da5edb575471d700916))
+- **templates:** Settings → AI → Templates: gallery, preview, apply and the applied templates (TPL-6) (#97) ([855e835](https://github.com/data-insights-ai/aiyori/commit/855e835de79b12a9e80714b2c43b25ca8ca6b584))
+- **web:** set and see automation's autonomy, and act on its entries where they are (WF-10) (#78) ([9de4da5](https://github.com/data-insights-ai/aiyori/commit/9de4da590dd44276defccdc38363527efd08d236))
+- **workflows:** a channel's owners keep workflows as versioned definitions ([00e368d](https://github.com/data-insights-ai/aiyori/commit/00e368db24abea249158c8f13f361ec987fd22d7))
+- **workflows:** read a workflow's steps, values and times as a run does ([7acfc47](https://github.com/data-insights-ai/aiyori/commit/7acfc4757a7c3815657673bc20083d39980518a9))
+- **workflows:** workflows run on schedules, messages, new members and commands ([6568893](https://github.com/data-insights-ai/aiyori/commit/6568893ef858759fc93402f9ffb67c0354c91575))
+- **workflows:** the owner hears when the engine pauses a workflow or a run fails ([3935ae9](https://github.com/data-insights-ai/aiyori/commit/3935ae9fb02877514bb76f4be695c1b4e1773d5c))
+- **workflows:** the engine is measured, and stuck runs, failing runs and many pauses alert ([bd95d31](https://github.com/data-insights-ai/aiyori/commit/bd95d31c1810c9b991ec96ca0e5effc390a8377d))
+- **workflows:** an ended run's data follows its channel's retention ([f201db2](https://github.com/data-insights-ai/aiyori/commit/f201db2fe23ebdf6125acc4ca62bd3cf9b65f217))
+- **workflows:** a remind step reminds a person the trigger names ([8359296](https://github.com/data-insights-ai/aiyori/commit/8359296ed65c47061e446b02a556c39162855e9a))
+- **workflows:** an entry step proposes an entry to the channel's record ([c9c1b88](https://github.com/data-insights-ai/aiyori/commit/c9c1b8863b1e799edea25d3f50ff630b9b6e51db))
+- **workflows:** an ask step waits for people's answers ([17b3d3f](https://github.com/data-insights-ai/aiyori/commit/17b3d3fffbe2c76edcf5e5dab5a267339a997621))
+- **workflows:** an assistant step runs an assistant and waits for its answer ([2038e5d](https://github.com/data-insights-ai/aiyori/commit/2038e5d7e07b8b3a38b1b727ce08b613f5cd49ce))
+- **workflows:** admins set the workspace's policy for workflows ([db64805](https://github.com/data-insights-ai/aiyori/commit/db6480500c02f970c8228c2c16ce0a5e5a318b03))
+- **workflows:** the policy limits steps, schedule intervals and data per run (#63) ([e16c862](https://github.com/data-insights-ai/aiyori/commit/e16c8621fbefce6f75b13100801b0c3e963dac31))
+- **workflows:** a channel's owners set its own workflow limits and run-data retention (#65) ([128546f](https://github.com/data-insights-ai/aiyori/commit/128546f3423eba9b6bcc16362b38c6cc1941a9b2))
+- **workflows:** automation's entries count at once where the channel acts, unless they carry foreign input (#67) ([330869f](https://github.com/data-insights-ai/aiyori/commit/330869fa79ae05f03cab6bce6e5e634005bdb254))
+- **workflows:** an entry step can wait until its proposal is accepted or rejected (#72) ([7f86807](https://github.com/data-insights-ai/aiyori/commit/7f86807409bcff28922ad922031d514a80113623))
+- **workflows:** a channel's Workflows tab, a run's steps, and the admins' overview with the policy (WF-7) (#74) ([b44962b](https://github.com/data-insights-ai/aiyori/commit/b44962bccfce50d1ec6967162e7c84eb1f1d8f43))
+- **workflows:** create and change a workflow in the list editor (WF-8) (#76) ([07d3750](https://github.com/data-insights-ai/aiyori/commit/07d3750f7505ab712392043b99d1df0d0cc4243a))
+- **workflows:** a poll step asks the channel and goes on with the winner or the tie (POLL-7) (#77) ([f960636](https://github.com/data-insights-ai/aiyori/commit/f96063651895198115971c2f345a07f7109f0279))
+- **workflows:** workspace workflows run in every channel with their label (WF-6) (#82) ([90122d4](https://github.com/data-insights-ai/aiyori/commit/90122d42cdcc8051596ab6c436bab29cb3b02763))
+- **workflows:** typing a workflow's command starts it, and admins resume a workspace workflow in one channel (#93) ([4512f8e](https://github.com/data-insights-ai/aiyori/commit/4512f8ef7299bf7dd67235c0b482722683e32bbf))
+- **workflows:** steps say what they do (WF-11) (#110) ([3b20407](https://github.com/data-insights-ai/aiyori/commit/3b20407178521ebb518ffef4ce2f08147cf9b190))
+- **workflows:** a workflow starts when the channel's record changes (WF-15) (#116) ([817af47](https://github.com/data-insights-ai/aiyori/commit/817af479009c390c560111a0784575e331be5ba9))
+- **workflows:** build workflows on a page of their own, with a graph and parallel steps (#113) ([82b250b](https://github.com/data-insights-ai/aiyori/commit/82b250bec0cc2c2bb3ea7e11e74f760ad7159ebe))
+- **workflows:** a person keeps workflows of their own (#115) ([5f8f36b](https://github.com/data-insights-ai/aiyori/commit/5f8f36bb97d86781091282e02551b8413518bc95))
+- **workflows:** a workflow hears a webhook and calls outside systems (WF-13) (#118) ([f013df7](https://github.com/data-insights-ai/aiyori/commit/f013df7e75c6f5f824752b102d78fba23bf31681))
+
+#### Changed
+
+- **assistant:** the retention sweep reads the erased accounts, not every run's asker ([4c40226](https://github.com/data-insights-ai/aiyori/commit/4c402269c167801b686cf30b92325a04a76a69ff))
+
+#### Fixed
+
+- **assistant:** a task's write goes only to destinations an "also unattended" rule allows ([a463d82](https://github.com/data-insights-ai/aiyori/commit/a463d823d1b6c28a5367be324decbe4ac2417a35))
+- **assistant:** switching unattended rules off stops running tasks' next write ([160e4d5](https://github.com/data-insights-ai/aiyori/commit/160e4d5b3d1da6d22ddad4d8b98b66b3dc71be51))
+- **assistant:** a legal hold keeps who asked for an assistant's runs ([7fa3442](https://github.com/data-insights-ai/aiyori/commit/7fa3442f07cd813c887721872b312f509264ea00))
+- **assistant:** a released legal hold lets the retention forget who asked ([1dfc9cc](https://github.com/data-insights-ai/aiyori/commit/1dfc9cc2fd00ba61aec236b257793150ae030672))
+- **delivery:** a push names who sent the message ([f5aa170](https://github.com/data-insights-ai/aiyori/commit/f5aa170034c715d44ecb8a43a0682dd2ca1ccdfe))
+- **deploy:** a release keeps only its own backup and the images its rollback needs ([18481c8](https://github.com/data-insights-ai/aiyori/commit/18481c8f552bee84706660d73d17e71d94c4d4f8))
+- **deploy:** a rollback keeps every backup and the images they roll back to ([9dbf3fc](https://github.com/data-insights-ai/aiyori/commit/9dbf3fce135b8f1264e9f7d1843477e46e62a457))
+- **deploy:** 0.5.0 upgrades from v0.4.9, and its notes say automation acts by default (#106) ([3940a33](https://github.com/data-insights-ai/aiyori/commit/3940a335fef6ac2b9dafb5e30151a19b1a00d2ec))
+- **dev:** the integration test services keep their own project beside a second local stack ([4cbb404](https://github.com/data-insights-ai/aiyori/commit/4cbb404912c30d848c64b2cae3e4fc463f82dd92))
+- **dev:** the provision test reaches the test services beside a second local stack ([adfdb64](https://github.com/data-insights-ai/aiyori/commit/adfdb64923ccd5b0f645e2aba0d4158daaf261f9))
+- **identity:** no webhook carries a workflow's account's messages ([449f49c](https://github.com/data-insights-ai/aiyori/commit/449f49c568c13286813dfb805390f63d0783109b))
+- **images:** the postgres and web images carry the fixed krb5 and x/net ([88f771b](https://github.com/data-insights-ai/aiyori/commit/88f771bf36462bca6f0486f6ab831df393e5cb78))
+- **images:** the postgres and web images run on Alpine 3.25 (#104) ([41a7393](https://github.com/data-insights-ai/aiyori/commit/41a7393549efc4a60796ba707748488849e6931f))
+- **images:** the postgres and web images carry the fixed krb5 and busybox (#133) ([cf568c3](https://github.com/data-insights-ai/aiyori/commit/cf568c3b6f19bdfd07cfecb03ed8c75910ba251d))
+- **memory:** an erasure keeps the names a legal hold covers ([2383bdd](https://github.com/data-insights-ai/aiyori/commit/2383bddb75d789d0ff5ed7e3233a44696c358304))
+- **memory:** a proposal from foreign input names nothing the channel's readers cannot see (#71) ([82b9f8b](https://github.com/data-insights-ai/aiyori/commit/82b9f8bf5147d762dfafc60d20d2decdad1788d7))
+- **notify:** reaction entries follow leaving, off, mute and come first ([1888108](https://github.com/data-insights-ai/aiyori/commit/1888108c040ab758e22cb1698e158dce9c0b7dbc))
+- **notify:** Mark all done goes on past an entry a new reaction replaced ([3bd9d4a](https://github.com/data-insights-ai/aiyori/commit/3bd9d4a6db2c2f5c577d13ed1726673e0f19298a))
+- **notify:** Mark all done leaves a reaction that arrived after the list was shown (#64) ([0656e4f](https://github.com/data-insights-ai/aiyori/commit/0656e4ff9fe3dfa52591dad9c14386b46e7d5341))
+- **notify:** reading a conversation closes its push notifications in that browser (#101) ([e2351a5](https://github.com/data-insights-ai/aiyori/commit/e2351a53d14515c148bf2a410ff2421ec386cf0d))
+- **notify:** Activity says when the inbox could not be read, with Try again (#136) ([cf4e001](https://github.com/data-insights-ai/aiyori/commit/cf4e0018b27967c4a72ab008afdceca454129fa7))
+- **release:** the gate's e2e port check no longer stalls on a port that drops (#79) ([48e2266](https://github.com/data-insights-ai/aiyori/commit/48e22668a2612e3c862cc3b183018e262e2fceaa))
+- **release:** notes a GitHub release cannot hold are refused before the tag (#134) ([db386d2](https://github.com/data-insights-ai/aiyori/commit/db386d20c598cc2c35086f1d63eb5e029dbf9ada))
+- **reminders:** a workflow's reminders have their own bound ([cc6bf61](https://github.com/data-insights-ai/aiyori/commit/cc6bf6178ac5722160071ce68d194e8a2bed9a36))
+- **scanning:** a file that cannot be read is reported as such, not as an early scanner answer ([7498660](https://github.com/data-insights-ai/aiyori/commit/74986603c37578d226675577adf189a2daed9bc6))
+- **templates:** a template's text cannot render past 256 KiB through repeated parameters (#90) ([b5b4134](https://github.com/data-insights-ai/aiyori/commit/b5b41341b285fa7b413073235fd8f6ea5f662a77))
+- **web:** opening a service account no longer hides the Agents page while its parts load (#70) ([92ffed9](https://github.com/data-insights-ai/aiyori/commit/92ffed9bf3e30f683e8c4dfefb779887cd136bfb))
+- **web:** touch targets follow the design system's hit area, and the sweep shows a channel's danger panel (#83) ([f22f0e5](https://github.com/data-insights-ai/aiyori/commit/f22f0e5e1a162d41d4ae830c6a4be374ea534b72))
+- **web:** one way to confirm a removal, and a person accepts a proposal (#80) ([1d9b7a7](https://github.com/data-insights-ai/aiyori/commit/1d9b7a75e3e37794542bc1b089bf4165ef583411))
+- **web:** Aiyori reconnects and catches up by itself after a network drop (#92) ([8c893db](https://github.com/data-insights-ai/aiyori/commit/8c893db6d36c2e6a1381a33a9aa88ce984efea08))
+- **web:** a reply's count and a closed poll's focus no longer get lost in a race (#108) ([841f109](https://github.com/data-insights-ai/aiyori/commit/841f109c41a24679cdf67d1500a556627431670b))
+- **web:** an agent's own skills and rules say "this agent" in what it can do (#119) ([2ee2626](https://github.com/data-insights-ai/aiyori/commit/2ee262606cc3347d8fc7acf7e672b038b10cf761))
+- **web:** a page shows what it missed within seconds after a sleep or a lost network (#122) ([bcdadf6](https://github.com/data-insights-ai/aiyori/commit/bcdadf6ca7a0ad99b72a0d47134410dde801e17b))
+- **workflows:** who writes a workflow's version or enables it owns it ([cacf480](https://github.com/data-insights-ai/aiyori/commit/cacf480db4b919a723977e60022570119a57bacd))
+- **workflows:** a change computed from a replaced state is refused ([ff50d4a](https://github.com/data-insights-ai/aiyori/commit/ff50d4a8ae787d8b3b52552097ec768ea9c46d1f))
+- **workflows:** a person's export names the workflow versions they wrote ([c1d3b4b](https://github.com/data-insights-ai/aiyori/commit/c1d3b4b6db28fa5a066b74e53d660c08c16cbc82))
+- **workflows:** a key limited to channels sees no workflow the catalog cannot read in full ([33a9c04](https://github.com/data-insights-ai/aiyori/commit/33a9c04f93c968f13791c10948d5e4ec613eb6d3))
+- **workflows:** a command starts a workflow only in the workflow's own channel ([10c631d](https://github.com/data-insights-ai/aiyori/commit/10c631dd013c4e9ee2a0005a7d7b0d4dd11558c4))
+- **workflows:** the api's login may not delete a workflow's versions ([b4a3c1e](https://github.com/data-insights-ai/aiyori/commit/b4a3c1ea426ac8f7b50c9f0cc9314df93b1edeb3))
+- **workflows:** erasing an owner tells every workflow that lost them ([6e740a1](https://github.com/data-insights-ai/aiyori/commit/6e740a195f57ba83c5a63d1044f767ec0a0feaae))
+- **workflows:** runs stay within their owner's rights, limits and erasure ([d17b8f9](https://github.com/data-insights-ai/aiyori/commit/d17b8f9c8ffeb7e7e6e7b8734a00f8388be4742f))
+- **workflows:** deleting and erasing wait for runs that move, and no account is left behind ([642d214](https://github.com/data-insights-ai/aiyori/commit/642d2145fc23df0b4bac744e7766e484d0cf553d))
+- **workflows:** a key limited to channels sees only workflows within them, and an admin's disable of a workflow's account holds ([a42efdd](https://github.com/data-insights-ai/aiyori/commit/a42efddeb550c539cbaaacf7231f4c6a64f5ed2b))
+- **workflows:** a workflow enabled again pauses only after 5 new failures ([f685a0d](https://github.com/data-insights-ai/aiyori/commit/f685a0d7ec731137c5c3848729aa7860d86b7dbf))
+- **workflows:** a failed run whose data retention emptied is not retried ([ed15e65](https://github.com/data-insights-ai/aiyori/commit/ed15e650e13824435a1b338af66ac8474b1518e1))
+- **workflows:** the retention index is built without blocking writes ([3cd7c37](https://github.com/data-insights-ai/aiyori/commit/3cd7c37add715047ee601b207ad7c7312f9f6eb5))
+- **workflows:** an owner who lost the workflow's channel still hears of the pause and the failure ([8c09c15](https://github.com/data-insights-ai/aiyori/commit/8c09c152cdc99923e31374931102e88da7425f0f))
+- **workflows:** a failing count of open runs no longer stops the round ([2faa611](https://github.com/data-insights-ai/aiyori/commit/2faa611fc4d5e7e64457f235e07d120f8f1c2393))
+- **workflows:** a run retried after the workflow is enabled again counts toward its pause ([d4b73ba](https://github.com/data-insights-ai/aiyori/commit/d4b73ba02ddde99eb759e72eca6d3307237ca33b))
+- **workflows:** an assistant step is paid and limited where its workflow is ([e8fa9cd](https://github.com/data-insights-ai/aiyori/commit/e8fa9cdbed716359400f780c3640b372cefbfd53))
+- **workflows:** an assistant's answer that nothing waits for is canceled ([625b8ad](https://github.com/data-insights-ai/aiyori/commit/625b8ad6d7ae13f121e1f1f786bf8240e344735e))
+- **workflows:** a retried run keeps the answer its assistant step waits for ([aea83da](https://github.com/data-insights-ai/aiyori/commit/aea83da4cc5a32878043712e4f22791f32878bec))
+- **workflows:** only admins read the workflow policy ([4d4194e](https://github.com/data-insights-ai/aiyori/commit/4d4194ea95fd3e5135059e0c5ee143227353c56a))
+- **workflows:** a writer learns from validateWorkflow who may create workflows ([a4051fc](https://github.com/data-insights-ai/aiyori/commit/a4051fc5514aaad31c290df63f25f416f02b3388))
+- **workflows:** the audit log names each workflow and key revocation of the upgrade copy (#131) ([6cbabaa](https://github.com/data-insights-ai/aiyori/commit/6cbabaa15ae1681441b15be157f22719c59d8039))
+- aiyori invite works beside an admin, and a role that will not start says why (#94) ([74db415](https://github.com/data-insights-ai/aiyori/commit/74db4152fb8a6576dae290bebff6d336f8f57cad))
+
+### API changes
+
+Against v0.4.9, from oasdiff. Every breaking change and every warning
+is listed; of the other changes, the endpoints added are listed and
+the rest counted, since a GitHub release holds 125000 characters.
+`make api-changes` on the tag writes the full list
+(`build/api/changes.json`, and `build/api/surface-changes.json` for
+`/endpoints` and `/mcp`).
+
+- **Breaking:** `GET /ai-keys`: API path removed without deprecation
+- **Breaking:** `POST /ai-keys`: API path removed without deprecation
+- **Breaking:** `DELETE /ai-keys/{aiKeyId}`: API path removed without deprecation
+- **Breaking:** `PUT /ai-keys/{aiKeyId}/limits`: API path removed without deprecation
+- **Breaking:** `PUT /ai-keys/{aiKeyId}/secret`: API path removed without deprecation
+- **Breaking:** `GET /answer-ratings`: removed the required property `items/items/assistantId` from the response with the `200` status
+- **Breaking:** `PUT /answers/{answerId}/rating`: removed the required property `assistantId` from the response with the `200` status
+- **Breaking:** `POST /assistant-answers/{answerId}/cancel`: API path removed without deprecation
+- **Breaking:** `GET /assistant-answers/{answerId}/preview`: API path removed without deprecation
+- **Breaking:** `PUT /assistant-answers/{answerId}/preview/decision`: API path removed without deprecation
+- **Breaking:** `POST /assistant-answers/{answerId}/take-over`: API path removed without deprecation
+- **Breaking:** `GET /assistant-confirmations`: API path removed without deprecation
+- **Breaking:** `PUT /assistant-confirmations/{confirmationId}/decision`: API path removed without deprecation
+- **Breaking:** `GET /assistant-event-rules`: API path removed without deprecation
+- **Breaking:** `POST /assistant-event-rules`: API path removed without deprecation
+- **Breaking:** `DELETE /assistant-event-rules/{eventRuleId}`: API path removed without deprecation
+- **Breaking:** `PATCH /assistant-event-rules/{eventRuleId}`: API path removed without deprecation
+- **Breaking:** `GET /assistant-hooks`: API path removed without deprecation
+- **Breaking:** `POST /assistant-hooks`: API path removed without deprecation
+- **Breaking:** `GET /assistant-hooks/owners`: API path removed without deprecation
+- **Breaking:** `DELETE /assistant-hooks/{hookId}`: API path removed without deprecation
+- **Breaking:** `GET /assistant-instructions`: API path removed without deprecation
+- **Breaking:** `PUT /assistant-instructions`: API path removed without deprecation
+- **Breaking:** `GET /assistant-models`: API path removed without deprecation
+- **Breaking:** `DELETE /assistant-notes/{noteId}`: API path removed without deprecation
+- **Breaking:** `PATCH /assistant-notes/{noteId}`: API path removed without deprecation
+- **Breaking:** `GET /assistant-tasks`: API path removed without deprecation
+- **Breaking:** `POST /assistant-tasks`: API path removed without deprecation
+- **Breaking:** `DELETE /assistant-tasks/{assistantTaskId}`: API path removed without deprecation
+- **Breaking:** `GET /assistant-trust-policy`: API path removed without deprecation
+- **Breaking:** `PUT /assistant-trust-policy`: API path removed without deprecation
+- **Breaking:** `GET /assistants`: API path removed without deprecation
+- **Breaking:** `POST /assistants`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}`: API path removed without deprecation
+- **Breaking:** `PATCH /assistants/{assistantId}`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/capabilities`: API path removed without deprecation
+- **Breaking:** `POST /assistants/{assistantId}/disable`: API path removed without deprecation
+- **Breaking:** `POST /assistants/{assistantId}/enable`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/evaluation-sets`: API path removed without deprecation
+- **Breaking:** `POST /assistants/{assistantId}/evaluation-sets`: API path removed without deprecation
+- **Breaking:** `DELETE /assistants/{assistantId}/evaluation-sets/{setId}`: API path removed without deprecation
+- **Breaking:** `PUT /assistants/{assistantId}/evaluation-sets/{setId}`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/evaluations`: API path removed without deprecation
+- **Breaking:** `POST /assistants/{assistantId}/evaluations`: API path removed without deprecation
+- **Breaking:** `DELETE /assistants/{assistantId}/evaluations/{evaluationId}`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/evaluations/{evaluationId}`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/notes`: API path removed without deprecation
+- **Breaking:** `POST /assistants/{assistantId}/notes`: API path removed without deprecation
+- **Breaking:** `GET /assistants/{assistantId}/versions`: API path removed without deprecation
+- **Breaking:** `GET /channel-directory`: removed the required property `items/items/assistantMode` from the response with the `200` status
+- **Breaking:** `POST /channel-entries/{entryId}/confirmation`: API path removed without deprecation
+- **Breaking:** `GET /channels`: removed the required property `items/items/assistantMode` from the response with the `200` status
+- **Breaking:** `POST /channels`: removed the required property `assistantMode` from the response with the `201` status
+- **Breaking:** `GET /channels/by-id`: removed the required property `items/items/assistantMode` from the response with the `200` status
+- **Breaking:** `GET /channels/{channelId}`: removed the required property `assistantMode` from the response with the `200` status
+- **Breaking:** `PATCH /channels/{channelId}`: removed the required property `assistantMode` from the response with the `200` status
+- **Breaking:** `POST /channels/{channelId}/commands`: removed the optional property `assistantId` from the response with the `200` status
+- **Breaking:** `POST /channels/{channelId}/draft-revisions`: removed the optional property `assistantId` from the response with the `200` status
+- **Breaking:** `POST /channels/{channelId}/join`: removed the required property `assistantMode` from the response with the `200` status
+- **Breaking:** `GET /channels/{channelId}/meeting-feeds`: removed the optional property `items/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /channels/{channelId}/messages`: removed the required property `items/items/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /channels/{channelId}/messages`: removed the required property `notAsked/items/assistantId` from the response with the `201` status
+- **Breaking:** `GET /channels/{channelId}/pins`: removed the required property `items/items/message/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /channels/{channelId}/summaries`: removed the required property `items/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /channels/{channelId}/webhooks`: API path removed without deprecation
+- **Breaking:** `POST /channels/{channelId}/webhooks`: API path removed without deprecation
+- **Breaking:** `GET /command-answers/{answerId}`: removed the required property `assistantId` from the response with the `200` status
+- **Breaking:** `GET /connectors`: removed the enum value `assistant` from the `query` request parameter `scope`
+- **Breaking:** `POST /connectors`: removed the enum value `assistant` of the request property `scope`
+- **Breaking:** `POST /direct-channels`: removed the required property `assistantMode` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the optional property `serviceAccounts` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `aiConfirmations/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `aiEventRules/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `aiKeys` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `aiSummaries/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `answerRatings/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `assistantNotes` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `assistantRuns` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `assistantVersions` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `evaluationSets/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `evaluations/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /me/export`: removed the required property `serviceAccountWebhooks` from the response with the `200` status
+- **Breaking:** `GET /me/service-accounts`: API path removed without deprecation
+- **Breaking:** `POST /me/service-accounts/{userId}/disable`: API path removed without deprecation
+- **Breaking:** `POST /meeting-feeds/sign-in/finish`: removed the optional property `assistantId` from the response with the `201` status
+- **Breaking:** `PUT /meeting-feeds/{feedId}`: removed the optional property `assistantId` from the response with the `200` status
+- **Breaking:** `GET /message-proposals`: API removed without deprecation
+- **Breaking:** `POST /message-proposals/{messageProposalId}/send`: API path removed without deprecation
+- **Breaking:** `GET /messages`: removed the required property `items/items/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /messages/{messageId}`: removed the required property `notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `PATCH /messages/{messageId}`: removed the required property `notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /messages/{messageId}/answers`: added the new required request property `agentId`
+- **Breaking:** `POST /messages/{messageId}/answers`: removed the required property `notAsked/items/assistantId` from the response with the `201` status
+- **Breaking:** `PATCH /messages/{messageId}/interaction`: removed the required property `notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /messages/{messageId}/interaction/answers`: removed the required property `notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /messages/{messageId}/quotes`: removed the required property `notAsked/items/assistantId` from the response with the `201` status
+- **Breaking:** `GET /messages/{messageId}/replies`: removed the required property `items/items/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /messages/{messageId}/translations`: removed the optional property `assistantId` from the response with the `200` status
+- **Breaking:** `POST /oauth-requests`: removed the required property `request/granted/items/serviceAccountId` from the response with the `200` status
+- **Breaking:** `GET /oauth-requests/{requestId}`: removed the required property `granted/items/serviceAccountId` from the response with the `200` status
+- **Breaking:** `GET /owner-access-requests`: removed the required property `items/items/serviceAccountId` from the response with the `200` status
+- **Breaking:** `POST /owner-access-requests`: removed the required property `serviceAccountId` from the response with the `201` status
+- **Breaking:** `GET /owner-access-requests/{requestId}`: removed the required property `serviceAccountId` from the response with the `200` status
+- **Breaking:** `POST /owner-access-requests/{requestId}/decision`: removed the required property `serviceAccountId` from the response with the `200` status
+- **Breaking:** `GET /retention`: removed the required property `assistantRunDays` from the response with the `200` status
+- **Breaking:** `PUT /retention`: removed the required property `assistantRunDays` from the response with the `200` status
+- **Breaking:** `GET /saved-messages`: removed the required property `items/items/message/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /search/messages`: removed the required property `channels/items/assistantMode` from the response with the `200` status
+- **Breaking:** `GET /search/messages`: removed the required property `items/items/message/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /search/workspace`: removed the required property `channels/items/assistantMode` from the response with the `200` status
+- **Breaking:** `GET /search/workspace`: removed the required property `items/items/message/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `POST /service-accounts`: API path removed without deprecation
+- **Breaking:** `GET /service-accounts/{userId}/api-keys`: API path removed without deprecation
+- **Breaking:** `POST /service-accounts/{userId}/api-keys`: API path removed without deprecation
+- **Breaking:** `DELETE /service-accounts/{userId}/api-keys/{keyId}`: API path removed without deprecation
+- **Breaking:** `DELETE /service-accounts/{userId}/api-keys/{keyId}/owner-access`: API path removed without deprecation
+- **Breaking:** `DELETE /service-accounts/{userId}/webhook`: API path removed without deprecation
+- **Breaking:** `GET /service-accounts/{userId}/webhook`: API path removed without deprecation
+- **Breaking:** `PUT /service-accounts/{userId}/webhook`: API path removed without deprecation
+- **Breaking:** `GET /service-accounts/{userId}/webhook/deliveries`: API path removed without deprecation
+- **Breaking:** `POST /service-accounts/{userId}/webhook/secret`: API path removed without deprecation
+- **Breaking:** `GET /skill-proposals`: API path removed without deprecation
+- **Breaking:** `GET /skill-proposals/{proposalId}`: API path removed without deprecation
+- **Breaking:** `POST /skill-proposals/{proposalId}/acceptance`: API path removed without deprecation
+- **Breaking:** `POST /skill-proposals/{proposalId}/rejection`: API path removed without deprecation
+- **Breaking:** `GET /skills`: removed the enum value `assistant` from the `query` request parameter `scope`
+- **Breaking:** `POST /skills`: removed the enum value `assistant` of the request property `scope`
+- **Breaking:** `GET /slash-commands`: API path removed without deprecation
+- **Breaking:** `POST /slash-commands`: API path removed without deprecation
+- **Breaking:** `DELETE /slash-commands/{commandId}`: API path removed without deprecation
+- **Breaking:** `PATCH /slash-commands/{commandId}`: API path removed without deprecation
+- **Breaking:** `GET /slash-commands/{commandId}/deliveries`: API path removed without deprecation
+- **Breaking:** `POST /slash-commands/{commandId}/secret`: API path removed without deprecation
+- **Breaking:** `GET /threads`: removed the required property `items/items/root/notAsked/items/assistantId` from the response with the `200` status
+- **Breaking:** `GET /users`: removed the enum value `assistant` from the `query` request parameter `kind`
+- **Breaking:** `GET /users`: removed the enum value `service` from the `query` request parameter `kind`
+- **Breaking:** `GET /users/{userId}/shared-channels`: removed the required property `items/items/assistantMode` from the response with the `200` status
+- **Breaking:** `DELETE /webhooks/{webhookId}`: API path removed without deprecation
+- **Breaking:** `PATCH /webhooks/{webhookId}`: API path removed without deprecation
+- **Breaking:** `GET /webhooks/{webhookId}/deliveries`: API path removed without deprecation
+- **Breaking:** `POST /webhooks/{webhookId}/resume`: API path removed without deprecation
+- **Breaking:** `POST /webhooks/{webhookId}/secret`: API path removed without deprecation
+- **Breaking:** `GET /workspace/settings`: removed the required property `serviceAccountCreation` from the response with the `200` status
+- **Breaking:** `PATCH /workspace/settings`: removed the required property `serviceAccountCreation` from the response with the `200` status
+- **Breaking:** `POST /endpoints/agents/a2a/assistants/{assistantId}`: API path removed without deprecation
+- **Breaking:** `GET /endpoints/agents/a2a/assistants/{assistantId}/agent-card.json`: API path removed without deprecation
+- **Breaking:** `POST /endpoints/agents/ag-ui/assistants/{assistantId}`: API path removed without deprecation
+- **Breaking:** `POST /endpoints/integrations/hooks/{webhookId}`: removed the required property `notAsked/items/assistantId` from the response with the `201` status
+- **Warning:** `GET /audit-events`: added the new `assistant_template.applied` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template.removed` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `channel.label_added` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `channel.label_removed` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `label.created` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `label.deleted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `label.renamed` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `poll.voted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow.changed` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow.created` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow.deleted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow.enabled` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow.paused` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_limits.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_policy.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_run.canceled` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_run.retried` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_run.started` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `workflow_step.acted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.applied` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.removed` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `channel.label_added` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `channel.label_removed` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `label.created` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `label.deleted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `label.renamed` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `poll.voted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow.changed` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow.created` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow.deleted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow.enabled` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow.paused` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_limits.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_policy.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_run.canceled` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_run.retried` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_run.started` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `workflow_step.acted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `PATCH /channels/{channelId}`: removed the request property `assistant`
+- **Warning:** `GET /channels/{channelId}/commands`: added the new `agent` enum value to the `items/items/source` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/commands`: added the new `workflow` enum value to the `items/items/source` response property for the response status `200`
+- **Warning:** `POST /channels/{channelId}/commands`: added the new `noAgent` enum value to the `problem` response property for the response status `200`
+- **Warning:** `POST /channels/{channelId}/draft-revisions`: removed the request property `assistantId`
+- **Warning:** `POST /channels/{channelId}/draft-revisions`: added the new `noAgent` enum value to the `problem` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `agent` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `agentGrant` enum value to the `items/items/system/kind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `agentUnreachable` enum value to the `items/items/answer/problem` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `system` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `workflow` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `agent` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `201`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `201`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `system` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `workflow` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `agent` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `agentGrant` enum value to the `items/items/message/system/kind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `agentUnreachable` enum value to the `items/items/message/answer/problem` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `system` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `workflow` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /command-answers/{answerId}`: added the new `noAgent` enum value to the `problem` response property for the response status `200`
+- **Warning:** `GET /connectors`: added the new `agent` enum value to the `items/items/scope` response property for the response status `200`
+- **Warning:** `POST /connectors`: added the new `agent` enum value to the `scope` response property for the response status `201`
+- **Warning:** `GET /connectors/{connectorId}`: added the new `agent` enum value to the `scope` response property for the response status `200`
+- **Warning:** `POST /connectors/{connectorId}/skill-import`: added the new `agent` enum value to the `scope` response property for the response status `202`
+- **Warning:** `POST /demo/visits`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /demo/visits`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /demo/visits`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /directory`: added the new `agent` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /directory`: added the new `system` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /directory`: added the new `workflow` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /directory/entries`: added the new `agent` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /directory/entries`: added the new `system` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /directory/entries`: added the new `workflow` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `POST /login`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /login`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /login`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /me`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /me`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /me`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /me/avatar`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /me/avatar`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /me/avatar`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `agent` enum value to the `skillProposals/items/scope` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `agentGrant` enum value to the `messages/items/system/kind` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.applied` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.removed` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `channel.label_added` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `channel.label_removed` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `label.created` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `label.deleted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `label.renamed` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `poll.voted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow.changed` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow.created` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow.deleted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow.enabled` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow.paused` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_limits.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_policy.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_run.canceled` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_run.retried` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_run.started` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `workflow_step.acted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `PATCH /me/profile`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /me/profile`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /me/profile`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /meeting-feeds/sign-in`: removed the request property `assistantId`
+- **Warning:** `PUT /meeting-feeds/{feedId}`: removed the request property `assistantId`
+- **Warning:** `GET /messages`: added the new `agent` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /messages`: added the new `agentGrant` enum value to the `items/items/system/kind` response property for the response status `200`
+- **Warning:** `GET /messages`: added the new `agentUnreachable` enum value to the `items/items/answer/problem` response property for the response status `200`
+- **Warning:** `GET /messages`: added the new `system` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /messages`: added the new `workflow` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `agent` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `system` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `workflow` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `agent` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `system` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `workflow` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/answers`: removed the request property `assistantId`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `agent` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `system` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `workflow` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `agent` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `system` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `workflow` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `agent` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `system` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `workflow` enum value to the `authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `agent` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `system` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `workflow` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `agent` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `agentGrant` enum value to the `items/items/system/kind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `agentUnreachable` enum value to the `items/items/answer/problem` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `system` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `workflow` enum value to the `items/items/authorKind` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/translations`: added the new `noAgent` enum value to the `problem` response property for the response status `200`
+- **Warning:** `POST /oauth-requests/{requestId}/approval`: removed the request property `newServiceAccount`
+- **Warning:** `POST /oauth-requests/{requestId}/approval`: removed the request property `serviceAccountId`
+- **Warning:** `POST /registration`: added the new `agent` enum value to the `kind` response property for the response status `201`
+- **Warning:** `POST /registration`: added the new `system` enum value to the `kind` response property for the response status `201`
+- **Warning:** `POST /registration`: added the new `workflow` enum value to the `kind` response property for the response status `201`
+- **Warning:** `GET /saved-messages`: added the new `agent` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /saved-messages`: added the new `agentGrant` enum value to the `items/items/message/system/kind` response property for the response status `200`
+- **Warning:** `GET /saved-messages`: added the new `agentUnreachable` enum value to the `items/items/message/answer/problem` response property for the response status `200`
+- **Warning:** `GET /saved-messages`: added the new `system` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /saved-messages`: added the new `workflow` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `POST /scim/connections/{providerId}/adoptions`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /scim/connections/{providerId}/adoptions`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /scim/connections/{providerId}/adoptions`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `agent` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `agentGrant` enum value to the `items/items/message/system/kind` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `agentUnreachable` enum value to the `items/items/message/answer/problem` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `system` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `workflow` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `agent` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `agentGrant` enum value to the `items/items/message/system/kind` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `agentUnreachable` enum value to the `items/items/message/answer/problem` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `system` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `workflow` enum value to the `items/items/message/authorKind` response property for the response status `200`
+- **Warning:** `GET /skills`: added the new `agent` enum value to the `items/items/scope` response property for the response status `200`
+- **Warning:** `POST /skills`: added the new `agent` enum value to the `skill/scope` response property for the response status `201`
+- **Warning:** `GET /skills/{skillId}`: added the new `agent` enum value to the `skill/scope` response property for the response status `200`
+- **Warning:** `POST /skills/{skillId}/approval`: added the new `agent` enum value to the `skill/scope` response property for the response status `200`
+- **Warning:** `PUT /skills/{skillId}/files`: added the new `agent` enum value to the `skill/scope` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `agent` enum value to the `items/items/root/authorKind` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `agentGrant` enum value to the `items/items/root/system/kind` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `agentUnreachable` enum value to the `items/items/root/answer/problem` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `system` enum value to the `items/items/root/authorKind` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `workflow` enum value to the `items/items/root/authorKind` response property for the response status `200`
+- **Warning:** `GET /users`: added the new `agent` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /users`: added the new `system` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `GET /users`: added the new `workflow` enum value to the `items/items/kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/disable`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/disable`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/disable`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/enable`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/enable`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `POST /users/{userId}/enable`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/guest`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/guest`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/guest`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /users/{userId}/profile`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /users/{userId}/profile`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `GET /users/{userId}/profile`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/profile`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/profile`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /users/{userId}/profile`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /users/{userId}/role`: added the new `agent` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /users/{userId}/role`: added the new `system` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PUT /users/{userId}/role`: added the new `workflow` enum value to the `kind` response property for the response status `200`
+- **Warning:** `PATCH /workspace/settings`: removed the request property `serviceAccountCreation`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `agent` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `agentGrant` enum value to the `system/kind` response property for the response status `201`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `agentUnreachable` enum value to the `answer/problem` response property for the response status `201`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `system` enum value to the `authorKind` response property for the response status `201`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `workflow` enum value to the `authorKind` response property for the response status `201`
+
+Endpoints added:
+
+- `POST /agent-answers/{answerId}/cancel`
+- `GET /agent-answers/{answerId}/preview`
+- `PUT /agent-answers/{answerId}/preview/decision`
+- `POST /agent-answers/{answerId}/take-over`
+- `GET /agent-hooks`
+- `POST /agent-hooks`
+- `GET /agent-hooks/owners`
+- `DELETE /agent-hooks/{hookId}`
+- `GET /agent-instructions`
+- `PUT /agent-instructions`
+- `GET /agent-invocation-use`
+- `GET /agent-invocations`
+- `GET /agent-models`
+- `DELETE /agent-notes/{noteId}`
+- `PATCH /agent-notes/{noteId}`
+- `GET /agent-settings`
+- `PUT /agent-settings`
+- `GET /agent-tasks`
+- `DELETE /agent-tasks/{agentTaskId}`
+- `POST /agent-template-previews`
+- `POST /agent-template-validations`
+- `GET /agent-templates`
+- `GET /agent-templates/{templateId}`
+- `GET /agent-trust-policy`
+- `PUT /agent-trust-policy`
+- `GET /agents`
+- `POST /agents`
+- `GET /agents/{agentId}`
+- `PATCH /agents/{agentId}`
+- `GET /agents/{agentId}/api-keys`
+- `POST /agents/{agentId}/api-keys`
+- `DELETE /agents/{agentId}/api-keys/{keyId}`
+- `DELETE /agents/{agentId}/api-keys/{keyId}/owner-access`
+- `GET /agents/{agentId}/capabilities`
+- `POST /agents/{agentId}/disable`
+- `POST /agents/{agentId}/enable`
+- `DELETE /agents/{agentId}/envelope`
+- `GET /agents/{agentId}/envelope`
+- `PUT /agents/{agentId}/envelope`
+- `GET /agents/{agentId}/evaluation-sets`
+- `POST /agents/{agentId}/evaluation-sets`
+- `DELETE /agents/{agentId}/evaluation-sets/{setId}`
+- `PUT /agents/{agentId}/evaluation-sets/{setId}`
+- `GET /agents/{agentId}/evaluations`
+- `POST /agents/{agentId}/evaluations`
+- `DELETE /agents/{agentId}/evaluations/{evaluationId}`
+- `GET /agents/{agentId}/evaluations/{evaluationId}`
+- `GET /agents/{agentId}/invocations`
+- `GET /agents/{agentId}/notes`
+- `POST /agents/{agentId}/notes`
+- `GET /agents/{agentId}/notice`
+- `PUT /agents/{agentId}/notice`
+- `GET /agents/{agentId}/versions`
+- `DELETE /agents/{agentId}/webhook`
+- `GET /agents/{agentId}/webhook`
+- `PUT /agents/{agentId}/webhook`
+- `GET /agents/{agentId}/webhook/deliveries`
+- `POST /agents/{agentId}/webhook/secret`
+- `GET /ai-providers`
+- `POST /ai-providers`
+- `DELETE /ai-providers/{aiProviderId}`
+- `PUT /ai-providers/{aiProviderId}/limits`
+- `PUT /ai-providers/{aiProviderId}/secret`
+- `GET /ai-run-use`
+- `GET /applied-agent-templates`
+- `POST /applied-agent-templates`
+- `DELETE /applied-agent-templates/{appliedId}`
+- `GET /applied-agent-templates/{appliedId}`
+- `GET /channels/{channelId}/agent-access`
+- `DELETE /channels/{channelId}/agent-consents/{agentId}`
+- `PUT /channels/{channelId}/agent-consents/{agentId}`
+- `DELETE /channels/{channelId}/agent-policies/{agentId}`
+- `PUT /channels/{channelId}/agent-policies/{agentId}`
+- `PUT /channels/{channelId}/agent-switch`
+- `GET /channels/{channelId}/labels`
+- `DELETE /channels/{channelId}/labels/{labelId}`
+- `PUT /channels/{channelId}/labels/{labelId}`
+- `GET /channels/{channelId}/workflow-limits`
+- `PUT /channels/{channelId}/workflow-limits`
+- `GET /labels`
+- `POST /labels`
+- `DELETE /labels/{labelId}`
+- `GET /labels/{labelId}`
+- `PATCH /labels/{labelId}`
+- `GET /messages/{messageId}/ballots`
+- `POST /messages/{messageId}/ballots`
+- `POST /messages/{messageId}/sealed-poll/close`
+- `GET /proposals`
+- `GET /proposals/{proposalId}`
+- `POST /proposals/{proposalId}/acceptance`
+- `POST /proposals/{proposalId}/rejection`
+- `GET /workflow-kinds`
+- `GET /workflow-policy`
+- `PUT /workflow-policy`
+- `GET /workflow-run-use`
+- `GET /workflow-runs/{workflowRunId}`
+- `POST /workflow-runs/{workflowRunId}/cancel`
+- `POST /workflow-runs/{workflowRunId}/retry`
+- `POST /workflow-validations`
+- `GET /workflows`
+- `POST /workflows`
+- `DELETE /workflows/{workflowId}`
+- `GET /workflows/{workflowId}`
+- `PATCH /workflows/{workflowId}`
+- `PUT /workflows/{workflowId}/bearer-token`
+- `POST /workflows/{workflowId}/confirm`
+- `GET /workflows/{workflowId}/endpoints`
+- `POST /workflows/{workflowId}/resume`
+- `GET /workflows/{workflowId}/runs`
+- `POST /workflows/{workflowId}/runs`
+- `POST /workflows/{workflowId}/signing-secret`
+- `GET /workflows/{workflowId}/versions`
+- `POST /workflows/{workflowId}/webhook-token`
+- `POST /endpoints/agents/a2a/agents/{agentId}`
+- `GET /endpoints/agents/a2a/agents/{agentId}/agent-card.json`
+- `POST /endpoints/agents/ag-ui/agents/{agentId}`
+- `POST /endpoints/integrations/hooks/workflows/{workflowId}`
+- `POST /mcp/tools/create_poll`
+- `POST /mcp/tools/list_workflows`
+- `POST /mcp/tools/start_workflow`
+- `POST /outgoing/accountInvoked`
+
+Counted:
+
+- 148 schemas removed
+- 245 properties added to responses
+- 79 enum values removed from response properties
+- 45 enum values added to request parameters and properties
+- 21 optional request properties and parameters added
+- one operation id replaced, one non-success response and one webhook added
 
 ## [0.4.9] - 2026-12-19
 
