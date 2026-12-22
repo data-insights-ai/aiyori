@@ -16,7 +16,6 @@ import (
 	kitratelimit "github.com/bds421/rho-kit/app/ratelimit/v2"
 	kitredis "github.com/bds421/rho-kit/app/redis/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
-	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	rhooutbox "github.com/bds421/rho-kit/infra/v2/outbox"
 	"github.com/bds421/rho-kit/infra/v2/storage"
@@ -341,18 +340,6 @@ func chatOptions(redis goredis.Cmdable, rt *realtime.Server, appearance presence
 			presence.WithStates(rt, rt), presence.WithDoNotDisturb(dnd),
 		},
 	}
-}
-
-// outboxChannel is the PostgreSQL notification channel on which commits to
-// the notifying outbox (notifyingOutbox) wake the api's relay; the relay polls
-// only for what it missed while not listening.
-const outboxChannel = "aiyori_outbox"
-
-// listenForWork wakes the api's relay for every commit of the notifying
-// outbox (the work role's and the audit log's), on a connection of its
-// own; it runs until the api stops.
-func listenForWork(pool *pgxbackend.Pool, wake func()) func(context.Context) error {
-	return func(ctx context.Context) error { return kitoutbox.Listen(ctx, pool.Pool(), outboxChannel, wake) }
 }
 
 // messageStates reads whether messages were edited or deleted, reading no
