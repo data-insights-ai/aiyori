@@ -132,6 +132,11 @@ func (s *Store) RaisePeerProtocolVersion(ctx context.Context, shareID uuid.UUID,
 	})
 }
 
+// ShareMessageSent implements shares.Store.
+func (s *Store) ShareMessageSent(ctx context.Context, shareID, messageID uuid.UUID) (bool, error) {
+	return s.q(ctx).ShareMessageSent(ctx, gen.ShareMessageSentParams{ShareID: shareID, SubjectID: messageID})
+}
+
 // DeleteShareDeliveriesBefore implements shares.Store.
 func (s *Store) DeleteShareDeliveriesBefore(ctx context.Context, t time.Time) (int64, error) {
 	return s.q(ctx).DeleteShareDeliveriesBefore(ctx, t)

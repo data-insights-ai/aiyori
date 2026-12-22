@@ -67,8 +67,22 @@ SELECT count(*) FILTER (WHERE status = 'failed')::integer AS failed,
     count(*) FILTER (WHERE status = 'pending' AND error = sqlc.arg(waiting))::integer AS waiting
 FROM shares.deliveries WHERE share_id = sqlc.arg(share_id);
 
+-- name: ShareMessageSent :one
+SELECT EXISTS (
+    SELECT 1 FROM shares.deliveries WHERE share_id = $1 AND kind = 'message' AND subject_id = $2 AND status = 'delivered'
+);
+
 -- name: DeleteShareDeliveriesBefore :execrows
-DELETE FROM shares.deliveries WHERE status <> 'pending' AND created_at < $1;
+-- Except the messages the other side took although they are older than the
+-- share: only the log tells that their deletion has to reach it. A
+-- message's age is the time in its id (UUIDv7, its first 48 bits).
+DELETE FROM shares.deliveries d
+WHERE d.status <> 'pending' AND d.created_at < sqlc.arg(before)
+    AND NOT (d.kind = 'message' AND d.status = 'delivered' AND EXISTS (
+        SELECT 1 FROM shares.shares s
+        WHERE s.id = d.share_id
+            AND ('x' || left(replace(d.subject_id::text, '-', ''), 12))::bit(48)::bigint < floor(extract(epoch FROM s.connected_at) * 1000)
+    ));
 
 -- name: ShareDeliveryExists :one
 SELECT EXISTS (SELECT 1 FROM shares.deliveries WHERE id = $1);

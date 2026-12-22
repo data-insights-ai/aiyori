@@ -47,7 +47,10 @@ webhook (ADR 0013).
 
 - Each instance reaches internet addresses its people type in; an
   allow-list firewall turns previews off in effect.
-- A shared channel's history before the share stays on its side.
+- A shared channel's history before the share stays on its side, also
+  when a message of it is edited or deleted, or an answer in it changes,
+  later. 0.5.0 and older sent such a message once it was edited; its
+  deletion still reaches the other side.
 - A compromised other instance can post into the shared channel as its
   service account and nothing else.
 - A partner older than 0.2.0, or a modified one, may still fetch

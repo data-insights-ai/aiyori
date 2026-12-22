@@ -3,6 +3,7 @@
 package shares
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -93,8 +94,9 @@ type shareEnvelope struct {
 // MessageChanged queues a message of a shared channel for the other side:
 // the outbox relay hands it every message posted, edited or deleted and
 // every answer that changed, at least once. Messages that came from the
-// other side, and answers still being written, are not sent; a change
-// while one is pending sends the newest state once.
+// other side, history from before the share (crosses) and answers still
+// being written are not sent; a change while one is pending sends the
+// newest state once.
 func (s *Service) MessageChanged(ctx context.Context, channelID, messageID uuid.UUID) error {
 	sh, err := s.p.Store.ShareOfChannel(ctx, channelID)
 	if errors.Is(err, ErrNotFound) || err == nil && sh.State != ShareActive {
@@ -112,6 +114,9 @@ func (s *Service) MessageChanged(ctx context.Context, channelID, messageID uuid.
 	}
 	if m.Relayed() || m.AuthorID == sh.AccountID || m.Answer.Open() {
 		return nil
+	}
+	if ok, err := s.crosses(ctx, sh, m); err != nil || !ok {
+		return err
 	}
 	return s.queueShare(ctx, sh.ID, ShareMessage, messageID)
 }
@@ -263,7 +268,8 @@ func (s *Service) sendEvent(ctx context.Context, sh Share, ev shareEvent, delive
 
 // eventOf builds what d sends, reading the message as the share's
 // account, so one that lost the channel sends nothing; ErrNotFound when
-// there is nothing to send (the message is gone or has no text).
+// there is nothing to send (the message is gone, has no text or is
+// history from before the share).
 func (s *Service) eventOf(ctx context.Context, sh Share, d ShareDelivery) (shareEvent, error) {
 	if d.Kind == ShareAuthor {
 		return shareEvent{Type: eventAuthorRemoved, AuthorID: d.SubjectID}, nil
@@ -272,6 +278,9 @@ func (s *Service) eventOf(ctx context.Context, sh Share, d ShareDelivery) (share
 	m, err := s.p.Chat.Message(as, d.SubjectID)
 	if err != nil {
 		return shareEvent{}, err
+	}
+	if ok, err := s.crosses(ctx, sh, m); err != nil || !ok {
+		return shareEvent{}, cmp.Or(err, ErrNotFound)
 	}
 	out := relayedMessage{ID: m.ID, AuthorID: m.AuthorID, Deleted: m.Deleted(), ChangedAt: changedAt(m.Message)}
 	if !out.Deleted {
@@ -315,12 +324,28 @@ func (s *Service) relayed(ctx context.Context, sh Share, m chat.MessageView, out
 	return out, nil
 }
 
+// crosses reports whether a change of m goes to the other side: m was
+// written after the share connected, or the other side has it already.
+// Everything else is history, which stays on its side whatever happens to
+// it (docs/explanation/shared-channels.md).
+func (s *Service) crosses(ctx context.Context, sh Share, m chat.MessageView) (bool, error) {
+	if since(sh, m) {
+		return true, nil
+	}
+	return s.p.Store.ShareMessageSent(ctx, sh.ID, m.ID)
+}
+
+// since reports whether m was written after the share connected.
+func since(sh Share, m chat.MessageView) bool {
+	return sh.ConnectedAt != nil && !m.CreatedAt.Before(*sh.ConnectedAt)
+}
+
 // crossed reports whether the thread's first message went to the other
 // side: written here after the share connected, with text, not deleted.
 // A reply to one that did not (an older thread, a message of files only)
 // goes there as a message of its own, not into a thread it has not got.
 func crossed(sh Share, root chat.MessageView) bool {
-	return root.Markdown != "" && !root.Deleted() && sh.ConnectedAt != nil && !root.CreatedAt.Before(*sh.ConnectedAt)
+	return root.Markdown != "" && !root.Deleted() && since(sh, root)
 }
 
 // changedAt is when m was posted, last edited or deleted.
@@ -356,7 +381,8 @@ func (s *Service) Hears() map[module.CoreEvent]module.Hear {
 	return out
 }
 
-// Sweep drops the delivery log older than keep and the receipts past
+// Sweep drops the delivery log older than keep (except what tells which
+// history crossed, Store.DeleteShareDeliveriesBefore) and the receipts past
 // twice the signature's window, for the worker's round.
 func (s *Service) Sweep(ctx context.Context) error {
 	_, err := s.p.Store.DeleteShareDeliveriesBefore(ctx, s.now().Add(-keep))

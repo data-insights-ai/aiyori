@@ -6,6 +6,7 @@ package sharestest
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"maps"
 	"slices"
@@ -248,12 +249,32 @@ func (s *Store) RaisePeerProtocolVersion(_ context.Context, shareID uuid.UUID, v
 	return nil
 }
 
+// ShareMessageSent implements shares.Store.
+func (s *Store) ShareMessageSent(_ context.Context, shareID, messageID uuid.UUID) (bool, error) {
+	defer s.lock()()
+	for _, d := range s.d.shareSends {
+		if d.ShareID == shareID && d.Kind == shares.ShareMessage && d.SubjectID == messageID && d.Status == egress.DeliveryDelivered {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// history reports whether d delivered a message older than its share, by
+// the time in the message's id.
+func (s *Store) history(d shares.ShareDelivery) bool {
+	connected := s.d.shares[d.ShareID].ConnectedAt
+	ms := binary.BigEndian.Uint64(append([]byte{0, 0}, d.SubjectID[:6]...))
+	return d.Kind == shares.ShareMessage && d.Status == egress.DeliveryDelivered && connected != nil &&
+		ms < uint64(connected.UnixMilli()) //nolint:gosec // a time after 1970
+}
+
 // DeleteShareDeliveriesBefore implements shares.Store.
 func (s *Store) DeleteShareDeliveriesBefore(_ context.Context, t time.Time) (int64, error) {
 	defer s.lock()()
 	var n int64
 	maps.DeleteFunc(s.d.shareSends, func(_ uuid.UUID, d shares.ShareDelivery) bool {
-		gone := d.Status != egress.DeliveryPending && d.CreatedAt.Before(t)
+		gone := d.Status != egress.DeliveryPending && d.CreatedAt.Before(t) && !s.history(d)
 		if gone {
 			n++
 		}
