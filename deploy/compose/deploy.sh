@@ -1164,13 +1164,13 @@ smoke() {
 trusted() {
 	local url=$1 wait=${SMOKE_TLS_WAIT:-60} waited=0 deadline rc err tls
 	shift
-	deadline=$((SECONDS + wait))
+	deadline=$(($(date +%s) + wait))
 	while :; do
 		rc=0
 		err=$("$@" --connect-timeout 5 --max-time 10 --output /dev/null "$url/api/v1/health" 2>&1) || rc=$?
 		[ "$rc" -ne 0 ] || return 0
 		case $rc in 35 | 60) tls=1 ;; *) tls= ;; esac
-		if [ -z "$tls" ] || [ "$waited" -ge "$wait" ] || [ "$SECONDS" -ge "$deadline" ]; then
+		if [ -z "$tls" ] || [ "$waited" -ge "$wait" ] || [ "$(date +%s)" -ge "$deadline" ]; then
 			printf '%s\n' "$err" >&2
 			[ -z "$tls" ] || echo "deploy.sh: $url presents no trusted certificate after ${wait}s" >&2
 			exit 1
