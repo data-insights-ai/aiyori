@@ -291,20 +291,31 @@ func TestDeleteDisablesAndACreateBringsTheAccountBack(t *testing.T) {
 	}
 }
 
+// managedAdmin is Bob, adopted under "00u-bob" as a member and made an
+// admin since: the only way to an admin a provider manages.
+func (h *harness) managedAdmin() identity.SignedIn {
+	h.T.Helper()
+	bob := h.Member()
+	if _, err := h.scim.Adopt(h.admin, h.provider.ID, bob.User.ID, "00u-bob"); err != nil {
+		h.T.Fatal(err)
+	}
+	if _, err := h.Accounts.SetRole(h.admin, bob.User.ID, identity.RoleAdmin); err != nil {
+		h.T.Fatal(err)
+	}
+	return bob
+}
+
 func TestAnEmergencyAccountIsRefusedUnderSSOOnly(t *testing.T) {
 	h := newHarness(t)
-	ada := h.Admin()
-	if _, err := h.scim.Adopt(h.admin, h.provider.ID, ada.User.ID, "00u-ada"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := emergency.New(h.Service, h.Store).Set(h.admin, []uuid.UUID{ada.User.ID}); err != nil {
+	bob := h.managedAdmin()
+	if _, err := emergency.New(h.Service, h.Store).Set(h.admin, []uuid.UUID{bob.User.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.signOns.UpdateSignOnRules(h.admin, identity.SignOnRules{SSOOnly: true}); err != nil {
 		t.Fatal(err)
 	}
-	off := provisioning.Account{ExternalID: "00u-ada", Email: ada.User.Email, Active: false}
-	if _, err := h.scim.UpdateUser(h.asConn, ada.User.ID, off); !errors.Is(err, identity.ErrConflict) {
+	off := provisioning.Account{ExternalID: "00u-bob", Email: bob.User.Email, Active: false}
+	if _, err := h.scim.UpdateUser(h.asConn, bob.User.ID, off); !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("the emergency account was deactivated: %v", err)
 	}
 }
@@ -328,12 +339,12 @@ func TestADeactivationTakesTheLocksInTheWrittenOrder(t *testing.T) {
 
 func TestTheLastAdminStaysWhenTheProviderDeactivates(t *testing.T) {
 	h := newHarness(t)
-	ada := h.Admin()
-	if _, err := h.scim.Adopt(h.admin, h.provider.ID, ada.User.ID, "00u-ada"); err != nil {
+	bob := h.managedAdmin()
+	if _, err := h.Accounts.DisableUser(h.As(bob.Token), h.Admin().User.ID); err != nil {
 		t.Fatal(err)
 	}
-	off := provisioning.Account{ExternalID: "00u-ada", Email: ada.User.Email, Active: false}
-	if _, err := h.scim.UpdateUser(h.asConn, ada.User.ID, off); !errors.Is(err, identity.ErrInvalidInput) {
+	off := provisioning.Account{ExternalID: "00u-bob", Email: bob.User.Email, Active: false}
+	if _, err := h.scim.UpdateUser(h.asConn, bob.User.ID, off); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Fatalf("the last admin was deactivated: %v", err)
 	}
 }
@@ -504,32 +515,36 @@ func TestTheConnectionsAccountNameIsCutByCharacters(t *testing.T) {
 }
 
 // A provider's token must not move an admin's link to a subject it
-// chose: the next SSO sign-in as that subject would be the admin.
-// Another account's sessions and keys end with the link they came from.
+// chose: the next SSO sign-in as that subject would be the admin. Nor
+// does an admin's adoption give an admin or a compliance account a link.
+// Another account's sessions and keys end with the link they came from,
+// and the person is told of the new one.
 func TestANewExternalIDEndsAccessAndNeverMovesAnAdmin(t *testing.T) {
 	h := newHarness(t)
-	ada := h.Admin()
-	if _, err := h.scim.Adopt(h.admin, h.provider.ID, ada.User.ID, "00u-ada"); err != nil {
-		t.Fatal(err)
-	}
-	moved := provisioning.Account{ExternalID: "00u-mine", Email: ada.User.Email, DisplayName: ada.User.DisplayName, Active: true}
-	if _, err := h.scim.UpdateUser(h.asConn, ada.User.ID, moved); !errors.Is(err, identity.ErrConflict) {
+	bob := h.managedAdmin()
+	moved := provisioning.Account{ExternalID: "00u-mine", Email: bob.User.Email, DisplayName: bob.User.DisplayName, Active: true}
+	if _, err := h.scim.UpdateUser(h.asConn, bob.User.ID, moved); !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("an admin's link moved: %v", err)
 	}
-	if p, err := h.scim.Adopt(h.admin, h.provider.ID, ada.User.ID, "00u-ada2"); err != nil || p.Managed.ExternalID != "00u-ada2" {
-		t.Fatalf("an admin re-adopts: %+v, %v", p, err)
+	if _, err := h.scim.Adopt(h.admin, h.provider.ID, bob.User.ID, "00u-bob2"); !errors.Is(err, identity.ErrConflict) {
+		t.Fatalf("an admin's link moved by an adoption: %v", err)
 	}
-	if _, err := h.Service.Authenticate(context.Background(), ada.Token); err == nil {
+	if _, err := h.Accounts.SetRole(h.admin, bob.User.ID, identity.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := h.scim.Adopt(h.admin, h.provider.ID, bob.User.ID, "00u-bob2"); err != nil || p.Managed.ExternalID != "00u-bob2" {
+		t.Fatalf("a member re-adopted: %+v, %v", p, err)
+	}
+	if _, err := h.Service.Authenticate(context.Background(), bob.Token); err == nil {
 		t.Fatal("the session outlived the adoption under a new id")
 	}
-	if e := h.entry(audit.ScimUserRelinked); e.Details["previous"] != "00u-ada" || e.Details["externalId"] != "00u-ada2" {
+	if e := h.entry(audit.ScimUserRelinked); e.Details["previous"] != "00u-bob" || e.Details["externalId"] != "00u-bob2" {
 		t.Fatalf("audit: %+v", e)
 	}
-	moved.ExternalID = "00u-ada2"
-	if _, err := h.scim.UpdateUser(h.asConn, ada.User.ID, moved); err != nil {
-		t.Fatalf("the provider keeps the new id: %v", err)
-	}
 	p := h.create(dana)
+	if got := h.Store.Notices(p.User.ID); len(got) != 0 {
+		t.Fatalf("a new account's own link was announced: %+v", got)
+	}
 	out, err := h.signOn("00u1")
 	if err != nil {
 		t.Fatal(err)
@@ -544,5 +559,70 @@ func TestANewExternalIDEndsAccessAndNeverMovesAnAdmin(t *testing.T) {
 	}
 	if e := h.entry(audit.ScimUserRelinked); e.Details["previous"] != "00u1" || e.Details["externalId"] != "00u2" {
 		t.Fatalf("audit: %+v", e)
+	}
+}
+
+// linked counts the notices of a new sign-on link the person got.
+func (h *harness) linked(id uuid.UUID) int {
+	n := 0
+	for _, notice := range h.Store.Notices(id) {
+		if notice.Kind == identity.NoticeSignOnLinked && notice.Name == "Okta" {
+			n++
+		}
+	}
+	return n
+}
+
+// Every new way in is mailed to the person: an adoption's link, a
+// re-adoption's under a new id, and one the provider moves; adopting again
+// under the id the account has is none. Without a mail server the audit
+// log says the person was not told.
+func TestEveryLinkProvisioningMakesIsAnnounced(t *testing.T) {
+	h := newHarness(t)
+	bob := h.Member()
+	for i, step := range []struct {
+		external string
+		notices  int
+	}{{"00u2", 1}, {"00u2", 1}, {"00u3", 2}} {
+		if _, err := h.scim.Adopt(h.admin, h.provider.ID, bob.User.ID, step.external); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.linked(bob.User.ID); got != step.notices {
+			t.Errorf("adoption %d as %s: %d notices, want %d", i, step.external, got, step.notices)
+		}
+	}
+	moved := provisioning.Account{ExternalID: "00u4", Email: bob.User.Email, DisplayName: bob.User.DisplayName, Active: true}
+	if _, err := h.scim.UpdateUser(h.asConn, bob.User.ID, moved); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.linked(bob.User.ID); got != 3 {
+		t.Errorf("after the provider moved the link: %d notices, want 3", got)
+	}
+	h.Service.SetAccountMail(nil)
+	if _, err := h.scim.Adopt(h.admin, h.provider.ID, bob.User.ID, "00u5"); err != nil {
+		t.Fatal(err)
+	}
+	if e := h.entry(audit.AccountMailFailed); e.Target != identity.UserTarget(bob.User.ID) || e.Details["mail"] != string(identity.NoticeSignOnLinked) {
+		t.Errorf("audit %+v, want the notice no server sends", e)
+	}
+}
+
+// Whoever holds the subject at the provider signs in as the adopted
+// account, so an admin hands over no admin's and no compliance account, as
+// they recover none.
+func TestAnAdminOrComplianceAccountIsNotAdopted(t *testing.T) {
+	h := newHarness(t)
+	invited, err := h.Invitations.Invite(h.admin, "carla@example.org", identity.RoleCompliance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carla, _ := h.Register(invited.Link, "Carla")
+	for name, id := range map[string]uuid.UUID{"a compliance account": carla.User.ID, "an admin": h.Admin().User.ID} {
+		if _, err := h.scim.Adopt(h.admin, h.provider.ID, id, "the-admins-own-subject"); !errors.Is(err, identity.ErrConflict) {
+			t.Errorf("%s was adopted: %v", name, err)
+		}
+	}
+	if _, err := h.signOn("the-admins-own-subject"); err == nil {
+		t.Error("the subject signs in")
 	}
 }

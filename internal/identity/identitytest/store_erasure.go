@@ -86,3 +86,33 @@ func (s *Store) dropDataOf(u identity.User) {
 	maps.DeleteFunc(s.data.notices, func(_ uuid.UUID, n identity.Notice) bool { return n.UserID == id })
 	maps.DeleteFunc(s.data.signOn.links, func(_ uuid.UUID, l identity.SignOnLink) bool { return l.UserID == id })
 }
+
+// DeleteEndedAccess implements records.Store.
+func (s *Store) DeleteEndedAccess(_ context.Context, before, idleBefore time.Time, limit int) (int, error) {
+	defer s.lock()()
+	by := func(at time.Time) bool { return !at.After(before) }
+	revoked := func(id uuid.UUID) bool { at, ok := s.data.endedAt[id]; return ok && by(at) }
+	n := deleteSome(s.data.sessions, limit, func(x identity.Session) bool {
+		return revoked(x.ID) || by(x.ExpiresAt) || !x.LastSeenAt.After(idleBefore)
+	})
+	n += deleteSome(s.data.apiKeys, limit, func(k identity.APIKey) bool { return revoked(k.ID) || by(k.ExpiresAt) })
+	n += deleteSome(s.data.invites, limit, func(i identity.Invite) bool {
+		if _, guest := s.data.guests[s.data.acceptedBy[i.ID]]; guest && i.Role == identity.RoleGuest {
+			return false
+		}
+		return i.RevokedAt != nil && by(*i.RevokedAt) || i.AcceptedAt != nil && by(*i.AcceptedAt) || by(i.ExpiresAt)
+	})
+	return n, nil
+}
+
+// deleteSome deletes at most limit rows that over picks and counts them.
+func deleteSome[T any](rows map[uuid.UUID]T, limit int, over func(T) bool) int {
+	n := 0
+	for id, row := range rows {
+		if n < limit && over(row) {
+			delete(rows, id)
+			n++
+		}
+	}
+	return n
+}

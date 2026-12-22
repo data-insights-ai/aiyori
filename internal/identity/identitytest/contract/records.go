@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -52,7 +53,7 @@ func erasure(t *testing.T, s Store) {
 	if got := must(s.PasskeysOfUser(ctx, bob.ID))(t); len(got) != 0 {
 		t.Errorf("passkeys left %+v", got)
 	}
-	if got := must(s.SessionsOfUser(ctx, bob.ID, at(6)))(t); len(got) != 0 {
+	if got := must(s.SessionsOfUser(ctx, bob.ID, at(6), time.Time{}))(t); len(got) != 0 {
 		t.Errorf("sessions left %+v", got)
 	}
 	if got := must(s.APIKeysOfUser(ctx, bob.ID, at(6)))(t); len(got) != 0 {

@@ -115,8 +115,8 @@ func (s *Store) TouchSession(ctx context.Context, id uuid.UUID, at time.Time) er
 }
 
 // SessionsOfUser implements identity.Store.
-func (s *Store) SessionsOfUser(ctx context.Context, userID uuid.UUID, now time.Time) ([]identity.Session, error) {
-	rows, err := s.q(ctx).SessionsOfUser(ctx, gen.SessionsOfUserParams{UserID: userID, ExpiresAt: now})
+func (s *Store) SessionsOfUser(ctx context.Context, userID uuid.UUID, now, liveSince time.Time) ([]identity.Session, error) {
+	rows, err := s.q(ctx).SessionsOfUser(ctx, gen.SessionsOfUserParams{UserID: userID, Now: now, LiveSince: liveSince})
 	return mapAll(rows, toSession), err
 }
 

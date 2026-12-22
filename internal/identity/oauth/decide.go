@@ -44,6 +44,9 @@ func (s *Service) Decide(ctx context.Context, id uuid.UUID, decision string) (Ow
 	if err != nil {
 		return OwnerAccessView{}, err
 	}
+	if key.Revoked || expired(key.ExpiresAt, now) {
+		return OwnerAccessView{}, identity.ErrNotFound // the tool is disconnected
+	}
 	if a, err = decided(a, decision, now, key.ExpiresAt); err != nil {
 		return OwnerAccessView{}, err
 	}
@@ -112,7 +115,7 @@ func (s *Service) EndOwnerAccess(ctx context.Context, accountID, keyID uuid.UUID
 		return identity.ErrForbidden
 	}
 	err = identity.InTxAs(ctx, s.kernel, func(ctx context.Context, tx Store) error {
-		if err := tx.EndOwnerAccessOfKey(ctx, keyID, s.kernel.Now()); err != nil {
+		if _, err := tx.EndOwnerAccessOfKey(ctx, keyID, s.kernel.Now()); err != nil {
 			return err
 		}
 		return tx.Emit(ctx, identity.OwnerAccessEvent(*account.OwnerID))

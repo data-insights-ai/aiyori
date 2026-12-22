@@ -129,13 +129,14 @@ func (s *Store) RegisteredOAuthClients(_ context.Context) ([]identity.OAuthClien
 }
 
 // RevokeGrantsOfClient implements oauth.Store.
-func (s *Store) RevokeGrantsOfClient(_ context.Context, id string, _ time.Time) ([]identity.APIKey, error) {
+func (s *Store) RevokeGrantsOfClient(_ context.Context, id string, at time.Time) ([]identity.APIKey, error) {
 	defer s.lock()()
 	var out []identity.APIKey
 	for keyID, k := range s.data.apiKeys {
 		if k.ClientID != nil && *k.ClientID == id && !k.Revoked {
 			k.Revoked = true
 			s.data.apiKeys[keyID] = k
+			s.data.endedAt[keyID] = at
 			out = append(out, k)
 		}
 	}
@@ -374,7 +375,7 @@ func (s *Store) SetGrantOwnerMessageYes(_ context.Context, keyID uuid.UUID, yes 
 }
 
 // RevokeGrant implements oauth.Store.
-func (s *Store) RevokeGrant(_ context.Context, keyID uuid.UUID, _ time.Time) (identity.APIKey, error) {
+func (s *Store) RevokeGrant(_ context.Context, keyID uuid.UUID, at time.Time) (identity.APIKey, error) {
 	defer s.lock()()
 	k, ok := s.data.apiKeys[keyID]
 	if !ok || k.ClientID == nil || k.Revoked {
@@ -382,6 +383,7 @@ func (s *Store) RevokeGrant(_ context.Context, keyID uuid.UUID, _ time.Time) (id
 	}
 	k.Revoked = true
 	s.data.apiKeys[keyID] = k
+	s.data.endedAt[keyID] = at
 	return identity.APIKey{ID: k.ID, UserID: k.UserID, ClientID: k.ClientID, Revoked: true}, nil
 }
 

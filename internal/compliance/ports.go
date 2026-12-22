@@ -33,18 +33,32 @@ type Store interface {
 	ChannelPolicy(ctx context.Context, channelID uuid.UUID) (ChannelPolicy, error)
 	// SaveChannelPolicy stores the channel's policy; MessageDays 0 removes it.
 	SaveChannelPolicy(ctx context.Context, p ChannelPolicy, at time.Time) error
-	// AddErasure records that an account is being deleted; PendingErasures
-	// lists those not finished, oldest first; FinishErasure removes the
-	// record once every module is done, or when the deletion was refused.
+	// AddErasure records that an account is being deleted, asked for at at;
+	// one recorded already is renewed with who asks now and when, but
+	// keeps what the parts read first, and once audited stays as it is.
+	// PendingErasures lists those not finished, oldest first.
 	AddErasure(ctx context.Context, e Erasure, at time.Time) error
 	PendingErasures(ctx context.Context) ([]Erasure, error)
+	// MarkAudited notes that the audit log names the deletion, false when
+	// it did already; ErrNotFound without a record. It returns who asked
+	// for it, by which key and when, as the record has it now. In a
+	// transaction it holds the record.
+	MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (Erasure, bool, error)
+	// FinishErasure removes the record once every module is done.
 	FinishErasure(ctx context.Context, userID uuid.UUID) error
+	// DropErasure removes the record of a deletion that ended nothing, if
+	// it is still the one asked for at requestedAt, and reports whether it
+	// was.
+	DropErasure(ctx context.Context, userID uuid.UUID, requestedAt time.Time) (bool, error)
 }
 
 // Accounts is identity's part; the identity service answers it.
 type Accounts interface {
 	CheckDeletion(ctx context.Context, userID uuid.UUID) error
 	EraseAccount(ctx context.Context, userID uuid.UUID) error
+	// Erased reports whether EraseAccount ended the account; ErrNotFound for
+	// one that is gone.
+	Erased(ctx context.Context, userID uuid.UUID) (bool, error)
 	AccountData(ctx context.Context, userID uuid.UUID) (idrecords.AccountData, error)
 	AdminIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Demo reports demo mode (DEMO_MODE), the only mode with visitors to
@@ -140,4 +154,10 @@ type Erasure struct {
 	UserID  uuid.UUID
 	Visitor bool
 	Kept    map[string][]byte
+	// RequestedAt is when the deletion was asked for, to the microsecond;
+	// the store sets it.
+	RequestedAt time.Time
+	// RequestedBy asked for it, with RequestedKey unless in a browser; zero
+	// for a demo visitor's and one the release before recorded.
+	RequestedBy, RequestedKey uuid.UUID
 }

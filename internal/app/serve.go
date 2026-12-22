@@ -130,8 +130,9 @@ func serve(logger *slog.Logger, version string) (err error) {
 
 // withKeyedLimiters adds the limiters the api keys by something other than
 // the address of an anonymous request: people and API keys (limits.Limiters),
-// sign-on logout and ACS, the sign-in starts, realtime subscribes and the
-// clients' error reports. Each counts in Redis, for all replicas together.
+// sign-on logout and ACS, the sign-in starts, members' invitations,
+// realtime subscribes and the clients' error reports. Each counts in
+// Redis, for all replicas together.
 func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 	for _, l := range limits.Limiters(kitratelimit.WithRedis()) {
 		b = b.With(l)
@@ -146,6 +147,7 @@ func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 		With(kitratelimit.Keyed(cores.OAuthRegistrationPrefixLimiter, cores.OAuthRegistrationPrefixRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.OAuthRegistrationLimiter, cores.OAuthRegistrationRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.OwnerRequestLimiter, cores.OwnerRequestRate, cores.OwnerRequestWindow, kitratelimit.WithRedis())).
+		With(kitratelimit.Keyed(cores.MemberInviteLimiter, cores.MemberInviteRate, cores.MemberInviteWindow, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(realtime.SubscribeLimiter, realtime.SubscribeRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(clienterrors.PerCallerLimiter, clienterrors.PerCallerRate, clienterrors.Window, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(clienterrors.AllLimiter, clienterrors.AllRate, clienterrors.Window, kitratelimit.WithRedis()))
@@ -212,7 +214,7 @@ func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.
 		rt.Run(infra.Background, relay)
 		handed := startAuditRelay(infra.Background, relayPools{requests: pool, relay: relayPool}, audits, rt.Identities.Kinds, cfg.audit.HandoverGrace, logger)
 		infra.Background("outbox-listen", listenForWork(relayPool, func() { relay.Wake(); handed.Wake() }))
-		m.compliance = cfg.compliance(pool, events.modules, m)
+		m.compliance = cfg.compliance(pool, events.modules, m, logger)
 		cfg.startRounds(infra.Background, logger, m, m.compliance)
 		handler, internal, err := routes(logger, version, origin(cfg.publicURL), m, scopes, rt.Routes(), cfg.trusted)
 		if err != nil {
@@ -255,7 +257,7 @@ func publisher(rt *realtime.Server, identityParts module.IdentityParts, chatPart
 
 // compliance is the retention and personal data of the modules m holds,
 // whose changes go through events.
-func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, m modules) *compliance.Service {
+func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, m modules, logger *slog.Logger) *compliance.Service {
 	parts := personalParts(m.features)
 	if m.kept != nil {
 		parts = append(parts, m.kept.Personal())
@@ -266,7 +268,7 @@ func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, 
 		Chats:         cores.ChatRecords(m.chats, m.chatParts),
 		Notifications: module.NewNotifications(m.notifications, m.notifyParts),
 		Audit:         m.audits, Parts: parts, Hold: legalHold(m.features),
-	}, compliance.Fixed{RunRetention: cfg.retention.RunRetention, AuditRetention: cfg.audit.Retention})
+	}, compliance.Fixed{RunRetention: cfg.retention.RunRetention, AuditRetention: cfg.audit.Retention}, compliance.WithLogger(logger))
 }
 
 // signOnLimits are the limiters serve registered for single sign-on's
@@ -290,7 +292,7 @@ func reportLimits(infra kitapp.Infrastructure) clienterrors.Limits {
 }
 
 // startRounds starts serve's periodic work: retention, the guests whose
-// access ended, notify's announcements of availability, the SAML
+// access ended, the sessions, keys and invitations over, notify's announcements of availability, the SAML
 // providers' metadata, the malware scans and the polls' closing and
 // reminders.
 func (cfg serveConfig) startRounds(background func(string, func(context.Context) error), logger *slog.Logger,
@@ -299,6 +301,7 @@ func (cfg serveConfig) startRounds(background func(string, func(context.Context)
 	background("retention-sweep", cfg.retention.Sweep(logger, policies))
 	background("guest-sweep", cfg.retention.SweepGuests(logger, m.identityParts.Guests))
 	background("oauth-sweep", cfg.retention.SweepOAuth(logger, m.identityParts.OAuth))
+	background("ended-access-sweep", cfg.retention.SweepAccess(logger, m.identityParts.Records))
 	background("availability-announce", cfg.notify.Announce(logger, m.notifyParts.Availability))
 	background("saml-metadata", cfg.signOn.RefreshMetadata(logger, m.identityParts.SignOn))
 	// The api alone holds the blob store's key, so it sends uploads to the

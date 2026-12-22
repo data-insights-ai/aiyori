@@ -145,8 +145,8 @@ paths:
         by mail to the address (mailed): a job sends it after the answer,
         so the answer never waits for the mail server, and the
         invitation's mailState says how it went (listInvites). Members may invite only when the
-        workspace lets them, only as members and only new addresses, and
-        get one generic problem otherwise, so they learn nothing about
+        workspace lets them, only as members and only new addresses, at most
+        100 a day (a row past that is 429), and get one generic problem otherwise, so they learn nothing about
         accounts. Inviting an admin or a compliance account needs a browser
         session signed in within the last 10 minutes (403 otherwise; sign
         in again). An admin's invitation to an existing account adds a

@@ -7,11 +7,13 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -287,4 +289,90 @@ func TestDisablingAServiceAccountTellsTheAdminsOfItsKeys(t *testing.T) {
 		!slices.Contains(events, identity.Event{Type: identity.APIKeysChanged, Topic: identity.UserTopic(ada.User.ID), UserID: ada.User.ID}) {
 		t.Errorf("events %+v", events)
 	}
+}
+
+// meanwhile is a store on which another admin's change commits between
+// what a caller reads and the caller's transaction.
+type meanwhile struct {
+	identity.Store
+	change func()
+}
+
+func (m *meanwhile) InTx(ctx context.Context, fn func(context.Context, identity.Store) error) error {
+	if change := m.change; change != nil {
+		m.change = nil
+		change()
+	}
+	return m.Store.InTx(ctx, fn)
+}
+
+// Made an admin after the change read them as a compliance account, Carla
+// loses on the way to member what an admin holds: her invitations too,
+// and the audit log names the role she had.
+func TestARoleChangeEndsWhatTheRoleOfNowHeld(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := newHarness(t, identity.WithAudit(log))
+	ada := h.Admin()
+	carlas, err := h.Invitations.Invite(h.As(ada.Token), "carla@example.org", identity.RoleCompliance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carla, _ := h.Register(carlas.Link, "Carla")
+	var issued invitations.IssuedInvite
+	store := &meanwhile{Store: h.Store, change: func() {
+		if _, err := h.Accounts.SetRole(h.As(ada.Token), carla.User.ID, identity.RoleAdmin); err != nil {
+			t.Error(err)
+		}
+		if issued, err = h.Invitations.Invite(h.As(carla.Token), "dan@example.org", identity.RoleMember); err != nil {
+			t.Error(err)
+		}
+	}}
+	got, err := accounts.New(h.Service, store).SetRole(h.As(ada.Token), carla.User.ID, identity.RoleMember)
+	if err != nil || got.Role != identity.RoleMember {
+		t.Fatalf("%s, %v", got.Role, err)
+	}
+	if invite, err := h.Store.InviteByID(t.Context(), issued.Invite.ID); err != nil || invite.RevokedAt == nil {
+		t.Errorf("the former admin's invitation %+v (%v), want it revoked", invite, err)
+	}
+	if e := log.Last(t); e.Details["from"] != "admin" {
+		t.Errorf("audited from %q, want admin", e.Details["from"])
+	}
+}
+
+// A key disables members only: a member made an admin after the key's
+// call read them stays.
+func TestAKeyDisablesNobodyMadeAnAdminMeanwhile(t *testing.T) {
+	h := newHarness(t)
+	ada, bob := h.Admin(), h.Member()
+	key, err := keys.New(h.Service, h.Store).CreateMyAPIKey(h.As(ada.Token), opsKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asKey, err := h.AsKeyIn(key.Token, identity.ScopeIdentityWrite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &meanwhile{Store: h.Store, change: func() {
+		if _, err := h.Accounts.SetRole(h.As(ada.Token), bob.User.ID, identity.RoleAdmin); err != nil {
+			t.Error(err)
+		}
+	}}
+	service := identityOn(t, h, store)
+	if _, err := accounts.New(service, store).DisableUser(asKey, bob.User.ID); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a key disabled an admin: %v, want ErrForbidden", err)
+	}
+	if u, _ := h.Store.UserByID(t.Context(), bob.User.ID); u.Disabled {
+		t.Error("Bob is disabled")
+	}
+}
+
+// identityOn is h's core on store.
+func identityOn(t *testing.T, h *harness, store identity.Store) *identity.Service {
+	t.Helper()
+	service, err := identity.NewService(store, h.Ceremonies, &identitytest.Authenticator{}, identitytest.Settings(),
+		identity.WithClock(func() time.Time { return h.Now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
 }

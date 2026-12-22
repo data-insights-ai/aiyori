@@ -60,6 +60,9 @@ type Store interface {
 	// Managed is a page of the groups a provider manages, by creation, and
 	// how many match in all.
 	Managed(ctx context.Context, providerID uuid.UUID, q ManagedQuery) ([]Group, int, error)
+	// ManagedOf are the provider's groups the account is in, locked in id
+	// order.
+	ManagedOf(ctx context.Context, providerID, userID uuid.UUID) ([]Group, error)
 }
 
 // Providers names the sign-on providers, for the groups they manage,

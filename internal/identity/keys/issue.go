@@ -167,7 +167,7 @@ func Revoke(ctx context.Context, k identity.Kernel, p identity.Principal, id, ow
 		if err := tx.RevokeAPIKey(ctx, id, owner, k.Now()); err != nil {
 			return err
 		}
-		if err := tx.DeleteOAuthTokensOfKey(ctx, id); err != nil {
+		if err := identity.EndGrant(ctx, tx, id, k.Now()); err != nil {
 			return err
 		}
 		return emitChanged(ctx, tx, p, owner)

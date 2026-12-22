@@ -73,23 +73,26 @@ func (s *Store) WaitingOwnerAccessOf(_ context.Context, owner uuid.UUID, after t
 }
 
 // endOwnerAccess ends what is offered, waiting or granted and matches, at
-// at.
-func (s *Store) endOwnerAccess(at time.Time, match func(identity.OwnerAccess) bool) {
+// at, and returns whose it was.
+func (s *Store) endOwnerAccess(at time.Time, match func(identity.OwnerAccess) bool) []uuid.UUID {
 	defer s.lock()()
+	var owners []uuid.UUID
 	for id, a := range s.data.oauth.owner {
 		open := a.State == identity.OwnerAccessOffered || a.State == identity.OwnerAccessWaiting ||
 			(a.State == identity.OwnerAccessGranted && a.Until != nil && a.Until.After(at))
 		if open && match(a) {
 			a.State, a.Until = identity.OwnerAccessEnded, &at
 			s.data.oauth.owner[id] = a
+			owners = append(owners, a.OwnerID)
 		}
 	}
+	slices.SortFunc(owners, uuid.UUID.Compare)
+	return slices.Compact(owners)
 }
 
-// EndOwnerAccessOfKey implements oauth.Store.
-func (s *Store) EndOwnerAccessOfKey(_ context.Context, keyID uuid.UUID, at time.Time) error {
-	s.endOwnerAccess(at, func(a identity.OwnerAccess) bool { return a.KeyID == keyID })
-	return nil
+// EndOwnerAccessOfKey implements identity.Store.
+func (s *Store) EndOwnerAccessOfKey(_ context.Context, keyID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	return s.endOwnerAccess(at, func(a identity.OwnerAccess) bool { return a.KeyID == keyID }), nil
 }
 
 // EndMentionAccess implements oauth.Store.

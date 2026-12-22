@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -35,7 +36,7 @@ func newReplaceHarness(t *testing.T) *replaceHarness {
 // live are the ids of user's live sessions.
 func (h *replaceHarness) live(user uuid.UUID) []uuid.UUID {
 	h.T.Helper()
-	all, err := h.Store.SessionsOfUser(context.Background(), user, h.Now)
+	all, err := h.Store.SessionsOfUser(context.Background(), user, h.Now, time.Time{})
 	if err != nil {
 		h.T.Fatal(err)
 	}

@@ -21,6 +21,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/compliance/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -143,7 +144,16 @@ func (s *Store) AddErasure(ctx context.Context, e compliance.Erasure, at time.Ti
 	if err != nil {
 		return err
 	}
-	return s.q(ctx).AddErasure(ctx, gen.AddErasureParams{UserID: e.UserID, RequestedAt: at, Kept: raw, Visitor: e.Visitor})
+	return s.q(ctx).AddErasure(ctx, gen.AddErasureParams{UserID: e.UserID, RequestedAt: at, Kept: raw, Visitor: e.Visitor,
+		RequestedBy: optional(e.RequestedBy), RequestedKey: optional(e.RequestedKey)})
+}
+
+// optional is id for a column that is NULL for none.
+func optional(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
 }
 
 // PendingErasures implements compliance.Store.
@@ -158,12 +168,36 @@ func (s *Store) PendingErasures(ctx context.Context) ([]compliance.Erasure, erro
 		if err := json.Unmarshal(r.Kept, &kept); err != nil {
 			return nil, fmt.Errorf("the erasure of %s: %w", r.UserID, err)
 		}
-		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, Kept: map[string][]byte{}}
+		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, RequestedAt: r.RequestedAt,
+			RequestedBy: maybe.Value(r.RequestedBy), RequestedKey: maybe.Value(r.RequestedKey), Kept: map[string][]byte{}}
 		for part, raw := range kept {
 			out[i].Kept[part] = raw
 		}
 	}
 	return out, nil
+}
+
+// MarkAudited implements compliance.Store.
+func (s *Store) MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (compliance.Erasure, bool, error) {
+	audited, err := s.q(ctx).ErasureAudited(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return compliance.Erasure{}, false, compliance.ErrNotFound
+	}
+	if err != nil || audited {
+		return compliance.Erasure{}, false, err
+	}
+	r, err := s.q(ctx).MarkErasureAudited(ctx, gen.MarkErasureAuditedParams{UserID: userID, AuditedAt: &at})
+	if err != nil {
+		return compliance.Erasure{}, false, err
+	}
+	return compliance.Erasure{UserID: userID, RequestedAt: r.RequestedAt,
+		RequestedBy: maybe.Value(r.RequestedBy), RequestedKey: maybe.Value(r.RequestedKey)}, true, nil
+}
+
+// DropErasure implements compliance.Store.
+func (s *Store) DropErasure(ctx context.Context, userID uuid.UUID, requestedAt time.Time) (bool, error) {
+	n, err := s.q(ctx).DropErasure(ctx, gen.DropErasureParams{UserID: userID, RequestedAt: requestedAt})
+	return n > 0, err
 }
 
 // FinishErasure implements compliance.Store.

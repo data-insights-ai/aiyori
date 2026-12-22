@@ -25,17 +25,9 @@ func (s *Store) LockUser(_ context.Context, userID uuid.UUID) error {
 }
 
 // EndPasskeySessions implements passkeys.Store.
-func (s *Store) EndPasskeySessions(_ context.Context, passkeyID uuid.UUID, _ time.Time) ([]identity.Session, error) {
+func (s *Store) EndPasskeySessions(_ context.Context, passkeyID uuid.UUID, at time.Time) ([]identity.Session, error) {
 	defer s.lock()()
-	var ended []identity.Session
-	for id, session := range s.data.sessions {
-		if !session.Revoked && session.Passkey != nil && *session.Passkey == passkeyID {
-			session.Revoked = true
-			s.data.sessions[id] = session
-			ended = append(ended, session)
-		}
-	}
-	return ended, nil
+	return s.endSessions(at, func(session identity.Session) bool { return session.Passkey != nil && *session.Passkey == passkeyID }), nil
 }
 
 // LockPasskey implements passkeys.Store.

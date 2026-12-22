@@ -37,12 +37,17 @@ func (s *Service) signInFromFlow(ctx context.Context, p SignOnProvider, a arriva
 		if user.Disabled {
 			return identity.ErrSignOnRefused
 		}
+		// The session first: it locks the account, which an unlinking
+		// locks before the link.
+		signedIn, err := s.startSignOnSession(ctx, tx, user, link.ID, a)
+		if err != nil {
+			return err
+		}
+		outcome.SignedIn = &signedIn
 		if err := tx.TouchSignOnLink(ctx, link.ID, s.now()); err != nil {
 			return fmt.Errorf("record the link's use: %w", err)
 		}
-		signedIn, err := s.startSignOnSession(ctx, tx, user, link.ID, a)
-		outcome.SignedIn = &signedIn
-		return err
+		return nil
 	})
 	return outcome, err
 }
@@ -150,7 +155,7 @@ func (s *Service) linkFromFlow(ctx context.Context, intent signOnIntent, a SignO
 		if err != nil || user.Disabled {
 			return identity.ErrSignOnRefused
 		}
-		sessions, err := tx.SessionsOfUser(ctx, user.ID, s.now())
+		sessions, err := s.kernel.LiveSessions(ctx, tx, user.ID)
 		if err != nil {
 			return fmt.Errorf("list sessions: %w", err)
 		}
@@ -253,8 +258,12 @@ func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
 // keepsAWayIn refuses to unlink id unless it is one of p's links and p
 // keeps a way in without it. A link whose provider was removed signs
 // nobody in: it may go, and it keeps nobody in (waysin.Of counts only
-// the others).
+// the others). It holds the sign-on rules first: turning
+// "SSO only" on, which deletes the passkeys counted here, waits.
 func keepsAWayIn(ctx context.Context, tx Store, p identity.Principal, id uuid.UUID) error {
+	if _, err := tx.ShareSignOnRules(ctx); err != nil {
+		return fmt.Errorf("read the sign-on rules: %w", err)
+	}
 	all, usable, err := waysin.Of(ctx, tx, p.UserID)
 	if err != nil {
 		return err

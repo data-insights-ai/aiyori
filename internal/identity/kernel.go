@@ -62,6 +62,14 @@ func (k Kernel) Store() Store { return k.s.store }
 // Now is the service's clock.
 func (k Kernel) Now() time.Time { return k.s.now() }
 
+// LiveSessions are the account's sessions in store that still sign in, most
+// recently used first: not revoked, expired or idle too long
+// (Service.live).
+func (k Kernel) LiveSessions(ctx context.Context, store Store, userID uuid.UUID) ([]Session, error) {
+	now := k.Now()
+	return store.SessionsOfUser(ctx, userID, now, now.Add(-k.Settings().IdleTimeout))
+}
+
 // Random is where tokens and handles come from.
 func (k Kernel) Random() io.Reader { return k.s.random }
 

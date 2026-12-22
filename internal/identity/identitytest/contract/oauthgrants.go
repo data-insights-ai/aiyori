@@ -120,8 +120,11 @@ func oauthOwnerAccessStates(t *testing.T, s Store) {
 	}
 	_, err := s.OfferedOwnerAccess(ctx, key.ID, message, at(4))
 	notFound(t, "an offer older than the window", err)
-	if err := s.EndOwnerAccessOfKey(ctx, key.ID, at(5)); err != nil {
-		t.Fatal(err)
+	if owners := must(s.EndOwnerAccessOfKey(ctx, key.ID, at(5)))(t); !slices.Equal(owners, []uuid.UUID{ada.ID}) {
+		t.Errorf("ended for %v, want Ada once", owners)
+	}
+	if owners := must(s.EndOwnerAccessOfKey(ctx, key.ID, at(5)))(t); len(owners) != 0 {
+		t.Errorf("ended again for %v", owners)
 	}
 	for _, a := range []identity.OwnerAccess{waiting, offered} {
 		if got := must(s.OwnerAccessByID(ctx, a.ID))(t); got.State != identity.OwnerAccessEnded {

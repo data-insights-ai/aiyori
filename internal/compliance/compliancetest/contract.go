@@ -20,6 +20,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) compliance.Store) {
 	t.Run("the workspace's policy", func(t *testing.T) { policy(t, open(t)) })
 	t.Run("a channel's own policy", func(t *testing.T) { channelPolicy(t, open(t)) })
 	t.Run("deletions in progress", func(t *testing.T) { erasures(t, open(t)) })
+	t.Run("who asked for a deletion, audited once, dropped only as read", func(t *testing.T) { erasureRequests(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 }
 
@@ -83,7 +84,7 @@ func erasures(t *testing.T, s compliance.Store) {
 	}
 	pending, err := s.PendingErasures(ctx)
 	if err != nil || len(pending) != 2 || pending[0].UserID != older || string(pending[0].Kept["assistant"]) != `["0192"]` ||
-		!pending[0].Visitor || pending[1].UserID != newer || pending[1].Visitor {
+		!pending[0].Visitor || !pending[0].RequestedAt.Equal(now) || pending[1].UserID != newer || pending[1].Visitor {
 		t.Errorf("pending, oldest first: %+v, %v", pending, err)
 	}
 	if err := s.FinishErasure(ctx, older); err != nil {
@@ -91,6 +92,51 @@ func erasures(t *testing.T, s compliance.Store) {
 	}
 	if pending, _ := s.PendingErasures(ctx); len(pending) != 1 || pending[0].UserID != newer {
 		t.Errorf("pending after finishing: %+v", pending)
+	}
+}
+
+func erasureRequests(t *testing.T, s compliance.Store) {
+	ctx := t.Context()
+	person, first, second, key := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	later := now.Add(time.Hour + time.Microsecond)
+	add := func(e compliance.Erasure, at time.Time) {
+		t.Helper()
+		e.UserID = person
+		if err := s.AddErasure(ctx, e, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one := func(what string, by, key uuid.UUID, at time.Time) {
+		t.Helper()
+		got, err := s.PendingErasures(ctx)
+		if err != nil || len(got) != 1 || got[0].RequestedBy != by || got[0].RequestedKey != key || !got[0].RequestedAt.Equal(at) ||
+			string(got[0].Kept["part"]) != `[1]` {
+			t.Errorf("%s: %+v, %v", what, got, err)
+		}
+	}
+	add(compliance.Erasure{RequestedBy: first, RequestedKey: key, Kept: map[string][]byte{"part": []byte(`[1]`)}}, now)
+	one("asked for", first, key, now)
+	add(compliance.Erasure{RequestedBy: second, Kept: map[string][]byte{"part": []byte(`[2]`)}}, later)
+	one("asked for anew", second, uuid.UUID{}, later)
+	if dropped, err := s.DropErasure(ctx, person, now); err != nil || dropped {
+		t.Errorf("the renewed record dropped as the first: %v, %v", dropped, err)
+	}
+	for i, want := range []bool{true, false} {
+		by, marked, err := s.MarkAudited(ctx, person, later)
+		if err != nil || marked != want {
+			t.Errorf("mark %d: %v, %v; want %v", i, marked, err, want)
+		}
+		if marked && (by.RequestedBy != second || by.RequestedKey != (uuid.UUID{}) || !by.RequestedAt.Equal(later)) {
+			t.Errorf("marked %+v, want who asked last", by)
+		}
+	}
+	add(compliance.Erasure{RequestedBy: first}, later.Add(time.Hour))
+	one("asked for once audited", second, uuid.UUID{}, later)
+	if dropped, err := s.DropErasure(ctx, person, later); err != nil || !dropped {
+		t.Errorf("the record not dropped: %v, %v", dropped, err)
+	}
+	if _, marked, err := s.MarkAudited(ctx, person, later); !errors.Is(err, compliance.ErrNotFound) || marked {
+		t.Errorf("a record that is gone marked: %v, %v", marked, err)
 	}
 }
 

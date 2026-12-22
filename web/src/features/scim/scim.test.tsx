@@ -71,3 +71,25 @@ test('without a free sign-on provider nothing can be connected, and the way to a
   expect(form.queryByRole('combobox')).not.toBeInTheDocument();
   expect(form.getByRole('button', { name: 'Connect' })).toBeDisabled();
 });
+
+test("an admin's own account is not handed over: it is made a member first", async () => {
+  renderChat('/admin/provisioning', pages);
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect a provider' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Connect a provider' }));
+  await userEvent.click(form.getByRole('button', { name: 'Connect' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Example SSO' }));
+  const hand = async (name: string, id: string) => {
+    await userEvent.type(dialog.getByRole('combobox', { name: 'Account' }), name);
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(name) }));
+    const external = dialog.getByRole('textbox', { name: /The provider's id for the person/ });
+    await userEvent.clear(external);
+    await userEvent.type(external, id);
+    await userEvent.click(dialog.getByRole('button', { name: 'Hand over' }));
+  };
+  await hand('Ada', '00u-ada');
+  expect(await dialog.findByText(/It is an admin or a compliance account/)).toBeInTheDocument();
+  await hand('Bob', '00u-bob');
+  expect(
+    await dialog.findByText('The account is now managed by the provider.'),
+  ).toBeInTheDocument();
+});

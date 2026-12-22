@@ -29,9 +29,9 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
   one a member registered with an invitation link they were handed for a
   colleague's address. The directory shows every address nobody
   confirmed (`emailConfirmed`).
-  SCIM never moves an admin's or compliance account's link to a new
-  subject (an admin adopts it again); moving any other account's
-  link ends its sessions and keys.
+  SCIM never links an admin's or compliance account to a subject, not
+  by an admin's adoption either; moving any other account's link ends
+  its sessions and keys.
 - **Sessions** are server-side and hashed, last 30 days or 7 idle days,
   and are revocable. A new sign-in in a browser ends the session it
   held; a provider's back-channel logout ends the sessions it started.
@@ -41,8 +41,9 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
 - **Roles**: `admin`, `member`, `guest` ([Guests](../explanation/guests.md)),
   `compliance` ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
   Nobody changes their own role; the last admin cannot be removed,
-  demoted or disabled. Members invite only as members and only if
-  allowed, and a refused invitation reveals no account.
+  demoted or disabled. Members invite only as members, only if
+  allowed and at most 100 people a day, and a refused invitation reveals
+  no account.
 - **Only a browser session** creates or restores access (keys,
   invitations, sessions, enabling an account, an assistant's
   always-allow rule), so a leaked API key cannot outlive its revocation
@@ -576,6 +577,10 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   kept yes marked erased and counting as none, until the first
   retention sweep after the hold's release.
 - Deleted files are unreadable at once and removed by the next purge.
+- A session, an API key and an invitation are deleted 90 days after they
+  ended (signed out, idle, accepted, revoked or expired), with the user
+  agent or address they hold. The invitation a guest joined with stays
+  while they are a guest, as it names their channels.
 - A connected MCP tool's grant keeps one refresh-token record until it
   ends (to catch the reuse of any of its tokens), the previous token and
   its sealed answer only the retry minute; its

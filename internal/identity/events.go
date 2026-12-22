@@ -210,11 +210,9 @@ func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, a
 	if err != nil {
 		return nil, fmt.Errorf("revoke keys: %w", err)
 	}
-	// A revoked grant's refresh family would otherwise stay until the
-	// grant's original end.
 	for _, id := range revoked {
-		if err := tx.DeleteOAuthTokensOfKey(ctx, id); err != nil {
-			return nil, fmt.Errorf("delete the tokens of a revoked grant: %w", err)
+		if err := EndGrant(ctx, tx, id, at); err != nil {
+			return nil, err
 		}
 	}
 	if err := tx.Emit(ctx, APIKeysEvent(userID)); err != nil {
@@ -224,6 +222,27 @@ func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, a
 		return revoked, nil
 	}
 	return revoked, EmitToAdmins(ctx, tx, APIKeysChanged)
+}
+
+// EndGrant ends in tx what goes with a revoked key that is a connected
+// tool's grant (docs/explanation/mcp-oauth.md): its tokens, whose refresh family would
+// otherwise stay until the grant's original end, and what it may read or
+// asks to read for its owner, whose open pages it tells. It does nothing
+// for any other key.
+func EndGrant(ctx context.Context, tx Store, keyID uuid.UUID, at time.Time) error {
+	if err := tx.DeleteOAuthTokensOfKey(ctx, keyID); err != nil {
+		return fmt.Errorf("delete the tokens of a revoked grant: %w", err)
+	}
+	owners, err := tx.EndOwnerAccessOfKey(ctx, keyID, at)
+	if err != nil {
+		return fmt.Errorf("end the owner access of a revoked grant: %w", err)
+	}
+	for _, owner := range owners {
+		if err := tx.Emit(ctx, OwnerAccessEvent(owner)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func sessionEnded(userID uuid.UUID) Event {

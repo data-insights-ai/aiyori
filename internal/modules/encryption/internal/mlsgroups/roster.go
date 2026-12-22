@@ -105,7 +105,8 @@ func (s *Service) Roster(ctx context.Context, channelID uuid.UUID) (Roster, erro
 }
 
 // Commits lists the group's commits made from epoch since on, in order,
-// at most MaxCommitPage; a member's browser catching up reads them. They
+// at most MaxCommitPage and MaxCommitPageBytes, but always the first, so
+// a caller goes on after the last one until none is left; a member's browser catching up reads them. They
 // are of the current generation when generation is nil, else of the one
 // it names: the current one, or the one a reset left within
 // KeptGeneration of the reset (ErrNotFound otherwise).
