@@ -290,7 +290,7 @@ func (s *Store) FailEndSignOnSessions(err error) {
 }
 
 // EndSignOnSessions implements identity.Store.
-func (s *Store) EndSignOnSessions(_ context.Context, l signon.SignOnSessions, _ time.Time) ([]identity.Session, error) {
+func (s *Store) EndSignOnSessions(_ context.Context, l signon.SignOnSessions, at time.Time) ([]identity.Session, error) {
 	defer s.lock()()
 	if err := s.endSignOnFails.Swap(nil); err != nil {
 		return nil, *err
@@ -306,37 +306,24 @@ func (s *Store) EndSignOnSessions(_ context.Context, l signon.SignOnSessions, _ 
 		}
 		session.Revoked = true
 		s.data.sessions[id] = session
+		s.data.endedAt[id] = at
 		ended = append(ended, session)
 	}
 	return ended, nil
 }
 
 // EndLinkSessions implements identity.Store.
-func (s *Store) EndLinkSessions(_ context.Context, linkID uuid.UUID, _ time.Time) ([]identity.Session, error) {
+func (s *Store) EndLinkSessions(_ context.Context, linkID uuid.UUID, at time.Time) ([]identity.Session, error) {
 	defer s.lock()()
-	var ended []identity.Session
-	for id, session := range s.data.sessions {
-		if !session.Revoked && session.SignOnLink != nil && *session.SignOnLink == linkID {
-			session.Revoked = true
-			s.data.sessions[id] = session
-			ended = append(ended, session)
-		}
-	}
-	return ended, nil
+	return s.endSessions(at, func(session identity.Session) bool { return session.SignOnLink != nil && *session.SignOnLink == linkID }), nil
 }
 
 // EndProviderSessions implements identity.Store.
-func (s *Store) EndProviderSessions(_ context.Context, providerID uuid.UUID, _ time.Time) ([]identity.Session, error) {
+func (s *Store) EndProviderSessions(_ context.Context, providerID uuid.UUID, at time.Time) ([]identity.Session, error) {
 	defer s.lock()()
-	var ended []identity.Session
-	for id, session := range s.data.sessions {
-		if !session.Revoked && session.SignOnProvider != nil && *session.SignOnProvider == providerID {
-			session.Revoked = true
-			s.data.sessions[id] = session
-			ended = append(ended, session)
-		}
-	}
-	return ended, nil
+	return s.endSessions(at, func(session identity.Session) bool {
+		return session.SignOnProvider != nil && *session.SignOnProvider == providerID
+	}), nil
 }
 
 // CountSignOnLinksOfProvider implements signon.Store.

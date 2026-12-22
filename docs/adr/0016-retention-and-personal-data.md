@@ -19,6 +19,8 @@ module, so one owner asks the others.
   have periods of their own in the workspace's policy or the
   configuration ([Security](../explanation/security.md#retention-export-and-deletion));
   a draft goes once it was not saved for 90 days (`DRAFT_MAX_AGE`).
+  Sessions, API keys and invitations go 90 days after they ended; from
+  then on only the audit log names them.
   What a legal hold covers is kept inside every removal ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 - **The audit log** is never pruned by the api (ADR 0011). The operator
   signs a cut with `aiyori audit-cut`, and `audit-prune` removes entries

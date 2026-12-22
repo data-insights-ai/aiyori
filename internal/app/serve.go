@@ -292,7 +292,7 @@ func reportLimits(infra kitapp.Infrastructure) clienterrors.Limits {
 }
 
 // startRounds starts serve's periodic work: retention, the guests whose
-// access ended, notify's announcements of availability, the SAML
+// access ended, the sessions, keys and invitations over, notify's announcements of availability, the SAML
 // providers' metadata, the malware scans and the polls' closing and
 // reminders.
 func (cfg serveConfig) startRounds(background func(string, func(context.Context) error), logger *slog.Logger,
@@ -301,6 +301,7 @@ func (cfg serveConfig) startRounds(background func(string, func(context.Context)
 	background("retention-sweep", cfg.retention.Sweep(logger, policies))
 	background("guest-sweep", cfg.retention.SweepGuests(logger, m.identityParts.Guests))
 	background("oauth-sweep", cfg.retention.SweepOAuth(logger, m.identityParts.OAuth))
+	background("ended-access-sweep", cfg.retention.SweepAccess(logger, m.identityParts.Records))
 	background("availability-announce", cfg.notify.Announce(logger, m.notifyParts.Availability))
 	background("saml-metadata", cfg.signOn.RefreshMetadata(logger, m.identityParts.SignOn))
 	// The api alone holds the blob store's key, so it sends uploads to the

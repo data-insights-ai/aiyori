@@ -53,7 +53,7 @@ func (s *Store) TouchAPIKey(_ context.Context, id uuid.UUID, at time.Time) error
 }
 
 // RevokeAPIKey implements identity.Store.
-func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, _ time.Time) error {
+func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, at time.Time) error {
 	defer s.lock()()
 	k, ok := s.data.apiKeys[id]
 	if !ok || k.UserID != userID || k.Revoked {
@@ -61,17 +61,19 @@ func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, _ time.Tim
 	}
 	k.Revoked = true
 	s.data.apiKeys[id] = k
+	s.data.endedAt[id] = at
 	return nil
 }
 
 // RevokeAPIKeysOfUser implements identity.Store.
-func (s *Store) RevokeAPIKeysOfUser(_ context.Context, userID uuid.UUID, _ time.Time) ([]uuid.UUID, error) {
+func (s *Store) RevokeAPIKeysOfUser(_ context.Context, userID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
 	defer s.lock()()
 	var revoked []uuid.UUID
 	for id, k := range s.data.apiKeys {
 		if k.UserID == userID && !k.Revoked {
 			k.Revoked = true
 			s.data.apiKeys[id] = k
+			s.data.endedAt[id] = at
 			revoked = append(revoked, id)
 		}
 	}

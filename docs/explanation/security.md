@@ -577,6 +577,10 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   kept yes marked erased and counting as none, until the first
   retention sweep after the hold's release.
 - Deleted files are unreadable at once and removed by the next purge.
+- A session, an API key and an invitation are deleted 90 days after they
+  ended (signed out, idle, accepted, revoked or expired), with the user
+  agent or address they hold. The invitation a guest joined with stays
+  while they are a guest, as it names their channels.
 - A connected MCP tool's grant keeps one refresh-token record until it
   ends (to catch the reuse of any of its tokens), the previous token and
   its sealed answer only the retry minute; its

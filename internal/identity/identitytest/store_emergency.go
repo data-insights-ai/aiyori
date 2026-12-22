@@ -61,6 +61,7 @@ func (s *Store) EndPasskeySessionsOutside(_ context.Context, at time.Time) ([]id
 	for _, session := range ended {
 		session.Revoked = true
 		s.data.sessions[session.ID] = session
+		s.data.endedAt[session.ID] = at
 	}
 	return ended, nil
 }
