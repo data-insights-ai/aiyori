@@ -91,3 +91,30 @@ func TestAFailedLookupIsNoRefusal(t *testing.T) {
 		}
 	}
 }
+
+// Only pending reminders count toward a workflow's bound: those that fell
+// due and that nobody dealt with never stop it from reminding people.
+func TestADueReminderFreesItsWorkflow(t *testing.T) {
+	h := reminderstest.NewHarness(t)
+	flow, _ := h.Person()
+	in := reminders.NewReminder{Text: "x", RemindAt: h.Now.Add(time.Hour)}
+	for range reminders.MaxPerWorkflow / reminders.MaxReminders {
+		_, id := h.Person()
+		for range reminders.MaxReminders {
+			if _, err := h.Service.RemindFromWorkflow(flow, id, in); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	_, last := h.Person()
+	if _, err := h.Service.RemindFromWorkflow(flow, last, in); !errors.Is(err, reminders.ErrConflict) {
+		t.Fatalf("past the bound: %v", err)
+	}
+	h.Now = in.RemindAt
+	for h.Run() > 0 {
+	}
+	in.RemindAt = h.Now.Add(time.Hour)
+	if _, err := h.Service.RemindFromWorkflow(flow, last, in); err != nil {
+		t.Errorf("with every earlier one due: %v", err)
+	}
+}

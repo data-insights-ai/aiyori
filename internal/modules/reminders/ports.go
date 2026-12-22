@@ -27,6 +27,8 @@ type Store interface {
 	RemindersOf(ctx context.Context, l module.Listing, due *bool) ([]Reminder, error)
 	CountReminders(ctx context.Context, userID uuid.UUID) (int, error)
 	CountItemReminders(ctx context.Context, userID uuid.UUID) (int, error)
+	// CountRemindersSetBy counts the pending reminders an account set for
+	// others: one that fell due waits for its person, not for the setter.
 	CountRemindersSetBy(ctx context.Context, assistantID uuid.UUID) (int, error)
 	// CountDue counts a person's due reminders, within channels when it
 	// is not nil (a key limited to them; a text reminder is in none).
