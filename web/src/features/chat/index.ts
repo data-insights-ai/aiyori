@@ -3,18 +3,18 @@
 // messages' queries and keys, their pages, what a conversation is called, the
 // parts features add to a message, the check before text the server
 // reads goes into a channel, and the motion and shortcut rules.
-export { bothWays, oldest, openPagesAt } from './pages';
-export type { PageParam } from './pages';
+export { bothWays, oldest, openPagesAt, replyPage } from './pages';
 export { plainCached, plainOnly } from './encryptedHere';
 export { ChannelNotices, MessageParts, useKnownGroups, useMentionAgents } from './parts';
 export { readsNewest, useReadingNewest } from './readingNewest';
 export { isolated, messageLink, placeLink, usePlaceName, useTitle } from './place';
 export {
   chatKeys,
-  newestChannelOf,
+  newestOf,
   openMessagesAt,
   openNewestMessages,
   refetchNewestMessages,
+  refetchNewestReplies,
   refetchShown,
   refetchStreamed,
   savedKeys,

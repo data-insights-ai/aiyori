@@ -11,7 +11,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { closeReadAlerts } from '../../../worker/register';
 import { notifyKeys } from '../../notify';
-import { bothWays, openPagesAt, type PageParam, chatKeys } from '..';
+import { bothWays, chatKeys, openPagesAt, replyPage } from '..';
 
 /** One message, the first of a thread. */
 export function useMessage(messageId: string) {
@@ -25,14 +25,6 @@ export function useMessage(messageId: string) {
       return data;
     },
   });
-}
-
-async function replyPage(rootId: string, query: PageParam) {
-  const { data, error, response } = await api.GET('/messages/{messageId}/replies', {
-    params: { path: { messageId: rootId }, query: query ?? {} },
-  });
-  if (error) fail(error, response);
-  return data;
 }
 
 /** A thread's replies, newest page first; older pages load on demand,

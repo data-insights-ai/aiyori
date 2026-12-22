@@ -268,7 +268,7 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'files', 'c1'],
     ['chat', 'positions'],
     ['chat', 'message', 'm1'],
-    ['chat', 'replies', 'r1'],
+    ['chat', 'replies', 'r1', 'newest'],
     ['chat', 'message', 'r1'],
   ],
   'message.previewed': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],

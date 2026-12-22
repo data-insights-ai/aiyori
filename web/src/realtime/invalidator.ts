@@ -4,9 +4,10 @@ import { type QueryClient, type QueryKey, hashKey } from '@tanstack/react-query'
 import {
   chatKeys,
   followPositions,
-  newestChannelOf,
+  newestOf,
   positionsOf,
   refetchNewestMessages,
+  refetchNewestReplies,
   refetchStreamed,
   streamedOf,
 } from '../features/chat';
@@ -36,7 +37,7 @@ const costly = new Set([
 ]);
 
 /** How long costly refetches wait (ms), and how often at most the newest
- * page of the conversation on screen refetches (ms). Tests shorten them. */
+ * page of the conversation or thread on screen refetches (ms). Tests shorten them. */
 export const invalidatorSettings = { costlyWindowMs: 1000, newestEveryMs: 500 };
 
 type Invalidate = (queryKey: QueryKey) => void;
@@ -98,7 +99,7 @@ export function createInvalidator(
     for (const key of keys) {
       const hash = hashKey(key);
       if (resync || costly.has(hash) || positionsOf(key) !== undefined) later(hash, key);
-      else if (newestChannelOf(key) !== undefined) newest(hash, key);
+      else if (newestOf(key) !== undefined) newest(hash, key);
       else soon.set(hash, key);
     }
     if (soon.size > 0 && !soonQueued) {
@@ -130,7 +131,7 @@ export function invalidatorOf(queryClient: QueryClient) {
   return invalidator;
 }
 
-/** Refetches one key: the newest page of a channel, one streamed message
+/** Refetches one key: the newest page of a channel or a thread, one streamed message
  * patched into its pages, the entries of the conversations that moved, the
  * lists that show one changed item (holdingKey), or a query. */
 function refetch(queryClient: QueryClient, queryKey: QueryKey) {
@@ -142,8 +143,11 @@ function refetch(queryClient: QueryClient, queryKey: QueryKey) {
       queryKey: held.list,
       predicate: (q) => shows(q.state.data, held.id),
     });
-  const channel = newestChannelOf(queryKey);
-  if (channel !== undefined) return refetchNewestMessages(queryClient, channel);
+  const newest = newestOf(queryKey);
+  if (newest)
+    return 'rootId' in newest
+      ? refetchNewestReplies(queryClient, newest.rootId)
+      : refetchNewestMessages(queryClient, newest.channelId);
   const streamed = streamedOf(queryKey);
   if (streamed) return refetchStreamed(queryClient, streamed.channelId, streamed.messageId);
   return invalidateEvenLoading(queryClient, queryKey);
