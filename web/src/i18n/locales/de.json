@@ -309,7 +309,7 @@
       },
       "admin": {
         "title": "Single Sign-on",
-        "intro": "Personen melden sich neben Passkeys mit Google Workspace, Microsoft Entra ID, einem anderen OpenID-Connect-Anbieter oder einem SAML-2.0-Identitätsanbieter Ihrer Organisation an. Hinterlegen Sie dort die Adressen jedes Anbieters. Ein Anbieter in einem privaten Netz braucht seinen Host in den erlaubten Hosts der Integrationen.",
+        "intro": "Personen melden sich neben Passkeys mit Google Workspace, Microsoft Entra ID, einem anderen OpenID-Connect-Anbieter oder einem SAML-2.0-Identitätsanbieter Ihrer Organisation an. Hinterlegen Sie dort die Adressen jedes Anbieters. Ein Anbieter in einem privaten Netz braucht seinen Host unter „Interne Hosts“.",
         "none": "Noch keine Anbieter",
         "add": "Anbieter hinzufügen",
         "redirect": "Weiterleitungsadresse:",
@@ -4089,12 +4089,13 @@
       "callback": "Meeting-Tool verbinden",
       "finishing": "Der Kanal wird verbunden …",
       "signInFailed": "Die Anmeldung beim Meeting-Tool ist fehlgeschlagen oder abgelaufen. Starten Sie sie erneut.",
-      "nothingToFinish": "Hier gibt es nichts abzuschließen. Die Meeting-Transkripte eines Kanals finden Sie in seinen Integrationen.",
+      "nothingToFinish": "Hier gibt es nichts abzuschließen. Die Meeting-Transkripte eines Kanals finden Sie in seinen Details unter Meetings.",
       "connected": "Der Kanal ist mit {{name}} verbunden.",
-      "back": "Zurück zu den Integrationen des Kanals",
+      "back": "Zurück zu den Meetings des Kanals",
       "agent": "Agent, der zusammenfasst",
       "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
-      "noAgent": "Keiner: nur das Transkript posten"
+      "noAgent": "Keiner: nur das Transkript posten",
+      "toChannels": "Zu den Kanälen"
     },
     "tab": "Meetings"
   },

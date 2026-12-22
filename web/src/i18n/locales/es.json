@@ -309,7 +309,7 @@
       },
       "admin": {
         "title": "Inicio de sesión único",
-        "intro": "Las personas inician sesión con Google Workspace, Microsoft Entra ID, otro proveedor OpenID Connect o un proveedor de identidad SAML 2.0 de su organización, además de con llaves de acceso. Registre allí las direcciones de cada proveedor. Un proveedor en una red privada necesita su host en los hosts permitidos de las integraciones.",
+        "intro": "Las personas inician sesión con Google Workspace, Microsoft Entra ID, otro proveedor OpenID Connect o un proveedor de identidad SAML 2.0 de su organización, además de con llaves de acceso. Registre allí las direcciones de cada proveedor. Un proveedor en una red privada necesita su host en «Hosts internos».",
         "none": "Aún no hay proveedores",
         "add": "Añadir proveedor",
         "redirect": "URL de redirección:",
@@ -4089,12 +4089,13 @@
       "callback": "Conectar una herramienta de reuniones",
       "finishing": "Conectando el canal…",
       "signInFailed": "El inicio de sesión en la herramienta de reuniones falló o caducó. Vuelva a iniciarlo.",
-      "nothingToFinish": "Aquí no hay nada que finalizar. Las transcripciones de reuniones de un canal están en sus integraciones.",
+      "nothingToFinish": "Aquí no hay nada que finalizar. Las transcripciones de reuniones de un canal están en sus detalles, en Reuniones.",
       "connected": "El canal está conectado a {{name}}.",
-      "back": "Volver a las integraciones del canal",
+      "back": "Volver a las reuniones del canal",
       "agent": "Agente que resume",
       "agentHint": "Un agente que es miembro de este canal.",
-      "noAgent": "Ninguno: publicar solo la transcripción"
+      "noAgent": "Ninguno: publicar solo la transcripción",
+      "toChannels": "Ir a los canales"
     },
     "tab": "Reuniones"
   },

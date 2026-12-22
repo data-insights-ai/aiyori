@@ -309,7 +309,7 @@
       },
       "admin": {
         "title": "Single sign-on",
-        "intro": "People sign in with Google Workspace, Microsoft Entra ID, another OpenID Connect provider or a SAML 2.0 identity provider of your organization, beside passkeys. Register each provider’s URLs there. A provider on a private network needs its host in the integrations’ allowed hosts.",
+        "intro": "People sign in with Google Workspace, Microsoft Entra ID, another OpenID Connect provider or a SAML 2.0 identity provider of your organization, beside passkeys. Register each provider’s URLs there. A provider on a private network needs its host under Internal hosts.",
         "none": "No providers yet",
         "add": "Add provider",
         "redirect": "Redirect URL:",
@@ -4089,12 +4089,13 @@
       "callback": "Connecting a meeting tool",
       "finishing": "Connecting the channel…",
       "signInFailed": "The sign-in at the meeting tool failed or expired. Start it again.",
-      "nothingToFinish": "There is nothing to finish here. A channel's meeting transcripts are under its integrations.",
+      "nothingToFinish": "There is nothing to finish here. A channel’s meeting transcripts are in its details under Meetings.",
       "connected": "The channel is connected to {{name}}.",
-      "back": "Back to the channel's integrations",
+      "back": "Back to the channel’s meetings",
       "agent": "Agent that summarizes",
       "agentHint": "An agent that is a member of this channel.",
-      "noAgent": "None: post the transcript only"
+      "noAgent": "None: post the transcript only",
+      "toChannels": "Go to the channels"
     },
     "tab": "Meetings"
   },

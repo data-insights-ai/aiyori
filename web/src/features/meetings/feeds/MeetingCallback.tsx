@@ -48,6 +48,9 @@ export function MeetingCallbackPage() {
           {t('meetings.tool.back')}
         </Link>
       )}
+      {(finished.status === 'nothing' || finished.status === 'failed') && (
+        <Link to="/channels">{t('meetings.tool.toChannels')}</Link>
+      )}
     </SignInCallbackPage>
   );
 }
