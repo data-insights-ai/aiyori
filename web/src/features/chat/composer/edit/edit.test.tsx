@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { http } from 'msw';
 
+import { server } from '../../../../mocks/server';
 import {
   chooseMessageAction,
   engineering,
@@ -72,4 +74,42 @@ test('an edit goes on when the person is back in the conversation', async () => 
     'Edit',
   );
   expect(fieldText(await editor())).toBe('my message');
+});
+
+test('what is typed while an edit is saved stays, and saves next, in order', async () => {
+  const { article } = await withOwn();
+  const saved: string[] = [];
+  const waiting: (() => void)[] = [];
+  server.use(
+    http.patch('/api/v1/messages/:id', async ({ request }) => {
+      saved.push(((await request.clone().json()) as { markdown: string }).markdown);
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return undefined;
+    }),
+  );
+  const answer = async () => {
+    await waitFor(() => {
+      expect(waiting).toHaveLength(1);
+    });
+    waiting.shift()?.();
+  };
+  await chooseMessageAction(article, 'Edit');
+  const field = await editor();
+  await waitFor(() => {
+    expect(field).toHaveFocus();
+  });
+  await userEvent.keyboard(' one{Enter}');
+  await userEvent.keyboard(' two');
+  await answer();
+  // Saved: Save may be chosen again.
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+  expect(fieldText(await editor())).toBe('my message one two');
+  await userEvent.keyboard('{Enter}');
+  await answer();
+  await waitFor(() => {
+    expect(screen.queryByRole('textbox', { name: 'Edit message' })).not.toBeInTheDocument();
+  });
+  expect(saved).toEqual(['my message one', 'my message one two']);
 });

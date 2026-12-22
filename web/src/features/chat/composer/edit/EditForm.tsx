@@ -26,7 +26,8 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
   const id = useId();
   const edit = useEditMessage(message.channelId);
   const [quoted, comment] = splitQuote(message);
-  const [text = comment, setText] = useKeptState<string>(`edit:${message.id}`);
+  const kept = `edit:${message.id}`;
+  const [text = comment, setText] = useKeptState<string>(kept);
   const form = useRef<HTMLFormElement>(null);
   const { editor, onEditor } = useStartHere(form);
   const done = () => {
@@ -35,11 +36,20 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
     onDone();
   };
   const save = () => {
+    // One after the other: the later text must not arrive first.
+    if (edit.isPending) return;
     const markdown =
       quoted === undefined ? text : text.trim() === '' ? quoted : `${quoted}\n\n${text}`;
     if (markdown.trim() === '') return;
-    // Also once the person left the conversation, or it would be offered again.
-    edit.mutateAsync({ messageId: message.id, markdown }).then(done, () => undefined);
+    // Also once the person left the conversation, or it would be offered
+    // again. What they typed meanwhile is still to be saved: the form stays.
+    edit.mutateAsync({ messageId: message.id, markdown }).then(
+      () => {
+        const now = readKept(kept) as string | undefined;
+        if (now === undefined || now === text) done();
+      },
+      () => undefined,
+    );
   };
   return (
     <form
