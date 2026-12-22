@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { afterSignIn, forgetAfterSignIn, rememberAfterSignIn } from './afterSignIn';
+import {
+  afterSignIn,
+  forgetAfterSignIn,
+  leavingOnPurpose,
+  rememberAfterSignIn,
+} from './afterSignIn';
 
 beforeEach(() => {
   forgetAfterSignIn();
@@ -19,6 +24,24 @@ test("a request's consent page comes back after sign-in", () => {
   expect(afterSignIn()).toBe(page);
 });
 
+test.each([
+  '/settings/devices',
+  '/channels/0193a5d0-0000-7000-9000-000000000006?thread=x',
+  '/a b'.replace(' ', '%20'),
+])('%s, a page of the app, comes back after sign-in', (path) => {
+  rememberAfterSignIn(path);
+  expect(afterSignIn()).toBe(path);
+});
+
+test('a page left by signing out is not kept, the next one is', () => {
+  leavingOnPurpose();
+  rememberAfterSignIn('/settings/devices');
+  expect(afterSignIn()).toBe('/');
+  forgetAfterSignIn();
+  rememberAfterSignIn('/settings/devices');
+  expect(afterSignIn()).toBe('/settings/devices');
+});
+
 test('it stays kept until the page opened, then sign-in goes home', () => {
   rememberAfterSignIn(query);
   expect(afterSignIn()).toBe(query);
@@ -31,12 +54,14 @@ test.each([
   ['another origin', 'https://evil.example/connect?client_id=desk'],
   ['a protocol-relative address', '//evil.example/connect?client_id=desk'],
   ['a script address', 'javascript:alert(1)//connect?x'],
-  ['a page that is not the consent page', '/settings'],
-  ['a path that only starts like it', '/connected?x=1'],
-  ['the consent page without a query', '/connect'],
-  ['a request id that is not one', '/connect/../settings'],
+  ['an address the browser reads as another host', '/\\\\evil.example'],
+  ['a host after a line break', '/\n/evil.example'],
+  ['a path that climbs', '/connect/../settings'],
+  ['the sign-in page itself', '/sign-in?signOn=failed'],
+  ['an invitation', '/join'],
+  ['a file of the server', '/api/v1/me'],
   ['a fragment', '/connect?x=1#/settings'],
-  ['a query longer than any client sends', `/connect?${'a'.repeat(4097)}`],
+  ['a query longer than any client sends', `/connect?${'a'.repeat(5001)}`],
 ])('%s is not kept: sign-in goes home', (_, path) => {
   rememberAfterSignIn(path);
   expect(afterSignIn()).toBe('/');

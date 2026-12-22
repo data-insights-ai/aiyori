@@ -8,6 +8,7 @@ import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { type LossAnswer, confirmForgetLoss } from './ForgetDeviceDialog';
 import { identityKeys, meQuery, useSignedOut } from './queries';
+import { leavingOnPurpose } from './signin/afterSignIn';
 
 type User = components['schemas']['User'];
 
@@ -100,7 +101,9 @@ export function useSignOut() {
       return true;
     },
     onSuccess: async (signedOut) => {
-      if (signedOut) await reset();
+      if (!signedOut) return;
+      leavingOnPurpose();
+      await reset();
     },
   });
 }

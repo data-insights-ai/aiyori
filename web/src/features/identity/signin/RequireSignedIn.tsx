@@ -17,7 +17,7 @@ import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
 import { forgetAccount, useMe } from '..';
-import { rememberAfterSignIn } from './afterSignIn';
+import { forgetAfterSignIn, rememberAfterSignIn } from './afterSignIn';
 import { forgetPersonalStorage } from './personalStorage';
 
 type User = components['schemas']['User'];
@@ -67,6 +67,10 @@ export function RequireSignedIn({
       current = false;
     };
   }, [switched, account, queryClient]);
+  const known = account !== undefined;
+  useEffect(() => {
+    if (known) forgetAfterSignIn();
+  }, [known]);
   if (switched) return <Loading label={t('ui.loading')} shape="app" />;
   if (me.isPending && me.fetchStatus === 'paused') return offline;
   if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;

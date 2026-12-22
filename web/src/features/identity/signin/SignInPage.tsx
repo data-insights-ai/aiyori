@@ -49,7 +49,9 @@ export function SignInPage() {
       <WorkspaceLogo workspace={workspace} className="workspace-logo-large" />
       <SignOnResult />
       <DemoVisit />
-      <SignOnButtons start={{}} />
+      {/* A provider sends the browser back here, which goes on to the
+          page that was asked for. */}
+      <SignOnButtons start={afterSignIn() === '/' ? {} : { redirectTo: '/sign-in' }} />
       <Button
         type="submit"
         size="lg"
