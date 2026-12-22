@@ -223,7 +223,8 @@ groups:
   - name: aiyori-backups
     rules:
       # A host without the schedule records neither its time nor a backup's,
-      # so BackupTooOld has nothing to count from. secrets.sh marks the host.
+      # so BackupTooOld has nothing to count from. deploy.sh marks a host
+      # that runs a release; a development stack has no mark.
       - alert: BackupNotScheduled
         expr: |
           aiyori_compose_host{job="node-exporter"}

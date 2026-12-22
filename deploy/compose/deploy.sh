@@ -139,8 +139,13 @@ start() {
 	[ ! -f "$state/release" ] || schedule
 }
 
-# schedule: the host's schedule, installed or updated (schedule.sh).
+# schedule: the host's schedule, installed or updated (schedule.sh). Only a
+# host that ran a release comes here, and is marked as one whose backups
+# are its own to schedule: a development stack and a cluster have no such
+# mark, so BackupNotScheduled stays silent there.
 schedule() {
+	printf '%s\n' "# HELP aiyori_compose_host Always 1 on a Compose host that runs a release." "# TYPE aiyori_compose_host gauge" "aiyori_compose_host 1" | metrics_write host.prom ||
+		echo "deploy.sh: $state/metrics cannot be written, so BackupNotScheduled cannot fire" >&2
 	"$here/schedule.sh" install ||
 		echo "deploy.sh: the daily backup is not scheduled; fix what schedule.sh named and run deploy/compose/deploy.sh schedule (deploy/OPERATIONS.md, Backup and restore)" >&2
 }

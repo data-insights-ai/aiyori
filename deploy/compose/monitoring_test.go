@@ -318,7 +318,7 @@ func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
 		"aiyori_audit_verify_failed":                              {"deploy.sh", "AuditVerifyFailing"},
 		"aiyori_audit_verify_last_success_timestamp_seconds":      {"deploy.sh", "AuditVerifyTooOld"},
 		"aiyori_audit_anchor_waived_timestamp_seconds":            {"deploy.sh", "AuditAnchorWaived"},
-		"aiyori_compose_host":                                     {"secrets.sh", "BackupNotScheduled"},
+		"aiyori_compose_host":                                     {"deploy.sh", "BackupNotScheduled"},
 	} {
 		expr := alertExpr(t, c.alert)
 		if script := readFile(t, c.script); !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(script, "TYPE "+metric+" gauge") && !strings.Contains(script, `"`+metric+`"`) {

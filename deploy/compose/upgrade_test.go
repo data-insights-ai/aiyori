@@ -227,6 +227,31 @@ func (u upgrade) env(t *testing.T) []string {
 	return env
 }
 
+// A host that runs a release is marked as one whose backups are its own to
+// schedule, which BackupNotScheduled reads, also where the schedule could
+// not be installed. A stack that never ran one, as for development, is not.
+func TestDeployMarksAHostThatRunsARelease(t *testing.T) {
+	for name, c := range map[string]struct {
+		running string
+		marked  bool
+	}{"runs a release": {"v0.9.3", true}, "for development": {"", false}} {
+		t.Run(name, func(t *testing.T) {
+			h := upgrade{running: c.running, upgradeEnv: running}.host(t)
+			writeScript(t, filepath.Join(h.compose, "schedule.sh"), "exit 1\n")
+			out, err := h.deploy(t, nil, "start")
+			if err != nil {
+				t.Fatalf("start: %v\n%s", err, out)
+			}
+			mark := filepath.Join(h.compose, ".state", "metrics", "host.prom")
+			if !c.marked {
+				absent(t, mark)
+			} else if got := readFile(t, mark); !strings.HasSuffix(got, "\naiyori_compose_host 1\n") {
+				t.Errorf("host.prom:\n%s", got)
+			}
+		})
+	}
+}
+
 // auditCalls are the audit-verify runs among the compose calls.
 func auditCalls(t *testing.T, root string) string {
 	t.Helper()

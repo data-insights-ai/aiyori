@@ -989,8 +989,8 @@ which `node-exporter` reads; a failed one leaves the last good time.
 of slack). A host that backs up less often raises it. The schedule
 records when it was first installed (`.state/metrics/schedule.prom`):
 a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
-fires as well, while a new host stays quiet for that long. A host
-without a schedule at all fires `BackupNotScheduled`.
+fires as well, while a new host stays quiet for that long. A host that
+runs a release without a schedule at all fires `BackupNotScheduled`.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. `BackupCopyFailing` watches the copy to
 `BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`), `WALArchivePruneFailing`
@@ -1907,8 +1907,8 @@ another disk ("Backup and restore").
 backup, scheduled or before a deploy, is older than
 `BACKUP_MAX_AGE_HOURS` (default 26), or none was recorded in that time
 since the schedule was installed. `BackupNotScheduled` (`ticket`, an
-hour): the host has no schedule and has recorded no backup, as one
-restored by hand or never deployed with `deploy.sh`. Look at the schedule
+hour): the host runs a release, but has no schedule and has recorded no
+backup. Look at the schedule
 and the output of its last run ("Backup and restore", The schedule):
 
 ```sh
