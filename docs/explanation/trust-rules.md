@@ -35,9 +35,10 @@ several places only when it names each: every recipient, host, folder
 and file, every workspace file, and every channel besides the run's own.
 A host is named by `host:`, `web/` or `browser/`. What names the call as
 a whole (its tool, its skill, the run's channel) stands for the places of
-a kind the rule names none of: `tools/my_mail_send` alone allows a mail
-to anyone, together with `mail:@example.com` only to that domain. `deny`
-and `confirm` rules apply as soon as one place matches.
+a kind the rule names none of: a rule whose only target is the tool
+`my_mail_send` allows a mail to anyone; with `mail:@example.com` beside
+it, only to that domain. `deny` and `confirm` rules apply as soon as one
+place matches.
 
 ## What always asks
 
