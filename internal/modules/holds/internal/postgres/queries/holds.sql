@@ -102,7 +102,7 @@ SELECT * FROM holds.exports WHERE requested_by = $1 OR downloaded_by = $1 ORDER 
 
 -- name: StaleExports :many
 -- Exports ready since before the cut and never downloaded, those whose
--- job saved no step since, downloaded ones whose file is still there and ended
+-- job began no step since, downloaded ones whose file is still there and ended
 -- ones whose file a failed deletion left.
 SELECT * FROM holds.exports
 WHERE (state = 'ready' AND finished_at < $1)
