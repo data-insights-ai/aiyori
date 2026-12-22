@@ -87,7 +87,7 @@ func (s *Service) adopt(ctx context.Context, tx Store, provider signon.SignOnPro
 	}
 	now := s.kernel.Now()
 	var done adoption
-	if done.previous, err = adoptable(ctx, tx, u, provider.ID, external, now); err != nil {
+	if done.previous, err = s.adoptable(ctx, tx, u, provider.ID, external, now); err != nil {
 		return adoption{}, err
 	}
 	if done.linked, err = s.linkOnce(ctx, tx, u, provider, external); err != nil {
@@ -105,7 +105,7 @@ func (s *Service) adopt(ctx context.Context, tx Store, provider signon.SignOnPro
 // manages is adopted again under the new id: a new id ends the access
 // the old one gave, as relink does, and adoptable returns the old id for
 // the audit.
-func adoptable(ctx context.Context, tx Store, u identity.User, providerID uuid.UUID, external string, now time.Time) (string, error) {
+func (s *Service) adoptable(ctx context.Context, tx Store, u identity.User, providerID uuid.UUID, external string, now time.Time) (string, error) {
 	m, err := tx.ManagedAccount(ctx, u.ID)
 	switch {
 	case errors.Is(err, identity.ErrNotFound):
@@ -114,6 +114,11 @@ func adoptable(ctx context.Context, tx Store, u identity.User, providerID uuid.U
 		return "", err
 	case m.RemovedAt == nil && m.ProviderID != providerID:
 		return "", fmt.Errorf("%w: userId: another identity provider manages the account", identity.ErrConflict)
+	}
+	if m.RemovedAt != nil {
+		if err := s.leaveGroups(ctx, m); err != nil {
+			return "", err
+		}
 	}
 	previous := ""
 	if m.ProviderID == providerID && m.ExternalID != external {

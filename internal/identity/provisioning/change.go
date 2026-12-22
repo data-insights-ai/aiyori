@@ -128,7 +128,12 @@ func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id
 		if !a.Active && !revive { // a create of someone removed: disabled already
 			leaves, a = true, leaving(p, a, keepAddress)
 		}
-		return s.apply(ctx, tx, p, a, provider, &done)
+		if err := s.apply(ctx, tx, p, a, provider, &done); err != nil || !revive {
+			return err
+		}
+		// One removed by an earlier release, or added to a group at the
+		// moment it was removed, is still in the groups.
+		return s.leaveGroups(ctx, p.Managed)
 	}
 	err = s.locked(ctx, c, id, revive, mayDisable, attempt)
 	if _, refused := errors.AsType[addressRefused](err); refused && leaves {

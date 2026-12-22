@@ -42,7 +42,9 @@ and removes access (ADR 0009).
   then left for a request that keeps the account active, and so is a new
   address of an admin's or a compliance account, or one another account
   has.
-  DELETE also hides it until a later create. `active: true` enables only
+  DELETE also hides it until a later create and takes it out of the
+  provider's groups in the same transaction, so whoever gets the address
+  next does not start in them. `active: true` enables only
   an account the provider disabled and no admin enabled or disabled by
   hand since. Erasure stays an admin's (ADR 0016).
 - **Locks** as in `internal/identity/README.md`: sign-on rules, admins
@@ -51,8 +53,8 @@ and removes access (ADR 0009).
   workspace is SSO only.
 - **Groups** from the provider are user groups ([User groups](../explanation/user-groups.md)) marked
   `groups.groups.managed_by`, changed only through SCIM, with only its
-  managed accounts as members. The provider reads and changes the
-  members as stored, disabled ones too, so someone deactivated for a
+  managed accounts as members. The provider reads and changes those
+  members, disabled ones too, so someone deactivated for a
   while is in their groups again afterwards; the directory shows the
   enabled ones. The service account's key operations answer 409.
 - **A PATCH** of a group or an account reads and writes under its lock,

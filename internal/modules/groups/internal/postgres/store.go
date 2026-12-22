@@ -317,3 +317,9 @@ func (s *Store) ClaimGroups(ctx context.Context, providerID uuid.UUID) ([]groups
 	rows, err := s.q(ctx).ClaimGroupsForUpdate(ctx, &providerID)
 	return toGroups(rows), err
 }
+
+// ManagedOf implements groups.Store.
+func (s *Store) ManagedOf(ctx context.Context, providerID, userID uuid.UUID) ([]groups.Group, error) {
+	rows, err := s.q(ctx).ManagedGroupsOfForUpdate(ctx, gen.ManagedGroupsOfForUpdateParams{ProviderID: &providerID, UserID: userID})
+	return toGroups(rows), err
+}

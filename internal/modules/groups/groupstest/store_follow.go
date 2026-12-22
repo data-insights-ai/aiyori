@@ -83,6 +83,19 @@ func (s *Store) ClaimGroups(_ context.Context, providerID uuid.UUID) ([]groups.G
 	return out, nil
 }
 
+// ManagedOf implements groups.Store.
+func (s *Store) ManagedOf(_ context.Context, providerID, userID uuid.UUID) ([]groups.Group, error) {
+	defer s.lock()()
+	var out []groups.Group
+	for _, g := range s.data().groups {
+		if _, in := s.data().members[membership{g.ID, userID}]; in && g.ManagedBy != nil && *g.ManagedBy == providerID {
+			out = append(out, g)
+		}
+	}
+	slices.SortFunc(out, func(a, b groups.Group) int { return a.ID.Compare(b.ID) })
+	return out, nil
+}
+
 // Event is a MemberEvent, for a test's wanted list.
 func Event(groupID, userID uuid.UUID, added bool) MemberEvent {
 	return MemberEvent{Group: groupID, User: userID, Added: added}

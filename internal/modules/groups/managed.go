@@ -53,7 +53,7 @@ const MaxPage = 100
 // The steps below take the connection whose request it is, which the
 // scim module checked (identity's provisioning.Service.Caller): its
 // service account acts, and only its provider's groups are found. The
-// provider reads and changes a group's members as they are stored,
+// provider reads and changes a group's members it manages (managedMembers),
 // disabled ones too, so what it leaves out of a group is what it took
 // out; everyone else sees the enabled ones (GroupMembers).
 
@@ -64,8 +64,38 @@ func (s *Service) ManagedGroups(ctx context.Context, by identity.ProvisioningAcc
 	if err != nil {
 		return nil, 0, err
 	}
-	found, err = s.withMembers(ctx, found, s.p.Store.Members)
+	found, err = s.withMembers(ctx, found, s.managedMembers(by))
 	return found, total, err
+}
+
+// managedMembers are the groups' members by's provider manages: not one it
+// removed, whose membership ends with the group's next change if it did
+// not with the removal (LeaveManaged).
+func (s *Service) managedMembers(by identity.ProvisioningAccount) membersOf {
+	return func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+		members, err := s.p.Store.Members(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, all := range members {
+			if members[id], err = s.own(ctx, by, all); err != nil {
+				return nil, err
+			}
+		}
+		return members, nil
+	}
+}
+
+// own are those of ids by's provider manages, in their order.
+func (s *Service) own(ctx context.Context, by identity.ProvisioningAccount, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if s.p.Providers == nil {
+		return nil, errNoProviders
+	}
+	managed, err := s.p.Providers.ManagedOf(ctx, by.ProviderID, ids)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !slices.Contains(managed, id) }), nil
 }
 
 // ManagedGroup is one of by's provider's groups; identity.ErrNotFound for
@@ -78,7 +108,7 @@ func (s *Service) ManagedGroup(ctx context.Context, by identity.ProvisioningAcco
 	if g.ManagedBy == nil || *g.ManagedBy != by.ProviderID {
 		return Group{}, identity.ErrNotFound
 	}
-	out, err := s.withMembers(ctx, []Group{g}, s.p.Store.Members)
+	out, err := s.withMembers(ctx, []Group{g}, s.managedMembers(by))
 	if err != nil {
 		return Group{}, err
 	}
@@ -148,7 +178,8 @@ func handleOf(name string) string {
 }
 
 // checkManaged cleans what the provider sent for a group with the members
-// had: those it adds must be accounts it manages.
+// had: those it adds must be accounts it manages, and a member it no longer
+// manages goes.
 func (s *Service) checkManaged(ctx context.Context, by identity.ProvisioningAccount, m Managed, had []uuid.UUID) (Managed, error) {
 	m.ExternalID = strings.TrimSpace(m.ExternalID)
 	if len(m.ExternalID) > 255 {
@@ -171,18 +202,18 @@ func (s *Service) checkManaged(ctx context.Context, by identity.ProvisioningAcco
 	if len(distinct) > MaxMembers {
 		return Managed{}, fmt.Errorf("%w: members: at most %d", identity.ErrInvalidInput, MaxMembers)
 	}
-	m.Members = distinct
-	added := slices.DeleteFunc(slices.Clone(distinct), func(id uuid.UUID) bool { return slices.Contains(had, id) })
-	return m, s.ownMembers(ctx, by, added)
+	kept, err := s.own(ctx, by, had)
+	if err != nil {
+		return Managed{}, err
+	}
+	m.Members = slices.DeleteFunc(distinct, func(id uuid.UUID) bool { return slices.Contains(had, id) && !slices.Contains(kept, id) })
+	return m, s.ownMembers(ctx, by, m.Members)
 }
 
 // ownMembers refuses a member the provider does not manage: another
 // provider's account, one it removed, or one an admin made.
 func (s *Service) ownMembers(ctx context.Context, by identity.ProvisioningAccount, ids []uuid.UUID) error {
-	if s.p.Providers == nil {
-		return errNoProviders
-	}
-	own, err := s.p.Providers.ManagedOf(ctx, by.ProviderID, ids)
+	own, err := s.own(ctx, by, ids)
 	if err != nil {
 		return err
 	}
@@ -216,7 +247,11 @@ func (s *Service) ChangeManaged(
 		if err != nil {
 			return err
 		}
-		m, err := change(Managed{ExternalID: g.ExternalID, DisplayName: g.DisplayName, Members: slices.Clone(had[id])})
+		shown, err := s.own(ctx, by, had[id])
+		if err != nil {
+			return err
+		}
+		m, err := change(Managed{ExternalID: g.ExternalID, DisplayName: g.DisplayName, Members: shown})
 		if err != nil {
 			return err
 		}
@@ -293,6 +328,31 @@ func (s *Service) replaceMembers(ctx context.Context, tx Store, id uuid.UUID, ha
 		changed = changed || added
 	}
 	return changed, nil
+}
+
+// LeaveManaged takes an account out of the groups a provider manages, in
+// the transaction of ctx that removes the account from the provider
+// (identity's provisioning.Groups): someone who gets the address later
+// does not start in the groups of who had it. The linked channels follow
+// as for any removal.
+func (s *Service) LeaveManaged(ctx context.Context, providerID, userID uuid.UUID) error {
+	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		in, err := tx.ManagedOf(ctx, providerID, userID)
+		if err != nil {
+			return err
+		}
+		p, _ := identity.PrincipalFrom(ctx)
+		for _, g := range in {
+			if _, err := Part(ctx, tx, g.ID, userID); err != nil {
+				return err
+			}
+			if err := tx.Emit(ctx, g.ID); err != nil {
+				return err
+			}
+			s.recordBy(ctx, identity.ProvisioningAccount{AccountID: p.UserID}, audit.GroupUpdated, g.ID, map[string]string{"fields": "members"})
+		}
+		return nil
+	})
 }
 
 // DeleteManaged deletes one of by's provider's groups; its links go, as

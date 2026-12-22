@@ -5,6 +5,7 @@ package groups_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -183,8 +184,9 @@ func TestAManagedGroupKeepsItsDisabledMembers(t *testing.T) {
 	}
 }
 
-// A member the provider no longer manages stops no change of the others,
-// and one it never managed is still not taken.
+// A member the provider no longer manages is not listed to it, stops no
+// change of the others and goes with the next one; one it never managed is
+// not taken.
 func TestAMemberTheProviderNoLongerManagesStopsNoChange(t *testing.T) {
 	ada, bob, admin := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	people := &groupstest.People{}
@@ -196,9 +198,12 @@ func TestAMemberTheProviderNoLongerManagesStopsNoChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(s.Ports().Providers.(providers).managed, ada)
+	if read, total, err := s.ManagedGroups(as, conn, groups.ManagedQuery{Limit: 10}); err != nil || total != 1 || len(read[0].Members) != 0 {
+		t.Errorf("the provider reads %+v, %v; want no member", read, err)
+	}
 	g, err = s.ChangeManaged(as, conn, g.ID, add(bob))
-	if err != nil || len(g.Members) != 2 {
-		t.Errorf("bob added beside ada: %+v, %v", g, err)
+	if err != nil || !slices.Equal(g.Members, []uuid.UUID{bob}) {
+		t.Errorf("bob added, ada gone: %+v, %v", g, err)
 	}
 	if _, err := s.ChangeManaged(as, conn, g.ID, add(admin)); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("an account the provider does not manage: %v", err)

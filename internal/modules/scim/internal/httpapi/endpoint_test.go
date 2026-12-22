@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"uuid"
@@ -35,13 +36,14 @@ const base = "https://chat.example" + httpapi.Prefix
 
 type world struct {
 	*identitytest.Stack
-	log      *audittest.Recorder
-	scim     *provisioning.Service
-	endpoint *httpapi.Endpoint
-	admin    context.Context
-	adminID  uuid.UUID
-	token    string
-	groups   *groups.Service
+	log        *audittest.Recorder
+	scim       *provisioning.Service
+	endpoint   *httpapi.Endpoint
+	admin      context.Context
+	adminID    uuid.UUID
+	token      string
+	groups     *groups.Service
+	groupStore *groupstest.Store
 }
 
 func newWorld(t *testing.T) *world {
@@ -63,7 +65,9 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.token = c.Token
-	w.groups = groups.NewService(groups.Ports{Store: groupstest.NewStore(), People: s.Service, Workspace: s.Service, Audit: log, Providers: w.scim})
+	w.groupStore = groupstest.NewStore()
+	w.groups = groups.NewService(groups.Ports{Store: w.groupStore, People: s.Service, Workspace: s.Service, Audit: log, Providers: w.scim})
+	w.scim.SetGroups(w.groups)
 	w.endpoint = httpapi.NewEndpoint(w.scim, w.groups, base, "https://chat.example/docs/", slog.New(slog.DiscardHandler))
 	return w
 }
@@ -315,5 +319,59 @@ func sentForEva(t *testing.T, role identity.Role, method, body string, want int)
 	links, err := w.Store.SignOnLinksOfUser(t.Context(), id)
 	if err != nil || len(links) != 1 || links[0].Subject != "u1" {
 		t.Errorf("the links %+v, %v; want the old one", links, err)
+	}
+}
+
+// Someone the provider deletes leaves its groups with the account: they
+// are not listed to it, the linked channels hear of it, and whoever gets
+// the address next starts in none.
+func TestADeletedPersonLeavesTheProvidersGroups(t *testing.T) {
+	w := newWorld(t)
+	do := w.do(w.token)
+	const eva = `{"userName":"eva@example.org","externalId":"u1","active":true}`
+	left, bob := created(t, do, "/Users", eva), created(t, do, "/Users", `{"userName":"bob2@example.org","externalId":"u2","active":true}`)
+	ops := created(t, do, "/Groups", `{"displayName":"Ops","externalId":"g1","members":[{"value":"`+left+`"},{"value":"`+bob+`"}]}`)
+	if status, out := do(http.MethodDelete, "/Users/"+left, nil); status != http.StatusNoContent {
+		t.Fatalf("DELETE: %d %s", status, out)
+	}
+	gone := groupstest.Event(uuid.MustParse(ops), uuid.MustParse(left), false)
+	if events := w.groupStore.MemberEvents(); !slices.Contains(events, gone) {
+		t.Errorf("the events %+v lack the removal", events)
+	}
+	if e := w.log.Entries(); !slices.ContainsFunc(e, func(e audit.Entry) bool {
+		return e.Action == audit.GroupUpdated && e.Target == "groups/"+ops && e.Actor != (uuid.UUID{})
+	}) {
+		t.Errorf("the audit log %+v does not name the group", e)
+	}
+	if back := created(t, do, "/Users", eva); back != left {
+		t.Fatalf("the address came back as %s, want %s", back, left)
+	}
+	_, out := do(http.MethodGet, "/Groups/"+ops, nil)
+	if bytes.Contains(out, []byte(left)) || !bytes.Contains(out, []byte(bob)) {
+		t.Errorf("the group %s, want Bob only", out)
+	}
+}
+
+// Someone an earlier release deleted is still stored in the groups: they
+// are not listed to the provider, and coming back they start in none.
+func TestAPersonDeletedBeforeIsOutOfTheGroups(t *testing.T) {
+	w := newWorld(t)
+	do := w.do(w.token)
+	const eva = `{"userName":"eva@example.org","externalId":"u1","active":true}`
+	left := created(t, do, "/Users", eva)
+	ops := created(t, do, "/Groups", `{"displayName":"Ops","externalId":"g1","members":[{"value":"`+left+`"}]}`)
+	w.scim.SetGroups(nil) // as the release before removed them
+	if status, out := do(http.MethodDelete, "/Users/"+left, nil); status != http.StatusNoContent {
+		t.Fatalf("DELETE: %d %s", status, out)
+	}
+	w.scim.SetGroups(w.groups)
+	for _, when := range []string{"deleted", "back"} {
+		_, out := do(http.MethodGet, "/Groups/"+ops, nil)
+		if bytes.Contains(out, []byte(left)) {
+			t.Errorf("%s, the group lists them: %s", when, out)
+		}
+		if when == "deleted" {
+			created(t, do, "/Users", eva)
+		}
 	}
 }

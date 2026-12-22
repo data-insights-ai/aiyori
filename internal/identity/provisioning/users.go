@@ -243,7 +243,8 @@ func (s *Service) ChangeUser(ctx context.Context, id uuid.UUID, change func(Prov
 }
 
 // RemoveUser is SCIM's DELETE: the account is disabled, its sessions
-// end, and the provider no longer finds it. Its data stays until an admin
+// end, it leaves the provider's groups in the same transaction, and the
+// provider no longer finds it. Its data stays until an admin
 // erases it.
 func (s *Service) RemoveUser(ctx context.Context, id uuid.UUID) error {
 	c, err := s.Caller(ctx, true)
@@ -261,7 +262,10 @@ func (s *Service) RemoveUser(ctx context.Context, id uuid.UUID) error {
 			}
 		}
 		m.RemovedAt, m.UpdatedAt = &now, now
-		return tx.UpdateManagedAccount(ctx, m)
+		if err := tx.UpdateManagedAccount(ctx, m); err != nil {
+			return err
+		}
+		return s.leaveGroups(ctx, m)
 	})
 	if err != nil {
 		return err

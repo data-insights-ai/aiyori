@@ -346,6 +346,27 @@ func managed(t *testing.T, s groups.Store, rows Rows) {
 			t.Errorf("%s: %v of %d, %v", c.name, handles(got), total, err)
 		}
 	}
+	eve := rows.Account()
+	theirs := scim("f", ada, rows.Provider(), "00g9", day)
+	insert(t, s, theirs)
+	for _, g := range []uuid.UUID{third.ID, first.ID, theirs.ID} {
+		if _, err := s.AddMember(ctx, g, eve, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var in []groups.Group
+	err := s.InTx(ctx, func(ctx context.Context, tx groups.Store) error {
+		var err error
+		in, err = tx.ManagedOf(ctx, provider, eve)
+		return err
+	})
+	want := []string{"a", "c"}
+	if first.ID.Compare(third.ID) > 0 {
+		slices.Reverse(want)
+	}
+	if err != nil || !slices.Equal(handles(in), want) {
+		t.Errorf("the provider's groups Eve is in, by id: %v, %v; want %v", handles(in), err, want)
+	}
 }
 
 func transactions(t *testing.T, s groups.Store, rows Rows) {

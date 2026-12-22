@@ -79,3 +79,8 @@ UPDATE groups.groups SET claim_provider = $2, claim = $3, updated_at = $4 WHERE 
 -- claim.
 SELECT * FROM groups.groups WHERE claim_provider = $1 ORDER BY id FOR UPDATE;
 
+-- name: ManagedGroupsOfForUpdate :many
+-- A provider's groups an account is in, locked in id order for its removal.
+SELECT g.* FROM groups.groups g
+WHERE g.managed_by = @provider_id AND EXISTS (SELECT FROM groups.members m WHERE m.group_id = g.id AND m.user_id = @user_id)
+ORDER BY g.id FOR UPDATE OF g;
