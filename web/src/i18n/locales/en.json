@@ -1382,7 +1382,7 @@
     },
     "stats": {
       "title": "Statistics",
-      "intro": "Counts only, never content. Messages, active people and uploads count public channels only, so private channels and direct messages stay out; files stored is the whole workspace's total; active means people who posted, not agents or service accounts. Weeks start on Monday ({{zone}}).",
+      "intro": "Counts only, never content. Messages, active people and uploads count public channels only, so private channels and direct messages stay out; files stored is the whole workspace's total; active means people who posted, not agents. Weeks start on Monday ({{zone}}).",
       "loading": "Loading the statistics",
       "caption": "Use per week, newest first",
       "week": "Week of",

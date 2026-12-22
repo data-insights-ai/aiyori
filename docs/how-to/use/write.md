@@ -210,7 +210,7 @@ sees how many voted and, if three people or more did, the result of each
 option; with fewer, the counts stay hidden. Until it closes, the poll
 says that someone with the database and the server's key could link
 voters and their choices; closing deletes that link. Only people vote,
-no assistant or service account.
+no agent.
 
 **Closing.** The poll's sender and the channel's owners choose **Close
 poll**; a poll with a set time closes by itself then. Nobody votes
@@ -309,8 +309,8 @@ company news, releases, HR notices.
 1. Open the channel, choose **Details**, then **About**.
 2. Under **Posting**, choose **Edit**, set **Who can post** to **Owners,
    admins and posters (announcement channel)** and choose **Save**.
-3. Under **Posters**, choose **Add posters** and pick people, groups,
-   assistants or service accounts.
+3. Under **Posters**, choose **Add posters** and pick people, groups
+   or agents.
 
 The channel's owners and the workspace's admins always post. Everyone
 else is a reader: instead of the message field they see **Only posters
@@ -329,11 +329,11 @@ Who counts as a poster:
 - A group's members post while they are in the group, also a group
   synced from Google Workspace or your identity provider.
 - A guest posts only when named as a poster, never through a group.
-- An assistant answers, runs tasks and workflow steps in the channel
-  only when named as a poster.
-- An API key, an integration, an incoming webhook, a slash command's
-  answer, a shared channel's other side and a meeting's transcript post
-  as their account, so only when that account is a poster.
+- An agent answers, runs tasks and workflow steps in the channel only
+  when named as a poster.
+- An API key, a workflow, a shared channel's other side and a
+  meeting's transcript post as their account (a person's own workflow
+  as that person), so only when that account is a poster.
 
 The rule holds for everything that adds to the channel: messages,
 replies sent to the channel too, edits, quotes and forwards into it,

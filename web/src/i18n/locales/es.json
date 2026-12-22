@@ -1382,7 +1382,7 @@
     },
     "stats": {
       "title": "Estadísticas",
-      "intro": "Solo cifras, nunca contenido. Los mensajes, las personas activas y las subidas se cuentan solo en los canales públicos, de modo que los canales privados y los mensajes directos quedan fuera; los archivos guardados son el total de todo el espacio de trabajo; activas son las personas que escribieron, no los agentes ni las cuentas de servicio. Las semanas empiezan el lunes ({{zone}}).",
+      "intro": "Solo cifras, nunca contenido. Los mensajes, las personas activas y las subidas se cuentan solo en los canales públicos, de modo que los canales privados y los mensajes directos quedan fuera; los archivos guardados son el total de todo el espacio de trabajo; activas son las personas que escribieron, no los agentes. Las semanas empiezan el lunes ({{zone}}).",
       "loading": "Cargando las estadísticas",
       "caption": "Uso por semana, la más reciente primero",
       "week": "Semana del",
