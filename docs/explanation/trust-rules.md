@@ -30,6 +30,15 @@ deny (or an allow that leaves the call out) wins over every trust, a
 `confirm` rule always asks, and among trust rules the most specific
 lifts: target, conversation, tool, all.
 
+An `allow` rule passes only what it names, and a call that acts on
+several places only when it names each: every recipient, host, folder
+and file, every workspace file, and every channel besides the run's own.
+A host is named by `host:`, `web/` or `browser/`. What names the call as
+a whole (its tool, its skill, the run's channel) stands for the places of
+a kind the rule names none of: `tools/my_mail_send` alone allows a mail
+to anyone, together with `mail:@example.com` only to that domain. `deny`
+and `confirm` rules apply as soon as one place matches.
+
 ## What always asks
 
 Unless an organization `trust` rule names the guarded action

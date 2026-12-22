@@ -165,7 +165,7 @@ func (c *Chain) ask(v runs.Verdict, why runs.Ask) runs.Verdict {
 func (h Hook) validate(call runs.HookCall) string {
 	switch h.Action {
 	case ActionAllow:
-		if !h.applies(call) {
+		if !h.admits(call) {
 			return decisionDenied
 		}
 	case ActionDeny:
