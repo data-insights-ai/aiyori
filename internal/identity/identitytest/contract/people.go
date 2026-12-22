@@ -141,7 +141,8 @@ func profiles(t *testing.T, s Store) {
 		t.Fatal(err)
 	}
 	got := Must(s.ProfileOf(ctx, ada.ID))(t)
-	if got.UserID != ada.ID || got.Title != "Founder" || got.TimeZone != "Europe/London" || got.Pronouns != "she/her" || !got.EmailVisible || !got.TimeZoneHidden ||
+	if got.UserID != ada.ID || got.Title != "Founder" || got.TimeZone != "Europe/London" || got.Pronouns != "she/her" ||
+		!got.EmailVisible || !got.TimeZoneHidden ||
 		got.Phone != "" || !got.UpdatedAt.Equal(At(4)) {
 		t.Errorf("profile %+v", got)
 	}
