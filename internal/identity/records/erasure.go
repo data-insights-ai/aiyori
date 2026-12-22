@@ -119,6 +119,11 @@ func (s *Service) EraseAccount(ctx context.Context, userID uuid.UUID) error {
 		if err := waysin.KeepsAnotherAdmin(ctx, tx, u); err != nil {
 			return err
 		}
+		// Then the account, which a sign-in locks before it stores a
+		// session: this one's rows are deleted before the account ends.
+		if err := tx.LockUser(ctx, userID); err != nil {
+			return fmt.Errorf("lock the account: %w", err)
+		}
 		if err := tx.RevokeInvitesIssuedBy(ctx, userID, now); err != nil {
 			return fmt.Errorf("revoke invitations: %w", err)
 		}

@@ -112,7 +112,8 @@ func (s *Service) finishLogin(ctx context.Context, ceremonyID string, answer []b
 		if err := emergency.PasskeysAllowed(ctx, tx, user.ID, user.Role); err != nil {
 			return err
 		}
-		signedIn, err = sessions.Start(ctx, s.kernel, tx, user, identity.Session{UserAgent: userAgent, Passkey: used(known, credential)}, sessions.Held(ctx))
+		session := identity.Session{UserAgent: userAgent, Passkey: used(known, credential)}
+		signedIn, err = s.startSession(ctx, tx, user, session, identity.ErrCeremonyFailed) // as owner answers
 		if err == nil && c.SessionID != (uuid.UUID{}) && signedIn.Replaced.SessionID != c.SessionID {
 			// The confirmed session ended meanwhile (signed out, revoked):
 			// a confirmation never becomes a sign-in of its own.
@@ -124,6 +125,16 @@ func (s *Service) finishLogin(ctx context.Context, ceremonyID string, answer []b
 		return identity.SignedIn{}, c.UserID, err
 	}
 	return signedIn, c.UserID, nil
+}
+
+// startSession starts the session of a passkey in tx, replacing the
+// browser's; an account that ended since it was read is refused.
+func (s *Service) startSession(ctx context.Context, tx identity.Store, user identity.User, session identity.Session, refused error) (identity.SignedIn, error) {
+	signedIn, err := sessions.Start(ctx, s.kernel, tx, user, session, sessions.Held(ctx))
+	if errors.Is(err, sessions.ErrAccountEnded) {
+		return identity.SignedIn{}, fmt.Errorf("%w: %w", refused, err)
+	}
+	return signedIn, err
 }
 
 // verify checks a passkey's answer to the ceremony c: the person it

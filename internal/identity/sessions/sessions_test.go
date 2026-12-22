@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
@@ -103,5 +104,22 @@ func TestTheDeviceListLeavesOutIdleSessions(t *testing.T) {
 	}
 	if len(listed) != 1 || listed[0].ID != phone.SessionID {
 		t.Errorf("listed %+v, want the phone alone", listed)
+	}
+}
+
+// Every way of signing in starts its session here with the account it
+// read before: one disabled or deleted since gets none.
+func TestNoSessionStartsForAnAccountThatEnded(t *testing.T) {
+	h := identitytest.NewStack(t)
+	bob, ctx := h.Member(), context.Background()
+	at := h.Now
+	if err := h.Store.SetUserDisabled(ctx, bob.User.ID, &at); err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range []identity.User{bob.User, {ID: uuid.New()}} {
+		_, err := sessions.Start(ctx, h.Service.Kernel(), h.Store, user, identity.Session{}, identity.Principal{})
+		if !errors.Is(err, sessions.ErrAccountEnded) {
+			t.Errorf("account %v: %v, want ErrAccountEnded", user.ID, err)
+		}
 	}
 }

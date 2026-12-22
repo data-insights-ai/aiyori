@@ -81,7 +81,8 @@ order, skipping those it does not need:
 3. **The admins**, by id (`LockAdmins`).
 4. **The account** (`LockUser`, `waysin.Of`): every removal of a
    way in, a passkey or sign-on link added to an existing account, a
-   provider's change of a managed account, an adoption.
+   provider's change of a managed account, an adoption, a deletion, and
+   every new session (`sessions.Start`), which a disabling ends or stops.
 5. **A provider**: an unlinking shares the account's providers; deleting
    a provider locks it first (`LockSignOnProvider`).
 

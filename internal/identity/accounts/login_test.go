@@ -128,3 +128,48 @@ func TestAConfirmationOfAnEndedSessionIsRefused(t *testing.T) {
 		t.Errorf("Bob's live sessions %v (%v), want none", live, err)
 	}
 }
+
+// disabling is an Authenticator during whose answer the account is
+// disabled: after the sign-in read it, before it starts the session.
+type disabling struct {
+	*identitytest.Authenticator
+	disable func(identity.User)
+}
+
+func (d disabling) FinishLogin(state, answer []byte, owner identity.PasskeyOwner) (identity.User, identity.Credential, error) {
+	u, c, err := d.Authenticator.FinishLogin(state, answer, owner)
+	d.disable(u)
+	return u, c, err
+}
+
+// A sign-in that races the account's disabling leaves no session: it
+// would sign in again once the account is enabled.
+func TestASignInWhileTheAccountIsDisabledLeavesNoSession(t *testing.T) {
+	h := newConfirmHarness(t)
+	ctx := context.Background()
+	admin := h.As(h.Admin().Token)
+	disable := func(u identity.User) {
+		if _, err := h.Accounts.DisableUser(admin, u.ID); err != nil {
+			t.Error(err)
+		}
+	}
+	service, err := identity.NewService(h.Store, h.Ceremonies, disabling{&identitytest.Authenticator{}, disable}, identitytest.Settings(),
+		identity.WithClock(func() time.Time { return h.Now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signIns := accounts.New(service, h.Store)
+	start, err := signIns.BeginLogin(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := identitytest.Answer{Challenge: identitytest.Challenge(start.Options), CredentialID: h.bobKey, Handle: h.bob.User.Handle}
+	_, err = signIns.FinishLogin(ctx, start.CeremonyID, answer.Encode(), "Safari on iPhone")
+	if !errors.Is(err, identity.ErrCeremonyFailed) {
+		t.Errorf("signed in: %v, want ErrCeremonyFailed", err)
+	}
+	live, err := h.Store.SessionsOfUser(ctx, h.bob.User.ID, h.Now, time.Time{})
+	if err != nil || len(live) != 0 {
+		t.Errorf("Bob's live sessions %v (%v), want none", live, err)
+	}
+}

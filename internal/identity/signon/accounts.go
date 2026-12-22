@@ -37,12 +37,17 @@ func (s *Service) signInFromFlow(ctx context.Context, p SignOnProvider, a arriva
 		if user.Disabled {
 			return identity.ErrSignOnRefused
 		}
+		// The session first: it locks the account, which an unlinking
+		// locks before the link.
+		signedIn, err := s.startSignOnSession(ctx, tx, user, link.ID, a)
+		if err != nil {
+			return err
+		}
+		outcome.SignedIn = &signedIn
 		if err := tx.TouchSignOnLink(ctx, link.ID, s.now()); err != nil {
 			return fmt.Errorf("record the link's use: %w", err)
 		}
-		signedIn, err := s.startSignOnSession(ctx, tx, user, link.ID, a)
-		outcome.SignedIn = &signedIn
-		return err
+		return nil
 	})
 	return outcome, err
 }
