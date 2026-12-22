@@ -146,6 +146,7 @@ func (s *ScriptRunner) Run(ctx context.Context, id uuid.UUID, retry bool) error 
 	if watched.Err() != nil && ctx.Err() == nil {
 		run.State = SandboxCanceled
 	}
+	run.Output = runs.Storable(run.Output)
 	placings, err := s.runs.Finish(ctx, run, s.limits, s.now())
 	if err != nil {
 		return err

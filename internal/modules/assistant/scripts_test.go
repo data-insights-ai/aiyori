@@ -349,3 +349,16 @@ func TestAScriptRunsWhateverIdTheProviderGaveTheOneBefore(t *testing.T) {
 		t.Errorf("the model read %+v of the second script", r)
 	}
 }
+
+// A script that writes binary output keeps it, each NUL shown as the
+// replacement character.
+func TestAScriptsBinaryOutputIsKept(t *testing.T) {
+	s := newScripts(t, 2000)
+	s.box.Result = sandbox.SandboxResult{Output: "a.csv\x00b.csv"}
+	j := s.waitingFor("names")
+	s.run()
+	s.answer(s.rules.Resumed()[0])
+	if r := s.writer.Calls()[1].Turns[0].Results[0]; !strings.Contains(r.Content, "a.csv\uFFFDb.csv") || s.reply(j).Answer.State != chat.AnswerDone {
+		t.Errorf("answer %+v, the model read %+v", s.reply(j).Answer, r)
+	}
+}

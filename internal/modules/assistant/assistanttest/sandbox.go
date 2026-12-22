@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"uuid"
@@ -71,6 +72,9 @@ func (s *Sandboxes) Result(_ context.Context, replyID uuid.UUID, callID string) 
 
 // Finish implements assistant.SandboxRuns.
 func (s *Sandboxes) Finish(_ context.Context, run sandbox.SandboxRun, l sandbox.SandboxLimits, at time.Time) ([]sandbox.Placing, error) {
+	if strings.Contains(run.Output, "\x00") {
+		return nil, errNUL
+	}
 	defer s.lock()()
 	i := slices.IndexFunc(s.runs, func(r sandbox.SandboxRun) bool { return r.ID == run.ID })
 	if i < 0 || s.runs[i].State != sandbox.SandboxRunning {

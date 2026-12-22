@@ -66,7 +66,7 @@ func (p *Provider) round(ctx context.Context, client llm.Client, req llm.Request
 		if err != nil {
 			return folded.Response(), true, err
 		}
-		if ev.Type == llm.EventContent && ev.Text != "" && !yield(runs.Delta{Text: ev.Text}, nil) {
+		if ev.Type == llm.EventContent && ev.Text != "" && !yield(runs.Delta{Text: runs.Storable(ev.Text)}, nil) {
 			return folded.Response(), false, nil
 		}
 	}

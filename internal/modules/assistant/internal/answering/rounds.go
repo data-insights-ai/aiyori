@@ -313,6 +313,9 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 	if err != nil {
 		return refuse(tools.ToolError(err), "failed", verdict)
 	}
+	for i, text := range out.Texts {
+		out.Texts[i] = runs.Storable(text)
+	}
 	texts, applied := r.Chain.Response(hc, out.Texts)
 	text, err := out.Encode(texts)
 	if err != nil {
@@ -323,7 +326,7 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 	if out.Usage != nil {
 		r.Usage = r.Usage.Plus(*out.Usage)
 	}
-	result := runs.ToolResult{CallID: c.ID, Content: text, Read: out.Read, Images: out.Images, References: out.References, RunNote: out.RunNote}
+	result := runs.ToolResult{CallID: c.ID, Content: text, Read: out.Read, Images: out.Images, References: out.References, RunNote: out.RunNote}.Storable()
 	return usedCall{result: result, verdict: verdict, targets: hc.Targets}
 }
 

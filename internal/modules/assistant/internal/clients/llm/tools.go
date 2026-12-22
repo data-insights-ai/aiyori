@@ -112,7 +112,7 @@ func roundOf(turn runs.Turn, deferred map[string]bool) []llm.Message {
 
 // toolCall is a call the model made, its input as a JSON object.
 func toolCall(tc *llm.ToolCall) *runs.ToolCall {
-	out := &runs.ToolCall{ID: tc.ID, Name: tc.Name, Signature: tc.ThoughtSignature}
+	out := runs.ToolCall{ID: tc.ID, Name: tc.Name, Signature: tc.ThoughtSignature}
 	switch in := tc.Input.(type) {
 	case map[string]any:
 		out.Input = in
@@ -121,7 +121,8 @@ func toolCall(tc *llm.ToolCall) *runs.ToolCall {
 			_ = json.Unmarshal(raw, &out.Input)
 		}
 	}
-	return out
+	out = out.Storable()
+	return &out
 }
 
 // conversation is c's messages as turns: consecutive parts of one side
