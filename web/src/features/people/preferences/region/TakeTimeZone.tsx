@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useEffect } from 'react';
 
+import { quietChange } from '../../../../ui/failedChanges';
 import { useMe } from '../../../identity';
 import { deviceTimeZone, useProfile, useUpdateProfile } from '../..';
 
@@ -12,7 +13,7 @@ export function TakeTimeZone() {
   const me = useMe().data?.id ?? '';
   const zone = useProfile(me).data?.timeZone;
   const device = deviceTimeZone();
-  const { mutate } = useUpdateProfile();
+  const { mutate } = useUpdateProfile(quietChange);
   useEffect(() => {
     if (zone === '') mutate({ timeZone: device });
   }, [zone, device, mutate]);
