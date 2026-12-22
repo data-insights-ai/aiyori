@@ -605,24 +605,32 @@ audit_put_back() {
 # command for a new host and a broken one (deploy/OPERATIONS.md, Backup
 # and restore). A new host has this release's unpacked bundle and its .env;
 # the release that then runs is the one named, verified as release does,
-# else the one the host runs, else the one the backup was taken from. A
+# else the one the host runs, else the one the backup was taken from,
+# unless that is older than the unpacked bundle: then it must be named. A
 # release older than the backup's cannot read it and is refused, as is one
 # the backup's could not upgrade to. Then the backup's secrets, database
 # (migrated by start) and attachments replace the host's, the audit chain
-# is verified against the head that travelled with them, the release is
+# is verified against the head that travelled with them (a backup of 0.5.1
+# or later without one is refused), the release is
 # recorded and the schedule installed with the backup's settings where
 # .env has none. Everything the host held since that backup is lost.
 # Stopped halfway, it runs again from its start.
 restore() {
-	local backup=${1:-} tag=${2:-} from to fresh="" secrets="" chain=0
+	local backup=${1:-} tag=${2:-} from to fresh="" secrets="" chain=0 bundle kept
 	[ -n "$backup" ] && [ -f "$backup/SHA256SUMS" ] && { [ -f "$backup/database.dump.age" ] || [ -f "$backup/database.dump" ]; } &&
 		{ [ -z "$tag" ] || valid_tag "$tag"; } || { echo "usage: deploy.sh restore <backup dir of backup.sh> [vX.Y.Z]" >&2; exit 2; }
 	backup=$(cd "$backup" && pwd)
-	# release.previous: a backup before a release, taken before 0.5.1.
-	from=$(cat "$backup/release" "$backup/release.previous" 2>/dev/null | head -n 1) || true
+	from=$(backup_release "$backup")
 	[ -z "$from" ] || valid_tag "$from" || { echo "deploy.sh: $backup names no release but '$from'" >&2; exit 1; }
 	if [ -z "$tag" ] && { [ -z "$(host_images)" ] || [ -z "$(running_release)" ]; }; then
 		tag=$from
+		# A backup names any release, also one long fixed: an older one than
+		# this bundle's only the operator chooses.
+		if [ -n "$tag" ]; then
+			bundle=$(cat "$root/deploy/bundle-version" 2>/dev/null) || bundle=""
+			valid_tag "$bundle" && ! older "$tag" "$bundle" ||
+				{ echo "deploy.sh: $backup is of $tag, older than this bundle (${bundle:-of an unknown release}): name the release to run, deploy.sh restore $backup vX.Y.Z" >&2; exit 1; }
+		fi
 		[ -n "$tag" ] || [ -n "$(host_images)" ] || { echo "deploy.sh: this host runs no release and $backup names none: name the release to run, deploy.sh restore $backup vX.Y.Z" >&2; exit 1; }
 	fi
 	to=${tag:-$(running_release)}
@@ -638,7 +646,13 @@ restore() {
 		bundle_plan "$download/deploy-$tag.tar.gz" "$from" >/dev/null || exit 1
 	fi
 	intact "$backup"
-	backup_head "$backup" >/dev/null
+	kept=$(backup_head "$backup")
+	case $kept in '' | 0:*)
+		if [ "${DATABASE_RESTORED:-}" != yes ] && keeps_heads "$from"; then
+			echo "deploy.sh: $backup is of $from, whose backups hold the head of the audit chain, and has none, or an empty chain's: it was changed, or taken before this host's chain had an entry. If you know why, run again with DATABASE_RESTORED=yes" >&2
+			exit 1
+		fi ;;
+	esac
 	attachments_check "$backup"
 	[ -d "$state/secrets" ] && [ -n "$(host_images)" ] || fresh=1
 	if [ -n "$fresh" ]; then
@@ -870,13 +884,13 @@ restore_database() {
 # audit: audit-verify against the head the last run kept, then keep the
 # head it prints (.state/audit-head). The first run takes no anchor. A
 # failed chain keeps the old head and fails, which a release treats as a
-# failed upgrade, and AuditVerifyFailing fires. One exception: the
-# database was restored since the head was kept (restored_since), by
-# the rollback of 0.5.0 or older or by hand, neither of which put the
-# head back. The entries the head names are then gone for that reason; the
-# chain is verified from its start and its head kept, the old one beside it.
+# failed upgrade, and AuditVerifyFailing fires. Only a restore that did not
+# put the head back explains a chain that lacks its entries, and only the
+# host or its operator may say there was one (restored_before), never the
+# database, whose superuser the head is there to catch. The chain is then
+# verified from its start and its head kept, the old one beside it.
 audit() {
-	local anchor="" head=""
+	local anchor="" head="" why=""
 	[ ! -s "$state/audit-head" ] || anchor=$(cat "$state/audit-head")
 	[ -z "$anchor" ] || is_audit_head "$anchor" || {
 		audit_recorded 1
@@ -885,15 +899,18 @@ audit() {
 	}
 	if ! head=$(chain_head "$anchor"); then
 		head=""
-		if [ -n "$anchor" ] && restored_since; then
-			echo "deploy.sh: the database was restored after the audit head was kept, so the chain is verified without it" >&2
+		if [ -n "$anchor" ] && why=$(restored_before); then
 			head=$(chain_head "") || head=""
-			[ -z "$head" ] || set_head_aside
+			[ -z "$head" ] || { set_head_aside; anchor_waived "$why"; }
 		fi
+	elif [ -z "$anchor" ] && [ -f "$state/release" ]; then
+		anchor_waived "this host has run a release and keeps no head"
 	fi
+	# An empty chain's head anchors nothing.
+	case $head in 0:*) ! audit_entries || { echo "deploy.sh: audit-verify saw no entry, but the database has some" >&2; head=""; } ;; esac
 	if [ -z "$head" ]; then
 		audit_recorded 1
-		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log)" >&2
+		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log).${anchor:+ If you restored the database by hand, and only then, say so: DATABASE_RESTORED=yes deploy/compose/deploy.sh audit}" >&2
 		exit 1
 	fi
 	keep_head "$head"
@@ -934,32 +951,74 @@ set_head_aside() {
 	[ ! -s "$state/audit-head" ] || mv "$state/audit-head" "$state/audit-head.replaced-$(date +%Y%m%dT%H%M%S)"
 }
 
+# backup_release <backup dir>: the release it was taken from, empty when it
+# names none. release.previous: a backup before a release, taken before
+# 0.5.1.
+backup_release() { cat "$1/release" "$1/release.previous" 2>/dev/null | head -n 1 || true; }
+
+# keeps_heads <release>: its backups hold the audit head.
+keeps_heads() { valid_tag "$1" && ! older "$1" v0.5.1; }
+
 # restored_head <backup dir>: a restored database comes with the head that
 # was kept when it was backed up, so entries removed from its end still
 # show. A backup of 0.5.0 or older has none: the host's head holds if it is
 # older than the backup, else the audit right after the restore starts
-# from the restored chain.
+# from the restored chain. A later backup without one, or with something
+# else in its place, was changed: restore refused it before; a rollback
+# must go on, and its audit holds the chain to the host's own head.
 restored_head() {
 	local kept
-	# restore refused such a backup before; a rollback goes on, and its
-	# audit holds the chain to the host's own head.
 	kept=$(backup_head "$1") || return 0
 	if [ -n "$kept" ]; then
 		set_head_aside
 		keep_head "$kept"
-	elif [ "$state/audit-head" -nt "$1/SHA256SUMS" ]; then
+		case $kept in 0:*) anchor_waived "$1 holds the head of an empty chain" ;; esac
+	elif [ "${DATABASE_RESTORED:-}" != yes ] && keeps_heads "$(backup_release "$1")"; then
+		echo "deploy.sh: $1 lacks its audit head, so the chain is held to the head this host keeps" >&2
+	elif [ ! -s "$state/audit-head" ] || [ "$state/audit-head" -nt "$1/SHA256SUMS" ]; then
 		set_head_aside
+		anchor_waived "$1 holds no audit head"
 	fi
 }
 
-# restored_since: the database aiyori was created after the head was kept,
-# which only a restore does: no login of Aiyori's may create a database,
-# and an entry removed from the chain leaves the database's time as it is.
-# PostgreSQL writes a database's PG_VERSION once, when it creates it.
-restored_since() {
-	local created
-	created=$(compose exec -T postgres psql -U postgres -d aiyori -Atqc "SELECT extract(epoch FROM (pg_stat_file('base/' || oid || '/PG_VERSION')).modification)::bigint FROM pg_database WHERE datname = 'aiyori'") || return 1
-	[[ $created =~ ^[0-9]+$ ]] && [ "$created" -gt "$(date -r "$state/audit-head" +%s)" ]
+# restored_before prints why the kept head may name entries the database
+# lacks without anyone having removed them, and fails when nothing says so.
+# The operator's word is one reason. The other is a rollback by the
+# deploy.sh of 0.5.0 or older, which restored the database and left the
+# newer head, and which nobody should have to explain in the upgrade that
+# follows. The host shows it: a release records itself right after its
+# audit kept the head, so a record much younger than the head was written
+# by a rollback; and one to a release before 0.5.0 restored the database,
+# as every upgrade from there stops (STOP=v0.5.0). It counts only for the
+# audit a running release asks for (it holds the lock, and the images are
+# not the recorded release's, unfinished), and once: the new head is
+# younger than that record.
+restored_before() {
+	local running
+	if [ "${DATABASE_RESTORED:-}" = yes ]; then
+		echo "the operator says that the database was restored (DATABASE_RESTORED)"
+		return
+	fi
+	[ -n "$asked_by_release" ] && running=$(running_release) && [ -n "$running" ] && older "$running" v0.5.0 && [ -n "$(unfinished)" ] &&
+		[ "$(($(date -r "$state/release" +%s) - $(date -r "$state/audit-head" +%s)))" -gt 60 ] || return 1
+	echo "the rollback to $running restored the database and left the newer head"
+}
+
+# anchor_waived <why>: the chain is verified from its start, so entries
+# removed from its end before now do not show: said, and recorded for the
+# alert AuditAnchorWaived.
+anchor_waived() {
+	echo "deploy.sh: WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR: $1. Entries removed from its end before now do not show; compare with a head kept off the host (deploy/OPERATIONS.md, Audit log)" >&2
+	printf '%s\n' "# HELP aiyori_audit_anchor_waived_timestamp_seconds When the audit chain was last verified without the head kept before." \
+		"# TYPE aiyori_audit_anchor_waived_timestamp_seconds gauge" "aiyori_audit_anchor_waived_timestamp_seconds $(date +%s)" | metrics_write audit-anchor.prom ||
+		echo "deploy.sh: this could not be recorded in $state/metrics" >&2
+}
+
+# audit_entries: the database has audit entries, or does not say.
+audit_entries() {
+	local has
+	has=$(compose exec -T postgres psql -U postgres -d aiyori -Atqc 'SELECT EXISTS (SELECT 1 FROM audit.audit_log_events)') || return 0
+	[ "$has" != f ]
 }
 
 # audit_recorded <0 or 1>: whether the last check failed, and when one
@@ -1128,6 +1187,10 @@ main() {
 	install | release | restore | smoke) waits refuse ;;
 	rollback) waits default ;;
 	esac
+	# The lock comes with the environment: a release or the schedule runs
+	# this script.
+	asked_by_release=${AIYORI_LOCKED:-}
+	[ -z "${AIYORI_SCHEDULED:-}" ] || asked_by_release=""
 	case "${1:-}" in
 	install | release | rollback | restore | start | audit | prune) host_lock deploy.sh ;;
 	esac

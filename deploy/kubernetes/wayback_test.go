@@ -291,7 +291,7 @@ func TestDeployStartsTheChainAnewOnlyAfterARestore(t *testing.T) {
 			t.Parallel()
 			d := wayBack("", "")
 			d.version, d.env = "v0.3.0", env
-			calls, _, applied := d.runApplying(t)
+			calls, out, applied := d.runApplying(t)
 			want := map[bool]string{true: "7:new:ab01:1", false: "--dry-run=client"}[env == nil]
 			if got := anchors(calls); !slices.Equal(got, []string{want, "7:1:ab01:1"}) {
 				t.Errorf("verified against %v, want %q first", got, want)
@@ -299,7 +299,51 @@ func TestDeployStartsTheChainAnewOnlyAfterARestore(t *testing.T) {
 			if kept := lastRecord(t, applied).Data["replaced-audit-head"]; (kept == "7:new:ab01:1") != (env != nil) {
 				t.Errorf("kept the old head %q", kept)
 			}
+			waivedAnchor(t, out, applied, env != nil)
 		})
+	}
+}
+
+// waivedAnchor checks whether the chain was verified without the head kept
+// before, and that this is said, in the record and an event.
+func waivedAnchor(t *testing.T, out, applied string, want bool) {
+	t.Helper()
+	said := strings.Contains(out, "WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR")
+	event := strings.Contains(applied, "reason: AuditAnchorWaived")
+	recorded := lastRecord(t, applied).Data["anchor-waived"] != ""
+	if said != want || event != want || recorded != want {
+		t.Errorf("waived the anchor: said %v, event %v, recorded %v; want %v\n%s", said, event, recorded, want, out)
+	}
+}
+
+// Without a head for the database it puts back, a way back says that the
+// chain goes unanchored; the last backup of a release that keeps one with
+// it is refused, and so is an empty chain's head once the chain had entries.
+func TestDeployNeedsTheHeadOfADatabase(t *testing.T) {
+	t.Parallel()
+	old := wayBack("rollback", "yes")
+	old.fields["data.previous-audit-head"] = ""
+	_, out, applied := old.runApplying(t)
+	waivedAnchor(t, out, applied, true)
+
+	older := wayBack("restore", "yes")
+	older.fields["data.backup-audit-head"] = ""
+	_, out, applied = older.runApplying(t)
+	waivedAnchor(t, out, applied, true)
+
+	refused := wayBack("restore", "yes")
+	refused.running, refused.wantOK = "v0.5.1", false
+	refused.fields["data.backup-audit-head"] = ""
+	calls, out := refused.run(t)
+	if !strings.Contains(out, "holds no audit head for the last Job backup") || strings.Contains(calls, "scale") {
+		t.Errorf("not refused before anything changed:\n%s", out)
+	}
+
+	empty := wayBack("", "")
+	empty.wantOK, empty.auditLog = false, "0:::"
+	_, out = empty.run(t)
+	if !strings.Contains(out, "saw no entry, but the chain had some") {
+		t.Errorf("took an empty chain's head:\n%s", out)
 	}
 }
 

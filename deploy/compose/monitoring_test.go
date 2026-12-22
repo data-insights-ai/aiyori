@@ -317,6 +317,7 @@ func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
 		"aiyori_wal_base_last_success_timestamp_seconds":          {"schedule.sh", "WALArchiveFailing"},
 		"aiyori_audit_verify_failed":                              {"deploy.sh", "AuditVerifyFailing"},
 		"aiyori_audit_verify_last_success_timestamp_seconds":      {"deploy.sh", "AuditVerifyTooOld"},
+		"aiyori_audit_anchor_waived_timestamp_seconds":            {"deploy.sh", "AuditAnchorWaived"},
 		"aiyori_compose_host":                                     {"secrets.sh", "BackupNotScheduled"},
 	} {
 		expr := alertExpr(t, c.alert)

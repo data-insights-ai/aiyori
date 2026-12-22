@@ -160,6 +160,14 @@ groups:
         annotations:
           summary: "The audit chain does not verify against the kept head: entries were changed or removed, or its keys are missing."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-chain-not-verified
+      # A chain verified from its start shows no entry removed from its end
+      # before; for a week, so nobody misses it (anchor_waived, deploy.sh).
+      - alert: AuditAnchorWaived
+        expr: time() - aiyori_audit_anchor_waived_timestamp_seconds{job="node-exporter"} < 7 * 86400
+        labels: { severity: ticket }
+        annotations:
+          summary: "The audit chain was verified without the head kept before, as after a restore. Check that someone restored the database, and compare a head kept off the host."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-anchor-waived
       - alert: AuditVerifyTooOld
         expr: |
           time() - aiyori_audit_verify_last_success_timestamp_seconds{job="node-exporter"} > 35 * 86400

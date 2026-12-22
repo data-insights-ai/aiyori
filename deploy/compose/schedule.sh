@@ -476,9 +476,11 @@ prune_releases() {
 	done <<<"$found"
 }
 
+# audit: deploy.sh audit, named as the schedule's run, which never verifies
+# the chain without its kept head (restored_before, deploy.sh).
 run_audit() {
 	host_lock schedule.sh
-	"$here/deploy.sh" audit
+	AIYORI_SCHEDULED=1 "$here/deploy.sh" audit
 }
 
 # wal: each segment PostgreSQL archived into wal-archive (archive_command,

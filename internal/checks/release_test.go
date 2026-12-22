@@ -263,6 +263,34 @@ func TestReleaseGoesOnAfterAFailedAttempt(t *testing.T) {
 	}
 }
 
+// The deploy bundle names its release, by which deploy.sh restore refuses
+// to run an older one a backup names: git archive writes the tag into it.
+func TestReleaseBundleNamesItsRelease(t *testing.T) {
+	if !strings.Contains(runs(loadRelease(t).Jobs["publish"]), `archive --format=tar "$GITHUB_SHA" deploy`) {
+		t.Fatal("publish does not make the bundle with git archive")
+	}
+	dir := t.TempDir()
+	for _, file := range []string{".gitattributes", "deploy/bundle-version"} {
+		raw, err := fs.ReadFile(openRoot(t).FS(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, file), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := exec.CommandContext(t.Context(), "bash", "-e", "-o", "pipefail", "-c", `cd "$1"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b
+git init -q . && git add . && git commit -q -m x && git tag v9.8.7 && git tag other
+git archive --format=tar HEAD deploy | tar -xOf - deploy/bundle-version`, "bash", dir).CombinedOutput()
+	if err != nil || string(out) != "v9.8.7\n" {
+		t.Errorf("bundle-version %q, %v", out, err)
+	}
+}
+
 // CI compares every generated file, by the Makefile's one list of them.
 func TestCIChecksWhatMakeGenerates(t *testing.T) {
 	commands := runs(loadWorkflow(t, ".github/workflows/ci.yml").Jobs["go-test"])

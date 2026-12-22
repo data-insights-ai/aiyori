@@ -1103,7 +1103,7 @@ writes it in its steps 1 to 3, and a copy of the backup. Then:
 
 ```sh
 export BACKUP_IDENTITY=/path/to/aiyori-backup.key   # removed from the host after the restore
-deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the release the host runs, on a new one the backup's
+deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the release the host runs, on a new one the backup's unless older than this bundle
 deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27 vX.Y.Z    # or this one, verified as a release is
 ```
 
@@ -1129,9 +1129,21 @@ What the host held since that backup is lost. The command
    recipients: the host backs up again from that day on;
 6. verifies the audit chain against the head that came with the backup,
    so entries removed from its end still show. A backup of 0.5.0 or older
-   has none; its chain is verified from the start. A chain that does not
+   or of no named release has none; its chain is verified from the start,
+   which the command says and `AuditAnchorWaived` reports. A later backup
+   without a head, or with an empty chain's, is refused before anything
+   changes, as it was changed or taken before the host had an audit entry;
+   `DATABASE_RESTORED=yes` takes it all the same. A chain that does not
    verify fails the command, with the host running: treat it as an
    incident.
+
+What a backup proves: `SHA256SUMS` shows that its files are whole, not
+who wrote them. Nothing signs it, and anyone with the public backup key can
+encrypt, so who may write the place it lies in can replace the backup,
+its head and its sums together. Restore from a place only the operator
+writes, and compare `audit-head` with the head in the operator's notes. The
+release a backup names is only ever run after the signature checks of a
+release, and one older than the unpacked bundle only when you name it.
 
 Stopped halfway, it runs again from its start. When PostgreSQL does not
 start because its data is broken, remove the data
@@ -1501,14 +1513,25 @@ host's schedule runs `deploy.sh audit` on the first of each month
 $COMPOSE run --rm --no-deps -T api audit-verify -anchor '<the head the last run printed>'
 ```
 
-The kept head goes with every backup, and a rollback or restore of its
-database puts it back. When the head names entries the database lacks,
-only one thing explains it: the database was created after the head was
-kept, by the rollback of 0.5.0 or older or a restore by hand.
-`deploy.sh audit` then says so, verifies the chain from its start and
-keeps the old head as `.state/audit-head.replaced-<time>`. In every other
-case the entries were removed, and it fails. Each run records its result
-in `.state/metrics/audit.prom`, which `AuditVerifyFailing` and
+The kept head goes with every backup, and `deploy.sh rollback` and
+`deploy.sh restore` put it back with its database. When the head names
+entries the database lacks, `deploy.sh audit` fails: entries were
+removed. The database is no witness for anything else, as whoever may
+remove entries may also create it anew. Only two things let the chain be
+verified from its start:
+
+- the operator's word after a restore by hand:
+  `DATABASE_RESTORED=yes deploy/compose/deploy.sh audit`;
+- once, in the upgrade after a rollback by the `deploy.sh` of 0.5.0 or
+  older, which restored the database and left the newer head: the host
+  then records a release before 0.5.0 more than a minute after the head was
+  kept, which only that rollback does. The upgrade needs nobody for it.
+
+Entries removed from the end before that check do not show. So each such
+run prints `WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR`, keeps
+the old head as `.state/audit-head.replaced-<time>` and fires
+`AuditAnchorWaived`. Each run records its result in
+`.state/metrics/audit.prom`, which `AuditVerifyFailing` and
 `AuditVerifyTooOld` watch (Monitoring).
 
 Keep a copy of the head off the host too, in the operator's notes; it is
@@ -1729,6 +1752,16 @@ do not replace the head to end the alert.
 chain for 35 days, so the monthly run of the schedule does not come.
 Look at `systemctl list-timers 'aiyori-*'` or `crontab -l`, install it with
 `deploy/compose/deploy.sh schedule` and run `deploy/compose/deploy.sh audit`.
+
+#### Audit anchor waived
+
+`AuditAnchorWaived` (`ticket`, for a week): the chain was verified from
+its start, without the head kept before ("Audit log"). Check that someone
+restored the database or rolled the host back then. If nobody did, treat
+it as an incident. Compare the head set aside
+(`.state/audit-head.replaced-<time>`) with the operator's notes. On a
+cluster it is a Warning event of that name in the instance's namespace,
+and `anchor-waived` in the ConfigMap that records the release.
 
 #### Alerts not delivered
 
@@ -2679,9 +2712,10 @@ puts it back under the release that runs, which migrates it, and verifies
 the audit chain against the head kept when it was taken.
 
 The credential that runs `deploy.sh` applies the overlay, runs its Jobs
-and writes the monthly CronJob `audit-verify`: `get`, `create` and
-`patch` on `cronjobs` of `batch` in the instance's namespace. Without
-that right the deploy succeeds and names what is missing. For an instance
+and writes the monthly CronJob `audit-verify` and the event
+`AuditAnchorWaived`: `get`, `create` and `patch` on `cronjobs` of `batch`
+and on `events` in the instance's namespace. Without these rights the
+deploy succeeds and names what is missing. For an instance
 with the Job `backup` it also needs `get`
 and `create` on `pods/exec` and `pods/attach` in the instance's
 namespace `aiyori-<instance>` alone, for the Jobs `restore-check` and

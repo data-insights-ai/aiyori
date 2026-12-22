@@ -101,6 +101,14 @@ tests:
       - { expr: 'count(ALERTS{alertname="AuditVerifyFailing",alertstate="firing"})', eval_time: 30m, exp_samples: [] }
       - { expr: 'count(ALERTS{alertname="AuditVerifyFailing",alertstate="firing"})', eval_time: 90m, exp_samples: [{ labels: '{}', value: 2 }] }
 
+  - name: a chain verified without its kept head
+    interval: 1h
+    input_series:
+      - { series: 'aiyori_audit_anchor_waived_timestamp_seconds{job="node-exporter",instance="node"}', values: 3600x200 }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="AuditAnchorWaived",alertstate="firing"})', eval_time: 2h, exp_samples: [{ labels: '{}', value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="AuditAnchorWaived",alertstate="firing"})', eval_time: 170h, exp_samples: [] }
+
   - name: alerts that do not go out
     interval: 1m
     input_series:

@@ -221,8 +221,8 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
-// head for audit-verify, an image's ID from its digest, DB_CREATED (long ago when
-// unset) as the time the database was created, keeps in ATTACHMENTS what a
+// head for audit-verify, an image's ID from its digest, AUDIT_ENTRIES (t or
+// f) for whether the database has audit entries, keeps in ATTACHMENTS what a
 // container unpacks into the volume, reads a dump to its end for a restoring
 // pg_restore and only its start for pg_restore --list, as the real one
 // does from a pipe, and answers Prometheus that every target was
@@ -292,7 +292,7 @@ case "$*" in
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
 *audit-verify*) echo 7:docker:ab01:1 ;;
 *" config") printf 'services:\n  postgres:\n    image: aiyori-postgres\n' ;;
-*"SELECT extract(epoch FROM"*) echo "${DB_CREATED:-1000}" ;;
+*"SELECT EXISTS (SELECT 1 FROM audit."*) echo "${AUDIT_ENTRIES:-}" ;;
 "run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
 *"image inspect --format {{.Id}} -- "*) for a; do :; done; echo "sha256:${a##*@sha256:}" ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;

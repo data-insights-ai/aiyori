@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -57,54 +56,119 @@ func TestDeployRollbackNamesAnAuditChainThatFails(t *testing.T) {
 	}
 }
 
-// The kept head names entries the database lacks: only a database
-// created after the head was kept, by the rollback of 0.5.0 or older or a
-// restore by hand, explains that, and the chain is then verified from its
-// start. In any other database the entries were removed: the audit fails,
-// keeps the head, and never takes the failed run's output for one.
-func TestDeployAuditTakesARestoreButNoTruncation(t *testing.T) {
-	kept := time.Now().Add(-time.Hour)
+// The kept head names entries the database lacks. The database cannot
+// explain that itself: whoever may drop entries may recreate it too. So a
+// plain audit and the schedule's fail, keep the head, and take a failed
+// run's output for none; only the operator's word lets the chain be
+// verified from its start, loudly and for the alert.
+func TestDeployAuditHoldsTheChainToItsHead(t *testing.T) {
+	const kept, word = "7:kept:ab01:1", "DATABASE_RESTORED=yes"
 	for name, c := range map[string]struct {
-		created   time.Time
-		refuses   string
-		wantOK    bool
-		wantAlert string
+		refuses        string
+		settings       []string
+		wantOK, waived bool
 	}{
-		"restored since":            {kept.Add(time.Minute), "7:kept:ab01:1", true, "0"},
-		"truncated":                 {kept.Add(-time.Minute), "7:kept:ab01:1", false, "1"},
-		"restored but broken":       {kept.Add(time.Minute), "all", false, "1"},
-		"neither":                   {kept.Add(-time.Minute), "", true, "0"},
-		"no answer when it was":     {time.Time{}, "7:kept:ab01:1", false, "1"},
-		"restored, and it verifies": {kept.Add(time.Minute), "", true, "0"},
+		"verifies":                        {"", nil, true, false},
+		"verifies, and the word":          {"", []string{word}, true, false},
+		"truncated or recreated":          {kept, nil, false, false},
+		"so in the schedule's audit":      {kept, []string{"AIYORI_LOCKED=1", "AIYORI_SCHEDULED=1"}, false, false},
+		"so inside a lock, no release":    {kept, []string{"AIYORI_LOCKED=1"}, false, false},
+		"the operator restored it":        {kept, []string{word}, true, true},
+		"the word for a chain that broke": {"all", []string{word}, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			root, host := newHost(t, "NOW")
-			head := filepath.Join(host, ".state", "audit-head")
-			writeFile(t, head, "7:kept:ab01:1\n")
-			if err := os.Chtimes(head, kept, kept); err != nil {
-				t.Fatal(err)
-			}
-			h := upgradeHost{root: root, compose: host, env: hostEnv(releaseShims(t, "", nil))}
-			created := "none"
-			if !c.created.IsZero() {
-				created = strconv.FormatInt(c.created.Unix(), 10)
-			}
-			out, err := h.deploy(t, []string{"AUDIT_REFUSES=" + c.refuses, "DB_CREATED=" + created}, "audit")
-			if (err == nil) != c.wantOK {
+			h := upgrade{running: "v0.4.9", upgradeEnv: running}.host(t)
+			state := filepath.Join(h.compose, ".state")
+			writeFile(t, filepath.Join(state, "audit-head"), kept+"\n")
+			rolledBack(t, state)
+			out, err := h.deploy(t, append(c.settings, "AUDIT_REFUSES="+c.refuses), "audit")
+			if (err == nil) != c.wantOK || !c.wantOK && !strings.Contains(out, word) {
 				t.Fatalf("audit: %v, want success %v\n%s", err, c.wantOK, out)
 			}
-			want := map[bool]string{true: "7:NOW:ab01:1\n", false: "7:kept:ab01:1\n"}[c.wantOK]
-			assertFile(t, head, want)
-			aside, err := filepath.Glob(head + ".replaced-*")
-			if err != nil || (len(aside) == 1) != (name == "restored since") {
-				t.Errorf("heads aside: %v, %v", aside, err)
-			}
-			got := readFile(t, filepath.Join(host, ".state", "metrics", "audit.prom"))
-			if !strings.Contains(got, "\naiyori_audit_verify_failed "+c.wantAlert+"\n") ||
+			want := map[bool]string{true: "7:OLD:ab01:1\n", false: kept + "\n"}[c.wantOK]
+			assertFile(t, filepath.Join(state, "audit-head"), want)
+			waived(t, state, out, c.waived)
+			got := readFile(t, filepath.Join(state, "metrics", "audit.prom"))
+			if failed := strings.Contains(got, "\naiyori_audit_verify_failed 1\n"); failed == c.wantOK ||
 				strings.Contains(got, "\naiyori_audit_verify_last_success_timestamp_seconds ") != c.wantOK {
 				t.Errorf("audit.prom:\n%s", got)
 			}
 		})
+	}
+}
+
+// rolledBack leaves the state as the rollback of 0.5.0 or older does: the
+// release put back recorded an hour after the audit head was kept.
+func rolledBack(t *testing.T, state string) {
+	t.Helper()
+	kept := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(state, "audit-head"), kept, kept); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waived checks whether the chain was verified without its kept head, and
+// that this is said, recorded for AuditAnchorWaived and the head set aside.
+func waived(t *testing.T, state, out string, want bool) {
+	t.Helper()
+	_, err := os.Stat(filepath.Join(state, "metrics", "audit-anchor.prom"))
+	aside, globErr := filepath.Glob(filepath.Join(state, "audit-head.replaced-*"))
+	said := strings.Contains(out, "WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR")
+	if globErr != nil || (err == nil) != want || said != want || (len(aside) == 1) != want {
+		t.Errorf("waived the anchor: recorded %v, said %v, heads aside %v; want %v\n%s", err == nil, said, aside, want, out)
+	}
+}
+
+// A host the deploy.sh of 0.5.0 took back to 0.4.9 keeps the newer
+// release's head. The next upgrade explains it by what that rollback left on
+// the host and needs nobody, once: the new head is held to as any. A host
+// without that trace, or on a release whose rollback puts the head back,
+// fails the upgrade, which goes back.
+func TestDeployUpgradesAHostRolledBackBy050(t *testing.T) {
+	const stops = "FROM=v0.4.9\nSTOP=v0.5.0\n"
+	for name, c := range map[string]struct {
+		running            string
+		rolledBack, wantOK bool
+	}{
+		"rolled back to 0.4.9":       {"v0.4.9", true, true},
+		"never rolled back":          {"v0.4.9", false, false},
+		"rolled back by this script": {"v0.5.1", true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := upgrade{running: c.running, upgradeEnv: stops}.host(t)
+			writeScript(t, filepath.Join(h.bin, "flock"), "exit 0\n")
+			state := filepath.Join(h.compose, ".state")
+			if c.rolledBack {
+				rolledBack(t, state)
+			}
+			refuses := "AUDIT_REFUSES=7:before:ab01:1"
+			out, err := h.deploy(t, []string{refuses, "BACKUP_OF_050=1"}, "release", "v1.0.0")
+			if (err == nil) != c.wantOK {
+				t.Fatalf("release: %v, want success %v\n%s", err, c.wantOK, out)
+			}
+			if !c.wantOK {
+				assertFile(t, filepath.Join(state, "release"), c.running+"\n")
+				return
+			}
+			waived(t, state, out, true)
+			assertFile(t, filepath.Join(state, "audit-head"), "7:NEW:ab01:1\n")
+			out, err = h.deploy(t, []string{"AIYORI_LOCKED=1", "AUDIT_REFUSES=7:NEW:ab01:1"}, "audit")
+			if err == nil {
+				t.Errorf("waived the anchor twice:\n%s", out)
+			}
+		})
+	}
+}
+
+// audit-verify that saw no entry of a database that has some checked
+// nothing.
+func TestDeployAuditRefusesAnEmptyChainOfAFullDatabase(t *testing.T) {
+	for entries, wantOK := range map[string]bool{"t": false, "f": true, "": false} {
+		h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
+		out, err := h.deploy(t, []string{"AUDIT_PRINTS=0:::", "AUDIT_ENTRIES=" + entries}, "audit")
+		if (err == nil) != wantOK || strings.Contains(out, "saw no entry") == wantOK {
+			t.Errorf("entries %q: %v, want success %v\n%s", entries, err, wantOK, out)
+		}
 	}
 }
 

@@ -36,9 +36,10 @@ func takenOn(t *testing.T, release string) string {
 // secrets, no record and no schedule.
 func restoreHost(t *testing.T, isNew bool) upgradeHost {
 	t.Helper()
-	h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
+	h := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.4.9\nSTOP=\n"}.host(t)
 	ageShim(t, h.bin)
 	writeScript(t, filepath.Join(h.bin, "age-keygen"), "[ \"$1\" = -y ] && [ -r \"$2\" ] && echo age1operator\n")
+	writeFile(t, filepath.Join(h.root, "deploy", "bundle-version"), "v1.0.0\n")
 	if isNew {
 		writeFile(t, filepath.Join(h.compose, ".env"), "PUBLIC_HOST=chat.example.org\n")
 		if err := os.RemoveAll(filepath.Join(h.compose, ".state")); err != nil {
@@ -110,6 +111,7 @@ func TestDeployRestoreChoosesTheRelease(t *testing.T) {
 	}{
 		"the backup's":        {"v1.0.0", "", ""},
 		"a later one":         {"v0.9.3", "v1.0.0", ""},
+		"an older one":        {"v0.9.3", "", "name the release to run"},
 		"none known":          {"", "", "name the release to run"},
 		"older than a backup": {"v1.2.0", "v1.0.0", "older than v1.2.0"},
 		"a crafted one":       {"$(touch x)", "v1.0.0", "names no release"},
@@ -191,4 +193,45 @@ func TestDeployRestoreRunsAgainAndNamesABrokenChain(t *testing.T) {
 	}
 	assertFile(t, filepath.Join(h.compose, ".state", "release"), "v1.0.0\n")
 	scheduled(t, h.bin, h.compose)
+}
+
+// A backup of 0.5.1 or later comes with the head of its audit chain. One
+// without it, or with an empty chain's, was changed, unless the operator
+// says otherwise; an older one has none, so its chain is verified from its
+// start, and both say so.
+func TestDeployRestoreHoldsABackupToItsHead(t *testing.T) {
+	for name, c := range map[string]struct {
+		release, head string
+		word          string
+		wantOK        bool
+	}{
+		"0.5.1 without a head":          {"v0.5.1", "", "", false},
+		"0.5.1 with an empty chain's":   {"v0.5.1", "0:::", "", false},
+		"0.5.1 and the operator's word": {"v0.5.1", "", "yes", true},
+		"0.5.0":                         {"v0.5.0", "", "", true},
+		"of an unnamed release":         {"", "", "", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := restoreHost(t, true)
+			backup := takenOn(t, c.release)
+			head := filepath.Join(backup, "audit-head")
+			if err := os.RemoveAll(head); err != nil {
+				t.Fatal(err)
+			}
+			if c.head != "" {
+				writeFile(t, head, c.head+"\n")
+			}
+			out, err := h.deploy(t, []string{"DATABASE_RESTORED=" + c.word}, "restore", backup, "v1.0.0")
+			if (err == nil) != c.wantOK {
+				t.Fatalf("restore: %v, want success %v\n%s", err, c.wantOK, out)
+			}
+			_, err = os.Stat(filepath.Join(h.compose, ".state", "metrics", "audit-anchor.prom"))
+			if (err == nil) != c.wantOK || strings.Contains(out, "VERIFIED WITHOUT AN ANCHOR") != c.wantOK {
+				t.Errorf("recorded the waiver %v, want %v\n%s", err == nil, c.wantOK, out)
+			}
+			if !c.wantOK && strings.Contains(composeCalls(t, h.root), "DROP DATABASE") {
+				t.Error("dropped the database first")
+			}
+		})
+	}
 }

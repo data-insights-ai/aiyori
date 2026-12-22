@@ -471,6 +471,27 @@ verify_audit() {
 	run_job audit-verify 10m "$1" || return 1
 	head=$($kubectl -n "$ns" logs job/audit-verify | tail -n 1)
 	is_audit_head "$head" || { echo "deploy.sh: audit-verify ended its log with no head" >&2; return 1; }
+	# An empty chain's head anchors nothing, and a chain that had entries is
+	# never empty again: also a restored one starts with some.
+	case $head/${last_head:-0:} in 0:*/0:*) ;; 0:*) echo "deploy.sh: audit-verify saw no entry, but the chain had some" >&2; return 1 ;; esac
+}
+
+# waive_anchor <why>: the chain is verified from its start, so entries
+# removed from its end before now do not show: said, kept in the record
+# (anchor-waived, and the head before as replaced-audit-head) and, for the
+# cluster's own monitoring, a Warning event AuditAnchorWaived on the
+# ConfigMap release. A credential that may not write events only loses that.
+waive_anchor() {
+	echo "deploy.sh: WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR: $1. Entries removed from its end before now do not show; compare with a head kept elsewhere (deploy/OPERATIONS.md, Audit log)" >&2
+	[ -z "$last_head" ] || replaced_head=$last_head
+	waived=$(date +%s)
+	now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	printf '%s\n' 'apiVersion: v1' 'kind: Event' 'type: Warning' 'reason: AuditAnchorWaived' \
+		'message: The audit chain was verified without the head kept before (deploy/OPERATIONS.md, Audit log).' \
+		"metadata: { name: audit-anchor-waived-$waived, namespace: $ns }" \
+		"involvedObject: { apiVersion: v1, kind: ConfigMap, name: release, namespace: $ns }" \
+		'source: { component: deploy.sh }' "firstTimestamp: $now" "lastTimestamp: $now" 'count: 1' |
+		$kubectl apply --server-side -f - >/dev/null || echo "deploy.sh: no event AuditAnchorWaived: this credential may not write events in $ns" >&2
 }
 
 # anchor_monthly: the new head for the monthly check too, which reads it
@@ -497,13 +518,14 @@ read_record() {
 	recorded '{.binaryData.previous-manifests\.gz}' | base64 -d >"$work/before" 2>/dev/null || : >"$work/before"
 	backup_head=$(kept_field '{.data.backup-audit-head}')
 	replaced_head=$(kept_field '{.data.replaced-audit-head}')
+	waived=$(kept_field '{.data.anchor-waived}')
 	bad=
 	for h in "$last_head" "$before_head" "$backup_head" "$replaced_head"; do
 		[ -z "$h" ] || is_audit_head "$h" || bad="an audit head"
 	done
 	[ -z "$before_version" ] || is_version "$before_version" || bad="previous-version"
 	case $before_stopped in "" | yes) ;; *) bad="previous-stopped" ;; esac
-	case $last_acl in *[!0-9]*) bad="redis-acl" ;; esac
+	case $last_acl$waived in *[!0-9]*) bad="redis-acl or anchor-waived" ;; esac
 	[ -z "$bad" ] || {
 		echo "deploy.sh: refused, $bad in the ConfigMap $state_cm of $state_ns is not what deploy.sh writes there: find out who changed it (deploy/OPERATIONS.md, Audit log)" >&2
 		exit 1
@@ -520,6 +542,7 @@ write_record() {
 		--from-literal=redis-acl="${acl:-$last_acl}" --from-literal=previous-version="$before_version" \
 		--from-literal=previous-audit-head="$before_head" --from-literal=previous-stopped="$before_stopped" \
 		--from-literal=backup-audit-head="$backup_head" --from-literal=replaced-audit-head="$replaced_head" \
+		--from-literal=anchor-waived="$waived" \
 		--dry-run=client -o yaml >"$work/record"
 	{
 		cat "$work/record"
@@ -562,6 +585,12 @@ by_hand() {
 		cp "$work/before" "$previous"
 	else
 		to=$running database=yes kept=$backup_head
+		# The deploy that took the backup kept the head with it, unless it
+		# was the first here, which backed up an empty database.
+		[ -n "$kept" ] || [ -z "$running" ] || older "$running" v0.5.1 || {
+			echo "deploy.sh: refused, the record of $ns holds no audit head for the last Job backup: it was taken before this namespace had data, or the record was changed" >&2
+			exit 1
+		}
 	fi
 	if [ "$database" = yes ] && [ "${DATABASE_RESTORED:-}" != yes ]; then
 		has backup || {
@@ -582,6 +611,7 @@ by_hand() {
 			trap 'exit 143' TERM
 		}
 		[ "$last_head" = "$kept" ] || replaced_head=$last_head
+		case $kept in "" | 0:*) waive_anchor "no audit head was kept with the database put back" ;; esac
 	else
 		kept=$last_head
 		knows_anonymous_polls "$recorded" || close_anonymous_polls "$manifests"
@@ -833,9 +863,10 @@ kept=$last_head
 running_head=$kept
 if [ "${DATABASE_RESTORED:-}" = yes ]; then
 	# The head names entries the restored database need not have.
-	[ -z "$kept" ] || replaced_head=$kept
 	kept=
-	echo "deploy.sh: the database was restored (DATABASE_RESTORED), so the audit chain is verified from its start; the head kept before stays in the record" >&2
+	waive_anchor "the operator says that the database was restored (DATABASE_RESTORED)"
+elif [ -z "$kept" ] && [ -n "$present" ]; then
+	waive_anchor "the record of $ns holds no audit head"
 fi
 anchor "$kept"
 verify_audit "$manifests"
