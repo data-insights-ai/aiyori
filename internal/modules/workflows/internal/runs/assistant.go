@@ -5,7 +5,6 @@ package runs
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 	"uuid"
 
@@ -264,13 +263,14 @@ func limited(p chat.AnswerProblem) bool {
 // reads as the owner when it starts. A reference without a value, and an
 // entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
+	types := s.types(a.prog)
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
 	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
 		if v, ok := a.r.Data[ref]; ok {
 			values[ref] = v
 			return v, true, nil
 		}
-		prefix, ok := strings.CutSuffix(ref, ".text")
+		prefix, ok := readsText(types, ref)
 		if !ok {
 			return "", false, nil
 		}
