@@ -376,6 +376,19 @@ func (s *scripts) confirmAsked(j chat.AnswerJob) {
 	s.answer(s.rules.Resumed()[0])
 }
 
+// runAll runs the n scripts of j's answer one after the other, each with
+// ada's yes where it asks for one.
+func (s *scripts) runAll(j chat.AnswerJob, n int) {
+	s.t.Helper()
+	for range n {
+		s.confirmAsked(j)
+		s.run()
+		for _, resume := range s.rules.Resumed() {
+			s.answer(resume)
+		}
+	}
+}
+
 // The audit of a script that waited for its sandbox says who let it run
 // all the way: nobody was asked for the first one, a trust rule let the
 // second, the person confirmed the third.
@@ -401,13 +414,7 @@ func TestAScriptsAuditNamesWhoLetItRun(t *testing.T) {
 		}
 		j := s.askIn(s.general, "convert the rows")
 		s.answer(j)
-		for range tc.calls {
-			s.confirmAsked(j)
-			s.run()
-			for _, resume := range s.rules.Resumed() {
-				s.answer(resume)
-			}
-		}
+		s.runAll(j, tc.calls)
 		if got := s.reply(j).Answer; got.State != chat.AnswerDone || len(s.box.Specs()) != tc.calls {
 			t.Fatalf("%s: answer %+v after %d runs", name, got, len(s.box.Specs()))
 		}
