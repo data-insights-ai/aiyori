@@ -26,7 +26,7 @@ var secretNames = []string{
 // words between hyphens may be a passphrase, so none passes as an
 // article's title. A title that holds one only costs a preview.
 var actionWords = []string{
-	"confirm", "verif", "reset", "invit", "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "signup", "sign-up", "sign_up",
+	"confirm", "verif", "validat", "reset", "invit", "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "signup", "sign-up", "sign_up",
 	"subscribe", "opt-out", "optout", "activat", "magic", "accept", "approve", "join", "share", "register", "recover", "redeem",
 	"password", "passcode", "token", "secret", "claim", "delete", "cancel", "unlock", "sso", "access",
 	// German

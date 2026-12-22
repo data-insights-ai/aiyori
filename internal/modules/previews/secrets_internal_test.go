@@ -59,6 +59,7 @@ func TestATitleNeedsTheSignOfAnArticle(t *testing.T) {
 		"https://example.com/claim/rote-katze-blauer-mond-42",
 		"https://example.com/questions/how-to-parse-json-in-go-1-27",
 		"https://example.com/claim/2026/12/brave-tiger-silver-cloud-4821",
+		"https://example.com/validate/brave-tiger-silver-cloud-2026",
 		"https://example.com/blog/unlock/brave-tiger-silver-cloud-4821.html",
 		"https://sso.example.com/news/brave-tiger-silver-cloud-4821",
 		"https://example.com/blog/brave-tiger-silver-cloud-4821?do=delete",
