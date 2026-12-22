@@ -120,3 +120,19 @@ test('the reminders page follows the conversations of the messages it shows, onc
   // stay within what a connection may subscribe to.
   expect(follows.mock.calls.filter(([followed]) => followed === topic)).toHaveLength(1);
 });
+
+test('a reminder opens at its message, a reply in its thread', async () => {
+  const reply = chat.messages.find((m) => m.threadRootId && !m.deleted);
+  if (!reply?.threadRootId) throw new Error('the seed has no reply');
+  const { id, channelId, threadRootId } = reply;
+  const remindAt = new Date(Date.now() + 3_600_000).toISOString();
+  await api.POST('/reminders', { body: { messageId: id, remindAt } });
+  renderLater('/reminders');
+  await waitFor(() => {
+    const links = screen
+      .getAllByRole('link', { name: 'Open message' })
+      .map((a) => a.getAttribute('href'));
+    expect(links).toContain(`/channels/${channelId}?thread=${threadRootId}&message=${id}`);
+  });
+});
+
