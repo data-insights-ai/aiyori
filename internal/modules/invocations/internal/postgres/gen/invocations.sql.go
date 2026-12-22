@@ -392,7 +392,7 @@ func (q *Queries) EndHandles(ctx context.Context, arg EndHandlesParams) (int64, 
 }
 
 const envelopesOf = `-- name: EnvelopesOf :many
-SELECT agent_id, version, opted_in_by, opted_in_at FROM invocations.envelopes WHERE agent_id = ANY($1::uuid[]) ORDER BY agent_id
+SELECT agent_id, version, opted_in_by, opted_in_at, askers FROM invocations.envelopes WHERE agent_id = ANY($1::uuid[]) ORDER BY agent_id
 `
 
 func (q *Queries) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]InvocationsEnvelope, error) {
@@ -409,6 +409,7 @@ func (q *Queries) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]Invoca
 			&i.Version,
 			&i.OptedInBy,
 			&i.OptedInAt,
+			&i.Askers,
 		); err != nil {
 			return nil, err
 		}
@@ -421,7 +422,7 @@ func (q *Queries) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]Invoca
 }
 
 const envelopesOptedInBy = `-- name: EnvelopesOptedInBy :many
-SELECT agent_id, version, opted_in_by, opted_in_at FROM invocations.envelopes WHERE opted_in_by = $1 ORDER BY opted_in_at, agent_id
+SELECT agent_id, version, opted_in_by, opted_in_at, askers FROM invocations.envelopes WHERE opted_in_by = $1 ORDER BY opted_in_at, agent_id
 `
 
 func (q *Queries) EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]InvocationsEnvelope, error) {
@@ -438,6 +439,7 @@ func (q *Queries) EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]I
 			&i.Version,
 			&i.OptedInBy,
 			&i.OptedInAt,
+			&i.Askers,
 		); err != nil {
 			return nil, err
 		}
@@ -463,7 +465,7 @@ type ForgetAskersParams struct {
 
 // Erased askers' invocations keep agent, conversation, trigger,
 // outcome and cost and name nobody; a held conversation, or a hold naming
-// the asker as custodian, keeps them (ADR 0023). The caller holds
+// the asker as custodian, keeps them (docs/explanation/legal-holds.md). The caller holds
 // chat.HoldsLock shared and read the holds in its transaction.
 func (q *Queries) ForgetAskers(ctx context.Context, arg ForgetAskersParams) error {
 	_, err := q.db.Exec(ctx, forgetAskers, arg.People, arg.Custodians, arg.HeldChannels)
@@ -1021,12 +1023,13 @@ func (q *Queries) OpenWithoutMembership(ctx context.Context, arg OpenWithoutMemb
 }
 
 const optIn = `-- name: OptIn :exec
-INSERT INTO invocations.envelopes (agent_id, version, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4)
+INSERT INTO invocations.envelopes (agent_id, version, askers, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4, $5)
 `
 
 type OptInParams struct {
 	AgentID   uuid.UUID
 	Version   int32
+	Askers    string
 	OptedInBy uuid.UUID
 	OptedInAt time.Time
 }
@@ -1035,6 +1038,7 @@ func (q *Queries) OptIn(ctx context.Context, arg OptInParams) error {
 	_, err := q.db.Exec(ctx, optIn,
 		arg.AgentID,
 		arg.Version,
+		arg.Askers,
 		arg.OptedInBy,
 		arg.OptedInAt,
 	)

@@ -201,9 +201,6 @@ test('each event makes exactly its queries stale', () => {
       ['chat', 'message', 'm1'],
       ['chat', 'messages', c],
     ]);
-  expect(keysFor({ type: 'webhooks.changed', channelId: c })).toEqual([
-    ['integrations', 'webhooks', c],
-  ]);
   expect(keysFor({ type: 'share.changed', channelId: c })).toEqual([['integrations', 'share', c]]);
   // A workflow's change leaves the channel's limits; one without a
   // workflow is a change of the limits. The admins' overview hears of it
@@ -218,7 +215,6 @@ test('each event makes exactly its queries stale', () => {
   // A command that came or went may take a channel's workflow's command.
   expect(keysFor({ type: 'commands.changed' })).toEqual([
     ['integrations', 'commands'],
-    ['integrations', 'slash-commands'],
     ['workflows', 'channel'],
     ['workflows', 'workflow'],
   ]);
@@ -312,11 +308,5 @@ test('a rating makes only the rater’s rating stale, the owner’s results only
   ]);
   expect(keysFor({ type: 'evaluation_set.updated', setId: 's1', ownerId: 'a1' })).toEqual([
     ['assistant', 'evaluation-sets', 'a1'],
-  ]);
-});
-
-test('a change of an event rule makes only the rules of its channel stale', () => {
-  expect(keysFor({ type: 'event_rule.updated', ruleId: 'r1', ownerId: 'c1' })).toEqual([
-    ['assistant', 'event-rules', 'c1'],
   ]);
 });

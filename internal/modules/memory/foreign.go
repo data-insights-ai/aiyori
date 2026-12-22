@@ -20,7 +20,7 @@ import (
 // OriginKind is what a text of a run's material is.
 type OriginKind string
 
-// The kinds of material (docs/adr/0038-channel-document-and-polls.md,
+// The kinds of material (docs/explanation/documents-and-polls.md,
 // "Foreign input does not act unseen").
 const (
 	// OriginMessage is a message of a conversation, by its id: the

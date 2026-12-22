@@ -104,7 +104,7 @@ func availabilityReason(a connectors.Available, p identity.Principal) Reason {
 
 // hooks are the rules r passes, and in a channel the caller's own too,
 // which apply only in their direct conversations but for their trust
-// rules, which hold wherever they ask (ADR 0031); in full only of a scope
+// rules, which hold wherever they ask (docs/explanation/trust-rules.md); in full only of a scope
 // the caller manages, else their scope, action, tools and level alone.
 func (s *Service) hooks(ctx context.Context, r runScope) ([]Hook, error) {
 	scope := r.hookScope()

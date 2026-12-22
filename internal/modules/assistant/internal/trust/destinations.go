@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 )
 
-// Known marks the destinations the deterministic check knows (ADR 0031):
+// Known marks the destinations the deterministic check knows (docs/explanation/trust-rules.md):
 // written in the person's own words, each compared as a whole normalized
 // value (spoken). A URL only a tool result named stays new, whatever its
 // host: whoever wrote the result chose it. A target rule makes one known

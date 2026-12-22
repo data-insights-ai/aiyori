@@ -284,6 +284,7 @@ func (h *Handlers) directoryEntries(ctx context.Context, entries []identity.Pers
 		}
 		items[i].AvatarVersion = avatarVersion(u)
 		items[i].Runtime, items[i].Askable, items[i].Host = agentFacts(described[u.ID])
+		items[i].Askers = askersOf(described[u.ID])
 		if u.Disabled {
 			items[i].Disabled = new(true)
 		}

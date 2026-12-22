@@ -6,8 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { serviceAccounts } from '../../identity/mocks/apiKeys';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockRuntimeChanged, webhookHosts } from '../../invocations/mocks/agents';
-import { deliveryPage } from './webhooks';
-import { integrations, logDelivery, secret } from './integrationState';
+import { deliveryPage, integrations, logDelivery, secret } from './integrationState';
 import { bearerAfter } from './bearer';
 import { urlRefusal } from './targets';
 

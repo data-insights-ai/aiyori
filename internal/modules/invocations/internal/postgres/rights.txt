@@ -1,5 +1,5 @@
 columns invocations.consents: UPDATE (erased_at)
-columns invocations.envelopes: UPDATE (opted_in_at, opted_in_by, version)
+columns invocations.envelopes: UPDATE (askers, opted_in_at, opted_in_by, version)
 columns invocations.handles: UPDATE (end_reason, ended_at, token_hash)
 columns invocations.invocations: UPDATE (asker_id, closed_at, outcome)
 columns invocations.notices: UPDATE (host, shown_at)

@@ -24,7 +24,7 @@ type AssistantAccounts struct {
 	Owners     map[uuid.UUID]uuid.UUID
 	// Services are service accounts: agents that are external or none.
 	Services map[uuid.UUID]bool
-	// GuestIDs are the guests among the accounts (ADR 0019).
+	// GuestIDs are the guests among the accounts (docs/explanation/guests.md).
 	GuestIDs map[uuid.UUID]bool
 }
 

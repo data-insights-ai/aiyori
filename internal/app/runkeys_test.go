@@ -17,7 +17,7 @@ import (
 
 // A script's run key reads its channel through MCP and is refused another
 // channel, every write and every admin right, by the same operations as
-// any key (ADR 0010); once deleted it reaches nothing.
+// any key (docs/explanation/agent-tools.md); once deleted it reaches nothing.
 func TestARunKeyReadsItsChannelThroughMCPAndNothingElse(t *testing.T) {
 	t.Parallel()
 	w := newKeyWorld(t)

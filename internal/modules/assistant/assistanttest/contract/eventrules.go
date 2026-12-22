@@ -16,7 +16,6 @@ import (
 // rules, what they fired on and the answers they opened.
 var eventRulesCases = cases{
 	{"a rule is stored, one name per channel, within the channel's limit", storedRules},
-	{"a rule is changed only as it was read, and deleted", changedRules},
 	{"the active and follow-up rules are listed", activeRules},
 	{"a rule fires once on a subject until unfired", firedRules},
 	{"a person's rules are listed and erased, a visitor's deleted", peoplesRules},
@@ -56,19 +55,35 @@ func ruleIDs(list []rules.Rule) []uuid.UUID {
 	return out
 }
 
+// channelRules are the rules of channel, oldest first.
+func channelRules(t *testing.T, s Stores, channel uuid.UUID) []rules.Rule {
+	t.Helper()
+	return must(s.EventRules.VisitorRules(t.Context(), uuid.NewV7(), []uuid.UUID{channel}))(t)
+}
+
+// ruleOf is the rule id of channel; the zero rule when there is none.
+func ruleOf(t *testing.T, s Stores, channel, id uuid.UUID) rules.Rule {
+	t.Helper()
+	list := channelRules(t, s, channel)
+	if i := slices.IndexFunc(list, func(r rules.Rule) bool { return r.ID == id }); i >= 0 {
+		return list[i]
+	}
+	return rules.Rule{}
+}
+
 func storedRules(t *testing.T, s Stores) {
 	ctx, channel := t.Context(), uuid.NewV7()
 	late := insertRule(t, s, rule(channel, "late", 5))
 	in := rule(channel, "early", 1)
 	in.SenderID, in.Pattern = uuid.NewV7(), "INV-[0-9]+"
 	insertRule(t, s, in)
-	got := must(s.EventRules.Rule(ctx, in.ID))(t)
+	got := ruleOf(t, s, channel, in.ID)
 	if got.ChannelID != channel || got.AssistantID != in.AssistantID || got.Name != "early" || got.Kind != rules.KindMessage ||
 		!slices.Equal(got.Words, in.Words) || got.Pattern != in.Pattern || got.SenderID != in.SenderID || got.Instruction != in.Instruction ||
 		got.Paused || got.CreatedBy != in.CreatedBy || !got.CreatedAt.Equal(at(1)) || !got.UpdatedAt.Equal(at(1)) {
 		t.Errorf("stored: %+v", got)
 	}
-	if got := ruleIDs(must(s.EventRules.RulesOf(ctx, channel))(t)); !equalIDs(got, in.ID, late.ID) {
+	if got := ruleIDs(channelRules(t, s, channel)); !equalIDs(got, in.ID, late.ID) {
 		t.Errorf("the channel's, oldest first: %v", got)
 	}
 	if err := s.EventRules.InsertRule(ctx, rule(channel, "early", 6), 10, ruleEvent); !errors.Is(err, assistant.ErrConflict) {
@@ -78,42 +93,6 @@ func storedRules(t *testing.T, s Stores) {
 		t.Errorf("past the channel's limit: %v", err)
 	}
 	insertRule(t, s, rule(uuid.NewV7(), "early", 6))
-	if _, err := s.EventRules.Rule(ctx, uuid.NewV7()); !errors.Is(err, assistant.ErrNotFound) {
-		t.Errorf("an unknown rule: %v", err)
-	}
-}
-
-func changedRules(t *testing.T, s Stores) {
-	ctx, channel := t.Context(), uuid.NewV7()
-	in := insertRule(t, s, rule(channel, "invoices", 1))
-	insertRule(t, s, rule(channel, "taken", 1))
-	changed := in
-	changed.Name, changed.Words, changed.Instruction, changed.Paused, changed.UpdatedAt = "bills", []string{"bill"}, "List them.", true, at(2)
-	changed.Kind, changed.ChannelID = rules.KindFile, uuid.NewV7()
-	if err := s.EventRules.UpdateRule(ctx, changed, at(1), ruleEvent); err != nil {
-		t.Fatal(err)
-	}
-	got := must(s.EventRules.Rule(ctx, in.ID))(t)
-	if got.Name != "bills" || !slices.Equal(got.Words, []string{"bill"}) || got.Instruction != "List them." || !got.Paused || !got.UpdatedAt.Equal(at(2)) ||
-		got.Kind != rules.KindMessage || got.ChannelID != channel {
-		t.Errorf("changed, its kind and channel kept: %+v", got)
-	}
-	stale := changed
-	stale.Name, stale.UpdatedAt = "stale", at(3)
-	if err := s.EventRules.UpdateRule(ctx, stale, at(1), ruleEvent); !errors.Is(err, assistant.ErrConflict) {
-		t.Errorf("a change of the rule as read before: %v", err)
-	}
-	taken := changed
-	taken.Name, taken.UpdatedAt, taken.ChannelID = "taken", at(3), channel
-	if err := s.EventRules.UpdateRule(ctx, taken, at(2), ruleEvent); !errors.Is(err, assistant.ErrConflict) {
-		t.Errorf("renamed to a taken name: %v", err)
-	}
-	if err := s.EventRules.DeleteRule(ctx, in.ID, ruleEvent); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.EventRules.DeleteRule(ctx, in.ID, ruleEvent); !errors.Is(err, assistant.ErrNotFound) {
-		t.Errorf("deleted again: %v", err)
-	}
 }
 
 func activeRules(t *testing.T, s Stores) {
@@ -182,10 +161,10 @@ func peoplesRules(t *testing.T, s Stores) {
 	if err := s.EventRules.ErasePerson(ctx, ada); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.EventRules.Rule(ctx, named.ID); !errors.Is(err, assistant.ErrNotFound) {
-		t.Errorf("a rule naming ada as sender: %v", err)
+	if got := ruleOf(t, s, channel, named.ID); got.ID != (uuid.UUID{}) {
+		t.Errorf("a rule naming ada as sender stays: %+v", got)
 	}
-	if got := must(s.EventRules.Rule(ctx, created.ID))(t); got.CreatedBy != (uuid.UUID{}) {
+	if got := ruleOf(t, s, channel, created.ID); got.ID == (uuid.UUID{}) || got.CreatedBy != (uuid.UUID{}) {
 		t.Errorf("a rule ada created names no creator: %+v", got)
 	}
 	if !must(s.EventRules.Fire(ctx, other.ID, ada, at(5)))(t) {
@@ -201,7 +180,7 @@ func peoplesRules(t *testing.T, s Stores) {
 	if err := s.EventRules.DeleteRules(ctx, []uuid.UUID{mine.ID, other.ID}, []assistant.Event{ruleEvent}); err != nil {
 		t.Fatal(err)
 	}
-	if got := ruleIDs(must(s.EventRules.RulesOf(ctx, channel))(t)); !equalIDs(got, created.ID) {
+	if got := ruleIDs(channelRules(t, s, channel)); !equalIDs(got, created.ID) {
 		t.Errorf("left: %v", got)
 	}
 }

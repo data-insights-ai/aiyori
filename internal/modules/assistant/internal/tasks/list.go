@@ -95,6 +95,9 @@ func (s *Service) CancelAgentTask(ctx context.Context, id uuid.UUID) error {
 		if t.UserID != p.UserID && !manages {
 			return ErrNotFound
 		}
+		if t.Copied {
+			return fmt.Errorf("%w: the upgrade to 0.5.0 made this task a workflow; change the workflow", ErrConflict)
+		}
 		taskEvents(events, t, owner)
 		if t.Kind != KindConnector {
 			return tx.DeleteAssistantTask(ctx, id)

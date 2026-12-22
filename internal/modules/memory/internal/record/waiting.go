@@ -102,7 +102,7 @@ func (s *Service) channelsOf(ctx context.Context, p identity.Principal, channelI
 
 // Decides is a proposal the caller decides, a person who may post in its
 // channel: one that waits for them, or one automation put in effect
-// where the channel acts (ADR 0038), which no longer waits and is not
+// where the channel acts (docs/explanation/documents-and-polls.md), which no longer waits and is not
 // listed but is still confirmed or removed this way. memory.ErrNotFound
 // for any other entry, anyone else and a key without memory:read.
 func (s *Service) Decides(ctx context.Context, id uuid.UUID) (memory.Entry, error) {

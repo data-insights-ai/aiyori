@@ -51,7 +51,7 @@ func On(newStore func(module.Core) groups.Store) module.Module {
 			// A member's change reaches the linked channels through the
 			// module's own queue: durably, at least once, after the commit.
 			// A group's change, a member leaving a channel and a disabled
-			// account may take the right a link was made under (ADR 0014).
+			// account may take the right a link was made under (docs/explanation/user-groups.md).
 			Emits: map[module.CoreEvent]string{groups.EventMemberAdded: "user", groups.EventMemberRemoved: "user", groups.EventUpdated: identity.DirectoryTopic},
 			Hears: map[module.CoreEvent]module.Hear{
 				groups.EventMemberAdded: follow, groups.EventMemberRemoved: follow, groups.EventUpdated: recheck,

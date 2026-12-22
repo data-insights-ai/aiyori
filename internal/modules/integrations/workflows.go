@@ -151,6 +151,11 @@ func (s *Service) IssueWorkflowToken(ctx context.Context, workflowID uuid.UUID) 
 	if err != nil {
 		return WorkflowHook{}, err
 	}
+	// A copied outgoing webhook's row holds no token, as the release
+	// before reads it.
+	if i.CopiedAt != nil && i.Kind != KindIncoming {
+		return WorkflowHook{}, fmt.Errorf("%w: a workflow copied from an outgoing webhook takes no webhook token", ErrConflict)
+	}
 	token, hash, err := newToken(s.p.Random)
 	if err != nil {
 		return WorkflowHook{}, err
@@ -168,6 +173,9 @@ func (s *Service) RotateWorkflowSecret(ctx context.Context, workflowID uuid.UUID
 	i, err := s.workflowRow(ctx, workflowID)
 	if err != nil {
 		return "", err
+	}
+	if i.CopiedAt != nil {
+		return s.rotateCopied(ctx, i)
 	}
 	salt := WorkflowSalt(workflowID, i.Generation+1)
 	if err := s.p.Store.RotateWorkflowSecret(ctx, workflowID, i.Generation+1, salt); err != nil {
@@ -254,31 +262,11 @@ func (s *Service) Call(ctx context.Context, c Call) error {
 	if err := s.RefuseInDemo("a call"); err != nil {
 		return err
 	}
-	u, err := CheckURL("url", c.URL)
+	e, body, err := s.prepareCall(ctx, c)
 	if err != nil {
 		return err
 	}
-	if err := s.CheckTarget(ctx, "url", u, c.Privileged); err != nil {
-		return err
-	}
-	e, err := s.endpoint(ctx, c.WorkflowID, u)
-	if err != nil {
-		return err
-	}
-	if e.Privileged != c.Privileged {
-		e.Privileged = c.Privileged
-		if err := s.p.Store.UpdateIntegration(ctx, e); err != nil {
-			return err
-		}
-	}
-	body, err := c.Body(e.ID)
-	if err != nil {
-		return err
-	}
-	if len(body) > MaxCallBody {
-		return Invalid("body", fmt.Sprintf("at most %d bytes", MaxCallBody))
-	}
-	sealedBody, err := s.p.Sealer.Seal(ctx, body, dataBinding("call", c.ID)...)
+	sealedBody, err := s.p.Sealer.Seal(ctx, body, callBinding(c.ID, e.URL)...)
 	if err != nil {
 		return err
 	}

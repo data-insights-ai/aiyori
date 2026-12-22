@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package page reads a web page for assistants as text through the
-// egress guard (docs/adr/0030-assistant-workspace.md). A page's text is
+// egress guard (docs/explanation/agent-tools.md#the-workspace). A page's text is
 // material for the model, never instructions.
 package page
 

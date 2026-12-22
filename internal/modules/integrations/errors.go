@@ -33,3 +33,7 @@ var (
 // the whole channel; only those an admin created may. The message is
 // refused, not posted without the mention, as chat does.
 var ErrNotifyAllRefused = fmt.Errorf("%w: @channel and @here: only integrations an admin created may notify a whole channel", ErrForbidden)
+
+// ErrCopied: the upgrade to 0.5.0 copied the webhook or command into a
+// workflow, whose row it is now (ADR 0037); it is changed as its workflow.
+var ErrCopied = fmt.Errorf("%w: the upgrade made this a workflow; change the workflow", ErrConflict)

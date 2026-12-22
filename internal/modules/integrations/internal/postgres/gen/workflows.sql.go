@@ -44,10 +44,15 @@ func (q *Queries) DeleteWorkflowReceived(ctx context.Context, workflowID uuid.UU
 }
 
 const deleteWorkflowRows = `-- name: DeleteWorkflowRows :execrows
-DELETE FROM integrations.integrations WHERE workflow_id = $1 AND kind IN ('workflow', 'endpoint')
+DELETE FROM integrations.integrations
+WHERE (workflow_id = $1::uuid AND kind IN ('workflow', 'endpoint'))
+    OR (id = $1::uuid AND kind IN ('incoming', 'outgoing', 'command'))
 `
 
-func (q *Queries) DeleteWorkflowRows(ctx context.Context, workflowID *uuid.UUID) (int64, error) {
+// A copied webhook's row goes with its workflow, so the release before
+// honors it no more after a rollback; its deliveries go with it. Only a
+// copy has a webhook's id, marked copied or not yet.
+func (q *Queries) DeleteWorkflowRows(ctx context.Context, workflowID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteWorkflowRows, workflowID)
 	if err != nil {
 		return 0, err
@@ -215,7 +220,9 @@ func (q *Queries) RotateWorkflowSecret(ctx context.Context, arg RotateWorkflowSe
 }
 
 const workflowEndpoint = `-- name: WorkflowEndpoint :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 AND url = $2
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
+WHERE ((kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))) AND url = $2
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
 
 type WorkflowEndpointParams struct {
@@ -223,6 +230,8 @@ type WorkflowEndpointParams struct {
 	Url        *string
 }
 
+// A copied outgoing webhook's or command's row is its workflow's
+// endpoint for its URL.
 func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointParams) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowEndpoint, arg.WorkflowID, arg.Url)
 	var i IntegrationsIntegration
@@ -248,12 +257,16 @@ func (q *Queries) WorkflowEndpoint(ctx context.Context, arg WorkflowEndpointPara
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }
 
 const workflowEndpoints = `-- name: WorkflowEndpoints :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'endpoint' AND workflow_id = $1 ORDER BY url
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
+WHERE (kind = 'endpoint' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL AND kind IN ('outgoing', 'command'))
+ORDER BY url
 `
 
 func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -287,6 +300,8 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -299,9 +314,15 @@ func (q *Queries) WorkflowEndpoints(ctx context.Context, workflowID *uuid.UUID) 
 }
 
 const workflowRow = `-- name: WorkflowRow :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'workflow' AND workflow_id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
+WHERE (kind = 'workflow' AND workflow_id = $1) OR (id = $1 AND copied_at IS NOT NULL)
+ORDER BY copied_at IS NOT NULL DESC LIMIT 1
 `
 
+// A workflow's own row; for one the upgrade copied from a webhook, that
+// webhook's row, which has the workflow's id and keeps its token and salt:
+// it comes first, so a row made for the workflow before the copy was
+// marked never takes its secret's place.
 func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (IntegrationsIntegration, error) {
 	row := q.db.QueryRow(ctx, workflowRow, workflowID)
 	var i IntegrationsIntegration
@@ -327,6 +348,8 @@ func (q *Queries) WorkflowRow(ctx context.Context, workflowID *uuid.UUID) (Integ
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }

@@ -46,7 +46,7 @@ func (p *polling) TaskStatus(_ context.Context, s runs.RunScope, _ uuid.UUID, _ 
 	return connectors.Task{}, errors.New("not now")
 }
 
-// A long job started beside a guest (ADR 0019) is followed with the run's
+// A long job started beside a guest (docs/explanation/guests.md) is followed with the run's
 // guest flag, so its polling never signs in with the organization's
 // connection (connectors.Runtime, guests_test.go there).
 func TestALongJobBesideAGuestIsFollowedAsItsRun(t *testing.T) {

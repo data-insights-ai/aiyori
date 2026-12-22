@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package mcp is Aiyori's MCP client for connectors (ADR 0010):
+// Package mcp is Aiyori's MCP client for connectors (docs/explanation/agent-tools.md):
 // it implements connectors.Remote on the official Go SDK, which speaks
 // MCP 2026-07-28 and falls back to 2025-11-25, over Streamable HTTP,
 // adds the Skills extension's skills/list (SEP-2640), discovers how to

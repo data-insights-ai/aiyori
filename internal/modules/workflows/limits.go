@@ -55,7 +55,7 @@ var lowestLimits = Limits{
 	StepsPerDefinition: 1, BranchesPerParallel: minBranches, MinIntervalMinutes: 1, DataPerRun: minDataPerRun,
 }
 
-// ChannelValues are a channel's own limits (ADR 0037, "Limits"); nil
+// ChannelValues are a channel's own limits (docs/explanation/workflows.md, "Limits"); nil
 // follows the workspace's.
 type ChannelValues struct {
 	WorkflowsPerChannel *int

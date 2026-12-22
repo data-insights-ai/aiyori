@@ -1,5 +1,5 @@
 # The shares module's part of the contract (internal/modules/shares,
-# docs/adr/0018-feature-modules.md, docs/adr/0017-shared-channels-and-link-previews.md);
+# docs/adr/0018-feature-modules.md, docs/explanation/shared-channels.md);
 # make generate bundles it into api/openapi.yaml. The realtime event
 # share.changed is described with the others in api/core.yaml.
 paths:

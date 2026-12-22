@@ -178,7 +178,7 @@ nobody out.
 |---|---|
 | signs out and deletes the passkeys of | everyone but the emergency accounts and guests |
 | revokes | pending invitations, except guests' and the operator's |
-| keeps | service accounts and API keys |
+| keeps | agents and API keys |
 
 The confirmation counts the members who lose their only way in: they
 had a passkey and never signed in through the provider. Aiyori never

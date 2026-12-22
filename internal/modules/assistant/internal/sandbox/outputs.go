@@ -57,7 +57,7 @@ type AnswerFiles interface {
 }
 
 // RunOutputs serves the api's internal route that takes a running sandbox
-// run's file from the work role (ADR 0010): a browser's screenshot or a
+// run's file from the work role (docs/explanation/agent-tools.md): a browser's screenshot or a
 // script's result. The work role holds no storage key, and the file is
 // stored as the run's assistant, with its rights as it has them now, on
 // the answer the run belongs to, so the result arrives in the thread.

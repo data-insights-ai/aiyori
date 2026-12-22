@@ -129,7 +129,7 @@ func (s *Service) RemindOf(ctx context.Context, person uuid.UUID, in NewReminder
 // now. It counts toward the person's own MaxReminders and the account's
 // MaxPerWorkflow, never toward the action items' bound (RemindOf), which
 // a workflow must not use up nor get around. A person's own workflow
-// calls it as its person (ADR 0037, "Identity"), who is then the setter,
+// calls it as its person (docs/explanation/workflows.md, "Identity"), who is then the setter,
 // also of a reminder for themselves, and whose workflows share the one
 // bound.
 func (s *Service) RemindFromWorkflow(ctx context.Context, person uuid.UUID, in NewReminder) (Reminder, error) {

@@ -470,7 +470,7 @@ func TestAttributesMapTheSameWayEveryTime(t *testing.T) {
 
 // A guest invited to a channel until a date signs in through SAML as a
 // guest of that channel, and is refused once its time is up and the
-// sweep disabled it (ADR 0019).
+// sweep disabled it (docs/explanation/guests.md).
 func TestAGuestSignsInThroughSAMLOnItsTerms(t *testing.T) {
 	h := newHarness(t)
 	admin, err := identity.PrincipalFrom(h.admin)

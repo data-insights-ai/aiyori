@@ -67,7 +67,7 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // there: a member, with the channel's assistants on; nothing is asked
 // otherwise. Only the step's instruction instructs; what its references
 // name goes along as material, a message by its id, whose text the run
-// reads when it starts (ADR 0037, "Data between steps"). The answer's id
+// reads when it starts (docs/explanation/workflows.md, "Data between steps"). The answer's id
 // is the step's effect id, so a job that runs twice asks once, and the
 // step waits until the answer closed: with an answer it gives the
 // message, whose text a later step reads through chat.
@@ -147,12 +147,17 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 	}
 	if a.w.Personal() {
 		// A person's own workflow has no channel: its person's personal side
-		// pays, within their own runs of the hour (ADR 0037, "Billing").
+		// pays, within their own runs of the hour (docs/explanation/workflows.md, "Billing").
 		req.Wake.Personal = true
+		// The channel it reads beside its place, as the person may read it
+		// when the answer runs (the assistant's reading checks it then).
+		if reads, err := targetOf(a, "reads"); err == nil {
+			req.Wake.ScopeID = reads
+		}
 	}
 	if a.w.Workspace() {
 		// A workspace workflow's run is for its own account, no person:
-		// only the channel's limits count (ADR 0037, "Billing"). Chat
+		// only the channel's limits count (docs/explanation/workflows.md, "Billing"). Chat
 		// opens the answer as the run's principal, held to the run's
 		// channel; the answer's run rebuilds the account held to the
 		// channel that pays, the same one (assistant's runs.AskerOf).
@@ -242,7 +247,7 @@ func unanswered(m chat.MessageView) *outcome {
 }
 
 // limited reports whether a cap, the hour's runs or billing refused an
-// answer (ADR 0037, "Billing": the workflow pauses and says why).
+// answer (docs/explanation/workflows.md, "Billing": the workflow pauses and says why).
 func limited(p chat.AnswerProblem) bool {
 	switch p {
 	case chat.ProblemRateLimited, chat.ProblemOrganizationLimit, chat.ProblemChannelLimit, chat.ProblemPersonalLimit,

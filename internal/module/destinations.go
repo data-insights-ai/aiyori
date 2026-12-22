@@ -14,7 +14,7 @@ import (
 
 // IDFormat is how a provider writes the ids of one kind of destination
 // (ToolDestination.Format): an id itself, or a link to it, which a rule
-// matches by its id alone (ADR 0031). It is data, so it reaches the work
+// matches by its id alone (docs/explanation/trust-rules.md). It is data, so it reaches the work
 // role with the tool's spec; the patterns are RE2.
 type IDFormat struct {
 	// ID matches a whole id (it is anchored).
@@ -69,7 +69,7 @@ func (p LinkParam) idOf(link string) string {
 	return u.Query().Get(p.Name)
 }
 
-// Normal is s in the one form trust rules match for d's kind (ADR 0031):
+// Normal is s in the one form trust rules match for d's kind (docs/explanation/trust-rules.md):
 // an address lower case without its name, refused when disguised
 // (Disguised); any other kind its id by d.Format, from the id or a link.
 // A value without that form is refused, with what it must be.

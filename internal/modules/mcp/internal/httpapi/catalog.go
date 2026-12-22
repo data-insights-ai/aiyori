@@ -38,7 +38,7 @@ type Tool struct {
 	Scopes []string
 	// Channels: a key limited to channels may call it (x-channels).
 	Channels bool
-	// Guests: a guest's key may call it (x-guests, ADR 0019).
+	// Guests: a guest's key may call it (x-guests, docs/explanation/guests.md).
 	Guests bool
 	// InputSchema is a JSON Schema 2020-12 object: path and query
 	// parameters, and "body" or, for a file, "content" in base64.

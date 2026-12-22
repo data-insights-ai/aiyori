@@ -107,7 +107,7 @@ their API key.
 - Guest accounts limited to the channels they are invited to.
 - Audit log, retention policies, a person's data export and account deletion.
 - Legal holds and a signed eDiscovery export
-  ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
+  ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 - English, German and Spanish. The web app meets WCAG 2.2 AA.
 
 ## Operation

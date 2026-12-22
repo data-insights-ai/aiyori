@@ -28,7 +28,7 @@ type Session struct {
 	// SignOnProvider and SignOnLink are the provider and link whose sign-in
 	// started the session, and SignOnSIDHash the provider's session then
 	// (SIDHash, so a sid of any length fits); the provider's back-channel
-	// logout ends it by them (ADR 0015). Nil and empty for a passkey's.
+	// logout ends it by them (docs/explanation/sign-on.md). Nil and empty for a passkey's.
 	SignOnProvider *uuid.UUID
 	SignOnLink     *uuid.UUID
 	SignOnSIDHash  string
@@ -141,14 +141,14 @@ type APIKey struct {
 	ExpiresAt  time.Time
 	LastUsedAt *time.Time
 	Revoked    bool
-	// RunID is the script's run a key was made for (ADR 0010), nil for any
+	// RunID is the script's run a key was made for (docs/explanation/agent-tools.md), nil for any
 	// other key; such a key is deleted when its run ends.
 	RunID *uuid.UUID
-	// ClientID is the OAuth client of a grant (ADR 0035), nil for an API
+	// ClientID is the OAuth client of a grant (docs/explanation/mcp-oauth.md), nil for an API
 	// key. A grant's SecretHash matches no key token.
 	ClientID *string
 	// OwnerMessageYes: the grant's owner chose at consent that their own
-	// message to the tool is their yes to reading for them (ADR 0035).
+	// message to the tool is their yes to reading for them (docs/explanation/mcp-oauth.md).
 	OwnerMessageYes bool
 }
 
@@ -214,7 +214,7 @@ const (
 	MailFailed  MailState = "failed"
 )
 
-// Guest is the access of a guest account (ADR 0019): until when, and who
+// Guest is the access of a guest account (docs/explanation/guests.md): until when, and who
 // invited it. The sweep disables it at ExpiresAt; an admin extends it.
 type Guest struct {
 	UserID    uuid.UUID

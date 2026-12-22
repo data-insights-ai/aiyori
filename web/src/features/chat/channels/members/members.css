@@ -33,7 +33,7 @@
   display: none;
 }
 
-/* A member's title, and the linked groups they came through (ADR 0014). */
+/* A member's title, and the linked groups they came through (docs/explanation/user-groups.md). */
 .member-title,
 .member-through {
   font-size: var(--di-font-size-200);

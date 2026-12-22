@@ -12,7 +12,7 @@ import (
 )
 
 // SecretsKEK is the api's key-encryption key. It seals the secrets admins
-// configure: sign-on client secrets (ADR 0015), the GIF provider's key,
+// configure: sign-on client secrets (docs/explanation/sign-on.md), the GIF provider's key,
 // the dictation service's key, the meeting tools' and shared channels'
 // secrets and Google apps' client secrets; and the outside services'
 // tokens the api uses itself: the built-in connectors' (Google) and the

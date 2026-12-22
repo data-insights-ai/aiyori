@@ -101,7 +101,7 @@ type AdmissionRow struct {
 // What a realtime connection stands on, in one read (ADR 0032): the
 // account, its guest term, and the key or session its token names, each
 // only when it is the account's. A key or session not asked for, or not
-// found, comes back empty; key_client_id names a grant (ADR 0035), which
+// found, comes back empty; key_client_id names a grant (docs/explanation/mcp-oauth.md), which
 // no connection stands on.
 func (q *Queries) Admission(ctx context.Context, arg AdmissionParams) (AdmissionRow, error) {
 	row := q.db.QueryRow(ctx, admission, arg.Key, arg.Session, arg.UserID)

@@ -200,15 +200,15 @@ func (s *Store) DeleteNotices(ctx context.Context, person uuid.UUID) error {
 
 // OptIn implements invocations.Store.
 func (s *Store) OptIn(ctx context.Context, e invocations.Envelope) error {
-	return s.q(ctx).OptIn(ctx, gen.OptInParams{AgentID: e.AgentID, Version: safecast.IntToInt32(e.Version), OptedInBy: e.OptedInBy, OptedInAt: e.OptedInAt})
+	return s.q(ctx).OptIn(ctx, gen.OptInParams{
+		AgentID: e.AgentID, Version: safecast.IntToInt32(e.Version), Askers: askers(e), OptedInBy: e.OptedInBy, OptedInAt: e.OptedInAt,
+	})
 }
 
 // EnvelopesOptedInBy implements invocations.Store.
 func (s *Store) EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]invocations.Envelope, error) {
 	rows, err := s.q(ctx).EnvelopesOptedInBy(ctx, person)
-	return all(rows, func(r gen.InvocationsEnvelope) invocations.Envelope {
-		return invocations.Envelope{AgentID: r.AgentID, Version: int(r.Version), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt}
-	}), err
+	return all(rows, envelope), err
 }
 
 // ForgetOptIns implements invocations.Store.
@@ -380,9 +380,7 @@ func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]
 // EnvelopesOf implements invocations.Store.
 func (s *Store) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]invocations.Envelope, error) {
 	rows, err := s.q(ctx).EnvelopesOf(ctx, agents)
-	return all(rows, func(r gen.InvocationsEnvelope) invocations.Envelope {
-		return invocations.Envelope{AgentID: r.AgentID, Version: int(r.Version), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt}
-	}), err
+	return all(rows, envelope), err
 }
 
 // AddCost implements invocations.Store.

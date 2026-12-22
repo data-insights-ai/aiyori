@@ -85,7 +85,7 @@ UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(us
 
 -- The Forget queries make the entries name deleted accounts no more,
 -- but those of a message a legal hold keeps (keep) or chat was not asked
--- about (checked), as ExpireEntries: they keep the name (ADR 0023).
+-- about (checked), as ExpireEntries: they keep the name (docs/explanation/legal-holds.md).
 
 -- name: ForgetOwner :exec
 -- A deleted owner's action items keep their text without an owner; their

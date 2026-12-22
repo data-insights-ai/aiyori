@@ -192,13 +192,12 @@ func TestErasingTheCreatorRemovesTheBearerToken(t *testing.T) {
 	}
 }
 
-// A channel's outgoing webhook takes a token on the same path: its
-// owners set it, others cannot, and a new URL needs it again.
+// A channel's outgoing webhook sends its token with each delivery.
 func TestAnOutgoingWebhooksBearerTokenGoesWithItsDeliveries(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{
+	h.Webhook(alice, c.ID, integrationstest.NewWebhook{
 		Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook", BearerToken: new(grokKey),
 	})
 	h.Posted(h.Post(alice, c.ID, "deploy"))
@@ -206,74 +205,5 @@ func TestAnOutgoingWebhooksBearerTokenGoesWithItsDeliveries(t *testing.T) {
 	reqs := h.Sender.Requests()
 	if len(reqs) != 1 || reqs[0].Headers["Authorization"] != "Bearer "+grokKey {
 		t.Fatalf("requests %+v", reqs)
-	}
-	bob, _ := h.Member()
-	_, err := h.Webhooks.UpdateWebhook(bob, w.ID, integrations.WebhookChange{BearerToken: new("")})
-	if !errors.Is(err, integrations.ErrForbidden) && !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("another member removed the token: %v", err)
-	}
-	_, err = h.Webhooks.UpdateWebhook(alice, w.ID, integrations.WebhookChange{URL: new("https://ci2.example.org/hook")})
-	if !errors.Is(err, integrations.ErrInvalidInput) {
-		t.Errorf("a new URL without the token: %v", err)
-	}
-	got, err := h.Webhooks.UpdateWebhook(alice, w.ID, integrations.WebhookChange{BearerToken: new("")})
-	if err != nil || got.Bearer != nil {
-		t.Errorf("removed: %+v, %v", got, err)
-	}
-}
-
-// An incoming webhook takes a token only with its action URL, and loses
-// it with the URL.
-func TestAnIncomingWebhooksTokenGoesWithItsActionURL(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, _ := h.Member()
-	c := h.Channel(alice, "ops", chat.KindPublic)
-	_, err := h.Webhooks.CreateWebhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot", BearerToken: new(grokKey)})
-	if !errors.Is(err, integrations.ErrInvalidInput) {
-		t.Errorf("a token without an action URL: %v", err)
-	}
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{
-		Kind: integrations.KindIncoming, Name: "Bot", URL: "https://bot.example.org/actions", BearerToken: new(grokKey),
-	})
-	got, err := h.Webhooks.UpdateWebhook(alice, w.ID, integrations.WebhookChange{URL: new("")})
-	if err != nil || got.URL != "" || got.Bearer != nil {
-		t.Errorf("the action URL removed: %+v, %v", got, err)
-	}
-}
-
-// The token of a webhook an admin set up is the admin's to change, as
-// its secret is: an owner who is no admin is refused, an admin is not,
-// and an owner changes the token of their own webhook.
-func TestOnlyAnAdminChangesThePrivilegedWebhooksToken(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	admin, _ := h.Admin()
-	owner, _ := h.Member()
-	c := h.Channel(owner, "ops", chat.KindPublic)
-	privileged := h.Webhook(admin, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"})
-	_, err := h.Webhooks.UpdateWebhook(owner, privileged.ID, integrations.WebhookChange{BearerToken: new(grokKey)})
-	if !errors.Is(err, integrations.ErrForbidden) {
-		t.Errorf("an owner set the token of an admin's webhook: %v", err)
-	}
-	same := "https://ci.example.org/hook"
-	_, err = h.Webhooks.UpdateWebhook(owner, privileged.ID, integrations.WebhookChange{URL: &same, BearerToken: new(grokKey)})
-	if !errors.Is(err, integrations.ErrForbidden) {
-		t.Errorf("an owner set it with the same URL: %v", err)
-	}
-	stored, err := h.Store.IntegrationByID(t.Context(), privileged.ID)
-	if err != nil || stored.Bearer != nil || !stored.Privileged {
-		t.Errorf("after the refusal: %+v, %v", stored, err)
-	}
-	got, err := h.Webhooks.UpdateWebhook(admin, privileged.ID, integrations.WebhookChange{BearerToken: new(grokKey)})
-	if err != nil || got.Bearer == nil || !got.Privileged {
-		t.Errorf("an admin set it: %+v, %v", got, err)
-	}
-	_, err = h.Webhooks.UpdateWebhook(owner, privileged.ID, integrations.WebhookChange{BearerToken: new("")})
-	if !errors.Is(err, integrations.ErrForbidden) {
-		t.Errorf("an owner removed the token of an admin's webhook: %v", err)
-	}
-	own := h.Webhook(owner, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "Mine", URL: "https://mine.example.org/hook"})
-	got, err = h.Webhooks.UpdateWebhook(owner, own.ID, integrations.WebhookChange{BearerToken: new(grokKey)})
-	if err != nil || got.Bearer == nil {
-		t.Errorf("an owner set their own webhook's token: %+v, %v", got, err)
 	}
 }

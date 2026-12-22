@@ -38,7 +38,7 @@ func Asker(ctx context.Context, callers Callers, userID, keyID uuid.UUID) (p ide
 // workspace workflow's, for its own account, which is a member of every
 // channel its label is on) is the account rebuilt and held to the channel
 // that pays it, as its run is, and counts as keyed, so every tool and
-// read honors that limit (ADR 0037, "Identity").
+// read honors that limit (docs/explanation/workflows.md, "Identity").
 func AskerOf(ctx context.Context, callers Callers, j chat.AnswerJob) (identity.Principal, bool, error) {
 	if j.Wake == nil || !j.Wake.Unowned {
 		return Asker(ctx, callers, j.RequestedBy, j.KeyID)

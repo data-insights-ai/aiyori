@@ -8,6 +8,7 @@ import { nameTaken, problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance, mockPersonPolicy } from './policy';
 import { mockKinds, mockProblems } from './validation';
 import { changed, current, ownedByCaller, state, viewed, viewedHere } from './workflowState';
+import { reviewChangedMock } from './asks';
 
 type Workflow = components['schemas']['Workflow'];
 type WorkflowRequest = components['schemas']['WorkflowRequest'];
@@ -233,6 +234,7 @@ export const workflowsHandlers = [
     const next = applied(w, change);
     workflows[i] = next;
     changed(next);
+    reviewChangedMock(w);
     return response(200).json(next);
   }),
   http.delete('/workflows/{workflowId}', ({ params, response }) => {
@@ -243,6 +245,7 @@ export const workflowsHandlers = [
     s.workflows = s.workflows.filter((x) => x.id !== w.id);
     s.runs = s.runs.filter((r) => r.workflowId !== w.id);
     changed(w);
+    reviewChangedMock(w);
     return response(204).empty();
   }),
   http.post('/workflows/{workflowId}/resume', async ({ params, request, response }) => {

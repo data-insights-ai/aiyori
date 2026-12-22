@@ -13,7 +13,7 @@ import (
 )
 
 // Reach is how much of a conversation an invocation's grant reads
-// (ADR 0040, "The context grant").
+// (docs/explanation/agents.md, "The context grant").
 type Reach string
 
 // The reaches, from the least.
@@ -100,7 +100,7 @@ func (b ReadBounds) Reads(m Message) bool {
 }
 
 // CanRead: members read the whole channel, and everyone signed in but a
-// guest reads public channels (ADR 0019), unless the call presents an
+// guest reads public channels (docs/explanation/guests.md), unless the call presents an
 // invocation's read handle (identity.Principal.ReadsPublic). An agent
 // that is no member reads only what its invocations' grants read, never
 // past the message that asked, even with the whole conversation granted;
@@ -239,7 +239,7 @@ type Invocations interface {
 
 // NoInvocations, the default, is chat without the invocations module, which fails
 // closed: a member answers, unlogged, and every agent that is no member
-// is not asked, so no agent reads a conversation it is not in (ADR 0040,
+// is not asked, so no agent reads a conversation it is not in (docs/explanation/agents.md,
 // "Ownership"); a hosted assistant mentioned in a direct conversation of
 // people does not answer either.
 type NoInvocations struct{}
@@ -280,7 +280,7 @@ func (k Kernel) AnswerClosed(ctx context.Context, replyID uuid.UUID, a Answer) e
 
 // AgentDepth is the depth of m, posted by an author of kind: what it
 // declares, and for an agent at least what its open invocations there
-// give (ADR 0040, "Hops and loops").
+// give (docs/explanation/agents.md, "Hops and loops").
 func (k Kernel) AgentDepth(ctx context.Context, kind identity.Kind, m Message) (int, error) {
 	if kind == identity.KindPerson {
 		return m.AgentDepth, nil

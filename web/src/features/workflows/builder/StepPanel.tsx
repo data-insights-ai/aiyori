@@ -35,7 +35,7 @@ function SelectedForm() {
 }
 
 /**
- * The selected step's form (ADR 0037, "Authoring"): at a desk a panel
+ * The selected step's form (docs/explanation/workflows.md, "Authoring"): at a desk a panel
  * beside the list and the graph; on a phone, where the list stands
  * alone, a dialog over it that `onClose` (Done, Escape) closes, back to
  * the list. Its fields change the draft at once.

@@ -45,7 +45,7 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 
 // checkPolls refuses a poll step to a writer the workspace does not let
 // post polls: the workflow posts them for its owner, with the owner's
-// rights (ADR 0037, "Identity").
+// rights (docs/explanation/workflows.md, "Identity").
 func (s *Service) checkPolls(ctx context.Context, c definition.Checked) ([]Problem, error) {
 	var steps []definition.StepKind
 	for _, k := range c.StepKinds {
@@ -114,7 +114,7 @@ func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
 }
 
 // payers are the run's channel's side for each agent step, whichever
-// place it acts in (ADR 0037, "Billing"; billing.ResolvePayer decides the
+// place it acts in (docs/explanation/workflows.md, "Billing"; billing.ResolvePayer decides the
 // same for a channel's workflow).
 func payers(channelID uuid.UUID, c definition.Checked) []Payer {
 	out := make([]Payer, 0, len(c.AgentSteps))

@@ -4,7 +4,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { scrollFeed } from './chat';
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // #engineering of the chat mock (src/features/chat/mocks/chatSeed.ts): three unread messages.
 const engineering = '0193a5d0-0000-7000-9000-000000000006';

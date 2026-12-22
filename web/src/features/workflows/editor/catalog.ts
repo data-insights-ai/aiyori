@@ -71,6 +71,8 @@ export interface FieldSchema {
   properties?: Record<string, FieldSchema>;
   'x-field-type'?: string;
   'x-order'?: number;
+  /** The one scope of workflow that may set the field; any without. */
+  'x-scope'?: string;
 }
 
 export interface Field {
@@ -98,6 +100,12 @@ interface ObjectSchema {
   required?: string[];
   properties?: Record<string, FieldSchema>;
 }
+
+/** Whether a workflow of `scope` may set the field: the server refuses a
+ * field another scope alone may set (x-scope), so a form leaves it out,
+ * and a value set already shows as kept, with its problem. */
+export const offeredIn = (f: Field, scope: 'channel' | 'workspace' | 'person') =>
+  f.schema['x-scope'] === undefined || f.schema['x-scope'] === scope;
 
 /** A kind's fields but `kind`, in the catalog's order. */
 export function fieldsOf(kind: WorkflowKind): Field[] {

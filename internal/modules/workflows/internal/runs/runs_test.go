@@ -364,3 +364,29 @@ func TestAWorkflowEnabledAgainCountsItsFailuresAnew(t *testing.T) {
 		}
 	}
 }
+
+// A post beside the trigger's message answers where that message is: at
+// the top for one at the top, in its thread for a reply, as an outgoing
+// webhook answered.
+func TestAPostBesideTheTriggerAnswersWhereItIs(t *testing.T) {
+	w := newWorld(t)
+	w.create(`{"trigger":{"kind":"message","words":["help"]},"steps":[
+	  {"id":"echo","kind":"post","thread":"beside","text":"Got it"}]}`)
+	top := w.chat.message(w.channel, w.member, "help", identity.KindPerson)
+	reply := w.chat.message(w.channel, w.member, "help again", identity.KindPerson)
+	w.chat.mu.Lock()
+	m := w.chat.messages[reply]
+	m.ThreadRootID = top
+	w.chat.messages[reply] = m
+	w.chat.mu.Unlock()
+	for _, id := range []uuid.UUID{top, reply} {
+		if err := w.runs.MessagePosted(context.Background(), w.channel, id); err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+	}
+	posts := w.chat.posted()
+	if len(posts) != 2 || posts[0].root != (uuid.UUID{}) || posts[1].root != top {
+		t.Errorf("posts %+v", posts)
+	}
+}

@@ -3,9 +3,10 @@
 1. Go to **Administration → Workspace**.
 2. Under **Rules**, choose **Edit** and set:
    - **Who may create channels**, **Who may invite people**, **Who may
-     create groups**, **Who may add custom emoji** and **Who may create
-     polls**: **Everyone** or **Admins only**. Polls are posted only
-     where the person may post.
+     create groups**, **Who may add custom emoji**, **Who may create
+     polls** and **Who may create agents that run outside (each person
+     their own)**: **Everyone** or **Admins only**. Polls are posted only
+     where the person may post; for agents, see [Agents](agents.md#create-and-stop-agents).
    - **Options per poll**: the most options a poll offers, 2 to 20.
    - **Notify a whole channel (@channel) up to (members)**: in channels
      of at most this size, every member may notify everyone. Channel

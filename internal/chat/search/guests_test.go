@@ -12,7 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// A guest finds nothing in a public channel it is not in (ADR 0019).
+// A guest finds nothing in a public channel it is not in (docs/explanation/guests.md).
 func TestAGuestsSearchFindsNoPublicChannel(t *testing.T) {
 	h, _ := searchHarness(t)
 	ada, _ := h.Person(identity.RoleAdmin)

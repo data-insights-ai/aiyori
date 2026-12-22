@@ -4,6 +4,7 @@ package wire
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -53,6 +54,9 @@ type APIStores struct {
 	Commands   workfiles.CommandRuns
 	Inputs     InputStore
 	Outputs    sandbox.OutputRuns
+	// Copies are the event rules and recurring tasks the upgrade to 0.5.0
+	// copies into workflows (module.Provides.Copies); nil, none.
+	Copies module.Copies
 }
 
 // RunStore reads the runs: a command's, a run's for the internal routes,
@@ -129,6 +133,7 @@ func postgresStores(core module.Core) APIStores {
 		Feedback: postgres.NewFeedback(core.Pool, tell), EventRules: postgres.NewEventRules(core.Pool, tell),
 		Tasks: postgres.NewTasks(core.Pool, core.Events), Summaries: postgres.NewSummaries(core.Pool, heldAmong),
 		Workspaces: workspaces, Commands: workspaces, Inputs: inputs, Outputs: postgres.NewRunOutputs(core.Pool),
+		Copies: postgres.NewCopies(core.Pool, time.Now),
 	}
 }
 

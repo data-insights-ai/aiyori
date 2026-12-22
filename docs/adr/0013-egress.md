@@ -3,7 +3,7 @@
 ## Context
 
 `edge`, `db` and `cache` are internal networks (ADR 0004) with no route
-out. The model provider (ADR 0005), integrations, sign-on, link
+out. The model provider ([How assistants are built](../explanation/assistants.md#who-pays)), integrations, sign-on, link
 previews, shared channels, web push and the assistants' web pages need
 one. A URL people type in is the classic server-side request forgery:
 it can name the cloud metadata service, the database or a private

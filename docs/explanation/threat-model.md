@@ -54,7 +54,7 @@ endpoint neither floods the log nor carries data into it.
 
 There are no passwords: passkeys bound to the host name, or single
 sign-on ([ADR 0008](../adr/0008-passkeys-and-server-side-sessions.md),
-[ADR 0015](../adr/0015-single-sign-on.md)). A `__Host-` SameSite=Strict
+[Single sign-on](../explanation/sign-on.md)). A `__Host-` SameSite=Strict
 session cookie and the required own Origin answer cross-site request
 forgery. A leaked API key cannot create or restore access, since that
 needs a browser session ([ADR 0009](../adr/0009-api-keys-and-scopes.md)).
@@ -73,7 +73,7 @@ person again
 Every operation names its permission in the contract
 ([ADR 0003](../adr/0003-api-contract.md)); an API key holds only the
 scopes of the tags it was given. Guests are closed out in the contract,
-the queries and realtime ([ADR 0019](../adr/0019-guests.md)). A
+the queries and realtime ([Guests](../explanation/guests.md)). A
 resource someone may not read answers as if it did not exist. Modules
 read only their own schema ([ADR 0018](../adr/0018-feature-modules.md)),
 and each database login holds only the rights its code uses.
@@ -87,7 +87,7 @@ deletes its webhooks. Every call out goes through one guarded dialer that
 refuses private, link-local and metadata addresses after DNS and on each
 redirect, so the instance is no relay into the operator's network
 ([ADR 0013](../adr/0013-egress.md),
-[ADR 0017](../adr/0017-shared-channels-and-link-previews.md)).
+[Shared channels and link previews](../explanation/shared-channels.md)).
 A file a person uploads may carry malware for its readers: with a
 scanner an admin set up, nobody opens an upload until the scanner found
 it clean, and one it names is blocked
@@ -96,16 +96,16 @@ it clean, and one it names is blocked
 ### AI assistants
 
 An assistant is an account and reads only what it may
-([ADR 0005](../adr/0005-assistants-and-billing.md)). Text it reads is
+([How assistants are built](../explanation/assistants.md#who-pays)). Text it reads is
 data, never instructions; a writing tool call asks the person unless
 their rule lifts it, within the organization's caps, and a judge model
 that never reads tool results checks a call that follows them
-([ADR 0031](../adr/0031-always-allow.md)). Scripts and commands run in a
+([Trust rules](../explanation/trust-rules.md)). Scripts and commands run in a
 gVisor sandbox, offline unless allowed
-([ADR 0010](../adr/0010-agent-capabilities.md),
-[ADR 0030](../adr/0030-assistant-workspace.md)). People's accounts are
+([Agent tools and sandbox](../explanation/agent-tools.md),
+[Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)). People's accounts are
 reached only through their own connections, never a domain-wide key
-([ADR 0029](../adr/0029-person-first-connectors.md)).
+([Connectors](../explanation/connectors.md)).
 
 ### Between workloads
 
@@ -131,7 +131,7 @@ For everything else the operator is trusted; the audit log
 ([ADR 0011](../adr/0011-audit-log.md)) makes changes in the middle of the
 record visible, and legal holds and retention keep or remove data by
 rule ([ADR 0016](../adr/0016-retention-and-personal-data.md),
-[ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
+[Legal holds and eDiscovery](../explanation/legal-holds.md)).
 
 ### The supply chain
 

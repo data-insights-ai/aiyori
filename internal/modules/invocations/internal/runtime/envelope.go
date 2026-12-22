@@ -14,10 +14,46 @@ const EnvelopeVersion = 1
 
 // Envelope is an owner's opt-in to the invocation envelope of a version
 // for their agent: with it and a webhook a service account is external
-// (Account.OptedIn).
+// (Account.OptedIn). Askers is who may ask it where it is no member.
 type Envelope struct {
 	AgentID   uuid.UUID
 	Version   int
+	Askers    Askers
 	OptedInBy uuid.UUID
 	OptedInAt time.Time
+}
+
+// Askers is who may ask an external agent where it is no member, its
+// owner's choice (docs/explanation/agents.md, "Mention without
+// membership"). Nobody is no value of it: that is no opt-in at all, and
+// the agent is not asked there.
+type Askers string
+
+// The choices: a person's agent is asked by its owner alone or by every
+// member of a conversation its owner is in; the organization's by
+// everyone (an admin's opt-in).
+const (
+	AskersOwner    Askers = "owner"
+	AskersMembers  Askers = "members"
+	AskersEveryone Askers = "everyone"
+)
+
+// AskersKept is what an opt-in without a choice keeps: one the release
+// before this choice wrote, which any member of the owner's conversations
+// could ask (the column's default).
+const AskersKept = AskersMembers
+
+// For is the choice of the opt-in e as it holds for an agent of owner:
+// everyone for the organization's (Nobody), whatever its row keeps; for a
+// person's, members only when the row says so and otherwise owner, so a
+// value this release does not know lets no one else ask.
+func (e Envelope) For(owner uuid.UUID) Askers {
+	switch {
+	case owner == Nobody:
+		return AskersEveryone
+	case e.Askers == AskersMembers:
+		return AskersMembers
+	default:
+		return AskersOwner
+	}
 }

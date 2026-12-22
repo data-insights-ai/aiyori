@@ -143,8 +143,7 @@ func (w guestWorld) names(request string) bool {
 // account, which the walk leaves out so it goes on signed in.
 var endsSession = map[string]bool{"Logout": true, "RevokeAllMySessions": true, "DeleteMyAccount": true}
 
-// Every operation of the contract, in a guest's browser session (ADR
-// 0019). One without x-guests is refused (403) by the scopes middleware
+// Every operation of the contract, in a guest's browser session (docs/explanation/guests.md). One without x-guests is refused (403) by the scopes middleware
 // before its handler runs, or by the contract's own check of the request
 // (400) before that; a new operation is closed until it declares
 // x-guests. An open one that names the public channel or what is in it

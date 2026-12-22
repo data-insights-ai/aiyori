@@ -74,7 +74,7 @@ func CacheFor(turns []Line) CacheTTL {
 
 // RecordRules say in every system prompt what "record" holds: entries a
 // person confirmed, and entries automation wrote that count unconfirmed
-// where the channel acts (ADR 0038, "Autonomy"), which are no person's
+// where the channel acts (docs/explanation/documents-and-polls.md, "Autonomy"), which are no person's
 // word.
 const RecordRules = `each with "confirmed", true for those which a person confirmed; ` +
 	`one with "confirmed" false was written by an assistant or a workflow ("by") and counts without a person's confirmation, ` +

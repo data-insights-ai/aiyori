@@ -24,7 +24,7 @@ const ownRoute = createRoute({
   component: lazyRouteComponent(() => import('./own'), 'OwnWorkflows'),
 });
 
-// The builder, a page of its own (ADR 0037, "Authoring").
+// The builder, a page of its own (docs/explanation/workflows.md, "Authoring").
 const newWorkflowRoute = createRoute({
   getParentRoute: () => signedInRoute,
   path: '/workflows/new',
@@ -54,15 +54,27 @@ export const workflows = {
       Tab: lazyRouteComponent(() => import('./channel'), 'ChannelWorkflows'),
     },
   ],
+  // Above an answer an event rule started: the rule is a workflow now.
+  messageParts: [
+    {
+      place: 'answer',
+      Part: lazyRouteComponent(() => import('./RuleMark'), 'AnswerRuleMark'),
+    },
+  ],
   // The workflows' runs on the Limits page.
   limits: [lazyRouteComponent(() => import('./policy'), 'RunLimits')],
   // What of a workflow waits for the person, in Waiting for you: its
-  // question, and its calls that wait to be confirmed.
+  // question, and its calls that wait to be confirmed, and a
+  // copy of their own that waits for them to check it.
   proposals: [
     { kind: 'ask', Part: lazyRouteComponent(() => import('./AskItem'), 'AskItem') },
     {
       kind: 'callConfirm',
       Part: lazyRouteComponent(() => import('./endpoints'), 'CallConfirmItem'),
+    },
+    {
+      kind: 'workflowReview',
+      Part: lazyRouteComponent(() => import('./own'), 'ReviewItem'),
     },
   ],
   realtime: { keys: workflowEventKeys },

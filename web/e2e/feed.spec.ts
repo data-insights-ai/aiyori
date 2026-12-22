@@ -4,7 +4,8 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { messageAction, scrollFeed } from './chat';
 import { onPhone } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // #general of the chat mock (src/features/chat/mocks/chatSeed.ts); its first message is Bob's welcome.
 const general = '0193a5d0-0000-7000-9000-000000000001';

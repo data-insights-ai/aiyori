@@ -25,14 +25,14 @@ Decisions deliberately postponed, with the reason. Open work is in
 - **Team mailboxes through a shared connection of their own.** A shared
   address (`support@`) as a private channel: its mail threads as threads,
   notes, who takes one, replies sent as the team. Removed with the
-  domain-wide delegation it read the mail through (ADR 0029). Coming back
+  domain-wide delegation it read the mail through (docs/explanation/connectors.md). Coming back
   takes a shared connector connection bound to the channel, which someone
   who signs in as the mailbox grants for its Gmail read and send alone, a
   sync of Gmail's history every minute instead of the Pub/Sub watch, and
   a new `mailboxes` module, schema and web feature.
 - **Groups that follow Google Groups through an admin's own
   connection.** Removed with the domain-wide delegation that read the
-  directory (ADR 0029). Coming back takes a shared directory connection a
+  directory (docs/explanation/connectors.md). Coming back takes a shared directory connection a
   Workspace admin grants (group and member read, the Reports watch), a
   warning to the other admins when that admin leaves or the grant fails,
   matching people by an address Google confirms again, and the link and
@@ -43,7 +43,7 @@ Decisions deliberately postponed, with the reason. Open work is in
 - **`<@here>` in a large conversation as one broadcast** on the head's
   `last_broadcast_seq` instead of a personal mention per member online.
   Cost: a mention row and a push per online member of the conversation.
-- **More countermeasures for trust rules** (ADR 0031): an injection
+- **More countermeasures for trust rules** (docs/explanation/trust-rules.md): an injection
   probe on tool results that taints harder; an undo window for sent
   mail; a per-domain egress proxy for sandboxes, so a command or script
   can be allowed for a host instead of by tool; origin sets for reading

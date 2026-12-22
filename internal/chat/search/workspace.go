@@ -42,7 +42,7 @@ type WorkspaceQuery struct {
 // so only public channels count, never a private one (an answer in a
 // public channel, which people outside it read too). PublicReads lets a
 // public channel count without the audience in it: false when a guest is
-// in the audience (ADR 0019), which then reads only the channels all of it
+// in the audience (docs/explanation/guests.md), which then reads only the channels all of it
 // is in. Without IDs it finds nothing.
 type Audience struct {
 	IDs         []uuid.UUID

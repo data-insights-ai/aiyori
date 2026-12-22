@@ -42,7 +42,7 @@ func serve(t *testing.T, p identity.Principal, scope string) *httptest.ResponseR
 }
 
 // A connected tool lacking a scope is asked to sign in again for it (MCP
-// step-up, ADR 0035); a key gets the refusal as its tool result, as no
+// step-up, docs/explanation/mcp-oauth.md); a key gets the refusal as its tool result, as no
 // client can widen a key.
 func TestAGrantLackingAScopeGetsInsufficientScope(t *testing.T) {
 	grant := identity.Principal{UserID: uuid.New(), KeyID: uuid.New(), Client: "tool", Scopes: []string{identity.ScopeChatRead}}

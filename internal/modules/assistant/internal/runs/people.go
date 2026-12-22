@@ -38,7 +38,7 @@ type Roster struct {
 	// members are the conversation's members, listed before other
 	// namesakes (WithMembers).
 	members map[uuid.UUID]bool
-	// guests says a guest is among them (ADR 0019).
+	// guests says a guest is among them (docs/explanation/guests.md).
 	guests bool
 }
 
@@ -84,7 +84,7 @@ func refIndex(refs map[uuid.UUID]string) map[string][]uuid.UUID {
 }
 
 // WithMembers is r with the conversation's members. With a guest among
-// them (ADR 0019) it holds the members alone: an answer there names
+// them (docs/explanation/guests.md) it holds the members alone: an answer there names
 // nobody the guest does not share the conversation with.
 func (r Roster) WithMembers(members []chat.Member) Roster {
 	r.members = make(map[uuid.UUID]bool, len(members))
@@ -111,7 +111,7 @@ func (r Roster) WithMembers(members []chat.Member) Roster {
 }
 
 // Guests reports whether a guest is among the conversation's members
-// (ADR 0019): the run then reaches nothing of the organization the guest
+// (docs/explanation/guests.md): the run then reaches nothing of the organization the guest
 // could not read, such as the organization's connections.
 func (r Roster) Guests() bool { return r.guests }
 

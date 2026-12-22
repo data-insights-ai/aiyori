@@ -111,7 +111,7 @@ func (s *Service) PeopleOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, e
 }
 
 // InsidersOf returns those of ids that are enabled people of the
-// organization, guests left out (ADR 0019), in their order and without
+// organization, guests left out (docs/explanation/guests.md), in their order and without
 // repeats: who may be in a group. It checks no caller.
 func (s *Service) InsidersOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	return s.enabledOf(ctx, ids, func(u User) bool { return u.Kind == KindPerson && u.Role != RoleGuest })
@@ -171,9 +171,8 @@ func (s *Service) enabledOf(ctx context.Context, ids []uuid.UUID, keep func(User
 // is added only by its owner, so it reads no channel its owner does not.
 // The organization's assistants are added by anyone, like a person: their
 // runs in a channel are the channel side's
-// (docs/adr/0005-assistants-and-billing.md). Chat asks it before adding
-// members. A guest brings in only the people it shares a channel with (ADR
-// 0019), which bounds its direct conversations.
+// (docs/explanation/assistants.md#who-pays). Chat asks it before adding
+// members. A guest brings in only the people it shares a channel with (docs/explanation/guests.md), which bounds its direct conversations.
 func (s *Service) Addable(ctx context.Context, ids []uuid.UUID) error {
 	return s.bringable(ctx, ids, AddableBy)
 }
@@ -244,7 +243,7 @@ func (s *Service) Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Kin
 	return out, nil
 }
 
-// Guests returns those of ids that are guests (ADR 0019), disabled ones
+// Guests returns those of ids that are guests (docs/explanation/guests.md), disabled ones
 // too; chat keeps them out of public channels and the audiences that
 // read them. It checks no caller.
 func (s *Service) Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {

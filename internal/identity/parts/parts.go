@@ -51,6 +51,6 @@ type Parts struct {
 	// Notices are the mails a person must get about their account, which
 	// the delivery module's worker sends.
 	Notices *notices.Service
-	// OAuth is the authorization server of the MCP endpoint (ADR 0035).
+	// OAuth is the authorization server of the MCP endpoint (docs/explanation/mcp-oauth.md).
 	OAuth *oauth.Service
 }

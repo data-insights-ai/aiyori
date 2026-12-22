@@ -13,7 +13,7 @@ import (
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 )
 
-// VoterKeys key an open anonymous poll's votes (ADR 0038): each under
+// VoterKeys key an open anonymous poll's votes (docs/explanation/documents-and-polls.md): each under
 // HMAC-SHA256 of the voter's id with the poll's secret, which the
 // database keeps only sealed under SECRETS_KEK, bound to the poll, so no
 // row names a voter while the poll is open. A database file, its WAL or

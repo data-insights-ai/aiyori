@@ -10,7 +10,7 @@ import (
 )
 
 // Level is how far a trust rule lets an assistant act without asking the
-// person (ADR 0031), from the narrowest to the widest.
+// person (docs/explanation/trust-rules.md), from the narrowest to the widest.
 type Level string
 
 // The levels a person picks on a confirmation; LevelAsk is no rule.
@@ -51,7 +51,7 @@ func (l Level) Judged() bool { return l == LevelConversation || l == LevelTool |
 // Destination is one place a call sends to: a mail address, a host, a
 // Drive folder or file, the thread of a mail it answers, or a search
 // query. Known says the destination check found it in the person's own
-// words or the thread (ADR 0031).
+// words or the thread (docs/explanation/trust-rules.md).
 type Destination struct {
 	Kind  string `json:"kind"`
 	Value string `json:"value"`

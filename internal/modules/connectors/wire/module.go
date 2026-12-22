@@ -186,7 +186,7 @@ func secretsBox(core module.Core) connectors.Sealer {
 
 // builtinTokens seals and opens the built-in connectors' tokens under
 // SECRETS_KEK: the api uses them itself, so they cannot be under the AI
-// keys' pair, which it only seals with (ADR 0005).
+// keys' pair, which it only seals with (docs/explanation/assistants.md#who-pays).
 func builtinTokens(core module.Core) connectors.Sealer {
 	if core.Secrets == nil {
 		return nil

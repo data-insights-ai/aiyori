@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors/connectorstest"
 )
 
-// A run in a conversation with a guest (ADR 0019) is offered no
+// A run in a conversation with a guest (docs/explanation/guests.md) is offered no
 // connector bound to the organization, and a connector bound to its
 // channel signs in with the channel's own connection, never the
 // organization's that an admin let channels use.

@@ -42,8 +42,8 @@ type noAudit struct{}
 func (noAudit) Record(context.Context, audit.Entry) {}
 
 // Groups lists every group by handle with its members, for everyone
-// signed in: groups are part of the directory (ADR 0014). A guest sees
-// none (ADR 0019).
+// signed in: groups are part of the directory (docs/explanation/user-groups.md). A guest sees
+// none (docs/explanation/guests.md).
 func (s *Service) Groups(ctx context.Context) ([]Group, error) {
 	if err := insider(ctx); err != nil {
 		return nil, err
@@ -362,7 +362,7 @@ func refuseMembers(g Group, action audit.Action) error {
 
 // creatorOnly refuses an admin who is not the group's creator a change of
 // its members (leaving aside) while it is linked to a private channel:
-// adding themselves would let them into the channel (ADR 0014). They may
+// adding themselves would let them into the channel (docs/explanation/user-groups.md). They may
 // still delete the group or unlink it.
 func (s *Service) creatorOnly(ctx context.Context, g Group, p identity.Principal, self uuid.UUID, action audit.Action) error {
 	members := action == audit.GroupMemberAdded || action == audit.GroupMemberRemoved && self != p.UserID

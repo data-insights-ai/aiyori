@@ -79,14 +79,14 @@ func keyOf(r runs.Run) string {
 }
 
 // audit records a tool call and the hooks that applied to it, by
-// identifiers and names, never its input or result (ADR 0010).
+// identifiers and names, never its input or result (docs/explanation/agent-tools.md).
 func (r *looping) audit(ctx context.Context, c runs.HookCall, how string, applied []runs.Applied) {
 	r.trace(ctx, c, how, applied, trust.Trace{})
 }
 
 // trace records a tool call, the hooks that applied to it and how it was
-// decided (ADR 0031), by identifiers and names, never its input or
-// result (ADR 0010): a destination only as known or new.
+// decided (docs/explanation/trust-rules.md), by identifiers and names, never its input or
+// result (docs/explanation/agent-tools.md): a destination only as known or new.
 func (r *looping) trace(ctx context.Context, c runs.HookCall, how string, applied []runs.Applied, tr trust.Trace) {
 	hooks := make([]string, len(applied))
 	for i, h := range applied {

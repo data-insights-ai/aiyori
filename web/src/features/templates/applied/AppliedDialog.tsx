@@ -124,7 +124,7 @@ function useValueText() {
       (x): x is string => typeof x === 'string' && x !== '',
     );
     // Of addresses the applied template keeps the invitations, never the
-    // addresses (ADR 0039, "Applied templates").
+    // addresses (docs/explanation/templates.md, "Applied templates").
     if (p.type === 'addresses') return t('templates.applied.invitations', { count: items.length });
     const named = items.map((x) => {
       if (p.type === 'channel' || p.type === 'channels') return channel(x);

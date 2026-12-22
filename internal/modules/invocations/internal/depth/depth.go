@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package depth bounds chains of agents asking agents (ADR 0040, "Hops
+// Package depth bounds chains of agents asking agents (docs/explanation/agents.md, "Hops
 // and loops"): every message has a depth, and an invocation one more,
 // up to chat.MaxAgentDepth, for every runtime.
 package depth

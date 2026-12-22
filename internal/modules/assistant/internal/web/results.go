@@ -2,7 +2,7 @@
 
 package web
 
-// Result is one result of a web search (web_search, ADR 0030): the
+// Result is one result of a web search (web_search, docs/explanation/agent-tools.md#the-workspace): the
 // page's title and address, and what the search said of it.
 type Result struct {
 	Title   string `json:"title,omitzero"`

@@ -11,7 +11,7 @@ import (
 )
 
 // HoldAnswer holds an open answer for forID, the person it is for: its
-// run is about to read their own data where others read (ADR 0005), so
+// run is about to read their own data where others read (docs/explanation/assistants.md#who-pays), so
 // from now on its assistant writes it no text (WriteAnswer refuses, and
 // the database refuses the work role), and it reaches the conversation
 // only once they post it (ReleaseAnswer). It is no request of a person:

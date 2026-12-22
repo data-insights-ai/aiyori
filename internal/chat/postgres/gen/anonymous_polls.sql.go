@@ -244,7 +244,7 @@ const insertAnonymousPoll = `-- name: InsertAnonymousPoll :exec
 INSERT INTO chat.anonymous_polls (message_id) VALUES ($1)
 `
 
-// Anonymous polls (ADR 0038): while a poll is open no row names a voter.
+// Anonymous polls (docs/explanation/documents-and-polls.md): while a poll is open no row names a voter.
 // A vote is a row of chat.poll_choices under a key the api derives from
 // the voter and the poll's secret (HMAC-SHA256), which the database keeps
 // only sealed under SECRETS_KEK (schema.VoterKeys): a changeable vote with

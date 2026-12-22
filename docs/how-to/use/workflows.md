@@ -70,6 +70,7 @@ time. A time that passed while the workflow was off fires nothing.
 Messages of a workflow, an assistant or an integration start no
 `message` trigger, and only people start a `member` trigger.
 
+::: v-pre
 A `recordChanged` trigger starts one run per entry and change: once
 when it is written, confirmed or overdue (per due date), once each time
 it is done or changed. An entry that was already overdue when the
@@ -84,15 +85,16 @@ one, starts the next workflow one level deeper, and past the policy's
 depth nothing starts. To remind people of overdue action items, as an
 event rule of kind `actionItem` did, use **Overdue** with a **Remind
 someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
+:::
 
 ## Steps
 
 | Step | Does | Gives later steps |
 |---|---|---|
-| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#add-a-webhook-to-a-channel) would post it; the answers to its buttons and form go to its **Action URL** | the message |
+| **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#webhooks-and-slash-commands) would post it; the answers to its buttons and form go to its **Action URL** | the message |
 | **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
-| **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
+| **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
@@ -127,7 +129,11 @@ choose **Create a new URL** and copy it: it is shown once, and a new one
 replaces it. The system posts a JSON object (at most 256 KiB) to it; each
 field is a value of the run as text, `{{trigger.body.<field>}}`, and the
 whole body is `{{trigger.body}}`. A value from the body never chooses a
-channel, a person, an agent or a URL.
+channel, a person, an agent or a URL. In a channel's workflow, with
+**Allow a name and icon of its own** on the trigger, a **Post a message**
+step that posts the webhook's message shows it under the `username` and
+`icon_emoji` the body names, still marked as the workflow's. Your own
+workflow posts as you, so always under your name.
 
 A **Call an outside system** step sends to the **URL** written in the
 step, never one a value names: https, or http to a host admins listed as

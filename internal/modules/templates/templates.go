@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package templates is the templates module (docs/adr/0039-assistant-templates.md,
+// Package templates is the templates module (docs/explanation/templates.md,
 // docs/adr/0018-feature-modules.md): a template names, for one use, an
 // assistant and the parts around it, and owns no engine. This package is
 // its facade: the templates, their check and the ports to the modules
@@ -20,7 +20,7 @@ const ModuleName = "templates"
 type Source string
 
 // SourceShipped is a template the release ships; written ones follow
-// (ADR 0039, "Shipped and written templates").
+// (docs/explanation/templates.md, "Shipped and written templates").
 const SourceShipped Source = "shipped"
 
 // Texts are a template's title, summary and parameter labels in one
