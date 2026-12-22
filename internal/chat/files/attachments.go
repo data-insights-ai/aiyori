@@ -358,7 +358,7 @@ func storing(ctx context.Context, body *SizeLimit) (context.Context, func()) {
 
 // Attachment returns a file's record for the caller, who must be able to
 // read its channel, as Download checks; the assistant module checks a
-// script's input files with it (ADR 0010).
+// script's input files with it (docs/explanation/agent-tools.md).
 func (s *Service) Attachment(ctx context.Context, id uuid.UUID) (chat.Attachment, error) {
 	att, _, err := s.attachment(ctx, id)
 	return att, err

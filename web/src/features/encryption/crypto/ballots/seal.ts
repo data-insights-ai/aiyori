@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// How a sealed poll's ballot is sealed (ADR 0038, "Polls, sealed"): under
+// How a sealed poll's ballot is sealed (docs/explanation/documents-and-polls.md, "Polls, sealed"): under
 // the epoch's ballot secret (an MLS exporter value) with AES-256-GCM, and
 // signed by the voting device's leaf. It uses no sender's message ratchet,
 // so a device opens a ballot whenever it lists it, however many messages

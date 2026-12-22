@@ -45,7 +45,7 @@ func runReferences(text string) []string {
 }
 
 // Values whose braces join the template's text into a reference, or
-// into a parameter, are refused (ADR 0039, "Rendering").
+// into a parameter, are refused (docs/explanation/templates.md, "Rendering").
 func TestRenderingRefusesValuesThatMakeAReference(t *testing.T) {
 	for name, c := range map[string]struct{ pre, mid, a, b string }{
 		"two values side by side":   {pre: "", mid: "", a: "Hi {", b: "{steps.summary.text}}"},

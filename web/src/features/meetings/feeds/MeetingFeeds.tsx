@@ -27,6 +27,7 @@ import { zoned } from '../../../ui/when';
 import { Collection } from '../../../ui/lists/collection';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import type { Channel } from '../../chat';
 import { PagedLog } from '../../integrations';
 import { ImportMeetingDialog, MeetingFeedDialog } from './MeetingFeedDialog';
 import {
@@ -217,4 +218,10 @@ function ImportEntry({ item }: { item: MeetingImport }) {
       </EntryEnd>
     </Entry>
   );
+}
+
+/** A conversation's Meetings tab, for its owners and admins: its meeting
+ * feeds, which they connect there. */
+export function ChannelMeetingsTab({ channel }: { channel: Channel }) {
+  return <MeetingFeeds channelId={channel.id} connectable />;
 }

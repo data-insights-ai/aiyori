@@ -3,7 +3,7 @@
 What reaches a person about the work of others: the notification center,
 preferences, do not disturb, appearing offline, the inbox
 (`getInbox`), and what waits for a person's yes (`listProposals`). It owns the schema `notify`. Decision:
-`docs/adr/0012-notifications.md`.
+`docs/explanation/notifications.md`.
 
 | Path | Holds |
 |---|---|

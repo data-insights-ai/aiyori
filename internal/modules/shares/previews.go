@@ -9,8 +9,7 @@ import (
 )
 
 // noPreviews reports whether the copy of m gets no link previews: m is an
-// assistant's answer, whose links could carry out what it read (ADR
-// 0017); previews were off when m was posted or edited
+// assistant's answer, whose links could carry out what it read (docs/explanation/shared-channels.md); previews were off when m was posted or edited
 // (Message.NoPreviews, which an edit never clears), so a switch turned on before a late delivery
 // does not reach it; or the workspace, the channel or m's author turned
 // them off since.

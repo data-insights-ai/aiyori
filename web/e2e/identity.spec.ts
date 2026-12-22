@@ -11,7 +11,8 @@ import {
   signedOut,
   signOut,
 } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test.use({ failingRequests: [signedOut] });
 

@@ -28,11 +28,11 @@ type Principal struct {
 	// Channels is set for a key limited to channels (ADR 0009): it reaches
 	// only those, on top of what its owner may read.
 	Channels []uuid.UUID
-	// Client is the OAuth client of a grant (ADR 0035), set with KeyID:
+	// Client is the OAuth client of a grant (docs/explanation/mcp-oauth.md), set with KeyID:
 	// its token works only at the MCP endpoint (MCPPath).
 	Client string
 	// Reading is set for a grant while its owner lets it read with their
-	// memberships (ADR 0035); the scopes middleware runs its read
+	// memberships (docs/explanation/mcp-oauth.md); the scopes middleware runs its read
 	// operations as the owner (AsOwner).
 	Reading *OwnerReading
 	// ReadsFor is the connected tool's account a principal of AsOwner reads
@@ -58,13 +58,13 @@ type Principal struct {
 	operation string
 }
 
-// Guest reports whether the caller is a guest (ADR 0019): it reads no
+// Guest reports whether the caller is a guest (docs/explanation/guests.md): it reads no
 // public channel, sees only the people it shares a channel with and
 // reaches only the operations open to guests.
 func (p Principal) Guest() bool { return p.Role == RoleGuest }
 
 // ReadsPublic reports whether the caller reads public channels it is no
-// member of: everyone signed in but a guest (ADR 0019), except a call
+// member of: everyone signed in but a guest (docs/explanation/guests.md), except a call
 // that presents an invocation's read handle, which reads only within the
 // invocation's grant, in public channels too (ADR 0040). The agent's own
 // key without the handle reads them as before.
@@ -226,7 +226,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 }
 
 // usable reports whether an account still signs in at now: enabled and,
-// for a guest (ADR 0019), before the end of its access, which it returns
+// for a guest (docs/explanation/guests.md), before the end of its access, which it returns
 // (zero for everyone else). The sweep disables a guest once a round; this
 // holds the end to the minute.
 func (s *Service) usable(ctx context.Context, u User, now time.Time) (time.Time, bool, error) {

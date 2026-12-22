@@ -52,13 +52,13 @@ At its time, the reminder alerts you. It stays under **Due** until you
 choose **Mark done** or **Snooze**. **Upcoming** lists the reminders
 still waiting.
 
-**Reminders** also lists **Assistant tasks**: what your assistants
-promised to come back to. See
+**Reminders** also lists **Agent tasks**: what your agents promised to
+come back to. See
 [Assistants](assistants.md#follow-ups-and-tasks).
 
 ## Decide on a message your AI tool proposes
 
-A service account of your own (Settings → Agents) can propose
+An agent of your own that runs outside (Settings → Agents) can propose
 a message instead of posting it. The proposal waits for you alone in
 **Activity → Waiting for you**, with the conversation it is meant for;
 every other page says how many wait and leads there.

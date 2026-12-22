@@ -50,7 +50,7 @@ func (s *Service) InteractionAnswerOf(ctx context.Context, messageID, userID uui
 }
 
 // openBallots lets every reader of a poll with open ballots list its
-// votes: who chose what is what the poll shows them (ADR 0038). Anything
+// votes: who chose what is what the poll shows them (docs/explanation/documents-and-polls.md). Anything
 // else is ErrForbidden, as the values are the sender's to read.
 func (s *Service) openBallots(ctx context.Context, messageID uuid.UUID) error {
 	m, _, err := s.k.Message(ctx, messageID)
@@ -71,7 +71,7 @@ func (s *Service) openBallots(ctx context.Context, messageID uuid.UUID) error {
 
 // notAnonymous refuses the answers of an anonymous poll to everyone, its
 // sender too: it keeps none, and one a release before polls stored after
-// a rollback names its voter (ADR 0038).
+// a rollback names its voter (docs/explanation/documents-and-polls.md).
 func (s *Service) notAnonymous(ctx context.Context, messageID uuid.UUID) error {
 	found, err := s.store.PollsOf(ctx, []uuid.UUID{messageID})
 	if err != nil {

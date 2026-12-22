@@ -44,7 +44,7 @@ var wantNetworks = map[string][]string{
 	"blackbox-exporter": {"edge", "monitor"},
 	// OpenSandbox's servers: the work role calls them, they reach their
 	// sandboxes' execd and Docker through docker-proxy; the proxy is
-	// internet sandboxes' only way out (ADR 0010).
+	// internet sandboxes' only way out (docs/explanation/agent-tools.md).
 	"opensandbox-1":          {"docker-api", "sandbox-control", "sandboxes-1"},
 	"opensandbox-2":          {"docker-api", "sandbox-control", "sandboxes-2"},
 	"opensandbox-internet-1": {"docker-api", "sandbox-control", "sandboxes-internet-1"},
@@ -141,7 +141,7 @@ func checkHardened(t *testing.T, name string, s composefile.Service) {
 // the work role's to the model providers, the collector's to the
 // operator's trace backend and Alertmanager's to the operator's mail
 // server (docs/adr/0013-egress.md) and the proxy of
-// internet sandboxes (docs/adr/0010-agent-capabilities.md).
+// internet sandboxes (docs/explanation/agent-tools.md).
 var outbound = map[string][]string{"public": {"web"}, "egress": {"alertmanager", "api", "collector", "sandbox-proxy", "work"}}
 
 func TestOnlyWebIsReachableFromOutside(t *testing.T) {
@@ -352,7 +352,7 @@ func TestKeysComeOnlyFromSecretFiles(t *testing.T) {
 	}
 	// The api seals and opens sign-on secrets and only seals AI keys, with
 	// their public key; the work role opens the AI keys, never a sign-on
-	// secret; rekey re-wraps both for the api (ADR 0005).
+	// secret; rekey re-wraps both for the api (docs/explanation/assistants.md#who-pays).
 	priv := func(secrets, public string) map[string]string {
 		return map[string]string{"SECRETS_KEK_FILE": secrets, "AI_KEYS_KEK_FILE": "/run/secrets/ai_keys_kek",
 			"AI_KEYS_PRIVATE_KEY_FILE": "/run/secrets/ai_keys_private_key", "AI_KEYS_PUBLIC_KEY_FILE": public}

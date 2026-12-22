@@ -31,7 +31,7 @@ const MaxCiphertext = MaxMarkdown
 
 var (
 	// ErrEncryptionForbidden: the organization forbids new end-to-end
-	// encrypted channels while a legal hold is active (ADR 0023). It is
+	// encrypted channels while a legal hold is active (docs/explanation/legal-holds.md). It is
 	// an ErrConflict.
 	ErrEncryptionForbidden = fmt.Errorf("%w: the organization forbids end-to-end encrypted channels while a legal hold is active", ErrConflict)
 	// ErrEncryptionUnavailable: the workspace runs without the encryption
@@ -48,7 +48,7 @@ var (
 )
 
 // EncryptionPolicy answers whether the organization forbids new end-to-end
-// encrypted channels now; the holds module implements it (ADR 0023). Chat
+// encrypted channels now; the holds module implements it (docs/explanation/legal-holds.md). Chat
 // asks it before it creates one; without it nothing forbids them.
 type EncryptionPolicy interface {
 	ForbidsEncryptedChannels(ctx context.Context) (bool, error)

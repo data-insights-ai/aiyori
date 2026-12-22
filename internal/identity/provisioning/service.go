@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package provisioning is identity's part for the accounts an identity
-// provider manages over SCIM (ADR 0020): a connection per sign-on
+// provider manages over SCIM (docs/explanation/provisioning.md): a connection per sign-on
 // provider, the service account and key it calls with, and the steps on
 // the people it creates, changes, deactivates and removes. The scim
 // module speaks the protocol and calls these steps; identity alone

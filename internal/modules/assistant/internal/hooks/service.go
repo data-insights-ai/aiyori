@@ -263,7 +263,7 @@ func (s *Service) insert(ctx context.Context, p identity.Principal, h Hook) (Hoo
 // narrows what assistants do, so a key may; removing any other rule (a
 // denial, a confirmation, an allowlist, a redaction or a cap) lets them
 // do more, so it needs a browser session, as creating a trust rule does
-// (ADR 0031).
+// (docs/explanation/trust-rules.md).
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	h, err := s.store.Hook(ctx, id)
 	if err != nil {

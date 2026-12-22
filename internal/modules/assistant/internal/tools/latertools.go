@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"maps"
-	"strings"
 	"sync/atomic"
 	"time"
 	"uuid"
@@ -31,7 +30,6 @@ type Reminders interface {
 // the run, never from the model.
 type Later interface {
 	FollowUp(ctx context.Context, in tasks.NewFollowUp) (tasks.AssistantTask, error)
-	Recurring(ctx context.Context, in tasks.NewRecurring) (tasks.AssistantTask, error)
 	FollowLongJob(ctx context.Context, in tasks.NewLongJob) (tasks.AssistantTask, error)
 	// EndLongJob removes a long job its queue never took.
 	EndLongJob(ctx context.Context, id uuid.UUID) error
@@ -41,15 +39,13 @@ type Later interface {
 const (
 	createReminderTool   = "create_reminder"
 	scheduleFollowUpTool = "schedule_followup"
-	scheduleTaskTool     = "schedule_task"
 )
 
 // laterRules tell the model about time when it may act later.
 const laterRules = `
 
 You may act later: create_reminder reminds the person who asked you, ` +
-	`schedule_followup makes you run again in this thread with an instruction you write, and, ` +
-	`for your owner in your direct conversation, schedule_task runs you on a schedule. ` +
+	`schedule_followup makes you run again in this thread with an instruction you write. ` +
 	`Times are RFC 3339 with an offset; "now" and the person's "timeZone" are in the user turn. ` +
 	`A time must be after now and within a year.`
 
@@ -65,18 +61,14 @@ type laterInput struct {
 	At          string `json:"at"`
 	Message     string `json:"message,omitempty"`
 	Instruction string `json:"instruction,omitempty"`
-	Repeat      string `json:"repeat,omitempty"`
-	Channel     string `json:"channel,omitempty"`
-	TimeZone    string `json:"timeZone,omitempty"`
 }
 
 // laterTools are the tools of j's run that act later: a reminder for the
 // person who asked and a follow-up in this thread for every run a person
-// asked; a recurring task only in a person's own run with their own
-// assistant (owned says so). A run woken by the schedule sets no
-// recurring task. Setting a recurring task always asks the person, as does a follow-up
-// outside a direct conversation, where others read along.
-func (a *Kit) laterTools(j chat.AnswerJob, owned bool) map[string]Tool {
+// asked. A follow-up outside a direct conversation, where others read
+// along, asks the person. What runs on a schedule is the person's own
+// workflow, which the workflows module's schedule_task sets up.
+func (a *Kit) laterTools(j chat.AnswerJob) map[string]Tool {
 	if a.Later == nil || a.Reminders == nil {
 		return nil
 	}
@@ -113,29 +105,11 @@ func (a *Kit) laterTools(j chat.AnswerJob, owned bool) map[string]Tool {
 			},
 		},
 	}
-	if owned && j.Wake == nil {
-		out[scheduleTaskTool] = Tool{
-			Spec: runs.ToolSpec{
-				Name: scheduleTaskTool,
-				Description: "Run on a schedule for your owner, with their permissions, answering them here: " +
-					"daily, on weekdays or weekly at the time of day of the first run.",
-				Schema: ObjectSchema(map[string]any{
-					"at":          map[string]any{"type": "string", "format": "date-time", "description": "The first run, RFC 3339 with offset"},
-					"instruction": map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": "What to do each time"},
-					"repeat":      map[string]any{"type": "string", "enum": []string{"daily", "weekdays", "weekly"}},
-					"channel":     map[string]any{"type": "string", "description": "A channel's id the task reads as your owner, if any"},
-					"timeZone":    map[string]any{"type": "string", "description": "The IANA time zone the time of day keeps; the person's when left out"},
-				}, "at", "instruction", "repeat"),
-			},
-			Writes: true, Needs: identity.ScopeAssistantWrite, Confirm: true, Prepare: prepare,
-			Run: func(ctx context.Context, p ToolArgs) (ToolOutput, error) { return a.scheduleTask(ctx, j, p) },
-		}
-	}
 	return out
 }
 
 // prepareLater parses c's input; a message it names must be in j's
-// conversation, a channel is a target hooks match.
+// conversation.
 func (a *Kit) prepareLater(ctx context.Context, j chat.AnswerJob, c *runs.ToolCall) (ToolArgs, error) {
 	raw, err := json.Marshal(c.Input)
 	if err != nil {
@@ -155,14 +129,6 @@ func (a *Kit) prepareLater(ctx context.Context, j chat.AnswerJob, c *runs.ToolCa
 			return ToolArgs{}, err
 		}
 		p.Targets = append(p.Targets, "messages/"+id.String())
-	}
-	if in.Channel != "" {
-		id, err := uuid.Parse(strings.TrimSuffix(strings.TrimPrefix(in.Channel, "<#"), ">"))
-		if err != nil {
-			return ToolArgs{}, ErrToolInput
-		}
-		p.channel = id
-		p.Targets = append(p.Targets, "channels/"+id.String())
 	}
 	return p, nil
 }
@@ -212,25 +178,6 @@ func (a *Kit) scheduleFollowUp(ctx context.Context, j chat.AnswerJob, p ToolArgs
 		return ToolOutput{}, laterError(err)
 	}
 	return Plain("Follow-up set for " + f.RunAt.UTC().Format(time.RFC3339) + "."), nil
-}
-
-func (a *Kit) scheduleTask(ctx context.Context, j chat.AnswerJob, p ToolArgs) (ToolOutput, error) {
-	at, err := laterTime(p.later.At)
-	if err != nil {
-		return ToolOutput{}, err
-	}
-	zone := p.later.TimeZone
-	if zone == "" {
-		zone = a.TimeZoneOf(ctx, j.RequestedBy)
-	}
-	t, err := a.Later.Recurring(ctx, tasks.NewRecurring{
-		For: j.RequestedBy, KeyID: j.KeyID, ChannelID: p.channel, Instruction: p.later.Instruction, First: at, Repeat: tasks.Repeat(p.later.Repeat), TimeZone: zone,
-		AgentDepth: j.AgentDepth, RunID: j.ReplyID, ConfirmedBy: confirmedBy(j, p),
-	})
-	if err != nil {
-		return ToolOutput{}, laterError(err)
-	}
-	return Plain("Task set; it runs " + string(t.Repeat) + ", first at " + t.RunAt.UTC().Format(time.RFC3339) + "."), nil
 }
 
 // confirmedBy is the person who confirmed p's call in a card, who alone
@@ -283,20 +230,14 @@ func (a *Kit) TimeZoneOf(ctx context.Context, person uuid.UUID) string {
 }
 
 // WithLater adds the tools that act later to tools, and their rules to
-// c's system prompt; a recurring task only in the person's own run with
-// their own assistant. A run nobody asked for gets none: an observer's
+// c's system prompt. A run nobody asked for gets none: an observer's
 // answer, an event rule's and a workflow's step act now or not at all,
 // whatever trust rule a person marked "also unattended".
 func (a *Kit) WithLater(ctx context.Context, j chat.AnswerJob, c runs.Call, tools map[string]Tool) runs.Call {
 	if j.Asked.Unasked() {
 		return c
 	}
-	owned := false
-	if runs.HookScopeOf(j).PersonID != (uuid.UUID{}) {
-		account, err := a.Accounts.AssistantAccount(ctx, j.AssistantID)
-		owned = err == nil && account.OwnerID != nil && *account.OwnerID == j.RequestedBy
-	}
-	later := a.laterTools(j, owned)
+	later := a.laterTools(j)
 	if len(later) == 0 {
 		return c
 	}

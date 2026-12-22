@@ -115,17 +115,20 @@ func noticing(t *testing.T, s invocations.Store, agent, ada, bob uuid.UUID) {
 func opting(t *testing.T, s invocations.Store, agent, ada, bob uuid.UUID) {
 	ctx := t.Context()
 	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: agent, Version: 1, OptedInBy: ada, OptedInAt: at(1)}))
-	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: agent, Version: 2, OptedInBy: bob, OptedInAt: at(2)}))
+	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: agent, Version: 2, Askers: invocations.AskersOwner, OptedInBy: bob, OptedInAt: at(2)}))
 	other := uuid.NewV7()
 	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: other, Version: 1, OptedInBy: ada, OptedInAt: at(3)}))
 	es, err := s.EnvelopesOf(ctx, []uuid.UUID{agent, uuid.NewV7()})
 	must(t, err)
-	if len(es) != 1 || es[0].AgentID != agent || es[0].Version != 2 || es[0].OptedInBy != bob {
+	if len(es) != 1 || es[0].AgentID != agent || es[0].Version != 2 || es[0].Askers != invocations.AskersOwner || es[0].OptedInBy != bob {
 		t.Errorf("opt-ins %+v", es)
 	}
 	both, err := s.EnvelopesOf(ctx, []uuid.UUID{agent, other})
 	must(t, err)
-	if len(both) != 2 {
+	// An opt-in without a choice keeps the column's default, as the
+	// release before writes it.
+	if len(both) != 2 || both[0].Askers == "" || both[1].Askers == "" ||
+		both[slices.IndexFunc(both, func(e invocations.Envelope) bool { return e.AgentID == other })].Askers != invocations.AskersKept {
 		t.Errorf("the opt-ins of both: %+v", both)
 	}
 	out, err := s.OptOut(ctx, agent)

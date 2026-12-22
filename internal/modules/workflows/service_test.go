@@ -272,7 +272,7 @@ func (adminPolls) MayCreatePolls(ctx context.Context) error {
 }
 
 // Where only admins create polls, a poll step is its writer's to add as
-// they may post polls (ADR 0037, "Identity"): a channel owner who is no
+// they may post polls (docs/explanation/workflows.md, "Identity"): a channel owner who is no
 // admin gets a problem on the step, an admin writes it.
 func TestAPollStepIsForWritersWhoMayCreatePolls(t *testing.T) {
 	w := newWorld(t)
@@ -472,7 +472,7 @@ func TestANameIsCheckedAlone(t *testing.T) {
 
 // A template's workflow part is checked before anyone applies it, so
 // without a channel: against the catalog and the workspace's policy, its
-// targets examples (ADR 0039).
+// targets examples (docs/explanation/templates.md).
 func TestADefinitionIsCheckedWithoutAChannel(t *testing.T) {
 	w := newWorld(t)
 	def := []byte(`{"trigger":{"kind":"member","place":{"example":"Team"}},"steps":[

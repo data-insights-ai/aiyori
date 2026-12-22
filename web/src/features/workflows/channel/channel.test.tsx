@@ -268,7 +268,6 @@ test('a workflow whose command an integration took since says so to its owners',
   addCommand({
     name: 'help',
     description: 'Open a ticket',
-    url: 'https://cmd.example.org/help',
     visibility: 'public',
   });
   const tab = await openTab();

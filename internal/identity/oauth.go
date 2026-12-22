@@ -17,7 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 )
 
-// OAuth sign-in of MCP clients (ADR 0035). A grant is an APIKey with
+// OAuth sign-in of MCP clients (docs/explanation/mcp-oauth.md). A grant is an APIKey with
 // ClientID set: everything that holds for a key holds for it. Its tokens
 // are opaque, prefixed for secret scanners, and stored as SHA-256 hashes,
 // looked up on every call like a key, so a revocation holds on the next
@@ -138,7 +138,7 @@ type OAuthRefreshFamily struct {
 	Successor      []byte
 }
 
-// OwnerAccess lets a grant read with its owner's memberships (ADR 0035)
+// OwnerAccess lets a grant read with its owner's memberships (docs/explanation/mcp-oauth.md)
 // through its handle (its ID, or for a mention the owner's MessageID),
 // which the tool sends with each call that reads for the owner: asked
 // for by the tool and decided by the owner, or offered by the owner's
@@ -207,7 +207,7 @@ const InvocationHeader = "Aiyori-Invocation"
 var ErrOwnerHandle = fmt.Errorf("%w: the %s handle does not let this tool read for its owner now", ErrForbidden, OwnerAccessHeader)
 
 // ViaGrant reports whether the caller is a connected MCP tool, with an
-// OAuth grant's access token (ADR 0035).
+// OAuth grant's access token (docs/explanation/mcp-oauth.md).
 func (p Principal) ViaGrant() bool { return p.Client != "" }
 
 // AsOwner is the caller reading with its owner's memberships for a read
@@ -326,7 +326,7 @@ func (s *Service) allowedClient(ctx context.Context, clientID string) (Workspace
 func IsReadScope(scope string) bool { return strings.HasSuffix(scope, ":read") }
 
 // Grantable reports whether consent may grant scope to a connected tool
-// (ADR 0035): a scope keys may carry, but never an area's admin scope,
+// (docs/explanation/mcp-oauth.md): a scope keys may carry, but never an area's admin scope,
 // assistant-confirmation:write or a provisioning scope.
 func (s Settings) Grantable(scope string) bool {
 	return slices.Contains(s.Scopes, scope) && !IsAdminScope(scope) && scope != ScopeAssistantConfirmationWrite &&

@@ -76,7 +76,7 @@ func (w *chatWorld) account(name string, role identity.Role) context.Context {
 	if err := store.InsertUser(w.t.Context(), u); err != nil {
 		w.t.Fatal(err)
 	}
-	// A guest signs in only before its end (ADR 0019).
+	// A guest signs in only before its end (docs/explanation/guests.md).
 	if role == identity.RoleGuest {
 		if err := store.AdmitGuest(w.t.Context(), identity.Guest{UserID: u.ID, ExpiresAt: time.Now().Add(24 * time.Hour), CreatedAt: time.Now()}); err != nil {
 			w.t.Fatal(err)

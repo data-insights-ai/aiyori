@@ -17,7 +17,7 @@ export function useConversation(channel: Channel) {
 }
 
 /** The agents that read more than the asking message here, as the server
- * decides it (ADR 0040, "Consent"): in a channel those whose owners' grant
+ * decides it (docs/explanation/agents.md, "Consent"): in a channel those whose owners' grant
  * says so, in a direct or group conversation those every person said yes
  * to; none while the workspace's or the conversation's switch is off. */
 export function agentsReadingMore(

@@ -217,7 +217,7 @@ func checkURL(raw string) error {
 }
 
 // checkAuth wants a kind and a way to sign in that fit together: an
-// A2A agent has no OAuth sign-in Aiyori follows (ADR 0010), so it takes
+// A2A agent has no OAuth sign-in Aiyori follows (docs/explanation/agent-tools.md), so it takes
 // a credential or none; a client ID and scopes are OAuth's alone. A
 // built-in connector comes with Aiyori, so no admin adds one.
 func (in *NewServer) checkAuth() error {

@@ -92,7 +92,7 @@ not kept.
 
 The modules `mcp` and `agents` serve MCP, A2A and AG-UI to API keys;
 each call is an operation's own request, so scopes and channels decide
-as over HTTP (ADR 0010). Infrastructure comes from
+as over HTTP ([Agent tools and sandbox](../explanation/agent-tools.md)). Infrastructure comes from
 [rho-kit](https://github.com/bds421/rho-kit): lifecycle, HTTP stack,
 health, PostgreSQL, Redis, outbox, Centrifuge, sessions, storage, MCP.
 
@@ -125,7 +125,7 @@ use.
   (ADR 0040, module `invocations`).
 - **Notifications**: a producer writes a request into the outbox in the
   transaction of its change; the relay hands it to notify, which stores
-  one per person (ADR 0012).
+  one per person ([Notifications](../explanation/notifications.md)).
 - **Audit log**: rho-kit's HMAC-chained log in the schema `audit`, which
   the app login may only add to and read (ADR 0011).
 - **Imports from Mattermost** run as River jobs in the api, which alone

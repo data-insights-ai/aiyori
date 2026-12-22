@@ -7,7 +7,7 @@ import { mockAccounts } from '../../../identity/mocks/identity';
 import { channelDetailsPage, chatPages, general, renderChat } from '../../testing';
 import { state } from '../../mocks/chatState';
 
-// A channel's autonomy (ADR 0038) on the mocks, signed in as Ada, an
+// A channel's autonomy (docs/explanation/documents-and-polls.md) on the mocks, signed in as Ada, an
 // admin who owns #general; the workspace acts by default.
 
 const autonomyOfGeneral = () => state.channels.find((c) => c.id === general)?.autonomy;

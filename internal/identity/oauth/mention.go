@@ -13,8 +13,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// The owner's message to their tool offers reading for the answer (ADR
-// 0035): offered when the message commits, asked for by the tool with the
+// The owner's message to their tool offers reading for the answer
+// (docs/explanation/mcp-oauth.md): offered when the message commits, asked
+// for by the tool with the
 // message's id, ended when the tool posts in the channel.
 
 // Mentioned offers the reading of the owner's message to their tool: when

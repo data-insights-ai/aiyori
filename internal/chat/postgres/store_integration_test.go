@@ -201,7 +201,7 @@ func TestEventsCommitWithTheirChange(t *testing.T) {
 }
 
 // talk leaves out the system lines a channel's changes post
-// (docs/adr/0024-system-messages.md), for checks of its messages.
+// (docs/explanation/system-messages.md), for checks of its messages.
 func talk(items []chat.MessageView) []chat.MessageView {
 	return slices.DeleteFunc(slices.Clone(items), func(m chat.MessageView) bool { return m.System != nil })
 }

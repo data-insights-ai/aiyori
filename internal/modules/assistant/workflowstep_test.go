@@ -29,6 +29,9 @@ type step struct {
 	// its account (forID) instead of Ada.
 	unowned bool
 	forID   uuid.UUID
+	// reads is the channel a person's own workflow's step reads beside its
+	// place, as Ada.
+	reads uuid.UUID
 }
 
 // flowRun opens a workflow step's answer for Ada, the workflow's owner,
@@ -44,7 +47,7 @@ func (a *rig) flowRun(s step) chat.AnswerJob {
 		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: forID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
-			BilledChannelID: s.billed, Unowned: s.unowned,
+			BilledChannelID: s.billed, Unowned: s.unowned, ScopeID: s.reads, Personal: s.reads != (uuid.UUID{}),
 		},
 	})
 	if err != nil {
@@ -261,5 +264,17 @@ func TestAWorkflowsStepHoldsTheSlotOfThePayingChannel(t *testing.T) {
 	}
 	if calls := a.answerWith(j); len(calls) != 1 {
 		t.Errorf("a step while only its place's slots are taken: %d calls", len(calls))
+	}
+}
+
+// A person's own workflow's step reads the channel it names as its
+// person, where it answers elsewhere, as their recurring task did.
+func TestAPersonsWorkflowStepReadsItsChannelAsThem(t *testing.T) {
+	a := newAnswers(t)
+	a.post(a.ada, a.general, "Incident 42: the database is slow.")
+	j := a.flowRun(step{place: a.otherChannel(), reads: a.general, instruction: "Summarize the channel."})
+	calls := a.answerWith(j)
+	if !strings.Contains(promptOf(calls[0]), "Incident 42") {
+		t.Errorf("the step did not read its channel: %s", promptOf(calls[0]))
 	}
 }

@@ -51,7 +51,7 @@ func On(newStore func(module.Core) shares.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights(),
 			Sealed: []module.Sealed{{Table: "shares.shares", Column: "sealed_secret", RowKey: "id", Key: module.SecretsKey}}},
 		// A shared channel receives at most 600 events a minute from its other
-		// side (ADR 0017).
+		// side (docs/explanation/shared-channels.md).
 		Limits:    []module.Limit{{Name: limiterName, Count: 600, Window: time.Minute}},
 		Configure: func(*module.Env) module.Build { return builder(newStore) },
 	}

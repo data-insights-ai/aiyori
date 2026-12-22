@@ -87,6 +87,9 @@ func (s *Service) condition(a act) (outcome, error) {
 // post posts the step's text in its place as the workflow's service
 // account (postStep).
 func (s *Service) post(ctx context.Context, a act) (outcome, error) {
+	if answer, _ := a.step.Fields["answer"].(bool); answer {
+		return s.answerCommand(ctx, a)
+	}
 	text, with, ok := s.postContent(a)
 	if !ok {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
@@ -95,6 +98,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
+	notePosted(ctx, p.m)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String()})}, nil
 }
 
@@ -110,7 +114,7 @@ type posted struct {
 // postStep posts the text of a step's field in its place as the
 // workflow's service account, once the owner may post there: the owner's
 // rights at this moment decide, the account only carries the message
-// (ADR 0037, "Identity"). The account joins a place the first time it
+// (docs/explanation/workflows.md, "Identity"). The account joins a place the first time it
 // posts there, added by the owner, as an incoming webhook's account does.
 // with adds to the message what the step carries besides its text (an
 // ask's buttons). The message's id is the step's effect id, so a job that
@@ -155,7 +159,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 // once, for the owner: chat checks a poll's rules before it looks for the
 // message's id, so a step woken, or a job run again, first reads the
 // message it posted, and a rule changed since does not fail it. A new poll
-// is the owner's to create (ADR 0037, "Identity"): the workspace's rule
+// is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
 // on who creates polls is checked for the owner (chat.PollsFor), whose
 // rights the step acts with; posting there stays the account's.
 func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
@@ -215,13 +219,6 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 	return place, msg, nil, nil
 }
 
-func deref(o *outcome) outcome {
-	if o == nil {
-		return outcome{}
-	}
-	return *o
-}
-
 // acted is the audit entry of a step's effect for the workflow's owner,
 // by ids only: the step's place and what it made (effect). The move that
 // keeps the step's outcome records it (settle), so it is recorded once.
@@ -250,7 +247,7 @@ func (s *Service) place(a act) (uuid.UUID, error) {
 
 // targetOf is the id a step's field names: one written in the definition,
 // or one the engine produced and the run holds ({{trigger.author}}). Data
-// never names a target (ADR 0037, "Data between steps"): the definition's
+// never names a target (docs/explanation/workflows.md, "Data between steps"): the definition's
 // check lets only such a whole reference stand in a target's field.
 func targetOf(a act, field string) (uuid.UUID, error) {
 	v, _ := a.step.Fields[field].(string)
@@ -266,14 +263,19 @@ func resolved(a act, v string) string {
 	return v
 }
 
-// thread is the root of the thread a post goes to: none, the trigger's
-// message's thread where the post goes to that message's place, or one
+// thread is the root of the thread a post goes to: the one a copied
+// webhook's old URL named (leadRoot), none, the trigger's
+// message's thread where the post goes to that message's place (beside:
+// none for a message at the top, as an outgoing webhook answered), or one
 // thread of the run per place (the default), started by its first post.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
+	if root, ok := leadRoot(a); ok {
+		return root, nil
+	}
 	switch threadMode(a.step) {
 	case "none":
 		return uuid.UUID{}, nil
-	case "trigger":
+	case "trigger", "beside":
 		id, err := uuid.Parse(a.r.Data["trigger.message"])
 		if err != nil || a.r.Data["trigger.place"] != place.String() {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
@@ -284,6 +286,9 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 		}
 		if err != nil {
 			return uuid.UUID{}, err
+		}
+		if threadMode(a.step) == "beside" {
+			return m.ThreadRootID, nil
 		}
 		return cmp.Or(m.ThreadRootID, m.ID), nil
 	}
@@ -330,7 +335,7 @@ func (s *Service) shown(a act) engine.Resolve {
 }
 
 // resolver reads a reference of the run: a value it holds, or a
-// message's text, read now as the owner through chat (ADR 0037,
+// message's text, read now as the owner through chat (docs/explanation/workflows.md,
 // "Messages are read, not copied"): an edited text is the new one, a
 // deleted one is gone.
 func (s *Service) resolver(a act) engine.Resolve {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
-/* The workflow builder (ADR 0037, "Authoring"): at a desk the graph
+/* The workflow builder (docs/explanation/workflows.md, "Authoring"): at a desk the graph
  * above the list and the selected step's panel beside both; on a phone
  * the list alone, the panel a dialog. */
 .workflow-builder {

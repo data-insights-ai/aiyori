@@ -178,7 +178,7 @@ func TestAdminScopesAreIdentitys(t *testing.T) {
 // scopes translates or revises a draft and reads and hides the answer, a
 // key with the integrations scopes alone reaches none of it, though it
 // runs commands; a key with assistant:read alone revises no draft. A
-// guest translates, but revises no draft (ADR 0019: personal assistants
+// guest translates, but revises no draft (docs/explanation/guests.md: personal assistants
 // are closed to guests).
 func TestCommandAnswersTakeTheAssistantScopes(t *testing.T) {
 	scopes, err := httpapi.LoadScopes()

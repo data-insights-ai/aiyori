@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { conversations, onPhone, openConversation, openDirect } from './navigation';
 import { closeThread, messageAction, openReleaseThread, send } from './chat';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a person joins a channel, writes Markdown, edits and opens a direct message', async ({
   page,

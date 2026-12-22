@@ -87,3 +87,19 @@ func (noInvocations) Hand(context.Context, uuid.UUID) (invocations.Handed, bool,
 func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }
 
 func (noInvocations) Unreachable(context.Context, uuid.UUID) error { return nil }
+
+// FireCommand logs a call of a workflow's command that works everywhere
+// as an invocation of agent, its workflow's account, by asker in
+// channel, as a registered command's call is (Fire): false past the chain
+// of agents' depth. It stays open until CommandDelivered closes it.
+func (s *Service) FireCommand(ctx context.Context, id, agent, asker, channel uuid.UUID) (bool, error) {
+	return s.p.Invocations.Fire(ctx, invocations.Firing{
+		ID: id, Agent: agent, Asker: asker, Channel: channel, Trigger: invocations.TriggerCommand,
+	})
+}
+
+// CommandDelivered closes a command's invocation FireCommand opened:
+// delivered once its call reached the service.
+func (s *Service) CommandDelivered(ctx context.Context, id uuid.UUID, delivered bool) error {
+	return s.p.Invocations.Delivered(ctx, id, delivered)
+}

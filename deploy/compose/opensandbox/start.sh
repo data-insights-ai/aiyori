@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-# Starts an OpenSandbox server (ADR 0010): writes its address on
+# Starts an OpenSandbox server (docs/explanation/agent-tools.md): writes its address on
 # sandbox-control and its sandboxes' network into server.toml, and hands
 # it its API key from the secret file: the server reads the key only from
 # its environment, and set here it never shows in `docker inspect`

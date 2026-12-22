@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package httpapi is the api's internal routes of the assistant
-// workspaces and the work role's client of them (docs/adr/0030-assistant-workspace.md).
+// workspaces and the work role's client of them (docs/explanation/agent-tools.md#the-workspace).
 // Only the work role's certificate reaches them (the module's Endpoint,
 // x-access internal). A request names a run: an answer that writes, or a
 // command that runs; the api reads the workspace from it.

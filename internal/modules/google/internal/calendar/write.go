@@ -146,7 +146,7 @@ func (s *Service) writerOf(ctx context.Context, w google.Writer, in EventInput) 
 // Attendees are whom a change or deletion of the event in names tells:
 // none unless it notifies them, else its attendees now and those the
 // change sets, lower case, so the assistant's rules check them before it
-// runs (ADR 0031).
+// runs (docs/explanation/trust-rules.md).
 func (s *Service) Attendees(ctx context.Context, w google.Writer, in EventInput) ([]string, error) {
 	if !in.Notify {
 		return []string{}, nil

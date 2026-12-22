@@ -27,7 +27,7 @@ export function useGrantWords() {
 }
 
 /**
- * What agents that are no member read in a channel (ADR 0040, "In a
+ * What agents that are no member read in a channel (docs/explanation/agents.md, "In a
  * channel"): each grant its owners set, and for them a form to set or
  * remove one. Without one an outside agent reads the asking message and
  * an assistant the thread. Each change posts a line in the channel.

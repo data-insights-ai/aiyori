@@ -98,26 +98,11 @@ choose **Enable**. **Delete** removes the account for good: their
 messages stay under **Removed account**. What a legal hold covers stays,
 and the deletion names it.
 
-## Service accounts
+## Agents
 
-A **service account** has no passkey. It acts only through its API keys.
-
-1. Go to **Administration → Agents** and choose **New service
-   account**.
-2. Enter its **Name** and choose **Create service account**.
-3. Choose **New key for** its name and pick what the key may do.
-
-To stop a service account, such as a bot brought over from Mattermost,
-open it and choose **Disable** with its name. Its keys end at once and
-its messages stay. **Enable** brings it back; it then needs a new key.
-
-When the workspace's rules let only admins create service accounts,
-people can no longer create one of their own, issue it a key, connect a
-tool to it or change its webhook. The ones they have keep working with
-the keys and webhooks they have. To stop such an account, disable it
-here like any other.
-
-See [Build an agent](../build-an-agent.md) for keys and scopes.
+Accounts that answer for people without being one, such as a bot
+brought over from Mattermost, are agents: create, disable and enable
+them under **Administration → Agents** ([Agents](agents.md)).
 
 ## Groups
 

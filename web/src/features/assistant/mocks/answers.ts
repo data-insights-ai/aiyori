@@ -98,7 +98,7 @@ export function answerPace() {
  * conversation of the caller with one assistant every message asks it,
  * named or not, and it answers in the conversation; in any other direct
  * conversation a mention asks an assistant that is no member, which
- * answers without joining (ADR 0005). The mock's caller is an admin, who
+ * answers without joining (docs/explanation/assistants.md#who-pays). The mock's caller is an admin, who
  * sees every assistant, so a non-member is addable where members may be
  * added at all. */
 export function answerMentions(m: Message): NotAsked[] {

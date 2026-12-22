@@ -5,7 +5,7 @@ import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { addIntegrationAccount } from '../../integrations/mocks/integrationAccounts';
 import { mockRealtime } from '../../../mocks/realtime';
-import { integrable, mayManage } from '../../integrations/mocks/webhooks';
+import { integrable, mayManage } from '../../integrations/mocks/integrationState';
 import { problem } from '../../../mocks/problem';
 
 type MeetingApp = components['schemas']['MeetingApp'];

@@ -25,6 +25,8 @@ type Store interface {
 	UpdateAssistantTask(ctx context.Context, t AssistantTask) error
 	SetAssistantTaskStatus(ctx context.Context, id uuid.UUID, status string) error
 	DeleteAssistantTask(ctx context.Context, id uuid.UUID) error
+	// AssistantTasksOf leaves out a recurring task the upgrade copied: it
+	// is listed as its workflow (ADR 0037).
 	AssistantTasksOf(ctx context.Context, userID, assistantID, after uuid.UUID, limit int) ([]AssistantTask, error)
 	CountAssistantTasksOf(ctx context.Context, userID uuid.UUID) (int, error)
 	CountAssistantTasksBy(ctx context.Context, assistantID uuid.UUID) (int, error)

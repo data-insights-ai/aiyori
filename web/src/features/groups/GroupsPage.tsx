@@ -13,7 +13,7 @@ import { GroupFields } from './GroupFields';
 import { useCreateGroup, useGroups } from './queries';
 import { PeoplePicker } from '../people/picker';
 
-/** /settings/groups: every group, for everyone signed in (ADR 0014). Who
+/** /settings/groups: every group, for everyone signed in (docs/explanation/user-groups.md). Who
  * the workspace's groupCreation allows creates one in a side dialog; a
  * row opens the group with its members, where its creator and admins
  * change it and its members may leave it. */

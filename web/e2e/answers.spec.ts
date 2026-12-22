@@ -4,7 +4,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { send } from './chat';
 import { activityList, openConversation, openDirect } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 /** Ada mentions an assistant, picked by name, in #engineering with a
  * question and returns the messages; prepare runs once the app is up. */

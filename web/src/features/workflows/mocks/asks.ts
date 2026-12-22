@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { me } from '../../chat/mocks/chatState';
 import { mockRealtime } from '../../../mocks/realtime';
 import { addProposalSource } from '../../notify/mocks/proposals';
+import { current } from './workflowState';
 
 type Proposal = components['schemas']['Proposal'];
 
@@ -83,4 +84,32 @@ for (const [kind, list] of [
     accept: () => ({ status: 409 }),
     reject: () => ({ status: 409 }),
   });
+}
+
+// A person's own workflow copied from a recurring task paused for them to
+// check waits for them until they enable or delete it.
+addProposalSource({
+  kinds: ['workflowReview'],
+  list: () =>
+    current()
+      .workflows.filter(
+        (w) =>
+          w.scope === 'person' && w.ownerId === me() && !w.enabled && w.pausedReason === 'review',
+      )
+      .map((w): Proposal => ({
+        id: w.id,
+        kind: 'workflowReview',
+        proposedBy: me(),
+        createdAt: w.createdAt,
+        decidable: false,
+        details: { workflowId: w.id, name: w.name },
+      })),
+  accept: () => ({ status: 409 }),
+  reject: () => ({ status: 409 }),
+});
+
+/** A change of a workflow that waited for its person's review tells
+ * their Waiting for you list. */
+export function reviewChangedMock(w: { id: string; pausedReason?: string }) {
+  if (w.pausedReason === 'review') changed(w.id);
 }

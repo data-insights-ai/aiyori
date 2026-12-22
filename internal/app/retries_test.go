@@ -99,7 +99,7 @@ func TestARetriedWebhookPostMakesOneMessage(t *testing.T) {
 	t.Parallel()
 	w := newContractWorld(t)
 	hook := w.app.incomingWebhook(t, w.session, w.channel)
-	u, err := url.Parse(*hook.Url)
+	u, err := url.Parse(hook.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

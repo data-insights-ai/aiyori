@@ -33,7 +33,7 @@ func (s *Service) byOf(ctx context.Context, by uuid.UUID, in memory.Proposal) (m
 // decide marks which of automation's entries count at once: in a channel
 // that acts (and for a workflow that does not propose itself), each that
 // carries no foreign input. Every entry names its foreign input, which
-// makes it a proposal in any channel (ADR 0038, "Foreign input does not
+// makes it a proposal in any channel (docs/explanation/documents-and-polls.md, "Foreign input does not
 // act unseen"). A person's entries are proposals, as before.
 func (s *Service) decide(ctx context.Context, in memory.Proposal, by memory.By, entries []memory.Entry) error {
 	if by.Kind == memory.ByPerson {
@@ -65,7 +65,7 @@ func (s *Service) settle(ctx context.Context, in memory.Proposal, by memory.By, 
 	if by.Kind == memory.ByPoll {
 		// A poll's question is its sender's alone: a person's counts as
 		// theirs, anything else's carries foreign input in every URL and
-		// mention, with no run's material compared (ADR 0038, "Outcome").
+		// mention, with no run's material compared (docs/explanation/documents-and-polls.md, "Outcome").
 		material, resolved = in.Material, true
 		trusted = func(m memory.Material) bool { return m.Author != (uuid.UUID{}) }
 	}

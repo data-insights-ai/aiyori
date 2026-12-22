@@ -17,7 +17,7 @@ export interface SealedFile {
 }
 
 /** What a sealed poll's message seals beside its question, the text
- * (ADR 0038, "Polls, sealed"): the options, whose values are their
+ * (docs/explanation/documents-and-polls.md, "Polls, sealed"): the options, whose values are their
  * positions from "1" as a plain poll's, and whether a vote chooses
  * several. */
 export interface SealedPollContent {

@@ -15,7 +15,7 @@ import (
 )
 
 // HoldStore is what legal holds need of the store beyond chat's own
-// (docs/adr/0023-legal-hold-and-ediscovery.md).
+// (docs/explanation/legal-holds.md).
 type HoldStore interface {
 	// ReleaseUnheld drops what holds kept of messages held no longer
 	// covers: the text, reactions, acknowledgements and answers of
@@ -125,7 +125,7 @@ type HeldMessage struct {
 	Encrypted bool
 }
 
-// AnonymousPoll is what a hold keeps of an anonymous poll (ADR 0038): the
+// AnonymousPoll is what a hold keeps of an anonymous poll (docs/explanation/documents-and-polls.md): the
 // counts its readers see (nil until they show) and who voted, by
 // account, without times; never who chose what.
 type AnonymousPoll struct {

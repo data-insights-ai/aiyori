@@ -304,7 +304,7 @@ func (cfg serveConfig) startRounds(background func(string, func(context.Context)
 	// The api alone holds the blob store's key, so it sends uploads to the
 	// malware scanner (ADR 0013).
 	background("attachment-scans", m.chatParts.Files.RunScans(logger, files.ScanInterval))
-	// Polls close at their time and remind once (ADR 0038).
+	// Polls close at their time and remind once (docs/explanation/documents-and-polls.md).
 	background("poll-round", m.chatParts.Polls.Run(logger, polls.RoundInterval))
 }
 

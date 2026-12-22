@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package grouplinks is channels following groups (ADR 0014): a channel's
+// Package grouplinks is channels following groups (docs/explanation/user-groups.md): a channel's
 // owner or an admin links a group, whose members then join the channel
 // and leave it with the group. Chat records each group a member came
 // through; a member who came by hand stays. The groups module tells it of

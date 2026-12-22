@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package workfiles is the assistant workspace (docs/adr/0030-assistant-workspace.md):
+// Package workfiles is the assistant workspace (docs/explanation/agent-tools.md#the-workspace):
 // the files of a conversation's workspace, which the api keeps (their
 // bytes in the blob store, encrypted like attachments, their names in
 // assistant.workspace_files) and the work role reaches through the api's

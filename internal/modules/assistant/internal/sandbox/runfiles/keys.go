@@ -16,8 +16,7 @@ import (
 )
 
 // keyPath is the api's internal route that makes and deletes the key of a
-// running script whose person agreed that it reads the run's channel (ADR
-// 0010). Only the work role's certificate reaches it.
+// running script whose person agreed that it reads the run's channel (docs/explanation/agent-tools.md). Only the work role's certificate reaches it.
 const keyPath = "/internal/sandbox-runs/{run}/key"
 
 // issuedKey is the internal route's answer: the token, shown only here.

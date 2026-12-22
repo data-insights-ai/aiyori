@@ -21,7 +21,7 @@ type Availability struct {
 }
 
 // Availability answers for up to 100 people; anyone signed in may ask.
-// A guest learns nobody's, as presence shows a guest none (ADR 0019):
+// A guest learns nobody's, as presence shows a guest none (docs/explanation/guests.md):
 // every answer to a guest is no.
 func (s *Service) Availability(ctx context.Context, ids []uuid.UUID) ([]Availability, error) {
 	p, err := identity.PrincipalFrom(ctx)

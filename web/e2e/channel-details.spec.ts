@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { chooseFilter, openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a channel details page: about with its settings, members and files, each tab its own address', async ({
   page,

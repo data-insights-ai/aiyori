@@ -17,7 +17,7 @@ import (
 // Source is a connector as the run's index names it (Index): a remote
 // server by its catalog title, or a group of a built-in connector's tools,
 // with the asking person's accounts its tools may use. A tool with one is
-// loaded on demand (ADR 0029): its schema costs nothing until the run
+// loaded on demand (docs/explanation/connectors.md): its schema costs nothing until the run
 // loads it.
 type Source struct {
 	Name     string

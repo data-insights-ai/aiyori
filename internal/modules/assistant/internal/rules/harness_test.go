@@ -10,12 +10,12 @@ import (
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
-	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/rules"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -48,7 +48,6 @@ type harness struct {
 	parts     memorytest.Parts
 	store     *assistanttest.EventRules
 	jobs      []chat.AnswerJob
-	audit     audittest.Recorder
 	service   *rules.Service
 	now       time.Time
 }
@@ -67,7 +66,7 @@ func newHarness(t *testing.T) *harness {
 	h.store = assistanttest.NewEventRules()
 	h.service = rules.NewService(rules.Ports{
 		Store: h.store, Chat: h.chatParts, Accounts: h.accounts, Record: h.memories, Reminders: h.remind,
-		Audit: &h.audit, Now: clock,
+		Now: clock,
 	}, 2)
 	return h
 }
@@ -118,13 +117,33 @@ func (h *harness) world() world {
 	return w
 }
 
+// create stores r as release 0.4.9 created it for the caller of ctx: no
+// operation sets a rule since 0.5.0, but one the upgrade has not copied
+// yet still fires (ADR 0037).
 func (h *harness) create(ctx context.Context, r rules.Rule) rules.Rule {
 	h.t.Helper()
-	out, err := h.service.Create(ctx, r)
+	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
+		h.t.Fatal(err)
+	}
+	r.ID, r.CreatedBy, r.CreatedAt, r.UpdatedAt = uuid.NewV7(), p.UserID, h.now, h.now
+	if r.Words == nil {
+		r.Words = []string{}
+	}
+	if err := h.store.InsertRule(ctx, r, rules.MaxPerChannel, assistant.Event{}); err != nil {
 		h.t.Fatalf("create rule: %v", err)
 	}
-	return out
+	return r
+}
+
+// rulesOf are the rules of the channel, oldest first.
+func (h *harness) rulesOf(channelID uuid.UUID) []rules.Rule {
+	h.t.Helper()
+	list, err := h.store.VisitorRules(h.t.Context(), uuid.NewV7(), []uuid.UUID{channelID})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return list
 }
 
 func (h *harness) post(ctx context.Context, channelID uuid.UUID, text string) chat.MessageView {

@@ -137,8 +137,15 @@ func (s *Store) PutOptIn(_ context.Context, e invocations.Envelope) error {
 	defer s.lock()()
 	d := s.data()
 	d.envelopes = slices.DeleteFunc(d.envelopes, func(o invocations.Envelope) bool { return o.AgentID == e.AgentID })
-	d.envelopes = append(d.envelopes, e)
+	d.envelopes = append(d.envelopes, kept(e))
 	return nil
+}
+
+// kept is e as the database keeps it: without a choice of askers, the
+// column's default.
+func kept(e invocations.Envelope) invocations.Envelope {
+	e.Askers = cmp.Or(e.Askers, invocations.AskersKept)
+	return e
 }
 
 // OptOut implements invocations.Store.

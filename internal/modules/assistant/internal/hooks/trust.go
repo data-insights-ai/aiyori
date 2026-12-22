@@ -14,8 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// Policy is the organization's caps on its people's trust rules (ADR
-// 0031): the highest level per tool group (a group it does not name:
+// Policy is the organization's caps on its people's trust rules (docs/explanation/trust-rules.md): the highest level per tool group (a group it does not name:
 // LevelAll), whether a rule may cover every outbound tool, mail only to
 // its own domains, how long a personal rule holds, the default rate caps
 // and whether a rule holds in runs nobody waits on. The judge has no
@@ -377,7 +376,7 @@ func (c *Chain) unattendedOK(h Hook, call runs.HookCall) bool {
 // broad rule's call after a tool result to a destination the check did
 // not find, or one that sends out what no destination shows; a target
 // rule's call after a tool result whose destination carries data of its
-// own (ADR 0031).
+// own (docs/explanation/trust-rules.md).
 func judged(call runs.HookCall, level runs.Level, anyNew bool) bool {
 	if level == runs.LevelTarget {
 		return call.Tainted && call.Payload
@@ -386,7 +385,7 @@ func judged(call runs.HookCall, level runs.Level, anyNew bool) bool {
 }
 
 // Unattended implements assistant.Chain: a trust rule may let tool run
-// in a run nobody waits on, as a workflow's assistant step is (ADR 0037,
+// in a run nobody waits on, as a workflow's assistant step is (docs/explanation/workflows.md,
 // "Autonomy"): an organization's rule, or the asker's while the
 // organization lets such rules hold, of level target and marked "also
 // unattended". Whether it covers a call's destinations, and the caps,

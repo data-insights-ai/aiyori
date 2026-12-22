@@ -33,7 +33,7 @@ Read `docs/explanation/assistants.md` first.
      (`ToolResult.Read`), and in a shared conversation each call waits
      for the asker's yes, which the api records and checks.
    - `Writes`: it changes something in the person's account; a call asks
-     them first unless an organization rule trusts it (ADR 0031).
+     them first unless an organization rule trusts it (docs/explanation/trust-rules.md).
    - `Sends`, with `Destinations`: its input may reach other people (a
      mail's recipients, an event's attendees); after any tool result in
      the same answer it asks, and trust rules and the destination check

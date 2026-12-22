@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 import { send } from './chat';
 import { openActivity, openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The inbox's answer breaks on purpose; its boundary reports the error.
 test.use({ failingParts: [/reading 'map'/] });

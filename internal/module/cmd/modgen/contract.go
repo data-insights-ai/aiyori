@@ -188,7 +188,7 @@ func (c *contract) personalData(fields *yaml.Node, file string) error {
 // accesses are what an endpoint's x-access may name: an API key, a
 // request the module verifies itself (a signature), the internal port, or
 // a protocol endpoint without authentication whose protocol is its proof
-// (open: OAuth's token, registration and revocation, ADR 0035).
+// (open: OAuth's token, registration and revocation, docs/explanation/mcp-oauth.md).
 var accesses = []string{"key", "signed", "internal", "open"}
 
 // checkAccess requires x-access of every endpoint and of no operation,

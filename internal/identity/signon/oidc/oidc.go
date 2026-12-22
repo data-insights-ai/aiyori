@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package oidc implements signon.Flow on rho-kit's auth/oauth2.Flow
-// (ADR 0015): the authorization code flow with PKCE, state, nonce, a
+// (docs/explanation/sign-on.md): the authorization code flow with PKCE, state, nonce, a
 // browser binding cookie and RFC 9207 mix-up checks. It reads the claims
 // identity needs and keeps no session.
 package oidc

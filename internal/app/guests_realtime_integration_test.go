@@ -16,7 +16,7 @@ import (
 
 // A guest follows its own channel, public or not, and is refused a public
 // channel it is not in and the public list, the directory and people,
-// against PostgreSQL with identity telling chat who is a guest (ADR 0019).
+// against PostgreSQL with identity telling chat who is a guest (docs/explanation/guests.md).
 func TestAGuestIsRefusedThePublicTopicsAgainstPostgreSQL(t *testing.T) {
 	s := newChatWorld(t)
 	rt, address := liveRealtime(t, s)

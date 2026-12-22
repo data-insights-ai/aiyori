@@ -5,7 +5,7 @@ status: open
 depends: [TPL-4, TPL-10]
 ---
 
-ADR 0039, "Policy and limits": open by default, admins narrow.
+docs/explanation/templates.md, "Policy and limits": open by default, admins narrow.
 
 Done when:
 

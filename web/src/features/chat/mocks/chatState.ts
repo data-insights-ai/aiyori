@@ -29,7 +29,7 @@ type Version = components['schemas']['MessageVersion'];
 export const state = {
   channels: [] as Channel[],
   members: new Map<string, Set<string>>(),
-  /** Per channel, the linked groups each member came through (ADR 0014). */
+  /** Per channel, the linked groups each member came through (docs/explanation/user-groups.md). */
   memberGroups: new Map<string, Map<string, string[]>>(),
   messages: [] as Message[],
   versions: new Map<string, Version[]>(),
@@ -58,7 +58,7 @@ export function me(): string {
 }
 
 /** As the server: members read their channels, everyone but a guest the
- * public ones (ADR 0019). */
+ * public ones (docs/explanation/guests.md). */
 export function reads(c: Channel): boolean {
   return !!state.members.get(c.id)?.has(me()) || (c.kind === 'public' && !mockIsGuest());
 }

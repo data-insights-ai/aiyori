@@ -37,7 +37,7 @@ func TestAnOwnerIsAPersonNamedForSure(t *testing.T) {
 	}
 }
 
-// Beside a guest (ADR 0019) an owner is one of the conversation's
+// Beside a guest (docs/explanation/guests.md) an owner is one of the conversation's
 // members: an outsider's ref, id or name, an unknown one and a name two
 // members share all get the same answer, so a guest learns nobody from
 // them.

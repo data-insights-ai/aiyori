@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
+
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -20,7 +22,8 @@ func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
 		Visibility: module.SlashVisibility(maybe.Value(r.Visibility)), TokenHash: r.TokenHash, SecretSalt: r.SecretSalt,
 		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
 		Bearer:     r.Bearer,
-		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32),
+		WorkflowID: maybe.Value(r.WorkflowID), Generation: int(r.Generation.Int32), CopiedAt: r.CopiedAt,
+		CopiedVisibility: module.SlashVisibility(maybe.Value(r.CopiedVisibility)),
 	}
 }
 
@@ -137,11 +140,6 @@ func (s *Store) PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, no
 	return rows > 0, mapErr(err)
 }
 
-// ResumeWebhook implements integrations.Store.
-func (s *Store) ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error {
-	return one(s.q(ctx).ResumeWebhook(ctx, gen.ResumeWebhookParams{ID: id, CreatedBy: createdBy}))
-}
-
 // AccountWebhooks implements integrations.Store.
 func (s *Store) AccountWebhooks(ctx context.Context) ([]integrations.Integration, error) {
 	return toIntegrations(s.q(ctx).AccountWebhooks(ctx))
@@ -154,4 +152,60 @@ func (s *Store) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (inte
 		return integrations.Integration{}, mapErr(err)
 	}
 	return toIntegration(r), nil
+}
+
+// Uncopied implements integrations.Store.
+func (s *Store) Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).Uncopied(ctx, gen.UncopiedParams{ID: after, Limit: safecast.IntToInt32(limit)}))
+}
+
+// CopiedSources implements integrations.Store.
+func (s *Store) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).CopiedSources(ctx, gen.CopiedSourcesParams{ID: after, Limit: safecast.IntToInt32(limit)})
+}
+
+// PauseCopied implements integrations.Store.
+func (s *Store) PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).PauseCopied(ctx, gen.PauseCopiedParams{ID: id, At: &at})
+}
+
+// RetireCopiedCommand implements integrations.Store.
+func (s *Store) RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).RetireCopiedCommand(ctx, gen.RetireCopiedCommandParams{ID: id, At: &at})
+}
+
+// LockUncopied implements integrations.Store.
+func (s *Store) LockUncopied(ctx context.Context, id uuid.UUID) error {
+	copied, err := s.q(ctx).LockUncopied(ctx, id)
+	if err != nil {
+		return mapErr(err)
+	}
+	if copied {
+		return integrations.ErrCopied
+	}
+	return nil
+}
+
+// MarkCopiedAsRead implements integrations.Store.
+func (s *Store) MarkCopiedAsRead(ctx context.Context, i integrations.Integration, at time.Time) (bool, error) {
+	n, err := s.q(ctx).MarkCopiedAsRead(ctx, gen.MarkCopiedAsReadParams{
+		At: &at, ID: i.ID, Url: maybe.Of(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description,
+		ArgumentHint: i.ArgumentHint, Visibility: maybe.Of(string(i.Visibility)), Overrides: i.Overrides, Privileged: i.Privileged,
+		PausedAt: i.PausedAt, CreatedBy: i.CreatedBy,
+	})
+	return n == 1, err
+}
+
+// ResumeCopied implements integrations.Store.
+func (s *Store) ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (integrations.EndedPause, error) {
+	rows, err := s.q(ctx).ResumeCopied(ctx, gen.ResumeCopiedParams{ID: id, ResumedBy: by, MayReachInternal: mayReachInternal, At: at})
+	if err != nil || len(rows) == 0 || rows[0].Kind == string(integrations.KindCommand) {
+		return integrations.EndedPause{}, err
+	}
+	return integrations.EndedPause{At: rows[0].EndedPause, Told: rows[0].EndedNotified}, nil
+}
+
+// RestoreCopiedCommand implements integrations.Store.
+func (s *Store) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).RestoreCopiedCommand(ctx, id)
 }

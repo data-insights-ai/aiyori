@@ -176,7 +176,7 @@ func (s *Service) revoke(ctx context.Context, l Link) error {
 
 // LinkedToPrivate reports whether the group is linked to a private
 // channel: then only its creator changes its members, as an admin's
-// change would let them into the channel (ADR 0014). The groups module
+// change would let them into the channel (docs/explanation/user-groups.md). The groups module
 // asks it holding the group, so no link is made meanwhile. It checks no
 // caller.
 func (s *Service) LinkedToPrivate(ctx context.Context, groupID uuid.UUID) (bool, error) {

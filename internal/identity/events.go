@@ -51,7 +51,7 @@ const AccountEnabled EventType = "account.enabled"
 // (module.Provides.Hears): the demo erases an ended visit.
 const SessionEnded EventType = "session.ended"
 
-// GuestAdmitted: a guest accepted its invitation (ADR 0019), on its own
+// GuestAdmitted: a guest accepted its invitation (docs/explanation/guests.md), on its own
 // topic. The api adds it to the invitation's channels
 // (internal/realtime/realtime.go), again harmlessly should the relay
 // send it twice.
@@ -83,7 +83,7 @@ const SignOnChanged EventType = "sign_on.changed"
 const HostsChanged EventType = "hosts.changed"
 
 // OwnerAccessChanged: a connected tool asked its owner to read with their
-// memberships, or such a request was decided or ended (ADR 0035). It goes
+// memberships, or such a request was decided or ended (docs/explanation/mcp-oauth.md). It goes
 // to the owner's topic; their open lists of waiting requests and grants
 // refetch.
 const OwnerAccessChanged EventType = "owner_access.changed"
@@ -200,28 +200,30 @@ func EmitToAdmins(ctx context.Context, tx Store, t EventType) error {
 	return nil
 }
 
-// RevokeAPIKeys revokes every key of the account in tx and tells its open
-// pages; the keys of a service account an admin manages tell the admins
-// too, who list them (APIKeysChanged).
-func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, at time.Time) error {
+// RevokeAPIKeys revokes every key of the account in tx that is not revoked
+// yet, tells its open pages and returns the keys it revoked, for a caller
+// whose audit entry does not already name them; the keys of a service
+// account an admin manages tell the admins too, who list them
+// (APIKeysChanged).
+func RevokeAPIKeys(ctx context.Context, tx Store, userID uuid.UUID, kind Kind, at time.Time) ([]uuid.UUID, error) {
 	revoked, err := tx.RevokeAPIKeysOfUser(ctx, userID, at)
 	if err != nil {
-		return fmt.Errorf("revoke keys: %w", err)
+		return nil, fmt.Errorf("revoke keys: %w", err)
 	}
 	// A revoked grant's refresh family would otherwise stay until the
 	// grant's original end.
 	for _, id := range revoked {
 		if err := tx.DeleteOAuthTokensOfKey(ctx, id); err != nil {
-			return fmt.Errorf("delete the tokens of a revoked grant: %w", err)
+			return nil, fmt.Errorf("delete the tokens of a revoked grant: %w", err)
 		}
 	}
 	if err := tx.Emit(ctx, APIKeysEvent(userID)); err != nil {
-		return err
+		return nil, err
 	}
 	if kind != KindService {
-		return nil
+		return revoked, nil
 	}
-	return EmitToAdmins(ctx, tx, APIKeysChanged)
+	return revoked, EmitToAdmins(ctx, tx, APIKeysChanged)
 }
 
 func sessionEnded(userID uuid.UUID) Event {

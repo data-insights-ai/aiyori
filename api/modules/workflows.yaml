@@ -378,7 +378,7 @@ paths:
         its owner (for a workspace workflow the admin who enabled it),
         who finds it among what waits for them (listProposals, kind
         callConfirm), confirms it here, in a browser session, so a leaked
-        key cannot give itself a standing pass (ADR 0037, "Autonomy"). Writing or enabling a version
+        key cannot give itself a standing pass (docs/explanation/workflows.md, "Autonomy"). Writing or enabling a version
         in a browser session confirms it. Its runs that wait go on. 403 for
         anyone else. Audited as workflow.changed with part confirmed.
       tags: [workflow]
@@ -567,7 +567,7 @@ paths:
       description: >-
         Who may create channel workflows, which step kinds they may use,
         the limits on workflows and their runs, and how long run data is
-        kept (ADR 0037, "Limits"); admins alone read it, with who set it
+        kept (docs/explanation/workflows.md, "Limits"); admins alone read it, with who set it
         and the ceilings. Until an admin sets one, the defaults, which
         narrow nothing. A limit counts as at most its ceiling
         (`WORKFLOWS_MAX_*`), the shortest interval as at least its floor
@@ -644,7 +644,7 @@ paths:
       summary: Get a channel's own workflow limits and run-data retention, with the workspace's.
       description: >-
         A channel's owners narrow each limit of the workspace's policy and
-        the retention of run data for their channel (ADR 0037, "Limits",
+        the retention of run data for their channel (docs/explanation/workflows.md, "Limits",
         "Retention"); a value they did not set follows the workspace's.
         `effective` is what the channel's workflows and runs are held to:
         each of the channel's values within the workspace's, so a
@@ -1072,8 +1072,12 @@ components:
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
             agentLost, agentLimit or stepNotAllowed, as a run's
-            error names them. Absent while it is enabled or a person
-            disabled it; enabling it again (updateWorkflow) resumes it.
+            error names them; sourcePaused for an event rule the upgrade to
+            0.5.0 copied while it was paused, and review
+            for a copied recurring task an agent set without the person's
+            yes or a key or channel bounded. Absent while it is enabled or
+            a person disabled it; enabling it again (updateWorkflow)
+            resumes it.
         manageable:
           type: boolean
           description: Whether the caller may change it.
@@ -1215,6 +1219,22 @@ components:
         version:
           type: integer
           minimum: 1
+    WorkflowReview:
+      type: object
+      additionalProperties: false
+      required: [workflowId, name]
+      description: >-
+        A person's own workflow the upgrade copied paused from a recurring
+        task with limits a workflow does not keep (pausedReason review),
+        which waits for its person to check it (listProposals, kind
+        workflowReview): it is decided by enabling or deleting it, never
+        through acceptProposal.
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        name:
+          type: string
 
     WorkflowEndpoints:
       type: object
@@ -1280,6 +1300,7 @@ components:
         it does not know.
       enum:
         - actionWithWebhook
+        - answerFirst
         - agent
         - autonomy
         - boolean
@@ -1294,6 +1315,7 @@ components:
         - definition
         - duplicateId
         - eventTrigger
+        - everywhereCommand
         - example
         - exampleValue
         - fieldName
@@ -1375,7 +1397,7 @@ components:
           description: >-
             channel the channel side of the run's channel, whichever place
             the step acts in; personal the personal side of a person's own
-            workflow's owner (ADR 0005, ADR 0037).
+            workflow's owner (docs/explanation/assistants.md#who-pays, ADR 0037).
         channelId:
           type: string
           format: uuid
@@ -1468,7 +1490,8 @@ components:
             The JSON Schema of the kind's fields. Each field's x-field-type
             names how it is written (text, place, person, steps, …) and its
             x-order its place in a form, as JSON Schema's properties have no
-            order.
+            order. A field with x-scope only a workflow of that scope may set
+            (overrides: channel; reads: person).
         results:
           type: object
           additionalProperties: true

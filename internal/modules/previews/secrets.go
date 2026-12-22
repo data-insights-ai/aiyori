@@ -25,7 +25,7 @@ const minSecretPart = 20
 // parameter named like one, or a path segment or query value that holds
 // a long run of letters and digits with both in it. Such a link gets no
 // preview; to keep any link from being fetched, its author writes it in
-// backticks (docs/adr/0017-shared-channels-and-link-previews.md).
+// backticks (docs/explanation/shared-channels.md).
 func secretLink(u *url.URL) bool {
 	for name, values := range u.Query() {
 		lower := strings.ToLower(name)

@@ -3105,7 +3105,7 @@ paths:
       summary: List the ballots of a sealed poll, sealed, for members' devices to tally.
       description: >-
         A sealed poll (Message.sealedPoll) is a poll of an end-to-end
-        encrypted channel (ADR 0038, "Polls, sealed"). Its ballots are
+        encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its ballots are
         open: every reader of the channel lists who voted, when, and the
         ballot as their device sealed it, which only the members' devices
         open and tally. One ballot per voter, its latest; sorted by
@@ -5367,7 +5367,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -5524,7 +5524,7 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask, callConfirm]
+      enum: [message, skill, toolCall, recordEntry, ask, callConfirm, workflowReview]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
@@ -5534,7 +5534,9 @@ components:
         question to named people, answered at its message; callConfirm, a
         workflow's version whose calls wait for the person who confirms
         them (WorkflowCallConfirmation), with confirmWorkflow in a browser
-        session.
+        session; workflowReview, a person's own workflow copied
+        from a recurring task that waits for them to check and enable it
+        (WorkflowReview), decided by enabling or deleting it.
     Proposal:
       type: object
       additionalProperties: false
@@ -5591,7 +5593,8 @@ components:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
             AgentConfirmation, recordEntry a ChannelEntry, callConfirm a
-            WorkflowCallConfirmation; ask holds none.
+            WorkflowCallConfirmation, workflowReview a WorkflowReview; ask
+            holds none.
     ProposalList:
       type: object
       additionalProperties: false
@@ -6061,7 +6064,7 @@ components:
             $ref: "#/components/schemas/ExportedMembership"
         channelRemovals:
           type: array
-          description: The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (ADR 0014).
+          description: The channels the person was taken out of by hand, or left, which a group's older membership no longer brings them back to (docs/explanation/user-groups.md).
           items:
             $ref: "#/components/schemas/ExportedChannelRemoval"
         channelPosting:
@@ -6379,7 +6382,7 @@ components:
           format: date-time
         groupIds:
           type: array
-          description: The linked groups the membership came through; none for one by hand (ADR 0014).
+          description: The linked groups the membership came through; none for one by hand (docs/explanation/user-groups.md).
           items:
             type: string
             format: uuid
@@ -6936,8 +6939,7 @@ components:
       description: >-
         What assistants do in the channel; admins of the workspace only, not
         with a key limited to channels (403), since observe mode sends every
-        message to a provider and spends the channel side's money (ADR
-        0005). An end-to-end encrypted channel answers mentions only (409).
+        message to a provider and spends the channel side's money (docs/explanation/assistants.md#who-pays). An end-to-end encrypted channel answers mentions only (409).
         Setting it, even unchanged, ends a pause of the observer (Resume now
         in the web app); a change of a key, a limit or the policy that could
         pay ends a pause for billing by itself.
@@ -7186,7 +7188,7 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        What a system message records (docs/adr/0024-system-messages.md): a
+        What a system message records (docs/explanation/system-messages.md): a
         change of the channel's members, name, topic, description or archive
         state or of what an agent that is no member reads there, made by the
         message's author, or the channel passing to a new owner (owner)
@@ -7479,7 +7481,7 @@ components:
       additionalProperties: false
       required: [options]
       description: >-
-        A poll (ADR 0038). Its form is derived from it: a ChoicePicker
+        A poll (docs/explanation/documents-and-polls.md). Its form is derived from it: a ChoicePicker
         named choice with the options, whose values are their positions
         from "1", and a button with the action vote, so a client that
         knows forms votes with answerInteraction.
@@ -7535,7 +7537,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        A poll of an end-to-end encrypted channel (ADR 0038, "Polls,
+        A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls,
         sealed"). Its question, its options and whether a vote chooses
         several are sealed in the message's ciphertext; in clear the server
         gets only the poll's id (the message's), these modes and closesAt.
@@ -7551,7 +7553,7 @@ components:
           $ref: "#/components/schemas/PollVotes"
         ballot:
           $ref: "#/components/schemas/PollBallot"
-          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents").
+          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
     SealedPoll:
       type: object
       additionalProperties: false
@@ -7602,7 +7604,7 @@ components:
         A ballot in standard base64, sealed in the epoch given beside it:
         AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret
         of the channel's group (RFC 9420), signed by the voter's leaf, so
-        it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It
+        it uses no sender's message ratchet (docs/explanation/documents-and-polls.md, "Polls, sealed"). It
         names the poll and the choice inside. The server stores it as it
         is.
     SealedBallot:
@@ -7922,7 +7924,8 @@ components:
           format: uuid
           description: >-
             The event rule of the channel that started the answer, without a
-            mention (listAgentEventRules); absent for any other answer.
+            mention; since 0.5.0 it is the workflow of the same id
+            (getWorkflow), unless deleted. Absent for any other answer.
         forId:
           type: string
           format: uuid
@@ -7964,7 +7967,7 @@ components:
             reviewed and kept to themself, whose text nobody else reads.
     InvocationGrant:
       type: string
-      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+      description: How much of the conversation an invocation may read; documents adds what it reaches of docs/explanation/documents-and-polls.md's documents.
       enum: [ids, message, thread, conversation]
     ReplyGrant:
       type: object
@@ -7972,7 +7975,7 @@ components:
       required: [grant, documents]
       description: >-
         What the call of an agent that is no member of the conversation
-        could read there to write this reply (ADR 0040, "The context
+        could read there to write this reply (docs/explanation/agents.md, "The context
         grant"): the grant it was admitted with, never more than the person
         who asked reads.
       properties:
@@ -8825,7 +8828,7 @@ components:
     Role:
       type: string
       enum: [admin, member, guest, compliance]
-      description: A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
+      description: A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
     ApiKey:
       type: object
       additionalProperties: false
@@ -9075,6 +9078,16 @@ components:
         never changed: hosted in Aiyori (provider, model, instructions,
         tools), or external, outside (API keys, a webhook if it wants to be
         told).
+    AgentAskers:
+      type: string
+      enum: [owner, members, everyone]
+      description: >-
+        Who may ask an external agent where it is no member, chosen with
+        its opt-in to the invocation envelope (optInToAgentEnvelope): a
+        person's agent by its owner only (owner) or by any member of a
+        conversation its owner is a member of (members); the
+        organization's by any member (everyone). An agent nobody may ask
+        there has no opt-in and is not askable.
     User:
       type: object
       additionalProperties: false
@@ -9119,6 +9132,10 @@ components:
             webhook and its owner opted in to the invocation envelope
             (optInToAgentEnvelope). Keys and grants never change it. Absent
             for every account but an external agent.
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
+          readOnly: true
+          description: Who may ask an askable external agent where it is no member; absent for every other account.
         host:
           type: string
           readOnly: true
@@ -9146,7 +9163,7 @@ components:
       type: object
       additionalProperties: false
       required: [providerId, providerName]
-      description: The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
+      description: The provisioning (SCIM) connection a service account calls for (docs/explanation/provisioning.md); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
       properties:
         providerId:
           type: string
@@ -9189,7 +9206,7 @@ components:
           description: True for a disabled account (getDirectoryEntries only); absent otherwise.
         guest:
           type: boolean
-          description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+          description: True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
         runtime:
           $ref: "#/components/schemas/AgentRuntime"
           readOnly: true
@@ -9198,6 +9215,10 @@ components:
           type: boolean
           readOnly: true
           description: As User's askable; absent for every account but an external agent.
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
+          readOnly: true
+          description: As User's askers; absent for every account but an askable external agent.
         host:
           type: string
           readOnly: true
@@ -9262,7 +9283,7 @@ components:
           description: Whether the caller may open a direct conversation with it; as addable, and true for any service account.
         guest:
           type: boolean
-          description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+          description: True for a guest from outside the organization (docs/explanation/guests.md); absent otherwise.
     ProfileChange:
       type: object
       additionalProperties: false
@@ -10062,7 +10083,7 @@ components:
           type: integer
         linkPreviews:
           type: boolean
-          description: Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (ADR 0017); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
+          description: Whether the server fetches a preview (title, description, site name) of the first three https links of a new message, through the egress client (docs/explanation/shared-channels.md); off, no outside host learns of a new link. Channels (Channel.linkPreviews) and people (Preferences.previewMyLinks) turn it off further. Turning it off keeps the previews there are; turning it on fetches none for links posted before.
         encryptedChannels:
           type: boolean
           description: Whether members may create end-to-end encrypted private channels (ADR 0006); off by default. Turning it off keeps the encrypted channels there are.
@@ -10075,7 +10096,7 @@ components:
           description: The hosts of client ID metadata documents whose clients may connect while mcpOAuth is hosts; the client ID is the document's https URL.
         mcpOwnerReading:
           type: boolean
-          description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation.
+          description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (docs/explanation/mcp-oauth.md); on by default. Turning it off ends every open delegation.
         defaultAutonomy:
           $ref: "#/components/schemas/Autonomy"
           description: The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
@@ -10178,11 +10199,11 @@ components:
         Whether what assistants and workflows change in a channel counts at
         once (act: marked with who did it, and whoever may post there undoes
         it) or waits for a person to accept it (propose). An entry from
-        foreign input waits in every channel (ADR 0038).
+        foreign input waits in every channel (docs/explanation/documents-and-polls.md).
     OAuthClientSummary:
       type: object
       additionalProperties: false
-      description: The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key.
+      description: The MCP client an OAuth grant was given to (docs/explanation/mcp-oauth.md); a key without one is an API key.
       required: [id, name, provenHost, confirmed, source]
       properties:
         id:
@@ -10520,7 +10541,7 @@ components:
       type: string
       enum: ["off", "on", hosts]
       description: >-
-        Whether MCP clients may sign in with OAuth (ADR 0035): off refuses
+        Whether MCP clients may sign in with OAuth (docs/explanation/mcp-oauth.md): off refuses
         new consents and every token (grants there are stop working until
         it is on again), hosts allows only clients registered in advance
         and clients whose metadata document's host is in mcpOAuthHosts,
@@ -10956,7 +10977,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
 # The cores' routes outside the contract (ADR 0003), by core: identity's
-# OAuth protocol endpoints (ADR 0035). A client calls them without a
+# OAuth protocol endpoints (docs/explanation/mcp-oauth.md). A client calls them without a
 # session or key, with PKCE, its client id and the per-address limits as
 # its proof; the RFCs are their contract, and they carry no tag, so they
 # add no scopes. The authorization endpoint is the web app's consent page

@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -558,7 +557,7 @@ func TestAnIncomingWebhookTakesJSONOfAnyType(t *testing.T) {
 	t.Parallel()
 	w := newContractWorld(t)
 	hook := w.app.incomingWebhook(t, w.session, w.channel)
-	u, err := url.Parse(*hook.Url)
+	u, err := url.Parse(hook.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -582,21 +581,27 @@ func (w wordsOnly) SearchWorkspace(ctx context.Context, q string, limit int) (se
 	return search.WorkspacePage{SearchPage: page}, err
 }
 
-// incomingWebhook creates an incoming webhook in the channel as the
-// caller in ctx, through the integrations module's operation.
-func (a testApp) incomingWebhook(t *testing.T, ctx context.Context, channelID uuid.UUID) api.IssuedWebhook {
+// legacyWebhook is an incoming webhook of a channel as release 0.4.9
+// created it: its URL, token included, and its token.
+type legacyWebhook struct{ URL, Secret string }
+
+// incomingWebhook stores an incoming webhook in the channel as 0.4.9
+// created it for the caller in ctx, its account a member there: no
+// operation creates one since 0.5.0, but its URL still takes posts.
+func (a testApp) incomingWebhook(t *testing.T, ctx context.Context, channelID uuid.UUID) legacyWebhook {
 	t.Helper()
-	i := slices.IndexFunc(a.features, func(b module.Built) bool { return b.Name == "integrations" })
-	if i < 0 {
-		t.Fatal("no integrations module in the test list")
-	}
-	resp, err := a.features[i].API.(api.IntegrationsPart).CreateWebhook(ctx, api.CreateWebhookRequestObject{
-		ChannelId: api.ChannelId(channelID), Body: &api.CreateWebhookJSONRequestBody{Kind: api.WebhookKindIncoming, Name: "ci"},
-	})
+	account, err := a.parts.ServiceAccounts.CreateIntegrationAccount(ctx, "ci")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return api.IssuedWebhook(resp.(api.CreateWebhook201JSONResponse))
+	if _, err := a.chatParts.Channels.AddMember(ctx, channelID, account.ID); err != nil {
+		t.Fatal(err)
+	}
+	u, token, err := featurestest.IncomingWebhook(ctx, a.features, channelID, account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return legacyWebhook{URL: u, Secret: token}
 }
 
 // testRealtimeSettings are serve's, with a new key and the in-memory broker.

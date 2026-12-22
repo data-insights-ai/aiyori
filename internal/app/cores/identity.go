@@ -57,7 +57,7 @@ const (
 	StartBackstopRate    = 20000
 )
 
-// Dynamic Client Registration a minute (ADR 0035, oauth.WithRegistrationLimits):
+// Dynamic Client Registration a minute (docs/explanation/mcp-oauth.md, oauth.WithRegistrationLimits):
 // OAuthRegistrationPrefixRate from one client prefix, enough for a team
 // connecting its tools at once; OAuthRegistrationRate from every address,
 // far above what people connect and far below what fills the table
@@ -70,7 +70,7 @@ const (
 )
 
 // A connected tool's requests to read for its owner that wait for them, a
-// day per grant (ADR 0035, oauth.WithOwnerRequestLimit): each mails the
+// day per grant (docs/explanation/mcp-oauth.md, oauth.WithOwnerRequestLimit): each mails the
 // owner, and refusing one frees a waiting slot, so this bounds the mails
 // a tool sends; far above what an owner answers in a day.
 const (

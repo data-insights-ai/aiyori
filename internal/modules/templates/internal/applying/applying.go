@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package applying previews and applies a template (ADR 0039,
+// Package applying previews and applies a template (docs/explanation/templates.md,
 // "Applying", "Applied templates"): each part runs its own operation as
 // the applier, with the applier's rights and, with an API key, that
 // operation's scope; a template adds no permission of its own. What was
@@ -251,6 +251,6 @@ type AppliedPart struct {
 	// Joined is when the membership applying created began: taking it
 	// back names it, so a later membership of the same assistant stays.
 	Joined *time.Time `json:"joined,omitempty"`
-	// Hash is the content as written, for updating (ADR 0039).
+	// Hash is the content as written, for updating (docs/explanation/templates.md).
 	Hash string `json:"hash"`
 }

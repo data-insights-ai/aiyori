@@ -48,20 +48,6 @@ func (h *Handlers) CancelAgentTask(ctx context.Context, r api.CancelAgentTaskReq
 	return api.CancelAgentTask204Response{}, nil
 }
 
-// CreateAgentTask implements api.StrictServerInterface.
-func (h *Handlers) CreateAgentTask(ctx context.Context, r api.CreateAgentTaskRequestObject) (api.CreateAgentTaskResponseObject, error) {
-	b := r.Body
-	in := tasks.NewRecurring{Instruction: b.Instruction, First: b.FirstRunAt, Repeat: tasks.Repeat(b.Repeat), TimeZone: b.TimeZone}
-	if b.ChannelId != nil {
-		in.ChannelID = uuid.UUID(*b.ChannelId)
-	}
-	t, err := h.tasks.SetRecurring(ctx, uuid.UUID(b.AgentId), in)
-	if err != nil {
-		return nil, err
-	}
-	return api.CreateAgentTask201JSONResponse(toAssistantTask(t)), nil
-}
-
 func toAssistantTask(t tasks.AssistantTask) api.AgentTask {
 	out := api.AgentTask{
 		Id: types.UUID(t.ID), Kind: api.AgentTaskKind(t.Kind), AgentId: types.UUID(t.AssistantID), UserId: types.UUID(t.UserID),

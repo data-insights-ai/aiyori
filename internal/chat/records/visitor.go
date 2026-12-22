@@ -80,7 +80,7 @@ func (s *Service) VisitorTrace(ctx context.Context, visitorID uuid.UUID) (Visito
 // loses its messages and is archived under a neutral name, so nothing the
 // visitor wrote stays, the name included. Each channel touched is told
 // (messages.expired, channel.updated). What a legal hold covers stays, as
-// in every removal (ADR 0023): each step asks the holds in its own
+// in every removal (docs/explanation/legal-holds.md): each step asks the holds in its own
 // transaction under their lock (Kernel.HeldNow). It may run again; it
 // checks no caller.
 func (s *Service) EraseVisitor(ctx context.Context, visitorID uuid.UUID) error {

@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { messageAction, openPinned, openReleaseThread, send } from './chat';
 import { expectStatus, openConversation, openStatus } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a person sets a status, pins and saves a message, and sees who is here', async ({ page }) => {
   await join(page, 'Ada');

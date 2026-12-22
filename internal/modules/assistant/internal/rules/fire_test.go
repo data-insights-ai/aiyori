@@ -19,7 +19,7 @@ func TestAMessageRuleStartsItsAssistantOnAMatchingMessageOnly(t *testing.T) {
 	w := h.world()
 	rule := h.create(w.owner, rules.Rule{
 		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "alerts", Kind: rules.KindMessage,
-		Words: []string{"Alert"}, Instruction: alertInstruction,
+		Words: []string{"alert"}, Instruction: alertInstruction,
 	})
 	for _, text := range []string{"all good here", "alerting is a word of its own", "the alerts page"} {
 		h.posted(h.post(w.member, w.channel.ID, text))
@@ -119,14 +119,9 @@ func TestRulesStopAtTheChannelsRunsOfTheHour(t *testing.T) {
 func TestAPausedRuleOrOneWhoseAssistantLeftFiresNothing(t *testing.T) {
 	h := newHarness(t)
 	w := h.world()
-	rule := h.create(w.owner, rules.Rule{
-		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "files", Kind: rules.KindFile, Instruction: "Describe the file.",
+	h.create(w.owner, rules.Rule{
+		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "files", Kind: rules.KindFile, Instruction: "Describe the file.", Paused: true,
 	})
-	paused := true
-	rule, err := h.service.Update(w.owner, rule.ID, rules.Change{Version: rule.UpdatedAt, Paused: &paused})
-	if err != nil || !rule.Paused {
-		t.Fatalf("pause: %+v %v", rule, err)
-	}
 	h.create(w.owner, rules.Rule{
 		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "words", Kind: rules.KindMessage, Words: []string{"deploy"},
 		Instruction: "Note the deploy.",

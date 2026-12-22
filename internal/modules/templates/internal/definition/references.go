@@ -13,7 +13,7 @@ import (
 
 // A parameter is written {{params.<name>}}. A workflow writes a run's
 // values in the same braces ({{trigger.x}}); they never meet, as only a
-// reference that starts with params. is a template's (ADR 0039,
+// reference that starts with params. is a template's (docs/explanation/templates.md,
 // "Rendering").
 var (
 	paramRef   = regexp.MustCompile(`\{\{\s*params\.([^{}]*?)\s*\}\}`)

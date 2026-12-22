@@ -31,7 +31,7 @@ type BoundHooksParams struct {
 
 // The hooks a run passes: the organization's, its assistant's, and its
 // channel's or person's (a zero id names none), and the trust rules of
-// the person who asked, which hold wherever they ask (ADR 0031).
+// the person who asked, which hold wherever they ask (docs/explanation/trust-rules.md).
 func (q *Queries) BoundHooks(ctx context.Context, arg BoundHooksParams) ([]AssistantHook, error) {
 	rows, err := q.db.Query(ctx, boundHooks,
 		arg.AssistantID,

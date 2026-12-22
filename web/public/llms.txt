@@ -280,14 +280,10 @@ Incoming and outgoing webhooks, slash commands and the hosts integrations may re
 
 - `acceptChannelShare` (POST /api/v1/channels/{channelId}/share/accept, integrations:write): Connect the channel to another Aiyori workspace's invitation.
 - `createChannelShare` (POST /api/v1/channels/{channelId}/share, integrations:write): Invite another Aiyori workspace into the channel.
-- `createSlashCommand` (POST /api/v1/slash-commands, integrations:admin-write): Register a slash command that calls an outside URL.
-- `createWebhook` (POST /api/v1/channels/{channelId}/webhooks, integrations:write): Create an incoming or outgoing webhook for a channel.
 - `deleteAgentWebhook` (DELETE /api/v1/agents/{agentId}/webhook, integrations:write): Delete an external agent's webhook.
 - `deleteChannelShare` (DELETE /api/v1/channels/{channelId}/share, integrations:write): Stop sharing the channel, or withdraw its invitation.
 - `deleteMeetingApp` (DELETE /api/v1/meeting-apps/{tool}, integrations:admin-write): Remove a meeting tool.
 - `deleteMeetingFeed` (DELETE /api/v1/meeting-feeds/{feedId}, integrations:write): Disconnect a channel from a meeting tool.
-- `deleteSlashCommand` (DELETE /api/v1/slash-commands/{commandId}, integrations:admin-write): Remove a slash command.
-- `deleteWebhook` (DELETE /api/v1/webhooks/{webhookId}, integrations:write): Delete a webhook.
 - `getAgentWebhook` (GET /api/v1/agents/{agentId}/webhook, integrations:read): Get an external agent's webhook.
 - `getChannelShare` (GET /api/v1/channels/{channelId}/share, integrations:read): Get the channel's share with another Aiyori workspace.
 - `getGifImage` (GET /api/v1/gifs/{gifId}/image, integrations:read): Get a GIF from the provider through the server.
@@ -300,21 +296,12 @@ Incoming and outgoing webhooks, slash commands and the hosts integrations may re
 - `listMeetingApps` (GET /api/v1/meeting-apps, integrations:read): List the meeting tools whose transcripts come into channels that the workspace set up, with the URLs their apps need.
 - `listMeetingFeeds` (GET /api/v1/channels/{channelId}/meeting-feeds, integrations:read): List the meeting tools a channel is connected to.
 - `listMeetingImports` (GET /api/v1/meeting-feeds/{feedId}/imports, integrations:read): List the transcripts a feed brought or tries to bring, newest first.
-- `listSlashCommandDeliveries` (GET /api/v1/slash-commands/{commandId}/deliveries, integrations:admin-read): List a slash command's calls, newest first.
-- `listSlashCommands` (GET /api/v1/slash-commands, integrations:admin-read): List the slash commands integrations registered.
-- `listWebhookDeliveries` (GET /api/v1/webhooks/{webhookId}/deliveries, integrations:read): List a webhook's deliveries, newest first.
-- `listWebhooks` (GET /api/v1/channels/{channelId}/webhooks, integrations:read): List a channel's incoming and outgoing webhooks.
-- `resumeWebhook` (POST /api/v1/webhooks/{webhookId}/resume, integrations:write): Resume a paused webhook.
-- `rotateSlashCommandSecret` (POST /api/v1/slash-commands/{commandId}/secret, integrations:admin-write): Replace a slash command's signing secret.
-- `rotateWebhookSecret` (POST /api/v1/webhooks/{webhookId}/secret, integrations:write): Replace a webhook's token or signing secret.
 - `runCommand` (POST /api/v1/channels/{channelId}/commands, integrations:write): Run a slash command in a channel.
 - `searchGifs` (GET /api/v1/gifs, integrations:read): Search GIFs at the enabled provider.
 - `setMeetingApp` (PUT /api/v1/meeting-apps/{tool}, integrations:admin-write): Set up a meeting tool with the workspace's app, or replace its credentials.
 - `setMeetingCallSettings` (PUT /api/v1/meeting-call-settings/{tool}, integrations:admin-write): Set where the events of a call provider's calls come in, for their transcripts.
 - `updateGifSettings` (PATCH /api/v1/gif-settings, integrations:admin-write): Turn GIF search on or off, choose its provider or set its key.
 - `updateMeetingFeed` (PUT /api/v1/meeting-feeds/{feedId}, integrations:write): Replace a feed's settings, the assistant that summarizes and the meeting it is limited to.
-- `updateSlashCommand` (PATCH /api/v1/slash-commands/{commandId}, integrations:admin-write): Change a registered slash command.
-- `updateWebhook` (PATCH /api/v1/webhooks/{webhookId}, integrations:write): Change an outgoing webhook's URL or trigger words.
 
 ## API: compliance
 
@@ -334,13 +321,10 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `cancelAgentAnswer` (POST /api/v1/agent-answers/{answerId}/cancel, assistant:write): Cancel an assistant's answer that is still going.
 - `cancelAgentTask` (DELETE /api/v1/agent-tasks/{agentTaskId}, assistant:write): Cancel a follow-up, a recurring task or a long job.
 - `createAgentEvaluationSet` (POST /api/v1/agents/{agentId}/evaluation-sets, assistant:write): Save example questions to compare an assistant's versions on.
-- `createAgentEventRule` (POST /api/v1/agent-event-rules, assistant:write): Add an event rule to a channel the caller manages.
 - `createAgentHook` (POST /api/v1/agent-hooks, assistant:write): Add a rule hook to a scope the caller manages.
-- `createAgentTask` (POST /api/v1/agent-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
 - `decideAgentAnswerPreview` (PUT /api/v1/agent-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
 - `deleteAgentEvaluation` (DELETE /api/v1/agents/{agentId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
 - `deleteAgentEvaluationSet` (DELETE /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Delete a set.
-- `deleteAgentEventRule` (DELETE /api/v1/agent-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
 - `deleteAgentHook` (DELETE /api/v1/agent-hooks/{hookId}, assistant:write): Remove a rule hook of a scope the caller manages.
 - `deleteAnswerRating` (DELETE /api/v1/answers/{answerId}/rating, assistant:write): Withdraw the caller's rating of an answer.
 - `dismissCommandAnswer` (DELETE /api/v1/command-answers/{answerId}, assistant:write): Delete one of the caller's command answers.
@@ -351,7 +335,6 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `getCommandAnswer` (GET /api/v1/command-answers/{answerId}, assistant:read): Get one of the caller's private assistant answers, to a slash command or a translation.
 - `listAgentEvaluationSets` (GET /api/v1/agents/{agentId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
 - `listAgentEvaluations` (GET /api/v1/agents/{agentId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
-- `listAgentEventRules` (GET /api/v1/agent-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
 - `listAgentHookOwners` (GET /api/v1/agent-hooks/owners, assistant:read): List the channels or assistants the caller manages that have rule hooks, with how many each.
 - `listAgentHooks` (GET /api/v1/agent-hooks, assistant:read): List the rule hooks of one scope the caller manages, in the order they run.
 - `listAgentModels` (GET /api/v1/agent-models, assistant:read): List the chat models an assistant can use, or the embedding models of the workspace search.
@@ -370,7 +353,6 @@ AI assistants, users of kind assistant with a model and instructions, and their 
 - `takeOverAgentAnswer` (POST /api/v1/agent-answers/{answerId}/take-over, assistant:write): Take over an assistant's answer that is still going.
 - `translateMessage` (POST /api/v1/messages/{messageId}/translations, assistant:write): Translate a message, or its thread, for the caller alone.
 - `updateAgentEvaluationSet` (PUT /api/v1/agents/{agentId}/evaluation-sets/{setId}, assistant:write): Replace a set's name and questions.
-- `updateAgentEventRule` (PATCH /api/v1/agent-event-rules/{eventRuleId}, assistant:write): Change, pause or resume an event rule of a channel the caller manages.
 
 ## API: billing
 

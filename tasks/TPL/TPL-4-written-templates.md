@@ -5,7 +5,7 @@ status: open
 depends: [TPL-1]
 ---
 
-ADR 0039, "Shipped and written templates". Every member (no guest)
+docs/explanation/templates.md, "Shipped and written templates". Every member (no guest)
 writes templates of scope `person` or `workspace`; a team hands a setup
 that works to the next one as a file.
 

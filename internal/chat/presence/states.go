@@ -32,7 +32,7 @@ type State struct {
 
 // Grant is what a viewer may see of one person: their status always,
 // their presence when they share a conversation, their do not disturb
-// unless the viewer is a guest (ADR 0019).
+// unless the viewer is a guest (docs/explanation/guests.md).
 type Grant struct {
 	UserID       uuid.UUID
 	Presence     bool

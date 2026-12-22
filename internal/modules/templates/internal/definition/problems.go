@@ -17,7 +17,7 @@ import (
 // and for a workflow part, a workflow's (WorkflowProblemCode).
 type Problem = workflows.Problem
 
-// A template's own codes (ADR 0039): its definition, parameters and parts.
+// A template's own codes (docs/explanation/templates.md): its definition, parameters and parts.
 const (
 	CodeTemplateID       workflows.Code = "templateId"
 	CodeLanguages        workflows.Code = "languages"

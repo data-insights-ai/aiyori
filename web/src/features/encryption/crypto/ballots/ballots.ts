@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// A sealed poll's open ballots on the device (ADR 0038, "Polls, sealed"):
+// A sealed poll's open ballots on the device (docs/explanation/documents-and-polls.md, "Polls, sealed"):
 // a ballot names the poll and the choice, sealed under its epoch's ballot
 // secret and signed by the voting device's leaf (ballotSeal.ts), which
 // every member's device opens and tallies. The server checks only the

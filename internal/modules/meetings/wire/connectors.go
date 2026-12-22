@@ -14,7 +14,7 @@ import (
 )
 
 // connectorsOf is the connectors module's service, which keeps the
-// people's Google connections (ADR 0029).
+// people's Google connections (docs/explanation/connectors.md).
 func connectorsOf(core module.Core) (*connectors.Service, error) {
 	return module.Need[*connectors.Service](core, connectors.ModuleName)
 }

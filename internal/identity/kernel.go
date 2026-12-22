@@ -254,7 +254,7 @@ func JoinIDs(ids []uuid.UUID) string {
 }
 
 // Seen returns, for a guest, the accounts it may see (those it shares a
-// channel with, ADR 0019), and nil for everyone else, who sees everyone.
+// channel with, docs/explanation/guests.md), and nil for everyone else, who sees everyone.
 // Without the Channels port a guest sees only itself.
 func (k Kernel) Seen(ctx context.Context, p Principal) ([]uuid.UUID, error) { return k.s.seen(ctx, p) }
 

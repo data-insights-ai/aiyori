@@ -5,7 +5,7 @@ status: open
 depends: []
 ---
 
-ADR 0037, "Steps" (`post`), for a 0.5.x release. The call step, the webhook trigger, the
+docs/explanation/workflows.md, "Steps" (`post`), for a 0.5.x release. The call step, the webhook trigger, the
 webhook's message and its action URL shipped with #118; this is what is
 left of WF-13.
 

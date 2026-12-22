@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package agents is the agent as one thing (ADR 0040, "One thing: the
+// Package agents is the agent as one thing (docs/explanation/agents.md, "One thing: the
 // agent"): createAgent, getAgent with a hosted agent's settings,
 // updateAgent, disableAgent, enableAgent and getAgentCapabilities for
 // every runtime. It decides nothing of its own: each step is the

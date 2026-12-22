@@ -10,7 +10,7 @@ import (
 
 // Connection is a person's own connection to a Google account, with which
 // their calendar, Drive, documents and mail are read and changed in their
-// name. The connectors module keeps it with its tokens (ADR 0029: Google
+// name. The connectors module keeps it with its tokens (docs/explanation/connectors.md: Google
 // is a built-in connector there); this module keeps none. Account is the
 // address Google confirmed, Access what the person lets Aiyori use,
 // Scopes what the grant holds.

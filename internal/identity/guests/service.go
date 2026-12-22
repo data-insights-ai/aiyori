@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package guests is the access of guests (ADR 0019), people from outside
+// Package guests is the access of guests (docs/explanation/guests.md), people from outside
 // the organization in the channels they were invited to: when it ends, an
 // admin extending it, the sweep disabling a guest whose time is up, and
 // the channels a guest's invitation names, which chat adds it to. The

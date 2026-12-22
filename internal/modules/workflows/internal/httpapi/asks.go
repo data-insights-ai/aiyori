@@ -30,7 +30,7 @@ func (h *Handlers) Proposals() Proposals { return Proposals{h} }
 
 // Kinds implements waiting.Source.
 func (Proposals) Kinds() []waiting.Kind {
-	return []waiting.Kind{waiting.KindAsk, waiting.KindCallConfirm}
+	return []waiting.Kind{waiting.KindAsk, waiting.KindCallConfirm, waiting.KindWorkflowReview}
 }
 
 // Scopes implements waiting.Source: both are only read here.
@@ -43,6 +43,10 @@ func (s Proposals) Waiting(ctx context.Context, l waiting.Listing) ([]waiting.Pr
 	var after waiting.Key
 	if l.After != nil {
 		after = *l.After
+	}
+	if l.Kind == waiting.KindWorkflowReview {
+		list, err := s.h.service.Reviewing(ctx, l.ChannelID, after.At, after.ID, l.Limit)
+		return mapped(list, s.reviewWaiting(ctx)), err
 	}
 	if l.Kind == waiting.KindCallConfirm {
 		list, err := s.h.service.Unconfirming(ctx, l.ChannelID, after.At, after.ID, l.Limit)
@@ -63,7 +67,7 @@ func (s Proposals) Proposal(ctx context.Context, id uuid.UUID) (waiting.Proposal
 	}
 	u, err := s.h.service.UnconfirmedOne(ctx, id)
 	if errors.Is(err, workflows.ErrNotFound) {
-		return waiting.Proposal{}, false, nil
+		return s.reviewOne(ctx, id)
 	}
 	if err != nil {
 		return waiting.Proposal{}, false, err
@@ -103,5 +107,32 @@ func callConfirmWaiting(u workflows.Unconfirmed) waiting.Proposal {
 		Details: api.WorkflowCallConfirmation{
 			WorkflowId: types.UUID(u.WorkflowID), Scope: api.WorkflowScope(u.Scope), Name: u.Name, Version: u.Version,
 		},
+	}
+}
+
+// reviewOne is the caller's own workflow id that waits for them to check
+// it, as a proposal.
+func (s Proposals) reviewOne(ctx context.Context, id uuid.UUID) (waiting.Proposal, bool, error) {
+	r, err := s.h.service.ReviewingOne(ctx, id)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return waiting.Proposal{}, false, nil
+	}
+	if err != nil {
+		return waiting.Proposal{}, false, err
+	}
+	return s.reviewWaiting(ctx)(r), true, nil
+}
+
+// reviewWaiting is a workflow that waits for its person to check it: they
+// proposed it themselves, as the recurring task it was copied from was
+// theirs, and decide it by enabling or deleting it.
+func (Proposals) reviewWaiting(ctx context.Context) func(workflows.Review) waiting.Proposal {
+	p, _ := identity.PrincipalFrom(ctx)
+	return func(r workflows.Review) waiting.Proposal {
+		return waiting.Proposal{
+			ID: r.WorkflowID, Kind: waiting.KindWorkflowReview, ProposedBy: p.UserID, CreatedAt: r.CreatedAt,
+			DecidedWhere: "by enabling or deleting the workflow (updateWorkflow, deleteWorkflow)",
+			Details:      api.WorkflowReview{WorkflowId: types.UUID(r.WorkflowID), Name: r.Name},
+		}
 	}
 }

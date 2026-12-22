@@ -16,7 +16,7 @@ const EventSettingsChanged = "agent_settings.changed"
 
 // EventRuntimeChanged tells everyone signed in, on the directory, that an
 // agent's runtime may have changed: its owner opted in or out of the
-// envelope, or its webhook was added or removed (the integrations module
+// envelope or changed who may ask it, or its webhook was added or removed (the integrations module
 // writes it then). It names the agent only (userId); the web app
 // refetches the directory's entry, whose badge and mention list show the
 // runtime. Keyless is no change: a workflow's account is keyless from

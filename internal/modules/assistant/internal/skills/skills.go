@@ -3,7 +3,7 @@
 // Package skills keeps the assistants' skills: folders in the Agent Skills
 // format (agentskills.io) bound to the organization, a channel, a person
 // or an assistant, validated, pinned by the digest of their files and
-// used in a run only once approved (docs/adr/0010-agent-capabilities.md).
+// used in a run only once approved (docs/explanation/agent-tools.md).
 package skills
 
 import (
@@ -25,7 +25,7 @@ const (
 	ScopeAssistant    Scope = "assistant"
 )
 
-// Network is what a skill declares its scripts need (ADR 0010): offline,
+// Network is what a skill declares its scripts need (docs/explanation/agent-tools.md): offline,
 // the default, whose scripts reach nothing, or the internet, whose
 // scripts reach public addresses only; each runs on a server of its own.
 type Network string
@@ -37,7 +37,7 @@ const (
 )
 
 // API is what a skill declares its scripts read of Aiyori through the
-// API (ADR 0010): nothing, the default, or read, the run's channel through
+// API (docs/explanation/agent-tools.md): nothing, the default, or read, the run's channel through
 // a key made for the run once the person who asked agreed. Only an
 // internet skill may declare it: an offline sandbox reaches nothing.
 type API string
@@ -85,7 +85,7 @@ type Source struct {
 func (s Skill) Approved() bool { return s.ApprovedDigest != "" && s.ApprovedDigest == s.Digest }
 
 // NeedsAdmin reports whether only an admin may approve it: a skill with
-// scripts runs code (ADR 0010).
+// scripts runs code (docs/explanation/agent-tools.md).
 func (s Skill) NeedsAdmin() bool { return s.Scripts }
 
 // File is one file of a skill, its path relative to the skill's folder.

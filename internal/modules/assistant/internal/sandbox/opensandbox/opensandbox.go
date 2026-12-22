@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package opensandbox runs a skill's script in an OpenSandbox sandbox
-// (github.com/opensandbox-group/OpenSandbox, release 1.3.0; ADR 0010): it
+// (github.com/opensandbox-group/OpenSandbox, release 1.3.0; docs/explanation/agent-tools.md): it
 // implements assistant.Sandbox on the lifecycle API of the OpenSandbox
 // server and the execd API inside each sandbox, which the server proxies
 // to on the sandbox's internal network. A server runs one sandbox at a
-// time, which has its network to itself (ADR 0010); every sandbox gets an
+// time, which has its network to itself (docs/explanation/agent-tools.md); every sandbox gets an
 // execd token of its own and is removed after its one command.
 package opensandbox
 
@@ -72,7 +72,7 @@ type Config struct {
 	Image string
 	// Proxy, when set, is the only way out of the server's sandboxes, an
 	// http URL a script's HTTP_PROXY and HTTPS_PROXY name: the internet
-	// server's (ADR 0010). The offline server's sandboxes have none.
+	// server's (docs/explanation/agent-tools.md). The offline server's sandboxes have none.
 	Proxy string
 	// Poll is how often execd is asked whether it is ready; 200ms when 0.
 	Poll time.Duration
@@ -130,7 +130,7 @@ func (c *Client) Run(ctx context.Context, s sandbox.SandboxSpec) (sandbox.Sandbo
 	}
 	defer c.remove(context.WithoutCancel(ctx), id)
 	// The server proxies to execd on the sandbox's internal network,
-	// where no port is published (ADR 0010).
+	// where no port is published (docs/explanation/agent-tools.md).
 	at := c.base.JoinPath("v1", "sandboxes", id, "proxy", strconv.Itoa(execdPort))
 	e := &execd{client: c.http, base: at, token: token, poll: c.cfg.Poll, env: c.env()}
 	if err := e.ready(ctx); err != nil {
@@ -195,7 +195,7 @@ func (c *Client) env() map[string]string {
 // clear removes the sandboxes this server still has of earlier runs, whose
 // removal failed or whose job stopped: admission gives a server one run
 // at a time, so each is a leftover, and no sandbox may share its network
-// with another (ADR 0010). A failure fails the run before it starts.
+// with another (docs/explanation/agent-tools.md). A failure fails the run before it starts.
 func (c *Client) clear(ctx context.Context) error {
 	var out struct {
 		Items []struct {

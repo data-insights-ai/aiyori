@@ -40,8 +40,8 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `AUDIT_CUT_SIGNING_KEY` | PEM Ed25519 private key `audit-cut` signs with (created) |
 | `AUDIT_CUT_VERIFYING_KEY` | PEM Ed25519 public key `audit-prune` verifies with |
 | `INTEGRATION_KEY` | 64 hex digits, derives the signing secrets of webhooks and slash commands (created); a new key changes every secret |
-| `SECRETS_KEK` | 64 hex digits, wraps sign-on providers' client secrets and built-in connectors' and meeting feeds' tokens (ADR 0015; created); back it up |
-| `AI_KEYS_PUBLIC_KEY` | PEM X25519 public key the api seals AI provider keys and remote connectors' tokens with (ADR 0005, 0029; created) |
+| `SECRETS_KEK` | 64 hex digits, wraps sign-on providers' client secrets and built-in connectors' and meeting feeds' tokens ([Single sign-on](../explanation/sign-on.md); created); back it up |
+| `AI_KEYS_PUBLIC_KEY` | PEM X25519 public key the api seals AI provider keys and remote connectors' tokens with ([How assistants are built](../explanation/assistants.md#who-pays), [Connectors](../explanation/connectors.md); created) |
 | `SECRETS_KEKS_OLDER` | earlier keys, newest first, one per line, until `aiyori rekey` re-wrapped; empty or `none` until the first rotation |
 | `SCHEDULED_MESSAGES_INTERVAL` | how often due scheduled messages are sent (default `15s`) |
 | `REMINDERS_INTERVAL` | how often due reminders are checked (default `15s`) |
@@ -88,7 +88,7 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `AI_COMMAND_ANSWER_TTL` | how long a personal slash command's answer stays in Redis (default `10m`) |
 | `AI_EVALUATIONS_PER_PERSON_PER_HOUR` | assistant evaluations one person starts per hour (default `3`) |
 | `AI_SEARCH_WAIT` | how long `searchWorkspace` waits for its question's embedding (default `10s`) |
-| `AI_WORKSPACE_MAX_MB` | most MB of an assistant workspace (ADR 0030; default `25`, at most `200`) |
+| `AI_WORKSPACE_MAX_MB` | most MB of an assistant workspace ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace); default `25`, at most `200`) |
 | `AI_WORKSPACE_TTL` | how long an unused workspace stays (default `168h`) |
 | `LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
 | `SWITCHED_OFF` | comma-separated kill switches held off whatever admins set: modules (`integrations`) or parts (`assistant.runs`); set it on api and work alike; it is one process's and pauses no queue, see OPERATIONS.md, Kill switches |
@@ -110,10 +110,10 @@ counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` a
 | Variable | Meaning |
 |---|---|
 | `REDIS_USERNAME`, `REDIS_PASSWORD` | the work role's Redis ACL user |
-| `AI_KEYS_PRIVATE_KEY` | PEM X25519 private key that opens AI provider keys and remote connectors' tokens (ADR 0005; created); back it up |
+| `AI_KEYS_PRIVATE_KEY` | PEM X25519 private key that opens AI provider keys and remote connectors' tokens ([How assistants are built](../explanation/assistants.md#who-pays); created); back it up |
 | `AI_KEYS_PRIVATE_KEYS_OLDER` | earlier private keys, newest first, PEM blocks one after another, until `aiyori rekey` re-wrapped; empty or `none` until the first rotation |
 | `AI_KEYS_KEK`, `AI_KEYS_KEKS_OLDER` | the symmetric key the pair replaced and its earlier keys: they only open, until `aiyori rekey` moved what they sealed; empty or `none` once it did |
-| `AI_ORGANIZATION_KEY` | fallback key for test hosts while admins stored none (ADR 0005) |
+| `AI_ORGANIZATION_KEY` | fallback key for test hosts while admins stored none ([How assistants are built](../explanation/assistants.md#who-pays)) |
 | `UPLOAD_MAX_AGE` | how long an upload may wait for a message (default `24h`) |
 | `UPLOAD_PURGE_INTERVAL` | how often the purge runs (default `10m`) |
 | `AI_MAX_RUNS` | model calls at once per work process (default `4`) |
@@ -132,14 +132,14 @@ counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` a
 | `AI_CONTEXT_TOKENS`, `AI_CONTEXT_MESSAGES` | conversation tokens sent to the model (default `64000`) and messages a run reads (default `1000`) |
 | `AI_STREAM_FLUSH` | how often a streaming answer is stored (default `700ms`) |
 | `AI_FAKE_DELAY` | pause between words with `fake` or `scripted` (default none) |
-| `SANDBOX_URL`, `SANDBOX_INTERNET_URL` | comma-separated OpenSandbox servers for offline and internet skills (ADR 0010); empty (default) offers none |
+| `SANDBOX_URL`, `SANDBOX_INTERNET_URL` | comma-separated OpenSandbox servers for offline and internet skills ([Agent tools and sandbox](../explanation/agent-tools.md)); empty (default) offers none |
 | `SANDBOX_API_KEY_<n>`, `SANDBOX_INTERNET_API_KEY_<n>` | API key of the n-th server of `SANDBOX_URL` and `SANDBOX_INTERNET_URL`, from 1, each its own (created as files) |
 | `SANDBOX_INTERNET_PROXY` | required with `SANDBOX_INTERNET_URL`: one `sandbox-proxy` per server, in order |
 | `SANDBOX_PROXY_SECRET` | shared with `sandbox-proxy`, signs a run's proxy credential (created as a file) |
 | `SANDBOX_IMAGE` | image of scripts and commands, pinned by digest (default a Python slim image) |
 | `BROWSER_IMAGE` | Playwright MCP image of a browser, pinned by digest (default `mcr.microsoft.com/playwright/mcp:v0.0.86`) |
 | `BROWSER_CPU_MILLIS`, `BROWSER_MEMORY_MIB`, `BROWSER_TIMEOUT` | one browser run (default `1000`, `1536`, `2m`) |
-| `SANDBOX_COMMAND_CPU_MILLIS`, `SANDBOX_COMMAND_MEMORY_MIB`, `SANDBOX_COMMAND_TIMEOUT` | one assistant command (ADR 0030; default `1000`, `1024`, `5m`) |
+| `SANDBOX_COMMAND_CPU_MILLIS`, `SANDBOX_COMMAND_MEMORY_MIB`, `SANDBOX_COMMAND_TIMEOUT` | one assistant command ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace); default `1000`, `1024`, `5m`) |
 | `AI_WEB_SEARCH_URL` | SearXNG server for `web_search` where the provider has none; empty (default): only Anthropic models search |
 | `SANDBOX_INPUTS_URL` | the api over mutual TLS for sandboxes' inputs and tools (Compose `https://api:8443`) |
 | `SANDBOX_CPU_MILLIS`, `SANDBOX_MEMORY_MIB` | all sandboxes together (default `2000`, `4096`) |
@@ -148,7 +148,7 @@ counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` a
 
 ## sandbox-proxy
 
-The only way out of internet skills' sandboxes (ADR 0010).
+The only way out of internet skills' sandboxes ([Agent tools and sandbox](../explanation/agent-tools.md)).
 
 | Variable | Meaning |
 |---|---|
@@ -158,7 +158,7 @@ The only way out of internet skills' sandboxes (ADR 0010).
 
 ## docker-proxy
 
-The only holder of the Docker socket, for OpenSandbox (ADR 0010).
+The only holder of the Docker socket, for OpenSandbox ([Agent tools and sandbox](../explanation/agent-tools.md)).
 
 | Variable | Meaning |
 |---|---|

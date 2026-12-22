@@ -5,7 +5,7 @@ status: open
 depends: [TPL-10]
 ---
 
-ADR 0039, "Applied templates". Nothing updates by itself; an update
+docs/explanation/templates.md, "Applied templates". Nothing updates by itself; an update
 runs as the caller with the rights applying needs, and keeps what
 people edited. Removing an applied template is done
 (`removeAppliedAgentTemplate`); `archiveChannels` comes with the

@@ -36,7 +36,7 @@ const maxWorkspaceMB = 200
 const workspaceSweepEvery = time.Hour
 
 // workspaceConfig is the assistant workspace's bounds (AI_WORKSPACE_*)
-// and the web search backend (AI_WEB_SEARCH_URL), ADR 0030.
+// and the web search backend (AI_WEB_SEARCH_URL), docs/explanation/agent-tools.md#the-workspace.
 type workspaceConfig struct {
 	bounds    workfiles.Bounds
 	searchURL string

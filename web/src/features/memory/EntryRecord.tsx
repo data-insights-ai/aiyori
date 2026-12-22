@@ -48,7 +48,7 @@ export function useEntryFacts(e: ChannelEntry): string[] {
 }
 
 /** Accepts a proposal, or confirms an entry automation put in effect
- * (ADR 0038): both mark it confirmed. An action item without an owner or
+ * (docs/explanation/documents-and-polls.md): both mark it confirmed. An action item without an owner or
  * a day goes through the dialog, which asks for them. Its name holds the
  * entry's words, as the row's one action. */
 export function ConfirmButton({

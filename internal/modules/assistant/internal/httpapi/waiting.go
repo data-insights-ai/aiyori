@@ -34,8 +34,7 @@ func (Proposals) Kinds() []waiting.Kind {
 }
 
 // Scopes implements waiting.Source. Approving a call needs
-// assistant-confirmation:write on top, which nothing stands in for (ADR
-// 0031).
+// assistant-confirmation:write on top, which nothing stands in for (docs/explanation/trust-rules.md).
 func (Proposals) Scopes() waiting.Scopes {
 	return waiting.Scopes{
 		Read:  []string{identity.ScopeSkillRead, identity.ScopeAssistantRead},

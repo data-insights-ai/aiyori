@@ -149,7 +149,7 @@ func (s *isolation) proxy() string {
 // metadata address, nor directly anything. Neither reaches a service of
 // Aiyori, the host or another sandbox, while each server reaches its
 // own sandbox's execd. The listeners answer from their own networks, so
-// a failed probe is the network's doing (docs/adr/0010-agent-capabilities.md).
+// a failed probe is the network's doing (docs/explanation/agent-tools.md).
 func TestASandboxReachesOnlyWhatItsKindAllows(t *testing.T) {
 	s := newIsolation(t)
 	listen := func(port int) string { return fmt.Sprintf("while true; do nc -l -p %d -e true; done", port) }
@@ -196,7 +196,7 @@ func TestASandboxReachesOnlyWhatItsKindAllows(t *testing.T) {
 // apart checks that no sandbox reaches a port another sandbox listens on,
 // each on its server's network, nor through the proxy, while each
 // server, on sandbox-control and its sandbox's network as compose.yaml
-// puts it, still reaches its own sandbox's execd (ADR 0010).
+// puts it, still reaches its own sandbox's execd (docs/explanation/agent-tools.md).
 func (s *isolation) apart(proxyURL string) {
 	s.t.Helper()
 	const execd = 44772

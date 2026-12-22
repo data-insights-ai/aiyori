@@ -19,7 +19,7 @@ const joinRoute = createRoute({
   component: lazyRouteComponent(() => import('./signin/JoinPage'), 'JoinPage'),
 });
 
-// The consent page of an MCP client (ADR 0035), in the signed-in frame:
+// The consent page of an MCP client (docs/explanation/mcp-oauth.md), in the signed-in frame:
 // the authorization endpoint sends the browser here.
 const connectRoute = createRoute({
   getParentRoute: () => signedInRoute,

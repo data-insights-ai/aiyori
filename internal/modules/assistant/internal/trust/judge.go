@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// The bounds of the judge (ADR 0031): what it reads and writes.
+// The bounds of the judge (docs/explanation/trust-rules.md): what it reads and writes.
 // JudgeTokens bounds its answer.
 const (
 	judgeRequest = 4000

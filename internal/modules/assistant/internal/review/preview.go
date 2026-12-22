@@ -11,7 +11,7 @@ import (
 
 // Preview is the finished text of an answer held for the person it is
 // for (chat.Answer.HeldFor): its run read their own calendar, Drive or
-// mail where others read, so they post it or keep it (ADR 0005). For,
+// mail where others read, so they post it or keep it (docs/explanation/assistants.md#who-pays). For,
 // AssistantID and ChannelID are its run's grant's, which the api wrote.
 type Preview struct {
 	ReplyID     uuid.UUID

@@ -13,7 +13,7 @@ import { state } from '../chat/mocks/chatState';
 type Channel = components['schemas']['Channel'];
 
 // What automation wrote in #engineering's record on the mocks, a channel
-// that acts (ADR 0038): the daily standup's decision from the deploy
+// that acts (docs/explanation/documents-and-polls.md): the daily standup's decision from the deploy
 // bot's message is in effect and not confirmed; the release helper's
 // question for Ada from Devika's message waits, since a URL in it came
 // only from the deploy bot's message and a tool's result.
@@ -125,7 +125,7 @@ test('the record of a channel one may not post in offers no action on an entry',
   }
 });
 
-// ADR 0038: a person accepts a proposal; confirming marks an entry that is
+// docs/explanation/documents-and-polls.md: a person accepts a proposal; confirming marks an entry that is
 // in effect already.
 test('a proposal is accepted, and an entry automation put in effect is confirmed', async () => {
   const { proposed, decisions } = await openRecord();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package runfiles is the api's internal routes of a sandbox run's files and
-// keys and the work role's client of them (docs/adr/0010-agent-capabilities.md):
+// keys and the work role's client of them (docs/explanation/agent-tools.md):
 // a script's input files and its run's key go out to the work role, a run's
 // files come in from it. Only the work role's certificate reaches them
 // (the module's Endpoint, x-access internal).
@@ -31,14 +31,14 @@ import (
 )
 
 // inputsPath is the api's internal route that gives the work role a
-// running script's input file (ADR 0010). Only the work role's
+// running script's input file (docs/explanation/agent-tools.md). Only the work role's
 // certificate reaches it; web's, which every browser request carries,
 // does not.
 const inputsPath = "/internal/sandbox-runs/{run}/inputs/{file}"
 
 // outputsPath is the api's internal route that takes a running sandbox
 // run's file (a browser's screenshot, a script's result) from the work
-// role and attaches it to the run's answer (ADR 0010); only the work role's certificate reaches it.
+// role and attaches it to the run's answer (docs/explanation/agent-tools.md); only the work role's certificate reaches it.
 const outputsPath = "/internal/sandbox-runs/{run}/outputs"
 
 // fileNameHeader carries a run file's name, URL-encoded.

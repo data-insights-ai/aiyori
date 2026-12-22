@@ -9,7 +9,8 @@ import {
   signedOut,
   signOut,
 } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The sign-in page asks who is signed in before anyone is: 401.
 test.use({ failingRequests: [signedOut] });

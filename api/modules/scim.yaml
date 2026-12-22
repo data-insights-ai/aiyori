@@ -1,4 +1,4 @@
-# The scim module's part of the contract (internal/modules/scim, ADR 0020,
+# The scim module's part of the contract (internal/modules/scim, docs/explanation/provisioning.md,
 # docs/adr/0018-feature-modules.md): the connections admins create for a
 # sign-on provider's provisioning, and the SCIM 2.0 endpoint (RFC 7643,
 # RFC 7644) outside the contract, which only a connection's key reaches.

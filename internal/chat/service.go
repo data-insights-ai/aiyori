@@ -247,8 +247,7 @@ func (s *Service) Readable(ctx context.Context, userID, channelID uuid.UUID) err
 	return err
 }
 
-// Invitable is Readable for a channel a guest may be invited to (ADR
-// 0019): never a direct conversation, which answers ErrNotFound like one
+// Invitable is Readable for a channel a guest may be invited to (docs/explanation/guests.md): never a direct conversation, which answers ErrNotFound like one
 // the account does not read. It checks no caller.
 func (s *Service) Invitable(ctx context.Context, userID, channelID uuid.UUID) error {
 	role, err := s.roleOf(ctx, userID)
@@ -271,7 +270,7 @@ func (s *Service) Invitable(ctx context.Context, userID, channelID uuid.UUID) er
 }
 
 // CoMembers lists the accounts in a channel with userID, for identity,
-// which shows a guest only those (ADR 0019). It checks no caller.
+// which shows a guest only those (docs/explanation/guests.md). It checks no caller.
 func (s *Service) CoMembers(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	return s.store.CoMembers(ctx, userID)
 }

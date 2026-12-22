@@ -16,7 +16,7 @@ import (
 // Type is a parameter's type: what its value is and which fields take it.
 type Type string
 
-// The parameter types (ADR 0039, "Definition").
+// The parameter types (docs/explanation/templates.md, "Definition").
 const (
 	TypeChannel   Type = "channel"
 	TypeChannels  Type = "channels"
@@ -46,7 +46,7 @@ const (
 	// a person goes, as a workflow takes it.
 	maxExampleLabel = 40
 	// maxTargets is how many channels, people or addresses one parameter
-	// holds; the policy narrows it (ADR 0039, "Policy and limits").
+	// holds; the policy narrows it (docs/explanation/templates.md, "Policy and limits").
 	maxTargets = 10
 	maxWords   = 20
 	maxWordLen = 50

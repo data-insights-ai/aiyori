@@ -7,7 +7,6 @@ package postgres_test
 import (
 	"bytes"
 	"context"
-	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -65,43 +64,63 @@ func TestIntegrationFlowsAgainstPostgreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks := webhooks.NewService(service, integrationstest.Creators{Accounts: accounts}, nil)
-	webhookLifecycle(t, hooks, asAda, c.ID)
-	deliveries(t, hooks, store, chats, asAda, c.ID)
-	commands(t, slashcommands.NewService(service, hooks), asAdmin)
+	old := legacy{service: service, chats: chats, accounts: accounts}
+	webhookLifecycle(t, hooks, old, asAda, c.ID)
+	deliveries(t, hooks, old, store, chats, asAda, c.ID)
+	commands(t, slashcommands.NewService(service, hooks), old, asAdmin)
 }
 
-func webhookLifecycle(t *testing.T, service *webhooks.Service, ctx context.Context, channelID uuid.UUID) {
+// legacy stores webhooks and commands as release 0.4.9 created them: no
+// operation creates one since 0.5.0, but its rows are still served
+// (ADR 0037).
+type legacy struct {
+	service  *integrations.Service
+	chats    chattest.Chats
+	accounts chattest.Accounts
+}
+
+func (l legacy) store(t *testing.T, ctx context.Context, i integrations.Integration, e integrations.Event) integrations.Issued {
 	t.Helper()
-	in, err := service.CreateWebhook(ctx, channelID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	i.ID, i.AccountID, i.CreatedBy, i.CreatedAt = uuid.NewV7(), uuid.NewV7(), p.UserID, time.Now()
+	l.accounts[i.AccountID] = true
+	if i.ChannelID != (uuid.UUID{}) {
+		if _, err := l.chats.AddMember(ctx, i.ChannelID, i.AccountID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	issued, err := l.service.Issue(&i)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.service.Insert(ctx, e, i); err != nil {
+		t.Fatal(err)
+	}
+	return issued
+}
+
+func webhookLifecycle(t *testing.T, service *webhooks.Service, old legacy, ctx context.Context, channelID uuid.UUID) {
+	t.Helper()
+	in := old.store(t, ctx, integrations.Integration{Kind: integrations.KindIncoming, Name: "Bot", ChannelID: channelID}, integrations.WebhooksEvent(channelID))
 	if err := service.VerifyToken(ctx, in.ID, in.Secret); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.Receive(ctx, in.ID, webhooks.IncomingMessage{Markdown: "from outside"}); err != nil {
 		t.Errorf("receive: %v", err)
 	}
-	if _, err := service.RotateWebhookSecret(ctx, in.ID); err != nil {
-		t.Errorf("rotate: %v", err)
-	}
-	if err := service.DeleteWebhook(ctx, in.ID); err != nil {
+	if err := old.service.Delete(ctx, integrations.WebhooksEvent(channelID), in.Integration); err != nil {
 		t.Errorf("delete: %v", err)
 	}
 }
 
-func deliveries(t *testing.T, service *webhooks.Service, store *postgres.Store, chats chattest.Chats, ctx context.Context, channelID uuid.UUID) {
+func deliveries(t *testing.T, service *webhooks.Service, old legacy, store *postgres.Store, chats chattest.Chats, ctx context.Context, channelID uuid.UUID) {
 	t.Helper()
-	words := []string{"deploy"}
-	out, err := service.CreateWebhook(ctx, channelID, integrations.NewWebhook{
-		Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/", TriggerWords: []string{"x"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.UpdateWebhook(ctx, out.ID, integrations.WebhookChange{TriggerWords: &words}); err != nil {
-		t.Fatal(err)
-	}
+	out := old.store(t, ctx, integrations.Integration{
+		Kind: integrations.KindOutgoing, Name: "CI", ChannelID: channelID, URL: "https://ci.example.org/", TriggerWords: []string{"deploy"},
+	}, integrations.WebhooksEvent(channelID))
 	m, err := chats.Post(ctx, channelID, chat.NewMessage{Markdown: "deploy prod"})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +133,7 @@ func deliveries(t *testing.T, service *webhooks.Service, store *postgres.Store, 
 	if n, err := service.DeliverDue(ctx); n != 1 || err != nil {
 		t.Fatalf("delivered %d, %v", n, err)
 	}
-	page, err := service.WebhookDeliveries(ctx, out.ID, uuid.UUID{}, 10)
+	page, err := old.service.Deliveries(ctx, out.ID, uuid.UUID{}, 10)
 	if err != nil || len(page.Items) != 1 || page.Items[0].Status != egress.DeliveryDelivered || page.Items[0].StatusCode != 204 {
 		t.Errorf("log %+v, %v", page.Items, err)
 	}
@@ -123,24 +142,17 @@ func deliveries(t *testing.T, service *webhooks.Service, store *postgres.Store, 
 	}
 }
 
-func commands(t *testing.T, service *slashcommands.Service, ctx context.Context) {
+func commands(t *testing.T, service *slashcommands.Service, old legacy, ctx context.Context) {
 	t.Helper()
-	in := integrations.NewCommand{Name: "deploy", Description: "Deploy", ArgumentHint: "<env>", URL: "https://cmd.example.org/", Visibility: module.SlashPublic}
-	cmd, err := service.CreateCommand(ctx, in)
-	if err != nil {
-		t.Fatal(err)
+	cmd := old.store(t, ctx, integrations.Integration{
+		Kind: integrations.KindCommand, Name: "deploy", Description: "Deploy", ArgumentHint: "<env>", URL: "https://cmd.example.org/",
+		Visibility: module.SlashPublic, Privileged: true,
+	}, integrations.CommandsEvent())
+	names, err := service.Registered().Names(ctx)
+	if err != nil || len(names) != 1 || names[0] != "deploy" {
+		t.Errorf("commands %v, %v", names, err)
 	}
-	if _, err := service.CreateCommand(ctx, in); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("a taken name: %v", err)
-	}
-	private := module.SlashPrivate
-	if _, err := service.UpdateCommand(ctx, cmd.ID, integrations.CommandChange{Visibility: &private}); err != nil {
-		t.Errorf("update: %v", err)
-	}
-	if list, err := service.RegisteredCommands(ctx); err != nil || len(list) != 1 || list[0].Visibility != private {
-		t.Errorf("commands %+v, %v", list, err)
-	}
-	if err := service.DeleteCommand(ctx, cmd.ID); err != nil {
+	if err := old.service.Delete(ctx, integrations.CommandsEvent(), cmd.Integration); err != nil {
 		t.Errorf("delete: %v", err)
 	}
 }

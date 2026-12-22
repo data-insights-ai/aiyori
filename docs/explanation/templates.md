@@ -1,0 +1,321 @@
+# Templates
+
+The decision is part of [ADR 0037](../adr/0037-workflows.md); this page holds how it works and why.
+
+A new workspace has channels and an AI key, and no assistant that does
+anything by itself. Setting one up takes an assistant with a model and
+instructions, a place it is a member of, a workflow that starts it and,
+for some uses, a skill or a document: several screens and knowledge of
+each. Teams should see within minutes what Aiyori does beyond a chat,
+and a team that built a setup that works should be able to hand it to
+the next team.
+
+## A template is a bundle and owns no engine
+
+A **template** is a definition that names, for one use, an assistant
+and the **parts** around it:
+
+| Part | Is | Created through |
+|---|---|---|
+| `channel` | a new public or private channel with a name, a topic and labels (ADR 0037), its members and its invited guests | `createChannel`, `addChannelMember`, `createInvites` |
+| `agent` | a new agent that runs in Aiyori, with model and instructions, or an existing one | `createAgent` |
+| `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
+| `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
+| `skill` | an Agent Skills folder bound to the assistant | `createSkill`, `approveSkill` |
+| `document` | a new document, or text for a section of the channel's document | [Record, documents and polls](../explanation/documents-and-polls.md)'s create and edit operations |
+
+Triggers, schedules, waiting, retries and steps belong to workflows
+(ADR 0037). A template holds none: once applied, its workflow is an
+ordinary workflow, its assistant an ordinary assistant, its document an
+ordinary document, each listed, edited, paused and removed where every
+other is. No run reads a template's tables, and removing the templates
+module changes nothing that was applied.
+
+Trust rules and observe mode are never parts: a trust rule needs a
+browser session ([Trust rules](../explanation/trust-rules.md)), and observe mode spends the channel side's
+money on every message. Both stay a step a person takes by hand. AI
+keys, connector sign-ins and policies are no part kinds either: they
+create access (ADR 0009), and applying has to work with an API key. A
+guest invitation creates access too: it is part of applying only in an
+admin's browser session (below).
+
+## Definition
+
+One document with one schema, whoever wrote it: `id`, `version` (a
+whole number that rises with every change), title, summary and
+parameter labels per language, the parameters, and the parts. A
+`workflow` part holds the JSON of `createWorkflow`, with its kinds from
+`listWorkflowKinds`.
+
+A parameter has a name and a type: `channel`, `channels`, `person`,
+`people`, `addresses` (guests to invite),
+`text` (with a maximum length), `words`, `timeOfDay`, `weekdays`,
+`timeZone`, `choice`. A definition has no conditions and no loops
+beyond "one part per chosen channel".
+
+**Rendering.** A parameter is written between double braces as
+`params.<name>`. ADR 0037 writes a workflow run's values in the same
+braces, `trigger.x` and `steps.<id>.x`; the two never meet, because
+they are resolved at different times:
+
+1. Applying replaces every reference that starts with `params.` and
+   nothing else. Any other reference in a `workflow` part stays as
+   written and reaches `createWorkflow` unchanged, where the engine
+   resolves it in each workflow run.
+2. In a text field the value is put in as text. A value that contains
+   two opening braces is refused, and so is a field whose references
+   differ once the values are in from the run's references its text
+   has: a value's single brace, beside the text's or another value's,
+   cannot become a reference to a run's data. A part's place takes
+   nothing but a `channel` or `channels` parameter.
+3. A field that holds a place, a person or a time takes a parameter
+   only as its whole value, of the matching type (`channel`, `person`,
+   `timeOfDay`, `weekdays`, `timeZone`), and receives the typed value.
+   The target is then written in the definition by the applier, which is
+   what ADR 0037 asks of a target.
+4. Outside a `workflow` part (instructions, a skill's files, a
+   document's text) only `params.` references exist; any other pair of
+   braces is text.
+
+`validateAgentTemplate` checks a definition without storing it:
+unknown fields, a placeholder without parameter, a parameter nobody
+uses, a parameter of the wrong type in a typed field, and, rendered
+with the definition's example values, each part against the owning
+service (`validateWorkflow`, the skill format, the assistant's limits).
+The same check runs in a unit test over every shipped definition, so a
+broken one fails `make test`.
+
+## Shipped and written templates
+
+| Source | Kept | Texts | Changed by |
+|---|---|---|---|
+| shipped | YAML files in the binary, in the module's folder `definitions` | English, German, Spanish | a release |
+| written | `templates.definitions`, scope `person` or `workspace` | at least one language | its author; a workspace's also admins |
+
+- Every member (no guest) writes templates: `createAssistantTemplate`,
+  `updateAssistantTemplate` (names the version it changes, 409
+  otherwise), `deleteAssistantTemplate`. A `person` template is seen
+  only by its author, a `workspace` template by everyone, with its
+  author's name. By default every member may publish a `workspace`
+  template; the policy narrows it.
+- **Save a setup as a template.** `draftAssistantTemplate` takes an
+  assistant and the workflows, skills and documents the caller names
+  and may read, and returns a definition without storing it: each
+  channel, person and time becomes a parameter. A time keeps its
+  current value as its example; a channel, person or address gets a
+  neutral placeholder marked as an example, never the current value,
+  so no id, name or address of the workspace stays in it. The caller
+  edits it and creates the template.
+- **Export and import.** `getAgentTemplate` returns the definition;
+  the web app saves it as a file. Importing is `createAssistantTemplate`
+  with the file's content. A file is checked like any definition and
+  carries no identifiers, keys or approvals.
+- A written template is its author's personal data (export field
+  `assistantTemplates`). Erasing the author deletes their `person`
+  templates and takes their name off `workspace` ones (ADR 0016).
+
+## Applying
+
+Applying runs each part's operation as the applier, in the order of
+the table above. A template has no permission of its own and adds no
+gate: each part succeeds or is refused exactly as it would by hand,
+with the applier's rights and, with an API key, the scope its operation
+asks for.
+
+- A `channel` part is created first, and the other parts may name it
+  as their place, as they name a `channel` parameter: a channel per
+  customer or project with a guest, its assistant and its workflows in
+  one step. The applier needs the right to create a channel of that
+  kind and to add each member. Guests are invited by address through
+  the existing guest invitation, limited to that channel ([Guests](../explanation/guests.md)),
+  only when an admin applies in a browser session, and last, after
+  every other part succeeded, since a sent invitation cannot be taken
+  back. Applied by anyone else or with an API key, the channel is
+  created without them, and the preview and the answer list the
+  addresses for an admin to invite. The preview lists the channel, its
+  members and each invitation.
+- An admin creates an assistant of the organization; everyone creates
+  their own; an existing assistant is used by whoever may add it to the
+  place. With an existing assistant the template leaves its
+  instructions alone: what the use needs is in the workflow's
+  `agent` step.
+- A `channel` workflow needs an owner or admin of the channel it
+  belongs to, a `person` workflow the workflow policy's permission
+  (ADR 0037).
+- A skill is approved by applying when `approveSkill` would let the
+  applier approve it by hand: one with scripts by an admin, any other
+  by whoever manages it, with the digest of the files the preview
+  showed, as `approveSkill` takes it. Otherwise it is created and
+  waits, as a skill uploaded by hand does.
+- A document part writes directly, as the applier, where the applier
+  may edit: a new document, or a section of the channel's document that
+  is empty. A section that holds text is left and the preview says so.
+- A workflow is created enabled. Applied with an API key, a version
+  with a `call` or writing `connector` step asks its owner on each run
+  until they confirmed it once in a browser session (ADR 0037).
+
+What applying does is visible where the parts are, attributed to the
+applier in the audit log, and undone by removing the applied template.
+No step waits for an approval of its own.
+
+`previewAgentTemplate` takes the same input as applying, writes
+nothing and returns each part as it would be created: the rendered
+texts, who pays each `agent` step (from `validateWorkflow`), whether
+a key of the chosen provider is in place, each skill's files and
+whether applying approves it, and for a part the applier may not
+create the operation's refusal. Applying names the template version
+and each skill's digest the preview showed, and is refused (409) when
+the template changed since; it is refused while a part is refused. A part that fails after others were created undoes
+those in reverse, and the answer names it.
+
+Billing is unchanged: `billing.ResolvePayer` decides for each run
+([How assistants are built](../explanation/assistants.md#who-pays), ADR 0037).
+
+## Policy and limits
+
+`getAssistantTemplatePolicy` and `setAssistantTemplatePolicy` (admins)
+narrow what is open by default: who may apply, who may write `person`
+and `workspace` templates, which shipped templates the gallery offers.
+They also hold the limits, each a default an admin changes: 50 written
+templates per person, 500 in the workspace, 256 KiB and 30 parts per
+definition, 10 channels in a `channels` parameter. What a template
+creates counts against the bounds of workflows, skills and documents.
+
+## Applied templates
+
+Applying stores one row, `templates.applied`: the template's id,
+source and version, the parameter values, the applier, the owner (a
+person or none), and for each part its kind, the id of what was created
+and a hash of the content as written. Of an `addresses` parameter it
+keeps the invitations' ids, never the addresses. It serves updating and
+removing.
+
+**Updating.** When the template has a newer version,
+`previewAppliedAssistantTemplateUpdate` returns each part with one
+state and, where text changes, the text now and the text after:
+
+| State | Means | The update |
+|---|---|---|
+| `same` | the new version writes what is there | leaves it |
+| `changed` | the template changed it, the content is still as written | writes the new content |
+| `edited` | someone changed the content since it was written | leaves it, unless the request names the part in `overwrite` |
+| `added`, `removed` | the new version has a part more or less | creates or removes it |
+| `gone` | someone removed it | leaves it gone, unless named in `restore` |
+
+Nothing updates by itself, on a release or on a change of a written
+template. The update runs as the caller, with the rights applying
+needs, and names the template version and skill digests its preview
+showed (409 otherwise). An updated workflow is a new version of it (ADR 0037).
+
+**Removing** deletes the workflows and skills the template created that
+still exist, takes the assistant out of the channels it was added to
+and disables an assistant the template created, unless the request
+says `keepAssistant`. Messages and documents
+stay. A channel the template created stays too, with its members and
+guests, since people work in it; it is archived only when the request
+says so (`archiveChannels`), by a caller who may archive it. An
+existing assistant is left as it was. Deleting a template
+leaves what was applied from it in place.
+
+An applied template of a person is their personal data (export field
+`appliedTemplates`, erased with the account); one without an owner
+keeps its row and loses the applier's id. Erasing an account also takes
+its id out of every applied row's parameter values (ADR 0016).
+
+## Operations, audit, realtime
+
+Tag `template`, scopes `template:read` and `template:write`, and
+`template:admin-read` and `template:admin-write` for the policy
+operations and an admin's changes to others' templates (ADR 0009); each
+part needs its own operation's scope as well. `listAgentTemplates`,
+`getAgentTemplate`, `validateAgentTemplate`,
+`draftAssistantTemplate`, `createAssistantTemplate`,
+`updateAssistantTemplate`, `deleteAssistantTemplate`,
+`previewAgentTemplate`, `applyAgentTemplate`,
+`listAppliedAgentTemplates`, `getAppliedAgentTemplate`,
+`previewAppliedAssistantTemplateUpdate`,
+`updateAppliedAssistantTemplate`, `removeAppliedAgentTemplate` and
+the two policy operations. All work with an API key and through MCP;
+assistants get no tool for them in this version: an agent drafts a
+template through `draftAssistantTemplate` over MCP.
+
+Each part's operation writes its own audit entry. On top, by
+identifiers only: `assistant_template.created`, `.changed`, `.deleted`,
+`.applied`, `.updated`, `.removed`, `assistant_template_policy.updated`.
+
+`assistant-template.changed` goes to everyone signed in for a shipped
+or `workspace` template and to the author for a `person` one;
+`applied-assistant-template.changed` to the owner, or the admins. Clients
+refetch.
+
+## Module
+
+A module `templates`: its schema, contract fragment and kill switch
+have its name. It imports the
+roots of `assistant` (assistants and skills), `workflows` and
+`documents`, and chat's channels and membership; none of them imports it (ADR 0018, ADR 0037).
+
+## Web app
+
+**Assistants → Templates**: a gallery of shipped, workspace and own
+templates; a template opens with its parameter form built from
+design-system fields and, beside it, the preview of what will be
+created; **Applied** lists the applied ones with "Update" (the diff
+above) and "Remove". An assistant's page offers "Save as template",
+the gallery "Import" and each written template "Export". English,
+German and Spanish, at phone width, WCAG 2.2 AA.
+
+## Shipped templates
+
+Daily standup is shipped. Support triage and Onboarding buddy (without
+documents), the `channel` part, update and remove, written templates,
+save as template, export and import and the policy are tickets TPL-2 to
+TPL-11; the `document` part and the templates that need documents or
+the workflow kinds of WF-18 are TPL-12.
+
+| Template | Workflow | Other parts |
+|---|---|---|
+| Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
+| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record; optional `record` for an action item. With documents the answer draws on the channel's document too | agent, membership |
+| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description and record and answers in that thread. With documents it welcomes with the channel's document too | agent, membership; with documents `document`: the channel's purpose, when its section is empty |
+| Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
+| Weekly digest | a `person` workflow, `schedule` weekly: `agent` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own agent |
+
+## Consequences
+
+- Scheduling and triggers exist once, in workflows. A template that
+  needs a kind workflows lack waits for it.
+- A workspace template is text a colleague wrote that becomes an
+  assistant's instructions for whoever applies it. The preview shows
+  every text and the author; the applier answers for applying it, as
+  for instructions they paste.
+- An edit to an applied part is kept across template versions, at the
+  price of a row and a hash per part.
+- Applying with an API key may leave a workflow asking on each run, a
+  skill waiting or guests uninvited, where doing the same by hand
+  would: what creates access or sends data out needs a browser
+  session.
+
+## Alternatives weighed
+
+- **Templates configure assistants only**: the standup and the incident
+  companion are a schedule and steps, which instructions alone cannot
+  start.
+- **Templates with their own triggers and schedules**: a second engine
+  beside workflows.
+- **A placeholder syntax of its own for parameters** (`${name}`, `<<name>>`):
+  two syntaxes in one text for authors; the `params.` name and the time
+  of resolution already keep them apart.
+- **Only admins apply or write templates**: a boundary the parts'
+  operations do not have; the policy narrows where an organization
+  wants it.
+- **Applying proposes and an owner confirms**: every part is reversible,
+  visible and attributed, and the applier could create it by hand.
+- **A template stays linked and follows new versions by itself**: it
+  would overwrite people's edits, and a release or a colleague's change
+  would alter running assistants.
+- **Signed template files or a public catalog**: a trust and hosting
+  question of its own; a file is checked as any definition.
+- **A part of the assistant module**: an import cycle with workflows.
+- **Applying in one transaction**: the parts live in three modules, chat and
+  identity; undoing in reverse is what their operations allow.

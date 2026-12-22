@@ -269,7 +269,7 @@ var writeSpecs = map[string]module.AssistantTool{
 }
 
 // The destinations of the writing tools (module.ToolDestination): where
-// a call sends, which the person's always-allow rules match (ADR 0031).
+// a call sends, which the person's always-allow rules match (docs/explanation/trust-rules.md).
 var (
 	attendees = []module.ToolDestination{{Input: "attendees", Kind: module.DestinationMail}}
 	// event is the event a change or deletion may tell its attendees of.

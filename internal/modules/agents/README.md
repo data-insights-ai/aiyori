@@ -1,6 +1,6 @@
 # agents
 
-Outside agents and apps reach Aiyori's assistants (ADR 0010): an A2A 1.0
+Outside agents and apps reach Aiyori's assistants (docs/explanation/agent-tools.md): an A2A 1.0
 server (JSON-RPC binding and a card per assistant) for agents, and an
 AG-UI endpoint for apps that embed an assistant. A feature module (ADR
 0018) that owns no data: its routes are outside the contract
@@ -19,7 +19,7 @@ every step is an operation of the contract called as the key.
 - A message an agent sends is posted as the key's account; the answer is
   followed by id through `getMessage`. A tool call that waits for a
   confirmation is A2A's `input-required` or AG-UI's interrupt. Approving
-  it needs a key with `assistant-confirmation:write` (ADR 0031), refusing
+  it needs a key with `assistant-confirmation:write` (docs/explanation/trust-rules.md), refusing
   it only `assistant:write`; without the scope the call waits for the
   person.
 - A request declares its hops (`chat.AgentHopsKey`, which the connectors module's A2A client sends); past `chat.MaxAgentDepth`

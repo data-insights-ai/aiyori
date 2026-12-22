@@ -23,7 +23,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
-// The tools of the conversation's workspace (ADR 0030).
+// The tools of the conversation's workspace (docs/explanation/agent-tools.md#the-workspace).
 const (
 	ListFilesTool   = "list_files"
 	ReadFileTool    = "read_file"
