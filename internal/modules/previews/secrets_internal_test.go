@@ -9,7 +9,7 @@ import (
 
 // The common token shapes get no preview; an ordinary link does.
 func TestSecretLinksAreTheCommonTokenShapes(t *testing.T) {
-	for raw, want := range map[string]bool{
+	checkSecretLinks(t, map[string]bool{
 		"https://example.com/docs/getting-started?page=2":                            false,
 		"https://example.com/reset?oauth_code=x":                                     true,
 		"https://s3.example.com/f?X-Amz-Credential=a&X-Amz-Signature=b":              true,
@@ -43,6 +43,13 @@ func TestSecretLinksAreTheCommonTokenShapes(t *testing.T) {
 		"https://example.com/p?title=10-things-to-know-about-postgres-in-2026":       true,
 		"https://invite.example.com/red-fox-blue-moon-42":                            true,
 		"https://example.com/i/red-fox-83920174658392":                               true,
+	})
+}
+
+// Words and a number are an article's title only with a sign of one in the
+// address, and never where the address names an action.
+func TestATitleNeedsTheSignOfAnArticle(t *testing.T) {
+	checkSecretLinks(t, map[string]bool{
 		"https://app.example/l/brave-tiger-silver-cloud-4821":                        true,
 		"https://example.de/einladung/rote-katze-blauer-mond-42":                     true,
 		"https://example.de/bestaetigen/rote-katze-blauer-mond-42":                   true,
@@ -76,7 +83,12 @@ func TestSecretLinksAreTheCommonTokenShapes(t *testing.T) {
 		"https://example.com/world-cup-results-1966":                                 false,
 		"https://example.com/brave-tiger-silver-cloud-1899":                          true,
 		"https://example.com/blog/550e8400-e29b-41d4-a716-446655440000":              true,
-	} {
+	})
+}
+
+func checkSecretLinks(t *testing.T, links map[string]bool) {
+	t.Helper()
+	for raw, want := range links {
 		u, err := url.Parse(raw)
 		if err != nil {
 			t.Fatal(err)
