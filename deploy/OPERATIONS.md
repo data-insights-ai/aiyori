@@ -393,8 +393,9 @@ release a host runs is the one recorded in `.state/release`; a host
 deployed before that record (0.2.0 and older) runs the one its api's
 image names (`org.opencontainers.image.version`).
 Then it takes a backup with `backup.sh` into `BACKUP_DIR` (default
-`/var/backups/aiyori/<date>-before-<tag>`), keeps the running images
-there as `images.env.previous`, the running `deploy/` as
+`/var/backups/aiyori/<date>-before-<tag>`, with the time after it when
+that exists, so a release that failed can be tried again the same day),
+keeps the running images there as `images.env.previous`, the running `deploy/` as
 `deploy.previous.tar.gz`, the running release as `release.previous` and,
 after a stop, the mark `stopped`, unpacks the bundle's `deploy/`
 over the host's (its `.state` and `.env` stay) so `compose.yaml` matches
@@ -431,10 +432,10 @@ release. Last it keeps one way back and no more
 (`deploy.sh prune <backup>`). Of the backups before a release only the
 one it just took stays, the rollback point: removed is every other
 directory directly in `BACKUP_ROOT` named exactly
-`<YYYY-MM-DD>-before-vX.Y.Z`, never a symlink or anything else there
-(the daily backups go by `BACKUP_KEEP_DAYS`). With `BACKUP_COPY_TO`
-set, the daily run's `rsync --delete` then removes them from the copy
-off the host too. A backup taken with `BACKUP_DIR` elsewhere is kept
+`<YYYY-MM-DD>-before-vX.Y.Z` or `<YYYY-MM-DD>-before-vX.Y.Z-<HHMMSS>`,
+never a symlink or anything else there
+(the daily backups go by `BACKUP_KEEP_DAYS`). At `BACKUP_COPY_TO` they
+stay until they are older than `BACKUP_KEEP_DAYS`. A backup taken with `BACKUP_DIR` elsewhere is kept
 as the rollback point, and every such backup in `BACKUP_ROOT` goes. Of
 the images of Aiyori's repositories (those of `.env` and the backup's
 `images.env.previous`) stay the running ones and every one a backup
@@ -484,8 +485,19 @@ by hand; `<root>` is the host's directory that holds `deploy/`:
    `.state/release`. Nothing here rolls back by itself: when one fails,
    run `deploy/compose/deploy.sh rollback <dir>` ("Roll back").
 
-When a step after the backup fails, the script rolls back by itself
+When a step after the backup fails, or a signal stops the script (the
+SSH session drops, Ctrl-C, a shutdown), it rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
+Once nobody can read its output any more, it goes to
+`deploy/compose/.state/release.log`. A script that could not even do that
+(the host lost power, or the `deploy.sh` of 0.5.0 or older was stopped)
+leaves a release unfinished: `.state/release` still names the one
+before, `.env` the new images. Run `deploy.sh release` again: it finds
+the unfinished one, takes no second backup and goes on, with the first
+one's backup as the way back. When that fails too and the release
+stopped the roles, it does not restore the backup by itself, since
+people may have worked since; it names the `deploy.sh rollback` that
+does.
 The script prints no secret: it compares the ACL file by `cksum`.
 
 ## Pre-releases
@@ -556,8 +568,12 @@ schema or re-wrapped the stored secrets (`rekey`), which the release
 before cannot use: then the rollback restores the backup's database
 first, as "Backup and restore" does, with the backup's secrets where the
 host's differ (the host's kept in `.state/secrets.replaced-<time>`,
-the stack taken down and started on them), and what happened since the
-backup is lost. The rollback does not verify the images again: they were checked
+the stack taken down and started on them) and the audit head kept when
+the backup was taken (the newer one stays in
+`.state/audit-head.replaced-<time>`), and what happened since the
+backup is lost. It ends with `deploy.sh audit`; a chain that does not
+verify is named and pages (`AuditVerifyFailing`), but the release put
+back runs. The rollback does not verify the images again: they were checked
 when they were deployed, and the release kept them on the host. A
 rollback that passed its smoke test removes no backup: which way back
 the release now running keeps, and whether the operator went back
@@ -569,6 +585,10 @@ runs, which after a failed release are that release's. A failed
 ```sh
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
+
+Back on 0.5.0 or older, whose `deploy.sh` takes only one backup of a
+release a day, the rollback adds the time to the name of the backup it
+used and prints it, so the release can be tried again the same day.
 
 A release before 0.5 knows no anonymous poll (docs/explanation/documents-and-polls.md): it shows one
 as a form, which stores each vote as an answer with its voter. So when
@@ -1456,6 +1476,16 @@ host's schedule runs `deploy.sh audit` on the first of each month
 ```sh
 $COMPOSE run --rm --no-deps -T api audit-verify -anchor '<the head the last run printed>'
 ```
+
+The kept head goes with every backup, and a rollback or restore of its
+database puts it back. When the head names entries the database lacks,
+only one thing explains it: the database was created after the head was
+kept, by the rollback of 0.5.0 or older or a restore by hand.
+`deploy.sh audit` then says so, verifies the chain from its start and
+keeps the old head as `.state/audit-head.replaced-<time>`. In every other
+case the entries were removed, and it fails. Each run records its result
+in `.state/metrics/audit.prom`, which `AuditVerifyFailing` and
+`AuditVerifyTooOld` watch (Monitoring).
 
 Keep a copy of the head off the host too, in the operator's notes; it is
 no secret, and an attacker on the host could replace the kept one. A

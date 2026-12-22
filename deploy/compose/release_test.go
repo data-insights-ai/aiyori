@@ -221,7 +221,9 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
-// head for audit-verify, an image's ID from its digest, reads a dump to its end for a restoring
+// head for audit-verify, an image's ID from its digest, DB_CREATED (long ago when
+// unset) as the time the database was created, keeps in ATTACHMENTS what a
+// container unpacks into the volume, reads a dump to its end for a restoring
 // pg_restore and only its start for pg_restore --list, as the real one
 // does from a pipe, and answers Prometheus that every target was
 // scraped and the one TARGET_DOWN names is down; and sha256sum, which
@@ -289,6 +291,9 @@ case "$*" in
 *"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
 *audit-verify*) echo head-docker ;;
+*" config") printf 'services:\n  postgres:\n    image: aiyori-postgres\n' ;;
+*"SELECT extract(epoch FROM"*) echo "${DB_CREATED:-1000}" ;;
+"run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
 *"image inspect --format {{.Id}} -- "*) for a; do :; done; echo "sha256:${a##*@sha256:}" ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
@@ -347,9 +352,13 @@ func newHost(t *testing.T, name string) (string, string) {
 }
 
 // hostTree is a deploy/ of one release: this deploy.sh, this compose.sh
-// whose compose() writes the release's name to composed-by, a backup.sh
+// whose compose() writes the release's name to composed-by, fails
+// audit-verify with the anchor AUDIT_REFUSES (any when "all") after
+// printing a line, and, at the call the file SIGNAL_AT holds ("<signal> <call>"), once
+// sends that signal to its process group, as a terminal does, a backup.sh
 // and a secrets.sh that only make their directories, this schedule.sh,
-// and a file naming it.
+// and a file naming it. The backup holds the kept audit head, as
+// backup.sh writes it, unless BACKUP_OF_050 is set.
 func hostTree(t *testing.T, compose, name string) {
 	t.Helper()
 	script, err := os.ReadFile("deploy.sh")
@@ -367,8 +376,16 @@ func hostTree(t *testing.T, compose, name string) {
 	writeFile(t, filepath.Join(compose, "compose.sh"), string(shared)+`compose() {
 	echo `+name+` >>"$here/../../composed-by"
 	echo "${compose_timeout:+timeout $compose_timeout }$*" >>"$here/../../compose-calls"
+	if [ -s "${SIGNAL_AT:-}" ] && [ "$(cut -d' ' -f2- "$SIGNAL_AT")" = "`+name+` $*" ]; then
+		signal=$(cut -d' ' -f1 "$SIGNAL_AT")
+		: >"$SIGNAL_AT"
+		kill -s "$signal" 0
+	fi
 	case "$*" in
-	*audit-verify*) echo "head-`+name+`" ;;
+	*audit-verify*)
+		echo "head-`+name+`"
+		case "${AUDIT_REFUSES:-none}" in all) return 1 ;; esac
+		case "$*" in *"-anchor ${AUDIT_REFUSES:-none}") return 1 ;; esac ;;
 	*close-anonymous-polls*) [ -z "${CLOSE_FAILS:-}" ] ;;
 	*) docker compose "$@" ;;
 	esac
@@ -380,7 +397,8 @@ func hostTree(t *testing.T, compose, name string) {
 	}
 	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
 	writeScript(t, filepath.Join(compose, "backup.sh"),
-		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
+		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\" && : >\"$1/SHA256SUMS\"\n"+
+			"head=$(dirname \"$0\")/.state/audit-head\n[ -n \"${BACKUP_OF_050:-}\" ] || [ ! -s \"$head\" ] || cp \"$head\" \"$1/audit-head\"\n")
 	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
 	schedule, err := os.ReadFile("schedule.sh")
 	if err != nil {

@@ -9,6 +9,12 @@
 # Pre-releases). No other pre-release.
 release_pattern='v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?'
 
+# release_backup_pattern is the name deploy/compose/deploy.sh gives the
+# backup it takes before a release, <YYYY-MM-DD>-before-<tag>, with the
+# time after it (-HHMMSS) when the day has one of that release already.
+# shellcheck disable=SC2034 # read by the scripts that source this file
+release_backup_pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern(-[0-9]{6})?"
+
 # upgrade_settings prints FROM and STOP of the upgrade.env on stdin, each
 # a version or "-" when unset. The file is data of a release: parsed,
 # never sourced; a line that is no comment, FROM= or STOP= with a version

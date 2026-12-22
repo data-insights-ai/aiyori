@@ -414,8 +414,7 @@ run_backup() {
 # release that now runs; deploy.sh runs this once that release passed
 # its smoke test (a rollback removes no backup). Removed is a directory
 # directly in BACKUP_ROOT (resolved as the daily run resolves it)
-# named exactly as deploy.sh names them, <YYYY-MM-DD>-before-<tag> with
-# a tag of release_pattern (vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-rc.N),
+# named exactly as deploy.sh names them (release_backup_pattern, upgrade.sh),
 # and nothing else: no symlink and nothing it points at, no daily backup
 # (those go by BACKUP_KEEP_DAYS), no other entry. The backup kept must be
 # complete (images.env.previous and deploy.previous.tar.gz), else nothing
@@ -432,7 +431,7 @@ prune_releases() {
 	found=$(find -P "$base" -mindepth 1 -maxdepth 1 -type d -name '*-before-v*' -print)
 	while IFS= read -r path; do
 		name=${path##*/}
-		[[ $name =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern$ ]] || continue
+		[[ $name =~ ^$release_backup_pattern$ ]] || continue
 		path=$base/$name
 		[ "$path" != "$kept" ] && [ -d "$path" ] && [ ! -L "$path" ] || continue
 		rm -rf -- "$path"

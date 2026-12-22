@@ -35,18 +35,22 @@
 # stops the api and the work role first, and starts them again when the
 # backup then fails; such a release needs the backup's age identity in
 # BACKUP_IDENTITY first. Then a backup into BACKUP_DIR (default
-# /var/backups/aiyori/<date>-before-<tag>) with the running images as
+# /var/backups/aiyori/<date>-before-<tag>, with the time after it when the
+# day has that already) with the running images as
 # images.env.previous, the running deploy/ as deploy.previous.tar.gz and,
 # after a stop, the mark "stopped"; the bundle's deploy/ over the host's
 # (its .state and .env stay), the checked lines in deploy/compose/.env,
 # start, smoke, and audit-verify against the head the last run kept
 # (.state/audit-head). Then it records the release and keeps one way back
 # (prune): its backup, the release's images and those the backup rolls
-# back to; older ones go. A failure after the backup rolls back by
+# back to; older ones go. A failure after the backup, and a signal that
+# stops the script (an SSH session that drops, Ctrl-C), rolls back by
 # itself: rollback puts the deploy/ and the images back and, when the
 # release had stopped the one before, the backup's database, which that
 # release could no longer use; of the images it then removes only those
-# of the failed release, and no backup. install is release without the
+# of the failed release, and no backup. A release that could not even do
+# that (the host lost power) is finished by the next one (unfinished).
+# install is release without the
 # backup, for a host that has no secrets yet; with FIRST_ADMIN_EMAIL in
 # .env it invites the first admin.
 #
@@ -324,13 +328,14 @@ use_images() {
 	mv "$env.new" "$env"
 }
 
-# put <dir with a verified release> <tag>: its deploy/ over the host's, its
-# images into .env, then start and smoke with the unpacked deploy.sh, so a
-# release starts with its own compose() and start, never with the ones of
-# the release before.
+# put <dir with a verified release> <tag>: its images into .env, its
+# deploy/ over the host's, then start and smoke with the unpacked
+# deploy.sh, so a release starts with its own compose() and start, never
+# with the ones of the release before. The images go first: they tell an
+# unfinished release (unfinished).
 put() {
-	unpack "$1/deploy-$2.tar.gz"
 	use_images "$1/images.checked"
+	unpack "$1/deploy-$2.tar.gz"
 	"$here/deploy.sh" start
 	"$here/deploy.sh" smoke
 }
@@ -367,22 +372,33 @@ install() {
 # release <tag> upgrades the host without a person (ADR 0034): the plan of
 # the release's upgrade.env, a stop when it asks for one, the backup, the
 # release, the audit chain, and on a failure after the backup a rollback
-# to it.
+# to it. undo names what a failure, or a signal that stops the script,
+# leaves to do: nothing, restart_roles or back.
 release() {
-	local tag=${1:-} settings plan running=""
+	local tag=${1:-} plan running=""
 	valid_tag "$tag" || { echo "usage: deploy.sh release vX.Y.Z" >&2; exit 2; }
-	# Global, so the traps still see them when the script exits.
-	backup=${BACKUP_DIR:-$(backup_root_named)/$(date +%F)-before-$tag}
+	# Global, so the trap still sees them when the script exits.
+	undo="" resumed="" backup=$(unfinished)
+	if [ -n "$backup" ]; then
+		resumed=1
+		echo "deploy.sh: a release was stopped before it finished; $tag goes on from it, with $backup as its way back" >&2
+	else
+		backup=${BACKUP_DIR:-$(backup_root_named)/$(date +%F)-before-$tag}
+		[ -n "${BACKUP_DIR:-}" ] || [ ! -e "$backup" ] || backup=$backup-$(date +%H%M%S)
+		[ ! -e "$backup" ] || { echo "deploy.sh: $backup exists; a backup goes into a new directory" >&2; exit 1; }
+	fi
 	download=$(mktemp -d)
-	trap 'rm -rf "$download"' EXIT
+	trap 'status=$?; rm -rf "$download"; [ "$status" -eq 0 ] || [ -z "$undo" ] || { unattended "$status"; "$undo"; }' EXIT
+	# A shell that a signal ends runs its EXIT trap with the status of the
+	# command before, often 0: it exits by itself instead.
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 141' PIPE
+	trap 'exit 143' TERM
 
 	verify "$tag" "$download"
-	# The verified bundle's upgrade.env; a release before it had none.
-	settings=$(tar -xzOf "$download/deploy-$tag.tar.gz" deploy/upgrade.env 2>/dev/null || true)
-	settings=$(printf '%s\n' "$settings" | upgrade_settings) || exit 1
 	running=$(running_release)
-	# shellcheck disable=SC2086 # FROM and STOP, two words
-	plan=$(upgrade_plan "$running" $settings) || exit 1
+	plan=$(bundle_plan "$download/deploy-$tag.tar.gz" "$running") || exit 1
 	# Its way back restores the backup's database, which only the
 	# identity the operator keeps off the host decrypts: asked for before
 	# anything stops.
@@ -394,29 +410,78 @@ release() {
 		echo "deploy.sh: $tag stops the api and the work role of ${running:-the running release} first (deploy/upgrade.env)"
 		# Until the backup is complete nothing has changed but the stop: a
 		# failure starts the roles again.
-		trap 'status=$?; rm -rf "$download"; [ "$status" -eq 0 ] || restart_roles' EXIT
+		undo=restart_roles
 		compose stop api work
 	fi
-	"$here/backup.sh" "$backup"
+	[ -n "$resumed" ] || "$here/backup.sh" "$backup"
 	# A stop's way back restores this backup: it must decrypt now, while a
 	# failure still only starts the roles again.
 	[ "$plan" != stop ] || restorable "$backup"
 	[ "$plan" != stop ] || : >"$backup/stopped"
-	[ -z "$running" ] || printf '%s\n' "$running" >"$backup/release.previous"
+	if [ -z "$resumed" ]; then
+		[ -z "$running" ] || printf '%s\n' "$running" >"$backup/release.previous"
+		host_images >"$backup/images.env.previous"
+		tar -czf "$backup/deploy.previous.tar.gz" -C "$root" --exclude .state --exclude .env --exclude .env.new deploy
+	fi
 	# From here on the host changes: a failure goes back to the backup.
-	trap 'status=$?; rm -rf "$download"; [ "$status" -eq 0 ] || back "$backup"' EXIT
-	[ ! -f "$here/.env" ] || grep -E '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=' "$here/.env" >"$backup/images.env.previous" || true
-	tar -czf "$backup/deploy.previous.tar.gz" -C "$root" --exclude .state --exclude .env --exclude .env.new deploy
+	undo=back
 	put "$download" "$tag"
 	"$here/deploy.sh" audit
 	printf '%s\n' "$tag" >"$state/release"
-	trap 'rm -rf "$download"' EXIT
+	undo=""
 	schedule
 	# The release's own script, as for start: a fix to the clean-up applies
 	# from the release that ships it.
 	"$here/deploy.sh" prune "$backup" ||
 		echo "deploy.sh: $tag runs, but not everything old could be removed (above); the next release tries again" >&2
 	echo "deployed: $tag; backup in $backup."
+}
+
+# bundle_plan <bundle> <running release or empty>: upgrade_plan by the
+# verified bundle's upgrade.env; a release before it had none.
+bundle_plan() {
+	local settings
+	settings=$(tar -xzOf "$1" deploy/upgrade.env 2>/dev/null || true)
+	settings=$(printf '%s\n' "$settings" | upgrade_settings) || return 1
+	# shellcheck disable=SC2086 # FROM and STOP, two words
+	upgrade_plan "$2" $settings
+}
+
+# host_images: the lines of .env that name the images the host runs.
+host_images() {
+	[ ! -f "$here/.env" ] || grep -E '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=' "$here/.env" || true
+}
+
+# unfinished: the backup of a release that neither finished nor went back,
+# since nothing was left to do it: the host lost power, or the deploy.sh
+# of 0.5.0 or older was stopped. That is the newest backup before a
+# release whose way back is the recorded release, while .env names other
+# images than it. Its deploy/, images and database are the way back still;
+# a new backup would keep the half-made upgrade as one. A release that
+# finished recorded itself, and a rollback put the images back.
+unfinished() {
+	local running dir newest=""
+	running=$(cat "$state/release" 2>/dev/null) && [ -n "$running" ] || return 0
+	while IFS= read -r dir; do
+		[ -f "$dir/images.env.previous" ] && [ -f "$dir/deploy.previous.tar.gz" ] &&
+			[ "$(cat "$dir/release.previous" 2>/dev/null)" = "$running" ] || continue
+		[ -n "$newest" ] && [ ! "$dir" -nt "$newest" ] || newest=$dir
+	done < <([ -z "${BACKUP_DIR:-}" ] || printf '%s\n' "$BACKUP_DIR"; release_backups)
+	[ -z "$newest" ] || [ "$(host_images)" = "$(cat "$newest/images.env.previous")" ] || printf '%s\n' "$newest"
+}
+
+# unattended <status>: what is left to do after a failure runs to its end:
+# no further signal stops it or a command it starts, and its output goes
+# to .state/release.log once nobody can read it (the terminal hung up or
+# the pipe closed), since a write that fails would stop it too.
+unattended() {
+	trap '' HUP INT PIPE TERM
+	case $1 in
+	129 | 141) ;;
+	*) ! { echo "deploy.sh: the release did not finish (status $1)" >&2; } 2>/dev/null || return 0 ;;
+	esac
+	exec >>"$state/release.log" 2>&1
+	echo "deploy.sh: $(date): the release was cut off (status $1)"
 }
 
 # running_release: the release the host runs, as the last release
@@ -447,16 +512,22 @@ restart_roles() {
 	fi
 }
 
-# back <backup dir>: a release failed after its backup. The rollback runs
+# back: a release failed after its backup. The rollback runs
 # as a script of its own, with errexit: the release's deploy.sh once
 # put unpacked it, which knows the mark "stopped"; before that the
-# database is untouched and the running script suffices.
+# database is untouched and the running script suffices. A release that
+# went on from an unfinished one restores no database by itself: people
+# may have worked on the host since that backup.
 back() {
-	echo "deploy.sh: release failed; rolling back to $1" >&2
-	if [ -f "$1/images.env.previous" ] && "$here/deploy.sh" rollback "$1"; then
+	if [ -n "$resumed" ] && [ -f "$backup/stopped" ]; then
+		echo "deploy.sh: release failed; the host stays as it is, as going back restores the database of $backup and loses everything since: run release again, or deploy/compose/deploy.sh rollback $backup" >&2
+		return
+	fi
+	echo "deploy.sh: release failed; rolling back to $backup" >&2
+	if "$here/deploy.sh" rollback "$backup"; then
 		echo "deploy.sh: rolled back; the release before runs again" >&2
 	else
-		echo "deploy.sh: the rollback failed too; restore by hand (deploy/OPERATIONS.md, Backup and restore) from $1" >&2
+		echo "deploy.sh: the rollback failed too (above): run deploy/compose/deploy.sh rollback $backup again, or restore it (deploy/OPERATIONS.md, Backup and restore)" >&2
 	fi
 }
 
@@ -467,9 +538,11 @@ back() {
 # backup): then the backup's database comes back too, since the release
 # before can no longer use the schema or open the re-wrapped secrets,
 # and with it the backup's secrets where the host's differ
-# (restore_secrets, compose.sh). Changed secrets take the whole stack
-# down first, so every container starts on the files it mounts: start
-# alone would leave Redis on its old ACL.
+# (restore_secrets, compose.sh) and its audit head (restored_head).
+# Changed secrets take the whole stack down first, so every container
+# starts on the files it mounts: start alone would leave Redis on its old
+# ACL. It ends with the audit chain, which stops nothing: the release
+# before runs. Stopped halfway, it runs again from its start.
 rollback() {
 	local backup=${1:-} secrets
 	[ -n "$backup" ] && [ -f "$backup/images.env.previous" ] && [ -f "$backup/deploy.previous.tar.gz" ] ||
@@ -481,6 +554,7 @@ rollback() {
 		restore_secrets "$backup" "$state"
 		compose stop api work
 		restore_database "$backup"
+		restored_head "$backup"
 		[ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
 	else
 		close_anonymous_polls "$backup"
@@ -496,6 +570,7 @@ rollback() {
 	# from this script, not the release before's.
 	case $(compose_setting PUBLIC_TLS) in '' | internal) ;; *) serving ;; esac
 	"$here/deploy.sh" smoke
+	audit_put_back || true
 	# Only the failed release's images go, and no backup: which way back
 	# the release now running keeps, and whether the operator went back
 	# further on purpose, is not this rollback's to decide. In this
@@ -503,30 +578,26 @@ rollback() {
 	# deploy.sh and schedule.sh may know no clean-up.
 	prune_images "$backup" ||
 		echo "deploy.sh: rolled back, but not everything old could be removed (above); the next release tries again" >&2
+	# The deploy.sh of 0.5.0 and older, which may run again now, backs up
+	# only into <date>-before-<tag> and refuses the day's second try while
+	# that exists.
+	if ! grep -q '^release_backup_pattern=' "$here/../upgrade.sh" 2>/dev/null && [[ ${backup##*/} =~ -before-$release_pattern$ ]]; then
+		mv "$backup" "$backup-$(date +%H%M%S)"
+		backup=$(printf '%s\n' "$backup"-[0-9]* | tail -n 1)
+	fi
 	echo "rolled back to the release before $backup"
 }
 
-# close_anonymous_polls <backup dir>: a release before that knows no
-# anonymous poll (docs/explanation/documents-and-polls.md) shows one as a form and would store each vote
-# with its voter, so this release closes every open one first, with its
-# own image, sealed and audited as at its time. The api and the work role
-# stop first, so no poll is made or voted on after the closing read them;
-# the release before starts them again. A release that knows them names
-# this step in its own deploy.sh, and its polls stay open. A database the
-# rollback restores holds none of this release's. It never stops the
-# rollback, and gives up after 10 minutes, as the Job on Kubernetes does.
-close_anonymous_polls() {
-	local previous compose_timeout name
-	previous=$(tar -xzOf "$1/deploy.previous.tar.gz" deploy/compose/deploy.sh 2>/dev/null || :)
-	case $previous in *close-anonymous-polls*) return ;; esac
-	compose stop api work || :
-	# A container of its own name, which a timeout leaves running: it is
-	# removed then, so it closes nothing after the release before started.
-	compose_timeout=10m name=aiyori-close-anonymous-polls-$$
-	compose run --name "$name" --rm --no-deps -T api close-anonymous-polls || {
-		docker rm -f "$name" >/dev/null 2>&1 || :
-		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
-	}
+# audit_put_back: the audit chain of the release and the database just
+# put back, by that release's own deploy.sh; whether it verified is
+# recorded here, as that script may not know how.
+audit_put_back() {
+	local failed=0
+	"$here/deploy.sh" audit || failed=1
+	audit_recorded "$failed"
+	[ "$failed" = 0 ] ||
+		echo "deploy.sh: the release put back runs, but its audit chain does not verify (above): treat it as an incident (deploy/OPERATIONS.md, Audit log)" >&2
+	return "$failed"
 }
 
 # prune <backup dir>: once a release passed its smoke test, the host
@@ -552,7 +623,7 @@ backup_root_named() {
 release_backups() {
 	local dir
 	for dir in "$(backup_root_named)"/*-before-v*; do
-		[[ ${dir##*/} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern$ ]] && [ -d "$dir" ] || continue
+		[[ ${dir##*/} =~ ^$release_backup_pattern$ ]] && [ -d "$dir" ] || continue
 		printf '%s\n' "$dir"
 	done
 }
@@ -619,21 +690,27 @@ prune_images() {
 	return "$failed"
 }
 
-# restorable <backup dir>: the backup matches its checksums, its dump
-# decrypts (BACKUP_IDENTITY) and starts as an archive pg_restore takes,
-# and its secrets, where it holds them, decrypt and hold only regular
-# files (backup_secrets_check, compose.sh). Checked before anything is
+# intact <backup dir>: the backup matches its checksums, and its secrets,
+# where it holds them, decrypt (BACKUP_IDENTITY) and hold only regular
+# files (backup_secrets_check, compose.sh).
+intact() {
+	(cd "$1" && sha256sum -c --quiet SHA256SUMS) || { echo "deploy.sh: $1 does not match its SHA256SUMS" >&2; return 1; }
+	[ ! -f "$1/secrets.tar.gz.age" ] || backup_secrets_check "$1" >/dev/null
+}
+
+# restorable <backup dir>: the backup is intact, and its dump decrypts and
+# starts as an archive pg_restore takes. Checked before anything is
 # stopped or dropped, so a missing or wrong identity, or a crafted part,
 # leaves the database as it is. From a pipe, pg_restore --list reads
 # only the dump's table of contents; cat reads the rest, so age
 # authenticates the whole file and is not killed by the closed pipe,
 # which pipefail would take for a dump that does not decrypt.
 restorable() {
-	(cd "$1" && sha256sum -c --quiet SHA256SUMS) || { echo "deploy.sh: $1 does not match its SHA256SUMS" >&2; return 1; }
-	compose up -d --wait postgres
+	intact "$1"
+	compose up -d --wait postgres ||
+		{ echo "deploy.sh: PostgreSQL does not start; if its data is broken, remove it (docker volume rm aiyori_postgres) and run this again" >&2; return 1; }
 	backup_read "$1" database.dump | { compose exec -T postgres pg_restore --list >/dev/null && cat >/dev/null; } ||
 		{ echo "deploy.sh: the database of $1 does not decrypt or read (BACKUP_IDENTITY)" >&2; return 1; }
-	[ ! -f "$1/secrets.tar.gz.age" ] || backup_secrets_check "$1" >/dev/null
 }
 
 # restore_database <backup dir>: the backup's database in place of the
@@ -650,15 +727,88 @@ restore_database() {
 # audit: audit-verify against the head the last run kept, then keep the
 # head it prints (.state/audit-head). The first run takes no anchor. A
 # failed chain keeps the old head and fails, which a release treats as a
-# failed upgrade.
+# failed upgrade, and AuditVerifyFailing fires. One exception: the
+# database was restored since the head was kept (restored_since), by
+# the rollback of 0.5.0 or older or by hand, neither of which put the
+# head back. The entries the head names are then gone for that reason; the
+# chain is verified from its start and its head kept, the old one beside it.
 audit() {
-	local anchor="" head
+	local anchor="" head=""
 	[ ! -s "$state/audit-head" ] || anchor=$(cat "$state/audit-head")
-	head=$(compose run --rm --no-deps -T api audit-verify ${anchor:+-anchor "$anchor"} | tail -n 1) ||
-		{ echo "deploy.sh: the audit chain does not verify against $state/audit-head (deploy/OPERATIONS.md, Audit log)" >&2; exit 1; }
-	[ -n "$head" ] || { echo "deploy.sh: audit-verify printed no head" >&2; exit 1; }
-	printf '%s\n' "$head" >"$state/audit-head"
+	if ! head=$(chain_head "$anchor"); then
+		head=""
+		if [ -n "$anchor" ] && restored_since; then
+			echo "deploy.sh: the database was restored after the audit head was kept, so the chain is verified without it" >&2
+			head=$(chain_head "") || head=""
+			[ -z "$head" ] || set_head_aside
+		fi
+	fi
+	if [ -z "$head" ]; then
+		audit_recorded 1
+		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log)" >&2
+		exit 1
+	fi
+	keep_head "$head"
+	audit_recorded 0
 	echo "audit chain verified; head kept in $state/audit-head"
+}
+
+# chain_head <anchor or empty>: the chain's head once it verified; nothing
+# when it did not.
+chain_head() {
+	compose run --rm --no-deps -T api audit-verify ${1:+-anchor "$1"} | tail -n 1
+}
+
+# keep_head <head>: written whole or not at all; an empty file would drop
+# the anchor.
+keep_head() {
+	printf '%s\n' "$1" >"$state/audit-head.new"
+	mv -f "$state/audit-head.new" "$state/audit-head"
+}
+
+# set_head_aside: the head of a database that is gone, kept for the record
+# of the restore.
+set_head_aside() {
+	[ ! -s "$state/audit-head" ] || mv "$state/audit-head" "$state/audit-head.replaced-$(date +%Y%m%dT%H%M%S)"
+}
+
+# restored_head <backup dir>: a restored database comes with the head that
+# was kept when it was backed up, so entries removed from its end still
+# show. A backup of 0.5.0 or older has none: the host's head holds if it is
+# older than the backup, else the audit right after the restore starts
+# from the restored chain.
+restored_head() {
+	if [ -s "$1/audit-head" ]; then
+		set_head_aside
+		keep_head "$(head -n 1 "$1/audit-head")"
+	elif [ "$state/audit-head" -nt "$1/SHA256SUMS" ]; then
+		set_head_aside
+	fi
+}
+
+# restored_since: the database aiyori was created after the head was kept,
+# which only a restore does: no login of Aiyori's may create a database,
+# and an entry removed from the chain leaves the database's time as it is.
+# PostgreSQL writes a database's PG_VERSION once, when it creates it.
+restored_since() {
+	local created
+	created=$(compose exec -T postgres psql -U postgres -d aiyori -Atqc "SELECT extract(epoch FROM (pg_stat_file('base/' || oid || '/PG_VERSION')).modification)::bigint FROM pg_database WHERE datname = 'aiyori'") || return 1
+	[[ $created =~ ^[0-9]+$ ]] && [ "$created" -gt "$(date -r "$state/audit-head" +%s)" ]
+}
+
+# audit_recorded <0 or 1>: whether the last check failed, and when one
+# last passed, for AuditVerifyFailing and AuditVerifyTooOld.
+audit_recorded() {
+	local last=""
+	[ ! -f "$state/metrics/audit.prom" ] || last=$(sed -n 's/^aiyori_audit_verify_last_success_timestamp_seconds //p' "$state/metrics/audit.prom")
+	[ "$1" != 0 ] || last=$(date +%s)
+	{
+		printf '%s\n' "# HELP aiyori_audit_verify_failed Whether the last deploy.sh audit failed (1) or the chain verified (0)." \
+			"# TYPE aiyori_audit_verify_failed gauge" "aiyori_audit_verify_failed $1"
+		[ -z "$last" ] || printf '%s\n' "# HELP aiyori_audit_verify_last_success_timestamp_seconds When deploy.sh audit last verified the audit chain." \
+			"# TYPE aiyori_audit_verify_last_success_timestamp_seconds gauge" "aiyori_audit_verify_last_success_timestamp_seconds $last"
+	} | metrics_write audit.prom ||
+		echo "deploy.sh: the result of the audit check could not be recorded in $state/metrics" >&2
 }
 
 # serving: the address smoke checks (smoke_url) and the curl command that
