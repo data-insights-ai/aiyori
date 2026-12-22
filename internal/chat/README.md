@@ -76,8 +76,15 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
 - **Message text.** Every reader goes through `bodies` (API) or
   `Service.Bodies` (modules); both stay inside one channel and give
   nothing for an end-to-end encrypted one (ADR 0006).
-- **Order and unread go by id.** Message ids are UUIDv7, made before the
-  commit. A post may bring its own id (`NewMessage.ID`) and is then
+- **Order and unread go by id.** Message ids are UUIDv7, made in the
+  post's transaction once it holds its member and thread, so a post that
+  waited for them stands above what was posted meanwhile. The limit: the
+  conversation's head, which orders the commits, is locked only at the
+  transaction's end, so of two posts at the same moment the one with the
+  lower id can commit last, and who read the other in between does not
+  see it as unread. Making the id under the head's lock would have every
+  post in the channel wait for the whole of the one before. A post may
+  bring its own id (`NewMessage.ID`), made earlier still, and is then
   idempotent on it.
 - **Mentions** are tokens in the Markdown, counted only where CommonMark
   reads them as text; `mentions/testdata/mention-tokens.json` holds the

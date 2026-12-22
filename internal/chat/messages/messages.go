@@ -78,7 +78,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	var replies []chat.Message
 	var notAsked []chat.NotAsked
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		if err := insertPosted(ctx, tx, events, a, m); err != nil {
+		if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 			return err
 		}
 		if attached, err = forms.AttachParts(ctx, tx, a, m, in); err != nil {
@@ -120,8 +120,13 @@ func (s *Service) toAnswer(ctx context.Context, a chat.Access, kind identity.Kin
 // insertPosted stores a new message under its thread's root, if any,
 // with its event, once its author of a is still a member
 // (chat.StillMember: a removal may commit after the checks before the
-// transaction).
-func insertPosted(ctx context.Context, tx chat.Store, events *chat.Events, a chat.Access, m chat.Message) error {
+// transaction). A message without a
+// preset id gets its id and time here, after the waits for the channel,
+// the member and the thread: readers page and mark as read by id, so one
+// made before a wait would stand below what others posted meanwhile.
+func insertPosted(
+	ctx context.Context, tx chat.Store, events *chat.Events, now func() time.Time, a chat.Access, m *chat.Message, in chat.NewMessage,
+) error {
 	if err := chat.StillMember(ctx, tx, a); err != nil {
 		return err
 	}
@@ -130,15 +135,25 @@ func insertPosted(ctx context.Context, tx chat.Store, events *chat.Events, a cha
 	if err := tx.LockMember(ctx, m.ChannelID, m.AuthorID); err != nil {
 		return err
 	}
+	var root chat.Message
 	if m.Reply() {
-		if err := threadRoot(ctx, tx, m); err != nil {
+		var err error
+		if root, err = threadRoot(ctx, tx, *m); err != nil {
 			return err
 		}
 	}
-	if err := tx.InsertMessage(ctx, m); err != nil {
+	if in.ID == (uuid.UUID{}) {
+		m.ID, m.CreatedAt = uuid.NewV7(), now()
+	}
+	if m.Reply() {
+		if err := reading.Follow(ctx, tx, root, *m); err != nil {
+			return err
+		}
+	}
+	if err := tx.InsertMessage(ctx, *m); err != nil {
 		return err
 	}
-	posted := chat.MessageEvent(chat.MessagePosted, m)
+	posted := chat.MessageEvent(chat.MessagePosted, *m)
 	// The author, so readers stop showing them as typing.
 	posted.UserID = m.AuthorID
 	events.Add(posted)
@@ -302,19 +317,16 @@ func (s *Service) postable(ctx context.Context, channelID uuid.UUID, in chat.New
 }
 
 // threadRoot checks that a reply's thread starts with a message of the
-// same channel that is no reply itself and not deleted, and makes the
-// replier and the root's author follow the thread.
-func threadRoot(ctx context.Context, tx chat.Store, reply chat.Message) error {
+// same channel that is no reply itself and not deleted, and returns it,
+// locked.
+func threadRoot(ctx context.Context, tx chat.Store, reply chat.Message) (chat.Message, error) {
 	// The lock waits for a delete of the root in flight, so a reply never
 	// lands on a root deleted at the same moment.
 	root, err := tx.MessageForUpdate(ctx, reply.ThreadRootID)
 	if err != nil && !errors.Is(err, chat.ErrNotFound) {
-		return fmt.Errorf("thread root: %w", err)
+		return chat.Message{}, fmt.Errorf("thread root: %w", err)
 	}
-	if err := chat.RootOf(root, err, reply.ChannelID); err != nil {
-		return err
-	}
-	return reading.Follow(ctx, tx, root, reply)
+	return root, chat.RootOf(root, err, reply.ChannelID)
 }
 
 // idsOf is the ids of messages, in order: the answers a post opened.

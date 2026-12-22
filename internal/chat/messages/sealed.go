@@ -51,7 +51,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 	var attached []chat.Attachment
 	err = s.k.Admits(ctx, channelID, in.Sealed.Epoch, func(ctx context.Context) error {
 		return s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-			if err := insertPosted(ctx, tx, events, a, m); err != nil {
+			if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 				return err
 			}
 			if attached, err = files.Attach(ctx, tx, a, m.ID, in.AttachmentIDs); err != nil {

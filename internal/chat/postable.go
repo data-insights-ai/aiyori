@@ -272,6 +272,12 @@ type NewMessage struct {
 	// ID, when set, is the new message's id and makes posting idempotent:
 	// a message of the caller with this id is returned as it is. The
 	// scheduler retries a send with the same id (internal/modules/schedule).
+	//
+	// Without it the id is made in the post's transaction, once it holds
+	// the member and the thread. Lists and read positions follow the ids,
+	// so a preset one, made before, stands below what others posted since:
+	// whoever read up to one of those has this one as read (README.md,
+	// "Order and unread go by id").
 	ID            uuid.UUID
 	Markdown      string
 	ThreadRootID  uuid.UUID
