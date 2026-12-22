@@ -10,7 +10,7 @@ import '../files.css';
 
 /** Files in the composer: chosen with its paperclip or dropped on it, shown above the text while they upload,
  * sent with the message, and kept for the next one when a command takes
- * the text. A file that cannot go (too large, failed, blocked) holds the
+ * the text. A file that cannot go (too large, failed, blocked, not encrypted) holds the
  * message until the person takes it out. */
 const attachments = (sealed: boolean): ComposerAction =>
   function useAttachmentsAction(context) {

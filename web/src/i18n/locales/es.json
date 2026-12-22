@@ -1289,7 +1289,8 @@
       "tooLarge": "demasiado grande",
       "failed": "no se pudo subir",
       "scanning": "comprobando si hay malware…",
-      "blocked": "bloqueado: se encontró malware"
+      "blocked": "bloqueado: se encontró malware",
+      "plain": "sin cifrar: adjúntelo de nuevo"
     },
     "remove": "Quitar {{name}}",
     "files": "Archivos",
@@ -1331,7 +1332,9 @@
       "encrypted": "Sin comprobar si contiene malware: los archivos cifrados de extremo a extremo no pueden analizarse.",
       "unavailable": "Sin comprobar si contiene malware: no se pudo contactar con el analizador."
     },
-    "held": "No se ha enviado: un archivo no se pudo adjuntar. Quítelo para enviar el mensaje."
+    "held": "No se ha enviado: un archivo no se pudo adjuntar. Quítelo para enviar el mensaje.",
+    "heldPlain_one": "No se ha enviado: el canal ahora está cifrado y {{files}} se adjuntó antes. Quítelo y adjúntelo de nuevo.",
+    "heldPlain_other": "No se ha enviado: el canal ahora está cifrado y {{files}} se adjuntaron antes. Quítelos y adjúntelos de nuevo."
   },
   "workspace": {
     "invalid": "Revise los valores; los límites de subida deben quedar dentro de los límites del servidor.",
@@ -3932,6 +3935,7 @@
       "notCompared": "Clave no comparada",
       "notEncrypted": "Sin cifrar: este mensaje no se puede verificar y no se muestra.",
       "clockOff": "El reloj de este dispositivo tiene más de 5 minutos de diferencia. Ajuste la fecha y la hora en automático y vuelva a enviar.",
+      "plainFile": "Un archivo de este mensaje se adjuntó antes de que el canal estuviera cifrado. Quítelo y adjúntelo de nuevo.",
       "notInGroup": "Este dispositivo no puede escribir ahora en el grupo cifrado del canal. El aviso de abajo indica el motivo y qué hacer."
     },
     "tab": {

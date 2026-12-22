@@ -1289,7 +1289,8 @@
       "tooLarge": "zu groß",
       "failed": "Hochladen fehlgeschlagen",
       "scanning": "wird auf Malware geprüft…",
-      "blocked": "gesperrt: Malware gefunden"
+      "blocked": "gesperrt: Malware gefunden",
+      "plain": "nicht verschlüsselt: bitte erneut anhängen"
     },
     "remove": "{{name}} entfernen",
     "files": "Dateien",
@@ -1331,7 +1332,9 @@
       "encrypted": "Nicht auf Malware geprüft: Ende-zu-Ende-verschlüsselte Dateien lassen sich nicht prüfen.",
       "unavailable": "Nicht auf Malware geprüft: Der Scanner war nicht erreichbar."
     },
-    "held": "Nicht gesendet: Eine Datei konnte nicht angehängt werden. Entfernen Sie sie, um die Nachricht zu senden."
+    "held": "Nicht gesendet: Eine Datei konnte nicht angehängt werden. Entfernen Sie sie, um die Nachricht zu senden.",
+    "heldPlain_one": "Nicht gesendet: Der Kanal ist jetzt verschlüsselt, und {{files}} wurde vorher angehängt. Entfernen Sie die Datei und hängen Sie sie erneut an.",
+    "heldPlain_other": "Nicht gesendet: Der Kanal ist jetzt verschlüsselt, und {{files}} wurden vorher angehängt. Entfernen Sie die Dateien und hängen Sie sie erneut an."
   },
   "workspace": {
     "invalid": "Bitte prüfen Sie die Werte; die Upload-Grenzen müssen innerhalb der Grenzen des Servers bleiben.",
@@ -3932,6 +3935,7 @@
       "notCompared": "Schlüssel nicht verglichen",
       "notEncrypted": "Nicht verschlüsselt: Diese Nachricht lässt sich nicht prüfen und wird nicht angezeigt.",
       "clockOff": "Die Uhr dieses Geräts geht um mehr als 5 Minuten falsch. Stellen Sie Datum und Uhrzeit auf automatisch und senden Sie erneut.",
+      "plainFile": "Eine Datei dieser Nachricht wurde angehängt, bevor der Kanal verschlüsselt war. Entfernen Sie sie und hängen Sie sie erneut an.",
       "notInGroup": "Dieses Gerät kann gerade nicht in die verschlüsselte Gruppe des Kanals schreiben. Der Hinweis unten nennt den Grund und was zu tun ist."
     },
     "tab": {

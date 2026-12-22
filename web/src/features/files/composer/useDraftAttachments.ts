@@ -17,12 +17,16 @@ import {
 
 /** A file on its way into a message: uploading, uploaded, refused, or,
  * while the workspace scans for malware, being checked (it can be sent
- * meanwhile) or blocked (it cannot). */
+ * meanwhile) or blocked (it cannot). One uploaded in plain before the
+ * channel became encrypted cannot go either: only a file encrypted in this
+ * page goes there (ADR 0006), so it is attached again. */
 export interface DraftFile {
   key: string;
   name: string;
   size: number;
-  status: 'uploading' | 'ready' | 'scanning' | 'blocked' | 'tooLarge' | 'failed';
+  status: 'uploading' | 'ready' | 'scanning' | 'blocked' | 'plain' | 'tooLarge' | 'failed';
+  /** Whether it goes up encrypted. */
+  sealed: boolean;
   attachment?: Attachment;
 }
 
@@ -42,7 +46,8 @@ export interface Draft {
   /** What brings the files back, before those chosen since, when the
    * message was not sent. */
   restore: () => () => void;
-  /** A file here cannot go with the message: too large, failed or blocked. */
+  /** A file here cannot go with the message: too large, failed, blocked, or
+   * plain in an encrypted channel. */
   refused: boolean;
   /** The person tried to send with such a file (hold). */
   held: boolean;
@@ -53,6 +58,14 @@ let nextKey = 0;
 
 const counts = (f: DraftFile) =>
   f.status === 'uploading' || f.status === 'ready' || f.status === 'scanning';
+
+/** The uploads a message can attach. */
+const attachable = (files: DraftFile[]) =>
+  files.flatMap((f) =>
+    (f.status === 'ready' || f.status === 'scanning') && f.attachment ? [f.attachment.id] : [],
+  );
+
+const isTooLarge = (error: unknown) => error instanceof ProblemError && error.status === 413;
 
 const noFiles: DraftFile[] = [];
 
@@ -84,6 +97,11 @@ function withScan(f: DraftFile, latest: Map<string, Attachment>): DraftFile {
   const status = attachment.state === 'ready' ? 'ready' : attachment.state;
   return { ...f, attachment, status };
 }
+
+/** A file as it stands in an encrypted channel, where one uploaded in
+ * plain, before the channel was encrypted, cannot go. */
+const withoutPlain = (f: DraftFile): DraftFile =>
+  !f.sealed && f.attachment ? { ...f, status: 'plain' } : f;
 
 /** In an encrypted channel a file goes up only encrypted (ADR 0006), as a
  * plain upload names it to the server. The size is checked here on the
@@ -152,8 +170,7 @@ export function useDraftAttachments(
       (error: unknown) => {
         // Signed out meanwhile: it is nothing of the next account's.
         if (account.aborted) return;
-        const tooLarge = error instanceof ProblemError && error.status === 413;
-        update(key, { status: tooLarge ? 'tooLarge' : 'failed' });
+        update(key, { status: isTooLarge(error) ? 'tooLarge' : 'failed' });
       },
     );
   };
@@ -165,19 +182,20 @@ export function useDraftAttachments(
     for (const file of taken) {
       nextKey += 1;
       const key = `draft-${nextKey.toString()}`;
-      setFiles((all) => [...all, { key, name: file.name, size: file.size, status: 'uploading' }]);
+      setFiles((all) => [
+        ...all,
+        { key, name: file.name, size: file.size, status: 'uploading', sealed },
+      ]);
       upload(key, file);
     }
   };
 
-  const shown = useScanned(files);
+  const shown = useScanned(files).map((f) => (sealed ? withoutPlain(f) : f));
   const refused = shown.some((f) => !counts(f));
 
   return {
     files: shown,
-    ids: shown.flatMap((f) =>
-      (f.status === 'ready' || f.status === 'scanning') && f.attachment ? [f.attachment.id] : [],
-    ),
+    ids: attachable(shown),
     uploading: files.some((f) => f.status === 'uploading'),
     tooMany,
     maxFiles: limits.maxFiles,

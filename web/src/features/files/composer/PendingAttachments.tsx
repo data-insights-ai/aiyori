@@ -15,6 +15,7 @@ const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof Statu
   ready: 'ok',
   scanning: 'neutral',
   blocked: 'danger',
+  plain: 'danger',
   tooLarge: 'danger',
   failed: 'danger',
 };
@@ -22,6 +23,7 @@ const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof Statu
 /** The files chosen for the next message, each with its state and a way to take it out. */
 export function PendingAttachments({ draft }: { draft: Draft }) {
   const { t, i18n } = useTranslation();
+  const plain = draft.files.filter((f) => f.status === 'plain').map((f) => f.name);
   return (
     <>
       {draft.files.length > 0 && (
@@ -56,7 +58,14 @@ export function PendingAttachments({ draft }: { draft: Draft }) {
       {draft.held && (
         <div role="alert" className="att-note">
           <Notice tone="danger" variant="line">
-            <NoticeText>{t('attachments.held')}</NoticeText>
+            <NoticeText>
+              {plain.length > 0
+                ? t('attachments.heldPlain', {
+                    count: plain.length,
+                    files: new Intl.ListFormat(regional(i18n.language)).format(plain),
+                  })
+                : t('attachments.held')}
+            </NoticeText>
           </Notice>
         </div>
       )}

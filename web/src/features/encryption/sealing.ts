@@ -100,8 +100,7 @@ export async function post(
 ): Promise<Posted> {
   const attachmentIds = body.attachmentIds ?? [];
   const files = attachmentIds.map((id) => sealed.get(id));
-  if (files.some((f) => f === undefined))
-    throw new Error('a file of this message was not encrypted in this page');
+  if (files.some((f) => f === undefined)) throw new Explained('encryption.message.plainFile');
   const poll = sealedPoll(body.poll);
   const id = await activeEngine()
     .send(

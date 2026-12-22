@@ -1289,7 +1289,8 @@
       "tooLarge": "too large",
       "failed": "upload failed",
       "scanning": "checking for malware…",
-      "blocked": "blocked: malware found"
+      "blocked": "blocked: malware found",
+      "plain": "not encrypted: attach it again"
     },
     "remove": "Remove {{name}}",
     "files": "Files",
@@ -1331,7 +1332,9 @@
       "encrypted": "Not checked for malware: end-to-end encrypted files cannot be scanned.",
       "unavailable": "Not checked for malware: the scanner could not be reached."
     },
-    "held": "Not sent: a file could not be attached. Remove it to send the message."
+    "held": "Not sent: a file could not be attached. Remove it to send the message.",
+    "heldPlain_one": "Not sent: the channel is encrypted now, and {{files}} was attached before that. Remove it and attach it again.",
+    "heldPlain_other": "Not sent: the channel is encrypted now, and {{files}} were attached before that. Remove them and attach them again."
   },
   "workspace": {
     "invalid": "Please check the values; the upload limits must stay within the server’s bounds.",
@@ -3932,6 +3935,7 @@
       "notCompared": "Key not compared",
       "notEncrypted": "Not encrypted: this message can’t be verified and is not shown.",
       "clockOff": "This device’s clock is more than 5 minutes off. Set the date and time to automatic, then send again.",
+      "plainFile": "A file of this message was attached before the channel became encrypted. Remove it and attach it again.",
       "notInGroup": "This device can’t write in the channel’s encrypted group right now. The notice below says why and what to do."
     },
     "tab": {

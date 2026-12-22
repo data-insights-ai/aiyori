@@ -9,6 +9,6 @@ test('the key of a file uploaded as its person signed out is not kept', async ()
   });
   await expect(uploading).rejects.toThrow();
   await expect(post('channel', { markdown: '', attachmentIds: ['file'] })).rejects.toThrow(
-    'not encrypted in this page',
+    'encryption.message.plainFile',
   );
 });
