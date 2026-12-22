@@ -137,13 +137,13 @@ type AnonymousPoll struct {
 const heldPage = 500
 
 // HeldMessages returns every message hold covers in channelID (the zero
-// id: in every channel), oldest first, read a page at a time while the
+// id: in every channel) from the one after after on, oldest first, read a page at a time while the
 // sequence is consumed, for the hold's export. It checks no caller; the
 // holds module does.
-func (s *Service) HeldMessages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[HeldMessage, error] {
+func (s *Service) HeldMessages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[HeldMessage, error] {
 	return func(yield func(HeldMessage, error) bool) {
 		encrypted := map[uuid.UUID]bool{}
-		for after := (uuid.UUID{}); ; {
+		for after := after; ; {
 			page, err := s.heldPage(ctx, hold, channelID, after, encrypted)
 			if err != nil {
 				yield(HeldMessage{}, err)

@@ -20,7 +20,7 @@ type KeptFile struct {
 // kept writes what the modules keep of the conversation outside its
 // messages, one JSON Lines file each.
 func (x *writer) kept(id uuid.UUID) error {
-	files, err := x.src.Kept(x.ctx, x.req.Hold.Rule(), id)
+	files, err := x.src.Kept(x.ctx, x.head.Request.Hold.Rule(), id)
 	if err != nil {
 		return err
 	}

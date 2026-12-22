@@ -55,8 +55,14 @@ else changed it in the meantime, open it again.
 ## Export a hold
 
 1. Open the hold, choose **Export** and enter the reason.
-2. The server writes the export in the background. When it shows
-   **Ready**, choose **Download** and enter the reason.
+2. The server writes the export in the background, in steps, and saves
+   each. An export of any size finishes, and a restart or an update of
+   the server only interrupts it: it goes on from the last saved step,
+   after a crash within a few hours. When it shows **Ready**, choose
+   **Download** and enter the reason.
+
+An export shows **Failed** when its steps failed ten times in a row, or
+when none was saved for 7 days. Ask for a new one then.
 
 An export can be downloaded once. The server deletes it after the
 download, or after 7 days without one. Ask for a new export when you

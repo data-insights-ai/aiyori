@@ -111,8 +111,8 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 // rsmfDocument renders a part as RSMF.
 func (x *writer) rsmfDocument(p part) RSMFDocument {
 	doc := RSMFDocument{Version: RSMFVersion, Participants: []RSMFParticipant{}, Events: []RSMFEvent{}}
-	if p.n > 0 || len(p.messages)+len(p.history) >= EventsPerFile {
-		doc.EventCollectionID = x.req.ExportID.String() + "/" + p.conv.ID.String()
+	if p.n > 0 || p.split {
+		doc.EventCollectionID = x.head.Request.ExportID.String() + "/" + p.conv.ID.String()
 	}
 	seen := map[uuid.UUID]bool{}
 	add := func(id uuid.UUID) string {
@@ -267,7 +267,7 @@ func (x *writer) rsmf(w io.Writer, p part) error {
 }
 
 func (x *writer) rsmfHeaders(w io.Writer, p part, doc RSMFDocument) error {
-	begin, end, files, deleted, edited := x.req.CreatedAt, x.req.CreatedAt, 0, false, false
+	begin, end, files, deleted, edited := x.head.Request.CreatedAt, x.head.Request.CreatedAt, 0, false, false
 	for i, e := range doc.Events {
 		t, _ := time.Parse(time.RFC3339, e.Timestamp)
 		if i == 0 || t.Before(begin) {
@@ -312,7 +312,7 @@ func (x *writer) rsmfHeaders(w io.Writer, p part, doc RSMFDocument) error {
 // rsmfZip writes rsmf.zip: the manifest, then each attachment's bytes.
 func (x *writer) rsmfZip(w io.Writer, p part, doc RSMFDocument) error {
 	zw := zip.NewWriter(w)
-	m, err := zw.CreateHeader(&zip.FileHeader{Name: RSMFManifest, Method: zip.Deflate, Modified: x.req.CreatedAt})
+	m, err := zw.CreateHeader(&zip.FileHeader{Name: RSMFManifest, Method: zip.Deflate, Modified: x.head.Request.CreatedAt})
 	if err != nil {
 		return err
 	}
@@ -330,7 +330,7 @@ func (x *writer) rsmfZip(w io.Writer, p part, doc RSMFDocument) error {
 }
 
 func (x *writer) rsmfAttachment(zw *zip.Writer, a chat.Attachment) error {
-	w, err := zw.CreateHeader(&zip.FileHeader{Name: rsmfFile(a), Method: zip.Deflate, Modified: x.req.CreatedAt})
+	w, err := zw.CreateHeader(&zip.FileHeader{Name: rsmfFile(a), Method: zip.Deflate, Modified: x.head.Request.CreatedAt})
 	if err != nil {
 		return err
 	}

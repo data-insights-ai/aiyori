@@ -1,5 +1,5 @@
 columns holds.custodians: UPDATE (email, name)
-columns holds.exports: UPDATE (conversations, downloaded_at, downloaded_by, failure, files, finished_at, key_id, messages, parts, requested_by, sha256, size, state)
+columns holds.exports: UPDATE (conversations, downloaded_at, downloaded_by, failure, failures, files, finished_at, key_id, messages, parts, progressed_at, requested_by, sha256, size, state, steps)
 columns holds.holds: UPDATE (created_by, description, from_at, matter, released_at, released_by, to_at, updated_at, version)
 columns holds.settings: UPDATE (encrypted_channels_forbidden, updated_at, updated_by)
 columns holds.steps: UPDATE (actor_id)

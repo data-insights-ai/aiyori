@@ -164,42 +164,62 @@ type part struct {
 	history  []MemberChange
 	n        int
 	messages []records.HeldMessage
+	// split says that the part was full, so another may follow.
+	split bool
 }
 
-// conversation writes one conversation: its channel.json, what modules keep
-// of it, then its messages
-// and files in parts, each with its RSMF file.
-func (x *writer) conversation(id uuid.UUID) error {
+// conversation writes the part of a conversation at names and moves at on:
+// before the first its channel.json and what modules keep of it, with
+// each its messages, their files and its RSMF file.
+func (x *writer) conversation(id uuid.UUID, at *position) error {
 	c, members, err := x.src.Conversation(x.ctx, id)
 	if err != nil {
 		return err
 	}
-	history, err := x.src.MemberHistory(x.ctx, id)
-	if err != nil {
+	p := part{conv: c, members: members, n: at.Part}
+	if p.n == 0 {
+		if p.history, err = x.src.MemberHistory(x.ctx, id); err != nil {
+			return err
+		}
+		x.head.Summary.Conversations++
+		if err := x.jsonEntry(fmt.Sprintf("conversations/%s/channel.json", id), conversationOf(c, members, p.history)); err != nil {
+			return err
+		}
+		if err := x.kept(id); err != nil {
+			return err
+		}
+	}
+	if err := x.fill(&p, at.After); err != nil {
 		return err
 	}
-	x.sum.Conversations++
-	if err := x.jsonEntry(fmt.Sprintf("conversations/%s/channel.json", id), conversationOf(c, members, history)); err != nil {
-		return err
+	if len(p.messages) > 0 || p.n == 0 {
+		if err := x.part(p); err != nil {
+			return err
+		}
 	}
-	if err := x.kept(id); err != nil {
-		return err
+	if p.split {
+		at.Part, at.After = p.n+1, p.messages[len(p.messages)-1].ID
+	} else {
+		at.Conversation, at.Part, at.After = at.Conversation+1, 0, uuid.UUID{}
 	}
-	p := part{conv: c, members: members, history: history}
-	for m, err := range x.src.Messages(x.ctx, x.req.Hold.Rule(), id) {
+	return nil
+}
+
+// fill reads the part's messages, from after on until the part is full.
+func (x *writer) fill(p *part, after uuid.UUID) error {
+	var size int64
+	for m, err := range x.src.Messages(x.ctx, x.head.Request.Hold.Rule(), p.conv.ID, after) {
 		if err != nil {
 			return err
 		}
 		p.messages = append(p.messages, m)
-		if len(p.messages)+len(p.history) >= EventsPerFile {
-			if err := x.part(p); err != nil {
-				return err
-			}
-			p = part{conv: c, members: members, n: p.n + 1}
+		for _, a := range m.Attachments {
+			size += a.Size
 		}
-	}
-	if len(p.messages) > 0 || p.n == 0 {
-		return x.part(p)
+		if len(p.messages)+len(p.history) >= EventsPerFile || size >= partBytes {
+			p.split = true
+			return nil
+		}
 	}
 	return nil
 }
@@ -213,7 +233,7 @@ func (x *writer) part(p part) error {
 		return err
 	}
 	for _, m := range p.messages {
-		x.sum.Messages++
+		x.head.Summary.Messages++
 		for _, a := range m.Attachments {
 			if err := x.file(a); err != nil {
 				return err
@@ -267,7 +287,7 @@ func (p part) writeMessages(w io.Writer) error {
 // file copies one attachment's bytes as stored: ciphertext for an
 // encrypted conversation.
 func (x *writer) file(a chat.Attachment) error {
-	x.sum.Files++
+	x.head.Summary.Files++
 	if quarantined(a) {
 		defer x.quarantine(filePath(a))
 	}

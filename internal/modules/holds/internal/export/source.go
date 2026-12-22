@@ -21,7 +21,7 @@ import (
 type Chats interface {
 	HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error)
 	HeldConversation(ctx context.Context, channelID uuid.UUID) (chat.Channel, []chat.Member, error)
-	HeldMessages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[records.HeldMessage, error]
+	HeldMessages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[records.HeldMessage, error]
 	OpenHeldFile(ctx context.Context, a chat.Attachment) (io.ReadCloser, error)
 }
 
@@ -95,8 +95,8 @@ func (s Sources) modules() []module.Held {
 }
 
 // Messages implements Source.
-func (s Sources) Messages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[records.HeldMessage, error] {
-	return s.Chats.HeldMessages(ctx, hold, channelID)
+func (s Sources) Messages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[records.HeldMessage, error] {
+	return s.Chats.HeldMessages(ctx, hold, channelID, after)
 }
 
 // OpenFile implements Source.

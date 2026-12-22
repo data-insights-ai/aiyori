@@ -60,6 +60,18 @@ func NewWriter(ctx context.Context, blobs Blobs, key Key) *Writer {
 	return &Writer{ctx: ctx, blobs: blobs, key: key, buf: make([]byte, 0, Size)}
 }
 
+// Resume is a Writer that goes on after the first parts parts, all full,
+// with tail as the beginning of the next: what Parts and Tail said of the
+// Writer before.
+func Resume(ctx context.Context, blobs Blobs, key Key, parts int, tail []byte) *Writer {
+	w := NewWriter(ctx, blobs, key)
+	w.parts, w.size, w.buf = parts, int64(parts)*Size, append(w.buf, tail...)
+	return w
+}
+
+// Tail is what it wrote but has not stored yet.
+func (w *Writer) Tail() []byte { return w.buf }
+
 // Write implements io.Writer.
 func (w *Writer) Write(p []byte) (int, error) {
 	n := 0

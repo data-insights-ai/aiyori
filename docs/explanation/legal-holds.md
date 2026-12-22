@@ -58,6 +58,9 @@ does not ask, or asks outside its transaction, is no hold.
   removed it and when) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
+  It is written in steps of a few minutes, each saved with how far the
+  file is, so its size has no bound and a deploy loses one step's work
+  at most; messages written meanwhile may be in it or not.
   An anonymous poll is exported with its counts and its voters without
   times, never who chose what. An encrypted channel is exported as ciphertext (ADR
   0006).

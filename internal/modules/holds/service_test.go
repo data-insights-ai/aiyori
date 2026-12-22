@@ -85,7 +85,7 @@ func TestAHoldKeepsWhatItCoversUntilReleased(t *testing.T) {
 func heldIDs(t *testing.T, h *holdstest.Harness, hold holds.Hold) []uuid.UUID {
 	t.Helper()
 	var out []uuid.UUID
-	for m, err := range h.Records.HeldMessages(t.Context(), hold.Rule(), uuid.UUID{}) {
+	for m, err := range h.Records.HeldMessages(t.Context(), hold.Rule(), uuid.UUID{}, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}

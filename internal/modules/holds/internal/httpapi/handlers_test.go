@@ -85,7 +85,7 @@ func TestTheOperationsExportAHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := api.HoldExport(asked.(api.CreateHoldExport202JSONResponse))
-	if err := h.Exports.Run(t.Context(), uuid.UUID(e.Id)); err != nil {
+	if _, err := h.Exports.Run(t.Context(), uuid.UUID(e.Id)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := ops.DownloadHoldExport(clara, api.DownloadHoldExportRequestObject{HoldId: id, ExportId: e.Id, Body: &api.HoldReason{Reason: "counsel"}})

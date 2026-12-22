@@ -46,10 +46,10 @@ func (s source) Conversation(context.Context, uuid.UUID) (chat.Channel, []chat.M
 	return s.channel, s.members, nil
 }
 
-func (s source) Messages(context.Context, chat.Hold, uuid.UUID) iter.Seq2[records.HeldMessage, error] {
+func (s source) Messages(_ context.Context, _ chat.Hold, _, after uuid.UUID) iter.Seq2[records.HeldMessage, error] {
 	return func(yield func(records.HeldMessage, error) bool) {
 		for _, m := range s.messages {
-			if !yield(m, nil) {
+			if m.ID.Compare(after) > 0 && !yield(m, nil) {
 				return
 			}
 		}
