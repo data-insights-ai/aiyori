@@ -55,41 +55,6 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("the busiest workflows count per channel", func(t *testing.T) { s, _ := open(t); busiest(t, s) })
 }
 
-// reclaiming: a retry claims a step that failed after it acted (dataLimit)
-// with its effect id, so what it did is not done again; a step that failed
-// otherwise gets the new one.
-func reclaiming(t *testing.T, s workflows.Store) {
-	for _, c := range []struct {
-		code string
-		kept bool
-	}{{workflows.ErrorDataLimit, true}, {workflows.ErrorStepFailed, false}} {
-		w := enabledWorkflow(t, s, memberDef)
-		r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
-		if err != nil {
-			t.Fatal(err)
-		}
-		step := claiming(t, s, r)
-		failedStep := step
-		failedStep.State, failedStep.Error, failedStep.EndedAt = workflows.StepFailed, c.code, runAt.Add(time.Second)
-		failed := r
-		failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, c.code, runAt.Add(time.Second), runAt.Add(time.Second)
-		if err := s.MoveRun(t.Context(), failed, r, []workflows.StepRun{failedStep}, workflows.RunEventOf(failed)); err != nil {
-			t.Fatal(err)
-		}
-		next := failed
-		next.State, next.Error, next.EndedAt, next.UpdatedAt = workflows.RunRunning, "", time.Time{}, runAt.Add(time.Minute)
-		if _, err := s.RetryRun(t.Context(), next, failed, workflows.RunLimits{PerHour: 10, AtOnce: 10}); err != nil {
-			t.Fatal(err)
-		}
-		again := step
-		again.EffectID, again.StartedAt = uuid.NewV7(), runAt.Add(time.Minute)
-		claimed, err := s.ClaimStep(t.Context(), r.ID, again)
-		if err != nil || (claimed.EffectID == step.EffectID) != c.kept {
-			t.Errorf("%s: claimed %+v, %v; the first effect kept: %v", c.code, claimed, err, c.kept)
-		}
-	}
-}
-
 var runAt = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 
 func enabledWorkflow(t *testing.T, s workflows.Store, def string) workflows.Workflow {
@@ -248,33 +213,6 @@ func failing(t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.
 	}
 	if kept, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7()); err != nil || kept != account {
 		t.Errorf("a second account: %v %v, want %v", kept, err, account)
-	}
-}
-
-func waking(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
-	w := enabledWorkflow(t, s, memberDef)
-	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waiting := r
-	waiting.State, waiting.WaitUntil = workflows.RunWaiting, runAt.Add(time.Hour)
-	if err := s.MoveRun(t.Context(), waiting, r, nil, workflows.RunEventOf(waiting)); err != nil {
-		t.Fatal(err)
-	}
-	enqueued()
-	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Minute), 10); err != nil || n != 0 {
-		t.Errorf("before its time: %d %v", n, err)
-	}
-	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Hour), 10); err != nil || n != 1 {
-		t.Errorf("at its time: %d %v", n, err)
-	}
-	got, err := s.Run(t.Context(), r.ID)
-	if err != nil || got.State != workflows.RunRunning || !got.WaitUntil.IsZero() {
-		t.Errorf("woken: %+v %v", got, err)
-	}
-	if got := enqueued(); !slices.Equal(got, []uuid.UUID{r.ID}) {
-		t.Errorf("enqueued %v", got)
 	}
 }
 

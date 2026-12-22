@@ -33,20 +33,20 @@ func TestAWorkflowPausesWithItsLostOwner(t *testing.T) {
 	for name, lose := range map[string]func(*world) error{
 		"disabled": func(w *world) error {
 			w.accounts.disable(w.owner)
-			return w.runs.OwnerDisabled(t.Context(), w.owner)
+			return w.orphans.OwnerDisabled(t.Context(), w.owner)
 		},
 		"removed": func(w *world) error {
 			w.chat.leave(w.channel, w.owner)
-			return w.runs.OwnerLeft(t.Context(), w.channel, w.owner)
+			return w.orphans.OwnerLeft(t.Context(), w.channel, w.owner)
 		},
 		"left a public channel": func(w *world) error {
 			w.chat.kinds = map[uuid.UUID]chat.Kind{w.channel: chat.KindPublic}
 			w.chat.leave(w.channel, w.owner)
-			return w.runs.OwnerLeft(t.Context(), w.channel, w.owner)
+			return w.orphans.OwnerLeft(t.Context(), w.channel, w.owner)
 		},
 		"missed by the events": func(w *world) error {
 			w.accounts.disable(w.owner)
-			_, err := w.runs.PauseOrphaned(t.Context())
+			_, err := w.orphans.PauseOrphaned(t.Context())
 			return err
 		},
 	} {
@@ -80,16 +80,16 @@ func TestAWorkflowPausesWithItsLostOwner(t *testing.T) {
 func TestAWorkflowKeepsWorkingWhileItsOwnerMayAct(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(hookPost)
-	if err := w.runs.OwnerLeft(t.Context(), w.second, w.owner); err != nil {
+	if err := w.orphans.OwnerLeft(t.Context(), w.second, w.owner); err != nil {
 		t.Fatal(err)
 	}
 	w.chat.kinds = map[uuid.UUID]chat.Kind{w.channel: chat.KindPublic}
 	w.chat.leave(w.channel, w.owner)
 	w.accounts.admins = map[uuid.UUID]bool{w.owner: true}
-	if err := w.runs.OwnerLeft(t.Context(), w.channel, w.owner); err != nil {
+	if err := w.orphans.OwnerLeft(t.Context(), w.channel, w.owner); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := w.runs.PauseOrphaned(t.Context()); err != nil || n != 0 {
+	if n, err := w.orphans.PauseOrphaned(t.Context()); err != nil || n != 0 {
 		t.Errorf("the round paused %d: %v", n, err)
 	}
 	if got, err := w.store.Workflow(t.Context(), wf.ID); err != nil || !got.Enabled {
@@ -102,11 +102,11 @@ func TestAPersonsWorkflowPausesWithTheirAccount(t *testing.T) {
 	w := newWorld(t)
 	wf := w.own(`{"trigger":{"kind":"schedule","times":["10:00"],"timeZone":"UTC"},"steps":[{"id":"p","kind":"post","place":"` +
 		w.channel.String() + `","text":"hi"}]}`)
-	if n, err := w.runs.PauseOrphaned(t.Context()); err != nil || n != 0 {
+	if n, err := w.orphans.PauseOrphaned(t.Context()); err != nil || n != 0 {
 		t.Errorf("the round paused %d: %v", n, err)
 	}
 	w.accounts.disable(w.owner)
-	if err := w.runs.OwnerDisabled(t.Context(), w.owner); err != nil {
+	if err := w.orphans.OwnerDisabled(t.Context(), w.owner); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := w.store.Workflow(t.Context(), wf.ID); err != nil || got.Enabled || got.PausedReason != workflows.ErrorOwnerLost {
@@ -121,7 +121,7 @@ func TestALostOwnersOpenQuestionCloses(t *testing.T) {
 	run, msg := w.startAsk(askThen(quoted(w.member), ""))
 	account := w.chat.posted()[0].author
 	w.accounts.disable(w.owner)
-	if err := w.runs.OwnerDisabled(t.Context(), w.owner); err != nil {
+	if err := w.orphans.OwnerDisabled(t.Context(), w.owner); err != nil {
 		t.Fatal(err)
 	}
 	if !w.chat.isMember(w.channel, account) {
@@ -157,7 +157,7 @@ func TestAnErasedOwnerIsToldNothing(t *testing.T) {
 			w.accounts.disable(w.owner)
 			w.accounts.erased = map[uuid.UUID]bool{w.owner: erased}
 			w.work()
-			if err := w.runs.OwnerDisabled(t.Context(), w.owner); err != nil {
+			if err := w.orphans.OwnerDisabled(t.Context(), w.owner); err != nil {
 				t.Fatal(err)
 			}
 			for _, source := range []notify.Source{workflows.SourceWorkflowPaused, workflows.SourceWorkflowRunFailed} {

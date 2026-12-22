@@ -378,25 +378,6 @@ type Ports struct {
 	Held Holds
 }
 
-// Sealer seals a value bound to its use, so the caller can neither read
-// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
-type Sealer interface {
-	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
-	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
-}
-
-// Fire is what a due schedule does: given the workflow, the time due and
-// whether it is the current version's and passed while the workflow was
-// enabled, the schedule's next time and the runs to start, each with the
-// limits of its channel's runs.
-type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
-
-// Start is a run to insert within the limits of its channel's runs.
-type Start struct {
-	Run    Run
-	Limits RunLimits
-}
-
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.
 type Holds func(ctx context.Context) (records.HeldScope, error)

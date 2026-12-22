@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -31,6 +32,7 @@ type world struct {
 	store                     *workflowstest.Store
 	defs                      *workflows.Service
 	runs                      *runs.Service
+	orphans                   *orphans.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
 	record                    *fakeRecord
@@ -78,6 +80,7 @@ func newWorld(t *testing.T) *world {
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
 	})
+	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
 	return w
 }
 

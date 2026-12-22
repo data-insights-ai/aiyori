@@ -179,10 +179,10 @@ func (s *Service) leave(ctx context.Context, accountID, place uuid.UUID) {
 	}
 }
 
-// leaveIdle is leave of a place whose owner is lost, once no run of the
+// LeaveIdle takes w's account out of a place whose owner is lost, once no run of the
 // workflow there is open: one that waits may go on for who takes the
 // workflow over, and its account closes what it left open.
-func (s *Service) leaveIdle(ctx context.Context, w workflows.Workflow, place uuid.UUID) {
+func (s *Service) LeaveIdle(ctx context.Context, w workflows.Workflow, place uuid.UUID) {
 	n, err := s.p.Store.OpenRunsIn(ctx, w.ID, place)
 	if err != nil || n > 0 {
 		return // the next run to end for want of an owner asks again

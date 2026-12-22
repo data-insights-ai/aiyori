@@ -48,7 +48,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if err != nil {
 		return s.unreadable(ctx, w, r, err)
 	}
-	owner, lost, err := s.actor(ctx, w, r.ChannelID)
+	owner, lost, err := s.Actor(ctx, w, r.ChannelID)
 	if err != nil || lost != "" {
 		return s.cannotAct(ctx, w, r, lost, err)
 	}
@@ -105,7 +105,7 @@ func (s *Service) actAt(ctx context.Context, j *job, owner context.Context, step
 	return false, nil
 }
 
-// cannotAct ends a run nothing may act for (actor's code lost), or
+// cannotAct ends a run nothing may act for (Actor's code lost), or
 // returns err, which may pass.
 func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflows.Run, lost string, err error) error {
 	switch {
@@ -120,7 +120,7 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 		if ended, err := s.p.Store.Run(ctx, r.ID); err == nil && ended.State.Ended() {
 			s.closeLeft(ctx, ended)
 		}
-		s.leaveIdle(ctx, w, r.ChannelID)
+		s.LeaveIdle(ctx, w, r.ChannelID)
 		return nil
 	case lost == workflows.ErrorPlaceLost:
 		// A workspace workflow's label came off the channel before its

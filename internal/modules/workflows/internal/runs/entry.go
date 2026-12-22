@@ -190,7 +190,7 @@ func (s *Service) runMaterial(a act) ([]memory.Material, error) {
 	// A workspace workflow's text counts as its account's, no person's:
 	// what only it carries (a link, a mention) stays a proposal.
 	out := []memory.Material{{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: a.step.ID}, Text: written, Author: actorID(a.w)}}
-	types := s.types(a.prog)
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	for _, key := range slices.Sorted(maps.Keys(a.r.Data)) {
 		v := a.r.Data[key]
 		id, err := uuid.Parse(v)
@@ -249,7 +249,7 @@ func (s *Service) readBefore(a act, id uuid.UUID) ([]memory.Material, error) {
 // message's text left out, since a person did not write those here.
 func (s *Service) written(a act, field string) (string, error) {
 	text, _ := a.step.Fields[field].(string)
-	shown, types := s.shown(a), s.types(a.prog)
+	shown, types := s.shown(a), definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return engine.Fill(text, func(ref string) (string, bool, error) {
 		switch types[ref] {
 		case definition.ValuePerson, definition.ValuePlace, definition.ValueEntry, definition.ValueNumber, definition.ValueTime, definition.ValueYesNo:
