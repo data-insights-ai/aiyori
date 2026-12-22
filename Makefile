@@ -120,7 +120,8 @@ lint-commits: ## Every commit since the last release tag is a Conventional Commi
 # release) there is nothing to compare: []. api/oasdiff-levels.txt lowers
 # a value added to a response enum to WARN (clients tolerate values they
 # do not know) and raises a removed optional field of an answer or
-# payload to ERR (a client may read it; ADR 0033).
+# payload to ERR (a client may read it), and keeps a field added to one
+# at INFO (a client ignores what it does not know; ADR 0033).
 REST_CHANGES := build/api/changes.json
 SURFACE_CHANGES := build/api/surface-changes.json
 API_CHANGES := $(REST_CHANGES),$(SURFACE_CHANGES)

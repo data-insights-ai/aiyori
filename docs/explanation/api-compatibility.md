@@ -31,6 +31,9 @@ crashed; nothing compared the contract between releases.
   removed tool, skill, field or operation, or a field made required, is
   a break; `api/oasdiff-levels.txt` raises removing an optional field
   of an answer or payload to ERR, which oasdiff alone reports as INFO.
+  It keeps a field added to an answer or payload at INFO, since a
+  client ignores a field it does not know; oasdiff alone reports it as
+  ERR in a schema that lists its fields, as ours do.
   The snapshots first exist after v0.2.1 and cannot be generated at an
   older tag (the roles that write them came later), so MCP tools and
   the A2A card are compared from the first release that has them;
