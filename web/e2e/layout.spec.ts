@@ -53,17 +53,23 @@ test.describe('at a desk', () => {
     expect((await box(add)).right).toBeLessThanOrEqual((await box(nav)).right);
   });
 
-  test('what follows a text stands apart from it', async ({ page }) => {
+  test('the setup list stands apart from the redirect URI', async ({ page }) => {
     await page.goto('/admin/google-workspace');
     await expectGap(
       page.getByRole('link', { name: /^Setup list/ }),
       page.getByText('Redirect URI', { exact: true }),
     );
+  });
+
+  test('do not disturb stands apart from its buttons', async ({ page }) => {
     await page.goto('/settings/notifications');
     await expectGap(
       page.getByText('Notifications alert as set below.'),
       page.getByRole('button', { name: 'For 1 hour' }),
     );
+  });
+
+  test('the linked groups stand apart from the field to link one', async ({ page }) => {
     await page.goto(`/channels/${general}/details/members`);
     await expectGap(
       page.getByText('No group is linked.'),
