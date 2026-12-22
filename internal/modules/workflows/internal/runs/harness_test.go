@@ -212,6 +212,18 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 	return v, nil
 }
 
+func (c *fakeChat) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []uuid.UUID
+	for id, role := range c.members[channelID] {
+		if role == chat.RoleOwner {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error) {
 	c.mu.Lock()
 	m, ok := c.messages[id]

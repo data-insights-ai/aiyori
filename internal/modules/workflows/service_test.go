@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // world is a channel with an owner and a member, another channel only the
@@ -231,6 +232,12 @@ func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
 	if err != nil || paused.Enabled || paused.OwnerID != (uuid.UUID{}) {
 		t.Fatalf("after the erasure: %+v %v", paused, err)
 	}
+	told := slices.ContainsFunc(w.store.Notices(), func(r notify.Request) bool {
+		return r.Recipients[0].UserID == w.coowner && r.Subject.ID == created.ID
+	})
+	if !told {
+		t.Errorf("the channel's other owner heard nothing: %+v", w.store.Notices())
+	}
 	resumed, err := w.s.Update(w.as(w.admin), created.ID, workflows.Change{Version: 1, Enabled: new(true)})
 	if err != nil || resumed.OwnerID != w.admin {
 		t.Errorf("resumed: %+v %v", resumed, err)
@@ -416,7 +423,8 @@ func TestAKeyLimitedToChannelsSeesNoWorkflowTheCatalogCannotRead(t *testing.T) {
 }
 
 // Erasing an owner changes each of their workflows, the disabled ones
-// too, which lose their owner: every one is told to the channel.
+// too, which lose their owner: every one is told to the channel, the
+// enabled one first as it pauses.
 func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 	w := newWorld(t)
 	on, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
@@ -434,7 +442,7 @@ func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := w.store.Events()[before:]
-	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
+	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
 	same := func(a, b workflows.Event) bool { return a.ChannelID == b.ChannelID && a.WorkflowID == b.WorkflowID }
 	if !slices.EqualFunc(got, want, same) {
 		t.Errorf("events %+v, want %+v", got, want)
@@ -563,4 +571,14 @@ func (a *auditLog) count(action audit.Action) int {
 // admin's privilege.
 func (a accounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (c chats) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for at, v := range c {
+		if at[0] == channelID && v.Role == chat.RoleOwner {
+			out = append(out, at[1])
+		}
+	}
+	return out, nil
 }

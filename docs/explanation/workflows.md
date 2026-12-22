@@ -426,8 +426,8 @@ either: they would carry who talks when out of the channel.
   (`costUsd`, which the assistant module hands on through the core). A
   workflow the engine paused says why (`pausedReason`) until a person
   enables or disables it; enabling it again resumes it. A failed or
-  paused workflow notifies its owner (channel: its owners), once per
-  cause and day. `workflow.changed` and `workflow_run.changed` go to the
+  paused workflow notifies its owner, once per cause and day; one paused
+  because its owner is lost also the channel's other owners. `workflow.changed` and `workflow_run.changed` go to the
   place's or the person's topic, `workflow_overview.changed` without ids
   to every admin; clients refetch.
 - Metrics: runs by outcome, step duration, waiting runs, queue age;

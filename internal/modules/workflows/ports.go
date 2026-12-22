@@ -296,6 +296,9 @@ type Chat interface {
 	// MayCreatePolls is nil when the workspace lets the caller post polls,
 	// ErrForbidden otherwise.
 	MayCreatePolls(ctx context.Context) error
+	// OwnerIDs lists a channel's owners, checking no caller: who hears
+	// that a workflow there lost its owner.
+	OwnerIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Accounts tells what accounts are and which are enabled; identity

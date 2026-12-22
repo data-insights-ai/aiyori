@@ -112,8 +112,16 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 	case err != nil:
 		return err
 	case lost == workflows.ErrorOwnerLost:
-		// The owner lost the run's channel: the account leaves it too.
-		s.leave(ctx, w.AccountID, r.ChannelID)
+		// The owner lost the run's channel: the account leaves it too, once it
+		// closed what the run left open, which only a member may.
+		if err := s.lost(ctx, w, r, nil, lost); err != nil {
+			return err
+		}
+		if ended, err := s.p.Store.Run(ctx, r.ID); err == nil && ended.State.Ended() {
+			s.closeLeft(ctx, ended)
+		}
+		s.leaveIdle(ctx, w, r.ChannelID)
+		return nil
 	case lost == workflows.ErrorPlaceLost:
 		// A workspace workflow's label came off the channel before its
 		// account joined it: the run ends there, nothing pauses.

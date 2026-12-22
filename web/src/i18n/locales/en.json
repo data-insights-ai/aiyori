@@ -2423,7 +2423,7 @@
       "groupUnlinked": "Your link of {{group}} went: you no longer manage the group",
       "skillProposal": "{{name}} proposes a skill for you to review",
       "webhookPaused": "A webhook paused: its creator lost access. It runs again with its workflow.",
-      "workflowPaused": "A workflow you own paused",
+      "workflowPaused": "A workflow paused",
       "workflowRunFailed": "A run of a workflow you own failed",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
       "storedFilesBlocked": "The malware scanner blocked files stored before they were checked",

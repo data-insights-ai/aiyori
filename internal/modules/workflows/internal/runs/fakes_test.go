@@ -309,11 +309,19 @@ func (c *fakeChat) UpdateInteraction(ctx context.Context, messageID uuid.UUID, c
 		return c.closePoll(ctx, messageID, p, change)
 	}
 	a, ok := c.asks[messageID]
-	if !ok || a.sender != c.caller(ctx) {
+	if !ok || a.sender != c.caller(ctx) || !c.senderReads(messageID) {
 		return chat.MessageView{}, chat.ErrForbidden
 	}
 	a.closed = a.closed || change.Close
 	return c.messages[messageID], nil
+}
+
+// senderReads reports whether who sent the message is still a member, as
+// chat asks of whoever changes or closes it; the caller holds c.mu.
+func (c *fakeChat) senderReads(messageID uuid.UUID) bool {
+	m := c.messages[messageID]
+	_, member := c.members[m.ChannelID][m.AuthorID]
+	return member
 }
 
 // answer answers a message's buttons as a person, as chat holds it: only

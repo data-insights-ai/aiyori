@@ -209,7 +209,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunCanceled, next)
-	s.canceled(ctx, next)
+	s.closeLeft(ctx, next)
 	return s.detail(ctx, next, true)
 }
 

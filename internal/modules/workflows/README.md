@@ -193,7 +193,11 @@ versions, checks them against the catalog of kinds, and runs them.
   the owner can no longer reach the workflow's channel (`ownerLost`) the
   notice is of no conversation, since notify tells a person of a
   conversation only while they may read it, and names neither the
-  channel nor the workflow.
+  channel nor the workflow; the channel's other owners get one in the
+  channel. An owner whose account is disabled or who leaves the channel
+  pauses the workflow at once (`account.disabled`, `member.removed`), a
+  round every 15 minutes catches what the events missed
+  (`internal/runs/orphaned.go`).
 - A run's history links each step that posted (`post`, `ask`, `poll`,
   `record`, `agent`) to its message, whose id is the step's effect id
   (`StepRun.MessageID`), and tells its managers what its agent steps

@@ -260,7 +260,9 @@ example:
 | **A run held more data than allowed.** | a run passed the data limit |
 
 The person it acts for is notified when it pauses and when a run fails,
-once per cause and day.
+once per cause and day. When that person left the workspace or the
+channel, the workflow pauses at once and the channel's other owners are
+notified.
 
 To resume it, fix the cause and choose **Resume**. You then own it, and
 it acts with your rights. A workflow whose account an admin disabled
