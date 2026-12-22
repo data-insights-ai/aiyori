@@ -84,9 +84,13 @@ GENERATED := '*.gen.go' '*.gen.ts' 'internal/*/postgres/gen/' 'internal/modules/
 generate: $(COREPACK) generate-go ## Regenerate code from api/openapi.yaml and the SQL queries
 	$(PNPM) generate
 
+# In this order: modgen writes sqlc.yaml, and the MCP and A2A generators
+# compile the app, whose stores call the queries sqlc generates. modgen
+# imports none of the app.
 generate-go: ## Regenerate the Go server types and the sqlc stores
-	go generate ./...
+	go generate -run modgen ./internal/api
 	$(TOOL) sqlc generate
+	go generate ./...
 
 # A generated file git does not know yet is as missing as a changed one.
 .PHONY: check-generated check-generated-go

@@ -322,7 +322,7 @@ func (s *Service) fill(a act, name string) (string, error) {
 // mentions a whole channel; ids as they are.
 func (s *Service) shown(a act) engine.Resolve {
 	resolve := s.resolver(a)
-	types := s.types(a.prog)
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return func(ref string) (string, bool, error) {
 		v, ok, err := resolve(ref)
 		if err != nil || !ok {
@@ -343,14 +343,14 @@ func (s *Service) shown(a act) engine.Resolve {
 // message's text, read now as the owner through chat (docs/explanation/workflows.md,
 // "Messages are read, not copied"): an edited text is the new one, a
 // deleted one is gone. Only a text the trigger or step declares is read
-// so (readsText).
+// so (definition.TextOf).
 func (s *Service) resolver(a act) engine.Resolve {
-	types := s.types(a.prog)
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return func(ref string) (string, bool, error) {
 		if v, ok := a.r.Data[ref]; ok {
 			return v, true, nil
 		}
-		prefix, ok := readsText(types, ref)
+		prefix, ok := definition.TextOf(types, ref)
 		if !ok {
 			return "", false, nil
 		}
@@ -379,34 +379,4 @@ func (s *Service) resolver(a act) engine.Resolve {
 		v, ok := bodies[id]
 		return v, ok, nil
 	}
-}
-
-// readsText is what ref names the text of (its prefix), when that is a
-// message or an entry the engine wrote into the run: a result the kind
-// declares, never a name under an open one (definition.Kind.Open), whose
-// ids an outside service chose. Such an id would have it pick which
-// message of the owner the workflow reads.
-func readsText(types map[string]definition.ValueType, ref string) (string, bool) {
-	prefix, ok := strings.CutSuffix(ref, ".text")
-	return prefix, ok && types[ref] == definition.ValueText
-}
-
-// types are the value types of the references a program's trigger and
-// steps give, the names from outside by their prefix
-// (definition.TypeOf).
-func (s *Service) types(prog engine.Program) map[string]definition.ValueType {
-	out := map[string]definition.ValueType{}
-	for _, k := range definition.Triggers {
-		if k.Name == prog.TriggerKind() {
-			maps.Copy(out, definition.Results("trigger.", k))
-		}
-	}
-	for id, kind := range prog.StepKinds() {
-		for _, k := range definition.Steps {
-			if k.Name == kind {
-				maps.Copy(out, definition.Results("steps."+id+".", k))
-			}
-		}
-	}
-	return out
 }

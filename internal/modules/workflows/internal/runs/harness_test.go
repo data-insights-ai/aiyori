@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -31,6 +32,7 @@ type world struct {
 	store                     *workflowstest.Store
 	defs                      *workflows.Service
 	runs                      *runs.Service
+	orphans                   *orphans.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
 	record                    *fakeRecord
@@ -78,6 +80,7 @@ func newWorld(t *testing.T) *world {
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
 	})
+	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
 	return w
 }
 
@@ -366,6 +369,8 @@ type fakeAccounts struct {
 	mu       sync.Mutex
 	kinds    map[uuid.UUID]identity.Kind
 	disabled map[uuid.UUID]bool
+	// erased are the accounts an erasure left, disabled and without address.
+	erased map[uuid.UUID]bool
 	// admins are the accounts that are admins.
 	admins map[uuid.UUID]bool
 	made   []uuid.UUID
@@ -392,6 +397,19 @@ func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (iden
 		return identity.Principal{UserID: userID, Role: identity.RoleAdmin}, nil
 	}
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (a *fakeAccounts) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+		if a.erased[id] {
+			out[i].Email = ""
+		}
+	}
+	return out, nil
 }
 
 func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
@@ -268,14 +269,14 @@ func refusedToPay(p chat.AnswerProblem) bool {
 // reads as the owner when it starts. A reference without a value, and an
 // entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
-	types := s.types(a.prog)
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
 	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
 		if v, ok := a.r.Data[ref]; ok {
 			values[ref] = v
 			return v, true, nil
 		}
-		prefix, ok := readsText(types, ref)
+		prefix, ok := definition.TextOf(types, ref)
 		if !ok {
 			return "", false, nil
 		}

@@ -313,6 +313,8 @@ type Chat interface {
 // answers it.
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// AccountsOf are the accounts of ids that exist, erased ones too.
+	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	// PrincipalOf is the account as it would authenticate now: whether a
 	// workspace workflow's enabler is still an admin, an owner still one.
@@ -374,25 +376,6 @@ type Ports struct {
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
-}
-
-// Sealer seals a value bound to its use, so the caller can neither read
-// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
-type Sealer interface {
-	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
-	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
-}
-
-// Fire is what a due schedule does: given the workflow, the time due and
-// whether it is the current version's and passed while the workflow was
-// enabled, the schedule's next time and the runs to start, each with the
-// limits of its channel's runs.
-type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
-
-// Start is a run to insert within the limits of its channel's runs.
-type Start struct {
-	Run    Run
-	Limits RunLimits
 }
 
 // Holds reads the legal holds in force (chat's records.HeldScope); the

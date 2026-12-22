@@ -185,3 +185,10 @@ func (s *Service) readable(ctx context.Context, seen map[uuid.UUID]*chat.Channel
 	seen[id] = &c
 	return &c, nil
 }
+
+// Sealer seals a value bound to its use, so the caller can neither read
+// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
+type Sealer interface {
+	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
+	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
+}

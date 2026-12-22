@@ -3,10 +3,13 @@
 package workflows
 
 import (
+	"context"
+	"slices"
 	"strconv"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -133,6 +136,25 @@ func ownerLostNotices(w Workflow, owners []uuid.UUID, at time.Time) []notify.Req
 		})
 	}
 	return out
+}
+
+// ToLiving are the requests of notices, each to one person, whose person
+// was not erased: a deletion clears their notifications once, and a later
+// one would stay. A disabled person, who may come back, is told.
+func (s *Service) ToLiving(ctx context.Context, notices []notify.Request) ([]notify.Request, error) {
+	var ids []uuid.UUID
+	for _, n := range notices {
+		ids = append(ids, n.Recipients[0].UserID)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	known, err := s.p.Accounts.AccountsOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	erased := identity.ErasedAmong(ids, known)
+	return slices.DeleteFunc(notices, func(n notify.Request) bool { return slices.Contains(erased, n.Recipients[0].UserID) }), nil
 }
 
 // RunFailedNotice tells w's owner that a run of w failed with code at,

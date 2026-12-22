@@ -49,6 +49,9 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string, at time.
 		}
 		ev.Notices = append(ev.Notices, ownerLostNotices(w, owners, next.UpdatedAt)...)
 	}
+	if ev.Notices, err = s.ToLiving(ctx, ev.Notices); err != nil {
+		return err
+	}
 	err = s.p.Store.Update(ctx, next, w, false, uuid.UUID{}, ev)
 	if errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) {
 		return nil

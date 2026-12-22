@@ -64,6 +64,7 @@ func newWorld(t *testing.T) world {
 			w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant,
 		},
 		active: []uuid.UUID{w.owner, w.member, w.bot, w.account},
+		erased: map[uuid.UUID]bool{},
 		made:   w.account,
 	}
 	w.chat, w.accounts = c, accounts
@@ -225,6 +226,7 @@ func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
 	if err != nil || len(data.Workflows) != 1 {
 		t.Fatalf("export: %+v %v", data, err)
 	}
+	w.accounts.erased[w.owner] = true // identity erases the account first
 	if err := w.s.ErasePerson(context.Background(), w.owner); err != nil {
 		t.Fatal(err)
 	}
@@ -237,6 +239,12 @@ func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
 	})
 	if !told {
 		t.Errorf("the channel's other owner heard nothing: %+v", w.store.Notices())
+	}
+	// A notice stored after the deletion cleared theirs would stay for good.
+	for _, r := range w.store.Notices() {
+		if slices.ContainsFunc(r.Recipients, func(to notify.Recipient) bool { return to.UserID == w.owner }) {
+			t.Errorf("the erased owner is told: %+v", r)
+		}
 	}
 	resumed, err := w.s.Update(w.as(w.admin), created.ID, workflows.Change{Version: 1, Enabled: new(true)})
 	if err != nil || resumed.OwnerID != w.admin {
@@ -315,6 +323,7 @@ func (c chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 type accounts struct {
 	kinds  map[uuid.UUID]identity.Kind
 	active []uuid.UUID
+	erased map[uuid.UUID]bool
 	// made is the account CreateWorkflowAccount makes.
 	made uuid.UUID
 }
@@ -338,6 +347,17 @@ func (a accounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, err
 	for _, id := range ids {
 		if slices.Contains(a.active, id) {
 			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func (a accounts) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+		if a.erased[id] {
+			out[i].Email = ""
 		}
 	}
 	return out, nil

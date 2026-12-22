@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs
+// Package orphans pauses the workflows whose owner may no longer act for
+// them.
+package orphans
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -18,6 +22,48 @@ import (
 // starts nothing (docs/explanation/workflows.md, "Identity"). An admin who
 // is no member keeps theirs, as admins manage every channel's workflows. A
 // person's own workflow pauses with their account.
+
+// Runs is what the module's runs know of a workflow's place.
+type Runs interface {
+	// Actor is a context that acts for w in channelID now, or the code of
+	// why nothing may act there.
+	Actor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error)
+	// LeaveIdle takes w's account out of place once no run there is open.
+	LeaveIdle(ctx context.Context, w workflows.Workflow, place uuid.UUID)
+}
+
+// Definitions pauses a workflow.
+type Definitions interface {
+	// Pause disables a workflow without a caller, for a cause from at.
+	Pause(ctx context.Context, w workflows.Workflow, reason string, at time.Time) error
+}
+
+// Store reads the workflows.
+type Store interface {
+	// OwnedBy are the workflows a person owns.
+	OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error)
+	// All returns up to limit of the workspace's workflows with an id
+	// above after, by id.
+	All(ctx context.Context, after uuid.UUID, limit int) ([]workflows.Workflow, error)
+}
+
+// Chat reads a channel as its caller.
+type Chat interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+}
+
+// Service pauses what lost its owner.
+type Service struct {
+	Store       Store
+	Definitions Definitions
+	Runs        Runs
+	Chat        Chat
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+}
+
+// pageSize is how many workflows PauseOrphaned reads at a time.
+const pageSize = 100
 
 // OwnerDisabled pauses the workflows of a disabled account
 // (identity's account.disabled, without a caller).
@@ -35,7 +81,7 @@ func (s *Service) pauseOwned(ctx context.Context, userID uuid.UUID, of func(work
 	if userID == (uuid.UUID{}) {
 		return nil
 	}
-	owned, err := s.p.Store.OwnedBy(ctx, userID)
+	owned, err := s.Store.OwnedBy(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -57,7 +103,7 @@ func (s *Service) PauseOrphaned(ctx context.Context) (int, error) {
 	var errs []error
 	var after uuid.UUID
 	for {
-		page, err := s.p.Store.All(ctx, after, maxPerRound)
+		page, err := s.Store.All(ctx, after, pageSize)
 		if err != nil {
 			return paused, errors.Join(append(errs, err)...)
 		}
@@ -71,7 +117,7 @@ func (s *Service) PauseOrphaned(ctx context.Context) (int, error) {
 				paused++
 			}
 		}
-		if len(page) < maxPerRound {
+		if len(page) < pageSize {
 			return paused, errors.Join(errs...)
 		}
 		after = page[len(page)-1].ID
@@ -85,28 +131,35 @@ func (s *Service) pauseOrphaned(ctx context.Context, w workflows.Workflow) (bool
 	if !w.Enabled || w.Workspace() {
 		return false, nil
 	}
-	now := s.p.Now()
+	now := s.now()
 	orphaned, err := s.orphaned(ctx, w)
 	if err != nil || !orphaned {
 		return false, err
 	}
-	if err := s.p.Definitions.Pause(ctx, w, workflows.ErrorOwnerLost, now); err != nil {
+	if err := s.Definitions.Pause(ctx, w, workflows.ErrorOwnerLost, now); err != nil {
 		return false, err
 	}
-	s.leaveIdle(ctx, w, w.ChannelID)
+	s.Runs.LeaveIdle(ctx, w, w.ChannelID)
 	return true, nil
 }
 
 func (s *Service) orphaned(ctx context.Context, w workflows.Workflow) (bool, error) {
-	owner, lost, err := s.actor(ctx, w, w.ChannelID)
+	owner, lost, err := s.Runs.Actor(ctx, w, w.ChannelID)
 	if err != nil || lost != "" || w.Personal() {
 		return lost != "", err
 	}
 	// Whoever left a public channel still reads it, but owns nothing there.
-	c, err := s.p.Chat.Channel(owner, w.ChannelID)
+	c, err := s.Chat.Channel(owner, w.ChannelID)
 	if err != nil {
 		return false, err // gone between the two reads: the next round sees it
 	}
 	p, err := identity.PrincipalFrom(owner)
 	return c.Role == "" && p.Role != identity.RoleAdmin, err
+}
+
+func (s *Service) now() time.Time {
+	if s.Now == nil {
+		return time.Now()
+	}
+	return s.Now()
 }

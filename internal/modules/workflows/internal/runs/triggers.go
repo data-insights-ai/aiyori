@@ -173,11 +173,11 @@ func (s *Service) triggered(ctx context.Context, kind string, channelID uuid.UUI
 	return append(ws, brought...), err
 }
 
-// placeOfOwner is what acts for w in the channel now (actor), if anything
+// placeOfOwner is what acts for w in the channel now (Actor), if anything
 // may: the owner who reads it, or a workspace workflow's account in it.
 // No direct or end-to-end encrypted conversation is a place.
 func (s *Service) placeOfOwner(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, bool, error) {
-	as, lost, err := s.actor(ctx, w, channelID)
+	as, lost, err := s.Actor(ctx, w, channelID)
 	return as, lost == "" && err == nil, err
 }
 

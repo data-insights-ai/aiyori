@@ -164,7 +164,7 @@ func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []b
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	owner, lost, err := s.actor(ctx, w, w.ChannelID)
+	owner, lost, err := s.Actor(ctx, w, w.ChannelID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
