@@ -99,3 +99,26 @@ func TestAnAnswerWaitsForTheConfirmationAndAWorkingWorkflow(t *testing.T) {
 		t.Errorf("a workflow turned off sent %+v", calls)
 	}
 }
+
+// A webhook trigger that allows overrides posts the message under the
+// display name and emoji its body names; one that does not, under the
+// workflow's account.
+func TestAWebhookMessageShowsUnderItsNameOnlyWhereAllowed(t *testing.T) {
+	for _, allowed := range []bool{true, false} {
+		w := newWorld(t)
+		trigger := `{"kind":"webhook"}`
+		if allowed {
+			trigger = `{"kind":"webhook","overrides":true}`
+		}
+		wf := w.create(`{"trigger":` + trigger + `,"steps":[{"id":"p","kind":"post","message":"webhook","thread":"none"}]}`)
+		w.received(wf, `{"text":"Deployed","username":"Deploy bot","icon_emoji":"🚀"}`)
+		posts := w.chat.posted()
+		if len(posts) != 1 {
+			t.Fatalf("posts %+v", posts)
+		}
+		got := posts[0].persona
+		if allowed != (got != nil) || (got != nil && (got.Name != "Deploy bot" || got.Emoji != "🚀")) {
+			t.Errorf("allowed %v: persona %+v", allowed, got)
+		}
+	}
+}

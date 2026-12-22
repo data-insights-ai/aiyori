@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package claims is the groups a sign-on provider's group claim manages
-// (ADR 0014): an admin marks a group with the value that names it in the
+// (docs/explanation/user-groups.md): an admin marks a group with the value that names it in the
 // provider's claim (the OIDC groups claim, the SAML groups attribute), and
 // each sign-in through the provider sets the person's membership in that
 // provider's marked groups. A group is managed by SCIM or by a claim,

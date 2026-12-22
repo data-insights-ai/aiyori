@@ -113,7 +113,7 @@ func (p Ports) erase(ctx context.Context, e module.Erasure) error {
 }
 
 // forgetRuns makes the person's runs name nobody and logs how many a
-// legal hold keeps naming them (ADR 0023); the retention sweep makes
+// legal hold keeps naming them (docs/explanation/legal-holds.md); the retention sweep makes
 // those name nobody once no hold keeps them (retain, ForgetErased).
 func (p Ports) forgetRuns(ctx context.Context, person uuid.UUID) error {
 	kept, err := p.Runs.Forget(ctx, person)
@@ -124,7 +124,7 @@ func (p Ports) forgetRuns(ctx context.Context, person uuid.UUID) error {
 }
 
 // retain makes runs and ratings past the run retention name nobody, and
-// the runs of erased accounts once no legal hold keeps them (ADR 0023);
+// the runs of erased accounts once no legal hold keeps them (docs/explanation/legal-holds.md);
 // it deletes the evaluations finished before it and the starts that count
 // for no limit any more, and the summaries whose oldest message went.
 func (p Ports) retain(ctx context.Context, r module.Retention) (module.Removed, error) {

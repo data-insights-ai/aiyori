@@ -19,7 +19,7 @@ import (
 
 // Workspaces hand a running command its workspace and take back what it
 // changed, through the api (workfiles/routes.Client): the work role holds
-// no storage key (ADR 0030).
+// no storage key (docs/explanation/agent-tools.md#the-workspace).
 type Workspaces interface {
 	Contents(ctx context.Context, sandboxRunID uuid.UUID) ([]workfiles.Content, error)
 	Apply(ctx context.Context, sandboxRunID uuid.UUID, puts []workfiles.Content, removes []string) error
@@ -130,7 +130,7 @@ func cutList(paths []string) string {
 }
 
 // recordCommand audits a command by ids, its digest, network, what it
-// needed and how it ended, never its text or output (ADR 0010).
+// needed and how it ended, never its text or output (docs/explanation/agent-tools.md).
 func (s *ScriptRunner) recordCommand(ctx context.Context, run SandboxRun, took time.Duration) {
 	outcome := audit.OutcomeSuccess
 	if run.State != SandboxDone {

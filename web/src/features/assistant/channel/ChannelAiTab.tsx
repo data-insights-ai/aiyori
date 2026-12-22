@@ -4,20 +4,19 @@ import { Stack } from '@data-insights-ai/ui';
 import { type Channel, useTitle } from '../../chat';
 import { AssistantModeSection, manages } from '../../chat/channels';
 import { useMe } from '../../identity';
-import { EventRules } from '../rules';
 import { ChannelAiSettings } from './ChannelAiSettings';
 
 /** A conversation's AI settings on its Agents tab, the one place of
  * them: for admins what assistants do there (off, mentions, an
- * observer), for everyone what starts its assistants and, for its owners
- * and admins, its rules for agents and AI providers. */
+ * observer), and for its owners and admins its rules for agents and AI
+ * providers. What starts an agent on its own is a workflow (the
+ * Workflows tab). */
 export function ChannelAiTab({ channel, admin }: { channel: Channel; admin: boolean }) {
   const me = useMe().data;
   const title = useTitle();
   return (
     <Stack gap={24}>
       {admin && <AssistantModeSection channel={channel} />}
-      <EventRules channelId={channel.id} manage={manages(channel, admin)} />
       {manages(channel, admin) && (
         <ChannelAiSettings channelId={channel.id} name={title(channel, me?.id ?? '')} />
       )}

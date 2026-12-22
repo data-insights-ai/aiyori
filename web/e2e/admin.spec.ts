@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { conversations, openNew, openRecord, openTab, signedOut, signOut } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test.describe('signed out', () => {
   test.use({ failingRequests: [signedOut] });

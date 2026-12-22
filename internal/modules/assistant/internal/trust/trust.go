@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package trust holds the countermeasures of a tool call a trust rule
-// lifts (ADR 0031). The rules decide that a call may run without asking
+// lifts (docs/explanation/trust-rules.md). The rules decide that a call may run without asking
 // (hooks/trust.go); before it runs, the answer loop checks it here: a
 // call after a tool result is tainted (Taint), as is one beyond the
 // person's own words (Named) in a run that read what others wrote; its

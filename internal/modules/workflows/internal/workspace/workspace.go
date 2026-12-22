@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package workspace is the workspace workflows' part of the service
-// (ADR 0037, "A label as a place"): admins write them, their place is a
+// (docs/explanation/workflows.md, "A label as a place"): admins write them, their place is a
 // label of chat's, and each run belongs to one channel with it. They have
 // no owner: each acts as its own account, made as it is created, which
 // joins a channel its label is on, so it acts only where a channel's
@@ -99,7 +99,7 @@ func (w *Part) Brought(ctx context.Context, c chat.ChannelView) ([]workflows.Wor
 // channel of its own, and no place, since every step acts in the run's
 // channel (a reference the engine produced, such as {{trigger.place}},
 // is that channel). The channel a run belongs to pays each assistant
-// step (ADR 0037, "Billing").
+// step (docs/explanation/workflows.md, "Billing").
 func (w *Part) Check(ctx context.Context, r workflows.Request, checked definition.Checked) ([]workflows.Problem, []workflows.Payer, error) {
 	var out []workflows.Problem
 	if r.ChannelID != (uuid.UUID{}) {
@@ -109,7 +109,8 @@ func (w *Part) Check(ctx context.Context, r workflows.Request, checked definitio
 	if err != nil {
 		return nil, nil, err
 	}
-	if !known {
+	// A command that works in every channel needs no label to bring it.
+	if !known && (r.LabelID != (uuid.UUID{}) || !checked.Everywhere) {
 		out = append(out, definition.NewProblem("/labelId", definition.CodeLabel, nil))
 	}
 	for _, n := range checked.Places {

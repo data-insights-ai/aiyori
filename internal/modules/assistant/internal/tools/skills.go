@@ -203,7 +203,7 @@ func readSkill(ctx context.Context, skills runs.Skills, run ToolRun, p ToolArgs)
 const maxAuditPath = 255
 
 // SkillScopesOf is what a run's skills are bound to besides the
-// organization (ADR 0010): a channel run's channel (a mention or the
+// organization (docs/explanation/agent-tools.md): a channel run's channel (a mention or the
 // observer's), a direct conversation's or a command's person, and the
 // assistant. A person's skills never reach a channel run, where others
 // read the answer.

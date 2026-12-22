@@ -87,11 +87,12 @@ func TestAListDerivesItsRuntimesInOneReadOfEachKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := func(askable bool, host string) identity.Described {
-		return identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: askable, Host: host}
+	agent := func(askers invocations.Askers, host string) identity.Described {
+		return identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: askers != "", Askers: string(askers), Host: host}
 	}
 	want := map[uuid.UUID]identity.Described{
-		opted: agent(true, "agent.example"), hooked: agent(false, "agent.example"), bot: {Party: identity.PartyWorkflow}, plain: agent(false, ""),
+		// The organization's agent: everyone asks it.
+		opted: agent(invocations.AskersEveryone, "agent.example"), hooked: agent("", "agent.example"), bot: {Party: identity.PartyWorkflow}, plain: agent("", ""),
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("runtimes %v, want %v", got, want)

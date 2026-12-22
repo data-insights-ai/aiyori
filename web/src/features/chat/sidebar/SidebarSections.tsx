@@ -143,7 +143,7 @@ function sectionItems(a: Arranged, ctx: SectionsContext, item: (c: Channel) => R
 }
 
 /** The ways to find more channels or start a direct message, below their
- * sections; a guest finds no channels to join (ADR 0019). */
+ * sections; a guest finds no channels to join (docs/explanation/guests.md). */
 function SectionExtras({ kind, path }: { kind: Section['kind']; path: string }) {
   const { t } = useTranslation();
   const guest = useIsGuest();

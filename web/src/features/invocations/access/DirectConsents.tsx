@@ -17,7 +17,7 @@ import { type ChannelAgentAccess, useConsent } from '../queries';
 import { AgentPicker } from './AgentPicker';
 
 /**
- * The yeses of a direct or group conversation (ADR 0040, "In a direct or
+ * The yeses of a direct or group conversation (docs/explanation/agents.md, "In a direct or
  * group conversation"): each outside agent someone said yes to, who said
  * yes and who has not, and the reader's own yes to give or withdraw. An
  * agent reads more than the asking message only once every person here

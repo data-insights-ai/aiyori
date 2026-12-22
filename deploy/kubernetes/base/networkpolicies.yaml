@@ -87,7 +87,7 @@ spec:
     - from: [{ podSelector: { matchLabels: { network.aiyori.io/edge: "true" } } }]
       ports: [{ port: 8443, protocol: TCP }]
 ---
-# work-api: the work role to the api's internal route (ADR 0010).
+# work-api: the work role to the api's internal route (docs/explanation/agent-tools.md).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

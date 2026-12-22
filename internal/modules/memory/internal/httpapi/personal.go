@@ -30,7 +30,7 @@ func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) modul
 		Erase: func(ctx context.Context, e module.Erasure) error {
 			kept, err := s.ErasePerson(ctx, e.Person)
 			if err == nil && kept > 0 {
-				// What a legal hold keeps, an erasure names (GDPR Art. 17(3)(e), ADR 0023).
+				// What a legal hold keeps, an erasure names (GDPR Art. 17(3)(e), docs/explanation/legal-holds.md).
 				log.InfoContext(ctx, "erasure keeps the names on record entries a legal hold covers",
 					slog.String("user", e.Person.String()), slog.Int("entries", kept))
 			}

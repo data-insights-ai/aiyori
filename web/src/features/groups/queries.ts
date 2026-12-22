@@ -17,8 +17,8 @@ export const groupKeys = {
   all: ['groups'] as const,
 };
 
-/** Every group with its members, for everyone signed in (ADR 0014) but a
- * guest, to whom groups are closed (ADR 0019). */
+/** Every group with its members, for everyone signed in (docs/explanation/user-groups.md) but a
+ * guest, to whom groups are closed (docs/explanation/guests.md). */
 export function useGroups() {
   const guest = useIsGuest();
   return useQuery({

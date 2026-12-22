@@ -14,7 +14,7 @@ import (
 )
 
 // Billing decides which key pays a call and keeps the spend its limits
-// are checked on (ADR 0005); internal/modules/assistant/internal/billing answers it.
+// are checked on (docs/explanation/assistants.md#who-pays); internal/modules/assistant/internal/billing answers it.
 type Billing interface {
 	// Charge resolves the key that pays b and checks its limits. A refusal
 	// is the problem the answer closes with, before any model is called,
@@ -50,7 +50,7 @@ type Bill struct {
 	// evaluation of one of its assistants.
 	Organization bool
 	// Personal says the personal side pays, whatever the trigger: a person's
-	// own workflow's step (ADR 0037, "Billing").
+	// own workflow's step (docs/explanation/workflows.md, "Billing").
 	Personal bool
 	Provider string
 	// Priced says rho-llm knows the model's price, so what it costs counts
@@ -62,7 +62,7 @@ type Bill struct {
 
 // Charge is the key a call is paid with and the secret to call with.
 type Charge struct {
-	// Payer is the side that pays (ADR 0005): the trigger's, or the
+	// Payer is the side that pays (docs/explanation/assistants.md#who-pays): the trigger's, or the
 	// personal one for a group conversation under channel_and_user.
 	Payer Payer
 	// KeyID is the key that pays; zero for the configured fallback key.
@@ -96,7 +96,7 @@ func (Secret) GoString() string { return "[secret]" }
 // LogValue implements slog.LogValuer.
 func (Secret) LogValue() slog.Value { return slog.StringValue("[secret]") }
 
-// PayerOf is the side that pays what t started (ADR 0005): a mention the
+// PayerOf is the side that pays what t started (docs/explanation/assistants.md#who-pays): a mention the
 // channel's, a direct conversation, a slash command, an evaluation and a person's task
 // the person's own. A follow-up pays as the run that set it was asked
 // (BilledAs).
@@ -149,7 +149,7 @@ func WithName(names []string, name string) []string {
 }
 
 // workflowPayer is the side a workflow's step is billed to: a person's
-// own workflow's is its person's, any other the channel's (ADR 0037,
+// own workflow's is its person's, any other the channel's (docs/explanation/workflows.md,
 // "Billing").
 func workflowPayer(w *wakes.Wake) Payer {
 	if w.Personal {

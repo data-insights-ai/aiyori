@@ -3,7 +3,8 @@ import { expect, test } from './test';
 import { send } from './chat';
 
 import { conversations, newMessage, openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('the people picker searches the directory and opens a group conversation', async ({
   page,

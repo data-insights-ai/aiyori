@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package scim is the provisioning module (ADR 0020,
+// Package scim is the provisioning module (docs/explanation/provisioning.md,
 // docs/adr/0018-feature-modules.md): the SCIM 2.0 endpoint an identity
 // provider (Okta, Microsoft Entra) creates, changes, deactivates and
 // deletes accounts and groups through, and the operations admins connect

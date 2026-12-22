@@ -84,7 +84,7 @@ func TestHoldsKeepMessagesInPostgreSQL(t *testing.T) {
 
 // afterJoinLine checks that a custodian's export starts with the line
 // that they joined the channel, which is theirs
-// (docs/adr/0024-system-messages.md), and returns the rest.
+// (docs/explanation/system-messages.md), and returns the rest.
 func afterJoinLine(t *testing.T, got []records.HeldMessage, custodian uuid.UUID) []records.HeldMessage {
 	t.Helper()
 	if len(got) == 0 || got[0].System == nil || got[0].AuthorID != custodian {

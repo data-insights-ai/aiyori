@@ -16,7 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// Single sign-on (ADR 0015): the OpenID Connect providers admins
+// Single sign-on (docs/explanation/sign-on.md): the OpenID Connect providers admins
 // configure, the links of accounts to a provider's subject, and the
 // workspace's rules for them.
 

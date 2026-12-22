@@ -251,7 +251,7 @@ func cutOutput(s string) string {
 }
 
 // record audits a run by ids, the script's path, what it needed and how
-// it ended, never its arguments or output (ADR 0010).
+// it ended, never its arguments or output (docs/explanation/agent-tools.md).
 func (s *ScriptRunner) record(ctx context.Context, run SandboxRun, took time.Duration) {
 	switch run.Kind {
 	case SandboxBrowser:

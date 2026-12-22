@@ -82,7 +82,7 @@ func (s *Service) MarkAllRead(ctx context.Context, f notify.Filter) error {
 }
 
 // Retention is how long notifications are kept: read ones for Read, all
-// for All (docs/adr/0012-notifications.md).
+// for All (docs/explanation/notifications.md).
 type Retention struct{ Read, All time.Duration }
 
 // Prune deletes the notifications that outlived r and returns how many.

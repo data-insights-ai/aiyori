@@ -25,7 +25,7 @@ const (
 	// address an account holds, and the sign-on was refused.
 	NoticeSignOnRefused NoticeKind = "sign_on_refused"
 	// NoticeOAuthConsented: an MCP tool was connected to a service account
-	// of the person's own (ADR 0035); Name is the client's.
+	// of the person's own (docs/explanation/mcp-oauth.md); Name is the client's.
 	NoticeOAuthConsented NoticeKind = "oauth_consented"
 	// NoticeOAuthScopesAdded: a new consent gave a connected tool more
 	// scopes, or made the person's message their yes to reading for them;

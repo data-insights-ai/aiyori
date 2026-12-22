@@ -42,7 +42,7 @@ func (a *rig) direct(ctx context.Context, others []uuid.UUID, texts ...string) (
 // mention billed for a direct conversation, though it never joins. While
 // its answer is open it reads and writes there; once it is closed it
 // reads nothing more, and it was offered no tool that acts later or
-// reacts (ADR 0005).
+// reacts (docs/explanation/assistants.md#who-pays).
 func TestAMemberAsksAnAssistantInADirectConversationOfPeople(t *testing.T) {
 	a := newAnswers(t)
 	bob, bobID := a.member()
@@ -83,7 +83,7 @@ func TestAMemberAsksAnAssistantInADirectConversationOfPeople(t *testing.T) {
 	}
 }
 
-// A guest asks no assistant in a direct conversation (ADR 0019), and
+// A guest asks no assistant in a direct conversation (docs/explanation/guests.md), and
 // someone else's personal assistant is asked by nobody but its owner and
 // admins, and named without a word, so the mention reveals no account.
 func TestADirectConversationAsksOnlyAssistantsTheAuthorMayBringIn(t *testing.T) {
@@ -109,7 +109,7 @@ func TestADirectConversationAsksOnlyAssistantsTheAuthorMayBringIn(t *testing.T) 
 }
 
 // An assistant asked in a direct conversation it is no member of reads it
-// only up to the message that asked (ADR 0005): read_thread refuses a
+// only up to the message that asked (docs/explanation/assistants.md#who-pays): read_thread refuses a
 // later message and leaves out the replies written after the ask, even
 // when the model asks for them.
 func TestAVisitorReadsNoThreadPastTheAsk(t *testing.T) {

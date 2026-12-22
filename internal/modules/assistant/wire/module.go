@@ -71,7 +71,7 @@ func standalone(run func(*slog.Logger) error) func(context.Context, *module.Env,
 // others are the services of the modules the assistant calls through
 // their root packages (Module.Needs): the channels' records and notes, the
 // reminders its runs and event rules set, and the invocation log a run's
-// cost is added to (ADR 0040, "The invocation log").
+// cost is added to (docs/explanation/agents.md, "The invocation log").
 type others struct {
 	memories  *memory.Service
 	reminders *reminders.Service

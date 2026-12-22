@@ -9,7 +9,8 @@ import {
   openRecord,
   openTab,
 } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // A deactivated person's profile is gone (404), Bob's once he is disabled.
 test.use({ failingRequests: [/\/api\/v1\/users\/0193a5d0-0000-7000-8000-000000000002\/profile$/] });

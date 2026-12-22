@@ -143,7 +143,7 @@ type ForgetRequesterParams struct {
 // Deleted accounts' runs keep their sums for billing but no longer name
 // them: the nil id stands for nobody. A run a legal hold keeps, in a held
 // channel (channel_id, where it answers) or of a custodian, keeps who
-// asked until the hold is released (ADR 0023); the caller holds
+// asked until the hold is released (docs/explanation/legal-holds.md); the caller holds
 // chat.HoldsLock shared and read the holds in its transaction.
 func (q *Queries) ForgetRequester(ctx context.Context, arg ForgetRequesterParams) (int64, error) {
 	result, err := q.db.Exec(ctx, forgetRequester, arg.RequestedBy, arg.Custodians, arg.HeldChannels)

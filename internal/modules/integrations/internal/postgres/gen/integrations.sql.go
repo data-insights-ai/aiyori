@@ -13,7 +13,7 @@ import (
 )
 
 const accountWebhookOf = `-- name: AccountWebhookOf :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'account' AND account_id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'account' AND account_id = $1
 `
 
 func (q *Queries) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (IntegrationsIntegration, error) {
@@ -41,12 +41,14 @@ func (q *Queries) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (In
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }
 
 const accountWebhooks = `-- name: AccountWebhooks :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'account' ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'account' ORDER BY id
 `
 
 func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegration, error) {
@@ -80,6 +82,8 @@ func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -92,7 +96,7 @@ func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 }
 
 const accountWebhooksOf = `-- name: AccountWebhooksOf :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY($1::uuid[]) ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY($1::uuid[]) ORDER BY id
 `
 
 func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -126,6 +130,8 @@ func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]Int
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -138,7 +144,7 @@ func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]Int
 }
 
 const commandByName = `-- name: CommandByName :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'command' AND name = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'command' AND name = $1 AND copied_at IS NULL
 `
 
 func (q *Queries) CommandByName(ctx context.Context, name string) (IntegrationsIntegration, error) {
@@ -166,14 +172,17 @@ func (q *Queries) CommandByName(ctx context.Context, name string) (IntegrationsI
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }
 
 const commands = `-- name: Commands :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind = 'command' ORDER BY name
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind = 'command' AND copied_at IS NULL ORDER BY name
 `
 
+// The registered commands; one the upgrade copied is its workflow's.
 func (q *Queries) Commands(ctx context.Context) ([]IntegrationsIntegration, error) {
 	rows, err := q.db.Query(ctx, commands)
 	if err != nil {
@@ -205,10 +214,46 @@ func (q *Queries) Commands(ctx context.Context) ([]IntegrationsIntegration, erro
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copiedSources = `-- name: CopiedSources :many
+SELECT id FROM integrations.integrations
+WHERE copied_at IS NOT NULL AND (kind IN ('incoming', 'outgoing', 'command') OR (kind = 'endpoint' AND workflow_id = id)) AND id > $1
+ORDER BY id LIMIT $2
+`
+
+type CopiedSourcesParams struct {
+	ID    uuid.UUID
+	Limit int32
+}
+
+// The copied webhooks and commands, paused or not, a page after the
+// cursor id: the workflows module keeps each as its workflow is (docs/explanation/workflows.md, "Rollback widens nothing"). A retired command is its workflow's
+// endpoint.
+func (q *Queries) CopiedSources(ctx context.Context, arg CopiedSourcesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiedSources, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -305,7 +350,7 @@ func (q *Queries) IntegrationAccountsAmong(ctx context.Context, ids []uuid.UUID)
 }
 
 const integrationByID = `-- name: IntegrationByID :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE id = $1
 `
 
 func (q *Queries) IntegrationByID(ctx context.Context, id uuid.UUID) (IntegrationsIntegration, error) {
@@ -333,12 +378,14 @@ func (q *Queries) IntegrationByID(ctx context.Context, id uuid.UUID) (Integratio
 		&i.Bearer,
 		&i.WorkflowID,
 		&i.Generation,
+		&i.CopiedAt,
+		&i.CopiedVisibility,
 	)
 	return i, err
 }
 
 const integrationsOfChannel = `-- name: IntegrationsOfChannel :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE channel_id = $1 ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE channel_id = $1 ORDER BY id
 `
 
 func (q *Queries) IntegrationsOfChannel(ctx context.Context, channelID *uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -372,6 +419,8 @@ func (q *Queries) IntegrationsOfChannel(ctx context.Context, channelID *uuid.UUI
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -396,10 +445,73 @@ func (q *Queries) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID)
 	return exists, err
 }
 
-const outgoingOfChannel = `-- name: OutgoingOfChannel :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' ORDER BY id
+const lockUncopied = `-- name: LockUncopied :one
+SELECT (copied_at IS NOT NULL)::boolean AS copied FROM integrations.integrations WHERE id = $1 FOR UPDATE
 `
 
+// Locks an integration for a change through its own operations. The copy
+// marks it under the same row lock, so the change either comes first and
+// the copy sees it, or sees the mark.
+func (q *Queries) LockUncopied(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockUncopied, id)
+	var copied bool
+	err := row.Scan(&copied)
+	return copied, err
+}
+
+const markCopiedAsRead = `-- name: MarkCopiedAsRead :execrows
+UPDATE integrations.integrations SET copied_at = $1
+WHERE id = $2 AND copied_at IS NULL
+  AND url IS NOT DISTINCT FROM $3 AND trigger_words = $4::text[]
+  AND description = $5 AND argument_hint = $6
+  AND visibility IS NOT DISTINCT FROM $7 AND overrides = $8
+  AND privileged = $9 AND paused_at IS NOT DISTINCT FROM $10
+  AND created_by = $11
+`
+
+type MarkCopiedAsReadParams struct {
+	At           *time.Time
+	ID           uuid.UUID
+	Url          *string
+	TriggerWords []string
+	Description  string
+	ArgumentHint string
+	Visibility   *string
+	Overrides    bool
+	Privileged   bool
+	PausedAt     *time.Time
+	CreatedBy    uuid.UUID
+}
+
+// Marks it copied only as the copy read it: an edit through its own
+// operations meanwhile leaves it uncopied, and the next round copies it
+// again from what it is now; so does a pause and resume that made it
+// another person's (created_by).
+func (q *Queries) MarkCopiedAsRead(ctx context.Context, arg MarkCopiedAsReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCopiedAsRead,
+		arg.At,
+		arg.ID,
+		arg.Url,
+		arg.TriggerWords,
+		arg.Description,
+		arg.ArgumentHint,
+		arg.Visibility,
+		arg.Overrides,
+		arg.Privileged,
+		arg.PausedAt,
+		arg.CreatedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const outgoingOfChannel = `-- name: OutgoingOfChannel :many
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' AND copied_at IS NULL ORDER BY id
+`
+
+// A webhook the upgrade copied into a workflow fires only as that workflow.
 func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) ([]IntegrationsIntegration, error) {
 	rows, err := q.db.Query(ctx, outgoingOfChannel, channelID)
 	if err != nil {
@@ -431,6 +543,8 @@ func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) (
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -440,6 +554,23 @@ func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const pauseCopied = `-- name: PauseCopied :exec
+UPDATE integrations.integrations SET paused_at = coalesce(paused_at, $1), copied_at = coalesce(copied_at, $1)
+WHERE id = $2 AND kind IN ('incoming', 'outgoing')
+`
+
+type PauseCopiedParams struct {
+	At *time.Time
+	ID uuid.UUID
+}
+
+// Pauses the webhook of a copy that stopped, and marks it copied: one
+// stopped before its copy marked it is never copied again.
+func (q *Queries) PauseCopied(ctx context.Context, arg PauseCopiedParams) error {
+	_, err := q.db.Exec(ctx, pauseCopied, arg.At, arg.ID)
+	return err
 }
 
 const pauseWebhook = `-- name: PauseWebhook :execrows
@@ -470,21 +601,153 @@ func (q *Queries) PauseWebhook(ctx context.Context, arg PauseWebhookParams) (int
 	return result.RowsAffected(), nil
 }
 
-const resumeWebhook = `-- name: ResumeWebhook :execrows
-UPDATE integrations.integrations SET paused_at = NULL, paused_notified = '{}', created_by = $2 WHERE id = $1
+const restoreCopiedCommand = `-- name: RestoreCopiedCommand :exec
+UPDATE integrations.integrations SET kind = 'command', workflow_id = NULL, visibility = copied_visibility
+WHERE id = $1 AND kind = 'endpoint' AND workflow_id = id AND copied_at IS NOT NULL AND copied_visibility IS NOT NULL
 `
 
-type ResumeWebhookParams struct {
-	ID        uuid.UUID
-	CreatedBy uuid.UUID
+// A copied command whose workflow was enabled again is a command again
+// (RetireCopiedCommand undone), with the visibility it was copied with,
+// so after a rollback it runs.
+func (q *Queries) RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, restoreCopiedCommand, id)
+	return err
 }
 
-func (q *Queries) ResumeWebhook(ctx context.Context, arg ResumeWebhookParams) (int64, error) {
-	result, err := q.db.Exec(ctx, resumeWebhook, arg.ID, arg.CreatedBy)
+const resumeCopied = `-- name: ResumeCopied :many
+WITH before AS (
+    SELECT b.id, b.paused_at, b.paused_notified FROM integrations.integrations b
+    WHERE b.id = $4 AND b.kind IN ('incoming', 'outgoing', 'command') FOR UPDATE
+)
+UPDATE integrations.integrations i SET copied_at = coalesce(i.copied_at, $1::timestamptz),
+    paused_at = CASE WHEN i.kind = 'command' THEN i.paused_at END,
+    created_by = CASE WHEN i.kind = 'command' THEN i.created_by ELSE $2::uuid END,
+    privileged = i.privileged AND $3::boolean
+FROM before WHERE i.id = before.id
+RETURNING i.kind, before.paused_at AS ended_pause, before.paused_notified AS ended_notified
+`
+
+type ResumeCopiedParams struct {
+	At               time.Time
+	ResumedBy        uuid.UUID
+	MayReachInternal bool
+	ID               uuid.UUID
+}
+
+type ResumeCopiedRow struct {
+	Kind          string
+	EndedPause    *time.Time
+	EndedNotified []uuid.UUID
+}
+
+// Marks a webhook or command copied and resumes a webhook whose copy runs
+// as it was copied, so after a rollback it runs as its workflow does: as
+// the person who owns the workflow, whom it makes its creator, as the
+// release before's own resume of a webhook did; one an admin made
+// reaches internal hosts only while the workflow still may
+// (may_reach_internal). It returns the pause it found and whom that told
+// (a command keeps its pause), read under the same row lock, so a pause
+// that comes first is the one returned and one after waits for it.
+func (q *Queries) ResumeCopied(ctx context.Context, arg ResumeCopiedParams) ([]ResumeCopiedRow, error) {
+	rows, err := q.db.Query(ctx, resumeCopied,
+		arg.At,
+		arg.ResumedBy,
+		arg.MayReachInternal,
+		arg.ID,
+	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []ResumeCopiedRow{}
+	for rows.Next() {
+		var i ResumeCopiedRow
+		if err := rows.Scan(&i.Kind, &i.EndedPause, &i.EndedNotified); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const retireCopiedCommand = `-- name: RetireCopiedCommand :exec
+UPDATE integrations.integrations
+SET kind = 'endpoint', workflow_id = id, generation = 0, copied_visibility = visibility, visibility = NULL, copied_at = coalesce(copied_at, $1)
+WHERE id = $2 AND kind = 'command'
+`
+
+type RetireCopiedCommandParams struct {
+	At *time.Time
+	ID uuid.UUID
+}
+
+// A copied command whose workflow stopped becomes that workflow's
+// endpoint for its URL, marked copied: the release before runs every
+// command row whatever its pause, so after a rollback it runs this one no
+// more, while the workflow keeps the row's salt and bearer token.
+func (q *Queries) RetireCopiedCommand(ctx context.Context, arg RetireCopiedCommandParams) error {
+	_, err := q.db.Exec(ctx, retireCopiedCommand, arg.At, arg.ID)
+	return err
+}
+
+const uncopied = `-- name: Uncopied :many
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations
+WHERE kind IN ('incoming', 'outgoing', 'command') AND copied_at IS NULL AND id > $1
+ORDER BY id LIMIT $2
+`
+
+type UncopiedParams struct {
+	ID    uuid.UUID
+	Limit int32
+}
+
+// The incoming and outgoing webhooks and the commands the upgrade to
+// 0.5.0 has not copied into a workflow yet (ADR 0037), oldest first.
+func (q *Queries) Uncopied(ctx context.Context, arg UncopiedParams) ([]IntegrationsIntegration, error) {
+	rows, err := q.db.Query(ctx, uncopied, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IntegrationsIntegration{}
+	for rows.Next() {
+		var i IntegrationsIntegration
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.ChannelID,
+			&i.AccountID,
+			&i.Url,
+			&i.TriggerWords,
+			&i.Description,
+			&i.ArgumentHint,
+			&i.Visibility,
+			&i.TokenHash,
+			&i.SecretSalt,
+			&i.Privileged,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.Overrides,
+			&i.PausedAt,
+			&i.PausedNotified,
+			&i.Bearer,
+			&i.WorkflowID,
+			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateIntegration = `-- name: UpdateIntegration :execrows
@@ -542,7 +805,7 @@ func (q *Queries) UpdateIntegrationSecret(ctx context.Context, arg UpdateIntegra
 }
 
 const webhooksCreatedBy = `-- name: WebhooksCreatedBy :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE created_by = $1 AND kind IN ('incoming', 'outgoing', 'account') ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE created_by = $1 AND kind IN ('incoming', 'outgoing', 'account') ORDER BY id
 `
 
 func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -576,6 +839,8 @@ func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -588,11 +853,13 @@ func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 }
 
 const workingWebhooks = `-- name: WorkingWebhooks :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer, workflow_id, generation, copied_at, copied_visibility FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id
 `
 
 // The webhooks that act on their creator's access: unprivileged and not
-// paused.
+// paused. A copied one's row pauses too, so a rollback to the release
+// before lets in nobody who lost access (docs/explanation/workflows.md, "Rollback widens
+// nothing"); its workflow checks its own owner.
 func (q *Queries) WorkingWebhooks(ctx context.Context) ([]IntegrationsIntegration, error) {
 	rows, err := q.db.Query(ctx, workingWebhooks)
 	if err != nil {
@@ -624,6 +891,8 @@ func (q *Queries) WorkingWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 			&i.Bearer,
 			&i.WorkflowID,
 			&i.Generation,
+			&i.CopiedAt,
+			&i.CopiedVisibility,
 		); err != nil {
 			return nil, err
 		}

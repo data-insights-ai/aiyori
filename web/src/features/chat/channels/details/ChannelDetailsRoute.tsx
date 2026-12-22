@@ -42,7 +42,7 @@ type Role = components['schemas']['Role'];
  * settings and what cannot be undone; not for a direct conversation,
  * which opens on its members), its members, its files, then the tabs
  * features add for the readers they show them to (src/features/slots/),
- * none to a guest: their operations are closed to it (ADR 0019). */
+ * none to a guest: their operations are closed to it (docs/explanation/guests.md). */
 function tabsOf(channel: Channel, role: Role | undefined): Tab[] {
   const direct = channel.kind === 'direct';
   const admin = role === 'admin';

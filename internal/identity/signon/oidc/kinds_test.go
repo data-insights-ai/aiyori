@@ -208,7 +208,7 @@ func TestAnImportedAccountIsClaimedOnceAndOneWithAPasskeyNever(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A guest without a way in (ADR 0019) is no member to claim either.
+	// A guest without a way in (docs/explanation/guests.md) is no member to claim either.
 	jo, _, _ := imports.ImportPerson(t.Context(), uuid.New(), "jo@example.org", "Jo", false)
 	if err := k.stack.Store.SetUserRole(t.Context(), jo, identity.RoleGuest); err != nil {
 		t.Fatal(err)

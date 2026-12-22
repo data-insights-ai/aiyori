@@ -19,7 +19,7 @@ import (
 )
 
 // exchangeKey carries the request and response of a sign-on operation: the
-// flow sets and reads its browser binding cookie itself (ADR 0015).
+// flow sets and reads its browser binding cookie itself (docs/explanation/sign-on.md).
 type exchangeKey struct{}
 
 // exchange is the identity.Browser of a sign-on step; the oidc adapter

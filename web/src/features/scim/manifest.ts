@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Provisioning (SCIM) in the app: its section of the administration, where
-// an admin connects a sign-on provider's provisioning (ADR 0020).
+// an admin connects a sign-on provider's provisioning (docs/explanation/provisioning.md).
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute } from '../../app/baseRoutes';

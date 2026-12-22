@@ -108,7 +108,7 @@ func (s *Service) deliveryEvent(ctx context.Context, d integrations.Delivery) (i
 	if err != nil {
 		return integrations.Event{}, false, err
 	}
-	if e, ok := settledEvent(h, d); ok || h.Kind == integrations.KindEndpoint {
+	if e, ok := settledEvent(h, d); ok || integrations.IsCall(h, d) {
 		return e, ok, nil
 	}
 	if h.Kind != integrations.KindAccount {
@@ -150,7 +150,7 @@ func (s *Service) attempt(ctx context.Context, d integrations.Delivery) integrat
 	if h.Kind == integrations.KindAccount {
 		return s.attemptAccount(ctx, h, d)
 	}
-	if h.Kind == integrations.KindEndpoint {
+	if integrations.IsCall(h, d) {
 		return s.attemptCall(ctx, h, d)
 	}
 	if h.PausedAt != nil {
@@ -205,35 +205,6 @@ func (s *Service) payload(ctx context.Context, h integrations.Integration, d int
 		MessageID: m.ID, AuthorID: m.AuthorID, ThreadRootID: m.ThreadRootID, Markdown: bodies[m.ID], CreatedAt: m.CreatedAt,
 	})
 	return body, m.ThreadRootID, err
-}
-
-// Send POSTs body signed with the integration's secret and, when it has
-// one, with its bearer token (integrations.ChangeBearer). Only the
-// request carries the token: the egress client drops it on a redirect to
-// another host, and neither the delivery log nor the audit log holds it.
-func (s *Service) Send(ctx context.Context, h integrations.Integration, body []byte, deliveryID uuid.UUID) (egress.Response, error) {
-	signer, err := s.Signer(ctx, h)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	headers, err := egress.Signed(s.SecretOf(signer.SecretSalt), body, s.Now, deliveryID.String())
-	if err != nil {
-		return egress.Response{}, err
-	}
-	auth, err := s.Authorization(ctx, h)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	if auth != "" {
-		headers["Authorization"] = auth
-	}
-	return s.deliver(ctx, egress.Request{URL: h.URL, Body: body, Headers: headers, Internal: h.Privileged, Receiver: h.ID.String()})
-}
-
-// deliver sends a signed request of a webhook, a command or a share; an
-// answer outside 2xx is egress.ErrStatus, which a delivery retries.
-func (s *Service) deliver(ctx context.Context, r egress.Request) (egress.Response, error) {
-	return egress.Accepted(s.Sender.Send(ctx, r))
 }
 
 // postReply posts the answer an outgoing webhook gave, in the thread of

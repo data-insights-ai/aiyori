@@ -10,7 +10,7 @@ import (
 // A handler marks a request's answer Unkept when no retry may get it
 // again: the store of Idempotency-Keys would keep it, and the request's
 // body fingerprint, beside who asked (internal/app/idempotency). A vote on
-// an anonymous poll is one: its body names the choice (ADR 0038).
+// an anonymous poll is one: its body names the choice (docs/explanation/documents-and-polls.md).
 
 type unkeptKey struct{}
 

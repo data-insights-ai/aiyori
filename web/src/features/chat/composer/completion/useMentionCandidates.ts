@@ -27,10 +27,9 @@ const shown = 8;
  * Who a mention being typed may mean: the channel's members first, then,
  * in a direct conversation, the assistants the directory finds that the
  * reader may ask there without them joining (`addable`: the
- * organization's, their own, any for an admin; none for a guest, ADR
- * 0005), then, in any conversation, the agents that may be mentioned there
+ * organization's, their own, any for an admin; none for a guest, docs/explanation/assistants.md#who-pays), then, in any conversation, the agents that may be mentioned there
  * without membership (slot mentionAgents, ADR 0040; none for a guest),
- * then the groups whose handle or name matches (ADR 0014: they
+ * then the groups whose handle or name matches (docs/explanation/user-groups.md: they
  * reach their members who may read the channel), then `@channel` and `@here` when the reader may
  * notify the whole channel (`mayNotifyAll`), then, in a public channel,
  * any person the directory finds but a guest, who reads no public channel
@@ -101,7 +100,7 @@ export function useMentionCandidates(channelId: string, query: string | undefine
 
 /** Of what the directory found beyond the members: in a direct
  * conversation the hosted agents one may ask there (`addable`; none for a
- * guest, ADR 0019), in a public channel any person but a guest. An agent
+ * guest, docs/explanation/guests.md), in a public channel any person but a guest. An agent
  * that is no member is offered only as mentionAgents admits it: with the
  * workspace's switch off no mention of one starts (ADR 0040). */
 function outsiders(

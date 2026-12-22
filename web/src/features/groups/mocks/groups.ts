@@ -11,7 +11,7 @@ import { problem } from '../../../mocks/problem';
 
 type Group = components['schemas']['Group'];
 
-// Groups as the server keeps them (ADR 0014): a unique lower-case handle,
+// Groups as the server keeps them (docs/explanation/user-groups.md): a unique lower-case handle,
 // enabled people as members; the creator and admins change a group, every
 // member may leave. Ada created @backend (Bob, Devika and herself) and
 // @design (Carla and herself).
@@ -50,7 +50,7 @@ export function resetGroupsMock() {
       'Design',
       [carla, ada].filter((id) => id !== undefined),
     ),
-    // Okta's provisioning manages @sales (ADR 0020): only it changes it.
+    // Okta's provisioning manages @sales (docs/explanation/provisioning.md): only it changes it.
     {
       ...group(
         '3',

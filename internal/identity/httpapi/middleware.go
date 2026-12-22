@@ -64,7 +64,7 @@ func Authenticate(service *identity.Service, origin string, problem func(http.Re
 }
 
 // byKey is the caller of an API key or, at the MCP endpoint only, of an
-// OAuth access token (ADR 0035): the endpoint calls the operations behind
+// OAuth access token (docs/explanation/mcp-oauth.md): the endpoint calls the operations behind
 // the middleware with the token's caller, while REST, A2A, AG-UI and the
 // realtime socket refuse the token here, as its audience is the MCP
 // endpoint alone. handle is the owner access a call reads for the

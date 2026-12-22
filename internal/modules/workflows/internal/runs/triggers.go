@@ -27,7 +27,7 @@ import (
 // workflow's own posts (its service account, or a person's own workflow's
 // marked as automation), an assistant's answer and an integration's
 // message fire none, so no workflow loops on itself
-// (ADR 0037, "Limits"). An end-to-end encrypted or direct conversation is
+// (docs/explanation/workflows.md, "Limits"). An end-to-end encrypted or direct conversation is
 // never a place.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
 	ws, err := s.triggered(ctx, "message", channelID)
@@ -186,7 +186,7 @@ func (s *Service) placeOfOwner(ctx context.Context, w workflows.Workflow, channe
 
 // owner is a context that acts as w's owner as they authenticate now,
 // without any key: a workflow is its owner's, not the key's that enabled
-// it (ADR 0037, "Identity").
+// it (docs/explanation/workflows.md, "Identity").
 func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Context, error) {
 	if w.OwnerID == (uuid.UUID{}) {
 		return nil, identity.ErrNotFound
@@ -242,7 +242,7 @@ func (s *Service) fireDue(ctx context.Context, now time.Time) error {
 const idleAfter = 15 * time.Minute
 
 // endOverdue fails as timedOut the runs past their deadline, queued,
-// running or waiting alike (ADR 0037, "Limits"): a run whose job River
+// running or waiting alike (docs/explanation/workflows.md, "Limits"): a run whose job River
 // gave up on, or that waits in the queue, ends too. A run another
 // replica moved meanwhile is left to it.
 func (s *Service) endOverdue(ctx context.Context, now time.Time) error {
@@ -272,8 +272,7 @@ const maxPerRound = 100
 // fire is the next time of w's schedule after now and, when the time due
 // is the current version's, the runs it starts: one in a channel's
 // workflow's channel, one in each channel a workspace workflow's label is
-// on (fireWorkspace). After downtime the missed times fire once (ADR
-// 0037, "Triggers"). An owner who cannot act starts nothing.
+// on (fireWorkspace). After downtime the missed times fire once (docs/explanation/workflows.md, "Triggers"). An owner who cannot act starts nothing.
 func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time) (time.Time, []workflows.Start, error) {
 	next := now.AddDate(1, 0, 0)
 	prog, err := engine.Parse(w.Definition)
@@ -297,7 +296,7 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		return next, nil, nil //nolint:nilerr // as placeOfOwner
 	}
 	// The channel's runs are counted with its own limits.
-	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
 	if err != nil || w.Personal() && !pol.PersonWorkflows {
 		return next, nil, err
 	}

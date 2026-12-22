@@ -2,7 +2,7 @@
 
 package labels
 
-// A label as a workspace workflow's place (ADR 0037, "A label as a
+// A label as a workspace workflow's place (docs/explanation/workflows.md, "A label as a
 // place"): the workflows module's engine finds the channels a label is
 // on, and a channel's labels, when an event or a schedule asks, with no
 // caller. Neither is an API operation: the engine starts runs there and

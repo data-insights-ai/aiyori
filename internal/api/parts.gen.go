@@ -233,10 +233,6 @@ type AssistantOperations interface {
 	CreateAgentHook(ctx context.Context, request CreateAgentHookRequestObject) (CreateAgentHookResponseObject, error)
 	ListAgentHookOwners(ctx context.Context, request ListAgentHookOwnersRequestObject) (ListAgentHookOwnersResponseObject, error)
 	DeleteAgentHook(ctx context.Context, request DeleteAgentHookRequestObject) (DeleteAgentHookResponseObject, error)
-	ListAgentEventRules(ctx context.Context, request ListAgentEventRulesRequestObject) (ListAgentEventRulesResponseObject, error)
-	CreateAgentEventRule(ctx context.Context, request CreateAgentEventRuleRequestObject) (CreateAgentEventRuleResponseObject, error)
-	UpdateAgentEventRule(ctx context.Context, request UpdateAgentEventRuleRequestObject) (UpdateAgentEventRuleResponseObject, error)
-	DeleteAgentEventRule(ctx context.Context, request DeleteAgentEventRuleRequestObject) (DeleteAgentEventRuleResponseObject, error)
 	CancelAgentAnswer(ctx context.Context, request CancelAgentAnswerRequestObject) (CancelAgentAnswerResponseObject, error)
 	TakeOverAgentAnswer(ctx context.Context, request TakeOverAgentAnswerRequestObject) (TakeOverAgentAnswerResponseObject, error)
 	GetAgentAnswerPreview(ctx context.Context, request GetAgentAnswerPreviewRequestObject) (GetAgentAnswerPreviewResponseObject, error)
@@ -269,7 +265,6 @@ type AssistantOperations interface {
 	GetCommandAnswer(ctx context.Context, request GetCommandAnswerRequestObject) (GetCommandAnswerResponseObject, error)
 	DismissCommandAnswer(ctx context.Context, request DismissCommandAnswerRequestObject) (DismissCommandAnswerResponseObject, error)
 	ListAgentTasks(ctx context.Context, request ListAgentTasksRequestObject) (ListAgentTasksResponseObject, error)
-	CreateAgentTask(ctx context.Context, request CreateAgentTaskRequestObject) (CreateAgentTaskResponseObject, error)
 	CancelAgentTask(ctx context.Context, request CancelAgentTaskRequestObject) (CancelAgentTaskResponseObject, error)
 }
 
@@ -514,24 +509,11 @@ func (ImportsPart) fragment() string { return "api/modules/imports.yaml" }
 type IntegrationsOperations interface {
 	ListCommands(ctx context.Context, request ListCommandsRequestObject) (ListCommandsResponseObject, error)
 	RunCommand(ctx context.Context, request RunCommandRequestObject) (RunCommandResponseObject, error)
-	ListWebhooks(ctx context.Context, request ListWebhooksRequestObject) (ListWebhooksResponseObject, error)
-	CreateWebhook(ctx context.Context, request CreateWebhookRequestObject) (CreateWebhookResponseObject, error)
 	GetAgentWebhook(ctx context.Context, request GetAgentWebhookRequestObject) (GetAgentWebhookResponseObject, error)
 	SetAgentWebhook(ctx context.Context, request SetAgentWebhookRequestObject) (SetAgentWebhookResponseObject, error)
 	DeleteAgentWebhook(ctx context.Context, request DeleteAgentWebhookRequestObject) (DeleteAgentWebhookResponseObject, error)
 	RotateAgentWebhookSecret(ctx context.Context, request RotateAgentWebhookSecretRequestObject) (RotateAgentWebhookSecretResponseObject, error)
 	ListAgentWebhookDeliveries(ctx context.Context, request ListAgentWebhookDeliveriesRequestObject) (ListAgentWebhookDeliveriesResponseObject, error)
-	ListSlashCommands(ctx context.Context, request ListSlashCommandsRequestObject) (ListSlashCommandsResponseObject, error)
-	CreateSlashCommand(ctx context.Context, request CreateSlashCommandRequestObject) (CreateSlashCommandResponseObject, error)
-	UpdateSlashCommand(ctx context.Context, request UpdateSlashCommandRequestObject) (UpdateSlashCommandResponseObject, error)
-	DeleteSlashCommand(ctx context.Context, request DeleteSlashCommandRequestObject) (DeleteSlashCommandResponseObject, error)
-	ListSlashCommandDeliveries(ctx context.Context, request ListSlashCommandDeliveriesRequestObject) (ListSlashCommandDeliveriesResponseObject, error)
-	RotateSlashCommandSecret(ctx context.Context, request RotateSlashCommandSecretRequestObject) (RotateSlashCommandSecretResponseObject, error)
-	UpdateWebhook(ctx context.Context, request UpdateWebhookRequestObject) (UpdateWebhookResponseObject, error)
-	DeleteWebhook(ctx context.Context, request DeleteWebhookRequestObject) (DeleteWebhookResponseObject, error)
-	ListWebhookDeliveries(ctx context.Context, request ListWebhookDeliveriesRequestObject) (ListWebhookDeliveriesResponseObject, error)
-	RotateWebhookSecret(ctx context.Context, request RotateWebhookSecretRequestObject) (RotateWebhookSecretResponseObject, error)
-	ResumeWebhook(ctx context.Context, request ResumeWebhookRequestObject) (ResumeWebhookResponseObject, error)
 }
 
 // IntegrationsPart answers the operations of api/modules/integrations.yaml.

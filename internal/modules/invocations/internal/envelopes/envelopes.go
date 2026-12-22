@@ -16,7 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
-// Integrations delivers to agents' webhooks (ADR 0040, "The runtime"): a
+// Integrations delivers to agents' webhooks (docs/explanation/agents.md, "The runtime"): a
 // member's today's payload, logged here as an invocation with trigger
 // membership and not capped, and an external agent that is no member its
 // envelope with a read handle.

@@ -1,7 +1,7 @@
 # sandbox
 
 The assistant module's part for the run environment of skills' scripts
-and the browser (`../../README.md`, `docs/adr/0010-agent-capabilities.md`):
+and the browser (`../../README.md`, `docs/explanation/agent-tools.md`):
 the bounds and records of sandbox runs, the script runner, its inputs,
 outputs and keys, in this package, with its own adapters under it
 (`docs/adr/0018-feature-modules.md`, "Two levels"):

@@ -15,7 +15,7 @@ type Level = 'none' | 'read' | 'write';
 const groups = ['conversations', 'integrations', 'administration'] as const;
 
 /** Approving an assistant's calls with a key lets the agent that holds
- * it approve what it asked for itself (ADR 0031): the person grants it
+ * it approve what it asked for itself (docs/explanation/trust-rules.md): the person grants it
  * knowingly, with a warning the choice names as its description, and no
  * starting point includes it. */
 const knowingly = 'assistant-confirmation:write';

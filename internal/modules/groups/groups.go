@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package groups is the user groups module (ADR 0014,
+// Package groups is the user groups module (docs/explanation/user-groups.md,
 // docs/adr/0018-feature-modules.md): groups such as @backend, which a
 // message mentions and a channel adds at once. Chat resolves a group's
 // members through its Groups port, which the service implements; chat
@@ -23,7 +23,7 @@ import (
 const ModuleName = "groups"
 
 // Group is a set of people mentioned and added to channels together, such
-// as @backend (ADR 0014). Members are the enabled people in it, in the
+// as @backend (docs/explanation/user-groups.md). Members are the enabled people in it, in the
 // order they were added; a disabled one is left out until enabled again.
 type Group struct {
 	ID          uuid.UUID
@@ -40,7 +40,7 @@ type Group struct {
 	ExternalID    string
 	ManagedByName string
 	// ClaimProvider is the sign-on provider whose group claim manages the
-	// group, and Claim the value that names it there (ADR 0014): each
+	// group, and Claim the value that names it there (docs/explanation/user-groups.md): each
 	// sign-in through the provider sets the person's membership, and
 	// nothing else changes its members. ManagedByName names it too.
 	ClaimProvider *uuid.UUID
@@ -69,14 +69,14 @@ const MaxMembers = 1000
 // groups; the payload is {"type":"group.updated","groupId":"…"}.
 //
 // The module hears it too (module.Provides.Emits) and has chat check the
-// links made under the group's manager's right (Recheck, ADR 0014).
+// links made under the group's manager's right (Recheck, docs/explanation/user-groups.md).
 const EventUpdated = "group.updated"
 
 // EventMemberAdded and EventMemberRemoved: someone joined or left a
 // group, in the change's transaction, on their own topic
 // (identity.UserTopic); the payload is
 // {"type":"group.member_added","groupId":"…","userId":"…"}. The module
-// hears them itself and has the linked channels follow (ADR 0014):
+// hears them itself and has the linked channels follow (docs/explanation/user-groups.md):
 // durably, at least once, each reading the membership as it is then.
 const (
 	EventMemberAdded   = "group.member_added"

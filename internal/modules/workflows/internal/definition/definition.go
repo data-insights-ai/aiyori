@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package definition is a workflow's definition (ADR 0037, "Definition"):
+// Package definition is a workflow's definition (docs/explanation/workflows.md, "Definition"):
 // the catalog of trigger and step kinds with their fields and results,
 // and the check of a definition against it. The kinds are data: the
 // contract carries a definition as JSON, and the catalog's JSON Schema is
@@ -39,6 +39,9 @@ type Checked struct {
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.
 	Unplaced []string
+	// Scoped are the fields set that only one scope of workflow may set
+	// (Field.Only).
+	Scoped []Scoped
 	// AgentSteps are the ids of the agent steps, for who pays.
 	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
@@ -54,7 +57,10 @@ type Checked struct {
 	Branches []Branches
 	// Examples are the example values where a target goes.
 	Examples []Example
-	Problems []Problem
+	// Everywhere says the command works in every channel, which only a
+	// workspace workflow's may.
+	Everywhere bool
+	Problems   []Problem
 }
 
 // Example is an example value where a place, a person or an assistant
@@ -132,6 +138,9 @@ type checker struct {
 	// triggerKind is the trigger's, which some steps depend on (a call that
 	// sends the trigger's event).
 	triggerKind string
+	// everywhere is the command trigger's, and pastCalls that a step at the
+	// top other than a call came before (everywhere.go).
+	everywhere, pastCalls bool
 	// joined are the values each parallel step's branches give, by
 	// the path of its branches.
 	joined map[string]map[string]ValueType
@@ -221,6 +230,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if k.check != nil {
 		k.check(n, c)
 	}
+	c.passed(path, k.Name)
 	if k.Name == "agent" {
 		c.out.AgentSteps = append(c.out.AgentSteps, id)
 	}
@@ -264,9 +274,12 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 		switch {
 		case has:
 			c.checkValue(n.path+"/"+f.Name, f, v, sc)
+			if f.Only != "" && v != false {
+				c.out.Scoped = append(c.out.Scoped, Scoped{Path: n.path + "/" + f.Name, Only: f.Only})
+			}
 		case f.Required:
 			c.add(n.path+"/"+f.Name, CodeNeeded, nil)
-		case f.Type == FieldPlace:
+		case f.Name == placeField.Name && f.Type == FieldPlace:
 			c.out.Unplaced = append(c.out.Unplaced, n.path+"/"+f.Name)
 		}
 	}
@@ -333,4 +346,9 @@ func itemPath(path string, i int) string { return path + "/" + strconv.Itoa(i) }
 func mergedValues(a, b map[string]ValueType) map[string]ValueType {
 	maps.Copy(a, b)
 	return a
+}
+
+// Scoped is a field set that only the scope Only may set, by path.
+type Scoped struct {
+	Path, Only string
 }

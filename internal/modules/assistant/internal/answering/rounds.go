@@ -58,7 +58,7 @@ type Rounds struct {
 	// Read is what the run read before its first round
 	// (reading.Material.Read): with the tool results so far, the material
 	// propose_entries hands the record, which checks entries for foreign
-	// input against it (ADR 0038).
+	// input against it (docs/explanation/documents-and-polls.md).
 	Read []memory.Material
 	// The rest is an answer's; a command leaves it zero. asked is who asked
 	// for the answer; canAsk says a call may wait for its person, else a

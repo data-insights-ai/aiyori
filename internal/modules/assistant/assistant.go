@@ -42,7 +42,7 @@ type Assistant struct {
 type Settings struct {
 	AssistantID uuid.UUID
 	// Provider and Model name a model of the catalog ([Models]); the
-	// provider decides which key pays (ADR 0005).
+	// provider decides which key pays (docs/explanation/assistants.md#who-pays).
 	Provider string
 	Model    string
 	// Instructions are the system prompt; empty for none.
@@ -52,13 +52,13 @@ type Settings struct {
 	Version int
 	// Default marks the assistant that answers its owner's slash
 	// commands, or for the organization's, those of people without one of
-	// their own (ADR 0005). It is not counted in Version.
+	// their own (docs/explanation/assistants.md#who-pays). It is not counted in Version.
 	Default bool
-	// Browser lets it use a browser (use_browser, ADR 0010).
+	// Browser lets it use a browser (use_browser, docs/explanation/agent-tools.md).
 	Browser bool
 	// Workspace offers the file tools and run over the conversation's
 	// workspace; Web offers web_fetch, web_search and run's internet
-	// (ADR 0030).
+	// (docs/explanation/agent-tools.md#the-workspace).
 	Workspace bool
 	Web       bool
 	// Connectors are the catalog's connectors it may use; not counted in
@@ -70,7 +70,7 @@ type Settings struct {
 const maxLimitedConnectors = 100
 
 // ConnectorLimit is which connectors of the catalog an assistant may use
-// (ADR 0029): unless Limited, every one its asker connected; Limited,
+// (docs/explanation/connectors.md): unless Limited, every one its asker connected; Limited,
 // only those of Connectors among them. It only narrows what the asker
 // connected and the rules allow, never widens it; an id that is not in
 // the catalog allows nothing.
@@ -151,7 +151,7 @@ type Model struct {
 	ID       string
 	Label    string
 	// Priced says rho-llm knows its price; only a priced model runs while
-	// a limit applies (ADR 0005).
+	// a limit applies (docs/explanation/assistants.md#who-pays).
 	Priced bool
 	// PricePer1M is what a million input and a million output tokens cost
 	// together, in US dollars, by rho-llm's price list; 0 when unpriced.
@@ -209,7 +209,7 @@ func (c Catalog) Providers() map[string]bool {
 
 // CheckInstructions refuses instructions an assistant may not have, as
 // creating one would: a template's assistant part is checked before
-// anyone applies it (ADR 0039).
+// anyone applies it (docs/explanation/templates.md).
 func CheckInstructions(text string) error {
 	_, err := normalizeInstructions(text)
 	return err
@@ -217,7 +217,7 @@ func CheckInstructions(text string) error {
 
 // CheckSkill refuses files that are no skill in the Agent Skills format,
 // as an upload would be: a template's skill part is checked before anyone
-// applies it (ADR 0039). A service built without the format refuses all.
+// applies it (docs/explanation/templates.md). A service built without the format refuses all.
 func (s *Service) CheckSkill(files map[string][]byte) error {
 	if s.skills == nil {
 		return errors.New("assistant: no skill format (WithSkillFormat)")

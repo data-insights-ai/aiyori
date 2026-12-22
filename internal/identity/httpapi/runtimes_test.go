@@ -51,7 +51,7 @@ func TestAUserShowsWhatItIs(t *testing.T) {
 		}
 	}
 	service.SetRuntimes(derived{
-		external: {Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: true, Host: "agent.example"},
+		external: {Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: true, Askers: "owner", Host: "agent.example"},
 		flow:     {Party: identity.PartyWorkflow},
 	})
 	agents := decode[api.UserList](t, c.do(http.MethodGet, "/users?kind=agent", nil))
@@ -67,7 +67,8 @@ func TestAUserShowsWhatItIs(t *testing.T) {
 	}
 	entries := decode[api.DirectoryEntryList](t, c.do(http.MethodGet, "/directory/entries?id="+flow.String()+"&id="+external.String(), nil))
 	for _, e := range entries.Items {
-		if (uuid.UUID(e.Id) == flow) != (e.Kind == api.KindWorkflow) || (e.Runtime != nil) != (uuid.UUID(e.Id) == external) {
+		is := uuid.UUID(e.Id) == external
+		if (uuid.UUID(e.Id) == flow) != (e.Kind == api.KindWorkflow) || (e.Runtime != nil) != is || (e.Askers != nil && *e.Askers == api.AgentAskersOwner) != is {
 			t.Errorf("the directory shows %s as %s with %v", e.DisplayName, e.Kind, e.Runtime)
 		}
 	}
@@ -97,14 +98,14 @@ func TestAHostedAgentHasNoKeys(t *testing.T) {
 }
 
 // showsAgent checks that a shows itself an agent: the external one
-// external, askable and with its host, any other hosted.
+// external, askable by its owner and with its host, any other hosted.
 func showsAgent(t *testing.T, a api.User, external uuid.UUID) {
 	t.Helper()
 	want := api.AgentRuntimeHosted
 	if uuid.UUID(a.Id) == external {
 		want = api.AgentRuntimeExternal
-		if a.Askable == nil || !*a.Askable || a.Host == nil || *a.Host != "agent.example" {
-			t.Errorf("the external agent shows askable %v, host %v", a.Askable, a.Host)
+		if a.Askable == nil || !*a.Askable || a.Askers == nil || *a.Askers != api.AgentAskersOwner || a.Host == nil || *a.Host != "agent.example" {
+			t.Errorf("the external agent shows askable %v, askers %v, host %v", a.Askable, a.Askers, a.Host)
 		}
 	}
 	if a.Kind != api.KindAgent || a.Runtime == nil || *a.Runtime != want {

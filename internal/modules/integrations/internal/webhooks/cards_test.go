@@ -19,7 +19,7 @@ func TestAWebhookPostsCards(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "CI"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "CI"})
 	card := rich.Card{
 		Color: "good", Title: "Build 42", TitleLink: "https://ci.example.org/42",
 		Fields: []rich.CardField{{Title: "Branch", Value: "main", Short: true}},

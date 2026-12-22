@@ -245,7 +245,7 @@ func TestAPollIsHeldToItsRulesAndTheWorkspaces(t *testing.T) {
 	}
 }
 
-// A workflow's account posts a poll for the workflow's owner (ADR 0037,
+// A workflow's account posts a poll for the workflow's owner (docs/explanation/workflows.md,
 // "Identity"): the workspace's rule on who creates polls is the owner's,
 // and only that rule; posting there stays the account's.
 func TestAPollPostedForAnOwnerFollowsTheOwnersRight(t *testing.T) {

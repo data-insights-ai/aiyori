@@ -5,7 +5,7 @@ import { api } from '../../../../api/client';
 import { fail } from '../../../../api/problem';
 import { chatKeys } from '../..';
 
-/** A channel's linked groups (ADR 0014): their members join it and leave
+/** A channel's linked groups (docs/explanation/user-groups.md): their members join it and leave
  * it with the group. */
 export const groupLinksKey = (channelId: string) => ['chat', 'group-links', channelId] as const;
 

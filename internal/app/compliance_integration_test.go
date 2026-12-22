@@ -132,6 +132,10 @@ type complianceWorld struct {
 	parts    module.ChatParts
 	audits   *audit.Service
 	built    []module.Built
+	// tasks are the modules' background tasks, by name, which no test
+	// starts unless it runs one; rounds what they log.
+	tasks  map[string]func(context.Context) error
+	rounds chan slog.Record
 }
 
 func complianceOn(t *testing.T, pool *pgxbackend.Pool, now func() time.Time) complianceWorld {
@@ -163,7 +167,12 @@ func complianceOn(t *testing.T, pool *pgxbackend.Pool, now func() time.Time) com
 	core.Pool, core.Events, core.Identity, core.Blobs = pool, events, accounts, blobs
 	core.Chat, core.ChatParts, core.Audit, core.Message = chats, chatParts, audits, chathttp.ToMessage
 	core.IdentityParts = cores.IdentityParts(accounts, identityStore, cores.IdentityOptions{})
-	built, err := module.BuildAll(features.List(), &module.Env{}, core)
+	var built []module.Built
+	core.Copies = copies{built: &built}
+	tasks, rounds := map[string]func(context.Context) error{}, make(chan slog.Record, 16)
+	core.Background = func(name string, task func(context.Context) error) { tasks[name] = task }
+	core.Logger = slog.New(roundLog(rounds))
+	built, err = module.BuildAll(features.List(), &module.Env{}, core)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +186,9 @@ func complianceOn(t *testing.T, pool *pgxbackend.Pool, now func() time.Time) com
 		Chats: cores.ChatRecords(chats, chatParts), Notifications: module.NewNotifications(notifications, notifyParts),
 		Audit: audits, Parts: parts, Hold: legalHold(built),
 	}, compliance.Fixed{RunRetention: 30 * compliance.Day, AuditRetention: audit.DefaultRetention}, compliance.WithClock(now))
-	return complianceWorld{pool: pool, policies: policies, accounts: people, chats: chats, parts: chatParts, audits: audits, built: built}
+	return complianceWorld{pool: pool, policies: policies, accounts: people, chats: chats, parts: chatParts, audits: audits, built: built,
+		tasks: tasks, rounds: rounds,
+	}
 }
 
 // partFields counts what the parts write into an export, by field.

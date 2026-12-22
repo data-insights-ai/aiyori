@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Where the workflow builder opens (ADR 0037, "Authoring": a page of its
+// Where the workflow builder opens (docs/explanation/workflows.md, "Authoring": a page of its
 // own, never the channel's side panel): a workflow by its id, or a new
 // one of a channel, of the caller's own (`own`) or, without either, of
 // the workspace. `from` says the admins' overview opened it, which its

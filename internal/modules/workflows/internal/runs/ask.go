@@ -19,7 +19,7 @@ import (
 )
 
 // decisionDeadline is how long a step that waits for people (an ask, an
-// entry's proposal) waits when it names no deadline (ADR 0037,
+// entry's proposal) waits when it names no deadline (docs/explanation/workflows.md,
 // "Timeouts": an approval 7 days).
 const decisionDeadline = 7 * 24 * time.Hour
 

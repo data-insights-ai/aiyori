@@ -5,6 +5,8 @@ package module
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/auth/oauth2/v2"
@@ -197,4 +199,83 @@ type BuiltinClient struct {
 type BuiltinTool struct {
 	AssistantTool
 	Access string
+}
+
+// ErrCopySourceGone: the source a copy read was deleted before it was
+// marked copied, so there is nothing to copy.
+var ErrCopySourceGone = errors.New("module: the copied source is gone")
+
+// CopySource is what a source of the upgrade's copies is (docs/explanation/workflows.md,
+// "Rollback widens nothing"): gone (""), not copied yet, copied and
+// firing after a rollback (active), or copied and firing nothing then
+// (paused: a paused webhook or rule, a command that became its
+// workflow's endpoint). A copied recurring task has no pause: it is
+// there (active) or gone.
+type CopySource string
+
+// The states of a copied source.
+const (
+	CopySourceGone     CopySource = ""
+	CopySourceUncopied CopySource = "uncopied"
+	CopySourceActive   CopySource = "active"
+	CopySourcePaused   CopySource = "paused"
+	// CopySourcePrivileged is active and reaching hosts admins listed as
+	// internal: a webhook an admin made.
+	CopySourcePrivileged CopySource = "privileged"
+)
+
+// Copies is what the assistant module hands the workflows module on the
+// upgrade to 0.5.0 (Provides.Copies, docs/adr/0037-workflows.md,
+// "Integrations, event rules and recurring tasks become workflows"): its
+// event rules and recurring tasks not copied yet, each by id after
+// after. The workflows module marks a source copied and stores a workflow
+// of the same id in one transaction, from when on only the workflow fires
+// it. It checks no caller.
+type Copies interface {
+	UncopiedRules(ctx context.Context, after uuid.UUID, limit int) ([]CopiedRule, error)
+	UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]CopiedTask, error)
+	// MarkCopied marks a rule or a task copied while it is as the copy read
+	// it (CopiedRule.Read, CopiedTask.Read); false when it changed since,
+	// or was marked before; ErrCopySourceGone when it is gone.
+	MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error)
+	// CopiedSources are the rules and tasks marked copied, paused or not,
+	// by id after after. CopySource says what the rule or task of id is;
+	// SetCopySource makes it so: active resumes a rule, paused pauses it
+	// and deletes a task, gone deletes either, each marked copied. Another
+	// id is gone and changes nothing.
+	CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	CopySource(ctx context.Context, id uuid.UUID) (CopySource, error)
+	SetCopySource(ctx context.Context, id uuid.UUID, to CopySource) error
+}
+
+// CopiedRule is a channel's event rule as the copy reads it: Kind is
+// message, file, member, question or actionItem; CreatedBy is zero once
+// its creator was erased.
+type CopiedRule struct {
+	ID, ChannelID, AgentID, CreatedBy, SenderID uuid.UUID
+	Name, Kind, Pattern, Instruction            string
+	Words                                       []string
+	AfterMinutes                                int
+	Paused                                      bool
+	// Read is what the copy read of it, for MarkCopied.
+	Read string
+}
+
+// CopiedTask is a person's recurring task of their own agent: it
+// runs at RunAt's time of day in TimeZone, daily, on weekdays or weekly
+// on RunAt's weekday.
+type CopiedTask struct {
+	ID, AgentID, UserID uuid.UUID
+	Instruction, Repeat string
+	TimeZone            string
+	RunAt               time.Time
+	// ChannelID is the channel the task reads as its person, which its
+	// workflow's agent step reads too (reads); zero for none.
+	ChannelID uuid.UUID
+	// Bounded is a task a workflow cannot run as it ran: set with a key,
+	// which bounds what its agent reads, or by an agent without the
+	// person's yes.
+	Bounded bool
+	// Read is what the copy read of it, for MarkCopied.
+	Read string
 }

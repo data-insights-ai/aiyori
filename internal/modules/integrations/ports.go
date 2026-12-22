@@ -47,8 +47,6 @@ type Store interface {
 	// if it still works, is not privileged and creator still created it;
 	// false when it did not pause.
 	PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, notified []uuid.UUID, creator uuid.UUID) (bool, error)
-	// ResumeWebhook makes a webhook work again on createdBy's access.
-	ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error
 	// UpdateSecret stores a new token hash or secret salt.
 	UpdateSecret(ctx context.Context, id uuid.UUID, tokenHash, salt []byte) error
 	DeleteIntegration(ctx context.Context, id uuid.UUID) error
@@ -64,6 +62,33 @@ type Store interface {
 	// and IsIntegrationAccount for a list of accounts, in one query each.
 	AccountWebhooksOf(ctx context.Context, accountIDs []uuid.UUID) ([]Integration, error)
 	IntegrationAccountsAmong(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error)
+	// Uncopied lists the incoming and outgoing webhooks and commands the
+	// upgrade has not copied into a workflow yet, by id after after
+	// (ADR 0037).
+	Uncopied(ctx context.Context, after uuid.UUID, limit int) ([]Integration, error)
+	// CopiedSources lists the copied ones, paused or not, by id after after;
+	// PauseCopied pauses one, marked copied.
+	CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	PauseCopied(ctx context.Context, id uuid.UUID, at time.Time) error
+	// RetireCopiedCommand makes a copied command its workflow's endpoint.
+	RetireCopiedCommand(ctx context.Context, id uuid.UUID, at time.Time) error
+	// LockUncopied locks an integration for a change through its own
+	// operations: ErrCopied (an ErrConflict) when the upgrade copied it, as
+	// its workflow's row now, ErrNotFound when there is none. Only inside
+	// InTx.
+	LockUncopied(ctx context.Context, id uuid.UUID) error
+	// MarkCopiedAsRead marks i copied only while it is as the copy read it;
+	// false when it changed meanwhile, or was marked before.
+	MarkCopiedAsRead(ctx context.Context, i Integration, at time.Time) (bool, error)
+	// ResumeCopied marks a webhook or command copied and resumes a webhook
+	// as by, as the release before's own resume, and returns the pause it
+	// ended and whom that told, read under the row's lock (none for a
+	// command, which keeps its pause); RestoreCopiedCommand
+	// makes a retired copied command a command again, with the visibility
+	// it was copied with. A webhook keeps reaching internal hosts only with
+	// mayReachInternal.
+	ResumeCopied(ctx context.Context, id, by uuid.UUID, mayReachInternal bool, at time.Time) (EndedPause, error)
+	RestoreCopiedCommand(ctx context.Context, id uuid.UUID) error
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.
@@ -124,11 +149,10 @@ type BodyReader interface {
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
-// Accounts creates the service accounts integrations post as and disables
-// them when an integration goes, and tells of the service account an
+// Accounts disables the service accounts integrations post as
+// when an integration goes, and tells of the service account an
 // account webhook sends for; the identity service answers it.
 type Accounts interface {
-	CreateIntegrationAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 	// ServiceAccount is a service account, disabled ones too;
 	// identity.ErrNotFound for any other id and for a workflow's, which
@@ -181,3 +205,10 @@ type Limiter interface {
 type unlimited struct{}
 
 func (unlimited) Allow(context.Context, string) (bool, time.Duration, error) { return true, 0, nil }
+
+// EndedPause is a webhook's pause a resume ended: when it began (nil for
+// none) and whom it told.
+type EndedPause struct {
+	At   *time.Time
+	Told []uuid.UUID
+}

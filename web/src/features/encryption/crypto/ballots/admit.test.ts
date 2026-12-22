@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Every check one listed ballot passes before a device counts it
-// (ADR 0038, "Polls, sealed"), each failing on its own; opened just now or
+// (docs/explanation/documents-and-polls.md, "Polls, sealed"), each failing on its own; opened just now or
 // kept, a ballot is the same input to the same function.
 import type { Known } from '../trust';
 import { type Found, type PollPlace, admit } from './admit';

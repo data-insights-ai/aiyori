@@ -46,7 +46,7 @@ func (s *Store) TriggeredEverywhere(ctx context.Context, kind string, after uuid
 		w := toWorkflow(gen.WorkflowRow{
 			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled, Version: r.Version,
 			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID, Autonomy: r.Autonomy,
-			PausedReason: r.PausedReason, LabelID: r.LabelID, PersonID: r.PersonID,
+			PausedReason: r.PausedReason, LabelID: r.LabelID, PersonID: r.PersonID, CopyLimits: r.CopyLimits,
 		})
 		out[i] = workflows.Armed{Workflow: w, Since: r.Since}
 	}
@@ -110,7 +110,7 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 
 // after enqueues a running run's job and tells the run's channel.
 func (s *Store) after(ctx context.Context, r workflows.Run) error {
-	if r.State == workflows.RunRunning {
+	if r.State == workflows.RunRunning && !r.Held {
 		tx, _ := pgxbackend.TxFromContext(ctx)
 		if err := s.queue.EnqueueTx(ctx, tx, r.ID); err != nil {
 			return err
@@ -271,7 +271,7 @@ func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []w
 				return err
 			}
 		}
-		if next.State == workflows.RunRunning {
+		if next.State == workflows.RunRunning && !next.Held {
 			tx, _ := pgxbackend.TxFromContext(ctx)
 			if err := s.queue.EnqueueTx(ctx, tx, next.ID); err != nil {
 				return err

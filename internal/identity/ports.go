@@ -141,7 +141,7 @@ type Store interface {
 	Managers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Manager, error)
 
 	// EmergencyAccounts lists the admins who keep their passkeys under
-	// "SSO only" (ADR 0015), oldest first; DeleteEmergencyAccount takes
+	// "SSO only" (docs/explanation/sign-on.md), oldest first; DeleteEmergencyAccount takes
 	// one off the list, for an admin who is one no more.
 	EmergencyAccounts(ctx context.Context) ([]uuid.UUID, error)
 	DeleteEmergencyAccount(ctx context.Context, userID uuid.UUID) error
@@ -180,10 +180,10 @@ type Store interface {
 	// their ids.
 	RevokeAPIKeysOfUser(ctx context.Context, userID uuid.UUID, at time.Time) ([]uuid.UUID, error)
 	// DeleteOAuthTokensOfKey deletes a grant's tokens and refresh
-	// families (ADR 0035), in the transaction that ends the grant.
+	// families (docs/explanation/mcp-oauth.md), in the transaction that ends the grant.
 	DeleteOAuthTokensOfKey(ctx context.Context, keyID uuid.UUID) error
 
-	// OAuthTokenByHash is a stored access token by its hash (ADR 0035);
+	// OAuthTokenByHash is a stored access token by its hash (docs/explanation/mcp-oauth.md);
 	// ErrNotFound for none.
 	OAuthTokenByHash(ctx context.Context, hash []byte) (OAuthToken, error)
 	// OAuthClientByID is a client; ErrNotFound for none.
@@ -249,15 +249,15 @@ type Authenticator interface {
 
 // Channels tells identity whether an account can read a channel, so a key
 // is limited only to channels its account reaches (ADR 0009), and whom a
-// guest shares a channel with (ADR 0019). The chat module
+// guest shares a channel with (docs/explanation/guests.md). The chat module
 // answers it (wired in internal/app); an error is a failure, not a "no".
 type Channels interface {
 	CanRead(ctx context.Context, userID, channelID uuid.UUID) (bool, error)
 	// Invitable is CanRead for a channel a guest may be invited to: never
-	// a direct conversation (ADR 0019).
+	// a direct conversation (docs/explanation/guests.md).
 	Invitable(ctx context.Context, userID, channelID uuid.UUID) (bool, error)
 	// CoMembers lists the accounts that share a channel with userID, the
-	// account itself among them: all a guest sees of the people (ADR 0019).
+	// account itself among them: all a guest sees of the people (docs/explanation/guests.md).
 	CoMembers(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 }
 

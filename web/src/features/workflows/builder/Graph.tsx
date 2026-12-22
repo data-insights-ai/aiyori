@@ -24,7 +24,7 @@ import {
 import { useListTitle } from './Outline';
 import { samePath, useSelection } from './selection';
 
-// The builder's graph (ADR 0037, "Authoring"): the same definition as
+// The builder's graph (docs/explanation/workflows.md, "Authoring"): the same definition as
 // the list beside it, drawn as a flow on a desk. A step is named by its
 // path, a branch by the path of its list, so every change maps back to
 // the draft. The list stays the phone's view and the graph's accessible

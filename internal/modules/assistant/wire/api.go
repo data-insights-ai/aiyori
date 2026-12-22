@@ -102,7 +102,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	p.skills = told.skills(st.Skills, core.Chat, p.assistants, core.Audit, core.Logger)
 	skillsService := p.skills
 	// Templates apply skill parts through the service they are offered
-	// (ADR 0039), which skills build on, so the binding comes after.
+	// (docs/explanation/templates.md), which skills build on, so the binding comes after.
 	p.assistants.UseSkillParts(skills.ForTemplates{Service: skillsService})
 	p.proposals = told.apiProposals(st.Proposals, skillsService, core.Audit)
 	connectorService, err := module.Need[*connectors.Service](core, connectors.ModuleName)
@@ -140,7 +140,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
 		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
 		// invocations lists the caller's assistants; connectors manage in skills' scopes.
-		RunCosts: st.Runs, Offers: p.assistants, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
+		RunCosts: st.Runs, Offers: p.assistants, Copies: st.Copies, Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 
@@ -242,7 +242,7 @@ func sweepRunKeys(logger *slog.Logger, identities module.Accounts) func(context.
 // assistantService is the assistants' service in the api, which starts
 // translations through the commands it returns too: they check what they
 // can as the caller, record the run and hand it to the work role, which
-// answers (ADR 0005, ADR 0013).
+// answers (docs/explanation/assistants.md#who-pays, ADR 0013).
 func assistantService(core module.Core, st APIStores, cfg aiConfig, bills *billing.Service, queue *jobQueue) (*assistant.Service, *commands.Commands) {
 	store := st.Assistants
 	answers := commandAnswers(core.Redis, cfg)
@@ -273,12 +273,13 @@ func newFeedback(core module.Core, store feedback.Store, cfg aiConfig, assistant
 	})
 }
 
-// eventRules are the channels' event rules: managed through the API,
-// fired on chat's events, their follow-ups reminded through the reminders module.
+// eventRules are the channels' event rules the upgrade has not copied into
+// workflows yet: fired on chat's events, their follow-ups reminded through
+// the reminders module.
 func eventRules(core module.Core, store rules.Store, cfg aiConfig, o others) *rules.Service {
 	return rules.NewService(rules.Ports{
 		Store: store, Chat: chatsOf(core), Accounts: core.Identity,
-		Record: o.memories, Reminders: o.reminders, Audit: core.Audit, Logger: core.Logger,
+		Record: o.memories, Reminders: o.reminders, Logger: core.Logger,
 	}, cfg.limits.EventRuleRunsPerHour)
 }
 

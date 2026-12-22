@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package notices tells an asker where an external agent sends what it
-// reads (ADR 0040, "Askers are told"): the host each person was last
+// reads (docs/explanation/agents.md, "Askers are told"): the host each person was last
 // told, and whether they are due to be told again.
 package notices
 

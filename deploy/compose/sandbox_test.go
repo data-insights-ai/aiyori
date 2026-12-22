@@ -18,7 +18,7 @@ import (
 const dockerSocket = "/var/run/docker.sock"
 
 // openSandboxServers are OpenSandbox's servers, each with the Compose
-// network of its own its sandboxes run on, one at a time (ADR 0010).
+// network of its own its sandboxes run on, one at a time (docs/explanation/agent-tools.md).
 var openSandboxServers = map[string]string{
 	"opensandbox-1":          "sandboxes-1",
 	"opensandbox-2":          "sandboxes-2",
@@ -40,7 +40,7 @@ type sandboxService struct {
 	} `yaml:"networks"`
 }
 
-// The sandbox settings of compose.yaml that docs/adr/0010-agent-capabilities.md
+// The sandbox settings of compose.yaml that docs/explanation/agent-tools.md
 // relies on.
 type sandboxCompose struct {
 	Services map[string]sandboxService `yaml:"services"`
@@ -116,7 +116,7 @@ func openSandboxConfig(t *testing.T, name string) map[string]string {
 // sandboxes' proxy start only with the profile sandbox, once the host has
 // gVisor. The servers reach Docker through docker-proxy, which knows each
 // by its address on docker-api and lets it use its own sandboxes'
-// network alone, and the images sandboxes run (ADR 0010).
+// network alone, and the images sandboxes run (docs/explanation/agent-tools.md).
 func TestOnlyTheDockerProxyHoldsTheDockerSocket(t *testing.T) {
 	f := loadSandbox(t)
 	for name, s := range f.Services {
@@ -158,7 +158,7 @@ func sameSet(a, b []string) bool {
 // they lead nowhere. Each holds its server's one sandbox at a time and
 // nothing else but, on an internet one, sandbox-proxy, their only way
 // out, at the address the work role hands that server's scripts: no
-// sandbox reaches another (ADR 0010).
+// sandbox reaches another (docs/explanation/agent-tools.md).
 func TestEachSandboxHasANetworkOfItsOwn(t *testing.T) {
 	f := loadSandbox(t)
 	for _, n := range append(slices.Collect(maps.Values(openSandboxServers)), "sandbox-control") {

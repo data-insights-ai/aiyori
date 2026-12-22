@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { onPhone, openConversation } from './navigation';
 import { messageButton, openReleaseThread, showActions } from './chat';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('reactions toggle, and the picker works with the keyboard', async ({ page }) => {
   await join(page, 'Ada');

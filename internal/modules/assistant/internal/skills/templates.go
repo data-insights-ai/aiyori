@@ -14,7 +14,7 @@ import (
 
 // ForTemplates answers assistant.SkillParts with the service: a
 // template's skill part is an assistant's skill, created and approved by
-// the operations a person uses by hand (ADR 0039).
+// the operations a person uses by hand (docs/explanation/templates.md).
 type ForTemplates struct{ *Service }
 
 var _ assistant.SkillParts = ForTemplates{}

@@ -159,7 +159,6 @@ const updates: Record<string, QueryKey[]> = {
   'command.answer.updated': [['assistant', 'command-answer', 'x1']],
   'commands.changed': [
     ['integrations', 'commands'],
-    ['integrations', 'slash-commands'],
     // A command an integration took marks a channel's workflow
     // (commandShadowed): every channel's list and an open workflow.
     ['workflows', 'channel'],
@@ -209,7 +208,6 @@ const updates: Record<string, QueryKey[]> = {
   'emoji.changed': [['chat', 'emoji']],
   'evaluation.updated': [['assistant', 'evaluations', 'o1']],
   'evaluation_set.updated': [['assistant', 'evaluation-sets', 'o1']],
-  'event_rule.updated': [['assistant', 'event-rules', 'o1']],
   'workflow.changed': [
     ['workflows', 'channel', 'c1'],
     ['workflows', 'limits', 'c1'],
@@ -364,7 +362,6 @@ const updates: Record<string, QueryKey[]> = {
     ['notify', 'inbox'],
   ],
   'thread.unfollowed': following,
-  'webhooks.changed': [['integrations', 'webhooks', 'c1']],
   'workspace.updated': [['workspace']],
 };
 
@@ -380,6 +377,10 @@ const without: Record<string, string> = {
   'account.disabled': 'its own topic, which nobody hears any more',
   'account.enabled': 'its own topic; its direct partners hear channels.changed',
   'guest.admitted': 'for the server; the member.added that follows updates',
+  'event_rule.updated':
+    'no page lists event rules since 0.5.0: they are workflows, which workflow.changed refetches',
+  'webhooks.changed':
+    'no page lists webhooks since 0.5.0: they are workflows, which workflow.changed refetches',
 };
 
 const event = (type: string): RealtimeEvent => ({
@@ -425,10 +426,8 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'replies'],
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
-    ['assistant', 'event-rules', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],
-    ['integrations', 'webhooks', 'c1'],
     ['invocations', 'access', 'c1'],
     ['integrations', 'meeting-feeds', 'c1'],
     ['integrations', 'share', 'c1'],

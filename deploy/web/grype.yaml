@@ -1,52 +1,8 @@
 # Scan exceptions of the aiyori-web image (docs/explanation/security.md,
 # Supply chain), the configuration its release scan reads
-# (.github/workflows/release-image.yml). Every entry names one
-# vulnerability in one package version and expires within a month;
+# (.github/workflows/release-image.yml). None is accepted. An entry names
+# one vulnerability in one package version and expires within a month;
 # internal/checks fails once it has expired, which stops the release
-# again. Remove an entry when the base image carries the fix.
-ignore:
-  - vulnerability: CVE-2026-124747
-    package: { name: busybox, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-124747
-    package: { name: busybox-binsh, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-124747
-    package: { name: ssl_client, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38753
-    package: { name: busybox, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38753
-    package: { name: busybox-binsh, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38753
-    package: { name: ssl_client, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38755
-    package: { name: busybox, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38755
-    package: { name: busybox-binsh, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
-  - vulnerability: CVE-2026-38755
-    package: { name: ssl_client, version: 1.38.0-r9, type: apk }
-    image: aiyori-web
-    reason: no Alpine release carries the fixed busybox yet (3.25 and edge end at 1.38.0-r9)
-    expires: 2027-01-16
+# again. Remove an entry once a fix can be taken (a package floor or a
+# newer base digest).
+ignore: []

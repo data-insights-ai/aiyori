@@ -104,13 +104,60 @@ func TestIntegrationsOffRefusesExternalAgents(t *testing.T) {
 
 // A person's external agent answers only where its owner is a member.
 func TestAPersonsExternalAgentNeedsItsOwnerAsMember(t *testing.T) {
-	r := with(asked(runtime.External, grants.Channel), func(r *grants.Request) { r.PersonsAgent = true })
+	r := with(asked(runtime.External, grants.Channel), func(r *grants.Request) { r.PersonsAgent, r.Askers = true, runtime.AskersMembers })
 	refused(t, r, grants.ReasonOwnerNotMember)
 	r.OwnerMember = true
 	admitted(t, r, grants.Grant{Reach: grants.Message})
 	// A person's hosted assistant keeps today's reach, owner or not.
 	admitted(t, with(asked(runtime.Hosted, grants.Direct), func(r *grants.Request) { r.PersonsAgent = true }),
 		grants.Grant{Reach: grants.Conversation})
+}
+
+// Who the owner of a person's external agent lets ask it: only the owner,
+// in every kind of conversation the owner is a member of, unless the
+// owner chose members; a choice this release does not know, or none, is
+// only the owner. The organization's agent and a hosted one ignore it.
+func TestAPersonsExternalAgentIsAskedByWhomItsOwnerChose(t *testing.T) {
+	for _, kind := range []grants.Kind{grants.Channel, grants.Direct, grants.Group} {
+		for _, c := range []struct {
+			askers runtime.Askers
+			owner  bool
+			want   grants.Reason
+		}{
+			{runtime.AskersOwner, true, ""},
+			{runtime.AskersOwner, false, grants.ReasonAskerNotOwner},
+			{runtime.AskersMembers, true, ""},
+			{runtime.AskersMembers, false, ""},
+			{"", true, ""},
+			{"", false, grants.ReasonAskerNotOwner},
+			{runtime.AskersEveryone, false, grants.ReasonAskerNotOwner},
+			{"anyone", false, grants.ReasonAskerNotOwner},
+		} {
+			r := with(asked(runtime.External, kind), func(r *grants.Request) {
+				r.PersonsAgent, r.OwnerMember, r.Askers, r.AskerOwner = true, true, c.askers, c.owner
+			})
+			if c.want != "" {
+				refused(t, r, c.want)
+				continue
+			}
+			admitted(t, r, grants.Grant{Reach: grants.Message})
+		}
+		// The owner no member refuses first, whoever asks.
+		refused(t, with(asked(runtime.External, kind), func(r *grants.Request) { r.PersonsAgent, r.Askers = true, runtime.AskersOwner }),
+			grants.ReasonOwnerNotMember)
+		// An admitted owner's call keeps every limit of the grant.
+		admitted(t, with(asked(runtime.External, kind), func(r *grants.Request) {
+			r.PersonsAgent, r.OwnerMember, r.Askers, r.AskerOwner = true, true, runtime.AskersOwner, true
+			r.Policy, r.AskerReads, r.OwnerReads = &everything, grants.Grant{Reach: grants.Thread}, grants.Grant{Reach: grants.Message}
+		}), grants.Grant{Reach: grants.Message})
+	}
+	for _, rt := range []runtime.Runtime{runtime.External, runtime.Hosted} {
+		r := with(asked(rt, grants.Channel), func(r *grants.Request) { r.Askers = runtime.AskersOwner })
+		want, _ := grants.Default(rt)
+		admitted(t, r, want)
+	}
+	admitted(t, with(asked(runtime.Hosted, grants.Channel), func(r *grants.Request) { r.PersonsAgent, r.Askers = true, runtime.AskersOwner }),
+		grants.Grant{Reach: grants.Thread})
 }
 
 // The workspace's switch, off by default, and the conversation's, which
@@ -232,7 +279,12 @@ func TestAGrantIsCappedByWhoReads(t *testing.T) {
 	admitted(t, external, everything)
 	admitted(t, with(external, func(r *grants.Request) { r.AskerReads = thread }), thread)
 	admitted(t, with(external, func(r *grants.Request) { r.AskerReads = grants.Grant{} }), grants.Grant{Reach: grants.IDs})
-	admitted(t, with(external, func(r *grants.Request) { r.PersonsAgent, r.OwnerMember, r.OwnerReads = true, true, message }), message)
+	admitted(t, with(external, func(r *grants.Request) {
+		r.PersonsAgent, r.OwnerMember, r.AskerOwner, r.OwnerReads = true, true, true, message
+	}), message)
+	admitted(t, with(external, func(r *grants.Request) {
+		r.PersonsAgent, r.OwnerMember, r.Askers, r.OwnerReads = true, true, runtime.AskersMembers, message
+	}), message)
 	admitted(t, with(external, func(r *grants.Request) { r.OwnerReads = message }), everything)
 	admitted(t, with(external, func(r *grants.Request) { r.GuestMember, r.GuestReads = true, thread }), thread)
 	admitted(t, with(external, func(r *grants.Request) { r.GuestReads = message }), everything)

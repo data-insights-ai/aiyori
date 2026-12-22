@@ -25,7 +25,7 @@ func outgoing(h *integrationstest.Harness, words ...string) (context.Context, ch
 	h.T.Helper()
 	alice, _ := h.Member()
 	c := h.Channel(alice, "ops", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook", TriggerWords: words})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook", TriggerWords: words})
 	return alice, c, w
 }
 
@@ -81,7 +81,7 @@ func TestAMessageIsQueuedOncePerWebhookAndOnlyWhenTriggered(t *testing.T) {
 func TestMessagesOfIntegrationsTriggerNothing(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, c, _ := outgoing(h)
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	in := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
 	m, err := h.Receive(t.Context(), in.ID, in.Secret, webhooks.IncomingMessage{Markdown: "built"})
 	if err != nil {
 		t.Fatal(err)
@@ -185,26 +185,20 @@ func TestTheAnswerOfAnOutgoingWebhookIsPostedWhereTheMessageWas(t *testing.T) {
 	}
 }
 
-func TestTheDeliveryLogIsForOwnersNewestFirst(t *testing.T) {
+// The delivery log reads newest first, a page at a time.
+func TestTheDeliveryLogIsNewestFirst(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, c, w := outgoing(h)
-	bob, bobID := h.Member()
-	if _, err := h.Parts.AddMember(alice, c.ID, bobID); err != nil {
-		t.Fatal(err)
-	}
 	for range 3 {
 		h.Posted(h.Post(alice, c.ID, "x"))
 	}
-	page, err := h.Webhooks.WebhookDeliveries(alice, w.ID, uuid.UUID{}, 2)
+	page, err := h.Service.Deliveries(alice, w.ID, uuid.UUID{}, 2)
 	if err != nil || len(page.Items) != 2 || page.Next != page.Items[1].ID || page.Items[0].ID.Compare(page.Items[1].ID) < 0 {
 		t.Fatalf("page %+v, %v", page, err)
 	}
-	rest, _ := h.Webhooks.WebhookDeliveries(alice, w.ID, page.Next, 2)
+	rest, _ := h.Service.Deliveries(alice, w.ID, page.Next, 2)
 	if len(rest.Items) != 1 || rest.Next != (uuid.UUID{}) {
 		t.Errorf("last page %+v", rest)
-	}
-	if _, err := h.Webhooks.WebhookDeliveries(bob, w.ID, uuid.UUID{}, 2); !errors.Is(err, integrations.ErrForbidden) {
-		t.Errorf("a member reads the log: %v", err)
 	}
 }
 
@@ -239,7 +233,7 @@ func TestAPausedReceiverHoldsADeliveryForADay(t *testing.T) {
 func TestARoundSendsWhatIsDue(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, c, _ := outgoing(h)
-	h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "Other", URL: "https://other.example.org/hook"})
+	h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindOutgoing, Name: "Other", URL: "https://other.example.org/hook"})
 	for range 3 {
 		h.Posted(h.Post(alice, c.ID, "hello"))
 	}

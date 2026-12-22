@@ -36,7 +36,7 @@ func TestAnIncomingWebhookTakesItsTokenAndNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	hook := app.incomingWebhook(t, asAda, c.ID)
-	u, err := url.Parse(*hook.Url) // the module's route, as it shows it
+	u, err := url.Parse(hook.URL) // the module's route, as it shows it
 	if err != nil {
 		t.Fatal(err)
 	}

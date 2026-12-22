@@ -165,7 +165,7 @@ func filter(r *http.Request, attrs ...string) (protocol.Filter, error) {
 }
 
 // discovery answers what body returns, which is static, to the connection's
-// key only, as every other route does (ADR 0020).
+// key only, as every other route does (docs/explanation/provisioning.md).
 func (e *Endpoint) discovery(body func() any) func(*http.Request) (int, any, error) {
 	return func(r *http.Request) (int, any, error) {
 		if _, err := e.provisioning.Caller(r.Context(), false); err != nil {

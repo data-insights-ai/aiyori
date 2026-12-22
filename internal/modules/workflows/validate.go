@@ -26,6 +26,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	v.Problems = append(v.Problems, scopedElsewhere(r.Scope, checked)...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	more, err = s.otherCommand(ctx, r.Definition)
 	if err != nil {
@@ -77,7 +78,17 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 // checkScope checks what the request's scope names: a channel's
 // workflow's channel, or a workspace workflow's label (Workspaces.Check,
 // which also says who pays its agent steps).
+// A command that works in every channel is a workspace workflow's alone,
+// as admins registered commands.
 func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
+	out, payers, err := s.scopeChecks(ctx, r, checked)
+	if checked.Everywhere && r.Scope != ScopeWorkspace {
+		out = append(out, problem("/definition/trigger/everywhere", definition.CodeScopeField, definition.Params{"scope": ScopeWorkspace}))
+	}
+	return out, payers, err
+}
+
+func (s *Service) scopeChecks(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
 	case r.Scope == ScopeChannel:
 		more, err := s.checkChannel(ctx, r)
@@ -120,4 +131,21 @@ func storable(v Validation) Validation {
 		v.Problems = append(v.Problems, problem(e.Path, definition.CodeExampleValue, definition.Params{"type": e.Type}))
 	}
 	return v
+}
+
+// scopedElsewhere refuses a field another scope of workflow alone may
+// set (definition.Field.Only): a channel an agent step reads beside its
+// place is a person's own workflow's, as the agent reads as that person
+// and a channel's or the workspace's workflow would hand what one person
+// reads to whoever manages it; a webhook's message under a name of its
+// own is a channel's, which posts as its own account, where a person's
+// would post as them under any name.
+func scopedElsewhere(scope Scope, c definition.Checked) []Problem {
+	var out []Problem
+	for _, f := range c.Scoped {
+		if Scope(f.Only) != scope {
+			out = append(out, problem("/definition"+f.Path, definition.CodeScopeField, definition.Params{"scope": f.Only}))
+		}
+	}
+	return out
 }

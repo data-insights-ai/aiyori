@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // Labeled implements workflows.Store.
@@ -163,6 +164,19 @@ func (s *Store) WorkspaceCommandNames(context.Context) ([]string, error) {
 	for _, w := range s.workflows {
 		if name := w.Command(); w.Enabled && w.Workspace() && name != "" && !slices.Contains(out, name) {
 			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// Everywhere implements workflows.Store.
+func (s *Store) Everywhere(context.Context) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if on, _ := definition.EverywhereOf(w.Definition); on && w.Enabled && w.Workspace() {
+			out = append(out, w)
 		}
 	}
 	return out, nil
