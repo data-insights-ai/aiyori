@@ -42,6 +42,8 @@ type Outside struct {
 	Failing map[string]bool
 	// Read are the messages each person read, by person and message.
 	Read map[[2]uuid.UUID]bool
+	// Talk are the times of the unread messages of conversations (UnreadIn).
+	Talk map[uuid.UUID][]time.Time
 	// PresenceFails makes Attending fail, as a lost Redis.
 	PresenceFails bool
 	// Workspace is the brand every mail shows (Brand); the zero brand is
@@ -82,7 +84,7 @@ func NewOutside() *Outside {
 		Contacts: map[uuid.UUID]delivery.Contact{}, Languages: map[uuid.UUID]string{}, Names: map[uuid.UUID]string{},
 		Accounts: map[uuid.UUID]delivery.Actor{}, Authors: map[uuid.UUID]uuid.UUID{},
 		PostedTimes: map[uuid.UUID]time.Time{}, Priorities: map[uuid.UUID]notify.Priority{}, Gone: map[string]bool{},
-		Failing: map[string]bool{}, Read: map[[2]uuid.UUID]bool{}, allowed: map[string]int{},
+		Failing: map[string]bool{}, Read: map[[2]uuid.UUID]bool{}, allowed: map[string]int{}, Talk: map[uuid.UUID][]time.Time{},
 	}
 }
 
@@ -119,6 +121,14 @@ func (o *Outside) Unread(_ context.Context, userID, _, _, messageID uuid.UUID) (
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return !o.Read[[2]uuid.UUID{userID, messageID}], nil
+}
+
+// UnreadIn implements delivery.Messages: whether one of Talk's times in
+// the conversation is in the window.
+func (o *Outside) UnreadIn(_ context.Context, _, channelID uuid.UUID, since, until time.Time) (bool, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.ContainsFunc(o.Talk[channelID], func(at time.Time) bool { return at.After(since) && !at.After(until) }), nil
 }
 
 // Schedule implements delivery.Later: it keeps the push for Scheduled.

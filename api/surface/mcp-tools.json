@@ -68,7 +68,7 @@
           "type": "boolean"
         },
         "attendees": {
-          "description": "Every attendee's address besides the person, replacing those it had; only those the person named",
+          "description": "Every attendee's address besides the person, replacing those it had: to add someone, give the addresses calendar_events shows too; otherwise only those the person named",
           "items": {
             "format": "email",
             "type": "string"
@@ -129,6 +129,12 @@
           "properties": {
             "allDay": {
               "type": "boolean"
+            },
+            "attendeeAddresses": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "attendees": {
               "items": {
@@ -255,6 +261,12 @@
             "properties": {
               "allDay": {
                 "type": "boolean"
+              },
+              "attendeeAddresses": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "attendees": {
                 "items": {
@@ -408,7 +420,7 @@
           "type": "boolean"
         },
         "attendees": {
-          "description": "Every attendee's address besides the person, replacing those it had; only those the person named",
+          "description": "Every attendee's address besides the person, replacing those it had: to add someone, give the addresses calendar_events shows too; otherwise only those the person named",
           "items": {
             "format": "email",
             "type": "string"
@@ -472,6 +484,12 @@
           "properties": {
             "allDay": {
               "type": "boolean"
+            },
+            "attendeeAddresses": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "attendees": {
               "items": {
@@ -2375,6 +2393,21 @@
             "link": {
               "type": "string"
             },
+            "replyTo": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
             "snippet": {
               "type": "string"
             },
@@ -2500,6 +2533,21 @@
               },
               "link": {
                 "type": "string"
+              },
+              "replyTo": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
               },
               "snippet": {
                 "type": "string"
@@ -2745,6 +2793,21 @@
                   },
                   "link": {
                     "type": "string"
+                  },
+                  "replyTo": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "snippet": {
                     "type": "string"

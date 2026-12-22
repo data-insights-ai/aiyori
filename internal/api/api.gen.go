@@ -7019,7 +7019,10 @@ type CalendarBusy struct {
 type CalendarEvent struct {
 	AllDay bool `json:"allDay"`
 
-	// Attendees The other attendees' names, or addresses where they have none.
+	// AttendeeAddresses The addresses of attendees, in the same order (empty for one Google names none for), which updateCalendarEvent takes; absent without attendees. A person may give themselves any name: tell who is who by the address.
+	AttendeeAddresses *[]string `json:"attendeeAddresses,omitempty"`
+
+	// Attendees The other attendees' names, or addresses where they have none; attendeeAddresses says whom a name stands for.
 	Attendees  []string  `json:"attendees"`
 	CalendarId string    `json:"calendarId"`
 	End        time.Time `json:"end"`
@@ -7059,7 +7062,7 @@ type CalendarEventRequest struct {
 	// AllDay A whole day's event, on the dates of start and end.
 	AllDay *bool `json:"allDay,omitempty"`
 
-	// Attendees Every attendee's address besides the caller, replacing those it had.
+	// Attendees Every attendee's address besides the caller, replacing those it had; who stays keeps their answer.
 	Attendees *[]openapi_types.Email `json:"attendees,omitempty"`
 
 	// CalendarId One of the caller's own calendars; their primary when absent.
@@ -8429,6 +8432,9 @@ type DigestStatus struct {
 
 	// Missed How soon a mail lists the mentions and direct messages the person left unread (Mattermost's email notifications, Slack's emails while away): once one stayed unread that long, at most that often, outside do not disturb, to the confirmed address of the digest, and only while the person is away: what came before they last used Aiyori in a tab in front is left out, as are mentions that mute or do not disturb silenced, which web push leaves out too. Off when absent.
 	Missed *MissedMail `json:"missed,omitempty"`
+
+	// RefusedAt When the mail server last refused the account's current address: no digest, missed mail or confirmation link goes to it again that day. Absent once a mail went through or the address changed.
+	RefusedAt *time.Time `json:"refusedAt,omitempty"`
 }
 
 // DirectChannelRequest defines model for DirectChannelRequest.
@@ -8747,7 +8753,7 @@ type DriveFileText struct {
 	// Account The caller's Google account read.
 	Account string `json:"account"`
 
-	// Cut The text was cut at 200,000 characters.
+	// Cut The file holds more than text gives: it was cut at 200,000 characters, or a PDF or Office file at 500 pages, slides or sheets, at 32 MiB of its content unpacked, or a page was not readable.
 	Cut bool `json:"cut"`
 
 	// File A file in Google Drive as its card shows it.
@@ -9181,6 +9187,9 @@ type ExportedDeliveryChoice struct {
 
 	// DigestHour The hour the digest goes at; absent when off.
 	DigestHour *int `json:"digestHour,omitempty"`
+
+	// MailRefusedAt When the mail server last refused the account's address; absent while mail goes.
+	MailRefusedAt *time.Time `json:"mailRefusedAt,omitempty"`
 
 	// Missed How soon a mail lists the mentions and direct messages the person left unread (Mattermost's email notifications, Slack's emails while away): once one stayed unread that long, at most that often, outside do not disturb, to the confirmed address of the digest, and only while the person is away: what came before they last used Aiyori in a tab in front is left out, as are mentions that mute or do not disturb silenced, which web push leaves out too. Off when absent.
 	Missed *MissedMail `json:"missed,omitempty"`
@@ -11381,15 +11390,19 @@ type MyMail struct {
 	Id          string              `json:"id"`
 
 	// Link Opens the mail in Gmail, in the caller's account.
-	Link     string        `json:"link"`
-	Snippet  *string       `json:"snippet,omitempty"`
-	Subject  string        `json:"subject"`
-	ThreadId string        `json:"threadId"`
-	To       []MyMailParty `json:"to"`
+	Link string `json:"link"`
+
+	// ReplyTo Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing.
+	ReplyTo  *[]MyMailParty `json:"replyTo,omitempty"`
+	Snippet  *string        `json:"snippet,omitempty"`
+	Subject  string         `json:"subject"`
+	ThreadId string         `json:"threadId"`
+	To       []MyMailParty  `json:"to"`
 }
 
 // MyMailAttachment defines model for MyMailAttachment.
 type MyMailAttachment struct {
+	// Id Names the file in its mail and stays the same.
 	Id   string `json:"id"`
 	Name string `json:"name"`
 	Size int64  `json:"size"`
@@ -11403,8 +11416,10 @@ type MyMailAttachmentText struct {
 	// Account The mailbox read.
 	Account    *string          `json:"account,omitempty"`
 	Attachment MyMailAttachment `json:"attachment"`
-	Cut        bool             `json:"cut"`
-	Text       string           `json:"text"`
+
+	// Cut The file holds more than text gives, as DriveFileText says.
+	Cut  bool   `json:"cut"`
+	Text string `json:"text"`
 }
 
 // MyMailComposed defines model for MyMailComposed.

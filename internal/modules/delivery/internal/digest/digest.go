@@ -37,7 +37,8 @@ const (
 // While the address of their account is not the one they confirmed, a
 // confirmation link is queued after the change commits and a job mails
 // it (SendConfirmation), so no request waits for the SMTP server; should
-// the queue refuse it, the link may be asked for again at once.
+// the queue refuse it, the link may be asked for again at once. An address
+// the mail server refused today gets none until tomorrow.
 func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration) error {
 	if err := checkDigest(hour, missed); err != nil {
 		return err
@@ -56,10 +57,14 @@ func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration)
 	if c.Email == "" {
 		return fmt.Errorf("%w: digest: the account has no address", delivery.ErrConflict)
 	}
+	settings, err := s.Notify.SettingsOf(ctx, []uuid.UUID{me})
+	if err != nil {
+		return err
+	}
 	queued := false
 	err = s.Change(ctx, func(d *delivery.Choice) error {
 		d.DigestHour, d.MissedEvery = hour, missed
-		queued = s.queueConfirmation(d, c)
+		queued = !s.refusedToday(*d, c, settings[me]) && s.queueConfirmation(d, c)
 		return nil
 	})
 	if err != nil || !queued {
@@ -96,7 +101,8 @@ func (s *Service) queueConfirmation(d *delivery.Choice, c delivery.Contact) bool
 // makes a new token, which voids the one before: an attempt runs again
 // only when the one before did not finish, so its link may never have
 // arrived. Nothing is sent when the address is confirmed, changed since
-// or the person is gone.
+// or the person is gone; an address the mail server refuses is remembered
+// (refused) and ends the job.
 func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error {
 	if s.Mail == nil {
 		return nil
@@ -113,7 +119,7 @@ func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error 
 		return err
 	}
 	as := identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: c.Role})
-	link := ""
+	link, saved := "", delivery.Choice{}
 	err = s.Change(as, func(d *delivery.Choice) error {
 		address := delivery.AddressHash(c.Email)
 		if subtle.ConstantTimeCompare(d.TokenAddress, address) != 1 || subtle.ConstantTimeCompare(d.AddressHash, address) == 1 {
@@ -124,13 +130,15 @@ func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error 
 		token := base64.RawURLEncoding.EncodeToString(raw)
 		sum := apikey.Hash(token)
 		d.TokenHash, d.TokenSentAt = sum[:], s.Now()
+		saved = *d
 		link = s.PublicURL + "/settings/notifications#digest=" + token
 		return nil
 	})
 	if err != nil || link == "" {
 		return err
 	}
-	return s.Mail.Send(ctx, ConfirmLetter(brand, s.Host(), c.Language, link).Mail(c.Email))
+	err = s.Mail.Send(ctx, ConfirmLetter(brand, s.Host(), c.Language, link).Mail(c.Email))
+	return s.mailed(ctx, &saved, c, err)
 }
 
 // ConfirmLetter is the mail of a digest's confirmation link.
@@ -187,7 +195,8 @@ func (s *Service) ConfirmDigest(ctx context.Context, token string) error {
 // how many went: each person's digest once a day, from their hour on, outside their do not
 // disturb, to the address they confirmed and only while their account
 // still has it, and only when something is unread. One replica sends
-// each (ClaimDigest); a mail that fails may go again on the next round.
+// each (ClaimDigest); a mail that fails may go again on the next round,
+// one to an address the mail server refuses not before the next day.
 func (s *Service) SendDigests(ctx context.Context) (int, error) {
 	if s.Mail == nil {
 		return 0, nil
@@ -209,7 +218,7 @@ func (s *Service) SendDigests(ctx context.Context) (int, error) {
 	away, err := s.away(ctx, on)
 	sent, errs := 0, []error{err}
 	for _, d := range on {
-		ok, err := s.digest(ctx, d, settings[d.UserID])
+		ok, err := s.digest(ctx, &d, settings[d.UserID])
 		sent, errs = sent+count(ok), append(errs, err)
 		if away[d.UserID] {
 			ok, err = s.missed(ctx, d, settings[d.UserID])
@@ -219,33 +228,32 @@ func (s *Service) SendDigests(ctx context.Context) (int, error) {
 	return sent, errors.Join(errs...)
 }
 
-// digest sends one person's digest when it is due.
-func (s *Service) digest(ctx context.Context, d delivery.Choice, st notify.Settings) (bool, error) {
+// digest sends one person's digest when it is due; what the mail server
+// answered is kept in d.
+func (s *Service) digest(ctx context.Context, d *delivery.Choice, st notify.Settings) (bool, error) {
 	now := s.Now()
 	local := now.In(st.Location())
 	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	if d.DigestHour < 0 || local.Hour() < d.DigestHour || !d.SentOn.Before(day) || st.Status(now).Active {
 		return false, nil
 	}
-	c, err := s.Directory.Contact(ctx, d.UserID)
-	if errors.Is(err, delivery.ErrNotFound) || err == nil && subtle.ConstantTimeCompare(delivery.AddressHash(c.Email), d.AddressHash) != 1 {
-		return false, nil
-	}
-	if err != nil {
+	c, ok, err := s.confirmed(ctx, *d, st)
+	if err != nil || !ok {
 		return false, err
 	}
 	claimed, err := s.Store.ClaimDigest(ctx, d.UserID, day)
 	if err != nil || !claimed {
 		return false, err
 	}
-	m, ok, err := s.digestMail(ctx, d, st, c)
+	m, ok, err := s.digestMail(ctx, *d, st, c)
 	if err == nil && ok {
 		err = s.Mail.Send(ctx, m)
+		if ok = err == nil; ok || errors.Is(err, delivery.ErrRefused) {
+			err = s.mailed(ctx, d, c, err)
+			return ok, err
+		}
 	}
-	switch {
-	case errors.Is(err, delivery.ErrConflict): // the server may not mail them (an allowlist); not again today
-		return false, nil
-	case err != nil:
+	if err != nil {
 		return false, errors.Join(err, s.Store.ReleaseDigest(ctx, d.UserID, day, d.SentOn))
 	}
 	return ok, nil

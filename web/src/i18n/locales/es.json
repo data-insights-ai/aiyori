@@ -2604,6 +2604,8 @@
       "hour": "Enviar a las",
       "confirmed": "Su dirección está confirmada; el resumen se envía a ella.",
       "pending": "Le hemos enviado un enlace a su dirección. Ábralo para confirmarla; antes no se envía ningún resumen.",
+      "refused": "El servidor de correo rechazó su dirección el {{date}}, por lo que no le llega ningún correo. Compruebe su dirección en su perfil o pregunte a un administrador. Aiyori volverá a intentarlo con esta dirección mañana como muy pronto.",
+      "refusedLink": "El servidor de correo rechazó su dirección el {{date}}, por lo que el enlace para confirmarla no llegó. Compruebe su dirección en su perfil o pregunte a un administrador. Para recibir otro enlace en la misma dirección, cambie mañana un ajuste aquí.",
       "missed": "Enviarme por correo las menciones y los mensajes directos sin leer",
       "missedHint": "Cuando uno sigue sin leer ese tiempo, fuera de «No molestar», sin el texto del mensaje, a su dirección confirmada.",
       "interval": {

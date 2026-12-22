@@ -4353,7 +4353,7 @@ export interface paths {
         get?: never;
         /**
          * Turn on the daily email digest at an hour of the caller's time zone, or change the hour.
-         * @description The digest goes to the account's address once it is confirmed; until then this sends a confirmation link, at most every 10 minutes. 409 when the server sends no mail or the account has no address.
+         * @description The digest goes to the account's address once it is confirmed; until then this sends a confirmation link, at most every 10 minutes. 409 when the server sends no mail or the account has no address. An address the mail server refused today (digest.refusedAt) gets no link that day.
          */
         put: operations["setDigest"];
         post?: never;
@@ -5071,7 +5071,7 @@ export interface paths {
         head?: never;
         /**
          * Change an event of the caller's own calendars.
-         * @description Only the fields given change; `attendees` replaces the list. As createCalendarEvent; 404 for an event the calendar does not hold. Audited as calendar_event.updated.
+         * @description Only the fields given change; `attendees` replaces the list: to add someone, give the event's attendeeAddresses too. As createCalendarEvent; 404 for an event the calendar does not hold. Audited as calendar_event.updated.
          */
         patch: operations["updateCalendarEvent"];
         trace?: never;
@@ -5289,7 +5289,7 @@ export interface paths {
         put?: never;
         /**
          * Put a mail into the caller's own Gmail as a draft.
-         * @description The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
+         * @description The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: where it wants answers (`replyTo`), else who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
          */
         post: operations["createMyMailDraft"];
         delete?: never;
@@ -7821,6 +7821,11 @@ export interface components {
             hour?: number;
             /** @description The account's current address is confirmed; a digest goes only then. */
             confirmed: boolean;
+            /**
+             * Format: date-time
+             * @description When the mail server last refused the account's current address: no digest, missed mail or confirmation link goes to it again that day. Absent once a mail went through or the address changed.
+             */
+            refusedAt?: string;
             missed?: components["schemas"]["MissedMail"];
         };
         /**
@@ -12132,6 +12137,11 @@ export interface components {
             /** @description The account's address was confirmed for the digest (the address itself is in account). */
             digestConfirmed: boolean;
             missed?: components["schemas"]["MissedMail"];
+            /**
+             * Format: date-time
+             * @description When the mail server last refused the account's address; absent while mail goes.
+             */
+            mailRefusedAt?: string;
         };
         /**
          * @description off: no dictation. browser: the browser's speech recognition. service: the speech-to-text service the server calls.
@@ -12589,7 +12599,7 @@ export interface components {
             end?: string;
             /** @description A whole day's event, on the dates of start and end. */
             allDay?: boolean;
-            /** @description Every attendee's address besides the caller, replacing those it had. */
+            /** @description Every attendee's address besides the caller, replacing those it had; who stays keeps their answer. */
             attendees?: string[];
             /** @description Send Google's invitation or update to the attendees; false when absent. */
             notifyAttendees?: boolean;
@@ -12707,6 +12717,8 @@ export interface components {
             id: string;
             threadId: string;
             from: components["schemas"]["MyMailParty"];
+            /** @description Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing. */
+            replyTo?: components["schemas"]["MyMailParty"][];
             to: components["schemas"]["MyMailParty"][];
             cc?: components["schemas"]["MyMailParty"][];
             subject: string;
@@ -12718,6 +12730,7 @@ export interface components {
             attachments?: components["schemas"]["MyMailAttachment"][];
         };
         MyMailAttachment: {
+            /** @description Names the file in its mail and stays the same. */
             id: string;
             name: string;
             /** @description Its media type. */
@@ -12730,6 +12743,7 @@ export interface components {
             account?: string;
             attachment: components["schemas"]["MyMailAttachment"];
             text: string;
+            /** @description The file holds more than text gives, as DriveFileText says. */
             cut: boolean;
         };
         MyMailThread: {
@@ -12782,7 +12796,7 @@ export interface components {
             account: string;
             file: components["schemas"]["DriveFile"];
             text: string;
-            /** @description The text was cut at 200,000 characters. */
+            /** @description The file holds more than text gives: it was cut at 200,000 characters, or a PDF or Office file at 500 pages, slides or sheets, at 32 MiB of its content unpacked, or a page was not readable. */
             cut: boolean;
         };
         CalendarFreeBusy: {
@@ -12829,8 +12843,10 @@ export interface components {
             free: boolean;
             /** @description The person's own answer to the invitation (accepted, declined, tentative, needsAction). */
             response?: string;
-            /** @description The other attendees' names, or addresses where they have none. */
+            /** @description The other attendees' names, or addresses where they have none; attendeeAddresses says whom a name stands for. */
             attendees: string[];
+            /** @description The addresses of attendees, in the same order (empty for one Google names none for), which updateCalendarEvent takes; absent without attendees. A person may give themselves any name: tell who is who by the address. */
+            attendeeAddresses?: string[];
         };
         /** @description A group such as @backend; mentioned as <@group:id>, it mentions its members who may read the channel. */
         Group: {

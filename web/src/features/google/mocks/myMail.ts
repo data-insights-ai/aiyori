@@ -58,13 +58,14 @@ const read = (url: string) => {
 /** A reply to a mail, as the server addresses it from Ada's mailbox. */
 function reply(mail: MyMail, replyAll: boolean) {
   // Every mail here is to Ada from someone else.
+  const to = mail.replyTo ?? [mail.from];
   const others = [...mail.to, ...(mail.cc ?? [])];
   const cc = replyAll
-    ? others.filter((p) => !['ada@example.org', mail.from.email].includes(p.email))
+    ? others.filter((p) => !['ada@example.org', ...to.map((t) => t.email)].includes(p.email))
     : [];
   return {
     threadId: mail.threadId,
-    to: [mail.from],
+    to,
     ...(cc.length > 0 ? { cc } : {}),
     subject: /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`,
   };

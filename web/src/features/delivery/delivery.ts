@@ -142,6 +142,11 @@ export async function removeSubscriptionOf(endpoint: string) {
   if (found) await removeSubscription(found.id);
 }
 
+/** Deletes every subscription the server keeps of the caller. */
+export async function removeAllSubscriptions() {
+  await Promise.all((await listSubscriptions()).map((s) => removeSubscription(s.id)));
+}
+
 export function useRemoveSubscription() {
   const queryClient = useQueryClient();
   return useMutation({

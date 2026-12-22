@@ -512,6 +512,39 @@ func TestAJobThatRunsTwiceOrLatePushesOnce(t *testing.T) {
 	}
 }
 
+// A push no push service took goes with the job's next attempt; once one
+// browser got it, no attempt sends it again.
+func TestAPushNoServiceTookGoesAgain(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	annaCtx, anna, endpoint := h.pushPerson(o, "en")
+	_, ben := h.Person()
+	h.Deliver(h.Message(h.Channel(anna, ben), ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
+	payload, err := h.Pending[0].Payload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Failing[endpoint] = true
+	if err := h.Hear(t.Context(), notify.MessageAlerted, payload); err == nil {
+		t.Fatal("the failure did not fail the job")
+	}
+	other := "https://push.example.org/other"
+	if _, err := h.service.Subscribe(annaCtx, browser(t, other)); err != nil {
+		t.Fatal(err)
+	}
+	// The second attempt reaches the other browser alone, which is enough.
+	if err := h.Hear(t.Context(), notify.MessageAlerted, payload); err == nil {
+		t.Fatal("the browser that failed was not reported")
+	}
+	o.Failing[endpoint] = false
+	if err := h.Hear(t.Context(), notify.MessageAlerted, payload); err != nil {
+		t.Fatal(err)
+	}
+	if pushed := o.Pushed(); len(pushed) != 1 || pushed[0].Endpoint != other {
+		t.Errorf("pushed %+v, want the other browser once", pushed)
+	}
+}
+
 // The push level is the person's apart from the desktop's: all pushes
 // every message where the desktop alerts for mentions only, and nothing
 // pushes no mention where the desktop alerts for it.

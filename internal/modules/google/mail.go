@@ -14,13 +14,17 @@ type MailAddress struct {
 	Email string
 }
 
-// MailAttachment is a file a mail carries: ID is the tool's name for it
-// (Gmail's attachmentId), read with Gmail.MailAttachment.
+// MailAttachment is a file a mail carries. ID names it for as long as the
+// mail exists: its part of the mail, which never changes. FetchID is the
+// tool's name for its content (Gmail's attachmentId), read with
+// Gmail.MailAttachment; Google does not say that it stays the same, so it
+// is good only for the answer it came with.
 type MailAttachment struct {
-	ID   string
-	Name string
-	Type string
-	Size int64
+	ID      string
+	FetchID string
+	Name    string
+	Type    string
+	Size    int64
 }
 
 // Mail is one mail of a mailbox as the tool keeps it: ID and ThreadID
@@ -28,7 +32,8 @@ type MailAttachment struct {
 // headers that thread it. Bcc is known only on a copy the mailbox sent.
 // Text is the mail's text (from its HTML when it has no plain text);
 // Sent says the mailbox sent it, Received when the mailbox got it (the
-// tool's time, not the sender's). Mail is false for a draft, spam,
+// tool's time, not the sender's). ReplyTo is where the sender wants
+// answers, none when that is From. Mail is false for a draft, spam,
 // trash, a chat, and anything neither in the inbox nor sent.
 type Mail struct {
 	ID          string
@@ -37,6 +42,7 @@ type Mail struct {
 	InReplyTo   string
 	References  []string
 	From        MailAddress
+	ReplyTo     []MailAddress
 	To, Cc, Bcc []MailAddress
 	Subject     string
 	Date        time.Time

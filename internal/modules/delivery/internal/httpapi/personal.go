@@ -45,6 +45,9 @@ func exportedChoice(v notify.DeliveryView) api.ExportedDeliveryChoice {
 	if v.DigestHour >= 0 {
 		out.DigestHour = new(v.DigestHour)
 	}
+	if !v.MailRefusedAt.IsZero() {
+		out.MailRefusedAt = new(v.MailRefusedAt)
+	}
 	return out
 }
 

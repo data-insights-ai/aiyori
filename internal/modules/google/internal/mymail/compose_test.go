@@ -188,3 +188,31 @@ func TestAReplyNamesItsRecipientsBeforeItIsSent(t *testing.T) {
 		t.Error("a mail that is gone named nobody")
 	}
 }
+
+// An answer goes where the mail asks for it, a shop's order desk and not
+// the address its form sends from, and the rules see that address; a mail
+// that asks for answers at the person's own goes to its sender.
+func TestAReplyGoesWhereTheMailWantsIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.connect(t, "ada@example.org", google.AccessPersonalMail, google.AccessPersonalMailSend)
+	me := google.MailAddress{Email: "ada@example.org"}
+	for name, tc := range map[string]struct {
+		from, replyTo string
+		all           bool
+		want          string
+	}{
+		"reply-to":     {"noreply@shop.example", "orders@customer.example", false, "orders@customer.example"},
+		"everyone":     {"noreply@shop.example", "orders@customer.example", true, "orders@customer.example,zoe@partner.example"},
+		"the person's": {"grace@customer.example", "ada@example.org", false, "grace@customer.example"},
+		"their own":    {"ada@example.org", "desk@example.org", false, "zoe@partner.example"},
+	} {
+		w.google.mails["m2"] = google.Mail{ID: "m2", ThreadID: "t2", From: google.MailAddress{Email: tc.from}, Subject: "Order",
+			ReplyTo: []google.MailAddress{{Email: tc.replyTo}}, To: []google.MailAddress{me, {Email: "zoe@partner.example"}}}
+		in := mymail.Outgoing{MailID: "m2", Text: "Yes.", ReplyAll: tc.all}
+		to, err := w.s.Recipients(t.Context(), google.Writer{PersonID: w.ada}, in)
+		if err != nil || strings.Join(to, ",") != tc.want {
+			t.Errorf("%s: %v %v, want %s", name, to, err, tc.want)
+		}
+	}
+}

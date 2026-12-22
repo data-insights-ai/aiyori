@@ -2604,6 +2604,8 @@
       "hour": "Senden um",
       "confirmed": "Ihre Adresse ist bestätigt; die Zusammenfassung geht an sie.",
       "pending": "Wir haben einen Link an Ihre Adresse gesendet. Öffnen Sie ihn, um die Adresse zu bestätigen; vorher wird keine Zusammenfassung gesendet.",
+      "refused": "Der Mailserver hat Ihre Adresse am {{date}} abgelehnt, daher kommt keine E-Mail an. Prüfen Sie Ihre Adresse in Ihrem Profil, oder fragen Sie einen Admin. Aiyori versucht es mit dieser Adresse frühestens morgen wieder.",
+      "refusedLink": "Der Mailserver hat Ihre Adresse am {{date}} abgelehnt, daher ist der Link zum Bestätigen nicht angekommen. Prüfen Sie Ihre Adresse in Ihrem Profil, oder fragen Sie einen Admin. Für einen neuen Link an dieselbe Adresse ändern Sie morgen hier eine Einstellung.",
       "missed": "Mir ungelesene Erwähnungen und Direktnachrichten per E-Mail senden",
       "missedHint": "Wenn eine so lange ungelesen bleibt, außerhalb von „Nicht stören“, ohne Nachrichtentext, an Ihre bestätigte Adresse.",
       "interval": {

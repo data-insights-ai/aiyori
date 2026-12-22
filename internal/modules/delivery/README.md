@@ -11,6 +11,7 @@ digest of their inbox and the mail about their account. A feature module
 | `internal/jobs/` | delayed pushes and digest confirmations as River jobs |
 | `internal/accountmail/` | identity's `identity.AccountMail` and the sending of identity's notices |
 | `internal/digest/` | the digest and missed mail |
+| `internal/reading/` | `Messages`: what is unread in a conversation, from chat |
 | `internal/webpush/` | `Pusher`: web push (RFC 8291, VAPID) through the egress client |
 | `internal/letter/` | how every mail looks: one letter as plain text and HTML, the workspace's name and logo (inline, `cid:`), the design system's colours; golden files under each sender's `testdata/` |
 | `internal/smtp/` | `Mailer` through the operator's SMTP server: multipart/alternative with the HTML and its images in multipart/related, the sender's name, `aiyori_mail_sends_total` |
@@ -31,7 +32,8 @@ digest of their inbox and the mail about their account. A feature module
 
 - Push is off without `VAPID_PRIVATE_KEY`, mail without `SMTP_HOST`.
 - notify decides whether and whom to push; a push goes to a person's
-  browsers once per message (`ClaimPush`) and carries no message text.
+  browsers once per message (`ClaimPush`, given back when no push service
+  took it) and carries no message text.
 - New reactions to a person's message push at the end of a fold window
   of `ReactionFold`, once per message and window, while the entry is
   still unread; the digest and the missed mail leave reactions out.
@@ -42,6 +44,8 @@ digest of their inbox and the mail about their account. A feature module
   commit repeats it.
 - The digest is counts and links, never message text; one replica sends
   each (`ClaimDigest`, `ClaimMissed`).
+- An address the mail server refuses for good is tried once a day of the
+  person's zone; their settings (`digest.refusedAt`) and the log say why.
 - A dropped push is logged with its reason, never its text.
 - No request waits for the SMTP server: an invitation's link goes when
   the module hears `invite_mail.queued` and, after a failed attempt,

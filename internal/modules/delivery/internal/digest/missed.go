@@ -4,7 +4,6 @@ package digest
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"slices"
@@ -48,11 +47,8 @@ func (s *Service) missed(ctx context.Context, d delivery.Choice, st notify.Setti
 	if !due || st.Status(now).Active {
 		return false, nil
 	}
-	c, err := s.Directory.Contact(ctx, d.UserID)
-	if errors.Is(err, delivery.ErrNotFound) || err == nil && subtle.ConstantTimeCompare(delivery.AddressHash(c.Email), d.AddressHash) != 1 {
-		return false, nil
-	}
-	if err != nil {
+	c, ok, err := s.confirmed(ctx, d, st)
+	if err != nil || !ok {
 		return false, err
 	}
 	as := identity.WithPrincipal(ctx, identity.Principal{UserID: d.UserID, Role: c.Role})
@@ -61,6 +57,9 @@ func (s *Service) missed(ctx context.Context, d delivery.Choice, st notify.Setti
 		return false, err
 	}
 	news := missedIn(in, st, since, until)
+	if news.Direct, err = s.missedDirect(as, d.UserID, in.Direct, since, until); err != nil {
+		return false, err
+	}
 	if empty(news) {
 		return false, nil
 	}
@@ -68,13 +67,10 @@ func (s *Service) missed(ctx context.Context, d delivery.Choice, st notify.Setti
 		return false, err
 	}
 	err = s.sendMissed(ctx, d, st, c, news)
-	switch {
-	case errors.Is(err, delivery.ErrConflict): // the server may not mail them
-		return false, nil
-	case err != nil:
-		return false, errors.Join(err, s.Store.ReleaseMissed(ctx, d.UserID, until, d.MissedUntil))
+	if sent := err == nil; sent || errors.Is(err, delivery.ErrRefused) {
+		return sent, s.mailed(ctx, &d, c, err)
 	}
-	return true, nil
+	return false, errors.Join(err, s.Store.ReleaseMissed(ctx, d.UserID, until, d.MissedUntil))
 }
 
 // away is who of those with a missed mail on does not use Aiyori right
@@ -147,19 +143,34 @@ func (s *Service) sendMissed(ctx context.Context, d delivery.Choice, st notify.S
 	return s.Mail.Send(ctx, l.Mail(c.Email))
 }
 
-// missedIn is what of the inbox arrived in (since, until]: the direct
-// conversations with a message then and the mentions made then, those a
+// missedDirect are the unread direct conversations with an unread message
+// that arrived in (since, until]. Chat is asked only about one that went
+// on after it, whose last message says nothing of the ones before: a talk
+// that never pauses for the interval is mailed too.
+func (s *Service) missedDirect(ctx context.Context, userID uuid.UUID, direct []notify.Conversation, since, until time.Time) ([]notify.Conversation, error) {
+	var out []notify.Conversation
+	for _, c := range direct {
+		missed := c.LastMessageAt.After(since)
+		if missed && c.LastMessageAt.After(until) {
+			var err error
+			if missed, err = s.Messages.UnreadIn(ctx, userID, c.ChannelID, since, until); err != nil {
+				return nil, err
+			}
+		}
+		if missed {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+// missedIn are the mentions of the inbox made in (since, until], those a
 // muted conversation or do not disturb silenced left out, as web push
 // leaves them out (notify.PushHeld): also one that a level of nothing
 // silenced while do not disturb was on.
 func missedIn(in inbox.Inbox, st notify.Settings, since, until time.Time) inbox.Inbox {
 	within := func(t time.Time) bool { return t.After(since) && !t.After(until) }
 	var out inbox.Inbox
-	for _, c := range in.Direct {
-		if within(c.LastMessageAt) {
-			out.Direct = append(out.Direct, c)
-		}
-	}
 	for _, n := range in.Mentions {
 		if within(n.CreatedAt) && !pushless(n, st) {
 			out.Mentions = append(out.Mentions, n)

@@ -62,14 +62,15 @@ func list(items map[string]any, maxItems int, description string) map[string]any
 // eventProps are what an event takes when it is created or changed.
 func eventProps() map[string]any {
 	return map[string]any{
-		"calendarId":      str(1024, "One of the person's own calendars, as calendar_events names it; their primary when left out"),
-		"title":           str(1024, "The event's title"),
-		"start":           dateTime("Start (RFC 3339 with the offset of the person's time zone)"),
-		"end":             dateTime("End (RFC 3339), after start; for a whole day's event a time on the day after its last"),
-		"allDay":          flag("A whole day's event, on the dates of start and end"),
-		"location":        str(1024, "Where it takes place"),
-		"description":     str(8192, "Its description"),
-		"attendees":       addresses("Every attendee's address besides the person, replacing those it had; only those the person named"),
+		"calendarId":  str(1024, "One of the person's own calendars, as calendar_events names it; their primary when left out"),
+		"title":       str(1024, "The event's title"),
+		"start":       dateTime("Start (RFC 3339 with the offset of the person's time zone)"),
+		"end":         dateTime("End (RFC 3339), after start; for a whole day's event a time on the day after its last"),
+		"allDay":      flag("A whole day's event, on the dates of start and end"),
+		"location":    str(1024, "Where it takes place"),
+		"description": str(8192, "Its description"),
+		"attendees": addresses("Every attendee's address besides the person, replacing those it had: to add someone, give the addresses " +
+			"calendar_events shows too; otherwise only those the person named"),
 		"notifyAttendees": flag("Send Google's invitation, or its update, to the attendees; only when the person asked for it"),
 	}
 }

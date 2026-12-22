@@ -24,6 +24,8 @@ type DeliveryChoice struct {
 	MissedMinutes      pgtype.Int2
 	MissedSentAt       *time.Time
 	PushDelaySeconds   int16
+	MailRefusedAt      *time.Time
+	MailRefusedAddress []byte
 }
 
 type DeliveryPushSubscription struct {

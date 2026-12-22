@@ -3,6 +3,7 @@
 package googleapi_test
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -239,5 +240,33 @@ func TestMailLabelsChange(t *testing.T) {
 	if err := c.ModifyMail(t.Context(), "access", "ada@example.org", "t1", true, nil, []string{"INBOX"}); err != nil ||
 		!strings.Contains(rec.last(), "/threads/t1/modify") || !strings.Contains(rec.last(), `"addLabelIds":[]`) {
 		t.Errorf("%v %s", err, rec.last())
+	}
+}
+
+// Someone added to an event leaves the others as they are, with their
+// answers, and the person on it; who is not named goes.
+func TestAnAttendeeAddedLeavesTheOthersTheirAnswers(t *testing.T) {
+	c, rec := fakeWrites(t, map[string]string{
+		"GET /calendar/v3/calendars/me/events/e1": `{"attendees":[{"email":"ada@example.org","self":true,"organizer":true,"responseStatus":"accepted"},
+			{"email":"Bob@example.org","displayName":"Bob","responseStatus":"accepted"},{"email":"eve@example.org","responseStatus":"declined"}]}`,
+		"PATCH /calendar/v3/calendars/me/events/e1": `{"id":"e1"}`,
+	})
+	if _, err := c.UpdateEvent(t.Context(), "access", "me", "e1", google.EventChange{
+		Attendees: &[]string{"bob@example.org", "carol@example.org"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(rec.last(), "\n")
+	var sent struct {
+		Attendees []struct {
+			Email    string `json:"email"`
+			Response string `json:"responseStatus"`
+		} `json:"attendees"`
+	}
+	if err := json.Unmarshal([]byte(body), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(sent.Attendees); got != "[{ada@example.org accepted} {Bob@example.org accepted} {carol@example.org }]" {
+		t.Errorf("sent %s", got)
 	}
 }

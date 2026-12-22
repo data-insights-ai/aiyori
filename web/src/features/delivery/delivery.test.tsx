@@ -100,6 +100,20 @@ test('unread mentions and direct messages can be mailed without the daily digest
   });
 });
 
+test('the digest says since when the mail server refuses the address', async () => {
+  notifyState.settings.digest = {
+    enabled: true,
+    hour: 8,
+    confirmed: true,
+    refusedAt: '2026-11-20T08:00:00Z',
+  };
+  renderSettings();
+  const panel = await screen.findByRole('region', { name: 'Email digest' });
+  expect(await within(panel).findByRole('status')).toHaveTextContent(
+    'The mail server refused your address on 11/20/2026',
+  );
+});
+
 const hintName = 'Get Aiyori on your Home Screen';
 
 /** An iPhone's Safari, opened from the Home Screen or not. */

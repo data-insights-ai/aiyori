@@ -15,7 +15,8 @@ SELECT * FROM delivery.choices WHERE user_id = $1 FOR UPDATE;
 -- name: SaveChoice :exec
 UPDATE delivery.choices SET
     push = $2, digest_hour = $3, digest_address_hash = $4, digest_token_hash = $5, digest_token_address = $6,
-    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11
+    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11,
+    mail_refused_at = $12, mail_refused_address = $13
 WHERE user_id = $1;
 
 -- name: DigestsOn :many
@@ -95,6 +96,10 @@ DELETE FROM delivery.push_subscriptions o WHERE o.renewed_at < sqlc.arg(renewed_
 -- Zero rows when the person's browsers got the push before.
 INSERT INTO delivery.pushed (user_id, about, pushed_at) VALUES ($1, $2, $3)
 ON CONFLICT DO NOTHING;
+
+-- name: ReleasePush :exec
+-- A push no push service took may go again.
+DELETE FROM delivery.pushed WHERE user_id = $1 AND about = $2;
 
 -- name: PrunePushed :execrows
 DELETE FROM delivery.pushed WHERE (user_id, about) IN (

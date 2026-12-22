@@ -11,16 +11,23 @@ import (
 )
 
 // pdfText is a PDF's text page by page, at most maxBytes of it and
-// MaxPages pages; a page it cannot read is left out.
-func pdfText(ctx context.Context, content []byte, maxBytes int) (string, error) {
+// MaxPages pages; a page it cannot read is left out. The bool says that
+// the file has pages that were not read.
+func pdfText(ctx context.Context, content []byte, maxBytes int) (string, bool, error) {
 	r, err := pdf.NewReader(bytes.NewReader(content), int64(len(content)))
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	var b strings.Builder
-	for i := 1; i <= min(r.NumPage(), MaxPages) && b.Len() < maxBytes; i++ {
+	pages := r.NumPage()
+	cut := pages > MaxPages
+	for i := 1; i <= min(pages, MaxPages); i++ {
+		if b.Len() >= maxBytes {
+			cut = true
+			break
+		}
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return "", false, err
 		}
 		p := r.Page(i)
 		if p.V.IsNull() {
@@ -28,10 +35,11 @@ func pdfText(ctx context.Context, content []byte, maxBytes int) (string, error) 
 		}
 		text, err := p.GetPlainText(nil)
 		if err != nil {
-			continue // a page it cannot read; the others still count
+			cut = true // a page it cannot read; the others still count
+			continue
 		}
 		b.WriteString(text)
 		b.WriteByte('\n')
 	}
-	return b.String(), nil
+	return b.String(), cut, nil
 }

@@ -48,16 +48,20 @@ interface Party {
   email: string;
 }
 
-/** Whom a reply to a mail goes to, as the server addresses it: who sent
- * it (everyone it went to when the person sent it themself), with all
- * everyone else as copies, never the person, each once. */
+/** Whom a reply to a mail goes to, as the server addresses it: where the
+ * mail wants its answers, else who sent it (everyone it went to when the
+ * person sent it themself), with all everyone else as copies, never the
+ * person, each once. */
 export function replyRecipients(
-  mail: { from: Party; to: Party[]; cc?: Party[] },
+  mail: { from: Party; replyTo?: Party[]; to: Party[]; cc?: Party[] },
   self: string,
   all: boolean,
 ): { to: Party[]; cc: Party[] } {
   const same = (a: Party, b: string) => a.email.toLowerCase() === b.toLowerCase();
-  const to = (same(mail.from, self) ? mail.to : [mail.from]).filter((p) => !same(p, self));
+  const others = (list: Party[]) =>
+    list.filter((p, i) => !same(p, self) && list.findIndex((other) => same(other, p.email)) === i);
+  const wanted = others(mail.replyTo ?? []);
+  const to = same(mail.from, self) ? others(mail.to) : wanted.length > 0 ? wanted : [mail.from];
   const cc: Party[] = [];
   for (const p of all ? [...mail.to, ...(mail.cc ?? [])] : []) {
     if (!same(p, self) && ![...to, ...cc].some((o) => same(o, p.email))) cc.push(p);
