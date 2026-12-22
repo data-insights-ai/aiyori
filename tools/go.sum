@@ -293,8 +293,8 @@ github.com/ncruces/julianday v1.0.0 h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt
 github.com/ncruces/julianday v1.0.0/go.mod h1:Dusn2KvZrrovOMJuOt0TNXL6tB7U2E8kvza5fFc9G7g=
 github.com/nwaples/rardecode/v2 v2.2.0 h1:4ufPGHiNe1rYJxYfehALLjup4Ls3ck42CWwjKiOqu0A=
 github.com/nwaples/rardecode/v2 v2.2.0/go.mod h1:7uz379lSxPe6j9nvzxUZ+n7mnJNgjsRNb6IbvGVHRmw=
-github.com/oasdiff/oasdiff v1.44.0 h1:kwNLk8/jT/nS0412HAEAGrnS45GUPFcMSJ4fKDP+hlg=
-github.com/oasdiff/oasdiff v1.44.0/go.mod h1:GUoK9LmXVInIjqXK9R1qgmXksr8VVQM/7OLnDWasTuA=
+github.com/oasdiff/oasdiff v1.45.0 h1:L7dghMf4klfUXBwkADI5RypBNtsnLDxGgVUzOC8VXpw=
+github.com/oasdiff/oasdiff v1.45.0/go.mod h1:Vrop8Fpq376pl//TSwaOVoVuQALOPOZ249brSuZ7MxE=
 github.com/otiai10/copy v1.14.0 h1:dCI/t1iTdYGtkvCuBG2BgR6KZa83PTclw4U5n2wAllU=
 github.com/otiai10/copy v1.14.0/go.mod h1:ECfuL02W+/FkTWZWgQqXPWZgW9oeKCSQ5qVfSc4qc4w=
 github.com/otiai10/mint v1.5.1 h1:XaPLeE+9vGbuyEHem1JNk3bYc7KKqyI/na0/mLd/Kks=
