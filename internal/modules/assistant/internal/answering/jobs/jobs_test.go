@@ -223,4 +223,15 @@ func TestAnInterruptedJobGoesBackWithoutUsingAnAttempt(t *testing.T) {
 	if !ok || snooze.Duration != 0 || a.abandoned != 0 {
 		t.Errorf("%v, abandoned %d", err, a.abandoned)
 	}
+	err = NewObserveWorker(&observer{err: runs.ErrInterrupted}, time.Second).Work(t.Context(), &river.Job[observeArgs]{})
+	if snooze, ok := errors.AsType[*river.JobSnoozeError](err); !ok || snooze.Duration != 0 {
+		t.Errorf("an observer's: %v", err)
+	}
+	// The stop may come before the run began.
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	err = NewWorker(&answerer{err: context.Canceled}, time.Second).Work(ctx, job(queue.MaxAttempts))
+	if snooze, ok := errors.AsType[*river.JobSnoozeError](err); !ok || snooze.Duration != 0 {
+		t.Errorf("stopped before its run: %v", err)
+	}
 }

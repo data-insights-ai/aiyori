@@ -80,10 +80,13 @@ func newObserved(t *testing.T, decision string) *observed {
 	return &observed{rig: a, decider: &decider{decision: decision, main: a.writer}}
 }
 
-func (o *observed) observer() *answering.Answerer {
+func (o *observed) observer() *answering.Answerer { return o.observerOn(o.runs) }
+
+// observerOn is the observer whose runs store records.
+func (o *observed) observerOn(store runs.Runs) *answering.Answerer {
 	return answering.NewAnswerer(answering.AnswererPorts{
 		Turn: answering.TurnPorts{
-			Store: o.store, Runs: o.runs, Accounts: o.identities, Models: o.models, Writer: o.decider, Chat: o.chats, People: o.identities, Audit: o.audit,
+			Store: o.store, Runs: store, Accounts: o.identities, Models: o.models, Writer: o.decider, Chat: o.chats, People: o.identities, Audit: o.audit,
 		},
 		Tools: answering.ToolPorts{Skills: o.skills, SkillProposals: o.proposals},
 		Spend: answering.SpendPorts{Billing: o.billing},

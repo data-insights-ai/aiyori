@@ -84,8 +84,12 @@ func NewObserveWorker(observer Observer, busyWait time.Duration) *ObserveWorker 
 // open: no person asked, and no answer was opened.
 func (w *ObserveWorker) Work(ctx context.Context, job *river.Job[observeArgs]) error {
 	err := w.observer.Observe(ctx, job.Args.job())
-	if errors.Is(err, runs.ErrBusy) {
+	switch {
+	case errors.Is(err, runs.ErrBusy):
 		return river.JobSnooze(w.busyWait)
+	case runs.Interrupted(ctx, err):
+		// Not an attempt that failed, as an answer's (Worker.Work).
+		return river.JobSnooze(0)
 	}
 	return err
 }
