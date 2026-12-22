@@ -61,6 +61,31 @@ tests:
     promql_expr_test:
       - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 90m, exp_samples: [] }
 
+  # The jobs of deploy/OPERATIONS.md, "Many instances on one platform": no
+  # exporter of the nodes and none of a host's series.
+  - name: a shared platform, one instance's audit chain does not verify
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="10.0.0.1:9090",instance_name="acme"}', values: 1x180 }
+      - { series: 'up{job="work",instance="10.0.0.2:9090",instance_name="acme"}', values: 1x180 }
+      - { series: 'up{job="redis-exporter",instance="10.0.0.3:9121",instance_name="acme"}', values: 1x180 }
+      - { series: 'up{job="postgres-exporter",instance="postgres-exporter:9187"}', values: 1x180 }
+      - { series: 'up{job="audit-verify",instance="10.0.0.9:9090",instance_name="acme"}', values: _x90 0x90 }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 90m, exp_samples: [] }
+      - expr: 'count by (alertname, instance_name) (ALERTS{alertstate="firing"})'
+        eval_time: 3h
+        exp_samples: [{ labels: '{alertname="AuditVerifyFailing",instance_name="acme"}', value: 1 }]
+
+  - name: a stack for development, which never ran a release
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="api:9090"}', values: 1x120 }
+      - { series: 'up{job="work",instance="work:9090"}', values: 1x120 }
+      - { series: 'up{job="node-exporter",instance="node"}', values: 1x120 }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 2h, exp_samples: [] }
+
   # promtool's clock starts at 0, so a time in the past is negative.
   - name: a scheduled host on which nothing ever ran
     interval: 1m

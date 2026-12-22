@@ -3144,10 +3144,29 @@ database on the shared PostgreSQL cluster.
          - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
            regex: aiyori-[a-z][a-z0-9]*;api;9090
            action: keep
-         - source_labels: [__meta_kubernetes_namespace]
+         - &instance
+           source_labels: [__meta_kubernetes_namespace]
            regex: aiyori-(.*)
            target_label: instance_name
+     # The monthly check of an instance's audit chain. Its pod declares no
+     # port and listens on nothing: a check that fails and starts again is a
+     # target that stays down (AuditVerifyFailing), one that ended is none.
+     - job_name: audit-verify
+       scheme: https
+       sample_limit: 1
+       kubernetes_sd_configs: [{ role: pod }]
+       relabel_configs:
+         - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_phase]
+           regex: aiyori-[a-z][a-z0-9]*;audit-verify;Running
+           action: keep
+         - { source_labels: [__meta_kubernetes_pod_ip], target_label: __address__, replacement: "$1:9090" }
+         - *instance
    ```
+
+   Scrape the platform's `postgres-exporter` as the job of that name. The
+   rules ask for no `node-exporter` where series carry `instance_name`: the
+   nodes, their disks and the platform's own certificates are watched by
+   the cluster's monitoring.
 
    `instance-cas.pem` holds each instance's CA certificate, the key
    `ca.crt` of the Secret `ca` in its namespace, copied alone: never the

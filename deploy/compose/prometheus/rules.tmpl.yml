@@ -325,8 +325,14 @@ groups:
 
   - name: aiyori-exporters
     rules:
+      # A cluster finds node-exporter's pods by DNS, so without any the
+      # series is gone. The shared platform's Prometheus, whose series carry
+      # the instance's name (OPERATIONS.md, Many instances on one platform),
+      # scrapes none: the nodes are that cluster's own monitoring's.
       - alert: ExporterDown
-        expr: up{job=~"postgres-exporter|redis-exporter|node-exporter|blackbox-exporter"} == 0 or absent(up{job="node-exporter"})
+        expr: |
+          up{job=~"postgres-exporter|redis-exporter|node-exporter|blackbox-exporter"} == 0
+          or (absent(up{job="node-exporter"}) unless on() group(up{instance_name!=""}))
         for: 10m
         labels: { severity: ticket }
         annotations:
