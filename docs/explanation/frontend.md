@@ -144,7 +144,10 @@ check pass.
   (`src/api/`). A read runs up to three times more, and again when
   realtime connects or the browser comes back online; `ErrorText` says
   the server could not be reached, not that something went wrong. A
-  change is never sent again by itself: the person does it again.
+  change is never sent again by itself: the person does it again. Only
+  what the person does not see failing tries again until it is through
+  (`keepTrying`): saving a draft, and following what moved in the
+  conversation list.
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes

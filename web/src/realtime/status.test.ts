@@ -99,6 +99,7 @@ async function failedReads(queryClient: QueryClient) {
     });
   };
   await failOnce('away', new Unreachable(new TypeError('Failed to fetch')));
+  await failOnce('unanswered', new DOMException('too slow', 'TimeoutError'));
   await failOnce('refused', new ProblemError(403, 'Forbidden'));
   return {
     reads,
@@ -135,6 +136,9 @@ test.each([
   back();
   await vi.waitFor(() => {
     expect(queryClient.getQueryData(['away'])).toBe('away');
+  });
+  await vi.waitFor(() => {
+    expect(queryClient.getQueryData(['unanswered'])).toBe('unanswered');
   });
   expect(queryClient.getQueryState(['away'])?.error).toBeNull();
   expect(shown.reads.get('refused')).toBe(1);

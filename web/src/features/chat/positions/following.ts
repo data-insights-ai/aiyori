@@ -2,6 +2,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
+import { keepTrying } from '../../../api/keepTrying';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { markedHere } from '../encryptedHere';
@@ -51,6 +52,10 @@ interface Asked {
   threads: Set<string>;
 }
 
+/** How often a sync that failed is tried in all: over two minutes, or as
+ * soon as the connection is back; the next event syncs anyway. */
+const tries = 7;
+
 const cursors = new WeakMap<QueryClient, string>();
 const following = new WeakMap<QueryClient, Promise<void>>();
 const waiting = new WeakMap<QueryClient, { named: Asked; run: Promise<void> }>();
@@ -72,7 +77,8 @@ export function followPositions(
   const before = following.get(queryClient) ?? Promise.resolve();
   const run = before.then(() => {
     waiting.delete(queryClient);
-    return follow(queryClient, ids);
+    // An entry that could not be read would stand wrong until its next event.
+    return keepTrying(() => follow(queryClient, ids), tries);
   });
   waiting.set(queryClient, { named: ids, run });
   following.set(
@@ -91,16 +97,17 @@ async function follow(queryClient: QueryClient, named: Asked) {
     params: { query: cursor ? { cursor } : {} },
   });
   if (error) fail(error, response);
-  cursors.set(queryClient, data.cursor);
   const hadCursor = cursor !== undefined;
   if (threads) await followThreads(queryClient, data, named.threads);
   if (conversations) await followConversations(queryClient, data, hadCursor, named.channels);
+  // Only once what moved is in: a try after a failure asks for it again.
+  cursors.set(queryClient, data.cursor);
 }
 
 /** Refetches the followed threads that moved, or the lists whole. */
 async function followThreads(queryClient: QueryClient, data: Sync, named: Set<string>) {
   if (threadsAnew(data)) {
-    await queryClient.invalidateQueries({ queryKey: chatKeys.threads });
+    await queryClient.invalidateQueries({ queryKey: chatKeys.threads }, { throwOnError: true });
     return;
   }
   const roots = [...new Set([...named, ...movedThreads(heldThreads(queryClient), data)])];
@@ -121,7 +128,10 @@ async function followConversations(
   // the list loads whole. The first sync has no cursor; its heads say
   // what moved since the list loaded.
   if (!list || (data.reset && hadCursor) || data.changes.some(wholeList)) {
-    await queryClient.invalidateQueries({ queryKey: chatKeys.mine, exact: true });
+    await queryClient.invalidateQueries(
+      { queryKey: chatKeys.mine, exact: true },
+      { throwOnError: true },
+    );
     return;
   }
   const { refetch, patch } = moved(list, data);
