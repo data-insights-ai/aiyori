@@ -17,13 +17,24 @@ var secretNames = []string{
 	"token", "auth", "key", "code", "otp", "password", "secret", "sig", "session", "ticket", "jwt",
 }
 
+// actionWords are what the host or path of a link that does something when
+// it is opened contains: there words between hyphens may be a passphrase,
+// so no part of the path passes as an article's title. A title that holds
+// one only costs a preview.
+var actionWords = []string{
+	"confirm", "verif", "reset", "invit", "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "signup", "sign-up", "sign_up",
+	"subscribe", "opt-out", "optout", "activat", "magic", "accept", "approve", "join", "share", "register", "recover", "redeem",
+	"password", "passcode", "token", "secret",
+}
+
 // minSecretPart is the length from which a path segment or query value
 // of letters and digits counts as a token rather than a word.
 const minSecretPart = 20
 
 // secretLink reports whether u looks like it carries a token: a query
 // parameter named like one, or a path segment or query value that holds
-// a long run of letters and digits with both in it. Such a link gets no
+// a long run of letters and digits with both in it, but for an article's
+// title in the path of a link without actionWords. Such a link gets no
 // preview; to keep any link from being fetched, its author writes it in
 // backticks (docs/explanation/shared-channels.md).
 func secretLink(u *url.URL) bool {
@@ -34,8 +45,10 @@ func secretLink(u *url.URL) bool {
 			return true
 		}
 	}
+	place := strings.ToLower(u.Host + u.Path)
+	acts := slices.ContainsFunc(actionWords, func(word string) bool { return strings.Contains(place, word) })
 	for part := range strings.SplitSeq(u.Path, "/") {
-		if holdsToken(part) {
+		if holdsToken(part) && (acts || !slug(part)) {
 			return true
 		}
 	}
@@ -44,11 +57,8 @@ func secretLink(u *url.URL) bool {
 
 // holdsToken reports whether s, or one of its dot-separated parts (a
 // JWT's), is token-like once the padding and separators of base64,
-// percent and similar encodings are left out. An article's slug is none.
+// percent and similar encodings are left out.
 func holdsToken(s string) bool {
-	if slug(s) {
-		return false
-	}
 	if tokenLike(withoutSeparators(s)) {
 		return true
 	}
@@ -60,36 +70,37 @@ func holdsToken(s string) bool {
 	return false
 }
 
-// Of a slug: the longest number that is a year or a version, the longest
-// one at all (an article's id), the longest mix of letters and digits
-// (v2, mp3, 26th), and the words from which a title may carry an id.
+// Of a slug: the digits a short title may hold in all (a year, a
+// version), those of a longer one (an article's id; a ten-digit code is
+// more), the words that make it a longer one, more than a usual
+// passphrase has, and the longest mix of letters and digits (v2, 26th).
 const (
 	maxVersion   = 4
-	maxArticleID = 10
+	maxArticleID = 8
+	minTitle     = 5
 	maxMix       = 4
-	minTitle     = 4
 )
 
 // slug reports whether s reads as words between separators, as an
 // article's title in its address does (10-things-to-know-in-2026.html): at
-// least two words, more of them than anything else, and numbers and mixes
-// no longer than those of a title. Parts that all have one length are the
+// least two words, more of them than anything else, and no more digits
+// than a title has. Parts that all have one length are the
 // groups of a code, and a part of mixed case is a piece of base64.
 func slug(s string) bool {
 	parts := strings.FieldsFunc(s, func(r rune) bool { return r == '-' || r == '_' || r == '.' })
-	words, number := 0, 0
+	words, digits := 0, 0
 	for _, p := range parts {
-		switch digits := digitsIn(p); {
-		case digits == 0 && word(p):
+		n := digitsIn(p)
+		digits += n
+		switch {
+		case n == 0 && word(p):
 			words++
-		case digits == len(p) && digits <= maxArticleID:
-			number = max(number, digits)
-		case digits == 0 || digits == len(p) || len(p) > maxMix:
+		case n == 0 || n < len(p) && len(p) > maxMix:
 			return false
 		}
 	}
 	mixedLengths := slices.ContainsFunc(parts, func(p string) bool { return len(p) != len(parts[0]) })
-	return mixedLengths && words >= 2 && 2*words >= len(parts) && (number <= maxVersion || words >= minTitle)
+	return mixedLengths && words >= 2 && 2*words >= len(parts) && (digits <= maxVersion || digits <= maxArticleID && words >= minTitle)
 }
 
 // digitsIn is how many digits s has.
