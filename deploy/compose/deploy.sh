@@ -562,7 +562,7 @@ rollback() {
 	local backup=${1:-}
 	[ -n "$backup" ] && [ -f "$backup/images.env.previous" ] && [ -f "$backup/deploy.previous.tar.gz" ] ||
 		{ echo "usage: deploy.sh rollback <backup dir with images.env.previous and deploy.previous.tar.gz>" >&2; exit 2; }
-	check_images "$backup/images.env.previous" >"$backup/images.checked"
+	check_images "$backup/images.env.previous" >/dev/null
 	if [ -f "$backup/stopped" ]; then
 		restorable "$backup"
 		mounted
@@ -574,6 +574,9 @@ rollback() {
 	else
 		close_anonymous_polls "$backup"
 	fi
+	# Only now: it says that this backup was gone back to (restored_before,
+	# unfinished), which a refused one was not.
+	check_images "$backup/images.env.previous" >"$backup/images.checked"
 	unpack "$backup/deploy.previous.tar.gz"
 	use_images "$backup/images.checked"
 	if [ -f "$backup/release.previous" ]; then cp "$backup/release.previous" "$state/release"; else rm -f "$state/release"; fi
@@ -937,13 +940,21 @@ audit() {
 	fi
 	if ! head=$(chain_head "$anchor"); then
 		head=""
-		[ -z "$anchor" ] || ! why=$(restored_before) || head=$(chain_head "") || head=""
+		if [ -n "$anchor" ]; then
+			if why=$(restored_before); then
+				head=$(chain_head "") || head=""
+			# audit-verify fails alike when it cannot run: only a chain it
+			# reads without the head lacks that head, and from now on only
+			# the operator's word explains it (restored_before).
+			elif chain_head "" >/dev/null 2>&1; then
+				printf '%s\n' "$anchor" >"$state/audit-head.refused"
+			fi
+		fi
 	fi
 	# An empty chain's head anchors nothing.
 	case $head in 0:*) ! audit_entries || { echo "deploy.sh: audit-verify saw no entry, but the database has some or does not answer" >&2; head=""; } ;; esac
 	if [ -z "$head" ]; then
-		# From now on only the operator's word explains it (restored_before).
-		[ -z "$anchor" ] || printf '%s\n' "$anchor" >"$state/audit-head.refused"
+
 		audit_recorded 1
 		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log).${anchor:+ If you restored the database by hand, and only then, say so: run the release again, or deploy/compose/deploy.sh audit, with DATABASE_RESTORED=yes before it}" >&2
 		exit 1

@@ -206,6 +206,53 @@ func TestDeployNeverWaivesTheAnchorOfATruncatedChain(t *testing.T) {
 	}
 }
 
+// A rollback that refuses the backup restored nothing, and leaves nothing
+// in the backup that says it did.
+func TestDeployRefusedRollbackLeavesNoEvidence(t *testing.T) {
+	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
+	out, err := h.deploy(t, nil, "release", "v1.0.0")
+	if err != nil {
+		t.Fatalf("release: %v\n%s", err, out)
+	}
+	out, err = h.deploy(t, []string{"SUMS_FAIL=1"}, "rollback", h.backup)
+	if err == nil || !strings.Contains(out, "does not match its SHA256SUMS") {
+		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	absent(t, filepath.Join(h.backup, "images.checked"))
+}
+
+// Only a chain that was read and does not hold the kept head bars the
+// waiver: a check that could not run says nothing about the chain, and a
+// head the rollback explains is no failure of it.
+func TestDeployAuditBarsTheWaiverOnlyForAChainItRead(t *testing.T) {
+	for name, c := range map[string]struct {
+		refuses            string
+		rolledBack, barred bool
+	}{
+		"read, lacks the head":               {"7:before:ab01:1", false, true},
+		"could not run":                      {"all", false, false},
+		"rolled back, then could not run":    {"all", true, false},
+		"rolled back, the head is explained": {"7:before:ab01:1", true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			backups := physical(t, t.TempDir())
+			h := upgrade{running: "v0.4.9", upgradeEnv: running, backups: backups}.host(t)
+			state := filepath.Join(h.compose, ".state")
+			if c.rolledBack {
+				backupOf050(t, state, backups, 90*time.Minute)
+			}
+			out, err := h.deploy(t, []string{"AUDIT_REFUSES=" + c.refuses}, "audit")
+			if passes := c.rolledBack && c.refuses != "all"; (err == nil) != passes {
+				t.Fatalf("audit: %v, want success %v\n%s", err, passes, out)
+			}
+			_, err = os.Stat(filepath.Join(state, "audit-head.refused"))
+			if (err == nil) != c.barred {
+				t.Errorf("barred the waiver %v, want %v\n%s", err == nil, c.barred, out)
+			}
+		})
+	}
+}
+
 // needsTheWord releases twice onto a host whose chain lacks its head, the
 // second time with a BACKUP_DIR elsewhere, and then with the operator's
 // word, which alone passes.

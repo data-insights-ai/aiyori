@@ -1517,7 +1517,7 @@ The kept head goes with every backup, and `deploy.sh rollback` and
 `deploy.sh restore` put it back with its database. When the head names
 entries the database lacks, `deploy.sh audit` fails: entries were
 removed. The database is no witness for anything else, as whoever may
-remove entries may also create it anew. Only two things let the chain be
+remove entries may also create it anew. Only three things let the chain be
 verified from its start:
 
 - the operator's word after a restore by hand:
@@ -1529,17 +1529,18 @@ verified from its start:
   show it: taken from the release that runs again, before the kept head,
   and rolled back to after it. The upgrade then needs nobody. A release
   that failed and went back by itself kept no new head, so the kept one
-  still holds. Without that backup (another `BACKUP_DIR`), or once the chain
-  has failed against the kept head (`.state/audit-head.refused`), only the
-  operator's word counts.
+  still holds. Without that backup (another `BACKUP_DIR`), or once a chain
+  that could be read lacked the kept head (`.state/audit-head.refused`), only
+  the operator's word counts;
+- a release, or `deploy.sh audit` by hand, on a host that has run a release
+  and keeps no head: it has lost it, so find out how. The monthly run fails
+  there instead.
 
 The kept head stays until the chain passed every check. Entries removed
 from the end before such a run do not show. So each prints
 `WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR`, keeps
 the old head as `.state/audit-head.replaced-<time>` and fires
-`AuditAnchorWaived`. A host that has run a release and keeps no head has
-lost it: the monthly run fails, and `deploy.sh audit` by hand starts from
-the chain as it is, with the same warning. Each run records its result in
+`AuditAnchorWaived`. Each run records its result in
 `.state/metrics/audit.prom`, which `AuditVerifyFailing` and
 `AuditVerifyTooOld` watch (Monitoring).
 
