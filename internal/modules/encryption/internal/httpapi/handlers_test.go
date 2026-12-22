@@ -54,7 +54,8 @@ func TestKeysRoundTripAndThePersonalData(t *testing.T) {
 	}
 	again := body
 	again.Reset = new(false)
-	_, err = handlers.SetUpEncryptionKeys(ctx, api.SetUpEncryptionKeysRequestObject{Body: &again})
+	setUpEncryptionKeys, err = handlers.SetUpEncryptionKeys(ctx, api.SetUpEncryptionKeysRequestObject{Body: &again})
+	apitest.Answer(t, setUpEncryptionKeys)
 	if !errors.Is(err, encryption.ErrConflict) {
 		t.Errorf("a first set-up over keys: %v, want a conflict", err)
 	}
