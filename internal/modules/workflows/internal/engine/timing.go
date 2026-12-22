@@ -45,19 +45,24 @@ func NextFire(trigger map[string]any, after time.Time) (time.Time, bool) {
 		if !byDay && len(days) > 0 && !slices.Contains(days, weekday(date)) {
 			continue
 		}
-		// A time the clocks skip moves past a later one of the day.
-		var first time.Time
-		for _, c := range times {
-			at := onDay(date, c, zone)
-			if at.After(after) && (first.IsZero() || at.Before(first)) {
-				first = at
-			}
-		}
-		if !first.IsZero() {
+		if first := firstOn(date, times, zone, after); !first.IsZero() {
 			return first.UTC(), true
 		}
 	}
 	return time.Time{}, false
+}
+
+// firstOn is the first of times on date in zone that is after after, zero
+// for none: a time the clocks skip moves past a later one of the day.
+func firstOn(date time.Time, times []int, zone *time.Location, after time.Time) time.Time {
+	var first time.Time
+	for _, c := range times {
+		at := onDay(date, c, zone)
+		if at.After(after) && (first.IsZero() || at.Before(first)) {
+			first = at
+		}
+	}
+	return first
 }
 
 // onDay is the time of day clock, in minutes after midnight, on date in

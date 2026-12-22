@@ -71,9 +71,8 @@ func (s *Service) askPeople(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	all := a.step.Fields["mode"] == "all"
 	p, failed, err := s.postStep(ctx, a, "question", func(m *chat.NewMessage) {
-		m.Interaction = &chat.NewInteraction{UI: buttons(a), People: people, PerPerson: all}
+		m.Interaction = &chat.NewInteraction{UI: buttons(a), People: people, PerPerson: a.step.Fields["mode"] == "all"}
 	})
 	if err != nil || failed != nil {
 		return deref(failed), err
@@ -85,9 +84,15 @@ func (s *Service) askPeople(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
+	return s.settleAsk(ctx, a, p, able, page.Items)
+}
+
+// settleAsk ends the ask posted as p with the answers so far, or waits on
+// for those of able, who still read its place.
+func (s *Service) settleAsk(ctx context.Context, a act, p posted, able []uuid.UUID, answers []chat.InteractionAnswer) (outcome, error) {
 	deadline := deadlineOf(a)
-	waiting := yetToAnswer(able, page.Items)
-	done := len(page.Items) > 0 && (!all || len(waiting) == 0)
+	waiting := yetToAnswer(able, answers)
+	done := len(answers) > 0 && (a.step.Fields["mode"] != "all" || len(waiting) == 0)
 	late := !a.now.Before(deadline)
 	if !done && !late && len(waiting) == 0 {
 		// Everyone it asked is gone, and nobody answered.
@@ -105,7 +110,7 @@ func (s *Service) askPeople(ctx context.Context, a act) (outcome, error) {
 		return outcome{}, err
 	}
 	if waiting == nil {
-		return s.asked(ctx, a, p, page.Items, !done)
+		return s.asked(ctx, a, p, answers, !done)
 	}
 	return s.waitForAnswers(a, p, waiting, deadline)
 }
