@@ -126,7 +126,7 @@ func signOnSessions(t *testing.T, s Store) {
 	if got := sessionIDs(must(s.EndProviderSessions(ctx, other.ID, at(13)))(t)); !slices.Equal(got, []uuid.UUID{otherSession.ID}) {
 		t.Errorf("the other provider's %v, want %v", got, otherSession.ID)
 	}
-	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(14)))(t)); !slices.Equal(got, []uuid.UUID{passkeys.ID}) {
+	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(14), time.Time{}))(t)); !slices.Equal(got, []uuid.UUID{passkeys.ID}) {
 		t.Errorf("ada's live sessions %v, want the passkey's", got)
 	}
 }

@@ -135,7 +135,7 @@ func TestASignInRacingSSOOnlyIsRefused(t *testing.T) {
 	if !errors.Is(signedIn, identity.ErrCeremonyFailed) {
 		t.Errorf("the racing sign-in: %v, want it refused", signedIn)
 	}
-	if sessions, _ := r.store.SessionsOfUser(ctx, erin.User.ID, time.Now()); len(sessions) != 0 {
+	if sessions, _ := r.store.SessionsOfUser(ctx, erin.User.ID, time.Now(), time.Time{}); len(sessions) != 0 {
 		t.Errorf("the member has %d live sessions", len(sessions))
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -407,7 +408,7 @@ func TestSigningInAgainEndsTheBrowsersSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := first.SignedIn.User.ID
-	live, err := s.Store.SessionsOfUser(context.Background(), user, s.Now)
+	live, err := s.Store.SessionsOfUser(context.Background(), user, s.Now, time.Time{})
 	if err != nil || len(live) != 1 || live[0].ID != again.SignedIn.SessionID {
 		t.Fatalf("live sessions after signing in again: %+v, %v; want only %v", live, err, again.SignedIn.SessionID)
 	}
@@ -442,14 +443,14 @@ func TestAnInvitationBySignOnEndsTheBrowsersSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if live, _ := s.Store.SessionsOfUser(context.Background(), bob.User.ID, s.Now); len(live) != 0 {
+	if live, _ := s.Store.SessionsOfUser(context.Background(), bob.User.ID, s.Now, time.Time{}); len(live) != 0 {
 		t.Errorf("bob's session in this browser lives on: %+v", live)
 	}
-	if live, _ := s.Store.SessionsOfUser(context.Background(), out.SignedIn.User.ID, s.Now); len(live) != 1 {
+	if live, _ := s.Store.SessionsOfUser(context.Background(), out.SignedIn.User.ID, s.Now, time.Time{}); len(live) != 1 {
 		t.Errorf("dave's live sessions: %+v", live)
 	}
 	admin, _ := identity.PrincipalFrom(s.admin)
-	if live, _ := s.Store.SessionsOfUser(context.Background(), admin.UserID, s.Now); len(live) != 1 {
+	if live, _ := s.Store.SessionsOfUser(context.Background(), admin.UserID, s.Now, time.Time{}); len(live) != 1 {
 		t.Errorf("the admin's session in another browser ended: %+v", live)
 	}
 	assertReplaced(t, s, bob.SessionID, bob.User.ID, *out.SignedIn)

@@ -35,16 +35,19 @@ func sessionLookups(t *testing.T, s Store) {
 	notFound(t, "an unknown token", err)
 	_, err = s.SessionByID(ctx, uuid.NewV7())
 	notFound(t, "an unknown session", err)
-	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(5)))(t)); !slices.Equal(got, []uuid.UUID{newer.ID, older.ID}) {
+	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(5), time.Time{}))(t)); !slices.Equal(got, []uuid.UUID{newer.ID, older.ID}) {
 		t.Errorf("live sessions %v, want the most recently used first", got)
 	}
 	if err := s.TouchSession(ctx, older.ID, at(6)); err != nil {
 		t.Fatal(err)
 	}
+	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(7), at(3)))(t)); !slices.Equal(got, []uuid.UUID{older.ID}) {
+		t.Errorf("used after the newer one %v, want the touched one alone", got)
+	}
 	if got := must(s.SessionByID(ctx, older.ID))(t); !got.LastSeenAt.Equal(at(6)) {
 		t.Errorf("touched: %v", got.LastSeenAt)
 	}
-	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(7)))(t)); !slices.Equal(got, []uuid.UUID{older.ID, newer.ID}) {
+	if got := sessionIDs(must(s.SessionsOfUser(ctx, ada.ID, at(7), time.Time{}))(t)); !slices.Equal(got, []uuid.UUID{older.ID, newer.ID}) {
 		t.Errorf("after a touch %v", got)
 	}
 }
@@ -64,10 +67,10 @@ func sessionRevocation(t *testing.T, s Store) {
 	if err := s.RevokeSessionsOfUser(ctx, ada.ID, at(8)); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.SessionsOfUser(ctx, ada.ID, at(9)))(t); len(got) != 0 || !must(s.SessionByID(ctx, a2.ID))(t).Revoked {
+	if got := must(s.SessionsOfUser(ctx, ada.ID, at(9), time.Time{}))(t); len(got) != 0 || !must(s.SessionByID(ctx, a2.ID))(t).Revoked {
 		t.Errorf("ada's sessions after revoking all: %+v", got)
 	}
-	if got := sessionIDs(must(s.SessionsOfUser(ctx, bob.ID, at(9)))(t)); !slices.Equal(got, []uuid.UUID{b.ID}) {
+	if got := sessionIDs(must(s.SessionsOfUser(ctx, bob.ID, at(9), time.Time{}))(t)); !slices.Equal(got, []uuid.UUID{b.ID}) {
 		t.Errorf("bob's sessions %v", got)
 	}
 }

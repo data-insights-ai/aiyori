@@ -118,11 +118,11 @@ func (s *Store) TouchSession(_ context.Context, id uuid.UUID, at time.Time) erro
 }
 
 // SessionsOfUser implements identity.Store.
-func (s *Store) SessionsOfUser(_ context.Context, userID uuid.UUID, now time.Time) ([]identity.Session, error) {
+func (s *Store) SessionsOfUser(_ context.Context, userID uuid.UUID, now, liveSince time.Time) ([]identity.Session, error) {
 	defer s.lock()()
 	return newestFirst(s.data.sessions,
 		func(session identity.Session) bool {
-			return session.UserID == userID && !session.Revoked && now.Before(session.ExpiresAt)
+			return session.UserID == userID && !session.Revoked && now.Before(session.ExpiresAt) && session.LastSeenAt.After(liveSince)
 		},
 		func(session identity.Session) time.Time { return session.LastSeenAt }), nil
 }

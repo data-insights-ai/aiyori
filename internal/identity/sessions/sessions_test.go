@@ -84,3 +84,24 @@ func TestSignOutEverywhere(t *testing.T) {
 		}
 	}
 }
+
+// A session idle for too long signs in no more, so the device list leaves
+// it out like a revoked one.
+func TestTheDeviceListLeavesOutIdleSessions(t *testing.T) {
+	h := identitytest.NewStack(t)
+	invite, _ := h.Invitations.Bootstrap(context.Background(), "bob@example.org", identity.RoleMember)
+	laptop, credentialID := h.Register(invite.Link, "Bob")
+	h.Now = h.Now.Add(h.Service.Kernel().Settings().IdleTimeout)
+	phone, _ := h.Login(credentialID, laptop.User.Handle)
+	if _, err := h.Service.Authenticate(context.Background(), laptop.Token); !errors.Is(err, identity.ErrUnauthenticated) {
+		t.Fatalf("the idle laptop: %v, want ErrUnauthenticated", err)
+	}
+
+	listed, err := sessions.New(h.Service, h.Store).Sessions(h.As(phone.Token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].ID != phone.SessionID {
+		t.Errorf("listed %+v, want the phone alone", listed)
+	}
+}

@@ -33,7 +33,7 @@ func (s *Service) accessOf(ctx context.Context, userID uuid.UUID) (Access, error
 	var out Access
 	var err error
 	now := s.kernel.Now()
-	if out.Sessions, err = s.store.SessionsOfUser(ctx, userID, now); err != nil {
+	if out.Sessions, err = s.kernel.LiveSessions(ctx, s.store, userID); err != nil {
 		return Access{}, err
 	}
 	if out.Passkeys, err = s.store.PasskeysOfUser(ctx, userID); err != nil {

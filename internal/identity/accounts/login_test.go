@@ -123,7 +123,7 @@ func TestAConfirmationOfAnEndedSessionIsRefused(t *testing.T) {
 	if !errors.Is(err, identity.ErrCeremonyFailed) {
 		t.Fatalf("after the session ended: %v, want ErrCeremonyFailed", err)
 	}
-	live, err := h.Store.SessionsOfUser(context.Background(), h.bob.User.ID, h.Now)
+	live, err := h.Store.SessionsOfUser(context.Background(), h.bob.User.ID, h.Now, time.Time{})
 	if err != nil || len(live) != 0 {
 		t.Errorf("Bob's live sessions %v (%v), want none", live, err)
 	}

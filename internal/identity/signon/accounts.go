@@ -150,7 +150,7 @@ func (s *Service) linkFromFlow(ctx context.Context, intent signOnIntent, a SignO
 		if err != nil || user.Disabled {
 			return identity.ErrSignOnRefused
 		}
-		sessions, err := tx.SessionsOfUser(ctx, user.ID, s.now())
+		sessions, err := s.kernel.LiveSessions(ctx, tx, user.ID)
 		if err != nil {
 			return fmt.Errorf("list sessions: %w", err)
 		}

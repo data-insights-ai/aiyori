@@ -121,8 +121,9 @@ type Store interface {
 	Admission(ctx context.Context, userID uuid.UUID, keyID, sessionID *uuid.UUID) (Admission, error)
 	TouchSession(ctx context.Context, id uuid.UUID, at time.Time) error
 	// SessionsOfUser lists the sessions that are neither revoked nor
-	// expired at now, most recently used first.
-	SessionsOfUser(ctx context.Context, userID uuid.UUID, now time.Time) ([]Session, error)
+	// expired at now and were used after liveSince, most recently used
+	// first (Kernel.LiveSessions: those that sign in).
+	SessionsOfUser(ctx context.Context, userID uuid.UUID, now, liveSince time.Time) ([]Session, error)
 	RevokeSessionsOfUser(ctx context.Context, userID uuid.UUID, at time.Time) error
 
 	// Workspace returns the stored settings, with 0 for an upload limit
