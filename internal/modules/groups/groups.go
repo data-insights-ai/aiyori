@@ -60,8 +60,8 @@ type Change struct {
 }
 
 // MaxMembers is how many people a group holds at most; a mention reaches
-// mentions.MaxMentions of them anyway, and adding one to a channel adds them
-// in one transaction.
+// mentions.MaxMentions of them anyway, and adding or linking one to a
+// channel adds them a few at a time.
 const MaxMembers = 1000
 
 // EventUpdated: a group was created, renamed, deleted or changed its
@@ -77,7 +77,9 @@ const EventUpdated = "group.updated"
 // (identity.UserTopic); the payload is
 // {"type":"group.member_added","groupId":"…","userId":"…"}. The module
 // hears them itself and has the linked channels follow (docs/explanation/user-groups.md):
-// durably, at least once, each reading the membership as it is then.
+// durably, at least once, each reading the membership as it is then. A link
+// to a large group writes the first kind too, for those it has yet to bring
+// in or take out (FollowLater).
 const (
 	EventMemberAdded   = "group.member_added"
 	EventMemberRemoved = "group.member_removed"

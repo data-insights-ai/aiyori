@@ -67,6 +67,12 @@ type Store interface {
 	// MembersThroughGroup are the channel's members who came through the
 	// group.
 	MembersThroughGroup(ctx context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error)
+	// ChannelsThroughGroup are the channels the person came to through the
+	// group, linked still or not.
+	ChannelsThroughGroup(ctx context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error)
+	// ForgetHandRemovals forgets that the people were taken out of the
+	// channel by hand.
+	ForgetHandRemovals(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error
 	// RemovedByHand is when the person was last taken out of the channel
 	// by hand; false when they were not, or were added by hand since.
 	RemovedByHand(ctx context.Context, channelID, userID uuid.UUID) (time.Time, bool, error)

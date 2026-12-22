@@ -26,6 +26,11 @@ a groups claim at sign-in.
   member leaves when the last one goes. A change by hand wins: who was
   added by hand stays, and who was removed or left is not brought back
   by an older membership.
+- Linking or unlinking a group of more than 25 people moves the first 25
+  at once and the rest just after, one by one: every join holds the
+  channel until its transaction ends, and posting there would wait for a
+  thousand. Those left are events of the groups module, written with the
+  link, so its queue finishes them after a crash too.
 - An end-to-end encrypted channel links no group: its owners choose its
   members (ADR 0006). A guest never joins through a group.
 - A member change writes an outbox event in its transaction. The groups

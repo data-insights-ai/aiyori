@@ -244,11 +244,15 @@ type Audit interface {
 // ids that exist, as they are while they are locked shared: a change of
 // them (their members, who manages them) waits until fn returns, as it
 // waits for the module's own following, and a check of the links made
-// under a manager's right waits too. fn must not call the port again.
+// under a manager's right waits too. fn calls no other method of the port
+// but FollowLater, which in the caller's transaction has the module call
+// grouplinks' Follow for each of people once it committed: durably, at
+// least once, each in a transaction of its own.
 type Groups interface {
 	GroupMembers(ctx context.Context, groupIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
 	GroupNames(ctx context.Context, groupIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	LockGroups(ctx context.Context, groupIDs []uuid.UUID, fn func(ctx context.Context, locked map[uuid.UUID]LockedGroup) error) error
+	FollowLater(ctx context.Context, groupID uuid.UUID, people []uuid.UUID) error
 }
 
 // LockedGroup is a group as LockGroups read it: its name, its enabled
@@ -274,6 +278,11 @@ func (noGroups) GroupNames(context.Context, []uuid.UUID) (map[uuid.UUID]string, 
 
 func (noGroups) LockGroups(ctx context.Context, _ []uuid.UUID, fn func(context.Context, map[uuid.UUID]LockedGroup) error) error {
 	return fn(ctx, map[uuid.UUID]LockedGroup{})
+}
+
+// FollowLater fails: without the module nobody would follow later.
+func (noGroups) FollowLater(context.Context, uuid.UUID, []uuid.UUID) error {
+	return errors.New("chat: no groups module follows a group later")
 }
 
 // SetGroups lets messages mention groups and channels add them; every

@@ -1450,7 +1450,7 @@ export interface paths {
         put?: never;
         /**
          * Add a group's current members to a channel, once.
-         * @description Adds the group's enabled people who are not members yet. The channel does not follow later changes of the group; linkChannelGroup does that.
+         * @description Adds the group's enabled people who are not members yet. The channel does not follow later changes of the group; linkChannelGroup does that. A failure keeps those added before it; asking again adds the rest.
          */
         post: operations["addChannelGroup"];
         delete?: never;
@@ -1498,13 +1498,13 @@ export interface paths {
         get?: never;
         /**
          * Make a channel follow a group.
-         * @description The group's members join now and as they join the group later; who leaves the group leaves the channel, unless they were added by hand or came through another linked group. Guests never join through a group, and an end-to-end encrypted channel links none (409): its owners choose its members, not a group's manager nor a Google Workspace admin. Every join and leave is audited with the group and told the person in their inbox. An admin and a public channel's owner link any group; a private channel's owner only a group they manage (its creator, of a group no provider manages), else 403. `default`, set by an admin, makes it a channel every member of the group gets, and only an admin removes that link; linking again sets default. Someone removed by hand comes back only through a later change of their groups, a new link or an add.
+         * @description The group's members join now (of a group of more than 25 people the rest just after the answer, each with a member.added event) and as they join the group later; who leaves the group leaves the channel, unless they were added by hand or came through another linked group. Guests never join through a group, and an end-to-end encrypted channel links none (409): its owners choose its members, not a group's manager nor a Google Workspace admin. Every join and leave is audited with the group and told the person in their inbox. An admin and a public channel's owner link any group; a private channel's owner only a group they manage (its creator, of a group no provider manages), else 403. `default`, set by an admin, makes it a channel every member of the group gets, and only an admin removes that link; linking again sets default. Someone removed by hand comes back only through a later change of their groups, a new link or an add.
          */
         put: operations["linkChannelGroup"];
         post?: never;
         /**
          * Stop a channel following a group.
-         * @description Members who came only through the group leave the channel. Only an admin removes a default link.
+         * @description Members who came only through the group leave the channel, all but the first 25 of them just after the answer. Only an admin removes a default link.
          */
         delete: operations["unlinkChannelGroup"];
         options?: never;

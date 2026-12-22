@@ -28,6 +28,36 @@ func (q *Queries) AddMemberGroup(ctx context.Context, arg AddMemberGroupParams) 
 	return err
 }
 
+const channelsThroughGroup = `-- name: ChannelsThroughGroup :many
+SELECT channel_id FROM chat.member_groups WHERE group_id = $1 AND user_id = $2 ORDER BY channel_id
+`
+
+type ChannelsThroughGroupParams struct {
+	GroupID uuid.UUID
+	UserID  uuid.UUID
+}
+
+// The channels a person came to through the group, linked still or not.
+func (q *Queries) ChannelsThroughGroup(ctx context.Context, arg ChannelsThroughGroupParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, channelsThroughGroup, arg.GroupID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var channel_id uuid.UUID
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteHandRemovalsOf = `-- name: DeleteHandRemovalsOf :exec
 DELETE FROM chat.hand_removals WHERE user_id = $1
 `
@@ -75,6 +105,20 @@ type ForgetHandRemovalParams struct {
 
 func (q *Queries) ForgetHandRemoval(ctx context.Context, arg ForgetHandRemovalParams) error {
 	_, err := q.db.Exec(ctx, forgetHandRemoval, arg.ChannelID, arg.UserID)
+	return err
+}
+
+const forgetHandRemovals = `-- name: ForgetHandRemovals :exec
+DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = ANY($2::uuid[])
+`
+
+type ForgetHandRemovalsParams struct {
+	ChannelID uuid.UUID
+	UserIds   []uuid.UUID
+}
+
+func (q *Queries) ForgetHandRemovals(ctx context.Context, arg ForgetHandRemovalsParams) error {
+	_, err := q.db.Exec(ctx, forgetHandRemovals, arg.ChannelID, arg.UserIds)
 	return err
 }
 

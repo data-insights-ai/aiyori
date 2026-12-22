@@ -92,6 +92,16 @@ func (s *Store) MembersThroughGroup(ctx context.Context, channelID, groupID uuid
 	return s.q(ctx).MembersThroughGroup(ctx, gen.MembersThroughGroupParams{ChannelID: channelID, GroupID: groupID})
 }
 
+// ChannelsThroughGroup implements grouplinks.Store.
+func (s *Store) ChannelsThroughGroup(ctx context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).ChannelsThroughGroup(ctx, gen.ChannelsThroughGroupParams{GroupID: groupID, UserID: userID})
+}
+
+// ForgetHandRemovals implements grouplinks.Store.
+func (s *Store) ForgetHandRemovals(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
+	return s.q(ctx).ForgetHandRemovals(ctx, gen.ForgetHandRemovalsParams{ChannelID: channelID, UserIds: userIDs})
+}
+
 // MarkRemovedByHand implements channels.Store.
 func (s *Store) MarkRemovedByHand(ctx context.Context, channelID, userID uuid.UUID, at time.Time) error {
 	return s.q(ctx).MarkRemovedByHand(ctx, gen.MarkRemovedByHandParams{ChannelID: channelID, UserID: userID, RemovedAt: at})

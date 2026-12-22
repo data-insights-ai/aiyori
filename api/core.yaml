@@ -2449,7 +2449,8 @@ paths:
       description: >-
         Adds the group's enabled people who are not members yet. The channel
         does not follow later changes of the group; linkChannelGroup does
-        that.
+        that. A failure keeps those added before it; asking again adds the
+        rest.
       tags: [chat]
       x-permission: channel member or admin
       requestBody:
@@ -2541,7 +2542,9 @@ paths:
       x-channels: true
       summary: Make a channel follow a group.
       description: >-
-        The group's members join now and as they join the group later; who
+        The group's members join now (of a group of more than 25 people the
+        rest just after the answer, each with a member.added event) and as
+        they join the group later; who
         leaves the group leaves the channel, unless they were added by hand
         or came through another linked group. Guests never join through a
         group, and an end-to-end encrypted channel links none (409): its
@@ -2576,8 +2579,9 @@ paths:
       x-channels: true
       summary: Stop a channel following a group.
       description: >-
-        Members who came only through the group leave the channel. Only an
-        admin removes a default link.
+        Members who came only through the group leave the channel, all but
+        the first 25 of them just after the answer. Only an admin removes a
+        default link.
       tags: [chat]
       x-permission: channel owner or admin; default admin
       responses:

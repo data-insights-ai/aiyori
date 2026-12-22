@@ -11,12 +11,14 @@ package grouplinks
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 )
 
 // Service is the channels' linked groups.
@@ -81,7 +83,10 @@ func (s *Service) named(ctx context.Context, links []Link) ([]Named, error) {
 // right is read under the lock and the link stored in it, then the group's
 // members join, so a member who joins or leaves meanwhile, or a change of
 // who manages the group, waits, and its event, heard after, finds the
-// link.
+// link. Of a large group only the first channels.AtOnce join here: every
+// join locks the channel until the end, and posting waits for it. The
+// groups module brings the rest after the commit (FollowLater), each in a
+// transaction of its own, and goes on after a crash.
 func (s *Service) Link(ctx context.Context, channelID, groupID uuid.UUID, isDefault bool) (Named, error) {
 	a, err := s.k.AccessTo(ctx, channelID)
 	if err != nil {
@@ -103,11 +108,19 @@ func (s *Service) Link(ctx context.Context, channelID, groupID uuid.UUID, isDefa
 		if !ok {
 			return errNoGroup
 		}
-		var err error
+		missing, err := s.missing(ctx, l, g.People)
+		if err != nil {
+			return err
+		}
+		first := missing[:min(channels.AtOnce, len(missing))]
+		// Before the channel is locked.
+		if err := s.joinLater(ctx, l, missing[len(first):]); err != nil {
+			return err
+		}
 		if created, err = s.storeLink(ctx, a, &l, g.Manager); err != nil {
 			return err
 		}
-		for _, userID := range g.People {
+		for _, userID := range first {
 			if err := s.join(ctx, channelID, groupID, userID, time.Time{}); err != nil {
 				return err
 			}
@@ -124,6 +137,41 @@ func (s *Service) Link(ctx context.Context, channelID, groupID uuid.UUID, isDefa
 		return Named{}, err
 	}
 	return named[0], nil
+}
+
+// missing are those of people whom the link has yet to bring in or to
+// note as coming through its group: not who is in by hand, nor who came
+// through it already.
+func (s *Service) missing(ctx context.Context, l Link, people []uuid.UUID) ([]uuid.UUID, error) {
+	members, err := s.store.MembersOfChannel(ctx, l.ChannelID)
+	if err != nil {
+		return nil, err
+	}
+	through, err := s.store.MemberGroupsOfChannel(ctx, l.ChannelID)
+	if err != nil {
+		return nil, err
+	}
+	done := map[uuid.UUID]bool{}
+	for _, m := range members {
+		groups := through[m.UserID]
+		done[m.UserID] = len(groups) == 0 || slices.Contains(groups, l.GroupID)
+	}
+	return slices.DeleteFunc(slices.Clone(people), func(id uuid.UUID) bool { return done[id] }), nil
+}
+
+// joinLater leaves people to a later Follow. A new link brings in who was
+// taken out by hand before it, so that is forgotten: Follow would keep
+// them out.
+func (s *Service) joinLater(ctx context.Context, l Link, people []uuid.UUID) error {
+	if len(people) == 0 {
+		return nil
+	}
+	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
+		if err := tx.ForgetHandRemovals(ctx, l.ChannelID, people); err != nil {
+			return err
+		}
+		return s.k.FollowLater(ctx, l.GroupID, people)
+	})
 }
 
 // storeLink stores the link in the channel's lock, checked again on the
@@ -154,8 +202,8 @@ func (s *Service) storeLink(ctx context.Context, a chat.Access, l *Link, manager
 var errNoGroup = fmt.Errorf("%w: groupId: no such group", chat.ErrInvalidInput)
 
 // Unlink removes the link, its channel's owner or an admin; a default
-// link only an admin. Those who came only through the group leave. A
-// retry after a failure finishes it: the link goes last.
+// link only an admin. Those who came only through the group leave, of a
+// large one most of them just after (unlinkIf).
 func (s *Service) Unlink(ctx context.Context, channelID, groupID uuid.UUID) error {
 	a, err := s.k.AccessTo(ctx, channelID)
 	if err != nil {
