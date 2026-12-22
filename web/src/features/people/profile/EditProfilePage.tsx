@@ -229,7 +229,7 @@ function TimeZoneSelect({ value, onChange }: { value: string; onChange: (zone: s
         onChange(event.target.value);
       }}
     >
-      {/* Until the app takes the device's (TimeZoneOffer). */}
+      {/* Until the app takes the device's (TakeTimeZone). */}
       {value === '' && <option value="">—</option>}
       {zones.map((zone) => (
         <option key={zone} value={zone}>
