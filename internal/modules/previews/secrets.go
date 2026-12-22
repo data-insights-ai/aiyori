@@ -4,8 +4,12 @@ package previews
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // secretNames are what the name of a query parameter that carries a
@@ -17,15 +21,27 @@ var secretNames = []string{
 	"token", "auth", "key", "code", "otp", "password", "secret", "sig", "session", "ticket", "jwt",
 }
 
-// actionWords are what the host or path of a link that does something when
-// it is opened contains: there words between hyphens may be a passphrase,
-// so no part of the path passes as an article's title. A title that holds
-// one only costs a preview.
+// actionWords are what the address of a link that does something when it
+// is opened contains, in lower case and without accents (folded): there
+// words between hyphens may be a passphrase, so none passes as an
+// article's title. A title that holds one only costs a preview.
 var actionWords = []string{
 	"confirm", "verif", "reset", "invit", "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "signup", "sign-up", "sign_up",
 	"subscribe", "opt-out", "optout", "activat", "magic", "accept", "approve", "join", "share", "register", "recover", "redeem",
-	"password", "passcode", "token", "secret",
+	"password", "passcode", "token", "secret", "claim", "delete", "cancel", "unlock", "sso", "access",
+	// German
+	"einladung", "bestatig", "bestaetig", "abmeld", "anmeld", "passwort", "zurucksetz", "zuruecksetz", "freigabe", "einlos", "einloes",
+	// Spanish; invit, confirm and cancel cover theirs
+	"restablecer", "contrasena",
 }
+
+// articleFolders are the path segments under which a site keeps articles.
+var articleFolders = []string{
+	"blog", "news", "article", "articles", "artikel", "noticias", "wiki", "docs", "post", "posts", "story",
+}
+
+// articleDate is a date in a path: /2026/12/ or 2026-12-22.
+var articleDate = regexp.MustCompile(`/(19|20)\d\d/(0?[1-9]|1[0-2])/|\b(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b`)
 
 // minSecretPart is the length from which a path segment or query value
 // of letters and digits counts as a token rather than a word.
@@ -33,8 +49,8 @@ const minSecretPart = 20
 
 // secretLink reports whether u looks like it carries a token: a query
 // parameter named like one, or a path segment or query value that holds
-// a long run of letters and digits with both in it, but for an article's
-// title in the path of a link without actionWords. Such a link gets no
+// a long run of letters and digits with both in it, but for the title in
+// the path of an article's address. Such a link gets no
 // preview; to keep any link from being fetched, its author writes it in
 // backticks (docs/explanation/shared-channels.md).
 func secretLink(u *url.URL) bool {
@@ -45,14 +61,49 @@ func secretLink(u *url.URL) bool {
 			return true
 		}
 	}
-	place := strings.ToLower(u.Host + u.Path)
-	acts := slices.ContainsFunc(actionWords, func(word string) bool { return strings.Contains(place, word) })
+	acts, article := action(u), articlePath(u.Path)
 	for part := range strings.SplitSeq(u.Path, "/") {
-		if holdsToken(part) && (acts || !slug(part)) {
+		if holdsToken(part) && (acts || !slug(part) || !article && !namesYear(part)) {
 			return true
 		}
 	}
 	return false
+}
+
+// action reports whether u's host, path or query holds one of actionWords.
+func action(u *url.URL) bool {
+	query, err := url.QueryUnescape(u.RawQuery)
+	if err != nil {
+		return true // nobody can say what it asks for
+	}
+	place := folded(u.Host + u.Path + "?" + query)
+	return slices.ContainsFunc(actionWords, func(word string) bool { return strings.Contains(place, word) })
+}
+
+// folded is s in lower case, its letters without accents.
+func folded(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(strings.ToLower(s)))
+}
+
+// articlePath reports whether a path shows that it leads to an article: by
+// a date, the ending of a page or a folder of articles. Words and a number
+// alone are a passphrase as well.
+func articlePath(path string) bool {
+	path = strings.ToLower(path)
+	return strings.HasSuffix(path, ".html") || strings.HasSuffix(path, ".htm") || articleDate.MatchString(path) ||
+		slices.ContainsFunc(strings.Split(path, "/"), func(part string) bool { return slices.Contains(articleFolders, part) })
+}
+
+// namesYear reports whether a title holds a year from 1900 to 2099.
+func namesYear(title string) bool {
+	return slices.ContainsFunc(titleParts(title), func(p string) bool {
+		return len(p) == 4 && digitsIn(p) == 4 && (p[:2] == "19" || p[:2] == "20")
+	})
 }
 
 // holdsToken reports whether s, or one of its dot-separated parts (a
@@ -87,7 +138,7 @@ const (
 // than a title has. Parts that all have one length are the
 // groups of a code, and a part of mixed case is a piece of base64.
 func slug(s string) bool {
-	parts := strings.FieldsFunc(s, func(r rune) bool { return r == '-' || r == '_' || r == '.' })
+	parts := titleParts(s)
 	words, digits := 0, 0
 	for _, p := range parts {
 		n := digitsIn(p)
@@ -101,6 +152,11 @@ func slug(s string) bool {
 	}
 	mixedLengths := slices.ContainsFunc(parts, func(p string) bool { return len(p) != len(parts[0]) })
 	return mixedLengths && words >= 2 && 2*words >= len(parts) && (digits <= maxVersion || digits <= maxArticleID && words >= minTitle)
+}
+
+// titleParts are the words and numbers of a title in an address.
+func titleParts(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == '-' || r == '_' || r == '.' })
 }
 
 // digitsIn is how many digits s has.
