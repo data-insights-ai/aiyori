@@ -80,7 +80,6 @@ func TestDeployAuditHoldsTheChainToItsHead(t *testing.T) {
 			h := upgrade{running: "v0.4.9", upgradeEnv: running}.host(t)
 			state := filepath.Join(h.compose, ".state")
 			writeFile(t, filepath.Join(state, "audit-head"), kept+"\n")
-			rolledBack(t, state)
 			out, err := h.deploy(t, append(c.settings, "AUDIT_REFUSES="+c.refuses), "audit")
 			if (err == nil) != c.wantOK || !c.wantOK && !strings.Contains(out, word) {
 				t.Fatalf("audit: %v, want success %v\n%s", err, c.wantOK, out)
@@ -97,14 +96,28 @@ func TestDeployAuditHoldsTheChainToItsHead(t *testing.T) {
 	}
 }
 
-// rolledBack leaves the state as the rollback of 0.5.0 or older does: the
-// release put back recorded an hour after the audit head was kept.
-func rolledBack(t *testing.T, state string) {
+// backupOf050 leaves in backups what the release and the rollback of 0.5.0
+// leave of an upgrade from v0.4.9: the backup taken two hours ago, and
+// what the rollback wrote an hour ago, when it recorded v0.4.9 again. The
+// host's audit head was kept head ago.
+func backupOf050(t *testing.T, state, backups string, head time.Duration) string {
 	t.Helper()
-	kept := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(filepath.Join(state, "audit-head"), kept, kept); err != nil {
-		t.Fatal(err)
+	backup := filepath.Join(backups, "2026-01-01-before-v0.5.0")
+	taken, back := time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
+	for name, content := range map[string]string{"stopped": "", "release.previous": "v0.4.9\n", "SHA256SUMS": "", "images.checked": imagesEnv("old")} {
+		writeFile(t, filepath.Join(backup, name), content)
 	}
+	for path, at := range map[string]time.Time{
+		filepath.Join(backup, "SHA256SUMS"):     taken,
+		filepath.Join(backup, "images.checked"): back,
+		filepath.Join(state, "release"):         back,
+		filepath.Join(state, "audit-head"):      time.Now().Add(-head),
+	} {
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return backup
 }
 
 // waived checks whether the chain was verified without its kept head, and
@@ -119,44 +132,136 @@ func waived(t *testing.T, state, out string, want bool) {
 	}
 }
 
-// A host the deploy.sh of 0.5.0 took back to 0.4.9 keeps the newer
-// release's head. The next upgrade explains it by what that rollback left on
-// the host and needs nobody, once: the new head is held to as any. A host
-// without that trace, or on a release whose rollback puts the head back,
-// fails the upgrade, which goes back.
+// stops049 is the upgrade.env of a release that stops 0.4.9.
+const stops049 = "FROM=v0.4.9\nSTOP=v0.5.0\n"
+
+// A host an operator took back to 0.4.9 with the deploy.sh of 0.5.0 keeps
+// the head of the database that is gone. The next upgrade explains it by
+// the backup that rollback restored and needs nobody, once: the new head
+// is held to as any.
 func TestDeployUpgradesAHostRolledBackBy050(t *testing.T) {
-	const stops = "FROM=v0.4.9\nSTOP=v0.5.0\n"
-	for name, c := range map[string]struct {
-		running            string
-		rolledBack, wantOK bool
-	}{
-		"rolled back to 0.4.9":       {"v0.4.9", true, true},
-		"never rolled back":          {"v0.4.9", false, false},
-		"rolled back by this script": {"v0.5.1", true, false},
+	backups := physical(t, t.TempDir())
+	h := upgrade{running: "v0.4.9", upgradeEnv: stops049, backups: backups}.host(t)
+	writeScript(t, filepath.Join(h.bin, "flock"), "exit 0\n")
+	state := filepath.Join(h.compose, ".state")
+	backupOf050(t, state, backups, 90*time.Minute)
+	out, err := h.deploy(t, []string{"AUDIT_REFUSES=7:before:ab01:1", "BACKUP_OF_050=1"}, "release", "v1.0.0")
+	if err != nil {
+		t.Fatalf("release: %v\n%s", err, out)
+	}
+	waived(t, state, out, true)
+	assertFile(t, filepath.Join(state, "audit-head"), "7:NEW:ab01:1\n")
+	out, err = h.deploy(t, []string{"AIYORI_LOCKED=1", "AUDIT_REFUSES=7:NEW:ab01:1"}, "audit")
+	if err == nil {
+		t.Errorf("waived the anchor twice:\n%s", out)
+	}
+}
+
+// Whatever else happened on the host explains no chain that lacks its
+// head, however often the upgrade is tried: each fails, goes back and
+// names the operator's word, which alone lets the last one pass.
+func TestDeployNeverWaivesTheAnchorOfATruncatedChain(t *testing.T) {
+	const hour = time.Hour
+	for name, before := range map[string]func(t *testing.T, state, backups string){
+		"never rolled back": func(*testing.T, string, string) {},
+		// The head was kept before the upgrade that failed took its backup.
+		"rolled back by the release itself": func(t *testing.T, state, backups string) { backupOf050(t, state, backups, 3*hour) },
+		"audited since the rollback":        func(t *testing.T, state, backups string) { backupOf050(t, state, backups, hour/2) },
+		"the rollback restored nothing": func(t *testing.T, state, backups string) {
+			if err := os.Remove(filepath.Join(backupOf050(t, state, backups, hour*3/2), "images.checked")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"the last rollback was refused": func(t *testing.T, state, backups string) {
+			now := time.Now()
+			if err := os.Chtimes(filepath.Join(backupOf050(t, state, backups, hour*3/2), "images.checked"), now, now); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"of an upgrade without a stop": func(t *testing.T, state, backups string) {
+			if err := os.Remove(filepath.Join(backupOf050(t, state, backups, hour*3/2), "stopped")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"the chain failed against this head": func(t *testing.T, state, backups string) {
+			backupOf050(t, state, backups, hour*3/2)
+			writeFile(t, filepath.Join(state, "audit-head.refused"), "7:before:ab01:1\n")
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			h := upgrade{running: c.running, upgradeEnv: stops}.host(t)
+			t.Parallel()
+			backups := physical(t, t.TempDir())
+			h := upgrade{running: "v0.4.9", upgradeEnv: stops049, backups: backups}.host(t)
 			writeScript(t, filepath.Join(h.bin, "flock"), "exit 0\n")
 			state := filepath.Join(h.compose, ".state")
-			if c.rolledBack {
-				rolledBack(t, state)
+			old := time.Now().Add(-24 * hour)
+			for _, file := range []string{"release", "audit-head"} {
+				if err := os.Chtimes(filepath.Join(state, file), old, old); err != nil {
+					t.Fatal(err)
+				}
 			}
-			refuses := "AUDIT_REFUSES=7:before:ab01:1"
-			out, err := h.deploy(t, []string{refuses, "BACKUP_OF_050=1"}, "release", "v1.0.0")
-			if (err == nil) != c.wantOK {
-				t.Fatalf("release: %v, want success %v\n%s", err, c.wantOK, out)
-			}
-			if !c.wantOK {
-				assertFile(t, filepath.Join(state, "release"), c.running+"\n")
-				return
-			}
-			waived(t, state, out, true)
-			assertFile(t, filepath.Join(state, "audit-head"), "7:NEW:ab01:1\n")
-			out, err = h.deploy(t, []string{"AIYORI_LOCKED=1", "AUDIT_REFUSES=7:NEW:ab01:1"}, "audit")
-			if err == nil {
-				t.Errorf("waived the anchor twice:\n%s", out)
-			}
+			before(t, state, backups)
+			needsTheWord(t, h, state)
 		})
+	}
+}
+
+// needsTheWord releases twice onto a host whose chain lacks its head, the
+// second time with a BACKUP_DIR elsewhere, and then with the operator's
+// word, which alone passes.
+func needsTheWord(t *testing.T, h upgradeHost, state string) {
+	t.Helper()
+	for _, elsewhere := range []string{"", filepath.Join(h.root, "elsewhere")} {
+		out, err := h.deploy(t, []string{"AUDIT_REFUSES=7:before:ab01:1", "BACKUP_OF_050=1", "BACKUP_DIR=" + elsewhere}, "release", "v1.0.0")
+		if err == nil || !strings.Contains(out, "DATABASE_RESTORED=yes") {
+			t.Fatalf("release: %v, want the operator's word asked for\n%s", err, out)
+		}
+		waived(t, state, out, false)
+		assertFile(t, filepath.Join(state, "release"), "v0.4.9\n")
+		assertFile(t, filepath.Join(state, "audit-head"), "7:before:ab01:1\n")
+	}
+	out, err := h.deploy(t, []string{"AUDIT_REFUSES=7:before:ab01:1", "DATABASE_RESTORED=yes"}, "release", "v1.0.0")
+	if err != nil {
+		t.Fatalf("release with the operator's word: %v\n%s", err, out)
+	}
+	waived(t, state, out, true)
+}
+
+// A host that ran a release and keeps no head has lost it: the schedule's
+// check says so instead of starting over, which only a person may.
+func TestDeployScheduledAuditNeedsAHead(t *testing.T) {
+	h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
+	state := filepath.Join(h.compose, ".state")
+	if err := os.Remove(filepath.Join(state, "audit-head")); err != nil {
+		t.Fatal(err)
+	}
+	out, err := h.deploy(t, []string{"AIYORI_LOCKED=1", "AIYORI_SCHEDULED=1"}, "audit")
+	if err == nil || !strings.Contains(out, "keeps no audit head") {
+		t.Errorf("scheduled audit: %v\n%s", err, out)
+	}
+	absent(t, filepath.Join(state, "audit-head"))
+	absent(t, filepath.Join(state, "metrics", "audit-anchor.prom"))
+	if got := readFile(t, filepath.Join(state, "metrics", "audit.prom")); !strings.Contains(got, "\naiyori_audit_verify_failed 1\n") {
+		t.Errorf("audit.prom:\n%s", got)
+	}
+	out, err = h.deploy(t, nil, "audit")
+	if err != nil || !strings.Contains(out, "VERIFIED WITHOUT AN ANCHOR") {
+		t.Errorf("audit by hand: %v\n%s", err, out)
+	}
+}
+
+// The kept head stays until the chain passed every check, also where the
+// operator's word lets it be verified from its start.
+func TestDeployAuditKeepsTheHeadUntilTheChainPassed(t *testing.T) {
+	for _, entries := range []string{"t", ""} {
+		h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
+		state := filepath.Join(h.compose, ".state")
+		out, err := h.deploy(t, []string{"DATABASE_RESTORED=yes", "AUDIT_REFUSES=7:before:ab01:1", "AUDIT_PRINTS=0:::", "AUDIT_ENTRIES=" + entries}, "audit")
+		if err == nil {
+			t.Errorf("entries %q: took an empty chain:\n%s", entries, out)
+		}
+		waived(t, state, out, false)
+		assertFile(t, filepath.Join(state, "audit-head"), "7:before:ab01:1\n")
 	}
 }
 

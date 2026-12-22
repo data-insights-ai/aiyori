@@ -888,7 +888,9 @@ restore_database() {
 # put the head back explains a chain that lacks its entries, and only the
 # host or its operator may say there was one (restored_before), never the
 # database, whose superuser the head is there to catch. The chain is then
-# verified from its start and its head kept, the old one beside it.
+# verified from its start and, once it passed every check, its head kept,
+# the old one beside it. A host that ran a release and keeps no head has
+# lost it: only a person starts it over, never the schedule.
 audit() {
 	local anchor="" head="" why=""
 	[ ! -s "$state/audit-head" ] || anchor=$(cat "$state/audit-head")
@@ -897,22 +899,28 @@ audit() {
 		echo "deploy.sh: $state/audit-head holds no audit head, so the chain cannot be verified against it: treat it as an incident (deploy/OPERATIONS.md, Audit log)" >&2
 		exit 1
 	}
+	if [ -z "$anchor" ] && [ -f "$state/release" ]; then
+		[ -z "${AIYORI_SCHEDULED:-}" ] || {
+			audit_recorded 1
+			echo "deploy.sh: this host has run a release and keeps no audit head, so nothing shows whether entries were removed: find out who took $state/audit-head away, then start from the chain as it is with deploy/compose/deploy.sh audit (deploy/OPERATIONS.md, Audit log)" >&2
+			exit 1
+		}
+		why="this host has run a release and keeps no head"
+	fi
 	if ! head=$(chain_head "$anchor"); then
 		head=""
-		if [ -n "$anchor" ] && why=$(restored_before); then
-			head=$(chain_head "") || head=""
-			[ -z "$head" ] || { set_head_aside; anchor_waived "$why"; }
-		fi
-	elif [ -z "$anchor" ] && [ -f "$state/release" ]; then
-		anchor_waived "this host has run a release and keeps no head"
+		[ -z "$anchor" ] || ! why=$(restored_before) || head=$(chain_head "") || head=""
 	fi
 	# An empty chain's head anchors nothing.
-	case $head in 0:*) ! audit_entries || { echo "deploy.sh: audit-verify saw no entry, but the database has some" >&2; head=""; } ;; esac
+	case $head in 0:*) ! audit_entries || { echo "deploy.sh: audit-verify saw no entry, but the database has some or does not answer" >&2; head=""; } ;; esac
 	if [ -z "$head" ]; then
+		# From now on only the operator's word explains it (restored_before).
+		[ -z "$anchor" ] || printf '%s\n' "$anchor" >"$state/audit-head.refused"
 		audit_recorded 1
-		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log).${anchor:+ If you restored the database by hand, and only then, say so: DATABASE_RESTORED=yes deploy/compose/deploy.sh audit}" >&2
+		echo "deploy.sh: the audit chain does not verify${anchor:+ against $state/audit-head} (deploy/OPERATIONS.md, Audit log).${anchor:+ If you restored the database by hand, and only then, say so: run the release again, or deploy/compose/deploy.sh audit, with DATABASE_RESTORED=yes before it}" >&2
 		exit 1
 	fi
+	[ -z "$why" ] || { anchor_waived "$why"; set_head_aside; }
 	keep_head "$head"
 	audit_recorded 0
 	echo "audit chain verified; head kept in $state/audit-head"
@@ -946,9 +954,10 @@ keep_head() {
 }
 
 # set_head_aside: the head of a database that is gone, kept for the record
-# of the restore.
+# of the restore. It stays the host's until another is kept or it is
+# removed.
 set_head_aside() {
-	[ ! -s "$state/audit-head" ] || mv "$state/audit-head" "$state/audit-head.replaced-$(date +%Y%m%dT%H%M%S)"
+	[ ! -s "$state/audit-head" ] || ln -f "$state/audit-head" "$state/audit-head.replaced-$(date +%Y%m%dT%H%M%S)"
 }
 
 # backup_release <backup dir>: the release it was taken from, empty when it
@@ -977,31 +986,39 @@ restored_head() {
 		echo "deploy.sh: $1 lacks its audit head, so the chain is held to the head this host keeps" >&2
 	elif [ ! -s "$state/audit-head" ] || [ "$state/audit-head" -nt "$1/SHA256SUMS" ]; then
 		set_head_aside
+		rm -f "$state/audit-head"
 		anchor_waived "$1 holds no audit head"
 	fi
 }
 
 # restored_before prints why the kept head may name entries the database
 # lacks without anyone having removed them, and fails when nothing says so.
-# The operator's word is one reason. The other is a rollback by the
-# deploy.sh of 0.5.0 or older, which restored the database and left the
-# newer head, and which nobody should have to explain in the upgrade that
-# follows. The host shows it: a release records itself right after its
-# audit kept the head, so a record much younger than the head was written
-# by a rollback; and one to a release before 0.5.0 restored the database,
-# as every upgrade from there stops (STOP=v0.5.0). It counts only for the
-# audit a running release asks for (it holds the lock, and the images are
-# not the recorded release's, unfinished), and once: the new head is
-# younger than that record.
+# The operator's word is one reason. The other is a rollback by hand with
+# the deploy.sh of 0.5.0 or older, which restored the database and left the
+# head of the one it dropped, and which nobody should have to explain in
+# the upgrade that follows. The backup it restored shows it: taken for a
+# stop from the release that runs again (stopped, release.previous), before
+# the kept head, and rolled back to since (images.checked, then the record
+# of the release). A release that failed and went back by itself kept no
+# head after its backup, so there the kept one still holds. It counts once,
+# as the new head is younger than that rollback, and never for a head the
+# chain has failed against. Backups outside BACKUP_ROOT are not looked for.
 restored_before() {
-	local running
+	local running dir head=$state/audit-head
 	if [ "${DATABASE_RESTORED:-}" = yes ]; then
 		echo "the operator says that the database was restored (DATABASE_RESTORED)"
 		return
 	fi
-	[ -n "$asked_by_release" ] && running=$(running_release) && [ -n "$running" ] && older "$running" v0.5.0 && [ -n "$(unfinished)" ] &&
-		[ "$(($(date -r "$state/release" +%s) - $(date -r "$state/audit-head" +%s)))" -gt 60 ] || return 1
-	echo "the rollback to $running restored the database and left the newer head"
+	[ "$(cat "$head.refused" 2>/dev/null)" != "$(cat "$head")" ] &&
+		running=$(running_release) && [ -n "$running" ] && older "$running" v0.5.0 || return 1
+	while IFS= read -r dir; do
+		[ -f "$dir/stopped" ] && [ "$(cat "$dir/release.previous" 2>/dev/null)" = "$running" ] &&
+			[ -f "$dir/SHA256SUMS" ] && [ "$head" -nt "$dir/SHA256SUMS" ] &&
+			[ "$dir/images.checked" -nt "$head" ] && [ ! "$dir/images.checked" -nt "$state/release" ] || continue
+		echo "the rollback to $running restored the database of $dir and left the newer head"
+		return
+	done < <(release_backups)
+	return 1
 }
 
 # anchor_waived <why>: the chain is verified from its start, so entries
@@ -1189,10 +1206,7 @@ main() {
 	install | release | restore | smoke) waits refuse ;;
 	rollback) waits default ;;
 	esac
-	# The lock comes with the environment: a release or the schedule runs
-	# this script.
-	asked_by_release=${AIYORI_LOCKED:-}
-	[ -z "${AIYORI_SCHEDULED:-}" ] || asked_by_release=""
+
 	case "${1:-}" in
 	install | release | rollback | restore | start | audit | prune) host_lock deploy.sh ;;
 	esac
