@@ -56,6 +56,23 @@ test('what is written while a message is on its way stays, and goes next, in ord
   expect(fieldText(field)).toBe('third, still being written');
 });
 
+test('the Enter that confirms a composed word in Safari sends nothing', async () => {
+  const posts = heldPosts();
+  renderChat(`/channels/${general}`);
+  const field = await box();
+  await userEvent.click(field);
+  await userEvent.paste('東京');
+  // Safari has ended the composition by then: only the key code tells.
+  fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+  expect(fieldText(field)).toContain('東京');
+  fireEvent.keyDown(field, { key: 'Enter', keyCode: 13 });
+  expect(fieldText(field)).toBe('');
+  await waitFor(() => {
+    expect(posts.posted).toHaveLength(1);
+  });
+  await posts.answer();
+});
+
 test('messages that fail give their texts back in order, before newer text', async () => {
   const posts = heldPosts();
   renderChat(`/channels/${general}`);
