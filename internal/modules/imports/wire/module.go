@@ -98,6 +98,7 @@ func (stores Stores) build(core module.Core, s imports.Settings) (module.Provide
 	ports := imports.Ports{
 		Store: set.Imports, Blobs: core.Blobs, Mapping: mapping,
 		People: core.Accounts(), Chats: core.ChatParts.Importing, Emoji: custom, Audit: core.Audit, Detect: http.DetectContentType,
+		Log: core.Logger,
 		Own: own{people: core.IdentityParts.People, pictures: core.IdentityParts.Pictures, notify: core.NotifyParts.Preferences, presence: core.ChatParts.Presence},
 	}
 	service := imports.NewService(ports, s)
