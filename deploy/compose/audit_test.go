@@ -459,7 +459,10 @@ func TestIsAuditHeadReadsWhatTheKitWrites(t *testing.T) {
 			t.Errorf("refused %q, %v", text, err)
 		}
 	}
-	for _, value := range []string{"", ":::", "7:1::1", "07:1:ab:1", "7:1:AB:1", "7:1:abc:1", "7:1:ab:1:", "7:1:ab:1 ", "7:1:ab:1\n7:1:ab:1", "7:1:ab:1\n", "x\n7:1:ab:1", "7:a.b:ab:1"} {
+	for _, value := range []string{
+		"", ":::", "7:1::1", "07:1:ab:1", "7:1:AB:1", "7:1:abc:1", "7:1:ab:1:", "7:1:ab:1 ",
+		"7:1:ab:1\n7:1:ab:1", "7:1:ab:1\n", "x\n7:1:ab:1", "7:a.b:ab:1",
+	} {
 		if is(value) {
 			t.Errorf("took %q", value)
 		}
