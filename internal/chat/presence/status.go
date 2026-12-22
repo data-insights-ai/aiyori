@@ -52,7 +52,15 @@ func (s *Service) SetStatus(ctx context.Context, in NewStatus) (Status, error) {
 		return Status{}, err
 	}
 	now := s.k.Now()
-	st, err := normalizeStatus(in, now)
+	held, err := s.store.StatusesOf(ctx, []uuid.UUID{p.UserID}, now)
+	if err != nil {
+		return Status{}, err
+	}
+	var emoji string
+	if len(held) > 0 {
+		emoji = held[0].Emoji
+	}
+	st, err := normalizeStatus(in, emoji, now)
 	if err != nil {
 		return Status{}, err
 	}
@@ -85,12 +93,14 @@ func (s *Service) ClearStatus(ctx context.Context) error {
 	})
 }
 
-func normalizeStatus(in NewStatus, now time.Time) (Status, error) {
+// normalizeStatus checks a status. The emoji the person has already (held)
+// passes as it is: releases before 0.5.1 took more than one.
+func normalizeStatus(in NewStatus, held string, now time.Time) (Status, error) {
 	emoji, text := strings.TrimSpace(in.Emoji), strings.TrimSpace(in.Text)
 	if emoji == "" && text == "" {
 		return Status{}, fmt.Errorf("%w: emoji or text: a status has at least one", chat.ErrInvalidInput)
 	}
-	if emoji != "" {
+	if emoji != "" && emoji != held {
 		var one bool
 		if emoji, one = reactions.NormalizeEmoji(emoji); !one {
 			return Status{}, fmt.Errorf("%w: emoji: one emoji as its characters", chat.ErrInvalidInput)
@@ -127,7 +137,7 @@ func (s *Service) ImportStatus(ctx context.Context, userID uuid.UUID, in NewStat
 	if in.Until != nil && !in.Until.After(now) {
 		return false, nil
 	}
-	st, err := normalizeStatus(in, now)
+	st, err := normalizeStatus(in, "", now)
 	if err != nil {
 		return false, err
 	}
