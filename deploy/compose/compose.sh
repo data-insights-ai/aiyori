@@ -37,6 +37,34 @@ compose_setting() {
 	fi
 }
 
+# compose_adopt <name> <value> <where it comes from> gives name the value
+# in deploy/compose/.env, unless the file sets it already.
+compose_adopt() {
+	[ -n "$2" ] && [ -z "$(compose_setting "$1")" ] || return 0
+	[ ! -s "$here/.env" ] || [ -z "$(tail -c 1 "$here/.env")" ] || echo >>"$here/.env"
+	printf '%s=%s\n' "$1" "$2" >>"$here/.env"
+	echo "$1=$2 in $here/.env, from $3"
+}
+
+# schedule_settings are the settings of the host's schedule
+# (schedule.sh) that travel with a backup: backup.sh writes them into it
+# and deploy.sh restore gives them to a host that sets none. BACKUP_ROOT is
+# the host's own, the WAL archive is turned on in its database, and who may
+# read a backup is never taken from one.
+# shellcheck disable=SC2034 # read by the scripts that source this file
+schedule_settings="BACKUP_TIME BACKUP_KEEP_DAYS BACKUP_COPY_TO BACKUP_MAX_AGE_HOURS"
+
+# metrics_write <file> puts stdin into .state/metrics/<file>, which
+# node-exporter (another user, whose textfile collector reads only *.prom)
+# serves to Prometheus. Written under another name and renamed, so it is
+# never read half; a directory that cannot be written fails.
+metrics_write() {
+	metrics_dir=${state:-${AIYORI_STATE:-$here/.state}}/metrics
+	mkdir -p "$metrics_dir" && chmod 0755 "$metrics_dir" && metrics_new=$(mktemp "$metrics_dir/.$1.XXXXXX") || return 1
+	cat >"$metrics_new" && chmod 0644 "$metrics_new" && mv -f "$metrics_new" "$metrics_dir/$1" ||
+		{ rm -f "$metrics_new"; return 1; }
+}
+
 # compose_mounts <file>... prints the checksum of the files a service
 # mounts from deploy/compose, its label aiyori.mounted-files. A release
 # replaces those files, and a running container keeps the one it started
@@ -146,8 +174,8 @@ restore_secrets() {
 	)
 }
 
-# host_lock <name>: one of deploy.sh's install, release, rollback, start
-# and audit, backup.sh and the scheduled jobs (schedule.sh) at a time on a
+# host_lock <name>: one of deploy.sh's install, release, rollback, restore,
+# start and audit, backup.sh and the scheduled jobs (schedule.sh) at a time on a
 # host, so a daily backup never runs into a release's stop, unpack or
 # rollback. The lock is flock(1) on .state/lock, held by file descriptor
 # 9 until the process ends; the scripts it starts inherit it and

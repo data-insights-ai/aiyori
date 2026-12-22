@@ -9,6 +9,12 @@
 # Pre-releases). No other pre-release.
 release_pattern='v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?'
 
+# release_backup_pattern is the name deploy/compose/deploy.sh gives the
+# backup it takes before a release, <YYYY-MM-DD>-before-<tag>, with the
+# time after it (-HHMMSS) when the day has one of that release already.
+# shellcheck disable=SC2034 # read by the scripts that source this file
+release_backup_pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern(-[0-9]{6})?"
+
 # upgrade_settings prints FROM and STOP of the upgrade.env on stdin, each
 # a version or "-" when unset. The file is data of a release: parsed,
 # never sourced; a line that is no comment, FROM= or STOP= with a version
@@ -100,4 +106,13 @@ cluster_setting() {
 is_version() {
 	case $1 in "" | *[!v0-9.]*) return 1 ;; esac
 	printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+}
+
+# is_audit_head <value> succeeds when the value is one head as audit-verify
+# prints it, events:key:hmac:time, and nothing else. A head comes from a
+# log, a record or a backup and goes into an argument, a file or the record
+# that steers the next deploy: whatever else such a place holds stops here.
+is_audit_head() {
+	case $1 in "" | *[!0-9A-Za-z:_-]*) return 1 ;; esac
+	printf '%s\n' "$1" | grep -Eq '^(0:[0-9A-Za-z_-]{0,32}:([0-9a-f]{2}){0,64}|[1-9][0-9]{0,18}:[0-9A-Za-z_-]{0,32}:([0-9a-f]{2}){1,64}):(-?[0-9]{1,19})?$'
 }

@@ -99,6 +99,23 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 	}
 }
 
+// A dead Alertmanager sends no alert, its own included, so the smoke test
+// names it and fails; within a release, which holds the host's lock, it
+// only names it, as a wrong mail setting is no reason to roll back.
+func TestDeploySmokeNamesADeadAlertmanager(t *testing.T) {
+	for name, locked := range map[string]string{"by hand": "", "in a release": "1"} {
+		t.Run(name, func(t *testing.T) {
+			host := smokeHost(t)
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "TARGET_DOWN=alertmanager", "AIYORI_LOCKED="+locked)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (locked != "") || !strings.Contains(string(out), "NO ALERT IS SENT") {
+				t.Errorf("smoke: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
 // Right after web starts, a host behind Traefik presents Traefik's
 // default certificate until Traefik routes to web, and a new host none
 // until its first certificate is issued: the smoke test waits up to

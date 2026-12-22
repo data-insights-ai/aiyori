@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"maps"
 	"net"
 	"os"
 	"regexp"
@@ -30,9 +31,9 @@ type scrapeConfig struct {
 	} `yaml:"static_configs"`
 }
 
-// monitored are the jobs Prometheus scrapes: the roles and the exporters of
-// PostgreSQL, Redis, the host and the public certificate.
-var monitored = []string{"api", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
+// monitored are the jobs Prometheus scrapes: Alertmanager, the roles and
+// the exporters of PostgreSQL, Redis, the host and the public certificate.
+var monitored = []string{"alertmanager", "api", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
 
 // Prometheus reads metrics and hands alerts to Alertmanager only over
 // mutual TLS: it verifies each target against the internal CA under the
@@ -272,6 +273,16 @@ func TestBackupTooOldReadsWhatBackupRecords(t *testing.T) {
 // alertExpr is the expression of the alert name in rules.yml.
 func alertExpr(t *testing.T, name string) string {
 	t.Helper()
+	expr, ok := alertExprs(t)[name]
+	if !ok {
+		t.Fatalf("no alert %s", name)
+	}
+	return expr
+}
+
+// alertExprs are the expressions of rules.yml by alert.
+func alertExprs(t *testing.T) map[string]string {
+	t.Helper()
 	raw, err := os.ReadFile("prometheus/rules.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -287,32 +298,58 @@ func alertExpr(t *testing.T, name string) string {
 	if err := yaml.Unmarshal(raw, &rules); err != nil {
 		t.Fatal(err)
 	}
+	exprs := map[string]string{}
 	for _, g := range rules.Groups {
 		for _, r := range g.Rules {
-			if r.Alert == name {
-				return r.Expr
-			}
+			exprs[r.Alert] = r.Expr
 		}
 	}
-	t.Fatalf("no alert %s", name)
-	return ""
+	return exprs
 }
 
-// BackupCopyFailing and WALArchivePruneFailing read the times schedule.sh
-// records for each copy to BACKUP_COPY_TO and each prune of
-// WAL_ARCHIVE_TO that succeeded.
-func TestScheduleAlertsReadWhatScheduleRecords(t *testing.T) {
-	script, err := os.ReadFile("schedule.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for alert, metric := range map[string]string{
-		"BackupCopyFailing":      "aiyori_backup_copy_last_success_timestamp_seconds",
-		"WALArchivePruneFailing": "aiyori_wal_archive_prune_last_success_timestamp_seconds",
+// The alerts on what the host's scripts do read the series those scripts
+// record: a renamed one would leave its alert silent.
+func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
+	for metric, c := range map[string]struct{ script, alert string }{
+		"aiyori_backup_copy_last_success_timestamp_seconds":       {"schedule.sh", "BackupCopyFailing"},
+		"aiyori_wal_archive_prune_last_success_timestamp_seconds": {"schedule.sh", "WALArchivePruneFailing"},
+		"aiyori_wal_archive_last_success_timestamp_seconds":       {"schedule.sh", "WALArchiveFailing"},
+		"aiyori_wal_base_last_success_timestamp_seconds":          {"schedule.sh", "WALArchiveFailing"},
+		"aiyori_audit_verify_failed":                              {"deploy.sh", "AuditVerifyFailing"},
+		"aiyori_audit_verify_last_success_timestamp_seconds":      {"deploy.sh", "AuditVerifyTooOld"},
+		"aiyori_audit_anchor_waived_timestamp_seconds":            {"deploy.sh", "AuditAnchorWaived"},
+		"aiyori_compose_host":                                     {"secrets.sh", "BackupNotScheduled"},
 	} {
-		expr := alertExpr(t, alert)
-		if !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+`"`) {
-			t.Errorf("%s and schedule.sh disagree on %s: %s", alert, metric, expr)
+		expr := alertExpr(t, c.alert)
+		if script := readFile(t, c.script); !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(script, "TYPE "+metric+" gauge") && !strings.Contains(script, `"`+metric+`"`) {
+			t.Errorf("%s and %s disagree on %s: %s", c.alert, c.script, metric, expr)
+		}
+	}
+}
+
+// Every job Prometheus scrapes, on a host and in a cluster, has an alert
+// on its up series at 0. One found by DNS loses the series with its last
+// pod, so its alert asks for its absence too; the monthly audit check,
+// which is a target only while it runs, is the exception.
+func TestEveryScrapedJobHasAnAlertWhenItIsDown(t *testing.T) {
+	exprs := strings.Join(slices.Collect(maps.Values(alertExprs(t))), "\n")
+	for _, file := range []string{"prometheus/prometheus.yml", "../kubernetes/base/prometheus/prometheus.yml"} {
+		var config struct {
+			ScrapeConfigs []struct {
+				JobName string `yaml:"job_name"`
+				DNS     []any  `yaml:"dns_sd_configs"`
+			} `yaml:"scrape_configs"`
+		}
+		if err := yaml.Unmarshal([]byte(readFile(t, file)), &config); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range config.ScrapeConfigs {
+			if !regexp.MustCompile(`up\{job=~?"([a-z|-]+\|)?` + s.JobName + `(\|[a-z|-]+)?"\} == 0`).MatchString(exprs) {
+				t.Errorf("%s: no alert when %s is down", file, s.JobName)
+			}
+			if len(s.DNS) > 0 && s.JobName != "audit-verify" && !strings.Contains(exprs, `absent(up{job="`+s.JobName+`"})`) {
+				t.Errorf("%s: no alert when no pod of %s is left", file, s.JobName)
+			}
 		}
 	}
 }

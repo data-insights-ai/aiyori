@@ -229,3 +229,75 @@ esac
 	}
 	assertFile(t, file+".wal", marker)
 }
+
+// shipping is a walHost whose PostgreSQL holds the archived segment files
+// names, with an age that passes through.
+func shipping(t *testing.T, names string) (string, string, []string) {
+	t.Helper()
+	host, _, bin, env := walHost(t)
+	writeFile(t, filepath.Join(host, ".state", "backup-recipients.txt"), "age1test\n")
+	writeScript(t, filepath.Join(bin, "age"), "cat\n")
+	writeScript(t, filepath.Join(bin, "docker"), `case "$*" in
+*"exec -T postgres find "*) [ -z "${FIND_FAIL:-}" ] || exit 1; printf '%s\n' `+names+` ;;
+*"exec -T postgres cat "*) [ -z "${CAT_FAIL:-}" ] || exit 1; echo segment ;;
+*"FROM pg_stat_archiver") echo "${ARCHIVING:-t}" ;;
+esac
+`)
+	return host, bin, env
+}
+
+// The WAL shipping counts as done, for WALArchiveFailing, only when all of
+// it worked: PostgreSQL answered and archives, and every segment was
+// encrypted and moved. A run that fails keeps the time of the last one
+// that did, fails, and removes no segment it did not ship.
+func TestWALShippingRecordsOnlyWhatWorked(t *testing.T) {
+	const metric = "aiyori_wal_archive_last_success_timestamp_seconds "
+	for name, c := range map[string]struct{ setting, want string }{
+		"shipped":                    {"", ""},
+		"PostgreSQL does not answer": {"FIND_FAIL=1", "could not list"},
+		"a segment does not encrypt": {"CAT_FAIL=1", "could not encrypt"},
+		"the destination is gone":    {"RSYNC_FAIL=1", "could not move"},
+		"archive_command fails":      {"ARCHIVING=f", "does not archive its log"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host, _, env := shipping(t, "/var/lib/postgresql/wal-archive/00000001000000000000002A")
+			record := filepath.Join(host, ".state", "metrics", "wal-archive.prom")
+			writeFile(t, record, metric+"1000\n")
+			out, err := schedule(t, host, append(env, c.setting), "run", "wal")
+			if (err == nil) != (c.want == "") || !strings.Contains(out, c.want) {
+				t.Fatalf("run wal: %v, want %q\n%s", err, c.want, out)
+			}
+			if kept := strings.Contains(readFile(t, record), "\n"+metric+"1000\n"); kept != (c.want != "") {
+				t.Errorf("kept the last success %v:\n%s", kept, readFile(t, record))
+			}
+			if removed := strings.Contains(composeCalls(t, filepath.Join(host, "..", "..")), "postgres rm -f"); removed != (name != "PostgreSQL does not answer" && name != "a segment does not encrypt") {
+				t.Errorf("removed the segment %v", removed)
+			}
+		})
+	}
+}
+
+// Both counts of the WAL archive start with the schedule, so a shipping
+// or a base backup that never runs is noticed too, and end with it.
+func TestTheScheduleStartsAndEndsTheWALArchivesRecord(t *testing.T) {
+	host, _, env := shipping(t, "")
+	writeFile(t, filepath.Join(host, ".state", "secrets", "postgres_password"), "x")
+	files := []string{filepath.Join(host, ".state", "metrics", "wal-archive.prom"), filepath.Join(host, ".state", "metrics", "wal-base.prom")}
+	out, err := schedule(t, host, env, "install")
+	if err != nil {
+		t.Fatalf("install: %v\n%s", err, out)
+	}
+	for _, file := range files {
+		if !strings.Contains(readFile(t, file), "_last_success_timestamp_seconds ") {
+			t.Errorf("%s:\n%s", file, readFile(t, file))
+		}
+	}
+	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+physical(t, t.TempDir())+"\n")
+	out, err = schedule(t, host, env, "install")
+	if err != nil {
+		t.Fatalf("install without the archive: %v\n%s", err, out)
+	}
+	for _, file := range files {
+		absent(t, file)
+	}
+}

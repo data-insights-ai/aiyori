@@ -187,6 +187,9 @@ metadata:
   name: api-pods
 spec:
   clusterIP: None
+  # Prometheus alone reads this name: a pod that is not ready is the one
+  # it must see down, not one that is gone.
+  publishNotReadyAddresses: true
   selector: { app.kubernetes.io/name: api }
   ports:
     - { name: internal, port: 9090, targetPort: internal }

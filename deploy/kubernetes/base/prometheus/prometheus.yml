@@ -1,7 +1,8 @@
 # Prometheus on Kubernetes: compose's configuration
 # (deploy/compose/prometheus/prometheus.yml) with every api, work and
-# node-exporter pod as a target, found by the A records of the headless
-# Services api-pods, work and node-exporter, and the single exporters and
+# node-exporter pod, and the monthly audit check's while it runs, as a
+# target, found by the A records of the headless
+# Services api-pods, work, node-exporter and audit-verify, and the single exporters and
 # Alertmanager by their Services; each verified under the workload's own
 # name over mutual TLS with the monitor certificate (ADR 0004). Rules are
 # compose's rules.yml.
@@ -85,6 +86,33 @@ scrape_configs:
       - names: [node-exporter]
         type: A
         port: 9100
+
+  # It listens on nothing, so a check that fails and starts again, and
+  # only that, stays a target that is down (AuditVerifyFailing).
+  - job_name: audit-verify
+    scheme: https
+    tls_config:
+      ca_file: /run/certs/ca.crt
+      cert_file: /run/certs/tls.crt
+      key_file: /run/certs/tls.key
+      server_name: audit-verify
+      min_version: TLS13
+    dns_sd_configs:
+      - names: [audit-verify]
+        type: A
+        port: 9090
+
+  # A dead Alertmanager mails nothing about itself (AlertmanagerDown).
+  - job_name: alertmanager
+    scheme: https
+    tls_config:
+      ca_file: /run/certs/ca.crt
+      cert_file: /run/certs/tls.crt
+      key_file: /run/certs/tls.key
+      server_name: alertmanager
+      min_version: TLS13
+    static_configs:
+      - targets: ["alertmanager:9093"]
 
   - job_name: blackbox-exporter
     scheme: https

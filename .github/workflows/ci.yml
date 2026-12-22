@@ -122,8 +122,8 @@ jobs:
         run: make test-go
 
       - name: Generated code is up to date
-        # go generate writes web/public/llms.txt too (internal/modules/mcp).
-        run: make generate-go && git add -N internal web/public && git diff --exit-code -- '*.gen.go' 'internal/*/postgres/gen/' 'web/public/llms.txt'
+        # What pnpm generates is the web job's to check.
+        run: make check-generated-go
 
       - name: Licenses
         run: make licenses-go

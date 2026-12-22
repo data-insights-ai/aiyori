@@ -9,7 +9,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+)
+
+// The upgrade.env of a v1.0.0 that stops the roles of a host on v0.9.3, and
+// of one that keeps them running.
+const (
+	stopping = "FROM=v0.9.0\nSTOP=v1.0.0\n"
+	running  = "FROM=v0.9.0\nSTOP=\n"
 )
 
 // upgrade is a release tag (v1.0.0 when empty) whose bundle holds a
@@ -49,6 +57,54 @@ type upgrade struct {
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	t.Helper()
+	h := u.host(t)
+	out, err := h.deploy(t, nil, "release", u.release())
+	if (err == nil) != u.wantOK {
+		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, out)
+	}
+	backup = h.backup
+	if u.backups != "" {
+		backup = takenBackup(u.backups, u.release())
+	}
+	return h.root, backup, out
+}
+
+// upgradeHost is the host of an upgrade before its release: its root, its
+// deploy/compose, its tools, the backup's directory without BACKUP_ROOT,
+// and the environment deploy.sh runs in.
+type upgradeHost struct {
+	root, compose, bin, backup string
+	env                        []string
+}
+
+// deploy runs the host's deploy.sh as a terminal does, in a process group
+// of its own, with more settings.
+func (h upgradeHost) deploy(t *testing.T, settings []string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), filepath.Join(h.compose, "deploy.sh"), args...)
+	cmd.Env = append(slices.Clone(h.env), settings...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// asBefore checks that the release before runs on the host again and
+// verified its audit chain last.
+func (h upgradeHost) asBefore(t *testing.T) {
+	t.Helper()
+	assertFile(t, filepath.Join(h.root, "deploy", "OLD"), "OLD")
+	assertFile(t, filepath.Join(h.compose, ".state", "release"), "v0.9.3\n")
+	assertFile(t, filepath.Join(h.compose, ".state", "audit-head"), "7:OLD:ab01:1\n")
+	if env := readFile(t, filepath.Join(h.compose, ".env")); !strings.HasSuffix(env, "\n"+imagesEnv("old")) {
+		t.Errorf(".env does not name the images before:\n%s", env)
+	}
+	if calls := composeCalls(t, h.root); !strings.Contains(calls[strings.LastIndex(calls, "promtool")+1:], "audit-verify -anchor ") {
+		t.Errorf("did not end with the audit chain:\n%s", calls)
+	}
+}
+
+func (u upgrade) host(t *testing.T) upgradeHost {
+	t.Helper()
 	origin, sha := originRepo(t)
 	root, host := newHost(t, "OLD")
 	u.before(t, host)
@@ -64,7 +120,7 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	tag := u.release()
 	files := releaseFiles(tag, imagesEnv("new"), certificate(tag, sha["a"]))
 	files["deploy-"+tag+".tar.gz"] = string(data)
-	backup = filepath.Join(root, "backup")
+	backup := filepath.Join(root, "backup")
 	bin := releaseShims(t, origin, map[string]map[string]string{tag: files})
 	if u.images != "" {
 		imageStore(t, bin, u.images, "")
@@ -73,16 +129,7 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if u.backups == "" {
 		env = append(env, "BACKUP_DIR="+backup)
 	}
-	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", tag)
-	cmd.Env = append(env, u.env(t)...)
-	b, err := cmd.CombinedOutput()
-	if (err == nil) != u.wantOK {
-		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
-	}
-	if u.backups != "" {
-		backup = takenBackup(u.backups, tag)
-	}
-	return root, backup, string(b)
+	return upgradeHost{root: root, compose: host, bin: bin, backup: backup, env: append(env, u.env(t)...)}
 }
 
 // release is the tag the upgrade deploys.
@@ -109,7 +156,7 @@ func (u upgrade) before(t *testing.T, host string) {
 	if u.running != "" {
 		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
 	}
-	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+	writeFile(t, filepath.Join(host, ".state", "audit-head"), "7:before:ab01:1\n")
 }
 
 // leaveOut takes line out of the script, which must hold it.
@@ -179,6 +226,18 @@ func (u upgrade) env(t *testing.T) []string {
 	return env
 }
 
+// auditCalls are the audit-verify runs among the compose calls.
+func auditCalls(t *testing.T, root string) string {
+	t.Helper()
+	var calls []string
+	for call := range strings.Lines(composeCalls(t, root)) {
+		if strings.Contains(call, "audit-verify") {
+			calls = append(calls, call)
+		}
+	}
+	return strings.Join(calls, "")
+}
+
 // composeCalls is what Compose was asked since the host was made.
 func composeCalls(t *testing.T, root string) string {
 	t.Helper()
@@ -198,7 +257,7 @@ func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
 	if !strings.HasPrefix(calls, "stop api work\n") {
 		t.Errorf("did not stop api and work first:\n%s", calls)
 	}
-	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor head-before\n") {
+	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor 7:before:ab01:1\n") {
 		t.Errorf("did not verify the chain against the kept head:\n%s", calls)
 	}
 	if _, err := os.Stat(filepath.Join(backup, "stopped")); err != nil {
@@ -206,7 +265,7 @@ func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
 	}
 	host := filepath.Join(root, "deploy", "compose")
 	assertFile(t, filepath.Join(host, ".state", "release"), "v1.0.0\n")
-	assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-NEW\n")
+	assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:NEW:ab01:1\n")
 }
 
 // A host that runs STOP or a later release, or a release that names no
@@ -279,7 +338,12 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 			assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
 			assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
 			assertFile(t, filepath.Join(host, ".state", "release"), "v0.9.3\n")
-			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+			// The chain of the release put back is verified against the
+			// head it was backed up with.
+			if !strings.HasSuffix(strings.TrimSpace(auditCalls(t, root)), "-anchor 7:before:ab01:1") {
+				t.Errorf("did not end with the audit chain:\n%s", calls)
+			}
+			assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:OLD:ab01:1\n")
 		})
 	}
 }

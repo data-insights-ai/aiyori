@@ -398,7 +398,8 @@ func TestPrometheusScrapesEveryReplicaOverMutualTLS(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"alertmanager", "api", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
+	// Alertmanager twice: scraped, and sent the alerts.
+	want := []string{"alertmanager", "alertmanager", "api", "audit-verify", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
 	if slices.Sort(jobs); !slices.Equal(jobs, want) {
 		t.Errorf("Prometheus scrapes %v, want %v", jobs, want)
 	}

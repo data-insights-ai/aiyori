@@ -4,6 +4,9 @@
 # deploy.sh applies it once the Deployments rolled out, reads the head it
 # prints and keeps it; a chain that fails the check fails the deploy. It
 # acts for the api: its login and certificate, and the audit keys alone.
+# deploy.sh also makes the monthly CronJob audit-verify of this Job's spec
+# (monthly_audit), so the two never differ, and the Service below shows
+# its pod to Prometheus while it runs (AuditVerifyFailing).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -71,3 +74,16 @@ spec:
               - secret: { name: audit-cursor-key, items: [{ key: audit_cursor_key, path: audit_cursor_key }] }
               - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }
               - secret: { name: audit-cut-verifying-key, items: [{ key: audit_cut_verifying_key, path: audit_cut_verifying_key }] }
+---
+# The pod of the check while it runs, by DNS for Prometheus. It listens on
+# nothing: the check that fails and starts again stays a target that is down.
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-verify
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app.kubernetes.io/name: audit-verify }
+  ports:
+    - { name: metrics, port: 9090 }

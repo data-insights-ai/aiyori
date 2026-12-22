@@ -3,6 +3,8 @@
 # Deploys an overlay without a person (ADR 0034), as a sequence of Jobs:
 #
 #   deploy/kubernetes/deploy.sh <overlay directory> [vX.Y.Z]
+#   deploy/kubernetes/deploy.sh rollback <overlay directory>   # the release before, with its database after a stop
+#   deploy/kubernetes/deploy.sh restore <overlay directory>    # the Job backup's database under the running release
 #
 # 1. With a version: the release's deploy/upgrade.env against the release
 #    the namespace runs (its record, step 6; without one, the tag of its
@@ -26,8 +28,10 @@
 #    current key-encryption keys; then the Deployments, which roll their
 #    pods; then audit-verify against the head kept last, and first-admin
 #    where the overlay has it.
-# 6. The record of the deploy: the version, the new head, the ACL's
-#    checksum and the manifests, for the way back. A namespace of its own
+# 6. The monthly check of the audit chain (monthly_audit), and the record
+#    of the deploy: the version, the new head, the ACL's
+#    checksum and the manifests, and the same of the release it replaced,
+#    for rollback. A namespace of its own
 #    keeps it as its ConfigMap release; an instance on a shared platform
 #    as release-<instance> in the platform's namespace, out of the
 #    tenant's reach.
@@ -38,29 +42,66 @@
 # (platform/) and restore put the backup's database back, decrypted
 # here; then the recorded manifests of the release before are applied
 # again, refused when an object lies outside the instance's
-# namespaces (confined).
+# namespaces (confined). A signal (HUP, INT, TERM) is such a failure; once
+# nobody reads the output, it goes to deploy/kubernetes/.state/deploy.log.
+#
+# rollback goes back by hand to the release the record names as the one
+# before: as that way back, with the restore when that upgrade had stopped
+# it, then audit-verify against the head of then. restore puts the last Job
+# backup's database under the running release, which migrates it. Both need
+# only the overlay, and run again from the start when they were stopped.
+# Where the provider backs the database up, the operator restores it first
+# and says so with DATABASE_RESTORED=yes; a deploy then starts the audit
+# chain from the restored one and keeps the old head in the record.
 # Migrations are expand-only, so without a stop the running release keeps
 # working until its pods are replaced. KUBECTL names the client (default
 # kubectl); it reads the manifests on stdin. Run from the repository root
 # or a release bundle.
 set -eu
-overlay=${1:?usage: deploy.sh <overlay> [vX.Y.Z]}
+usage="usage: deploy.sh <overlay> [vX.Y.Z] | rollback <overlay> | restore <overlay>"
+command=deploy
+case "${1:-}" in rollback | restore) command=$1; shift; [ $# = 1 ] || { echo "$usage" >&2; exit 2; } ;; esac
+overlay=${1:?$usage}
 version=${2:-}
 here=$(dirname "$0")
 kubectl=${KUBECTL:-kubectl}
-manifests=$(mktemp)
-previous=$(mktemp)
-platform=$(mktemp)
-decrypted=$(mktemp)
-sandbox=$(mktemp)
-recorded=$(mktemp)
-trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"' EXIT
+# Everything temporary lies here, generated keys too (push_keys), and goes
+# with the script however it ends.
+umask 077
+work=$(mktemp -d)
+manifests=$work/manifests previous=$work/previous platform=$work/platform
+decrypted=$work/decrypted sandbox=$work/sandbox recorded=$work/recorded
+for f in "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"; do : >"$f"; done
+# undo is what a failure leaves to do: nothing yet, or back. A shell that a
+# signal ends may skip its EXIT trap (dash) or run it with status 0: it
+# exits by itself instead.
+undo=
+trap 'status=$?; [ "$status" -eq 0 ] || [ -z "$undo" ] || { unattended "$status"; "$undo"; }; rm -rf "$work"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
+
+# unattended <status>: a way back runs to its end: no further signal
+# stops it (restore has its own answer to one), and its output goes to
+# .state/deploy.log once nobody can read it, since a write that fails
+# would stop it too.
+unattended() {
+	trap '' HUP INT PIPE TERM
+	case $1 in
+	129 | 141) ;;
+	*) if echo "deploy.sh: the deploy did not finish (status $1)" >&2; then return 0; fi ;;
+	esac
+	mkdir -p "$here/.state"
+	exec >>"$here/.state/deploy.log" 2>&1
+	echo "deploy.sh: $(date): the deploy was cut off (status $1)"
+}
 # shellcheck source=../upgrade.sh
 . "$here/../upgrade.sh"
 # A release only: a pre-release deploys to a Compose host
 # (deploy/OPERATIONS.md, Pre-releases), since CLUSTER names the release,
 # which a cluster's part at its pre-release would not satisfy.
-[ -z "$version" ] || is_version "$version" || { echo "usage: deploy.sh <overlay> [vX.Y.Z]" >&2; exit 2; }
+[ -z "$version" ] || is_version "$version" || { echo "$usage" >&2; exit 2; }
 # The Jobs of the sequence, each labeled aiyori.io/job with its name.
 jobs="backup migrate rekey close-anonymous-polls audit-verify first-admin restore-check restore"
 
@@ -200,7 +241,8 @@ run_platform_job() {
 # are and says how to watch the restore (restore_left); only the Job's
 # activeDeadlineSeconds ends it.
 restore() {
-	trap 'end_restore; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"; exit 130' INT TERM
+	# shellcheck disable=SC2086 # the signals' names
+	trap 'end_restore; trap - EXIT; rm -rf "$work"; exit 130' $signals
 	if ! start restore-check || ! stream restore-check; then
 		echo "deploy.sh: the backup does not match its SHA256SUMS, decrypt with BACKUP_IDENTITY or read as a dump; the database is as migrate left it" >&2
 		end_restore
@@ -212,7 +254,8 @@ restore() {
 		end_restore
 		return 1
 	fi
-	trap 'restore_left "deploy.sh was interrupted"; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"; exit 130' INT TERM
+	# shellcheck disable=SC2086
+	trap 'restore_left "deploy.sh was interrupted" || :; trap - EXIT; rm -rf "$work"; exit 130' $signals
 	if has_platform reset && ! run_platform_job reset 30m; then
 		restore_left "the Job reset failed"
 		return 1
@@ -221,8 +264,13 @@ restore() {
 		restore_left "the restore did not complete"
 		return 1
 	fi
-	trap - INT TERM
+	# shellcheck disable=SC2086
+	trap '' $signals
 }
+
+# signals: those that stop restore. In the way back of a deploy the end of
+# the terminal is not one of them (unattended).
+signals="INT TERM"
 
 # start <job>: the Job anew and its pod running, waiting for its input.
 start() {
@@ -281,7 +329,7 @@ restore_left() {
 	deploy.sh: $1 once the reset had started: count the database as dropped. The Jobs reset and restore are left as they are; the Job restore is $(restore_state). Follow it:
 	  kubectl -n $ns wait --for=condition=complete job/restore --timeout=12h
 	  kubectl -n $ns logs -f job/restore
-	Once it completed, deploy ${running:-the release before} again; the api and the work role stay stopped until then. Its activeDeadlineSeconds ends it. If it failed, restore by hand (deploy/OPERATIONS.md, Roll back), then delete it: kubectl -n $ns delete job restore
+	Once it completed, run this again with DATABASE_RESTORED=yes: $again; the api and the work role stay stopped until then. Its activeDeadlineSeconds ends it. If it failed, delete it (kubectl -n $ns delete job restore) and run the same without DATABASE_RESTORED (deploy/OPERATIONS.md, Roll back on a cluster)
 	MSG
 }
 
@@ -323,13 +371,13 @@ back() {
 		return
 	fi
 	if [ "$plan" = stop ] && [ "$stopped" = 1 ] && [ "$backed_up" = 0 ]; then
-		echo "deploy.sh: the api and the work role stay stopped: restore the database's backup, then deploy ${running:-the release before}" >&2
+		echo "deploy.sh: the api and the work role stay stopped: restore the database's backup, then run DATABASE_RESTORED=yes $again" >&2
 		return
 	fi
 	if [ "$plan" = stop ] && [ "$backed_up" = 1 ]; then
 		stop_roles || :
 		if ! restore; then
-			echo "deploy.sh: the restore failed; the api and the work role stay stopped (deploy/OPERATIONS.md, Many instances on one platform)" >&2
+			echo "deploy.sh: the restore failed; the api and the work role stay stopped (deploy/OPERATIONS.md, Roll back on a cluster)" >&2
 			return
 		fi
 	fi
@@ -346,11 +394,253 @@ back() {
 		close_anonymous_polls "$manifests"
 	fi
 	if $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$recorded" && rollouts; then
+		monthly_audit "$recorded"
 		echo "deploy.sh: rolled back; the release before runs again" >&2
 	else
-		echo "deploy.sh: the rollback failed too (deploy/OPERATIONS.md, Many instances on one platform)" >&2
+		echo "deploy.sh: the rollback failed too (deploy/OPERATIONS.md, Roll back on a cluster)" >&2
 	fi
 }
+
+# monthly_audit <manifests>: the CronJob audit-verify, the Job of that name
+# on the first of each month, made of its spec here, so an overlay changes
+# both at once. A check that fails starts again until it verifies, a month
+# at most: its pod stays, and is the target AuditVerifyFailing sees down.
+# A credential that may not write CronJobs is named and stops nothing.
+monthly_audit() {
+	awk -v ns="$ns" '
+		function flush() { if (job && spec != "") printf "%s", head spec; job = 0; inspec = 0; spec = "" }
+		BEGIN {
+			head = "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: audit-verify\n  namespace: " ns "\n" \
+				"  labels:\n    app.kubernetes.io/name: audit-verify\n    app.kubernetes.io/part-of: aiyori\n" \
+				"spec:\n  schedule: \"0 4 1 * *\"\n  concurrencyPolicy: Replace\n  successfulJobsHistoryLimit: 1\n  failedJobsHistoryLimit: 1\n" \
+				"  jobTemplate:\n    spec:\n      backoffLimit: 10000\n"
+		}
+		/^---/ { flush(); next }
+		/^    aiyori.io\/job: audit-verify$/ { job = 1 }
+		/^spec:/ { inspec = 1; next }
+		/^[^ ]/ { inspec = 0 }
+		inspec && /^  backoffLimit: / { next }
+		inspec { sub(/^      restartPolicy: Never$/, "      restartPolicy: OnFailure"); spec = spec "    " $0 "\n" }
+		END { flush() }' "$1" >"$work/cronjob"
+	[ ! -s "$work/cronjob" ] || $kubectl apply --server-side --force-conflicts -f - <"$work/cronjob" >/dev/null ||
+		echo "deploy.sh: the monthly check of the audit chain is not scheduled: this credential needs get, create and patch on cronjobs.batch in $ns" >&2
+}
+
+# api_image <manifests>: the image of the Deployment api.
+api_image() {
+	awk '/^---/ { kind = name = "" } /^kind: / { kind = $2 } /^  name: / { name = $2 }
+		kind == "Deployment" && name == "api" && /^ *(- )?image: / { print $NF; exit }' "$1"
+}
+
+# image_version: the vX.Y.Z an image reference is tagged with.
+image_version() { sed -n 's/^[^@]*:\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\(@.*\)\{0,1\}$/\1/p'; }
+
+# deployed_version: the release a deploy without a version puts there: the
+# recorded one while the api's image stays, else the image's tag. An image
+# by digest names none; the record then says so, and the next upgrade
+# stops the roles first, the safe side.
+deployed_version() {
+	image=$(api_image "$manifests")
+	if [ -n "$running" ] && [ -s "$previous" ] && gunzip <"$previous" >"$work/current" && [ "$(api_image "$work/current")" = "$image" ]; then
+		echo "$running"
+		return
+	fi
+	tagged=$(printf '%s\n' "$image" | image_version)
+	[ -n "$tagged" ] || echo "deploy.sh: neither a version was given nor does the api's image name one, so the record has none: deploy with vX.Y.Z" >&2
+	echo "$tagged"
+}
+
+# anchor <head or empty>: the head audit-verify checks the chain against,
+# in the ConfigMap release of the instance's namespace. On a shared
+# platform that is a copy of the head the platform kept; a tenant who
+# changes it before the Job reads it only fails the deploy, which goes back
+# to the release the platform recorded.
+anchor() {
+	if [ "$state_ns" != "$ns" ] || [ -z "$present" ]; then
+		$kubectl -n "$ns" create configmap release --from-literal=audit-head="$1" --dry-run=client -o yaml |
+			$kubectl apply --server-side --force-conflicts -f -
+	elif [ "$last_head" != "$1" ]; then
+		$kubectl -n "$ns" patch configmap release --type merge -p "{\"data\":{\"audit-head\":\"$1\",\"replaced-audit-head\":\"$replaced_head\"}}"
+	fi
+}
+
+# verify_audit <manifests>: the Job audit-verify, and the head it prints in
+# head. The log is the instance's namespace's, so a tenant's to influence:
+# only a head goes on from here.
+verify_audit() {
+	run_job audit-verify 10m "$1" || return 1
+	head=$($kubectl -n "$ns" logs job/audit-verify | tail -n 1)
+	is_audit_head "$head" || { echo "deploy.sh: audit-verify ended its log with no head" >&2; return 1; }
+	# An empty chain's head anchors nothing, and a chain that had entries is
+	# never empty again: also a restored one starts with some.
+	case $head/${last_head:-0:} in 0:*/0:*) ;; 0:*) echo "deploy.sh: audit-verify saw no entry, but the chain had some" >&2; return 1 ;; esac
+}
+
+# waive_anchor <why>: the chain is verified from its start, so entries
+# removed from its end before now do not show: said, kept in the record
+# (anchor-waived, and the head before as replaced-audit-head) and, for the
+# cluster's own monitoring, a Warning event AuditAnchorWaived on the
+# ConfigMap release. A credential that may not write events only loses that.
+waive_anchor() {
+	echo "deploy.sh: WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR: $1. Entries removed from its end before now do not show; compare with a head kept elsewhere (deploy/OPERATIONS.md, Audit log)" >&2
+	[ -z "$last_head" ] || replaced_head=$last_head
+	waived=$(date +%s)
+	now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	printf '%s\n' 'apiVersion: v1' 'kind: Event' 'type: Warning' 'reason: AuditAnchorWaived' \
+		'message: The audit chain was verified without the head kept before (deploy/OPERATIONS.md, Audit log).' \
+		"metadata: { name: audit-anchor-waived-$waived, namespace: $ns }" \
+		"involvedObject: { apiVersion: v1, kind: ConfigMap, name: release, namespace: $ns }" \
+		'source: { component: deploy.sh }' "firstTimestamp: $now" "lastTimestamp: $now" 'count: 1' |
+		$kubectl apply --server-side -f - >/dev/null || echo "deploy.sh: no event AuditAnchorWaived: this credential may not write events in $ns" >&2
+}
+
+# anchor_monthly: the new head for the monthly check too, which reads it
+# from the instance's namespace, where a shared platform keeps no record.
+anchor_monthly() { [ "$state_ns" = "$ns" ] || anchor "$head" >/dev/null; }
+
+# kept_field <jsonpath>: recorded, but a read that fails stops the script:
+# a head that cannot be read is not one that was never kept, and the chain
+# would go unchecked against it.
+kept_field() { [ -z "$present" ] || $kubectl -n "$state_ns" get configmap "$state_cm" -o "jsonpath=$1"; }
+
+# read_record: what the record keeps besides the running release: the
+# head kept last, the ACL's checksum, the way back (before_*) and the head
+# kept when the Job backup last ran. All of it is written back into the
+# record (write_record), so a value that is not what it should be stops
+# the script before anything changes.
+read_record() {
+	present=$($kubectl -n "$state_ns" get configmap "$state_cm" --ignore-not-found -o name)
+	last_head=$(kept_field '{.data.audit-head}')
+	last_acl=$(kept_field '{.data.redis-acl}')
+	before_version=$(kept_field '{.data.previous-version}')
+	before_head=$(kept_field '{.data.previous-audit-head}')
+	before_stopped=$(kept_field '{.data.previous-stopped}')
+	recorded '{.binaryData.previous-manifests\.gz}' | base64 -d >"$work/before" 2>/dev/null || : >"$work/before"
+	backup_head=$(kept_field '{.data.backup-audit-head}')
+	replaced_head=$(kept_field '{.data.replaced-audit-head}')
+	waived=$(kept_field '{.data.anchor-waived}')
+	bad=
+	for h in "$last_head" "$before_head" "$backup_head" "$replaced_head"; do
+		[ -z "$h" ] || is_audit_head "$h" || bad="an audit head"
+	done
+	[ -z "$before_version" ] || is_version "$before_version" || bad="previous-version"
+	case $before_stopped in "" | yes) ;; *) bad="previous-stopped" ;; esac
+	case $last_acl$waived in *[!0-9]*) bad="redis-acl or anchor-waived" ;; esac
+	[ -z "$bad" ] || {
+		echo "deploy.sh: refused, $bad in the ConfigMap $state_cm of $state_ns is not what deploy.sh writes there: find out who changed it (deploy/OPERATIONS.md, Audit log)" >&2
+		exit 1
+	}
+}
+
+# write_record <version> <head> <gzipped manifests>: the record, whole.
+# kubectl writes the values, so none of them can become a field of its own,
+# and the manifests follow as base64 on stdin: $kubectl may run where
+# their files are not (make k8s-smoke runs it in the cluster's node). It
+# holds no secret.
+write_record() {
+	$kubectl -n "$state_ns" create configmap "$state_cm" --from-literal=version="$1" --from-literal=audit-head="$2" \
+		--from-literal=redis-acl="${acl:-$last_acl}" --from-literal=previous-version="$before_version" \
+		--from-literal=previous-audit-head="$before_head" --from-literal=previous-stopped="$before_stopped" \
+		--from-literal=backup-audit-head="$backup_head" --from-literal=replaced-audit-head="$replaced_head" \
+		--from-literal=anchor-waived="$waived" \
+		--dry-run=client -o yaml >"$work/record"
+	{
+		cat "$work/record"
+		printf 'binaryData:\n  manifests.gz: "%s"\n  previous-manifests.gz: "%s"\n' "$(base64 <"$3" | tr -d '\n')" "$(base64 <"$work/before" | tr -d '\n')"
+	} | $kubectl apply --server-side --force-conflicts -f -
+}
+
+# backup_replaces: the Job backup is about to replace the volume's last
+# backup. The record then names the head that belongs to the new one, and
+# no longer a way back that needs the old.
+backup_replaces() {
+	backup_head=$last_head
+	set -- "\"backup-audit-head\":\"$backup_head\""
+	if [ "$before_stopped" = yes ]; then
+		before_version='' before_head='' before_stopped=''
+		: >"$work/before"
+		set -- "$1,\"previous-version\":\"\",\"previous-audit-head\":\"\",\"previous-stopped\":\"\"},\"binaryData\":{\"previous-manifests.gz\":\"\""
+	fi
+	[ -z "$present" ] ||
+		$kubectl -n "$state_ns" patch configmap "$state_cm" --type merge -p "{\"data\":{$1}}"
+}
+
+# by_hand: the commands rollback and restore (the head of this file).
+by_hand() {
+	read_record
+	recorded '{.binaryData.manifests\.gz}' | base64 -d >"$previous" 2>/dev/null || : >"$previous"
+	# The Jobs are the running release's, whatever tree this runs from.
+	if [ -s "$previous" ] && gunzip <"$previous" >"$recorded" && confined "$recorded"; then
+		cp "$recorded" "$manifests"
+	else
+		echo "deploy.sh: no deploy of $ns is recorded that $command could start from; deploy its release with its overlay" >&2
+		exit 1
+	fi
+	if [ "$command" = rollback ]; then
+		to=$before_version database=$before_stopped kept=$before_head
+		if [ ! -s "$work/before" ] || ! gunzip <"$work/before" >"$recorded" || ! confined "$recorded"; then
+			echo "deploy.sh: the record of $ns names no release to go back to: 0.5.0 and older kept none, a rollback leaves none, and a later Job backup replaced the one it needed (deploy/OPERATIONS.md, Roll back on a cluster)" >&2
+			exit 1
+		fi
+		cp "$work/before" "$previous"
+	else
+		to=$running database=yes kept=$backup_head
+		# The deploy that took the backup kept the head with it, unless it
+		# was the first here, which backed up an empty database.
+		[ -n "$kept" ] || [ -z "$running" ] || older "$running" v0.5.1 || {
+			echo "deploy.sh: refused, the record of $ns holds no audit head for the last Job backup: it was taken before this namespace had data, or the record was changed" >&2
+			exit 1
+		}
+	fi
+	if [ "$database" = yes ] && [ "${DATABASE_RESTORED:-}" != yes ]; then
+		has backup || {
+			echo "deploy.sh: $overlay has no Job backup: restore the database's own backup from before the upgrade, then run DATABASE_RESTORED=yes $again" >&2
+			exit 1
+		}
+		no_leftover_restore
+		way_back
+	fi
+	undo=unfinished
+	if [ "$database" = yes ]; then
+		stop_roles
+		[ "${DATABASE_RESTORED:-}" = yes ] || {
+			signals="HUP INT TERM"
+			restore || exit 1
+			trap 'exit 129' HUP
+			trap 'exit 130' INT
+			trap 'exit 143' TERM
+		}
+		[ "$last_head" = "$kept" ] || replaced_head=$last_head
+		case $kept in "" | 0:*) waive_anchor "no audit head was kept with the database put back" ;; esac
+	else
+		kept=$last_head
+		knows_anonymous_polls "$recorded" || close_anonymous_polls "$manifests"
+	fi
+	if [ "$command" = restore ]; then
+		run_job migrate 15m "$recorded"
+		run_job rekey 10m "$recorded"
+	fi
+	$kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$recorded"
+	rollouts
+	monthly_audit "$recorded"
+	if [ "$command" = rollback ]; then
+		before_version='' before_head='' before_stopped=''
+		: >"$work/before"
+	fi
+	anchor "$kept"
+	write_record "$to" "$kept" "$previous"
+	undo=
+	if ! verify_audit "$recorded"; then
+		echo "deploy.sh: ${to:-the release} runs, but its audit chain does not verify against the head kept with that database: treat it as an incident (deploy/OPERATIONS.md, Audit log)" >&2
+		exit 1
+	fi
+	write_record "$to" "$head" "$previous"
+	anchor_monthly
+	echo "$command: ${to:-the recorded release} runs in $ns; audit chain verified, head kept in the ConfigMap $state_cm of $state_ns"
+}
+
+# unfinished: rollback or restore stopped halfway.
+unfinished() { echo "deploy.sh: the $command did not finish; run it again: $again" >&2; }
 
 # push_keys: every key the ExternalSecrets read that the store lacks,
 # generated as deploy/compose/secrets.sh generates a host's, written
@@ -364,7 +654,8 @@ push_keys() {
 	grep -q '^kind: ExternalSecret$' "$manifests" || return 0
 	store=$(awk '/^ *secretStoreRef:$/ { getline k; getline n; sub(/.*kind: /, "", k); sub(/.*name: /, "", n); print k, n; exit }' "$manifests")
 	keys=$(sed -n 's/^ *key: aiyori\/\([a-z0-9_]*\)$/\1/p' "$manifests" | sort -u)
-	generated=$(mktemp -d)
+	generated=$work/generated
+	mkdir "$generated"
 	"$here/../compose/secrets.sh" "$generated"
 	{
 		printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: keys-new\n  namespace: %s\ntype: Opaque\ndata:\n' "$ns"
@@ -394,7 +685,7 @@ push_keys() {
 restart_redis() {
 	$kubectl -n "$ns" get deployment/redis >/dev/null 2>&1 || return 0
 	acl=$($kubectl -n "$ns" get secret redis-users-acl -o 'jsonpath={.data.redis_users_acl}' | cksum | cut -d ' ' -f 1)
-	[ "$acl" != "$(recorded '{.data.redis-acl}')" ] || return 0
+	[ "$acl" != "$last_acl" ] || return 0
 	$kubectl -n "$ns" rollout restart deployment/redis
 	$kubectl -n "$ns" rollout status deployment/redis --timeout=5m
 }
@@ -419,6 +710,10 @@ ns=$(namespace_of Deployment api)
 confined "$manifests"
 state_ns=$ns state_cm=release
 [ ! -s "$platform" ] || state_ns=$pns state_cm=release-$instance
+# What finishes a way back this script could not: after a failed deploy the
+# record still names the release before as the running one.
+again="deploy/kubernetes/deploy.sh restore $overlay"
+[ "$command" != rollback ] || again="deploy/kubernetes/deploy.sh rollback $overlay"
 running=$(recorded '{.data.version}')
 # A namespace deployed before the record (0.2.0 and older) runs the
 # release its api's image is tagged with or, for an image pinned by
@@ -428,12 +723,55 @@ running=$(recorded '{.data.version}')
 # Deployment is no source for it. Without either the upgrade stops the
 # release before, the safe side.
 if [ -z "$running" ] && [ ! -s "$platform" ]; then
-	running=$($kubectl -n "$ns" get deployment/api -o 'jsonpath={.spec.template.spec.containers[0].image}' 2>/dev/null |
-		sed -n 's/^[^@]*:\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\(@.*\)\{0,1\}$/\1/p' || :)
+	running=$($kubectl -n "$ns" get deployment/api -o 'jsonpath={.spec.template.spec.containers[0].image}' 2>/dev/null | image_version || :)
 	[ -n "$running" ] || running=${RUNNING:-}
 fi
 if [ -n "$running" ] && ! is_version "$running"; then
 	echo "deploy.sh: refused, the recorded release is no vX.Y.Z" >&2
+	exit 1
+fi
+backed_up=0
+stopped=0
+migrating=0
+replicas=
+
+# no_leftover_restore: a Job restore an earlier deploy left after its reset
+# is the operator's (restore_left): one that completed goes with the next
+# backup, any other stops this command before anything changes.
+no_leftover_restore() {
+	[ -n "$($kubectl -n "$ns" get job restore --ignore-not-found -o name 2>/dev/null)" ] && [ "$(restore_state)" != complete ] || return 0
+	echo "deploy.sh: the Job restore of an earlier way back is $(restore_state) in $ns, after its reset dropped the database: follow it (deploy/OPERATIONS.md, Roll back on a cluster), then delete it: kubectl -n $ns delete job restore" >&2
+	exit 1
+}
+
+# way_back: everything the restore of the Job backup needs, checked before
+# anything changes: the identity, one of the ConfigMap's keys; age on this
+# machine; and the right to exec and attach in the instance's namespace, the
+# only rights it needs beyond applying the Jobs.
+way_back() {
+	refuse() { echo "deploy.sh: the way back restores the backup's database: $1 (deploy/OPERATIONS.md, Backup and restore)" >&2; exit 1; }
+	[ -r "${BACKUP_IDENTITY:-}" ] || refuse "run again with BACKUP_IDENTITY naming the age identity file"
+	command -v age >/dev/null && command -v age-keygen >/dev/null || refuse "install age (age and age-keygen) on this machine"
+	key=$(age-keygen -y "$BACKUP_IDENTITY") && recipients | grep -qxF "$key" ||
+		refuse "BACKUP_IDENTITY is no age identity file (age-keygen; not SSH, plugin or passphrase-protected), or its public key is none of the ConfigMap backup-recipients"
+	# kubectl 1.30 and later open exec and attach over WebSockets, which
+	# the API server authorizes as get; older ones as create.
+	for r in pods/exec pods/attach; do
+		for verb in get create; do
+			$kubectl auth can-i "$verb" "$r" -n "$ns" >/dev/null || refuse "this credential may not $verb $r in $ns"
+		done
+	done
+}
+
+if [ "$command" != deploy ]; then
+	by_hand
+	exit
+fi
+read_record
+# The database that release needs is gone since the upgrade: applied like
+# this it would start on the newer schema.
+if [ -n "$version" ] && [ "$version" = "$before_version" ] && [ "$before_stopped" = yes ] && [ "${DATABASE_RESTORED:-}" != yes ]; then
+	echo "deploy.sh: refused, $version was stopped for the upgrade to $running and cannot use its database: deploy/kubernetes/deploy.sh rollback $overlay goes back with the backup's (deploy/OPERATIONS.md, Roll back on a cluster)" >&2
 	exit 1
 fi
 plan=go
@@ -450,36 +788,13 @@ if [ "$plan" = stop ] && ! has backup && [ "${BACKUP_TAKEN:-}" != yes ]; then
 fi
 # The Job backup encrypts to the overlay's ConfigMap backup-recipients and
 # writes nothing without a key there. A release that stops the one before
-# goes back through that backup (restore), so everything that way back
-# needs is checked here, before anything changes: the identity, one of
-# the ConfigMap's keys; age on this machine; and the right to exec and
-# attach in the instance's namespace, the only rights it needs beyond
-# applying the Jobs.
+# goes back through that backup (way_back).
 if has backup && [ -z "$(recipients)" ]; then
 	echo "deploy.sh: $overlay has no age public key (age1..., from age-keygen; SSH and plugin keys are not supported) in its ConfigMap backup-recipients; one per line, plain LF lines without trailing spaces (deploy/OPERATIONS.md, Backup and restore)" >&2
 	exit 1
 fi
-# A Job restore an earlier deploy left after its reset is the operator's
-# (restore_left): one that completed goes with the next backup, any other
-# stops this deploy before anything changes.
-if has backup && [ -n "$($kubectl -n "$ns" get job restore --ignore-not-found -o name 2>/dev/null)" ] && [ "$(restore_state)" != complete ]; then
-	echo "deploy.sh: the Job restore of an earlier way back is $(restore_state) in $ns, after its reset dropped the database: follow it or restore by hand (deploy/OPERATIONS.md, Roll back), then delete it: kubectl -n $ns delete job restore" >&2
-	exit 1
-fi
-if [ "$plan" = stop ] && has backup; then
-	way_back() { echo "deploy.sh: $version stops the release before, and a failure restores the backup's database: $1 (deploy/OPERATIONS.md, Backup and restore)" >&2; exit 1; }
-	[ -r "${BACKUP_IDENTITY:-}" ] || way_back "run again with BACKUP_IDENTITY naming the age identity file"
-	command -v age >/dev/null && command -v age-keygen >/dev/null || way_back "install age (age and age-keygen) on this machine"
-	key=$(age-keygen -y "$BACKUP_IDENTITY") && recipients | grep -qxF "$key" ||
-		way_back "BACKUP_IDENTITY is no age identity file (age-keygen; not SSH, plugin or passphrase-protected), or its public key is none of the ConfigMap backup-recipients"
-	# kubectl 1.30 and later open exec and attach over WebSockets, which
-	# the API server authorizes as get; older ones as create.
-	for r in pods/exec pods/attach; do
-		for verb in get create; do
-			$kubectl auth can-i "$verb" "$r" -n "$ns" >/dev/null || way_back "this credential may not $verb $r in $ns"
-		done
-	done
-fi
+! has backup || no_leftover_restore
+if [ "$plan" = stop ] && has backup; then way_back; fi
 # The cluster's part (sandbox/cluster: OpenSandbox's CRDs, the admission
 # policies) must be at least the release this one's controller and
 # policies were written for. An overlay that holds it applies it in step
@@ -513,11 +828,7 @@ push_keys
 restart_redis
 ! has_platform provision || run_platform_job provision
 
-backed_up=0
-stopped=0
-migrating=0
-replicas=
-trap 'status=$?; [ "$status" -eq 0 ] || back; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"' EXIT
+undo=back
 # Going back to a release before anonymous polls, the running release,
 # which knows them, closes them first with its recorded Job.
 if [ -n "$version" ] && older "$version" "$anonymous_polls_since" && [ -s "$previous" ]; then
@@ -536,6 +847,7 @@ if has backup; then
 	# A check an interrupted deploy left, or a restore that completed, would
 	# hold the volume; any other restore stopped this deploy above.
 	end_restore
+	backup_replaces
 	run_job backup 30m
 	backed_up=1
 fi
@@ -547,24 +859,32 @@ run_job rekey
 # and work at zero after the migration ran.
 $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$manifests"
 rollouts
-# audit-verify reads its anchor from the ConfigMap release of the
-# namespace, empty on a first deploy; on a shared platform it is the head
-# the platform kept. A tenant who changes it before the Job reads it only
-# fails the deploy, which goes back to the release the platform recorded.
-if [ "$state_ns" != "$ns" ] || [ -z "$(recorded '{.metadata.name}')" ]; then
-	$kubectl -n "$ns" create configmap release --from-literal=audit-head="$(recorded '{.data.audit-head}')" --dry-run=client -o yaml |
-		$kubectl apply --server-side --force-conflicts -f -
+kept=$last_head
+running_head=$kept
+if [ "${DATABASE_RESTORED:-}" = yes ]; then
+	# The head names entries the restored database need not have.
+	kept=
+	waive_anchor "the operator says that the database was restored (DATABASE_RESTORED)"
+elif [ -z "$kept" ] && [ -n "$present" ]; then
+	waive_anchor "the record of $ns holds no audit head"
 fi
-run_job audit-verify
-head=$($kubectl -n "$ns" logs job/audit-verify | tail -n 1)
-[ -n "$head" ] || { echo "deploy.sh: audit-verify printed no head" >&2; exit 1; }
+anchor "$kept"
+verify_audit "$manifests"
 # A first admin's invitation that fails (its mail) leaves the release
 # running; the next deploy invites again.
 ! has first-admin || run_job first-admin || echo "deploy.sh: the first admin was not invited; the release runs, the next deploy tries again" >&2
 
-gzip -9n <"$manifests" >"$previous"
-# On stdin: $kubectl may run where this file is not (make k8s-smoke runs it
-# in the cluster's node).
-$kubectl -n "$state_ns" create configmap "$state_cm" --from-literal=version="$version" --from-literal=audit-head="$head" --from-literal=redis-acl="${acl:-}" \
-	--from-file=manifests.gz=/dev/stdin --dry-run=client -o yaml <"$previous" | $kubectl apply --server-side --force-conflicts -f -
+monthly_audit "$manifests"
+
+[ -n "$version" ] || version=$(deployed_version)
+# The same release again keeps the way back it has.
+if [ -z "$version" ] || [ "$version" != "$running" ]; then
+	before_version=$running before_head=$running_head before_stopped=
+	[ "$plan" != stop ] || before_stopped=yes
+	cp "$previous" "$work/before"
+fi
+gzip -9n <"$manifests" >"$recorded"
+write_record "$version" "$head" "$recorded"
+undo=
+anchor_monthly
 echo "deployed: ${version:-$overlay} into $ns; audit chain verified, head kept in the ConfigMap $state_cm of $state_ns"

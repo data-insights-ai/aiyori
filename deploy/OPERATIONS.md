@@ -393,8 +393,9 @@ release a host runs is the one recorded in `.state/release`; a host
 deployed before that record (0.2.0 and older) runs the one its api's
 image names (`org.opencontainers.image.version`).
 Then it takes a backup with `backup.sh` into `BACKUP_DIR` (default
-`/var/backups/aiyori/<date>-before-<tag>`), keeps the running images
-there as `images.env.previous`, the running `deploy/` as
+`/var/backups/aiyori/<date>-before-<tag>`, with the time after it when
+that exists, so a release that failed can be tried again the same day),
+keeps the running images there as `images.env.previous`, the running `deploy/` as
 `deploy.previous.tar.gz`, the running release as `release.previous` and,
 after a stop, the mark `stopped`, unpacks the bundle's `deploy/`
 over the host's (its `.state` and `.env` stay) so `compose.yaml` matches
@@ -421,7 +422,9 @@ certificate check. Once Prometheus has scraped every target after that,
 it fails if one is down (`up == 0`, asked with `promtool` in the
 Prometheus container, waiting up to `SMOKE_SCRAPE_WAIT` seconds, default
 120): an exporter that restarts in a loop counts as started for
-`up --wait`. Both waits are whole seconds from 0 to 86400 without a
+`up --wait`. An Alertmanager that is down fails a smoke test run by
+hand; a release or rollback names it and goes on, since the app runs
+and the mail setting it refuses is the host's. Both waits are whole seconds from 0 to 86400 without a
 leading zero; `install`, `release` and `smoke` refuse any other value
 before they change anything, and `rollback` warns and uses the default,
 so the way back never stops on it. It ends with `deploy.sh audit`:
@@ -431,10 +434,10 @@ release. Last it keeps one way back and no more
 (`deploy.sh prune <backup>`). Of the backups before a release only the
 one it just took stays, the rollback point: removed is every other
 directory directly in `BACKUP_ROOT` named exactly
-`<YYYY-MM-DD>-before-vX.Y.Z`, never a symlink or anything else there
-(the daily backups go by `BACKUP_KEEP_DAYS`). With `BACKUP_COPY_TO`
-set, the daily run's `rsync --delete` then removes them from the copy
-off the host too. A backup taken with `BACKUP_DIR` elsewhere is kept
+`<YYYY-MM-DD>-before-vX.Y.Z` or `<YYYY-MM-DD>-before-vX.Y.Z-<HHMMSS>`,
+never a symlink or anything else there
+(the daily backups go by `BACKUP_KEEP_DAYS`). At `BACKUP_COPY_TO` they
+stay until they are older than `BACKUP_KEEP_DAYS`. A backup taken with `BACKUP_DIR` elsewhere is kept
 as the rollback point, and every such backup in `BACKUP_ROOT` goes. Of
 the images of Aiyori's repositories (those of `.env` and the backup's
 `images.env.previous`) stay the running ones and every one a backup
@@ -484,8 +487,19 @@ by hand; `<root>` is the host's directory that holds `deploy/`:
    `.state/release`. Nothing here rolls back by itself: when one fails,
    run `deploy/compose/deploy.sh rollback <dir>` ("Roll back").
 
-When a step after the backup fails, the script rolls back by itself
+When a step after the backup fails, or a signal stops the script (the
+SSH session drops, Ctrl-C, a shutdown), it rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
+Once nobody can read its output any more, it goes to
+`deploy/compose/.state/release.log`. A script that could not even do that
+(the host lost power, or the `deploy.sh` of 0.5.0 or older was stopped)
+leaves a release unfinished: `.state/release` still names the one
+before, `.env` the new images. Run `deploy.sh release` again: it finds
+the unfinished one, takes no second backup and goes on, with the first
+one's backup as the way back. When that fails too and the release
+stopped the roles, it does not restore the backup by itself, since
+people may have worked since; it names the `deploy.sh rollback` that
+does.
 The script prints no secret: it compares the ACL file by `cksum`.
 
 ## Pre-releases
@@ -556,8 +570,12 @@ schema or re-wrapped the stored secrets (`rekey`), which the release
 before cannot use: then the rollback restores the backup's database
 first, as "Backup and restore" does, with the backup's secrets where the
 host's differ (the host's kept in `.state/secrets.replaced-<time>`,
-the stack taken down and started on them), and what happened since the
-backup is lost. The rollback does not verify the images again: they were checked
+the stack taken down and started on them) and the audit head kept when
+the backup was taken (the newer one stays in
+`.state/audit-head.replaced-<time>`), and what happened since the
+backup is lost. It ends with `deploy.sh audit`; a chain that does not
+verify is named and pages (`AuditVerifyFailing`), but the release put
+back runs. The rollback does not verify the images again: they were checked
 when they were deployed, and the release kept them on the host. A
 rollback that passed its smoke test removes no backup: which way back
 the release now running keeps, and whether the operator went back
@@ -569,6 +587,10 @@ runs, which after a failed release are that release's. A failed
 ```sh
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
+
+Back on 0.5.0 or older, whose `deploy.sh` takes only one backup of a
+release a day, the rollback adds the time to the name of the backup it
+used and prints it, so the release can be tried again the same day.
 
 A release before 0.5 knows no anonymous poll (docs/explanation/documents-and-polls.md): it shows one
 as a form, which stores each vote as an answer with its voter. So when
@@ -856,11 +878,14 @@ secrets out rather than write them in plaintext; keep them apart.
 database (`pg_dump`, one consistent snapshot) as `database.dump.age`,
 the attachments volume as `attachments.tar.gz.age`, `.state/secrets/` as
 `secrets.tar.gz.age` (streamed from `tar` into `age`, never in plaintext
-on the disk), the migration versions of the dump (`versions.txt`) and `SHA256SUMS` over these files
-as they lie on the disk, so a copy is checked without the key.
+on the disk), the migration versions of the dump (`versions.txt`), the
+release the host runs (`release`), the head of the audit chain verified
+last (`audit-head`), the schedule's settings (`schedule.env`), which are
+no secrets, and `SHA256SUMS` over these files
+as they lie on the disk, so a copy is checked without the key. A backup
+that fails or is stopped removes its directory.
 `deploy.sh release` takes one before every deploy and keeps only the
-newest ("Deploy a release"); with `BACKUP_COPY_TO` set, the next daily
-copy removes the older ones off the host too (`rsync --delete`).
+newest ("Deploy a release").
 
 **The schedule.** `deploy.sh install` and `deploy.sh release` install the
 host's schedule (`deploy/compose/schedule.sh`); `deploy.sh schedule`
@@ -868,14 +893,21 @@ installs it again after a change to its settings. It runs, from the
 `deploy/` it was installed from:
 
 - daily, the backup: `backup.sh` into `BACKUP_ROOT/<date>` (default
-  `/var/backups/aiyori`), then `rsync -a --delete` of `BACKUP_ROOT` to
+  `/var/backups/aiyori`), then `rsync -a` of `BACKUP_ROOT` to
   `BACKUP_COPY_TO` when set (an rsync destination such as
-  `backup-host:aiyori/`), then the removal of the backups older than
-  `BACKUP_KEEP_DAYS` (default 14), at `WAL_ARCHIVE_TO` too ("A smaller
+  `backup-host:aiyori/`, a directory for this host's backups alone),
+  then the removal of the backups older than
+  `BACKUP_KEEP_DAYS` (default 14), in `BACKUP_ROOT`, at `BACKUP_COPY_TO`
+  and at `WAL_ARCHIVE_TO` ("A smaller
   RPO"), so erased personal data leaves the backups within that time.
+  The copy loses a backup only by its age, never because `BACKUP_ROOT`
+  lacks it: a host just restored has one backup, the copy all the
+  others. Removing them there needs rsync 3.1 or later on both ends, not
+  openrsync.
   An operator who chooses another period
-  states it in the privacy information. A copy that fails still prunes,
-  fails the run and is recorded (`BackupCopyFailing`). The copy runs as
+  states it in the privacy information. A copy that fails still prunes
+  the rest, fails the run and is recorded (`BackupCopyFailing`), as is
+  a prune of the copy that fails. The copy runs as
   the user the schedule runs as, with that user's SSH key and
   `known_hosts`: root with systemd timers, otherwise the operator;
 - monthly, on the first, `deploy.sh audit` ("Audit log");
@@ -920,7 +952,7 @@ journalctl -t aiyori-backup              # cron: the output (or grep aiyori-back
 `BACKUP_TIME` in `deploy/compose/.env` (`HH:MM`, default `03:15`) sets
 the daily time; then run `deploy/compose/deploy.sh schedule`. A backup
 and a deploy never overlap: `deploy.sh install`, `release`, `rollback`,
-`start` and `audit`, `backup.sh`, and the scheduled backup, audit and
+`restore`, `start` and `audit`, `backup.sh`, and the scheduled backup, audit and
 base backup take the lock `.state/lock` (`flock`), and the later one
 waits up to two hours (`AIYORI_LOCK_WAIT` seconds). The WAL run takes
 none: it only moves finished segments.
@@ -957,7 +989,8 @@ which `node-exporter` reads; a failed one leaves the last good time.
 of slack). A host that backs up less often raises it. The schedule
 records when it was first installed (`.state/metrics/schedule.prom`):
 a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
-fires as well, while a new host stays quiet for that long.
+fires as well, while a new host stays quiet for that long. A host
+without a schedule at all fires `BackupNotScheduled`.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. `BackupCopyFailing` watches the copy to
 `BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`), `WALArchivePruneFailing`
@@ -1044,51 +1077,82 @@ deploy/compose/deploy.sh schedule
 `pg_basebackup` connects over the container's socket as `postgres`
 (`pg_hba.conf`: `local replication postgres peer`). `ALTER SYSTEM`
 writes `postgresql.auto.conf` in the data directory, so a deploy keeps
-the setting; `failed_count` above 0 or a growing `wal-archive` is an
-archive that stopped, and PostgreSQL keeps every segment until it works
-again (the disk alert fires). To restore to a point in time, decrypt
-(`age -d -i aiyori-backup.key`) and unpack the base backup into an empty `postgres` volume (`18/docker`), put the
+the setting. An archive that stopped fires `WALArchiveFailing`: the run
+every 5 minutes counts as done only when every segment was encrypted
+and moved and PostgreSQL's last attempt to archive succeeded. PostgreSQL
+keeps every segment until it works again. To restore
+to a point in time, first restore the last daily backup before it
+("Restore" below), which brings the secrets, the attachments and the
+schedule. When a key was rotated between that backup and the target, add
+the next backup's keys as well: its current key in front, the one before
+among the older keys. Then `$COMPOSE down`, empty the `postgres` volume,
+decrypt (`age -d -i aiyori-backup.key`) and unpack the base backup into
+it (`18/docker`), put the
 segments into `wal-archive`, decrypted, create `18/docker/recovery.signal`, add
 `restore_command = 'cp /var/lib/postgresql/wal-archive/%f %p'` (and
 `recovery_target_time` for a moment before the last segment) to
-`18/docker/postgresql.auto.conf`, start `postgres`, and continue with the
-attachments and the checks of "Restore" below. The secrets are the
-host's while it still has them; on a new host those of the last daily
-backup before the target time (`restore_secrets`), and when a key was
-rotated between that backup and the target, the next backup's as well:
-its current key in front, the one before among the older keys. A Kubernetes cluster
+`18/docker/postgresql.auto.conf`, and run `deploy/compose/deploy.sh start`,
+`smoke` and `audit`. A Kubernetes cluster
 archives through its database server (below).
 
-**Restore** on a new host or over a broken one. On a new host, unpack
-the bundle of a release at least as new as the backup (`versions.txt`
-names its migrations) and write `deploy/compose/.env` as
+**Restore** on a new host or over a broken one, with one command. A new
+host first gets the unpacked bundle of a release from 0.5.1 on and
+`deploy/compose/.env` as
 [Install Aiyori on a server](../docs/tutorials/install-on-a-server.md)
-does in its steps 1 to 3, then add the release's checked images:
-`dir=$(mktemp -d) && deploy/compose/deploy.sh verify vX.Y.Z "$dir" && cat "$dir/images.checked" >>deploy/compose/.env`.
-Then:
+writes it in its steps 1 to 3, and a copy of the backup. Then:
 
 ```sh
-backup=/var/backups/aiyori/2026-11-27
 export BACKUP_IDENTITY=/path/to/aiyori-backup.key   # removed from the host after the restore
-(cd "$backup" && sha256sum -c SHA256SUMS)
-. deploy/compose/compose.sh
-restore_secrets "$backup" deploy/compose/.state   # the backup's secrets; see below
-deploy/compose/secrets.sh                      # keeps the restored secrets
-$COMPOSE down
-docker volume rm aiyori_postgres aiyori_attachments   # a broken host only: the data is replaced
-$COMPOSE up -d --wait postgres                 # a new data directory with init.sql's logins
-image=$($COMPOSE config | compose_image postgres)
-backup_read "$backup" database.dump | $COMPOSE exec -T postgres pg_restore -U postgres -d aiyori --exit-on-error --single-transaction
-backup_read "$backup" attachments.tar.gz |
-  docker run --rm -i --network none -v aiyori_attachments:/a "$image" \
-    sh -c 'tar -C /a -xzf - && chown -R 65532:65532 /a'   # disk hosts only
-$COMPOSE up -d --wait
-deploy/compose/deploy.sh smoke
-$COMPOSE run --rm --no-deps -T api audit-verify
+deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the release the host runs, on a new one the backup's unless older than this bundle
+deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27 vX.Y.Z    # or this one, verified as a release is
 ```
 
-- `restore_secrets` puts the backup's secrets into `.state/secrets/`
-  on a host that has none. On the same host it keeps the host's when
+What the host held since that backup is lost. The command
+
+1. checks the backup before it changes anything: its checksums, and that
+   its database, attachments and secrets decrypt and read to their end. A
+   release older than the one the backup was taken from is refused, since
+   it cannot read the database, and so is one that could not upgrade it
+   (`FROM`). A backup of 0.5.0 or older names no release, except one
+   taken before a release: on a new host name the release that ran, or a
+   later one;
+2. puts the backup's secrets into `.state/secrets/` (below), and the
+   named release's `deploy/` and images in place;
+3. replaces the database and the attachments (on a disk host; an S3 host
+   restores its bucket from its versioning);
+4. starts the stack, which migrates the database to the release, and runs
+   the smoke test;
+5. records the release and installs the schedule, with the backup's
+   `BACKUP_TIME`, `BACKUP_KEEP_DAYS`, `BACKUP_COPY_TO` and
+   `BACKUP_MAX_AGE_HOURS` where `.env` sets none, and later backups
+   encrypted to the key of `BACKUP_IDENTITY` when the host has no
+   recipients: the host backs up again from that day on;
+6. verifies the audit chain against the head that came with the backup,
+   so entries removed from its end still show. A backup of 0.5.0 or older
+   or of no named release has none; its chain is verified from the start,
+   which the command says and `AuditAnchorWaived` reports. A later backup
+   without a head, or with an empty chain's, is refused before anything
+   changes, as it was changed or taken before the host had an audit entry;
+   `DATABASE_RESTORED=yes` takes it all the same. A chain that does not
+   verify fails the command, with the host running: treat it as an
+   incident.
+
+What a backup proves: `SHA256SUMS` shows that its files are whole, not
+who wrote them. Nothing signs it, and anyone with the public backup key can
+encrypt, so who may write the place it lies in can replace the backup,
+its head and its sums together. Restore from a place only the operator
+writes, and compare `audit-head` with the head in the operator's notes. The
+release a backup names is only ever run after the signature checks of a
+release, and one older than the unpacked bundle only when you name it.
+
+Stopped halfway, it runs again from its start. When PostgreSQL does not
+start because its data is broken, remove the data
+(`$COMPOSE down && docker volume rm aiyori_postgres`) and run it again. A
+host that archived the WAL turns that on again ("A smaller RPO"), as
+its settings lay in the old data directory. Record the restore as an
+incident.
+
+- The secrets: on a host that has some, it keeps the host's when
   they hold the backup's unchanged (a newer release may have added
   some), and otherwise replaces them with the backup's, which opened
   the restored data even when a key was rotated and its old key deleted
@@ -1100,13 +1164,8 @@ $COMPOSE run --rm --no-deps -T api audit-verify
   without secrets (`BACKUP_UNENCRYPTED=yes`, or taken by 0.3.0 and
   before) leaves the host's, or, on a host without any, needs the copy
   kept apart in `.state/secrets/` (directory 0700).
-- `docker volume rm` of a volume that does not exist fails harmlessly.
-- `backup_read` decrypts with `BACKUP_IDENTITY`; a backup taken with
-  `BACKUP_UNENCRYPTED=yes` is read as it is.
-- An S3 host restores its bucket from its versioning instead.
-- `audit-verify` runs without an anchor, since the entries after the
-  backup are gone. Keep the head it prints as the new anchor and record
-  the restore as an incident.
+- A backup taken with `BACKUP_UNENCRYPTED=yes` is read as it is, without
+  `BACKUP_IDENTITY`.
 
 ## Attachments
 
@@ -1454,6 +1513,27 @@ host's schedule runs `deploy.sh audit` on the first of each month
 $COMPOSE run --rm --no-deps -T api audit-verify -anchor '<the head the last run printed>'
 ```
 
+The kept head goes with every backup, and `deploy.sh rollback` and
+`deploy.sh restore` put it back with its database. When the head names
+entries the database lacks, `deploy.sh audit` fails: entries were
+removed. The database is no witness for anything else, as whoever may
+remove entries may also create it anew. Only two things let the chain be
+verified from its start:
+
+- the operator's word after a restore by hand:
+  `DATABASE_RESTORED=yes deploy/compose/deploy.sh audit`;
+- once, in the upgrade after a rollback by the `deploy.sh` of 0.5.0 or
+  older, which restored the database and left the newer head: the host
+  then records a release before 0.5.0 more than a minute after the head was
+  kept, which only that rollback does. The upgrade needs nobody for it.
+
+Entries removed from the end before that check do not show. So each such
+run prints `WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR`, keeps
+the old head as `.state/audit-head.replaced-<time>` and fires
+`AuditAnchorWaived`. Each run records its result in
+`.state/metrics/audit.prom`, which `AuditVerifyFailing` and
+`AuditVerifyTooOld` watch (Monitoring).
+
 Keep a copy of the head off the host too, in the operator's notes; it is
 no secret, and an attacker on the host could replace the kept one. A
 failed run prints why and no head: keep the old head and treat it as an
@@ -1520,7 +1600,8 @@ and keeps 35 days:
 | `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads and the stored files waiting for the malware scanner, the workflow runs (started, ended, their steps, the workflows paused, those not ended and the oldest idle one) and the end of its own certificate and the CA's |
 | `postgres-exporter` | PostgreSQL, as the login `aiyori_monitor` (`pg_monitor`, no table) | connections, sizes, activity |
 | `redis-exporter` | Redis, as the ACL user `redis-exporter` (INFO only), on the network `redis-metrics` | memory, clients, commands |
-| `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; the time of the last complete `backup.sh` |
+| `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; what the host's scripts record there: the last complete `backup.sh`, the schedule, the copy, the WAL archive and the last audit check |
+| `alertmanager` | Alertmanager | that it runs, and the notifications it could not deliver |
 | `blackbox-exporter` | web on `edge`, asking for `PUBLIC_HOST` | the public certificate's end date |
 
 Alertmanager and each exporter admit only Prometheus's certificate, but
@@ -1597,7 +1678,7 @@ working day. Look at the firing alerts after every deploy.
 #### A role is down
 
 `ApiDown` (`page`, 2 minutes) and `WorkDown` (`page`, 5 minutes): the role
-does not answer the scrape. `$COMPOSE ps` shows whether it runs and is
+does not answer the scrape, or on Kubernetes no pod of it is left. `$COMPOSE ps` shows whether it runs and is
 healthy; `$COMPOSE logs --since 30m api` (or `work`) why it stopped or
 fails its health check. A role that cannot reach PostgreSQL or Redis
 fires `PostgresDown` or `RedisDown` too: start there. Then
@@ -1648,6 +1729,53 @@ on stays 30 days in the handover outbox:
 ```sh
 $COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT id, created_at, last_error FROM audit_handover.outbox_entries WHERE status = 'failed'"
 ```
+
+#### Audit chain not verified
+
+`AuditVerifyFailing` (`page`, after an hour): the last `deploy.sh audit`
+did not verify the audit chain, or in a cluster the monthly CronJob
+`audit-verify` fails and starts again.
+Read why, on a host or in a cluster:
+
+```sh
+deploy/compose/deploy.sh audit
+kubectl -n <namespace> logs -l app.kubernetes.io/name=audit-verify --tail=-1
+```
+
+A connection or a missing key is repaired, and the next check ends the
+alert. A chain that does not match the kept head, with no restore that
+explains it, is an incident: entries were changed or removed outside
+Aiyori ("Audit log"). Keep the old head and a backup of the database, and
+do not replace the head to end the alert.
+
+`AuditVerifyTooOld` (`ticket`): on a Compose host no check has verified the
+chain for 35 days, so the monthly run of the schedule does not come.
+Look at `systemctl list-timers 'aiyori-*'` or `crontab -l`, install it with
+`deploy/compose/deploy.sh schedule` and run `deploy/compose/deploy.sh audit`.
+
+#### Audit anchor waived
+
+`AuditAnchorWaived` (`ticket`, for a week): the chain was verified from
+its start, without the head kept before ("Audit log"). Check that someone
+restored the database or rolled the host back then. If nobody did, treat
+it as an incident. Compare the head set aside
+(`.state/audit-head.replaced-<time>`) with the operator's notes. On a
+cluster it is a Warning event of that name in the instance's namespace,
+and `anchor-waived` in the ConfigMap that records the release.
+
+#### Alerts not delivered
+
+`AlertmanagerDown` (`page`, 10 minutes) and `AlertsNotDelivered` (`page`):
+Alertmanager does not run, or could not hand over a notification in the
+last hour. While no mail goes out these two reach nobody by mail either:
+`deploy.sh smoke` fails on a dead Alertmanager and every release names it,
+`q 'ALERTS{alertstate="firing"}'` shows both. Who needs to hear of
+an outage of the whole host, its mail included, watches
+`https://PUBLIC_HOST/api/v1/health` from elsewhere.
+`$COMPOSE logs --since 1h alertmanager` names the setting it refuses
+(`alertmanager.sh: …`) or the SMTP server's answer; correct `SMTP_*`,
+`ALERT_MAIL_TO` or the allowlist in `.env`, then
+`$COMPOSE up -d alertmanager`.
 
 #### OAuth registrations high
 
@@ -1768,8 +1896,10 @@ another disk ("Backup and restore").
 `BackupTooOld` (`ticket`, 15 minutes): the last complete `backup.sh`
 backup, scheduled or before a deploy, is older than
 `BACKUP_MAX_AGE_HOURS` (default 26), or none was recorded in that time
-since the schedule was installed. Look at the schedule and the output
-of its last run ("Backup and restore", The schedule):
+since the schedule was installed. `BackupNotScheduled` (`ticket`, an
+hour): the host has no schedule and has recorded no backup, as one
+restored by hand or never deployed with `deploy.sh`. Look at the schedule
+and the output of its last run ("Backup and restore", The schedule):
 
 ```sh
 systemctl list-timers 'aiyori-*'; journalctl -u aiyori-backup -n 50   # root with systemd
@@ -1810,6 +1940,25 @@ with systemd timers, whose SSH key and `known_hosts` must reach the
 destination (`sudo ssh <host>` once to accept its key), otherwise the
 operator. Fix it and run `deploy/compose/schedule.sh run backup` again;
 the alert ends at the next scrape after a copy that succeeds.
+
+#### WAL archive failing
+
+`WALArchiveFailing` (`ticket`, 5 minutes): for 30 minutes no run shipped
+the WAL archive to `WAL_ARCHIVE_TO`, or for 8 days no base backup was
+taken ("A smaller RPO"). A restore then loses up to a day, and the
+segments that wait fill the disk. Run what fails by hand as the user the
+schedule runs as; it names the step:
+
+```sh
+deploy/compose/schedule.sh run wal    # or: run base
+$COMPOSE exec -T postgres psql -U postgres -xc "SELECT * FROM pg_stat_archiver"
+```
+
+"PostgreSQL does not archive its log" is `archive_mode` off (as after a
+restore into a new data directory) or an `archive_command` that fails:
+its error is in `$COMPOSE logs postgres`, often a full disk or a missing
+`wal-archive`. The other steps fail as the copy does (above). The alert
+ends at the next run that ships everything.
 
 #### WAL archive prune failing
 
@@ -2344,7 +2493,7 @@ the three images by digest into `images.checked`, keep the verified
 images from that file in the cluster's overlay and deploy from a
 checkout of the release's tag, whose `deploy/upgrade.env` is the
 release's (`deploy.sh` builds with its `tools/go.mod`); keep the
-file with the cluster's records for "Roll back":
+file with the cluster's records for "Roll back on a cluster":
 
 ```sh
 dir=$(mktemp -d)
@@ -2393,7 +2542,9 @@ person (ADR 0034):
 5. the Jobs `migrate` and `rekey`, then the three Deployments, which
    replace their pods one at a time; the Job `audit-verify` against the
    head kept last, and `first-admin` where the overlay has it;
-6. the record: the version, the new head and the applied manifests, as
+6. the CronJob `audit-verify`, the same check on the first of each month,
+   and the record: the version, the new head and the applied manifests,
+   and the same of the release before for "Roll back on a cluster", as
    the ConfigMap `release` of the namespace, or, for an instance on a
    shared platform, as `release-<instance>` in `aiyori-platform`. An
    instance's namespace is its tenant's to write; a record there could
@@ -2410,10 +2561,11 @@ back by itself: when it stopped the release before, the Jobs `reset`
 put the backup's database back first, decrypted on the machine that
 runs `deploy.sh`; then it applies the recorded
 manifests and waits for the rollouts. A
-failed restore leaves the api and the work role stopped: restore the
-database's own backup ("Backup and restore") and deploy the release
-before. Without a version `deploy.sh` runs the same steps without the
-check of step 1 and without a stop. A step that release notes name
+failed restore leaves the api and the work role stopped ("Roll back on a
+cluster"). Without a version `deploy.sh` runs the same steps without the
+check of step 1 and without a stop, and records the release that ran
+while the api's image stays, else the version its image is tagged with;
+an image by digest alone names none, which it says: give the version. A step that release notes name
 beyond these is a gap of the release.
 
 The first admin: `FIRST_ADMIN_EMAIL` in the overlay's settings and the
@@ -2432,92 +2584,82 @@ and no alert firing:
 curl --fail https://<host>/api/v1/health
 ```
 
-### Roll back
+### Roll back on a cluster
 
-A failed deploy goes back by itself ("Install and upgrade"). To go back
-from a release that deployed, set the images that ran before, from the
-`images.checked` kept from that release's install or from the overlay's
-committed `kustomization.yaml`, with `kustomize edit set image` as in
-"Install and upgrade", and run the newer release's `deploy.sh` with
-that version. A rollback does not verify again: those images were
-verified when they were installed. Going back to a release before 0.5,
-it first scales the api and the work role to zero, then runs the
-recorded Job `close-anonymous-polls` of the release it replaces, for at
-most 10 minutes, which closes every open anonymous poll (docs/explanation/documents-and-polls.md), as
-the way back of a failed deploy does when the release before knows
-none; the release going back scales them up again. A closing that
-fails is reported and never stops either. Its `migrate`
-starts on the newer schema. When the newer
-release had stopped the one before (its `STOP`), the older one does not
-run on that schema: first put back the database the newer release's
-deploy backed up. On an instance, with the backup key's identity file
-(it never enters the cluster):
+A failed deploy goes back by itself ("Install and upgrade"), also one
+that is stopped: by Ctrl-C, the end of its terminal or of its CI job. Once
+nobody reads its output, the way back is written to
+`deploy/kubernetes/.state/deploy.log`. To go back from a release that
+deployed:
 
 ```sh
-export BACKUP_IDENTITY=/path/to/aiyori-example-backup.key
-set -o pipefail
-# start <job>: the Job anew, its pod waiting for its input
-start() {
-  kubectl -n <namespace> delete job "$1" --ignore-not-found --cascade=foreground --wait=true
-  $KUSTOMIZE <overlay> | kubectl apply --server-side -l "aiyori.io/job=$1" -f -
-  kubectl -n <namespace> wait --for=jsonpath='{.status.ready}'=1 "job/$1" --timeout=5m
-}
-# stream <job>: the dump decrypted here into its standard input, the Job complete
-stream() {
-  kubectl -n <namespace> exec "job/$1" -c "$1" -- cat /backups/last/database.dump.age |
-    age -d -i "$BACKUP_IDENTITY" | kubectl -n <namespace> attach -i "job/$1" -c "$1"
-  kubectl -n <namespace> wait --for=condition=complete "job/$1" --timeout=30m
-}
-kubectl -n <namespace> scale deploy/api deploy/work --replicas=0
-start restore-check && stream restore-check &&
-  kubectl -n <namespace> delete job restore-check --cascade=foreground --wait=true &&
-  start restore   # only when all of this passed, drop the database
-kubectl -n aiyori-platform delete job reset-<instance> --ignore-not-found
-$KUSTOMIZE <overlay>/platform | kubectl apply --server-side -l aiyori.io/job=reset -f -
-kubectl -n aiyori-platform wait --for=condition=complete job/reset-<instance> --timeout=30m
-stream restore
+export BACKUP_IDENTITY=/path/to/aiyori-example-backup.key   # needed after a stop
+deploy/kubernetes/deploy.sh rollback <overlay>
 ```
 
-The Job `restore-check` checks the backup's checksums, decrypts the
-whole dump and reads its table of contents with `pg_restore --list`; it
-needs no database, so a wrong identity or a broken backup stops before
-the reset. Its pod is gone before the Job `restore` starts (the volume mounts on one node), and
-that Job waits ready before the reset, so a pod that cannot start leaves
-the database as it was; `pg_restore` reads the dump's table of contents
-before it connects, so the waiting pod holds no session the reset
-would end. Each reads the dump from its standard input until the
-stream ends, waits there until something attaches, and holds the
-volume `backups` while it waits; each ends at its
-`activeDeadlineSeconds`, 12 hours from its creation.
+It reads the record of the last upgrade ("Install and upgrade", step 6),
+so it runs from the checkout of either release and applies the manifests
+that ran before, not the overlay's; set the overlay's images back in the
+same change, or the next deploy brings the newer release again:
 
-One rule holds for `deploy.sh` and by hand: until the reset starts,
-every failure deletes both Jobs; once it started, nothing deletes the
-Jobs `reset` and `restore`. A failure, a timeout, an attach that ends
-(an idle connection is cut while `pg_restore` builds indexes) or an
-interrupted `deploy.sh` leaves them, and `deploy.sh` says that the
-database was dropped, the Job's state and how to follow it:
+1. when the newer release had stopped the one before (its `STOP`), it
+   stops the api and the work role and puts the database of the Job
+   `backup` back, as the way back of a failed deploy does; what happened
+   since the upgrade is lost. Otherwise the older release runs on the
+   newer schema, and going back to one before 0.5 closes the open
+   anonymous polls first (docs/explanation/documents-and-polls.md);
+2. it applies the recorded manifests and waits for the rollouts;
+3. it verifies the audit chain, after a restore against the head kept
+   before the upgrade, else against the last one, and records the
+   release. A chain that does not verify is an incident ("Audit log"); the
+   release runs.
+
+It refuses, before anything changes, when the record names no way back:
+the upgrade was deployed by the `deploy.sh` of 0.5.0 or older, was
+rolled back already, or a later deploy's Job `backup` replaced the
+backup it needs. Where no release was stopped, deploying the older
+release (`kustomize edit set image` as in "Install and upgrade", with the
+images of its `images.checked`, and `deploy.sh <overlay> vX.Y.Z`) goes
+back too; `deploy.sh` refuses that for a release the upgrade had
+stopped. An overlay without the Job `backup` restores the provider's
+backup first, with the api and the work role at zero replicas, then:
+
+```sh
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh rollback <overlay>
+```
+
+**The restore**, of a failed deploy, of `rollback` and of `restore`
+("Backup and restore on a cluster"), decrypts the dump on the machine
+that runs `deploy.sh`; the identity never enters the cluster. The Job
+`restore-check` checks the backup's checksums, decrypts the whole dump and
+reads its table of contents, so a wrong identity or a broken backup stops
+before the Job `reset` drops the database. The Job `restore` waits ready
+before the reset, so a pod that cannot start leaves the database as it
+was. Until the reset starts, every failure deletes both Jobs; once it
+started, nothing does: a failure, a timeout, an attach that ends (an idle
+connection is cut while `pg_restore` builds indexes) or an interrupted
+`deploy.sh` leaves them, and `deploy.sh` says that the database was
+dropped, the Job's state and the command that goes on:
 
 ```sh
 kubectl -n <namespace> wait --for=condition=complete job/restore --timeout=12h
 kubectl -n <namespace> logs -f job/restore
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh restore <overlay>   # or rollback, as it names it
 ```
 
-When it failed, restore by hand as above, then delete it. The next
-`deploy.sh` refuses while a Job `restore` is there that has not
-completed.
+A Job `restore` that failed is deleted (`kubectl -n <namespace> delete job
+restore`) and the command run without `DATABASE_RESTORED`, which restores
+from the start. While a Job `restore` is there that has not completed,
+`deploy.sh` refuses.
 
-A dump that streams and restores longer (about 12 hours at a few MB/s
-across the cluster's network) needs a larger deadline, patched in the
-overlay on both Jobs. The dump crosses the network to the operator's
-machine twice, once to check it and once to restore.
+A dump that streams and restores longer than about 12 hours needs a
+larger `activeDeadlineSeconds`, patched in the overlay on both Jobs. It
+crosses the network to the operator's machine twice. The reset ends the
+sessions of the instance's own logins; a session of any other role (an
+operator's `psql`) makes it fail and leaves the database open: end that
+session and run the command again.
 
-The reset closes the database to new connections, ends the sessions of
-the instance's own logins and drops it; PostgreSQL ends autovacuum
-there itself. A session of any other role (an operator's `psql`) makes
-it fail and leaves the database open: end that session and run the Job
-again. The rules of "Roll back" hold here too.
-
-### Backup and restore
+### Backup and restore on a cluster
 
 The targets of "Backup and restore" hold. A backup on a cluster holds:
 
@@ -2536,13 +2678,16 @@ history, or as a copy beside the backup key, until the last backup
 taken before its removal expires.
 Certificates and Prometheus's data need none. Restore the database into
 its server (with `init.sql`'s logins), the bucket's objects and the keys.
-Then deploy a release at least as new as the backup and verify without an
-anchor, keeping the head it prints:
+Then deploy a release at least as new as the backup and say that the
+database was restored, so the audit chain is verified from its start and
+the head kept before stays in the record as `replaced-audit-head`:
 
 ```sh
-deploy/kubernetes/deploy.sh deploy/kubernetes/overlays/<cluster>
-kubectl -n aiyori exec deploy/api -- /aiyori audit-verify
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh deploy/kubernetes/overlays/<cluster> vX.Y.Z
 ```
+
+Without it a restored database fails the check against the head kept
+last, as a truncated chain does.
 
 A restore test runs `pg_restore` of a dump into a throwaway PostgreSQL of
 `aiyori-postgres`, as `restore-test.sh` does on a Compose host.
@@ -2562,12 +2707,18 @@ secret store: `deploy.sh` refuses an overlay without a key (plain
 LF lines, no trailing spaces), and an upgrade that stops the release
 before without `BACKUP_IDENTITY` whose key is one of them. The
 restore after a failed upgrade ("Install and upgrade") and by hand
-("Roll back") decrypt on the operator's machine. The volume holds one
-backup, replaced by the next deploy: it is a rollback point, not the
-daily backup above.
+("Roll back on a cluster") decrypt on the operator's machine. The volume
+holds one backup, replaced by the next deploy: it is a rollback point, not
+the daily backup above. `deploy/kubernetes/deploy.sh restore <overlay>`
+puts it back under the release that runs, which migrates it, and verifies
+the audit chain against the head kept when it was taken.
 
-The credential that runs `deploy.sh` for an instance with the Job
-`backup` needs, beyond applying the overlay and running its Jobs, `get`
+The credential that runs `deploy.sh` applies the overlay, runs its Jobs
+and writes the monthly CronJob `audit-verify` and the event
+`AuditAnchorWaived`: `get`, `create` and `patch` on `cronjobs` of `batch`
+and on `events` in the instance's namespace. Without these rights the
+deploy succeeds and names what is missing. For an instance
+with the Job `backup` it also needs `get`
 and `create` on `pods/exec` and `pods/attach` in the instance's
 namespace `aiyori-<instance>` alone, for the Jobs `restore-check` and
 `restore` (kubectl 1.30 and later open exec and attach over WebSockets,
@@ -2668,10 +2819,16 @@ kubectl -n aiyori wait --for=condition=complete job/audit-prune --timeout=10m &&
 kubectl -n aiyori delete job/audit-prune configmap/audit-prune-cut
 ```
 
+The CronJob `audit-verify` checks the chain on the first of each month
+against the head the last deploy kept. `deploy.sh` makes it of the Job of
+that name, so an overlay's changes hold for both. A check that fails starts
+again until it verifies, and `AuditVerifyFailing` fires after an hour.
+
 Monitoring is the Compose host's ("Monitoring"), with these differences:
 
 - Prometheus scrapes every api and work pod (the headless Services
-  `api-pods` and `work`) and every node through `node-exporter`, a
+  `api-pods` and `work`, which name pods that are not ready too, and
+  `audit-verify` while the check runs) and every node through `node-exporter`, a
   DaemonSet whose pods see their node as the container on a Compose host
   does: CPU, memory, load and the file system of the container runtime.
   The `restricted` standard lets no pod read more of a node; the
