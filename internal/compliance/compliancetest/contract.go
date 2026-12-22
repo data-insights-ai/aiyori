@@ -83,7 +83,7 @@ func erasures(t *testing.T, s compliance.Store) {
 	}
 	pending, err := s.PendingErasures(ctx)
 	if err != nil || len(pending) != 2 || pending[0].UserID != older || string(pending[0].Kept["assistant"]) != `["0192"]` ||
-		!pending[0].Visitor || pending[1].UserID != newer || pending[1].Visitor {
+		!pending[0].Visitor || !pending[0].RequestedAt.Equal(now) || pending[1].UserID != newer || pending[1].Visitor {
 		t.Errorf("pending, oldest first: %+v, %v", pending, err)
 	}
 	if err := s.FinishErasure(ctx, older); err != nil {

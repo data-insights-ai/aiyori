@@ -138,6 +138,7 @@ func (s *Store) PendingErasures(context.Context) ([]compliance.Erasure, error) {
 	out := make([]compliance.Erasure, len(all))
 	for i, e := range all {
 		out[i] = e.Erasure
+		out[i].RequestedAt = e.at
 	}
 	return out, nil
 }

@@ -24,7 +24,7 @@ DELETE FROM compliance.channel_policies WHERE channel_id = $1;
 INSERT INTO compliance.erasures (user_id, requested_at, kept, visitor) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING;
 
 -- name: PendingErasures :many
-SELECT user_id, kept, visitor FROM compliance.erasures ORDER BY requested_at, user_id;
+SELECT user_id, kept, visitor, requested_at FROM compliance.erasures ORDER BY requested_at, user_id;
 
 -- name: FinishErasure :exec
 DELETE FROM compliance.erasures WHERE user_id = $1;

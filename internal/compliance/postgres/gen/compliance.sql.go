@@ -88,13 +88,14 @@ func (q *Queries) FinishErasure(ctx context.Context, userID uuid.UUID) error {
 }
 
 const pendingErasures = `-- name: PendingErasures :many
-SELECT user_id, kept, visitor FROM compliance.erasures ORDER BY requested_at, user_id
+SELECT user_id, kept, visitor, requested_at FROM compliance.erasures ORDER BY requested_at, user_id
 `
 
 type PendingErasuresRow struct {
-	UserID  uuid.UUID
-	Kept    []byte
-	Visitor bool
+	UserID      uuid.UUID
+	Kept        []byte
+	Visitor     bool
+	RequestedAt time.Time
 }
 
 func (q *Queries) PendingErasures(ctx context.Context) ([]PendingErasuresRow, error) {
@@ -106,7 +107,12 @@ func (q *Queries) PendingErasures(ctx context.Context) ([]PendingErasuresRow, er
 	items := []PendingErasuresRow{}
 	for rows.Next() {
 		var i PendingErasuresRow
-		if err := rows.Scan(&i.UserID, &i.Kept, &i.Visitor); err != nil {
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Kept,
+			&i.Visitor,
+			&i.RequestedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

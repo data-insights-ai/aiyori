@@ -172,3 +172,9 @@ func endErased(ctx context.Context, tx Store, userID uuid.UUID, released []uuid.
 func (s *Service) ErasedAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return s.store.ErasedIDsAfter(ctx, after, limit)
 }
+
+// Erased reports whether the account is one EraseAccount ended; an account
+// that is gone or never was is identity.ErrNotFound. It checks no caller.
+func (s *Service) Erased(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return s.store.Erased(ctx, userID)
+}

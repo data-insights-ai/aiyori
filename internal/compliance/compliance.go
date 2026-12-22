@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -116,6 +117,8 @@ type Service struct {
 	deps  Deps
 	fixed Fixed
 	now   func() time.Time
+	// logger gets what the sweep dropped.
+	logger *slog.Logger
 }
 
 // Deps are the service's store, the core it orchestrates and every
@@ -140,6 +143,9 @@ type Option func(*Service)
 // WithClock makes the service read the time from now.
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
+// WithLogger logs the deletions the sweep drops to logger.
+func WithLogger(logger *slog.Logger) Option { return func(s *Service) { s.logger = logger } }
+
 // NewService builds the service.
 func NewService(deps Deps, fixed Fixed, opts ...Option) *Service {
 	if deps.Hold == nil {
@@ -148,7 +154,7 @@ func NewService(deps Deps, fixed Fixed, opts ...Option) *Service {
 	if fixed.RunRetention == 0 {
 		fixed.RunRetention = DefaultRunRetention
 	}
-	s := &Service{deps: deps, fixed: fixed, now: time.Now}
+	s := &Service{deps: deps, fixed: fixed, now: time.Now, logger: slog.Default()}
 	for _, opt := range opts {
 		opt(s)
 	}

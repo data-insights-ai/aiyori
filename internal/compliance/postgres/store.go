@@ -158,7 +158,7 @@ func (s *Store) PendingErasures(ctx context.Context) ([]compliance.Erasure, erro
 		if err := json.Unmarshal(r.Kept, &kept); err != nil {
 			return nil, fmt.Errorf("the erasure of %s: %w", r.UserID, err)
 		}
-		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, Kept: map[string][]byte{}}
+		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, RequestedAt: r.RequestedAt, Kept: map[string][]byte{}}
 		for part, raw := range kept {
 			out[i].Kept[part] = raw
 		}

@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -52,7 +54,8 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 	// release of a legal hold that runs meanwhile reads identity after its
 	// commit to erase a custodian the hold kept while still active
 	// (holds.Service.Release).
-	if ended, err := s.eraseIdentity(ctx, e); !ended {
+	ended, err := s.eraseIdentity(ctx, e)
+	if !ended && !s.endedAnyway(ctx, userID) {
 		return nil, err
 	}
 	details := map[string]string{}
@@ -60,6 +63,9 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 		details["kept."+string(k.Item)] = strconv.Itoa(k.Count)
 	}
 	s.record(ctx, audit.UserDeleted, userTarget(userID), details)
+	if !ended {
+		return nil, err
+	}
 	return kept, s.eraseRest(ctx, e)
 }
 
@@ -105,12 +111,14 @@ func (s *Service) beginErasure(ctx context.Context, userID uuid.UUID, visitor bo
 }
 
 // eraseIdentity ends the account and reports whether the erasure goes on.
-// A refusal (the last admin, after a concurrent change) or an account that
-// is gone drops the recorded deletion, as nothing is left to do; a
-// visitor's account is gone once its erasure forgot it, which is no error.
+// A refusal (the last admin, the last emergency account under "SSO only")
+// or an account that is gone drops the recorded deletion, as nothing is
+// left to do; any other error keeps it for the sweep, as the account may
+// have ended all the same. A visitor's account is gone once its erasure
+// forgot it, which is no error.
 func (s *Service) eraseIdentity(ctx context.Context, e Erasure) (bool, error) {
 	err := s.deps.Accounts.EraseAccount(ctx, e.UserID)
-	if !errors.Is(err, identity.ErrInvalidInput) && !errors.Is(err, identity.ErrNotFound) {
+	if err == nil || !refused(err) {
 		return err == nil, err
 	}
 	if ferr := s.deps.Store.FinishErasure(ctx, e.UserID); ferr != nil {
@@ -120,6 +128,21 @@ func (s *Service) eraseIdentity(ctx context.Context, e Erasure) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// refused reports whether identity answered that it does not end the
+// account, as opposed to a failure on the way.
+func refused(err error) bool {
+	return errors.Is(err, identity.ErrInvalidInput) || errors.Is(err, identity.ErrNotFound) ||
+		errors.Is(err, identity.ErrConflict) || errors.Is(err, identity.ErrForbidden)
+}
+
+// endedAnyway reports whether an erasure that failed ended the account
+// before it did (its avatar's files could not be deleted, say), so the
+// audit names the deletion the sweep then finishes.
+func (s *Service) endedAnyway(ctx context.Context, userID uuid.UUID) bool {
+	ended, err := s.deps.Accounts.Erased(ctx, userID)
+	return err == nil && ended
 }
 
 // eraseRest removes what the core and every part keep of an erased
@@ -175,7 +198,16 @@ func (s *Service) eraseParts(ctx context.Context, e Erasure, erasure module.Eras
 	return nil
 }
 
-// resumeErasures finishes the deletions that stopped half way.
+// abandonedAfter is how old the record of a deletion is before the sweep
+// drops it because the account never ended: far longer than a request
+// takes from recording the deletion to ending the account.
+const abandonedAfter = time.Hour
+
+// resumeErasures finishes the deletions that stopped half way: those whose
+// account identity ended. A person's recorded deletion whose account still
+// is was refused or failed before anything was removed, and whoever asked
+// was told so: it is dropped, never carried out, so no account ends without
+// someone asking for it then.
 func (s *Service) resumeErasures(ctx context.Context) error {
 	pending, err := s.deps.Store.PendingErasures(ctx)
 	if err != nil {
@@ -183,6 +215,13 @@ func (s *Service) resumeErasures(ctx context.Context) error {
 	}
 	var errs []error
 	for _, e := range pending {
+		if stands, err := s.accountStands(ctx, e); err != nil {
+			errs = append(errs, err)
+			continue
+		} else if stands {
+			errs = append(errs, s.dropAbandoned(ctx, e))
+			continue
+		}
 		if ended, err := s.eraseIdentity(ctx, e); !ended {
 			errs = append(errs, err)
 			continue
@@ -190,4 +229,32 @@ func (s *Service) resumeErasures(ctx context.Context) error {
 		errs = append(errs, s.eraseRest(ctx, e))
 	}
 	return errors.Join(errs...)
+}
+
+// accountStands reports whether the recorded deletion of a person has not
+// ended their account. A demo visitor's erasure is nobody's request: it
+// goes on until the visitor is gone.
+func (s *Service) accountStands(ctx context.Context, e Erasure) (bool, error) {
+	if e.Visitor {
+		return false, nil
+	}
+	ended, err := s.deps.Accounts.Erased(ctx, e.UserID)
+	if errors.Is(err, identity.ErrNotFound) {
+		return false, nil
+	}
+	return !ended, err
+}
+
+// dropAbandoned drops the record of a deletion that ended nothing, once no
+// request can still be at it.
+func (s *Service) dropAbandoned(ctx context.Context, e Erasure) error {
+	if s.now().Sub(e.RequestedAt) < abandonedAfter {
+		return nil
+	}
+	if err := s.deps.Store.FinishErasure(ctx, e.UserID); err != nil {
+		return err
+	}
+	s.logger.WarnContext(ctx, "dropped a refused or failed account deletion; the account stays, delete it again if it should go",
+		slog.String("user", e.UserID.String()), slog.Time("requested_at", e.RequestedAt))
+	return nil
 }

@@ -212,7 +212,7 @@ func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.
 		rt.Run(infra.Background, relay)
 		handed := startAuditRelay(infra.Background, relayPools{requests: pool, relay: relayPool}, audits, rt.Identities.Kinds, cfg.audit.HandoverGrace, logger)
 		infra.Background("outbox-listen", listenForWork(relayPool, func() { relay.Wake(); handed.Wake() }))
-		m.compliance = cfg.compliance(pool, events.modules, m)
+		m.compliance = cfg.compliance(pool, events.modules, m, logger)
 		cfg.startRounds(infra.Background, logger, m, m.compliance)
 		handler, internal, err := routes(logger, version, origin(cfg.publicURL), m, scopes, rt.Routes(), cfg.trusted)
 		if err != nil {
@@ -255,7 +255,7 @@ func publisher(rt *realtime.Server, identityParts module.IdentityParts, chatPart
 
 // compliance is the retention and personal data of the modules m holds,
 // whose changes go through events.
-func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, m modules) *compliance.Service {
+func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, m modules, logger *slog.Logger) *compliance.Service {
 	parts := personalParts(m.features)
 	if m.kept != nil {
 		parts = append(parts, m.kept.Personal())
@@ -266,7 +266,7 @@ func (cfg serveConfig) compliance(pool *pgxbackend.Pool, events *outbox.Writer, 
 		Chats:         cores.ChatRecords(m.chats, m.chatParts),
 		Notifications: module.NewNotifications(m.notifications, m.notifyParts),
 		Audit:         m.audits, Parts: parts, Hold: legalHold(m.features),
-	}, compliance.Fixed{RunRetention: cfg.retention.RunRetention, AuditRetention: cfg.audit.Retention})
+	}, compliance.Fixed{RunRetention: cfg.retention.RunRetention, AuditRetention: cfg.audit.Retention}, compliance.WithLogger(logger))
 }
 
 // signOnLimits are the limiters serve registered for single sign-on's

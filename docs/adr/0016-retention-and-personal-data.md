@@ -42,6 +42,8 @@ module, so one owner asks the others.
   leaves a system message and an audit entry. Audit entries stay until
   retention (Art. 17(3)(e)).
   The deletion is recorded first and every step may run again.
+  A refused one is over with its answer: the sweep only finishes
+  deletions whose account has ended, and drops the record of any other.
 - **Demo visitors** (`DEMO_MODE`) are erased the same way when their
   session ends, together with their messages and channels, and a demo
   instance keeps no audit log.

@@ -34,8 +34,9 @@ type Store interface {
 	// SaveChannelPolicy stores the channel's policy; MessageDays 0 removes it.
 	SaveChannelPolicy(ctx context.Context, p ChannelPolicy, at time.Time) error
 	// AddErasure records that an account is being deleted; PendingErasures
-	// lists those not finished, oldest first; FinishErasure removes the
-	// record once every module is done, or when the deletion was refused.
+	// lists those not finished, oldest first, each with when it was asked
+	// for (Erasure.RequestedAt); FinishErasure removes the record once every
+	// module is done, or when the deletion was refused.
 	AddErasure(ctx context.Context, e Erasure, at time.Time) error
 	PendingErasures(ctx context.Context) ([]Erasure, error)
 	FinishErasure(ctx context.Context, userID uuid.UUID) error
@@ -45,6 +46,9 @@ type Store interface {
 type Accounts interface {
 	CheckDeletion(ctx context.Context, userID uuid.UUID) error
 	EraseAccount(ctx context.Context, userID uuid.UUID) error
+	// Erased reports whether EraseAccount ended the account; ErrNotFound for
+	// one that is gone.
+	Erased(ctx context.Context, userID uuid.UUID) (bool, error)
 	AccountData(ctx context.Context, userID uuid.UUID) (idrecords.AccountData, error)
 	AdminIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Demo reports demo mode (DEMO_MODE), the only mode with visitors to
@@ -140,4 +144,6 @@ type Erasure struct {
 	UserID  uuid.UUID
 	Visitor bool
 	Kept    map[string][]byte
+	// RequestedAt is when the deletion was asked for; the store sets it.
+	RequestedAt time.Time
 }

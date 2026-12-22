@@ -3,11 +3,14 @@
 package compliance_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"iter"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -18,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/compliance/compliancetest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -295,5 +299,89 @@ func TestAnExportNamesWhoAskedTheAssistant(t *testing.T) {
 	e := audit.Event{Action: audit.ConnectorCalled, Actor: bot, Details: map[string]string{audit.RequestedBy: ada.String(), audit.HandedBy: "work"}}
 	if !compliance.NamesAsActor(e, ada) {
 		t.Error("the run Ada asked for names her as its target")
+	}
+}
+
+// A deletion identity refuses is over with its answer: it leaves no record
+// a later sweep would carry out, whatever the refusal says.
+func TestARefusedDeletionLeavesNothingPending(t *testing.T) {
+	for _, refusal := range []error{identity.ErrInvalidInput, identity.ErrConflict, waysin.ErrNoEmergencyAccess, identity.ErrForbidden, identity.ErrNotFound} {
+		h := newHarness(t, nil)
+		h.modules.Fail = map[string]error{"identity": refusal}
+		_, err := h.service.DeleteAccount(as(identity.RoleAdmin), uuid.NewV7())
+		if !errors.Is(err, refusal) {
+			t.Errorf("refused with %v: %v", refusal, err)
+		}
+		pending, _ := h.store.PendingErasures(t.Context())
+		if len(pending) != 0 || len(h.modules.Entries) != 0 {
+			t.Errorf("refused with %v: pending %v, audit %+v", refusal, pending, h.modules.Entries)
+		}
+	}
+}
+
+// The sweep never ends an account: a recorded deletion whose account still
+// is was refused (by a release that kept its record) or failed before it
+// began, so the sweep drops it once no request can be at it, and names it
+// in the log.
+func TestTheSweepDropsADeletionThatEndedNothing(t *testing.T) {
+	h := newHarness(t, nil)
+	var log bytes.Buffer
+	deps := h.modules.Deps(h.store, h.acting, h.data)
+	service := compliance.NewService(deps, compliance.Fixed{}, compliance.WithClock(func() time.Time { return h.now }),
+		compliance.WithLogger(slog.New(slog.NewTextHandler(&log, nil))))
+	person := uuid.NewV7()
+	err := h.store.AddErasure(t.Context(), compliance.Erasure{UserID: person}, h.now.Add(-59*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []int{1, 0} {
+		if _, err := service.Sweep(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		pending, _ := h.store.PendingErasures(t.Context())
+		if len(pending) != left || len(h.modules.Calls) != 0 {
+			t.Fatalf("pending %v (want %d), calls %v (want none)", pending, left, h.modules.Calls)
+		}
+		h.now = h.now.Add(time.Minute)
+	}
+	if !strings.Contains(log.String(), person.String()) {
+		t.Errorf("the log %q does not name the dropped deletion", log.String())
+	}
+
+	// While identity cannot say whether the account ended, nothing is dropped.
+	err = h.store.AddErasure(t.Context(), compliance.Erasure{UserID: person}, h.now.Add(-24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.modules.Fail = map[string]error{"erased": errors.New("database down")}
+	if _, err := service.Sweep(t.Context()); err == nil {
+		t.Error("a failed lookup went unnoticed")
+	}
+	if pending, _ := h.store.PendingErasures(t.Context()); len(pending) != 1 {
+		t.Errorf("pending %v, want the record kept", pending)
+	}
+}
+
+// A deletion that fails after identity ended the account is audited by
+// whoever asked for it, and the sweep finishes it.
+func TestADeletionThatFailsAfterTheAccountEndedIsAudited(t *testing.T) {
+	h := newHarness(t, nil)
+	person := uuid.NewV7()
+	h.modules.Ended = []uuid.UUID{person}
+	h.modules.Fail = map[string]error{"identity": errors.New("the avatar's files are left")}
+	_, err := h.service.DeleteAccount(as(identity.RoleAdmin), person)
+	if err == nil {
+		t.Fatal("a failed step went unnoticed")
+	}
+	if len(h.modules.Entries) != 1 || h.modules.Entries[0].Action != audit.UserDeleted {
+		t.Errorf("audit %+v, want the deletion", h.modules.Entries)
+	}
+	h.modules.Fail = nil
+	if _, err := h.service.Sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	pending, _ := h.store.PendingErasures(t.Context())
+	if len(pending) != 0 || len(h.data.Erased) != 1 {
+		t.Errorf("after the sweep: pending %v, the data part erased %d times", pending, len(h.data.Erased))
 	}
 }
