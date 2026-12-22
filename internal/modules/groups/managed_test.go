@@ -20,11 +20,16 @@ import (
 type providers struct {
 	names   map[uuid.UUID]string
 	managed map[uuid.UUID]uuid.UUID
+	// asked counts the questions which accounts a provider manages.
+	asked *int
 }
 
 func (p providers) ProviderNames(context.Context) (map[uuid.UUID]string, error) { return p.names, nil }
 
 func (p providers) ManagedOf(_ context.Context, provider uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if p.asked != nil {
+		*p.asked++
+	}
 	var out []uuid.UUID
 	for _, id := range ids {
 		if p.managed[id] == provider {
@@ -71,6 +76,33 @@ func TestAManagedGroupTakesOnlyItsProvidersAccounts(t *testing.T) {
 	_, err = s.ReplaceManaged(as, conn, g.ID, groups.Managed{ExternalID: "00g1", DisplayName: "Ops", Members: []uuid.UUID{admin}})
 	if !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("replaced with an admin it does not manage: %v", err)
+	}
+}
+
+// A page of a provider's groups asks identity once which of their members
+// the provider manages, not once per group, and shows each group its own.
+func TestAPageOfManagedGroupsAsksOnceForItsMembers(t *testing.T) {
+	provider, ada, bob, gone := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	asked := 0
+	manages := providers{managed: map[uuid.UUID]uuid.UUID{ada: provider, bob: provider, gone: provider}, asked: &asked}
+	s := groups.NewService(groups.Ports{Store: groupstest.NewStore(), People: &groupstest.People{}, Workspace: &workspace{}, Providers: manages, Now: time.Now})
+	conn := identity.ProvisioningAccount{AccountID: uuid.NewV7(), ProviderID: provider}
+	want := map[string][]uuid.UUID{"A": {ada, bob}, "B": {bob}, "C": {}}
+	for name, members := range map[string][]uuid.UUID{"A": {ada, gone, bob}, "B": {gone, bob}, "C": nil} {
+		if _, err := s.CreateManaged(t.Context(), conn, groups.Managed{ExternalID: name, DisplayName: name, Members: members}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delete(manages.managed, gone)
+	asked = 0
+	page, total, err := s.ManagedGroups(t.Context(), conn, groups.ManagedQuery{Limit: groups.MaxPage})
+	if err != nil || total != len(want) || asked != 1 {
+		t.Fatalf("%d groups, %v, asked %d times; want 3 and once", total, err, asked)
+	}
+	for _, g := range page {
+		if !slices.Equal(g.Members, want[g.DisplayName]) {
+			t.Errorf("%s has %v, want %v", g.DisplayName, g.Members, want[g.DisplayName])
+		}
 	}
 }
 

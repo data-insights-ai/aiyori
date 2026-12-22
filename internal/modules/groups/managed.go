@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -77,10 +78,19 @@ func (s *Service) managedMembers(by identity.ProvisioningAccount) membersOf {
 		if err != nil {
 			return nil, err
 		}
-		for id, all := range members {
-			if members[id], err = s.own(ctx, by, all); err != nil {
-				return nil, err
+		// Groups share members; identity is asked once for all of them.
+		all := map[uuid.UUID]bool{}
+		for _, of := range members {
+			for _, id := range of {
+				all[id] = true
 			}
+		}
+		own, err := s.managedBy(ctx, by, slices.Collect(maps.Keys(all)))
+		if err != nil {
+			return nil, err
+		}
+		for id, of := range members {
+			members[id] = slices.DeleteFunc(of, func(member uuid.UUID) bool { return !own[member] })
 		}
 		return members, nil
 	}
@@ -88,6 +98,15 @@ func (s *Service) managedMembers(by identity.ProvisioningAccount) membersOf {
 
 // own are those of ids by's provider manages, in their order.
 func (s *Service) own(ctx context.Context, by identity.ProvisioningAccount, ids []uuid.UUID) ([]uuid.UUID, error) {
+	own, err := s.managedBy(ctx, by, ids)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !own[id] }), nil
+}
+
+// managedBy is the set of those of ids by's provider manages.
+func (s *Service) managedBy(ctx context.Context, by identity.ProvisioningAccount, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if s.p.Providers == nil {
 		return nil, errNoProviders
 	}
@@ -95,7 +114,11 @@ func (s *Service) own(ctx context.Context, by identity.ProvisioningAccount, ids 
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !slices.Contains(managed, id) }), nil
+	own := make(map[uuid.UUID]bool, len(managed))
+	for _, id := range managed {
+		own[id] = true
+	}
+	return own, nil
 }
 
 // ManagedGroup is one of by's provider's groups; identity.ErrNotFound for
