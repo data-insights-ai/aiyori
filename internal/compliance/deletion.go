@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strconv"
 	"time"
 	"uuid"
@@ -58,15 +59,68 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 	if !ended && !s.endedAnyway(ctx, userID) {
 		return nil, err
 	}
-	details := map[string]string{}
-	for _, k := range kept {
-		details["kept."+string(k.Item)] = strconv.Itoa(k.Count)
-	}
-	s.record(ctx, audit.UserDeleted, userTarget(userID), details)
-	if !ended {
-		return nil, err
+	if aerr := s.auditDeletion(ctx, e, kept, nil); aerr != nil || !ended {
+		return nil, errors.Join(err, aerr)
 	}
 	return kept, s.eraseRest(ctx, e)
+}
+
+// auditDeletion records, once for each deletion that ended the account, who
+// asked for it and what holds keep, with details if any. The entry commits
+// with its mark, so the request and the sweep never both write it, and one
+// that could not be written is the sweep's to write. The account has
+// ended, so a canceled request still records it.
+func (s *Service) auditDeletion(ctx context.Context, e Erasure, kept []Kept, details map[string]string) error {
+	entry := audit.Entry{Action: audit.UserDeleted, Target: userTarget(e.UserID), Actor: e.RequestedBy, KeyID: e.RequestedKey, Details: map[string]string{}}
+	maps.Copy(entry.Details, details)
+	for _, k := range kept {
+		entry.Details["kept."+string(k.Item)] = strconv.Itoa(k.Count)
+	}
+	return s.deps.Store.InTx(context.WithoutCancel(ctx), func(ctx context.Context, tx Store) error {
+		first, err := tx.MarkAudited(ctx, e.UserID, s.now())
+		if err != nil || !first {
+			return err
+		}
+		s.deps.Audit.Record(ctx, entry)
+		return nil
+	})
+}
+
+// auditLeft records a deletion whose request ended the account and stopped
+// before it could: by whoever asked for it, marked as the sweep's entry.
+func (s *Service) auditLeft(ctx context.Context, e Erasure) error {
+	if e.Visitor {
+		return nil
+	}
+	if e.RequestedBy == (uuid.UUID{}) {
+		// The release before recorded neither who asked nor whether it was
+		// audited; the log tells the latter.
+		if logged, err := s.deletionLogged(ctx, e.UserID); err != nil || logged {
+			return err
+		}
+	}
+	kept, err := s.keptOf(ctx, e.UserID)
+	if err != nil {
+		return err
+	}
+	return s.auditDeletion(ctx, e, kept, map[string]string{"by": "sweep", "requestedAt": e.RequestedAt.UTC().Format(time.RFC3339)})
+}
+
+// deletionLogged reports whether the audit log names the account's deletion.
+func (s *Service) deletionLogged(ctx context.Context, userID uuid.UUID) (bool, error) {
+	about, err := s.deps.Audit.About(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	for entry, err := range about {
+		if err != nil {
+			return false, err
+		}
+		if entry.Action == audit.UserDeleted && entry.Target == userTarget(userID) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // keptOf is what the holds in force keep of a person: chat's messages,
@@ -94,9 +148,12 @@ func (s *Service) keptOf(ctx context.Context, userID uuid.UUID) ([]Kept, error) 
 }
 
 // beginErasure records a deletion before anything is removed, with what
-// the parts read now; a deletion recorded already keeps its first record.
+// the parts read now and who asks for it.
 func (s *Service) beginErasure(ctx context.Context, userID uuid.UUID, visitor bool) (Erasure, error) {
-	e := Erasure{UserID: userID, Visitor: visitor, Kept: map[string][]byte{}}
+	e := Erasure{UserID: userID, Visitor: visitor, Kept: map[string][]byte{}, RequestedAt: s.now().Truncate(time.Microsecond)}
+	if p, err := identity.PrincipalFrom(ctx); err == nil && !visitor {
+		e.RequestedBy, e.RequestedKey = p.UserID, p.KeyID
+	}
 	for _, part := range s.deps.Parts {
 		if part.Prepare == nil {
 			continue
@@ -107,7 +164,7 @@ func (s *Service) beginErasure(ctx context.Context, userID uuid.UUID, visitor bo
 		}
 		e.Kept[part.Module] = kept
 	}
-	return e, s.deps.Store.AddErasure(ctx, e, s.now())
+	return e, s.deps.Store.AddErasure(ctx, e, e.RequestedAt)
 }
 
 // eraseIdentity ends the account and reports whether the erasure goes on.
@@ -121,7 +178,7 @@ func (s *Service) eraseIdentity(ctx context.Context, e Erasure) (bool, error) {
 	if err == nil || !refused(err) {
 		return err == nil, err
 	}
-	if ferr := s.deps.Store.FinishErasure(ctx, e.UserID); ferr != nil {
+	if _, ferr := s.deps.Store.DropErasure(ctx, e.UserID, e.RequestedAt); ferr != nil {
 		return false, errors.Join(err, ferr)
 	}
 	if e.Visitor && errors.Is(err, identity.ErrNotFound) {
@@ -138,10 +195,11 @@ func refused(err error) bool {
 }
 
 // endedAnyway reports whether an erasure that failed ended the account
-// before it did (its avatar's files could not be deleted, say), so the
-// audit names the deletion the sweep then finishes.
+// before it did (its avatar's files could not be deleted, or the request
+// was canceled, say), so the audit names the deletion the sweep then
+// finishes.
 func (s *Service) endedAnyway(ctx context.Context, userID uuid.UUID) bool {
-	ended, err := s.deps.Accounts.Erased(ctx, userID)
+	ended, err := s.deps.Accounts.Erased(context.WithoutCancel(ctx), userID)
 	return err == nil && ended
 }
 
@@ -226,6 +284,11 @@ func (s *Service) resumeErasures(ctx context.Context) error {
 			errs = append(errs, err)
 			continue
 		}
+		// The audit names the deletion before its record goes (eraseRest).
+		if err := s.auditLeft(ctx, e); err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		errs = append(errs, s.eraseRest(ctx, e))
 	}
 	return errors.Join(errs...)
@@ -246,12 +309,12 @@ func (s *Service) accountStands(ctx context.Context, e Erasure) (bool, error) {
 }
 
 // dropAbandoned drops the record of a deletion that ended nothing, once no
-// request can still be at it.
+// request can still be at it; one asked for anew since stays.
 func (s *Service) dropAbandoned(ctx context.Context, e Erasure) error {
 	if s.now().Sub(e.RequestedAt) < abandonedAfter {
 		return nil
 	}
-	if err := s.deps.Store.FinishErasure(ctx, e.UserID); err != nil {
+	if dropped, err := s.deps.Store.DropErasure(ctx, e.UserID, e.RequestedAt); err != nil || !dropped {
 		return err
 	}
 	s.logger.WarnContext(ctx, "dropped a refused or failed account deletion; the account stays, delete it again if it should go",

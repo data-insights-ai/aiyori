@@ -17,7 +17,8 @@ import (
 
 type erasure struct {
 	compliance.Erasure
-	at time.Time
+	at      time.Time
+	audited bool
 }
 
 type state struct {
@@ -120,13 +121,43 @@ func (s *Store) SaveChannelPolicy(_ context.Context, p compliance.ChannelPolicy,
 	return nil
 }
 
-// AddErasure implements compliance.Store: the first record of a person stays.
+// AddErasure implements compliance.Store: a second request renews who asked
+// and when, until the deletion is audited.
 func (s *Store) AddErasure(_ context.Context, e compliance.Erasure, at time.Time) error {
 	defer s.m.Lock()()
-	if _, ok := s.m.Data().erasures[e.UserID]; !ok {
-		s.m.Data().erasures[e.UserID] = erasure{Erasure: e, at: at}
+	old, ok := s.m.Data().erasures[e.UserID]
+	switch {
+	case !ok:
+		old = erasure{Erasure: e}
+	case old.audited:
+		return nil
 	}
+	old.at, old.RequestedBy, old.RequestedKey = at, e.RequestedBy, e.RequestedKey
+	s.m.Data().erasures[e.UserID] = old
 	return nil
+}
+
+// MarkAudited implements compliance.Store.
+func (s *Store) MarkAudited(_ context.Context, userID uuid.UUID, _ time.Time) (bool, error) {
+	defer s.m.Lock()()
+	e, ok := s.m.Data().erasures[userID]
+	if !ok || e.audited {
+		return false, nil
+	}
+	e.audited = true
+	s.m.Data().erasures[userID] = e
+	return true, nil
+}
+
+// DropErasure implements compliance.Store.
+func (s *Store) DropErasure(_ context.Context, userID uuid.UUID, requestedAt time.Time) (bool, error) {
+	defer s.m.Lock()()
+	e, ok := s.m.Data().erasures[userID]
+	if !ok || !e.at.Equal(requestedAt) {
+		return false, nil
+	}
+	delete(s.m.Data().erasures, userID)
+	return true, nil
 }
 
 // PendingErasures implements compliance.Store.

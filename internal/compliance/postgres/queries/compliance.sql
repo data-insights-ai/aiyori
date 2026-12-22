@@ -20,11 +20,22 @@ ON CONFLICT (channel_id) DO UPDATE SET message_days = $2, updated_at = $3;
 DELETE FROM compliance.channel_policies WHERE channel_id = $1;
 
 -- name: AddErasure :exec
--- The first record of a deletion keeps what the parts read then.
-INSERT INTO compliance.erasures (user_id, requested_at, kept, visitor) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING;
+-- A second request renews who asked and when, until the deletion is
+-- audited; what the parts read first stays.
+INSERT INTO compliance.erasures (user_id, requested_at, kept, visitor, requested_by, requested_key) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id) DO UPDATE
+SET requested_at = excluded.requested_at, requested_by = excluded.requested_by, requested_key = excluded.requested_key
+WHERE erasures.audited_at IS NULL;
 
 -- name: PendingErasures :many
-SELECT user_id, kept, visitor, requested_at FROM compliance.erasures ORDER BY requested_at, user_id;
+SELECT user_id, kept, visitor, requested_at, requested_by, requested_key FROM compliance.erasures ORDER BY requested_at, user_id;
+
+-- name: MarkErasureAudited :execrows
+UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL;
+
+-- name: DropErasure :execrows
+-- Only the record of the request that was read, not one that renewed it.
+DELETE FROM compliance.erasures WHERE user_id = $1 AND requested_at = $2;
 
 -- name: FinishErasure :exec
 DELETE FROM compliance.erasures WHERE user_id = $1;
