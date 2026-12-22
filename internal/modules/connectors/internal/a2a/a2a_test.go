@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
@@ -33,6 +34,8 @@ type agent struct {
 	working  bool
 	// refusal is the message of the error a cancel gets.
 	refusal string
+	// answer is the finished task's text, "Booked." when empty.
+	answer string
 }
 
 func newAgent(t *testing.T) (*agent, *a2a.Client) {
@@ -76,10 +79,11 @@ func (a *agent) rpc(w http.ResponseWriter, r *http.Request) {
 	a.auth = append(a.auth, r.Header.Get("Authorization"))
 	a.versions = append(a.versions, r.Header.Get("A2A-Version"))
 	working := a.working
+	answer := cmp.Or(a.answer, "Booked.")
 	a.mu.Unlock()
 	done := map[string]any{
 		"id": "t1", "contextId": "c1", "status": map[string]any{"state": "TASK_STATE_COMPLETED"},
-		"artifacts": []map[string]any{{"artifactId": "a", "parts": []map[string]any{{"text": "Booked."}, {"data": map[string]any{"flight": "LX 1"}}}}},
+		"artifacts": []map[string]any{{"artifactId": "a", "parts": []map[string]any{{"text": answer}, {"data": map[string]any{"flight": "LX 1"}}}}},
 	}
 	switch {
 	case req.Method == "SendMessage" && working:
@@ -186,5 +190,21 @@ func TestAnAgentsErrorIsBounded(t *testing.T) {
 	err := c.CancelTask(t.Context(), connectors.Endpoint{URL: a.URL}, "t1")
 	if err == nil || len(err.Error()) > 5<<10 {
 		t.Fatalf("an error of %d bytes", len(err.Error()))
+	}
+}
+
+// An answer or error too long is cut between characters, never within
+// one: half a character is no text, and storing the result would fail.
+func TestALongAnswerIsCutBetweenCharacters(t *testing.T) {
+	a, c := newAgent(t)
+	long := "a" + strings.Repeat("ü", 200_000)
+	a.answer, a.refusal = long, long
+	e := connectors.Endpoint{URL: a.URL}
+	res, err := c.TaskResult(t.Context(), e, "t1")
+	if err != nil || len(res.Texts) != 1 || !utf8.ValidString(res.Texts[0]) || !strings.HasPrefix(long, res.Texts[0]) {
+		t.Errorf("%d texts, the first valid %v: %v", len(res.Texts), len(res.Texts) > 0 && utf8.ValidString(res.Texts[0]), err)
+	}
+	if err := c.CancelTask(t.Context(), e, "t1"); err == nil || !utf8.ValidString(err.Error()) {
+		t.Error("the error is cut within a character")
 	}
 }
