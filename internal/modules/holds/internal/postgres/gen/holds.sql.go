@@ -792,7 +792,7 @@ ORDER BY id
 `
 
 // Exports ready since before the cut and never downloaded, those whose
-// job saved no step since, downloaded ones whose file is still there and ended
+// job began no step since, downloaded ones whose file is still there and ended
 // ones whose file a failed deletion left.
 func (q *Queries) StaleExports(ctx context.Context, finishedAt *time.Time) ([]HoldsExport, error) {
 	rows, err := q.db.Query(ctx, staleExports, finishedAt)

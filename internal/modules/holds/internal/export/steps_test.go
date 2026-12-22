@@ -29,17 +29,28 @@ import (
 
 var errDown = errors.New("the blob store is down")
 
-// flaky is a blob store that refuses to store some keys.
+// flaky is a blob store that refuses to store some keys and to delete
+// some, and knows which it holds.
 type flaky struct {
 	blobparts.Blobs
-	refuse func(key string) bool
+	refuse, keep func(key string) bool
+	stored       map[string]bool
 }
 
 func (f *flaky) Put(ctx context.Context, key string, r io.Reader, meta storage.ObjectMeta) error {
 	if f.refuse != nil && f.refuse(key) {
 		return errDown
 	}
+	f.stored[key] = true
 	return f.Blobs.Put(ctx, key, r, meta)
+}
+
+func (f *flaky) Delete(ctx context.Context, key string) error {
+	if f.keep != nil && f.keep(key) {
+		return errDown
+	}
+	delete(f.stored, key)
+	return f.Blobs.Delete(ctx, key)
 }
 
 // stepping is the export part whose every step writes one part only, as
@@ -59,7 +70,7 @@ func newStepping(t *testing.T, src export.Source) *stepping {
 	h := holdstest.NewHarness(t)
 	clara, _ := h.Compliance()
 	_, ada := h.Person(identity.RoleMember, "Ada")
-	s := &stepping{Harness: h, blobs: &flaky{Blobs: h.Blobs}, clara: clara}
+	s := &stepping{Harness: h, blobs: &flaky{Blobs: h.Blobs, stored: map[string]bool{}}, clara: clara}
 	if src == nil {
 		src = export.Sources{Chats: h.Records, Accounts: h.People, Members: h.Members}
 	}
@@ -86,19 +97,6 @@ func (s *stepping) export(t *testing.T) export.Export {
 		t.Fatal(err)
 	}
 	return e
-}
-
-// left are the blobs of the export that are still there.
-func (s *stepping) left(t *testing.T) []string {
-	t.Helper()
-	var out []string
-	for _, name := range []string{"000000", "000001", "head-0", "head-1", "log-000000", "log-000001"} {
-		if r, _, err := s.Blobs.Get(t.Context(), "holds/exports/"+s.id.String()+"/"+name); err == nil {
-			_ = r.Close()
-			out = append(out, name)
-		}
-	}
-	return out
 }
 
 // large is a conversation of messages whose files fill a part each, the
@@ -202,8 +200,8 @@ func TestAnExportInStepsSurvivesInterruptions(t *testing.T) {
 	if done.State != export.StateReady || done.Summary != (export.Summary{Messages: 5, Files: 5, Conversations: 1}) {
 		t.Fatalf("export %+v", done)
 	}
-	if left := s.left(t); slices.Contains(left, "head-0") || slices.Contains(left, "log-000000") {
-		t.Errorf("the steps' progress stayed: %v", left)
+	if len(s.blobs.stored) != done.Parts {
+		t.Errorf("the steps' progress stayed: %v", s.blobs.stored)
 	}
 	body := s.download(t)
 	if _, err := export.Verify(bytes.NewReader(body), int64(len(body)), s.Signer.Public()); err != nil {
@@ -220,7 +218,7 @@ func TestAnExportInStepsSurvivesInterruptions(t *testing.T) {
 	if people := readFile(t, zr, "people.jsonl"); strings.Count(people, "\n") != 3 {
 		t.Errorf("people %s", people)
 	}
-	if left := s.left(t); len(left) != 0 {
+	if left := s.blobs.stored; len(left) != 0 {
 		t.Errorf("after the download: %v", left)
 	}
 }
@@ -244,7 +242,7 @@ func TestAnExportFailsAfterRepeatedFailures(t *testing.T) {
 	if e := s.export(t); e.State != export.StateFailed || e.Failure != "write" || e.Parts != 0 || e.Steps != 0 {
 		t.Errorf("export %+v", e)
 	}
-	if left := s.left(t); len(left) != 0 {
+	if left := s.blobs.stored; len(left) != 0 {
 		t.Errorf("left %v", left)
 	}
 	if again, err := s.exports.Run(t.Context(), s.id); err != nil || again {

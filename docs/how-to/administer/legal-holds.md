@@ -62,7 +62,7 @@ else changed it in the meantime, open it again.
    **Download** and enter the reason.
 
 An export shows **Failed** when its steps failed ten times in a row, or
-when none was saved for 7 days. Ask for a new one then.
+when none began for 7 days. Ask for a new one then.
 
 An export can be downloaded once. The server deletes it after the
 download, or after 7 days without one. Ask for a new export when you

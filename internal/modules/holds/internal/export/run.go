@@ -19,7 +19,7 @@ const (
 	// MaxFailures is how often in a row a step may fail before the export
 	// does; a step that saved its work starts the count again.
 	MaxFailures = 10
-	// StalledAfter is how long an export without a saved step waits until
+	// StalledAfter is how long an export that began no step waits until
 	// the sweep queues its job again (Resume).
 	StalledAfter = 15 * time.Minute
 )
@@ -36,36 +36,45 @@ func (s *Service) Run(ctx context.Context, id uuid.UUID) (again bool, err error)
 	if err != nil || e.State != StateRunning {
 		return false, err // ended already: nothing to do
 	}
-	again, err = s.step(ctx, e)
-	if err == nil || errors.Is(err, errMoved) {
-		return again, err
+	if e.Failures > MaxFailures {
+		return false, s.fail(ctx, e) // the last step died with its server
 	}
-	if errors.Is(ctx.Err(), context.Canceled) {
-		return false, err // the api stops: no failure of the export's
+	again, parts, err := s.step(ctx, e)
+	if err == nil {
+		return again, nil
 	}
-	return false, errors.Join(err, s.failed(context.WithoutCancel(ctx), id))
+	return false, errors.Join(err, s.interrupted(context.WithoutCancel(ctx), e, parts, errors.Is(ctx.Err(), context.Canceled)))
 }
 
-// start marks a queued export running and returns it.
+// start begins a step of a queued or running export. The step counts as
+// failed until it ends (Failures), so one that dies with its server does,
+// and its time tells the sweep that the export is at work.
 func (s *Service) start(ctx context.Context, id uuid.UUID) (Export, error) {
 	var e Export
 	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		var err error
-		if e, err = tx.ExportForUpdate(ctx, id); err != nil || e.State != StateQueued {
+		if e, err = tx.ExportForUpdate(ctx, id); err != nil || !e.unfinished() {
 			return err
 		}
 		e.State, e.ProgressedAt = StateRunning, s.p.Now()
+		e.Failures++
 		return tx.SaveExport(ctx, e)
 	})
 	return e, err
 }
 
 // step writes for the budget, then ends the export or saves how far it is.
-func (s *Service) step(ctx context.Context, e Export) (again bool, err error) {
+// parts is how many parts of the file it may have stored.
+func (s *Service) step(ctx context.Context, e Export) (again bool, parts int, err error) {
 	x, err := s.open(ctx, e)
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
+	again, err = s.write(ctx, e, x)
+	return again, x.zip.out.Parts() + 1, err
+}
+
+func (s *Service) write(ctx context.Context, e Export, x *writer) (again bool, err error) {
 	for until := s.p.Now().Add(s.p.Budget); ; {
 		done, err := x.next()
 		if err != nil {
@@ -82,7 +91,7 @@ func (s *Service) step(ctx context.Context, e Export) (again bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	return true, s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		cur, err := s.current(ctx, tx, e)
 		if err != nil {
 			return err
@@ -90,6 +99,7 @@ func (s *Service) step(ctx context.Context, e Export) (again bool, err error) {
 		cur.Steps, cur.Parts, cur.Failures, cur.ProgressedAt = e.Steps+1, parts, 0, s.p.Now()
 		return tx.SaveExport(ctx, cur)
 	})
+	return err == nil, err
 }
 
 // open is the writer that goes on where the last saved step ended.
@@ -143,31 +153,70 @@ func (s *Service) end(ctx context.Context, e Export, x *writer) error {
 	return s.deleteProgress(ctx, e)
 }
 
-// failed counts a failed step; the last of MaxFailures in a row fails the
-// export and removes its file.
-func (s *Service) failed(ctx context.Context, id uuid.UUID) error {
-	var e Export
+// interrupted ends a step of e that saved nothing and may have stored
+// parts parts. An export that is still at this step runs it again, or fails
+// after the last try; a step the api stopped is no try. An export that
+// ended meanwhile was deleted before the step stored its last objects, so
+// they go here; the row names them first, for the sweep (Stale) to find
+// them should this fail. One that went on in another job, or is ready, has
+// its objects under the same keys and keeps them; what a downloaded one
+// still holds goes with its download or, named in the row, by the sweep.
+func (s *Service) interrupted(ctx context.Context, e Export, parts int, stopped bool) error {
+	var cur Export
 	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		var err error
-		if e, err = tx.ExportForUpdate(ctx, id); err != nil || e.State != StateRunning {
+		if cur, err = tx.ExportForUpdate(ctx, e.ID); err != nil {
 			return err
 		}
-		e.Failures++
-		return tx.SaveExport(ctx, e)
+		switch {
+		case cur.State == StateReady || cur.State == StateRunning && cur.Steps != e.Steps:
+			return nil
+		case cur.State == StateRunning && stopped:
+			cur.Failures--
+		case cur.State != StateRunning:
+			cur.Parts, cur.Steps = max(cur.Parts, parts), max(cur.Steps, e.Steps+1)
+		}
+		return tx.SaveExport(ctx, cur)
 	})
-	if err != nil || e.State != StateRunning || e.Failures < MaxFailures {
+	if err != nil {
 		return err
 	}
-	e.State, e.Failure, e.FinishedAt, e.KeyID = StateFailed, "write", s.p.Now(), s.p.Signer.KeyID()
-	e.Parts = max(e.Parts, 1) // brings it back (Stale) when the deletion below fails
-	if err := s.changed(ctx, e.HoldID, func(ctx context.Context, tx Store) error { return tx.SaveExport(ctx, e) }); err != nil {
+	switch cur.State {
+	case StateRunning:
+		if cur.Steps == e.Steps && cur.Failures >= MaxFailures {
+			cur.Parts = max(cur.Parts, parts)
+			err := s.fail(ctx, cur)
+			if errors.Is(err, errMoved) { // ended just now, without these parts
+				return s.interrupted(ctx, e, parts, stopped)
+			}
+			return err
+		}
+	case StateFailed, StateExpired:
+		return s.dropParts(ctx, cur.ID)
+	}
+	return nil
+}
+
+// fail ends an export whose steps failed too often and removes its file.
+func (s *Service) fail(ctx context.Context, e Export) error {
+	err := s.changed(ctx, e.HoldID, func(ctx context.Context, tx Store) error {
+		cur, err := s.current(ctx, tx, e)
+		if err != nil {
+			return err
+		}
+		cur.State, cur.Failure, cur.FinishedAt, cur.KeyID = StateFailed, "write", s.p.Now(), s.p.Signer.KeyID()
+		cur.Parts = max(e.Parts, 1) // brings it back (Stale) when the deletion fails
+		e = cur
+		return tx.SaveExport(ctx, cur)
+	})
+	if err != nil {
 		return err
 	}
 	s.auditEnd(ctx, e)
-	return s.dropParts(ctx, e)
+	return s.dropParts(ctx, e.ID)
 }
 
-// Resume queues the jobs of the exports that have not saved a step for
+// Resume queues the jobs of the exports that began or saved no step for
 // StalledAfter: their api stopped without ending the job. One whose job
 // still waits or runs is not queued twice. It checks no caller; the
 // retention sweep runs it.
@@ -178,7 +227,13 @@ func (s *Service) Resume(ctx context.Context, now time.Time) error {
 	}
 	var errs []error
 	for _, id := range stalled {
-		errs = append(errs, s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error { return tx.Enqueue(ctx, id) }))
+		errs = append(errs, s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+			cur, err := tx.ExportForUpdate(ctx, id)
+			if err != nil || !cur.unfinished() || !cur.progressed().Before(now.Add(-StalledAfter)) {
+				return err // moved since Stalled read it
+			}
+			return tx.Enqueue(ctx, id)
+		}))
 	}
 	return errors.Join(errs...)
 }
