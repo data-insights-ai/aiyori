@@ -68,9 +68,10 @@ type Store interface {
 	// MarkRemovedByHand notes that the member was taken out by hand at
 	// at, so an older group membership brings them back no more (ADR
 	// 0022); MarkAddedByHand that they are in by hand: it forgets that and
-	// the linked groups they came through.
+	// the linked groups they came through, and reports whether there were
+	// any.
 	MarkRemovedByHand(ctx context.Context, channelID, userID uuid.UUID, at time.Time) error
-	MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) error
+	MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) (through bool, err error)
 	// LinkedGroupIDs are the groups linked to the channel, by id.
 	LinkedGroupIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	// HoldLinksAsManager makes the owners' links of a channel made private

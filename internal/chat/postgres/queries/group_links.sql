@@ -44,7 +44,7 @@ ON CONFLICT (channel_id, user_id) DO UPDATE SET removed_at = excluded.removed_at
 -- name: ForgetHandRemoval :exec
 DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = $2;
 
--- name: ForgetMemberGroups :exec
+-- name: ForgetMemberGroups :execrows
 DELETE FROM chat.member_groups WHERE channel_id = $1 AND user_id = $2;
 
 -- name: RemovedByHand :one

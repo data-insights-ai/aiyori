@@ -98,11 +98,12 @@ func (s *Store) MarkRemovedByHand(ctx context.Context, channelID, userID uuid.UU
 }
 
 // MarkAddedByHand implements channels.Store.
-func (s *Store) MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) error {
+func (s *Store) MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) (bool, error) {
 	if err := s.q(ctx).ForgetHandRemoval(ctx, gen.ForgetHandRemovalParams{ChannelID: channelID, UserID: userID}); err != nil {
-		return err
+		return false, err
 	}
-	return s.q(ctx).ForgetMemberGroups(ctx, gen.ForgetMemberGroupsParams{ChannelID: channelID, UserID: userID})
+	forgotten, err := s.q(ctx).ForgetMemberGroups(ctx, gen.ForgetMemberGroupsParams{ChannelID: channelID, UserID: userID})
+	return forgotten > 0, err
 }
 
 // RemovedByHand implements grouplinks.Store.

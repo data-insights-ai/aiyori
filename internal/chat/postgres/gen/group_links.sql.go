@@ -78,7 +78,7 @@ func (q *Queries) ForgetHandRemoval(ctx context.Context, arg ForgetHandRemovalPa
 	return err
 }
 
-const forgetMemberGroups = `-- name: ForgetMemberGroups :exec
+const forgetMemberGroups = `-- name: ForgetMemberGroups :execrows
 DELETE FROM chat.member_groups WHERE channel_id = $1 AND user_id = $2
 `
 
@@ -87,9 +87,12 @@ type ForgetMemberGroupsParams struct {
 	UserID    uuid.UUID
 }
 
-func (q *Queries) ForgetMemberGroups(ctx context.Context, arg ForgetMemberGroupsParams) error {
-	_, err := q.db.Exec(ctx, forgetMemberGroups, arg.ChannelID, arg.UserID)
-	return err
+func (q *Queries) ForgetMemberGroups(ctx context.Context, arg ForgetMemberGroupsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetMemberGroups, arg.ChannelID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const groupLink = `-- name: GroupLink :one

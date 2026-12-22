@@ -105,8 +105,9 @@ func mayAdd(a chat.Access) error {
 // channel, their membership, may have changed meanwhile. A person's
 // service account becomes a member only where its owner is
 // (docs/explanation/security.md): whoever adds it, and when it joins with
-// its own key. onlyNew leaves a member already in it as it is, without a
-// system message; added reports whether m was stored.
+// its own key. added reports whether m was stored: a member already in it
+// stays as they are, with no system message, event or audit entry, and
+// counts as in by hand now, unless onlyNew.
 func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, may func(chat.Access) error, onlyNew bool) (added bool, err error) {
 	owner, err := s.k.Accounts().ServiceAccountOwner(ctx, m.UserID)
 	if err != nil {
@@ -125,6 +126,9 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if added, err = tx.InsertNewMember(ctx, m); err != nil || (onlyNew && !added) {
 			return err
 		}
+		if !added {
+			return byHand(ctx, tx, events, m)
+		}
 		ev := chat.ChannelEvent(chat.MemberAdded, m.ChannelID)
 		ev.UserID = m.UserID
 		events.Add(ev)
@@ -133,16 +137,27 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if err := chat.PostSystem(ctx, tx, m.ChannelID, author, m.JoinedAt, system); err != nil {
 			return err
 		}
-		// In by hand now, also one who came through a group (docs/explanation/user-groups.md).
-		return tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+		_, err = tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+		return err
 	})
 	if err != nil {
 		return false, err
 	}
-	if added || !onlyNew {
+	if added {
 		s.k.Record(ctx, a.Caller, audit.MemberAdded, chat.MemberTarget(m.ChannelID, m.UserID), map[string]string{"role": string(m.Role)})
 	}
 	return added, nil
+}
+
+// byHand makes a member who came through a group one who is in by hand
+// (docs/explanation/user-groups.md) and tells the channel's readers; any
+// other member stays as they are.
+func byHand(ctx context.Context, tx Store, events *chat.Events, m chat.Member) error {
+	through, err := tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+	if through {
+		events.Add(chat.ChannelEvent(chat.GroupLinksChanged, m.ChannelID))
+	}
+	return err
 }
 
 // ownerIsMember refuses a person's service account a channel its owner

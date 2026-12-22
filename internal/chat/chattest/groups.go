@@ -209,11 +209,15 @@ func (s *Store) MarkRemovedByHand(_ context.Context, channelID, userID uuid.UUID
 }
 
 // MarkAddedByHand implements channels.Store.
-func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) error {
+func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) (bool, error) {
 	defer s.lock()()
+	through := false
+	for k := range s.data.through {
+		through = through || k[0] == channelID && k[1] == userID && s.member(channelID, userID)
+	}
 	delete(s.data.removals, [2]uuid.UUID{channelID, userID})
 	s.forgetThrough(channelID, userID)
-	return nil
+	return through, nil
 }
 
 // RemovedByHand implements grouplinks.Store.

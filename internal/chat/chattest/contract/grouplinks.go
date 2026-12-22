@@ -115,8 +115,11 @@ func membersThroughGroups(t *testing.T, s Store) {
 	if when, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || !removed || !when.Equal(at(5)) {
 		t.Errorf("eve taken out by hand: %v, %v, %v", when, removed, err)
 	}
-	if err := s.MarkAddedByHand(ctx, c.ID, eve); err != nil {
-		t.Fatal(err)
+	if through := must(s.MarkAddedByHand(ctx, c.ID, eve))(t); !through {
+		t.Error("eve came through a group before she was added by hand")
+	}
+	if through := must(s.MarkAddedByHand(ctx, c.ID, eve))(t); through {
+		t.Error("eve is in by hand already")
 	}
 	if _, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || removed {
 		t.Errorf("eve added by hand since: %v, %v", removed, err)
