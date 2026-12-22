@@ -11,6 +11,7 @@ import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { entryOf } from '../../i18n/i18n';
 
 import { useTimeZone } from '../people';
@@ -77,7 +78,7 @@ function DeliveryEntry({ delivery: d }: { delivery: Delivery }) {
   const zone = useTimeZone();
   const clock = useClock();
   const when = (iso: string) =>
-    new Date(iso).toLocaleString(i18n.language, {
+    new Date(iso).toLocaleString(regional(i18n.language), {
       ...zoned(zone),
       ...clock,
       dateStyle: 'short',

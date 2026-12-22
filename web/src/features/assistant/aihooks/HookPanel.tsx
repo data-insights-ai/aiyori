@@ -12,6 +12,7 @@ import { useId, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { DangerPanel, FormDialog, SideDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
@@ -59,7 +60,10 @@ export function HookPanel({
 }) {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
-  const date = new Intl.DateTimeFormat(i18n.language, { ...zoned(zone), dateStyle: 'medium' });
+  const date = new Intl.DateTimeFormat(regional(i18n.language), {
+    ...zoned(zone),
+    dateStyle: 'medium',
+  });
   const { data: rules, error, isPending } = useAssistantHooks(scope, ownerId);
   const creating = useCreating();
   const opened = useOpened<string>();

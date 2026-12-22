@@ -4,6 +4,7 @@ import { FileText, X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { formatSize } from '../format';
 import type { Draft, DraftFile } from './useDraftAttachments';
 import '../files.css';
@@ -29,7 +30,9 @@ export function PendingAttachments({ draft }: { draft: Draft }) {
             <li key={file.key} className="att-chip">
               <FileText className="att-chip-icon" aria-hidden />
               <span className="att-chip-name">{file.name}</span>
-              <span className="att-chip-size">{formatSize(file.size, t, i18n.language)}</span>
+              <span className="att-chip-size">
+                {formatSize(file.size, t, regional(i18n.language))}
+              </span>
               <StatusPill tone={tones[file.status]}>
                 {t(`attachments.status.${file.status}`)}
               </StatusPill>

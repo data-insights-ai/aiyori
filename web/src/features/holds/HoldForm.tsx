@@ -3,6 +3,7 @@ import { DateField, MultiComboBox, TextArea, TextField } from '@data-insights-ai
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { FormDialog } from '../../ui/page/dialogs';
 import { ErrorText } from '../../ui/ErrorText';
 import { useTimeZone } from '../people';
@@ -175,7 +176,7 @@ function WhenAndWhy({ id, fields, set }: FieldProps) {
         onChange={(from) => {
           set({ from });
         }}
-        locale={i18n.language}
+        locale={regional(i18n.language)}
         weekStartsOn={1}
       />
       <DateField
@@ -186,7 +187,7 @@ function WhenAndWhy({ id, fields, set }: FieldProps) {
         onChange={(to) => {
           set({ to });
         }}
-        locale={i18n.language}
+        locale={regional(i18n.language)}
         weekStartsOn={1}
         {...(fields.from ? { min: fields.from } : {})}
       />

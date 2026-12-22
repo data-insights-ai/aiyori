@@ -15,6 +15,7 @@ import {
 } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { browserOf } from '../../../app/platform';
 import { useClock } from '../../people/preferences';
 import { useRevokeSession, useSessions, useSignOut } from '..';
@@ -39,7 +40,7 @@ export function DevicesPage() {
     const { browser = t('identity.devices.unknownBrowser'), system } = browserOf(userAgent);
     return system ? t('identity.devices.device', { browser, system }) : browser;
   };
-  const date = new Intl.DateTimeFormat(i18n.language, {
+  const date = new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
     ...zoned(timeZone),

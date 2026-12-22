@@ -11,6 +11,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { Collection } from '../../../ui/lists/collection';
 import { zoned } from '../../../ui/when';
 import { useTimeZone } from '../../people';
@@ -94,7 +95,10 @@ function Account({
   const update = useUpdateConnection(connection.id);
   const grant = useConnectGoogle();
   const id = useId();
-  const since = new Date(connection.connectedAt).toLocaleDateString(i18n.language, zoned(zone));
+  const since = new Date(connection.connectedAt).toLocaleDateString(
+    regional(i18n.language),
+    zoned(zone),
+  );
   const granted = connection.granted ?? [];
   return (
     <RecordCard layout="row" title={connection.account} heading={3}>

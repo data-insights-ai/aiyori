@@ -4,6 +4,7 @@ import { Download, Eye, ShieldExclamationPoint } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import type { components } from '../../../api/schema.gen';
 import { fetchContent, formatSize, isPdf, PdfViewer } from '../../files';
 import { type Opened, type SealedFile, openFile } from '../crypto';
@@ -148,7 +149,7 @@ function SealedDownload({ file }: { file: SealedFile }) {
         <Download aria-hidden />
         {t('encryption.message.download', {
           name: file.name,
-          size: formatSize(file.size, t, i18n.language),
+          size: formatSize(file.size, t, regional(i18n.language)),
         })}
       </Button>
       {isPdf(file.type) && <SealedPdf file={file} />}

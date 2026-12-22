@@ -3,6 +3,7 @@ import { TextLink } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useClock } from '../../people/preferences';
 import type { Message } from '..';
 import { useTimeZone } from '../../people';
@@ -20,7 +21,7 @@ export function QuoteSource({ quote }: { quote: Quote }) {
   const name = useNames()(quote.authorId);
   const clock = useClock();
   const zone = zoned(useTimeZone());
-  const time = new Date(quote.createdAt).toLocaleString(i18n.language, {
+  const time = new Date(quote.createdAt).toLocaleString(regional(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
     ...zone,

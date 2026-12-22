@@ -14,6 +14,7 @@ import {
 } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { formatSize } from '../../files';
 import { ErrorText } from '../../../ui/ErrorText';
 import { zoned } from '../../../ui/when';
@@ -28,11 +29,11 @@ export function StatisticsPanel() {
   if (stats.isError) return <ErrorText error={stats.error} />;
   const weeks = [...stats.data.weeks].reverse();
   const current = weeks[0];
-  const day = new Intl.DateTimeFormat(i18n.language, {
+  const day = new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'medium',
     ...zoned(stats.data.timeZone),
   });
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   return (
     <Panel title={t('workspace.stats.title')} heading={3}>
       <Stack gap={16}>
@@ -43,7 +44,7 @@ export function StatisticsPanel() {
             {count.format(current?.activeMembers ?? 0)}
           </Fact>
           <Fact label={t('workspace.stats.stored')}>
-            {formatSize(stats.data.storedBytes, t, i18n.language)}
+            {formatSize(stats.data.storedBytes, t, regional(i18n.language))}
           </Fact>
         </FactList>
         <DataTable caption={t('workspace.stats.caption')}>
@@ -68,7 +69,7 @@ export function StatisticsPanel() {
                   {count.format(w.messages)}
                 </TableCell>
                 <TableCell align="end" mono>
-                  {formatSize(w.uploadedBytes, t, i18n.language)}
+                  {formatSize(w.uploadedBytes, t, regional(i18n.language))}
                 </TableCell>
               </TableRow>
             ))}

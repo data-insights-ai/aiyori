@@ -18,6 +18,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { entryOf } from '../../../i18n/i18n';
 
 import { useTimeZone } from '../../people';
@@ -190,7 +191,7 @@ function ImportEntry({ item }: { item: MeetingImport }) {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
   const clock = useClock();
-  const when = new Date(item.updatedAt).toLocaleString(i18n.language, {
+  const when = new Date(item.updatedAt).toLocaleString(regional(i18n.language), {
     ...zoned(zone),
     ...clock,
     dateStyle: 'short',

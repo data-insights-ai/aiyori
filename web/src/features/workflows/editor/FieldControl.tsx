@@ -12,6 +12,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import type { Field } from './catalog';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
@@ -167,7 +168,7 @@ function TimeControl({ id, field, value, set, text }: FieldProps) {
     <TimeField
       id={id}
       {...text}
-      locale={i18n.language}
+      locale={regional(i18n.language)}
       required={field.required}
       value={asString(value)}
       onChange={set}
