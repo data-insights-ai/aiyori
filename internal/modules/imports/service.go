@@ -93,11 +93,12 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 		err = fmt.Errorf("%w: the body is empty", ErrInvalidInput)
 	}
 	if err != nil {
-		if err = s.abandon(ctx, r.ID, err); errors.Is(err, ErrTooLarge) {
+		if err = s.abandon(ctx, r, err); errors.Is(err, ErrTooLarge) {
 			return Run{}, fmt.Errorf("%w: at most %d MiB", ErrTooLarge, limit>>20)
 		}
 		return Run{}, err
 	}
+	uploading := r
 	r.State, r.ArchiveSize, r.Archived, r.UpdatedAt = StateAnalyzing, size, true, s.p.Now()
 	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		if err := tx.SaveRun(ctx, r); err != nil {
@@ -106,7 +107,7 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 		return s.Queue(ctx, tx, r.ID)
 	})
 	if err != nil {
-		return Run{}, s.abandon(ctx, r.ID, err)
+		return Run{}, s.abandon(ctx, uploading, err)
 	}
 	e.Action, e.Target = audit.ImportCreated, "imports/"+r.ID.String()
 	d := map[string]string{"bytes": strconv.FormatInt(size, 10)}
@@ -119,16 +120,25 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 // errDeleted is an upload whose run an admin deleted meanwhile.
 var errDeleted = fmt.Errorf("%w: the import was deleted while its archive uploaded", ErrConflict)
 
-// abandon removes what a failed upload stored, its archive and its run,
-// and returns why it failed: no run may name an archive that is not whole,
-// and without its run nothing would ever find the archive.
-func (s *Service) abandon(ctx context.Context, runID uuid.UUID, why error) error {
+// abandon removes what the failed upload of r stored, its archive and
+// then its run, and returns why it failed. Without its run nothing would
+// ever find the archive, so while the archive cannot be deleted its run
+// stays, uploading, for Delete and the sweep; one deleted meanwhile comes
+// back.
+func (s *Service) abandon(ctx context.Context, r Run, why error) error {
 	ctx = context.WithoutCancel(ctx)
-	gone := s.p.Store.DeleteRun(ctx, runID)
-	if errors.Is(gone, ErrNotFound) {
-		gone, why = nil, errDeleted // which is why it failed, or why it cannot go on
+	if err := s.p.Blobs.Delete(ctx, mattermost.ArchiveKey(r.ID)); err != nil {
+		back := s.p.Store.InsertRun(ctx, r)
+		if errors.Is(back, ErrConflict) {
+			back = nil // the run is still there
+		}
+		return errors.Join(why, err, back)
 	}
-	return errors.Join(why, s.p.Blobs.Delete(ctx, mattermost.ArchiveKey(runID)), gone)
+	err := s.p.Store.DeleteRun(ctx, r.ID)
+	if errors.Is(err, ErrNotFound) {
+		return errDeleted // which is why it failed, or why it cannot go on
+	}
+	return errors.Join(why, err)
 }
 
 // storing runs store while it says every so often that the run uploads,

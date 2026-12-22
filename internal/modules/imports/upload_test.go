@@ -4,12 +4,15 @@ package imports_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"testing"
 	"testing/synctest"
 	"time"
 	"uuid"
+
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/imports"
 )
@@ -27,6 +30,19 @@ func (d *during) Read(p []byte) (int, error) {
 		do()
 	}
 	return d.Reader.Read(p)
+}
+
+// keeping is a blob store that deletes nothing while keeps is set.
+type keeping struct {
+	*membackend.Backend
+	keeps error
+}
+
+func (k *keeping) Delete(ctx context.Context, key string) error {
+	if k.keeps != nil {
+		return k.keeps
+	}
+	return k.Backend.Delete(ctx, key)
 }
 
 // An upload that takes longer than a quiet import may last is still
@@ -75,5 +91,43 @@ func TestAnUploadWithoutARunLeavesNoArchive(t *testing.T) {
 	}
 	if n := h.blobs.Len(); n != 0 {
 		t.Errorf("%d objects stayed", n)
+	}
+}
+
+// An upload that fails while the blob store deletes nothing keeps its
+// run, also one deleted meanwhile: it names the archive until a delete
+// takes both.
+func TestAnArchiveThatStaysKeepsItsRun(t *testing.T) {
+	for _, deleted := range []bool{false, true} {
+		h := newHarness(t, imports.DefaultSettings)
+		down := errors.New("the blob store is down")
+		body := &during{Reader: bytes.NewReader(nil), do: func() { h.blobs.keeps = down }} // empty: refused once stored
+		if deleted {
+			body = &during{Reader: bytes.NewReader(exportZip(t)), do: func() {
+				runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
+				if err != nil || len(runs) != 1 {
+					t.Errorf("runs %v, %v", runs, err)
+					return
+				}
+				h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
+				if err := h.service.Delete(h.admin, runs[0].ID); err != nil {
+					t.Error(err)
+				}
+				h.blobs.keeps = down
+			}}
+		}
+		_, err := h.service.Upload(h.admin, body, 0)
+		if !errors.Is(err, down) {
+			t.Fatalf("deleted %v: the upload: %v", deleted, err)
+		}
+		runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
+		if err != nil || len(runs) != 1 || h.blobs.Len() != 1 {
+			t.Fatalf("deleted %v: %d objects, runs %v, %v", deleted, h.blobs.Len(), runs, err)
+		}
+		h.blobs.keeps = nil
+		h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
+		if err := h.service.Delete(h.admin, runs[0].ID); err != nil || h.blobs.Len() != 0 {
+			t.Errorf("deleted %v: the later delete: %d objects, %v", deleted, h.blobs.Len(), err)
+		}
 	}
 }

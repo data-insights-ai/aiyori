@@ -119,7 +119,7 @@ func (p *people) ImportTargetsOf(ctx context.Context, ids []uuid.UUID) ([]identi
 type harness struct {
 	t      *testing.T
 	store  *importstest.Store
-	blobs  *membackend.Backend
+	blobs  *keeping
 	people *people
 	chats  *chat.Service
 	parts  chattest.Chats
@@ -143,7 +143,7 @@ type harness struct {
 // newHarness is a workspace with an admin; emojiCaps set the emoji module's caps.
 func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoji.Ports)) *harness {
 	h := &harness{
-		t: t, store: importstest.NewStore(), blobs: membackend.New(), audit: &audittest.Recorder{},
+		t: t, store: importstest.NewStore(), blobs: &keeping{Backend: membackend.New()}, audit: &audittest.Recorder{},
 		now: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC),
 	}
 	adminID := uuid.NewV7()
