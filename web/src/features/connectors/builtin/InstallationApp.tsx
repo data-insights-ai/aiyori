@@ -38,8 +38,8 @@ export function InstallationApp({
   return (
     <Stack gap={32}>
       <Panel title={t('connectors.installationApp.title')} heading={2}>
-        {lead}
         <Stack gap={24}>
+          <div>{lead}</div>
           <ErrorText error={error} />
           {server?.redirectUri && <Redirect uri={server.redirectUri} />}
           {server && app !== undefined && <ClientForm server={server} app={app} />}
