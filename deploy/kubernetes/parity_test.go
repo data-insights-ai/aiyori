@@ -3,9 +3,12 @@
 package kubernetes_test
 
 import (
+	"cmp"
 	"encoding/json/v2"
+	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -440,6 +443,36 @@ func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
 	want := runtimeSettings(t, "../compose/opensandbox/server.toml")
 	if len(want) == 0 || !slices.Equal(got, want) {
 		t.Errorf("server.toml [runtime]: %q, compose's %q", got, want)
+	}
+}
+
+// OpenSandbox releases its server, execd and controller together and tests
+// no mix of them, but Dependabot sees only the server's image: every other
+// copy, the CRDs included, moves with it by hand.
+func TestOpenSandboxIsOneRelease(t *testing.T) {
+	named := regexp.MustCompile(`(?:opensandbox/[a-z]+:|OpenSandbox )release-([0-9.]+)`)
+	server := named.FindStringSubmatch(compose(t).Services["opensandbox-1"].Image)
+	if server == nil {
+		t.Fatal("compose names no OpenSandbox release")
+	}
+	copies := 0
+	err := filepath.WalkDir("..", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() && d.Name() == ".state" {
+			return cmp.Or(err, fs.SkipDir)
+		}
+		if ext := filepath.Ext(p); d.IsDir() || ext != ".yaml" && ext != ".toml" {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		for _, m := range named.FindAllStringSubmatch(string(raw), -1) {
+			if copies++; m[1] != server[1] {
+				t.Errorf("%s: %s, but the server is release-%s", p, m[0], server[1])
+			}
+		}
+		return err
+	})
+	if err != nil || copies < 10 {
+		t.Errorf("%d images and CRDs of OpenSandbox read, %v", copies, err)
 	}
 }
 

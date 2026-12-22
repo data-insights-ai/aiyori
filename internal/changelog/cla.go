@@ -123,6 +123,11 @@ var dependencyFiles = map[string]bool{
 	"tools/corepack/package.json": true, "tools/corepack/package-lock.json": true,
 	// docker: /deploy, /deploy/web, /deploy/postgres
 	"deploy/Dockerfile": true, "deploy/web/Dockerfile": true, "deploy/postgres/Dockerfile": true,
+	// docker: the Kubernetes manifests with images of others
+	"deploy/kubernetes/base/alertmanager.yaml": true, "deploy/kubernetes/base/exporters.yaml": true,
+	"deploy/kubernetes/base/prometheus.yaml": true, "deploy/kubernetes/base/sandbox.yaml": true,
+	"deploy/kubernetes/components/redis/redis.yaml":       true,
+	"deploy/kubernetes/components/tracing/collector.yaml": true,
 	// docker-compose: /deploy/compose
 	"deploy/compose/compose.yaml": true,
 }
@@ -158,8 +163,8 @@ var (
 	versionToken = regexp.MustCompile(`sha256:[0-9a-f]{64}|sha512[.:][0-9A-Za-z+/=]+|\b[0-9a-f]{40}\b|` +
 		`v?\d+(?:\.\d+)+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z.-]+)?|\bv\d+\b`)
 	// The lines Dependabot changes in a file whose other lines are code:
-	// a Dockerfile's base images, compose.yaml's images and the actions
-	// of a workflow.
+	// a Dockerfile's base images, the images of compose.yaml and of the
+	// Kubernetes manifests, and the actions of a workflow.
 	dockerImage  = regexp.MustCompile(`(?i)^\s*(from\s|copy\s.*--from=)`)
 	composeImage = regexp.MustCompile(`^\s*image:\s`)
 	actionUse    = regexp.MustCompile(`^\s*(-\s+)?uses:\s`)
@@ -188,7 +193,7 @@ func versionOnly(file, patch string) bool {
 	switch {
 	case path.Base(file) == "Dockerfile":
 		lines = dockerImage
-	case path.Base(file) == "compose.yaml":
+	case path.Base(file) == "compose.yaml", strings.HasPrefix(file, "deploy/kubernetes/"):
 		lines = composeImage
 	case workflow(file):
 		lines = actionUse
