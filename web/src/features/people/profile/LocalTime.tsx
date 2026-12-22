@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
+import { useClock } from '../preferences';
+
 /** The clock reads again at most this often; a minute is the shown precision. */
 const tick = 30_000;
 
@@ -17,6 +20,7 @@ export function LocalTime({
   labelled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const clock = useClock();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => {
@@ -26,7 +30,7 @@ export function LocalTime({
       clearInterval(id);
     };
   }, []);
-  const time = formatIn(timeZone, i18n.language, now);
+  const time = formatIn(regional(i18n.language), now, { timeZone, ...clock });
   if (!time) return null;
   return (
     <span title={timeZone}>
@@ -36,9 +40,13 @@ export function LocalTime({
   );
 }
 
-function formatIn(timeZone: string, language: string, at: Date): string | undefined {
+function formatIn(
+  language: string,
+  at: Date,
+  zone: Intl.DateTimeFormatOptions,
+): string | undefined {
   try {
-    return at.toLocaleTimeString(language, { timeZone, hour: '2-digit', minute: '2-digit' });
+    return at.toLocaleTimeString(language, { ...zone, hour: '2-digit', minute: '2-digit' });
   } catch {
     return undefined;
   }

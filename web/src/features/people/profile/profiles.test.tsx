@@ -47,6 +47,13 @@ test('messages show avatars, and a name opens the profile card', async () => {
   });
 });
 
+test('someone’s local time follows the reader’s clock', async () => {
+  await api.PATCH('/me/preferences', { body: { timeFormat: 'h24' } });
+  renderAt(`/people/${bob}`);
+  const time = await screen.findByTitle('America/New_York');
+  expect(time.textContent).toMatch(/^\d{2}:\d{2} \(/);
+});
+
 test('the profile card of someone without a picture shows initials and messages them', async () => {
   const router = renderAt(`/channels/${engineering}`);
   const log = await screen.findByRole('feed', { name: 'Messages' });
