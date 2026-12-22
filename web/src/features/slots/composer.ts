@@ -67,7 +67,7 @@ export interface KeptText {
   /** The text in the field now. */
   text: () => string;
   replace: (text: string) => void;
-  /** The text in the field, after what is still on its way. */
+  /** The text in the field, after what the server has not taken yet. */
   unsent: () => string;
   /** Resolves once no message from here is on its way. */
   settled: () => Promise<void>;

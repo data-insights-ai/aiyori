@@ -8,7 +8,9 @@ import { api } from '../../../../api/client';
 import { server } from '../../../../mocks/server';
 import { resetKept } from '../../../../ui/keptState';
 import { endAccount } from '../../../identity';
+import { composerPlace } from '../../actions';
 import { engineering, fieldText, general, renderChat, send } from '../../testing';
+import { textAt } from './text';
 
 const box = (name = 'general') => screen.findByRole('textbox', { name: `Message #${name}` });
 const drafts = async () => (await api.GET('/drafts')).data?.items.map((d) => d.snippet) ?? [];
@@ -136,7 +138,45 @@ test('a message on its way from a place the person left is a draft when the page
   await waitFor(async () => {
     expect(await drafts()).toEqual(expect.arrayContaining(['not there yet', 'and this one']));
   });
+  // Saved while it was on its way, not because it failed and came back.
+  expect(textAt(composerPlace(general, undefined))).toBe('');
   await posts.answer();
+});
+
+test('a message the server took is no draft when the page closes before the feed shows it', async () => {
+  const posts = heldPosts();
+  await api.PUT('/drafts', { body: { channelId: general, markdown: 'arrived' } });
+  renderChat(`/channels/${general}`);
+  const field = await box();
+  await waitFor(() => {
+    expect(fieldText(field)).toBe('arrived');
+  });
+  await userEvent.click(field);
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => {
+    expect(posts.posted).toEqual(['arrived']);
+  });
+  let show: () => void = () => undefined;
+  const shown = new Promise<void>((resolve) => {
+    show = resolve;
+  });
+  const refetched = vi.fn();
+  server.use(
+    anyHttp.get('/api/v1/channels/:id/messages', async () => {
+      refetched();
+      await shown;
+      return undefined;
+    }),
+  );
+  await posts.answer();
+  await waitFor(() => {
+    expect(refetched).toHaveBeenCalled();
+  });
+  window.dispatchEvent(new Event('pagehide'));
+  await waitFor(async () => {
+    expect(await drafts()).not.toContain('arrived');
+  });
+  show();
 });
 
 test('a message that fails after the person left says so and waits in its field', async () => {

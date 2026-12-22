@@ -30,12 +30,21 @@ import { giveTextBack, joined, textAt, writeTextAt } from './text';
  * and what gives back what went with it when it fails. */
 interface Leaving {
   text: string;
+  /** What is posted; none for an action that sends it its own way. */
+  body?: object;
   deliver: () => Promise<unknown>;
   giveBack: () => void;
 }
 
 /** What the composer reads of a message the server took. */
 type Posted = Pick<Message, 'id' | 'notAsked'>;
+
+/** The posts the server has taken. Such a message is on its way until the
+ * feed shows it, but its text is no draft any more. */
+const taken = new WeakSet<object>();
+const take = (body: object) => {
+  taken.add(body);
+};
 
 const sendingKey = (place: string) => ['chat', 'sending', place] as const;
 const failedKey = (place: string) => `failed:${place}`;
@@ -72,8 +81,8 @@ export function useOutgoing(p: {
   name: string;
 }) {
   const { channelId, threadRootId, fieldId } = p;
-  const post = usePostMessage(channelId);
-  const quote = useQuoteMessage();
+  const post = usePostMessage(channelId, take);
+  const quote = useQuoteMessage(take);
   const place = composerPlace(channelId, threadRootId);
   const quoting = useQuoting(place);
   const cache = useQueryClient().getMutationCache();
@@ -126,13 +135,19 @@ export function useOutgoing(p: {
     waiting: paused.length > 0 && paused.every(Boolean),
     error,
     /** Posts the message, or its quote; onSent hears it as posted. */
-    post: (body: NewMessage, message: Omit<Leaving, 'deliver'>, onSent: (m: Posted) => void) => {
+    post: (
+      body: NewMessage,
+      message: Omit<Leaving, 'deliver' | 'body'>,
+      onSent: (m: Posted) => void,
+    ) => {
       dropQuote(place);
+      const sent = { ...body, channelId };
       run({
         text: message.text,
+        body: quoting ? sent : body,
         deliver: async () => {
           const posted = await (quoting
-            ? quote.mutateAsync({ messageId: quoting.id, body: { ...body, channelId } })
+            ? quote.mutateAsync({ messageId: quoting.id, body: sent })
             : post.mutateAsync(body));
           account.throwIfAborted();
           onSent(posted);
@@ -157,7 +172,10 @@ const keptAt = (cache: MutationCache, place: string) => ({
   },
   unsent: () =>
     joined([
-      ...leaving(cache, place).map((m) => (m.state.variables as Leaving).text),
+      ...leaving(cache, place)
+        .map((m) => m.state.variables as Leaving)
+        .filter((m) => !m.body || !taken.has(m.body))
+        .map((m) => m.text),
       textAt(place),
     ]),
   settled: () => settled(cache, place),

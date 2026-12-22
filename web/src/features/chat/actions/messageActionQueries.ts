@@ -12,8 +12,9 @@ type QuoteRequest = components['schemas']['QuoteRequest'];
 
 /** Posts a message that quotes another (`quoteMessage`): a quote-reply in
  * its channel or thread, or a forward; the server reads quote and text, so
- * only into a channel known to be plain. */
-export function useQuoteMessage() {
+ * only into a channel known to be plain. `taken` hears that the server has
+ * it, before the messages that show it were fetched. */
+export function useQuoteMessage(taken?: (body: QuoteRequest) => void) {
   const changed = useChannelChanged();
   const client = useQueryClient();
   return useMutation({
@@ -26,7 +27,10 @@ export function useQuoteMessage() {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (m) => changed(m.channelId, m.threadRootId, true),
+    onSuccess: (m, { body }) => {
+      taken?.(body);
+      return changed(m.channelId, m.threadRootId, true);
+    },
   });
 }
 

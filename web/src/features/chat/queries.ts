@@ -250,7 +250,9 @@ export function useChannelChanged() {
   };
 }
 
-export function usePostMessage(channelId: string) {
+/** Posts a message; `taken` hears that the server has it, before the
+ * messages that show it were fetched. */
+export function usePostMessage(channelId: string, taken?: (body: NewMessage) => void) {
   const changed = useChannelChanged();
   const channel = useChannel(channelId).data;
   return useMutation({
@@ -272,7 +274,10 @@ export function usePostMessage(channelId: string) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (m) => changed(channelId, m.threadRootId, true),
+    onSuccess: (m, body) => {
+      taken?.(body);
+      return changed(channelId, m.threadRootId, true);
+    },
   });
 }
 
