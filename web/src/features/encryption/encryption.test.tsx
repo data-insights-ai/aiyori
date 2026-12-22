@@ -27,6 +27,7 @@ import { apiServer, engineRequestTimeout } from './apiServer';
 import { EncryptionTab } from './channel/EncryptionTab';
 import { SealedGate } from './channel/SealedGate';
 import { Conflict, Engine } from './crypto';
+import { MemoryStore } from './crypto/store';
 import { prfOf } from './crypto/testing';
 import { forgetEngines } from './engineClient';
 import { EncryptionSettings } from './settings/EncryptionSettings';
@@ -88,6 +89,56 @@ test('setting up shows the recovery code once, then the backup’s factors', asy
   const renewed = (await screen.findByLabelText('Recovery code')).textContent;
   expect(renewed).toMatch(/\w{4}-/);
   expect(renewed).not.toBe(code);
+});
+
+/** Answers the reads of the person's keys with a 503 while `on`. */
+function keysUnread() {
+  const reads = { fail: true };
+  server.use(
+    mswHttp.get('/api/v1/encryption/keys', () =>
+      reads.fail
+        ? HttpResponse.json(
+            { type: 'about:blank', title: 'restarting', status: 503 },
+            { status: 503 },
+          )
+        : undefined,
+    ),
+  );
+  return reads;
+}
+
+test('keys that cannot be read are never offered to be set up anew', async () => {
+  const reads = keysUnread();
+  renderPage(() => (
+    <>
+      <EncryptionSettings />
+      <SealedGate channelId={general}>
+        <p>composer</p>
+      </SealedGate>
+    </>
+  ));
+  // The section says so and offers to try again, as does the composer.
+  await waitFor(() => {
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+  });
+  expect(screen.queryByRole('button', { name: 'Set up with a passkey' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Set up/ })).not.toBeInTheDocument();
+  reads.fail = false;
+  for (const again of screen.getAllByRole('button', { name: 'Try again' }))
+    await userEvent.click(again);
+  expect(await screen.findByRole('button', { name: 'Set up with a passkey' })).toBeVisible();
+});
+
+test('a set-up where another device was first replaces nothing', async () => {
+  vi.spyOn(prfCeremonies, 'createPrfPasskey').mockImplementation(() => Promise.resolve(prfOf()));
+  renderPage(EncryptionSettings);
+  const setUp = await screen.findByRole('button', { name: 'Set up with a passkey' });
+  await new Engine(apiServer, new MemoryStore(), crypto.randomUUID()).setUp(prfOf(), 'phone');
+  const before = await apiServer.keys();
+  await userEvent.click(setUp);
+  expect(await screen.findByText(/^You already have keys/)).toBeVisible();
+  expect((await apiServer.keys())?.identityKey).toEqual(before?.identityKey);
+  expect(await screen.findByRole('button', { name: 'Reset the keys' })).toBeVisible();
 });
 
 test('an encrypted channel’s composer waits for a device with keys and says why', async () => {

@@ -4578,7 +4578,7 @@ export interface paths {
         get: operations["getEncryptionKeys"];
         /**
          * Set up, or reset, the caller's identity key and key backup.
-         * @description The browser makes an Ed25519 identity key and a backup key, wraps the backup key with a key derived from a passkey's WebAuthn PRF output and with one derived from a recovery code it shows once, and sends the public identity key and both wraps. Doing it again resets them: the old backup's entries and every device of the caller go, as nothing the old identity key certified holds. Only in a browser session: it restores access (ADR 0009).
+         * @description The browser makes an Ed25519 identity key and a backup key, wraps the backup key with a key derived from a passkey's WebAuthn PRF output and with one derived from a recovery code it shows once, and sends the public identity key and both wraps. Doing it again resets them: the old backup's entries and every device of the caller go, as nothing the old identity key certified holds. With reset false, 409 for a caller who has keys: a client that means to set up first keys says so, and never resets by mistake. Only in a browser session: it restores access (ADR 0009).
          */
         put: operations["setUpEncryptionKeys"];
         post?: never;
@@ -12282,6 +12282,8 @@ export interface components {
             identityKey: string;
             recovery: components["schemas"]["Wrapped"];
             passkey: components["schemas"]["PasskeyWrap"];
+            /** @description Whether this replaces the caller's keys: false sets up first keys only (409 when there are keys); true, or left out, also resets. */
+            reset?: boolean;
         };
         EncryptionKeys: {
             /**

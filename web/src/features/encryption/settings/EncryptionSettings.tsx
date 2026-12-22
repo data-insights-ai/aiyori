@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ErrorText } from '../../../ui/ErrorText';
 import type { BackupState } from '../crypto';
 import { useDeviceName, useEncryptionStatus, useSetUpEncryption } from '..';
 import { BackupPasskeys, PasskeyName, RecoveryCode, ignore } from './BackupFactors';
@@ -44,7 +45,10 @@ export function EncryptionSettings() {
     <Panel title={t('encryption.settings.title')}>
       <Stack gap={24}>
         <p className="hint">{t('encryption.settings.intro')}</p>
-        {!s?.keys || setUp.isPending ? (
+        {s === undefined ? (
+          // Whether there are keys is not known: nothing to set up yet.
+          <ErrorText error={status.error} />
+        ) : !s.keys || setUp.isPending ? (
           <SetUp setUp={setUp} onCode={setCode} />
         ) : (
           <>
@@ -102,7 +106,7 @@ function SetUp({
         <Button
           loading={setUp.isPending}
           onClick={() => {
-            void setUp.mutateAsync(name).then(onCode, ignore);
+            void setUp.mutateAsync({ name, reset: false }).then(onCode, ignore);
           }}
         >
           {t('encryption.settings.setUp')}

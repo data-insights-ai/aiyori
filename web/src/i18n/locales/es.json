@@ -3953,7 +3953,8 @@
       "resetConfirmTitle": "¿Restablecer sus claves de cifrado?",
       "resetConfirmBody": "Recibirá una clave de identidad nueva y una copia de claves nueva y vacía. Cada uno de sus dispositivos sale de los canales cifrados hasta que un miembro lo vuelva a añadir, los demás miembros verán que su clave cambió y los mensajes cifrados que podía leer hasta ahora ya no se podrán abrir.",
       "passkeyName": "Nombre de la llave de acceso",
-      "passkeyNameHint": "Para distinguir sus llaves de acceso, por ejemplo por el dispositivo en el que está."
+      "passkeyNameHint": "Para distinguir sus llaves de acceso, por ejemplo por el dispositivo en el que está.",
+      "haveKeys": "Ya tiene claves, configuradas en otro dispositivo. No se ha cambiado nada: abra su copia de seguridad en este dispositivo."
     }
   },
   "meetings": {

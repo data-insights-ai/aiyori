@@ -17,6 +17,8 @@ export const keyHandlers = [
   http.put('/encryption/keys', async ({ request, response }) => {
     const body = await request.json();
     const reset = state.keys.has(me());
+    if (reset && body.reset === false)
+      return response('default').json(fail(409).body, fail(409).init);
     if (reset) {
       state.entries = state.entries.filter((e) => e.userId !== me());
       for (const d of state.devices.values()) if (d.userId === me()) d.revoked = true;
@@ -72,6 +74,7 @@ export const keyHandlers = [
     if (!k) return response('default').json(fail(404).body, fail(404).init);
     const body = await request.json();
     k.passkeys = [...k.passkeys.filter((p) => p.credentialId !== body.credentialId), body];
+    emitTo(`user:${me()}`, 'encryption.keys_changed', { userId: me() });
     return response(204).empty();
   }),
   http.post('/encryption/keys/recovered', ({ response }) => response(204).empty()),

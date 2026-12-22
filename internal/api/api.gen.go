@@ -8870,6 +8870,9 @@ type EncryptionSetUp struct {
 
 	// Recovery A key wrapped in the browser (salt, nonce, ciphertext), at most 512 bytes.
 	Recovery Wrapped `json:"recovery"`
+
+	// Reset Whether this replaces the caller's keys: false sets up first keys only (409 when there are keys); true, or left out, also resets.
+	Reset *bool `json:"reset,omitempty"`
 }
 
 // Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.

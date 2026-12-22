@@ -89,6 +89,7 @@ export const apiServer: Server = {
           identityKey: b64(k.identityKey),
           recovery: b64(k.recovery),
           passkey: wrap(k.passkey),
+          reset: k.reset,
         },
       }),
     );

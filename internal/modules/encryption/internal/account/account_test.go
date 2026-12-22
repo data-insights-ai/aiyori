@@ -30,16 +30,16 @@ func TestKeysAreSetInABrowserSessionOnly(t *testing.T) {
 	ctx, id := h.Person()
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
 	key := h.Key(id, identity.ScopeEncryptionWrite)
-	if _, err := h.Account.SetUp(key, pub, []byte("r"), passkey); !errors.Is(err, encryption.ErrForbidden) {
+	if _, err := h.Account.SetUp(key, pub, []byte("r"), passkey, true); !errors.Is(err, encryption.ErrForbidden) {
 		t.Errorf("with an API key: %v", err)
 	}
-	if _, err := h.Account.SetUp(ctx, pub[:5], []byte("r"), passkey); !errors.Is(err, encryption.ErrInvalidInput) {
+	if _, err := h.Account.SetUp(ctx, pub[:5], []byte("r"), passkey, true); !errors.Is(err, encryption.ErrInvalidInput) {
 		t.Errorf("a short key: %v", err)
 	}
-	if _, err := h.Account.SetUp(ctx, pub, nil, passkey); !errors.Is(err, encryption.ErrInvalidInput) {
+	if _, err := h.Account.SetUp(ctx, pub, nil, passkey, true); !errors.Is(err, encryption.ErrInvalidInput) {
 		t.Errorf("without a recovery code: %v", err)
 	}
-	if _, err := h.Account.SetUp(ctx, pub, []byte("r"), passkey); err != nil {
+	if _, err := h.Account.SetUp(ctx, pub, []byte("r"), passkey, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := h.Account.StartRenewal(key); !errors.Is(err, encryption.ErrForbidden) {
@@ -76,7 +76,7 @@ func TestAResetDropsTheBackupAndTheDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub, _, _ := ed25519.GenerateKey(rand.Reader)
-	if _, err := h.Account.SetUp(ada.Ctx, pub, []byte("r"), passkey); err != nil {
+	if _, err := h.Account.SetUp(ada.Ctx, pub, []byte("r"), passkey, false); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := h.Devices.Mine(ada.Ctx); len(list) != 0 {
@@ -84,6 +84,31 @@ func TestAResetDropsTheBackupAndTheDevices(t *testing.T) {
 	}
 	if list, _ := h.Account.Entries(ada.Ctx, uuid.UUID{}, 0); len(list) != 0 {
 		t.Errorf("entries after a reset: %+v", list)
+	}
+}
+
+// A page that took the person for new, as it could not read their keys,
+// replaces nothing.
+func TestAFirstSetUpNeverResets(t *testing.T) {
+	h := encryptiontest.NewHarness(t)
+	ada := h.SetUp()
+	h.Device(ada)
+	before, err := h.Account.Keys(ada.Ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	_, err = h.Account.SetUp(ada.Ctx, pub, []byte("r"), passkey, true)
+	if !errors.Is(err, encryption.ErrConflict) {
+		t.Errorf("a first set-up over keys: %v, want a conflict", err)
+	}
+	after, err := h.Account.Keys(ada.Ctx)
+	if err != nil || !slices.Equal(after.IdentityKey, before.IdentityKey) {
+		t.Errorf("the identity key changed: %v", err)
+	}
+	list, err := h.Devices.Mine(ada.Ctx)
+	if err != nil || len(list) != 1 {
+		t.Errorf("devices: %+v, %v", list, err)
 	}
 }
 

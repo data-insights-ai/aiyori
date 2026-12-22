@@ -62,7 +62,7 @@ func (h *Harness) SetUp() Person {
 	h.T.Helper()
 	ctx, id := h.Person()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	_, err := h.Account.SetUp(ctx, pub, []byte("wrapped by the code"), account.Passkey{CredentialID: []byte("cred"), Wrapped: []byte("wrapped by the passkey")})
+	_, err := h.Account.SetUp(ctx, pub, []byte("wrapped by the code"), account.Passkey{CredentialID: []byte("cred"), Wrapped: []byte("wrapped by the passkey")}, true)
 	if err != nil {
 		h.T.Fatalf("set up: %v", err)
 	}

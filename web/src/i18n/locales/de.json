@@ -3953,7 +3953,8 @@
       "resetConfirmTitle": "Verschlüsselungsschlüssel zurücksetzen?",
       "resetConfirmBody": "Sie erhalten einen neuen Identitätsschlüssel und eine neue, leere Schlüsselsicherung. Jedes Ihrer Geräte verlässt die verschlüsselten Kanäle, bis ein Mitglied es wieder hinzufügt, die anderen Mitglieder sehen, dass sich Ihr Schlüssel geändert hat, und die verschlüsselten Nachrichten, die Sie bisher lesen konnten, lassen sich nicht mehr öffnen.",
       "passkeyName": "Name des Passkeys",
-      "passkeyNameHint": "Damit Sie Ihre Passkeys unterscheiden können, etwa nach dem Gerät, auf dem er liegt."
+      "passkeyNameHint": "Damit Sie Ihre Passkeys unterscheiden können, etwa nach dem Gerät, auf dem er liegt.",
+      "haveKeys": "Sie haben bereits Schlüssel, eingerichtet auf einem anderen Gerät. Es wurde nichts geändert: Öffnen Sie stattdessen Ihre Sicherung auf diesem Gerät."
     }
   },
   "meetings": {

@@ -3953,7 +3953,8 @@
       "resetConfirmTitle": "Reset your encryption keys?",
       "resetConfirmBody": "You get a new identity key and a new, empty key backup. Every device of yours leaves the encrypted channels until a member adds it again, the other members see that your key changed, and the encrypted messages you could read so far cannot be opened again.",
       "passkeyName": "Name of the passkey",
-      "passkeyNameHint": "So you can tell your passkeys apart, such as the device it is on."
+      "passkeyNameHint": "So you can tell your passkeys apart, such as the device it is on.",
+      "haveKeys": "You already have keys, set up on another device. Nothing was changed: open your backup on this device instead."
     }
   },
   "meetings": {
