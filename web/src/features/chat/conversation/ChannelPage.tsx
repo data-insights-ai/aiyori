@@ -8,13 +8,14 @@ import { useTopic } from '../../../realtime/useTopic';
 import { useThreadOverChannel } from '../../../ui/media';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import { isMissing } from '../../../ui/page/missing';
 import { ChannelHeader } from './ChannelHeader';
 import { Composer } from '../composer';
 import { ChannelFeed } from './ChannelFeed';
 import { GuestsNotice } from './GuestsNotice';
 import { ThreadResizer, ThreadWidthMenu, useThreadWidth } from './ThreadResizer';
 import { ChannelNotices, useTitle, type Channel, type Message, useChannel, useMessages } from '..';
-import { ReaderNote, useJoinChannel, voiceIn } from '../channels';
+import { MissingChannel, ReaderNote, useJoinChannel, voiceIn } from '../channels';
 import { readMark, ThreadPanel, useMarkRead } from '../threads';
 import { typingEvent } from '../presence';
 import { useNewMessagesLine } from '../messages';
@@ -63,6 +64,7 @@ export function ChannelPage({
     me,
   );
 
+  if (isMissing(channel.error)) return <MissingChannel />;
   return (
     <div
       ref={frame}

@@ -640,7 +640,10 @@
       "loadingNewer": "Neuere Nachrichten werden geladen…",
       "olderFailed": "Ältere Nachrichten wurden nicht geladen.",
       "newerFailed": "Neuere Nachrichten wurden nicht geladen.",
-      "filesPlain": "Dateien"
+      "filesPlain": "Dateien",
+      "missingKind": "Unterhaltung",
+      "missing": "Diese Unterhaltung ist nicht verfügbar",
+      "missingBody": "Es gibt sie nicht, oder Sie sind kein Mitglied."
     },
     "composer": {
       "label": "Nachricht an {{place}}",
@@ -1663,7 +1666,9 @@
       "body": "Aiyori zeigt Zeiten in der Zeitzone Ihres Profils, {{profile}}. Zu {{device}} wechseln?",
       "switch": "{{device}} verwenden",
       "keep": "{{profile}} behalten"
-    }
+    },
+    "missing": "Diese Person ist nicht verfügbar",
+    "missingBody": "Das Konto gibt es nicht oder es ist deaktiviert, oder Sie haben keinen gemeinsamen Kanal."
   },
   "audit": {
     "title": "Audit-Protokoll",
@@ -3703,6 +3708,12 @@
     "use": {
       "used": "Genutzt",
       "ofLimit": "{{used}} von {{limit}}"
+    },
+    "missing": {
+      "title": "Seite nicht gefunden",
+      "nothing": "Unter dieser Adresse gibt es keine Seite",
+      "body": "Der Link ist vielleicht unvollständig, oder die Seite ist umgezogen.",
+      "home": "Zu Aktivität"
     }
   },
   "emojiAdmin": {
@@ -5250,7 +5261,9 @@
       "move": "Verschieben",
       "movedTo": "An das Ende von {{list}} verschoben.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "Was ihn startet"
+      "triggerTitle": "Was ihn startet",
+      "missing": "Dieser Workflow ist nicht verfügbar",
+      "missingBody": "Er wurde gelöscht, oder Sie können ihn nicht öffnen."
     },
     "endpoints": {
       "title": "Webhook und Aufrufe",

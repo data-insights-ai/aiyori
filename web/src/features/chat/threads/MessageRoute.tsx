@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { EmptyState, Loading, Page, PageHeader, PageHeaderTitle } from '@data-insights-ai/ui';
+import { Loading, Page, PageHeader, PageHeaderTitle } from '@data-insights-ai/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
+import { ErrorText } from '../../../ui/ErrorText';
+import { isMissing, MissingPage } from '../../../ui/page/missing';
 import { messageLink } from '..';
 import { useMessage } from './threadQueries';
 
@@ -28,15 +30,21 @@ export function MessageRoute() {
     if (!m) return;
     void navigate({ ...messageLink(m), replace: true });
   }, [m, navigate]);
+  if (isMissing(message.error))
+    return (
+      <MissingPage
+        kind={t('chat.link.title')}
+        title={t('chat.link.missing')}
+        body={t('chat.link.missingBody')}
+      />
+    );
   return (
     <Page width="list">
       <PageHeader>
         <PageHeaderTitle>{t('chat.link.title')}</PageHeaderTitle>
       </PageHeader>
       {message.isPending && <Loading label={t('ui.loading')} />}
-      {message.isError && (
-        <EmptyState title={t('chat.link.missing')} body={t('chat.link.missingBody')} />
-      )}
+      <ErrorText error={message.error} />
     </Page>
   );
 }

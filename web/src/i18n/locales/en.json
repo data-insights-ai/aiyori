@@ -640,7 +640,10 @@
       "loadingNewer": "Loading newer messages…",
       "olderFailed": "Older messages did not load.",
       "newerFailed": "Newer messages did not load.",
-      "filesPlain": "Files"
+      "filesPlain": "Files",
+      "missingKind": "Conversation",
+      "missing": "This conversation is not available",
+      "missingBody": "It does not exist, or you are not a member of it."
     },
     "composer": {
       "label": "Message {{place}}",
@@ -1663,7 +1666,9 @@
       "body": "Aiyori shows times in your profile's time zone, {{profile}}. Switch to {{device}}?",
       "switch": "Use {{device}}",
       "keep": "Keep {{profile}}"
-    }
+    },
+    "missing": "This person is not available",
+    "missingBody": "Their account does not exist or is disabled, or you share no channel with them."
   },
   "audit": {
     "title": "Audit log",
@@ -3703,6 +3708,12 @@
     "use": {
       "used": "Used",
       "ofLimit": "{{used}} of {{limit}}"
+    },
+    "missing": {
+      "title": "Page not found",
+      "nothing": "There is no page at this address",
+      "body": "The link may be incomplete, or the page has moved.",
+      "home": "Go to Activity"
     }
   },
   "emojiAdmin": {
@@ -5250,7 +5261,9 @@
       "move": "Move",
       "movedTo": "Moved to the end of {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "What starts it"
+      "triggerTitle": "What starts it",
+      "missing": "This workflow is not available",
+      "missingBody": "It was deleted, or you cannot open it."
     },
     "endpoints": {
       "title": "Webhook and calls",

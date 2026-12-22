@@ -640,7 +640,10 @@
       "loadingNewer": "Cargando mensajes más recientes…",
       "olderFailed": "No se cargaron los mensajes anteriores.",
       "newerFailed": "No se cargaron los mensajes más recientes.",
-      "filesPlain": "Archivos"
+      "filesPlain": "Archivos",
+      "missingKind": "Conversación",
+      "missing": "Esta conversación no está disponible",
+      "missingBody": "No existe, o usted no es miembro de ella."
     },
     "composer": {
       "label": "Mensaje para {{place}}",
@@ -1663,7 +1666,9 @@
       "body": "Aiyori muestra las horas en la zona horaria de su perfil, {{profile}}. ¿Cambiar a {{device}}?",
       "switch": "Usar {{device}}",
       "keep": "Mantener {{profile}}"
-    }
+    },
+    "missing": "Esta persona no está disponible",
+    "missingBody": "Su cuenta no existe o está desactivada, o no comparten ningún canal."
   },
   "audit": {
     "title": "Registro de auditoría",
@@ -3703,6 +3708,12 @@
     "use": {
       "used": "Usado",
       "ofLimit": "{{used}} de {{limit}}"
+    },
+    "missing": {
+      "title": "Página no encontrada",
+      "nothing": "No hay ninguna página en esta dirección",
+      "body": "Puede que el enlace esté incompleto o que la página se haya movido.",
+      "home": "Ir a Actividad"
     }
   },
   "emojiAdmin": {
@@ -5250,7 +5261,9 @@
       "move": "Mover",
       "movedTo": "Movido al final de {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "Qué lo inicia"
+      "triggerTitle": "Qué lo inicia",
+      "missing": "Este flujo de trabajo no está disponible",
+      "missingBody": "Se eliminó, o usted no puede abrirlo."
     },
     "endpoints": {
       "title": "Webhook y llamadas",
