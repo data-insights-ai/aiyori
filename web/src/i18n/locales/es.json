@@ -1381,7 +1381,12 @@
       "linkPreviewsHint": "Para los mensajes nuevos, el servidor obtiene el título y la descripción de los tres primeros enlaces, también en canales privados y mensajes directos. La solicitud puede gastar un enlace de un solo uso y llega a páginas que solo admiten la dirección del servidor; se omiten los enlaces que parecen llevar un token. Un enlace escrito entre comillas invertidas no se obtiene. Al desactivarlo, las vistas previas existentes se mantienen; los canales y las personas también pueden desactivar las vistas previas de sus enlaces nuevos.",
       "encryptedChannels": "Canales cifrados de extremo a extremo",
       "encryptedChannelsHint": "Los miembros pueden cifrar de extremo a extremo un canal privado. El servidor y sus administradores no pueden leer esos canales, ni buscar, conservar o exportar su texto. Desactivarlo mantiene los canales cifrados que ya existen.",
-      "externalAgentCreation": "Quién puede crear agentes externos (cada persona los suyos)"
+      "externalAgentCreation": "Quién puede crear agentes externos (cada persona los suyos)",
+      "editing": "Editar los propios mensajes",
+      "deleting": "Eliminar los propios mensajes",
+      "always": "Siempre",
+      "within_one": "Durante {{count}} minuto tras enviarlos",
+      "within_other": "Durante {{count}} minutos tras enviarlos"
     },
     "stats": {
       "title": "Estadísticas",
@@ -3093,7 +3098,9 @@
       "days": "Conservar mensajes (días)",
       "hint": "0 sigue al espacio de trabajo ({{workspace}}); un canal solo puede acortarlo.",
       "effectiveLabel": "Se conserva durante",
-      "period": "Conservación de los mensajes"
+      "period": "Conservación de los mensajes",
+      "own": "Plazo propio del canal",
+      "asWorkspace": "Ninguno, como el espacio de trabajo"
     },
     "days_one": "{{count}} día",
     "days_other": "{{count}} días",
@@ -4680,7 +4687,8 @@
       "retentionAbove": "Más largo que el plazo del espacio de trabajo de {{value}} días.",
       "invalid": "Un valor queda fuera de los límites del espacio de trabajo.",
       "conflict": "Alguien ha cambiado estos límites mientras tanto. Vuelva a cargarlos y haga su cambio de nuevo.",
-      "reload": "Volver a cargar"
+      "reload": "Volver a cargar",
+      "dataPerRunSize": "Datos por ejecución"
     },
     "tab": "Flujos de trabajo",
     "list": {

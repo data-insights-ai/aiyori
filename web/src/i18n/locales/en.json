@@ -1381,7 +1381,12 @@
       "linkPreviewsHint": "For new messages, the server fetches the title and description of the first three links, in private channels and direct messages too. Its request can use up a single-use link and reaches pages that let in only the server's address; links that look like they carry a token are skipped. A link written in backticks is not fetched. Turning this off keeps the previews there are; channels and people can turn off previews of their new links too.",
       "encryptedChannels": "End-to-end encrypted channels",
       "encryptedChannelsHint": "Members may make a private channel end-to-end encrypted. The server and its admins can’t read those channels, nor search, keep or export their text. Turning it off keeps the encrypted channels there are.",
-      "externalAgentCreation": "Who may create agents that run outside (each person their own)"
+      "externalAgentCreation": "Who may create agents that run outside (each person their own)",
+      "editing": "Editing one’s messages",
+      "deleting": "Deleting one’s messages",
+      "always": "Always",
+      "within_one": "For {{count}} minute after posting",
+      "within_other": "For {{count}} minutes after posting"
     },
     "stats": {
       "title": "Statistics",
@@ -3093,7 +3098,9 @@
       "days": "Keep messages (days)",
       "hint": "0 follows the workspace ({{workspace}}); a channel can only shorten it.",
       "effectiveLabel": "Kept for",
-      "period": "Message retention"
+      "period": "Message retention",
+      "own": "The channel’s own period",
+      "asWorkspace": "None, as the workspace"
     },
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
@@ -4680,7 +4687,8 @@
       "retentionAbove": "Longer than the workspace's period of {{value}} days.",
       "invalid": "A value lies outside the workspace's limits.",
       "conflict": "Someone changed these limits meanwhile. Reload them and make your change again.",
-      "reload": "Reload"
+      "reload": "Reload",
+      "dataPerRunSize": "Data per run"
     },
     "tab": "Workflows",
     "list": {

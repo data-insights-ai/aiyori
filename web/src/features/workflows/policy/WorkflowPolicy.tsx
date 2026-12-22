@@ -15,6 +15,7 @@ import {
   longestInterval,
   lowestLimits,
 } from '../limitBounds';
+import { useLimitWords } from '../limitWords';
 import { useWorkflowKinds } from '../queries';
 import {
   type WorkflowPolicy as Policy,
@@ -141,6 +142,7 @@ function PolicyForm({
 function PolicyFacts({ policy }: { policy: Policy }) {
   const { t } = useTranslation();
   const days = useDays();
+  const { nameOf, valueOf } = useLimitWords();
   return (
     <FactList layout="stacked">
       <Fact label={t('workflows.policy.creators')}>
@@ -153,8 +155,13 @@ function PolicyFacts({ policy }: { policy: Policy }) {
           : t('workflows.policy.everyKind')}
       </Fact>
       {limitNames.map((n) => (
-        <Fact key={n} label={t(labelOf(n))}>
-          {policy.limits[n]}
+        <Fact
+          key={n}
+          label={
+            n === 'workflowsPerChannel' ? t('workflows.policy.workflowsPerChannel') : nameOf(n)
+          }
+        >
+          {valueOf(n, policy.limits[n])}
         </Fact>
       ))}
       <Fact label={t('workflows.limits.retentionDays')}>

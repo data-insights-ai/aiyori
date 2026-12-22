@@ -102,6 +102,9 @@ export function RulesForm({ settings }: { settings: WorkspaceSettings }) {
 function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
   const who = (value: Who) => t(`workspace.rules.${value}`);
+  // 0 means no limit, which a bare "0 minutes" would deny.
+  const within = (minutes: number) =>
+    minutes === 0 ? t('workspace.rules.always') : t('workspace.rules.within', { count: minutes });
   return (
     <FactList layout="stacked">
       <Fact label={t('workspace.rules.channelCreation')}>{who(settings.channelCreation)}</Fact>
@@ -114,8 +117,8 @@ function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
       <Fact label={t('workspace.rules.pollCreation')}>{who(settings.pollCreation)}</Fact>
       <Fact label={t('workspace.rules.pollOptions')}>{settings.pollOptions}</Fact>
       <Fact label={t('workspace.rules.notifyAll')}>{settings.notifyAllMembers}</Fact>
-      <Fact label={t('workspace.rules.editWindow')}>{settings.editWindowMinutes}</Fact>
-      <Fact label={t('workspace.rules.deleteWindow')}>{settings.deleteWindowMinutes}</Fact>
+      <Fact label={t('workspace.rules.editing')}>{within(settings.editWindowMinutes)}</Fact>
+      <Fact label={t('workspace.rules.deleting')}>{within(settings.deleteWindowMinutes)}</Fact>
       <Fact label={t('workspace.rules.linkPreviews')}>
         {t(settings.linkPreviews ? 'chat.settings.yes' : 'chat.settings.no')}
       </Fact>

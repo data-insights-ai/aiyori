@@ -1381,7 +1381,12 @@
       "linkPreviewsHint": "Für neue Nachrichten ruft der Server Titel und Beschreibung der ersten drei Links ab, auch in privaten Kanälen und Direktnachrichten. Der Abruf kann einen Einmal-Link verbrauchen und erreicht Seiten, die nur die Adresse des Servers einlassen; Links, die nach einem Token aussehen, werden übersprungen. Ein Link in Backticks wird nicht abgerufen. Ausgeschaltet bleiben vorhandene Vorschauen; auch Kanäle und Personen können Vorschauen ihrer neuen Links ausschalten.",
       "encryptedChannels": "Ende-zu-Ende-verschlüsselte Kanäle",
       "encryptedChannelsHint": "Mitglieder dürfen einen privaten Kanal Ende-zu-Ende verschlüsseln. Der Server und seine Admins können diese Kanäle nicht lesen und ihren Text weder durchsuchen, aufbewahren noch exportieren. Ausschalten lässt die bestehenden verschlüsselten Kanäle bestehen.",
-      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)"
+      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)",
+      "editing": "Eigene Nachrichten bearbeiten",
+      "deleting": "Eigene Nachrichten löschen",
+      "always": "Immer",
+      "within_one": "{{count}} Minute lang nach dem Senden",
+      "within_other": "{{count}} Minuten lang nach dem Senden"
     },
     "stats": {
       "title": "Statistik",
@@ -3093,7 +3098,9 @@
       "days": "Nachrichten aufbewahren (Tage)",
       "hint": "0 folgt dem Arbeitsbereich ({{workspace}}); ein Kanal kann die Frist nur verkürzen.",
       "effectiveLabel": "Aufbewahrt für",
-      "period": "Aufbewahrung der Nachrichten"
+      "period": "Aufbewahrung der Nachrichten",
+      "own": "Eigene Frist des Kanals",
+      "asWorkspace": "Keine, wie im Workspace"
     },
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -4680,7 +4687,8 @@
       "retentionAbove": "Länger als die Frist des Arbeitsbereichs von {{value}} Tagen.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Arbeitsbereichs.",
       "conflict": "Jemand hat diese Grenzen inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
-      "reload": "Neu laden"
+      "reload": "Neu laden",
+      "dataPerRunSize": "Daten je Lauf"
     },
     "tab": "Workflows",
     "list": {

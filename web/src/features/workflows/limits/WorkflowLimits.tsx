@@ -10,6 +10,7 @@ import type { Channel } from '../../chat';
 import { useDays } from '../../compliance';
 import { useIsGuest } from '../../identity';
 import { NumberField } from '../../workspace/settings';
+import { useLimitWords } from '../limitWords';
 import { isFloor, limitNames, longestInterval, lowestLimits } from '../limitBounds';
 import {
   type ChannelWorkflowLimits,
@@ -107,6 +108,7 @@ export function WorkflowLimits({ channel }: { channel: Channel; admin: boolean }
 function LimitFacts({ limits }: { limits: ChannelWorkflowLimits }) {
   const { t } = useTranslation();
   const days = useDays();
+  const { nameOf, valueOf } = useLimitWords();
   const ws = limits.workspaceRetentionDays;
   const retention =
     limits.retentionDays !== undefined
@@ -119,13 +121,13 @@ function LimitFacts({ limits }: { limits: ChannelWorkflowLimits }) {
   return (
     <FactList layout="stacked">
       {names.map((n) => (
-        <Fact key={n} label={t(`workflows.limits.${n}`)}>
+        <Fact key={n} label={nameOf(n)}>
           {limits.limits[n] !== undefined
             ? t('workflows.limits.ownValue', {
-                value: limits.effective[n],
-                workspace: limits.workspace[n],
+                value: valueOf(n, limits.effective[n]),
+                workspace: valueOf(n, limits.workspace[n]),
               })
-            : t('workflows.limits.workspaceValue', { value: limits.effective[n] })}
+            : t('workflows.limits.workspaceValue', { value: valueOf(n, limits.effective[n]) })}
         </Fact>
       ))}
       <Fact label={t('workflows.limits.retentionDays')}>{retention}</Fact>
