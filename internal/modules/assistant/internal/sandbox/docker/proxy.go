@@ -264,7 +264,7 @@ func (p *Proxy) list(w http.ResponseWriter, r *http.Request, network string) {
 	_ = json.MarshalWrite(w, mine)
 }
 
-// infoFields are all OpenSandbox 1.3.0 reads of the daemon's info:
+// infoFields are all OpenSandbox 1.3.1 reads of the daemon's info:
 // Runtimes, to check gVisor at its start (runtime_resolver.py) and for a
 // snapshot (snapshot_runtime.py, with DefaultRuntime), and OSType and
 // Architecture, the platform of its images (container_ops.py). The rest
