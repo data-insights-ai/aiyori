@@ -856,11 +856,14 @@ secrets out rather than write them in plaintext; keep them apart.
 database (`pg_dump`, one consistent snapshot) as `database.dump.age`,
 the attachments volume as `attachments.tar.gz.age`, `.state/secrets/` as
 `secrets.tar.gz.age` (streamed from `tar` into `age`, never in plaintext
-on the disk), the migration versions of the dump (`versions.txt`) and `SHA256SUMS` over these files
-as they lie on the disk, so a copy is checked without the key.
+on the disk), the migration versions of the dump (`versions.txt`), the
+release the host runs (`release`), the head of the audit chain verified
+last (`audit-head`), the schedule's settings (`schedule.env`), which are
+no secrets, and `SHA256SUMS` over these files
+as they lie on the disk, so a copy is checked without the key. A backup
+that fails or is stopped removes its directory.
 `deploy.sh release` takes one before every deploy and keeps only the
-newest ("Deploy a release"); with `BACKUP_COPY_TO` set, the next daily
-copy removes the older ones off the host too (`rsync --delete`).
+newest ("Deploy a release").
 
 **The schedule.** `deploy.sh install` and `deploy.sh release` install the
 host's schedule (`deploy/compose/schedule.sh`); `deploy.sh schedule`
