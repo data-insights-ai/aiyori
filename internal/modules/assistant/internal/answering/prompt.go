@@ -4,6 +4,7 @@ package answering
 
 import (
 	"context"
+	"log/slog"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -59,7 +60,13 @@ func (a *Answerer) compose(
 		// A key that cannot be rebuilt now reaches nothing: no link stays.
 		asker, keyed = identity.Principal{Channels: []uuid.UUID{}}, true
 	}
-	out.Text = say(searching.Cited(identity.WithPrincipal(ctx, searcher(j, asker, keyed)), a.tools.Search, run.ChannelID, out.Text))
+	text, err := searching.Cited(identity.WithPrincipal(ctx, searcher(j, asker, keyed)), a.tools.Search, run.ChannelID, out.Text)
+	if err != nil {
+		// The answer is written and paid for: another run would pay for it
+		// again to keep its links, so it goes out without them.
+		a.log.LogAttrs(ctx, slog.LevelWarn, "an answer without its links", slog.String("run", run.ID.String()), slog.Any("error", err))
+	}
+	out.Text = say(text)
 	out.Usage, out.compactionFailed = folded.Usage.Plus(out.Usage), folded.Failed
 	return out
 }

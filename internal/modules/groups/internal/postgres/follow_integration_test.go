@@ -49,6 +49,8 @@ func (h *heldChannels) RecheckLinker(context.Context, uuid.UUID, uuid.UUID, []uu
 	return nil
 }
 
+func (h *heldChannels) Sweep(context.Context) (int, error) { return 0, nil }
+
 func (h *heldChannels) LinkedToPrivate(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
 // Following a member holds the group shared (Service.Follow, Service.LockGroups):

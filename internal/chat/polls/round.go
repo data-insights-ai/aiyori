@@ -91,7 +91,7 @@ func Voted(ctx context.Context, tx chat.Store, m chat.Message, p chat.Poll, vote
 // settled marks the person's reminder of the poll of m read: it waits for
 // no vote any more.
 func settled(ctx context.Context, tx interface {
-	Notify(ctx context.Context, m notify.Message) error
+	Notify(ctx context.Context, messages ...notify.Message) error
 }, m chat.Message, userID uuid.UUID,
 ) error {
 	return tx.Notify(ctx, notify.Gone{UserID: userID, RequestID: ReminderID(m.ID), ChannelID: m.ChannelID})

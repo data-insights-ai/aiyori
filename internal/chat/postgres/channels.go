@@ -260,9 +260,13 @@ func (s *Store) ReadStates(ctx context.Context, channelID, threadRootID, message
 	return out, err
 }
 
-// DeleteMember implements chat.Store.
-func (s *Store) DeleteMember(ctx context.Context, channelID, userID uuid.UUID) error {
-	return schema.One(s.q(ctx).DeleteMember(ctx, gen.DeleteMemberParams{ChannelID: channelID, UserID: userID}))
+// DeleteMembers implements chat.Store.
+func (s *Store) DeleteMembers(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
+	n, err := s.q(ctx).DeleteMembers(ctx, gen.DeleteMembersParams{ChannelID: channelID, UserIds: userIDs})
+	if err == nil && n < int64(len(userIDs)) {
+		return chat.ErrNotFound
+	}
+	return schema.Err(err)
 }
 
 // MarkRead implements chat.Store.

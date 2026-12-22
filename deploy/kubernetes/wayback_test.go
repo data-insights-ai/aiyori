@@ -18,7 +18,8 @@ import (
 const currentRelease = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: recorded-as-running\n  namespace: aiyori-example\n" +
 	"---\napiVersion: v1\ndata:\n  backup-recipients.txt: |\n    age1test\nkind: ConfigMap\nmetadata:\n  name: backup-recipients\n  namespace: aiyori-example\n" +
 	"---\napiVersion: batch/v1\nkind: Job\nmetadata:\n  labels:\n    aiyori.io/job: backup\n  name: backup\n  namespace: aiyori-example\n" +
-	"---\napiVersion: batch/v1\nkind: Job\nmetadata:\n  labels:\n    aiyori.io/job: close-anonymous-polls\n  name: close-anonymous-polls\n  namespace: aiyori-example\n"
+	"---\napiVersion: batch/v1\nkind: Job\nmetadata:\n  labels:\n    aiyori.io/job: close-anonymous-polls\n" +
+	"  name: close-anonymous-polls\n  namespace: aiyori-example\n"
 
 // wayBack is the record of an upgrade from v0.1.35 to v0.2.0, after which
 // the head moved on; stopped is whether that upgrade stopped v0.1.35.
@@ -201,7 +202,8 @@ func TestDeployRollbackThatDoesNotFinish(t *testing.T) {
 	broken := wayBack("rollback", "")
 	broken.wantOK, broken.failJob = false, "audit-verify"
 	_, out, applied := broken.runApplying(t)
-	if record := lastRecord(t, applied); !strings.Contains(out, "treat it as an incident") || record.Data["version"] != "v0.1.35" || record.Data["audit-head"] != "7:new:ab01:1" {
+	record := lastRecord(t, applied)
+	if !strings.Contains(out, "treat it as an incident") || record.Data["version"] != "v0.1.35" || record.Data["audit-head"] != "7:new:ab01:1" {
 		t.Errorf("broken chain: %v\n%s", record.Data, out)
 	}
 }
@@ -240,7 +242,8 @@ func TestDeployRefusesARecordWithForeignValues(t *testing.T) {
 	t.Parallel()
 	const hostile = `7:old:ab01:1","version":"v9.9.9`
 	for path, value := range map[string]string{
-		"data.audit-head": hostile, "data.previous-audit-head": hostile, "data.backup-audit-head": hostile, "data.replaced-audit-head": hostile, "data.held-audit-head": hostile,
+		"data.audit-head": hostile, "data.previous-audit-head": hostile, "data.backup-audit-head": hostile,
+		"data.replaced-audit-head": hostile, "data.held-audit-head": hostile,
 		"data.previous-version": "v0.1.35\n  audit-head: x", "data.previous-stopped": "yes\"", "data.redis-acl": `1", "version": "v9.9.9`,
 	} {
 		for _, command := range []string{"", "rollback", "restore"} {

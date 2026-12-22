@@ -2538,7 +2538,7 @@ paths:
       x-channels: true
       summary: Stop a channel following a group.
       description: >-
-        Members who came only through the group leave the channel, all but the first 25 of them just after the answer. Only an admin removes a default link.
+        Members who came only through the group leave the channel before the answer. Only an admin removes a default link.
       tags: [chat]
       x-permission: channel owner or admin; default admin
       responses:

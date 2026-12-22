@@ -85,7 +85,7 @@ func (failingAccounts) Directable(context.Context, []uuid.UUID) error {
 	return errors.New("identity down")
 }
 
-func (failingAccounts) ServiceAccountsOwnedBy(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (failingAccounts) ServiceAccountsOf(context.Context, []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
 	return nil, errors.New("identity down")
 }
 

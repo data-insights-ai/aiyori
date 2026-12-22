@@ -1504,7 +1504,7 @@ export interface paths {
         post?: never;
         /**
          * Stop a channel following a group.
-         * @description Members who came only through the group leave the channel, all but the first 25 of them just after the answer. Only an admin removes a default link.
+         * @description Members who came only through the group leave the channel before the answer. Only an admin removes a default link.
          */
         delete: operations["unlinkChannelGroup"];
         options?: never;

@@ -61,7 +61,7 @@ type Store interface {
 	DisableAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID, at time.Time) ([]uuid.UUID, error)
 	// ServiceAccountsOwnedBy lists the person's own service accounts,
 	// disabled ones too, oldest first.
-	ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]User, error)
+	ServiceAccountsOwnedBy(ctx context.Context, ownerIDs ...uuid.UUID) ([]User, error)
 
 	// DemoAccountIDs lists the demo accounts (DEMO_MODE), personas and
 	// visitors, oldest first.

@@ -270,7 +270,8 @@ func TestWALShippingRecordsOnlyWhatWorked(t *testing.T) {
 			if kept := strings.Contains(readFile(t, record), "\n"+metric+"1000\n"); kept != (c.want != "") {
 				t.Errorf("kept the last success %v:\n%s", kept, readFile(t, record))
 			}
-			if removed := strings.Contains(composeCalls(t, filepath.Join(host, "..", "..")), "postgres rm -f"); removed != (name != "PostgreSQL does not answer" && name != "a segment does not encrypt") {
+			removed := strings.Contains(composeCalls(t, filepath.Join(host, "..", "..")), "postgres rm -f")
+			if removed != (name != "PostgreSQL does not answer" && name != "a segment does not encrypt") {
 				t.Errorf("removed the segment %v", removed)
 			}
 		})

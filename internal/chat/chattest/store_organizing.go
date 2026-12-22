@@ -9,8 +9,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 )
 
 // SetStatus implements chat.Store.
@@ -178,4 +180,70 @@ func (s *Store) CoMembers(_ context.Context, userID uuid.UUID) ([]uuid.UUID, err
 		}
 	}
 	return out, nil
+}
+
+// poster is a channel's poster with when it was named.
+type poster struct {
+	chat.Poster
+	at time.Time
+}
+
+// ChannelPosters implements chat.Store.
+func (s *Store) ChannelPosters(_ context.Context, channelID uuid.UUID) ([]chat.Poster, error) {
+	defer s.lock()()
+	var out []chat.Poster
+	for _, p := range s.data.posters[channelID] {
+		out = append(out, p.Poster)
+	}
+	return out, nil
+}
+
+// SetChannelPosters implements channels.Store; the slice is replaced, so
+// a transaction's copy of the map never shares it.
+func (s *Store) SetChannelPosters(_ context.Context, channelID uuid.UUID, posters []chat.Poster, at time.Time) error {
+	defer s.lock()()
+	old := s.data.posters[channelID]
+	var out []poster
+	for _, p := range old {
+		if slices.Contains(posters, p.Poster) {
+			out = append(out, p)
+		}
+	}
+	for _, p := range posters {
+		if !slices.ContainsFunc(out, func(o poster) bool { return o.ID == p.ID }) {
+			out = append(out, poster{Poster: p, at: at})
+		}
+	}
+	s.data.posters[channelID] = out
+	return nil
+}
+
+// ForgetPoster implements channels.Store.
+func (s *Store) ForgetPoster(_ context.Context, p chat.Poster) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var channels []uuid.UUID
+	for id, list := range s.data.posters {
+		kept := slices.DeleteFunc(slices.Clone(list), func(o poster) bool { return o.Poster == p })
+		if len(kept) < len(list) {
+			s.data.posters[id] = kept
+			channels = append(channels, id)
+		}
+	}
+	slices.SortFunc(channels, uuid.UUID.Compare)
+	return channels, nil
+}
+
+// postingOf is the channels naming userID as a poster, for the export;
+// the caller holds the lock.
+func (s *Store) postingOf(userID uuid.UUID) []records.PosterMark {
+	var out []records.PosterMark
+	for id, list := range s.data.posters {
+		for _, p := range list {
+			if p.Poster == (chat.Poster{Kind: chat.PosterAccount, ID: userID}) {
+				out = append(out, records.PosterMark{ChannelID: id, Since: p.at})
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b records.PosterMark) int { return a.ChannelID.Compare(b.ChannelID) })
+	return out
 }

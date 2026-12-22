@@ -48,7 +48,7 @@ func (k *Kept) begin(ctx context.Context, key, token string, fingerprint []byte,
 		return false, false, fmt.Errorf("record who asked: %w", err)
 	}
 	if was.message == (uuid.UUID{}) {
-		api.PostingOf(ctx).Begin(uuid.UUID{}, func(ctx context.Context, id uuid.UUID) error {
+		api.PostingOf(ctx).Begin(key, uuid.UUID{}, func(ctx context.Context, id uuid.UUID) error {
 			return k.note(ctx, key, noted{message: id, body: fingerprint})
 		})
 		return false, true, nil
@@ -68,7 +68,7 @@ func (k *Kept) begin(ctx context.Context, key, token string, fingerprint []byte,
 			}, Keep)
 		}
 	}
-	api.PostingOf(ctx).Begin(was.message, nil)
+	api.PostingOf(ctx).Begin(key, was.message, nil)
 	return false, true, nil
 }
 

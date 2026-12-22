@@ -36,6 +36,8 @@ func (f *followed) Follow(_ context.Context, groupID, userID uuid.UUID, member b
 	return nil
 }
 
+func (f *followed) Sweep(context.Context) (int, error) { return 0, nil }
+
 func (f *followed) LinkedToPrivate(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
 func (f *followed) Forget(_ context.Context, groupID uuid.UUID) error {

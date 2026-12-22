@@ -19,7 +19,18 @@ import (
 
 // InsertMessage implements chat.Store.
 func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
-	return schema.Err(s.q(ctx).InsertMessage(ctx, gen.InsertMessageParams{
+	return schema.Err(s.q(ctx).InsertMessage(ctx, messageRow(m)))
+}
+
+// InsertSystemLines implements channels.Store.
+func (s *Store) InsertSystemLines(ctx context.Context, lines []chat.Message) error {
+	return inOneTrip(ctx, len(lines), func(ctx context.Context, i int) error {
+		return s.q(ctx).InsertMessage(ctx, messageRow(lines[i]))
+	})
+}
+
+func messageRow(m chat.Message) gen.InsertMessageParams {
+	return gen.InsertMessageParams{
 		ID: m.ID, ChannelID: m.ChannelID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt, AlsoInChannel: m.AlsoInChannel,
 		ThreadRootID: nullable(m.ThreadRootID), AnswerState: ptr(string(m.Answer.State)), AnswerProblem: ptr(string(m.Answer.Problem)),
 		AnswerFor: nullable(m.Answer.For), AnswerTo: nullable(m.Answer.To), AnswerEventRule: nullable(m.Answer.EventRule), QuoteOf: nullable(m.Quote.MessageID),
@@ -30,7 +41,7 @@ func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
 		Cards:      cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
 		NoPreviews: m.NoPreviews, AnswerWorkflowRun: nullable(m.Answer.WorkflowRun),
 		ReadGrant: ptr(string(m.ReadGrant.Reach)), ReadGrantDocuments: readGrantDocuments(m.ReadGrant),
-	}))
+	}
 }
 
 // readGrantDocuments is whether a reply's grant reads documents; NULL

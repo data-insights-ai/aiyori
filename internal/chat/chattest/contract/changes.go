@@ -19,6 +19,7 @@ import (
 var changesCases = cases{
 	{"events and notifications are written only inside a transaction", eventsInTx},
 	{"a conversation's changes are listed after a position", conversationChanges},
+	{"members who leave together each take a position, in turn", leavingTogether},
 	{"heads, followed threads and personal changes are listed since a sync point", syncedSince},
 	{"old changes are pruned, but a conversation's head", prunedChanges},
 	{"members by id and the conversations whose head a person follows", headTopics},
@@ -27,14 +28,7 @@ var changesCases = cases{
 // emit writes the events in one transaction.
 func emit(t *testing.T, s Store, events ...chat.Event) {
 	t.Helper()
-	err := s.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
-		for _, e := range events {
-			if err := tx.Emit(ctx, e); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	err := s.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error { return tx.Emit(ctx, events...) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +60,38 @@ func eventsInTx(t *testing.T, s Store) {
 	})
 	if err != nil {
 		t.Errorf("inside: %v", err)
+	}
+}
+
+func leavingTogether(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c, other := channel(t, s, chat.KindPublic, "general", ada, 1), channel(t, s, chat.KindPublic, "other", ada, 1)
+	first, second := c.ID, other.ID
+	if first.Compare(second) > 0 {
+		first, second = second, first
+	}
+	left := func(channelID uuid.UUID) chat.Event {
+		e := chat.ChannelEvent(chat.MemberRemoved, channelID)
+		e.UserID, e.Meta = uuid.NewV7(), true
+		return e
+	}
+	person := uuid.NewV7()
+	emit(t, s, chat.ChannelEvent(chat.GroupLinksChanged, first), left(first), left(first), left(first), left(second),
+		chat.Event{Type: chat.ChannelsChanged, Topic: chat.UserTopic(person), ChannelID: first},
+		chat.Event{Type: chat.ChannelsChanged, Topic: chat.UserTopic(uuid.NewV7()), ChannelID: first})
+	emit(t, s, left(first))
+	got := must(s.ChangesSince(ctx, first, 0, 10))(t)
+	want := []chat.EventType{chat.GroupLinksChanged, chat.MemberRemoved, chat.MemberRemoved, chat.MemberRemoved, chat.MemberRemoved}
+	if len(got.Items) != len(want) {
+		t.Fatalf("changes %+v, want %v", got.Items, want)
+	}
+	for i, item := range got.Items {
+		if item.Seq != int64(i+1) || item.Kind != want[i] {
+			t.Errorf("change %d: %+v, want %s at %d", i, item, want[i], i+1)
+		}
+	}
+	if got := must(s.ChangesSince(ctx, second, 0, 10))(t); len(got.Items) != 1 || got.Items[0].Seq != 1 {
+		t.Errorf("the other conversation's changes %+v, want one", got.Items)
 	}
 }
 

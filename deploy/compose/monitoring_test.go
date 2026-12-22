@@ -321,7 +321,9 @@ func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
 		"aiyori_compose_host":                                     {"deploy.sh", "BackupNotScheduled"},
 	} {
 		expr := alertExpr(t, c.alert)
-		if script := readFile(t, c.script); !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(script, "TYPE "+metric+" gauge") && !strings.Contains(script, `"`+metric+`"`) {
+		script := readFile(t, c.script)
+		written := strings.Contains(script, "TYPE "+metric+" gauge") || strings.Contains(script, `"`+metric+`"`)
+		if !written || !strings.Contains(expr, metric+`{job="node-exporter"}`) {
 			t.Errorf("%s and %s disagree on %s: %s", c.alert, c.script, metric, expr)
 		}
 	}

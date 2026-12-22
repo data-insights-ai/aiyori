@@ -203,6 +203,12 @@ func ownedServiceAccounts(t *testing.T, s Store) {
 	if !slices.Equal(ids, []uuid.UUID{grok.ID, claude.ID}) || got[0].OwnerID == nil || *got[0].OwnerID != ada.ID || !got[1].Disabled {
 		t.Errorf("Ada's service accounts %+v, want Grok and the disabled Claude, in the order made", got)
 	}
+	if got := must(s.ServiceAccountsOwnedBy(ctx, ada.ID, bob.ID))(t); len(got) != 3 || *got[2].OwnerID != bob.ID {
+		t.Errorf("Ada's and Bob's service accounts %+v, want three, Bob's last", got)
+	}
+	if got := must(s.ServiceAccountsOwnedBy(ctx))(t); len(got) != 0 {
+		t.Errorf("nobody's service accounts: %+v", got)
+	}
 }
 
 // ownServiceAccount stores a person's own service account named name.

@@ -79,7 +79,7 @@ const EventUpdated = "group.updated"
 // hears them itself and has the linked channels follow (docs/explanation/user-groups.md):
 // durably, at least once, each reading the membership as it is then. A link
 // to a large group writes the first kind too, for those it has yet to bring
-// in or take out (FollowLater).
+// in (FollowLater).
 const (
 	EventMemberAdded   = "group.member_added"
 	EventMemberRemoved = "group.member_removed"

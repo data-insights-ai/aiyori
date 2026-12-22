@@ -247,7 +247,8 @@ func TestReleaseGoesOnAfterAFailedAttempt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bin := t.TempDir()
 			for tool, answer := range map[string]string{"gh": c.release, "docker": c.tag} {
-				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+answer+"\n"), 0o700); err != nil { // #nosec G306 -- a test's stand-in, run by the test
+				// #nosec G306 -- a test's stand-in, run by the test
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+answer+"\n"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}

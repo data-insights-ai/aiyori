@@ -160,7 +160,7 @@ func TestARetryOfWhatIsOutOfReachIsGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.app.chatStore.DeleteMember(t.Context(), uuid.UUID(c.Id), caller.UserID); err != nil {
+	if err := w.app.chatStore.DeleteMembers(t.Context(), uuid.UUID(c.Id), []uuid.UUID{caller.UserID}); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := w.created(t, token, "create-1")

@@ -108,6 +108,11 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 	return r, true, nil
 }
 
+// RunByTrigger implements workflows.RunStore.
+func (s *Store) RunByTrigger(ctx context.Context, workflowID uuid.UUID, triggerKey string) (workflows.Run, error) {
+	return oneRun(s.q(ctx).RunByTrigger(ctx, gen.RunByTriggerParams{WorkflowID: workflowID, TriggerKey: triggerKey}))
+}
+
 // after enqueues a running run's job and tells the run's channel.
 func (s *Store) after(ctx context.Context, r workflows.Run) error {
 	if r.State == workflows.RunRunning && !r.Held {
@@ -149,7 +154,10 @@ func (s *Store) notify(ctx context.Context, notices []notify.Request) error {
 
 // Run implements workflows.RunStore.
 func (s *Store) Run(ctx context.Context, id uuid.UUID) (workflows.Run, error) {
-	r, err := s.q(ctx).Run(ctx, id)
+	return oneRun(s.q(ctx).Run(ctx, id))
+}
+
+func oneRun(r gen.WorkflowsRun, err error) (workflows.Run, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return workflows.Run{}, workflows.ErrNotFound
 	}

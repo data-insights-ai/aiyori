@@ -397,7 +397,8 @@ func hostTree(t *testing.T, compose, name string) {
 	}
 	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
 	writeScript(t, filepath.Join(compose, "backup.sh"),
-		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\" && : >\"$1/SHA256SUMS\"\n"+
+		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+
+			" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\" && : >\"$1/SHA256SUMS\"\n"+
 			"head=$(dirname \"$0\")/.state/audit-head\n[ -n \"${BACKUP_OF_050:-}\" ] || [ ! -s \"$head\" ] || cp \"$head\" \"$1/audit-head\"\n")
 	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
 	schedule, err := os.ReadFile("schedule.sh")

@@ -14,22 +14,23 @@ import (
 
 const advanceChannel = `-- name: AdvanceChannel :one
 INSERT INTO chat.channel_heads AS h (channel_id, seq, last_msg_seq, last_broadcast_seq, last_meta_seq)
-VALUES ($1, 1,
-    CASE WHEN $2::boolean THEN 1 ELSE 0 END,
-    CASE WHEN $3::boolean THEN 1 ELSE 0 END,
-    CASE WHEN $4::boolean THEN 1 ELSE 0 END)
+VALUES ($1, $2::bigint,
+    CASE WHEN $3::boolean THEN $2::bigint ELSE 0 END,
+    CASE WHEN $4::boolean THEN $2::bigint ELSE 0 END,
+    CASE WHEN $5::boolean THEN $2::bigint ELSE 0 END)
 ON CONFLICT (channel_id) DO UPDATE SET
-    seq = h.seq + 1,
-    prev_msg_seq = CASE WHEN $2::boolean THEN h.last_msg_seq ELSE h.prev_msg_seq END,
-    last_msg_seq = CASE WHEN $2::boolean THEN h.seq + 1 ELSE h.last_msg_seq END,
-    last_broadcast_seq = CASE WHEN $3::boolean THEN h.seq + 1 ELSE h.last_broadcast_seq END,
-    last_meta_seq = CASE WHEN $4::boolean THEN h.seq + 1 ELSE h.last_meta_seq END,
+    seq = h.seq + $2::bigint,
+    prev_msg_seq = CASE WHEN $3::boolean THEN h.last_msg_seq ELSE h.prev_msg_seq END,
+    last_msg_seq = CASE WHEN $3::boolean THEN h.seq + $2::bigint ELSE h.last_msg_seq END,
+    last_broadcast_seq = CASE WHEN $4::boolean THEN h.seq + $2::bigint ELSE h.last_broadcast_seq END,
+    last_meta_seq = CASE WHEN $5::boolean THEN h.seq + $2::bigint ELSE h.last_meta_seq END,
     xid = pg_current_xact_id()
 RETURNING h.seq, h.prev_msg_seq, h.last_msg_seq, h.last_broadcast_seq, h.last_meta_seq, h.large, h.large_since
 `
 
 type AdvanceChannelParams struct {
 	ChannelID uuid.UUID
+	Steps     int64
 	News      bool
 	Broadcast bool
 	Meta      bool
@@ -45,7 +46,8 @@ type AdvanceChannelRow struct {
 	LargeSince       *time.Time
 }
 
-// Takes the conversation's next position (ADR 0032). The head's row stays
+// Takes the conversation's next positions, one or as many as changes are
+// told together, and returns the last (ADR 0032). The head's row stays
 // locked to the commit, so positions are in commit order; news moves what
 // can be unread, broadcast what mentions the whole channel, meta what
 // its entry in a list shows. prev_msg_seq is what could be unread before
@@ -53,6 +55,7 @@ type AdvanceChannelRow struct {
 func (q *Queries) AdvanceChannel(ctx context.Context, arg AdvanceChannelParams) (AdvanceChannelRow, error) {
 	row := q.db.QueryRow(ctx, advanceChannel,
 		arg.ChannelID,
+		arg.Steps,
 		arg.News,
 		arg.Broadcast,
 		arg.Meta,
