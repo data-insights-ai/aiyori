@@ -364,18 +364,30 @@ func TestAScriptsBinaryOutputIsKept(t *testing.T) {
 	}
 }
 
+// confirmAsked has ada confirm the script j's answer asks her for, if it
+// does, and resumes the answer.
+func (s *scripts) confirmAsked(j chat.AnswerJob) {
+	s.t.Helper()
+	c, err := s.rules.Latest(s.t.Context(), j.ReplyID)
+	if err != nil || c.Kind != runs.ConfirmationPerson || c.State != runs.ConfirmationPending {
+		return
+	}
+	s.confirm(j)
+	s.answer(s.rules.Resumed()[0])
+}
+
 // The audit of a script that waited for its sandbox says who let it run
 // all the way: nobody was asked for the first one, a trust rule let the
 // second, the person confirmed the third.
 func TestAScriptsAuditNamesWhoLetItRun(t *testing.T) {
 	for name, tc := range map[string]struct {
-		calls        int
-		trusted, yes bool
-		want         string
+		calls   int
+		trusted bool
+		want    string
 	}{
 		"nobody was asked": {calls: 1},
 		"a trust rule":     {calls: 2, trusted: true, want: "rule:"},
-		"the person":       {calls: 2, yes: true, want: "person"},
+		"the person":       {calls: 2, want: "person"},
 	} {
 		s := newScripts(t, 2000)
 		if tc.trusted {
@@ -390,14 +402,7 @@ func TestAScriptsAuditNamesWhoLetItRun(t *testing.T) {
 		j := s.askIn(s.general, "convert the rows")
 		s.answer(j)
 		for range tc.calls {
-			if tc.yes {
-				if c, err := s.rules.Latest(t.Context(), j.ReplyID); err == nil && c.Kind == runs.ConfirmationPerson && c.State == runs.ConfirmationPending {
-					if _, err := s.decider().Decide(s.ada, c.ID, c.Call.Hash(), true, false, nil); err != nil {
-						t.Fatal(err)
-					}
-					s.answer(s.rules.Resumed()[0])
-				}
-			}
+			s.confirmAsked(j)
 			s.run()
 			for _, resume := range s.rules.Resumed() {
 				s.answer(resume)

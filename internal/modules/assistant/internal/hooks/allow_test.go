@@ -25,10 +25,14 @@ func host(name string) runs.Destination {
 	return runs.Destination{Kind: runs.DestinationHost, Value: name}
 }
 
-// An allow rule passes a call only when it names every place the call
-// sends to; what names the call as a whole (its tool, its script) stands
-// for the places the rule says nothing about.
-func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
+// allowCase is a call an allow rule on the targets allowed passes or not.
+type allowCase struct {
+	allowed []string
+	call    runs.HookCall
+	pass    bool
+}
+
+func allowCases() map[string]allowCase {
 	mailTool := []string{"tools/my_mail_send"}
 	both := []string{
 		"browser", "browser/docs.example", "browser/.docs.example", "browser/.example",
@@ -40,14 +44,12 @@ func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
 	}
 	form := runs.Destination{Kind: runs.DestinationForm, Value: "docs.example"}
 	fetch := []string{"web/docs.example", "web/.docs.example", "web/.example"}
-	for name, tc := range map[string]struct {
-		allowed []string
-		call    runs.HookCall
-		pass    bool
-	}{
-		"one recipient inside":       {[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("ann@example.com")), true},
-		"one recipient outside":      {[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("evil@attacker.test")), false},
-		"one inside and one outside": {[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("ann@example.com"), mailTo("evil@attacker.test")), false},
+	return map[string]allowCase{
+		"one recipient inside":  {[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("ann@example.com")), true},
+		"one recipient outside": {[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("evil@attacker.test")), false},
+		"one inside and one outside": {
+			[]string{"mail:@example.com"}, sending("my_mail_send", mailTool, mailTo("ann@example.com"), mailTo("evil@attacker.test")), false,
+		},
 		"each by a pattern of its own": {
 			[]string{"mail:@example.com", "mail:bob@partner.test"},
 			sending("my_mail_send", mailTool, mailTo("ann@example.com"), mailTo("bob@partner.test")), true,
@@ -65,7 +67,9 @@ func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
 		"a page of a host":        {[]string{"web/docs.example"}, sending("web_fetch", fetch, host("docs.example")), true},
 		"a page under a domain":   {[]string{"web/.example"}, sending("web_fetch", fetch, host("docs.example")), true},
 		"a host as a destination": {[]string{"host:**.example.com"}, sending("web_fetch", nil, host("docs.example.com")), true},
-		"the search":              {[]string{"web-search"}, sending("web_search", []string{"web-search"}, runs.Destination{Kind: runs.DestinationQuery, Value: "news"}), true},
+		"the search": {
+			[]string{"web-search"}, sending("web_search", []string{"web-search"}, runs.Destination{Kind: runs.DestinationQuery, Value: "news"}), true,
+		},
 		"a browser to one of two": {[]string{"browser/docs.example"}, sending("use_browser", both, host("docs.example"), host("evil.test")), false},
 		"a browser to both": {
 			[]string{"browser/docs.example", "browser/.test"}, sending("use_browser", both, host("docs.example"), host("evil.test")), true,
@@ -88,7 +92,14 @@ func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
 		"from elsewhere into it":     {[]string{"channels/" + there.String()}, in("channels/"+here.String(), "channels/"+there.String()), true},
 		"any target":                 {nil, sending("my_mail_send", mailTool, mailTo("evil@attacker.test")), true},
 		"everything by its pattern":  {[]string{"*"}, sending("my_mail_send", mailTool, mailTo("evil@attacker.test")), true},
-	} {
+	}
+}
+
+// An allow rule passes a call only when it names every place the call
+// sends to; what names the call as a whole (its tool, its script) stands
+// for the places the rule says nothing about.
+func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
+	for name, tc := range allowCases() {
 		h := hook(ScopeOrganization, name, ActionAllow, 0)
 		h.Targets = tc.allowed
 		if got := NewChain([]Hook{h}).Request(tc.call).Outcome; (got == runs.OutcomePass) != tc.pass {
@@ -98,7 +109,8 @@ func TestAnAllowRuleNamesEveryDestination(t *testing.T) {
 	// A deny rule still fails the call for any one place it names.
 	deny := hook(ScopeOrganization, "never there", ActionDeny, 0)
 	deny.Targets = []string{"mail:@attacker.test"}
-	if got := NewChain([]Hook{deny}).Request(sending("my_mail_send", mailTool, mailTo("ann@example.com"), mailTo("evil@attacker.test"))); got.Outcome != runs.OutcomeDeny {
+	both := sending("my_mail_send", []string{"tools/my_mail_send"}, mailTo("ann@example.com"), mailTo("evil@attacker.test"))
+	if got := NewChain([]Hook{deny}).Request(both); got.Outcome != runs.OutcomeDeny {
 		t.Errorf("one denied recipient of two: %s", got.Outcome)
 	}
 }

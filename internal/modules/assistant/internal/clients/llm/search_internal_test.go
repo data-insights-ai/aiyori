@@ -48,7 +48,8 @@ func TestTheProviderReadsTheIdItMade(t *testing.T) {
 		{CallID: calls[0].ID, Content: "{}", References: []string{"mail_send"}, RunNote: "found"},
 	}}, map[string]bool{"mail_send": true})
 	result := msgs[1].Content
-	if msgs[0].Content[0].ToolUseID != "toolu_1" || len(result) != 2 || result[0].ToolResultID != "toolu_1" || result[1].Text != "The result of call toolu_1: found" {
+	if msgs[0].Content[0].ToolUseID != "toolu_1" || len(result) != 2 || result[0].ToolResultID != "toolu_1" ||
+		result[1].Text != "The result of call toolu_1: found" {
 		t.Errorf("messages %+v", msgs)
 	}
 }

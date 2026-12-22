@@ -28,12 +28,12 @@ func Owned(calls []ToolCall) []ToolCall {
 // ProviderCallID is the id of a call as its provider made it: id without
 // Aiyori's own part (Owned), or id itself when it has none.
 func ProviderCallID(id string) string {
-	i := strings.LastIndex(id, callMark)
-	if i < 0 {
+	made, own, found := strings.CutLast(id, callMark)
+	if !found {
 		return id
 	}
-	if _, err := uuid.Parse(id[i+len(callMark):]); err != nil {
+	if _, err := uuid.Parse(own); err != nil {
 		return id
 	}
-	return id[:i]
+	return made
 }

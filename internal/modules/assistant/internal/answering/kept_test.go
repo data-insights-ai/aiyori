@@ -26,7 +26,8 @@ func TestKeptRoundsFitTheirRow(t *testing.T) {
 	if n := runs.StoredBytes(got); n > runs.MaxStoredTurns {
 		t.Errorf("%d bytes kept", n)
 	}
-	if len(got) != len(turns) || got[12].Text != "last" || got[12].Calls[0].Input["command"] != "ls" || got[11].Results[0].Content != turns[11].Results[0].Content {
+	if len(got) != len(turns) || got[12].Text != "last" || got[12].Calls[0].Input["command"] != "ls" ||
+		got[11].Results[0].Content != turns[11].Results[0].Content {
 		t.Errorf("the newest rounds changed")
 	}
 	if got[0].Results[0].Content != leftOut || got[0].Calls[0].Name != "write_file" || got[0].Calls[0].Input["text"] != nil || got[0].Calls[0].ID != "c" {
