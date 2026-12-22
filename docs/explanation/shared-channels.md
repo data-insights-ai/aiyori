@@ -12,9 +12,12 @@ webhook (ADR 0013).
 
 - A channel is shared with one other instance, connected by a one-time
   invitation code that an admin creates and the other side's admin
-  enters. When only one of them can store the connection, it ends there
-  too and needs a new code. A direct or end-to-end encrypted
-  conversation is never shared.
+  enters. When one side cannot store the connection, it tells the other
+  and sharing ends on both; a new code connects them. Should the inviting
+  side's answer get lost on the way, only that side is connected: its
+  deliveries fail, which the channel's settings show, until an admin
+  there stops sharing and makes a new code. A direct or end-to-end
+  encrypted conversation is never shared.
 - Every event is signed with the share's secret, as webhooks are, and
   taken once.
 - Each side posts the other's messages as the share's service account,
@@ -51,8 +54,8 @@ webhook (ADR 0013).
   allow-list firewall turns previews off in effect.
 - A shared channel's history before the share stays on its side, also
   when a message of it is edited or deleted, or an answer in it changes,
-  later. 0.5.0 and older sent such a message once it was edited; its
-  deletion still reaches the other side.
+  later. 0.5.0 and older sent such a message once it was edited; the
+  other side has it, so its later edits and its deletion still reach it.
 - A compromised other instance can post into the shared channel as its
   service account and nothing else.
 - A partner older than 0.2.0, or a modified one, may still fetch

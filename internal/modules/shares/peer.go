@@ -51,7 +51,9 @@ type ShareConnected struct {
 // workspace's address and code. The call goes out through the egress
 // client (public https only, docs/adr/0013-egress.md); the other side's
 // account joins the channel. Should this side fail once the other one has
-// connected, that one is told that sharing ended.
+// connected, that one is told that sharing ended. An answer that got lost
+// leaves the other side connected alone: the event that ends a share is
+// signed with the secret of that answer.
 func (s *Service) AcceptShare(ctx context.Context, channelID uuid.UUID, in AcceptShare) (Share, error) {
 	if _, err := s.sharable(ctx, channelID); err != nil {
 		return Share{}, err
@@ -71,8 +73,8 @@ func (s *Service) AcceptShare(ctx context.Context, channelID uuid.UUID, in Accep
 	if err != nil {
 		return Share{}, err
 	}
-	// The code connects once: from here on the caller may leave, but both
-	// sides connect or neither.
+	// The code connects once: a caller who leaves from here on must not
+	// leave one side connected alone.
 	ctx = context.WithoutCancel(ctx)
 	now := s.now()
 	sh := Share{ID: uuid.NewV7(), ChannelID: channelID, State: ShareActive, PeerURL: base, CreatedBy: p.UserID, CreatedAt: now, ConnectedAt: &now}
@@ -170,7 +172,9 @@ func (s *Service) VerifyCode(ctx context.Context, code string) error {
 // answers ErrBadToken. The other side's account, named after its
 // workspace, joins the channel. When the connecting side cannot be
 // answered, or waits no more, the share ends here at once: that side knows
-// of none.
+// of none. An answer lost after that shows as deliveries that fail, for an
+// admin to stop sharing: that side refuses them as it does a wrong clock
+// or an event before it stored the share, so a refusal ends nothing.
 func (s *Service) ConnectShare(ctx context.Context, in ShareConnect) (ShareConnected, error) {
 	sh, err := s.invitation(ctx, in.Code)
 	if err != nil {
