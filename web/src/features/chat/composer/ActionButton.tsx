@@ -33,7 +33,10 @@ export function ActionButton({ d, id }: { d: ReturnType<typeof useDraft>; id: st
   const [menu, setMenu] = useState(false);
   const empty = d.markdown.trim() === '' && d.files === 0 && !d.busy;
   const offered = d.views.find((v) => v.emptyAction)?.emptyAction;
-  const other = offered && (offered.on || empty) ? offered : undefined;
+  // While a message is on its way and nothing new is written, the button
+  // stays Send and shows that it works.
+  const sending = d.sending && empty;
+  const other = offered && (offered.on || (empty && !sending)) ? offered : undefined;
   const wrap = d.views.find((v) => v.sendMenu)?.sendMenu;
   const pill = useContext(ComposerPill) ?? noPill;
   const open = (next: boolean) => {
@@ -66,6 +69,12 @@ export function ActionButton({ d, id }: { d: ReturnType<typeof useDraft>; id: st
       </span>
     </>
   );
+}
+
+/** The text that says why the button does not send, by its id. */
+function reasonOf(id: string, nothing: boolean, blocked: boolean) {
+  if (nothing) return `${id}-empty`;
+  return blocked ? `${id}-blocked` : undefined;
 }
 
 function TheButton({
@@ -108,10 +117,8 @@ function TheButton({
       // On a touch screen Enter adds a line; an attached keyboard sends so.
       {...(touch && !empty && !other && { 'aria-keyshortcuts': 'Control+Enter Meta+Enter' })}
       title={title}
-      aria-describedby={
-        other || empty ? `${id}-empty` : d.sendBlocked === undefined ? undefined : `${id}-blocked`
-      }
-      loading={d.busy}
+      aria-describedby={reasonOf(id, !!other || empty, d.sendBlocked !== undefined)}
+      loading={d.busy || (d.sending && empty)}
       onContextMenu={(event) => {
         if (empty || other) return;
         event.preventDefault();

@@ -50,8 +50,15 @@ export function PendingAttachments({ draft }: { draft: Draft }) {
           ))}
         </ul>
       )}
+      {draft.held && (
+        <div role="alert" className="att-note">
+          <Notice tone="danger" variant="line">
+            <NoticeText>{t('attachments.held')}</NoticeText>
+          </Notice>
+        </div>
+      )}
       {draft.tooMany && (
-        <div role="alert">
+        <div role="alert" className="att-note">
           <Notice tone="warn" variant="line">
             <NoticeText>{t('attachments.tooMany', { max: draft.maxFiles })}</NoticeText>
           </Notice>

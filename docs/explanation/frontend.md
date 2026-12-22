@@ -325,8 +325,13 @@ build: try it with `make dev-up` or the e2e `pwa` project.
   (`RequiredUpdate`, `src/app/release/`); a patch keeps the offer.
 - Signing out, deleting the account and an ended session clear the
   caches.
-- Offline, queries pause and the page says so; a message waits in the
-  composer.
+- Offline, queries pause and the page says so. The composer empties as a
+  message leaves it; the messages of a place go out one after the other,
+  offline once the connection is back, and one that fails gives its text
+  and what it took along back, before what was written since
+  (`chat/composer/sending`). Text, files and choices are kept by place
+  (`src/ui/keptState.ts`), so nothing of this depends on the composer
+  being shown.
 - A message is read while the person looks at it: the window visible and
   with the focus (`useAttended`), so one that comes behind another window
   alerts.

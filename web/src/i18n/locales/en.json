@@ -666,7 +666,9 @@
       },
       "picker": "Emoji and GIF",
       "emojiTab": "Emoji",
-      "waiting": "Waiting for the connection. Your message is sent once you are back online."
+      "waiting": "Waiting for the connection. Your message is sent once you are back online.",
+      "notSent": "Your message to {{place}} was not sent. Its text is back in the message field there.",
+      "notSentOpen": "Open"
     },
     "notAsked": {
       "title": "Only visible to you",
@@ -1318,7 +1320,8 @@
       "tooLarge": "Not checked for malware: larger than the scanner checks.",
       "encrypted": "Not checked for malware: end-to-end encrypted files cannot be scanned.",
       "unavailable": "Not checked for malware: the scanner could not be reached."
-    }
+    },
+    "held": "Not sent: a file could not be attached. Remove it to send the message."
   },
   "workspace": {
     "invalid": "Please check the values; the upload limits must stay within the server’s bounds.",

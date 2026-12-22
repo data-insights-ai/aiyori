@@ -666,7 +666,9 @@
       },
       "picker": "Emoji und GIF",
       "emojiTab": "Emoji",
-      "waiting": "Warten auf die Verbindung. Ihre Nachricht wird gesendet, sobald Sie wieder online sind."
+      "waiting": "Warten auf die Verbindung. Ihre Nachricht wird gesendet, sobald Sie wieder online sind.",
+      "notSent": "Ihre Nachricht an {{place}} wurde nicht gesendet. Der Text steht dort wieder im Nachrichtenfeld.",
+      "notSentOpen": "Öffnen"
     },
     "notAsked": {
       "title": "Nur für Sie sichtbar",
@@ -1318,7 +1320,8 @@
       "tooLarge": "Nicht auf Malware geprüft: größer, als der Scanner prüft.",
       "encrypted": "Nicht auf Malware geprüft: Ende-zu-Ende-verschlüsselte Dateien lassen sich nicht prüfen.",
       "unavailable": "Nicht auf Malware geprüft: Der Scanner war nicht erreichbar."
-    }
+    },
+    "held": "Nicht gesendet: Eine Datei konnte nicht angehängt werden. Entfernen Sie sie, um die Nachricht zu senden."
   },
   "workspace": {
     "invalid": "Bitte prüfen Sie die Werte; die Upload-Grenzen müssen innerhalb der Grenzen des Servers bleiben.",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
@@ -21,20 +21,18 @@ export function useDraftPages() {
   });
 }
 
+/** The query of a place's draft (useDraftAt). */
+export const draftKey = (channelId: string, threadRootId: string | undefined) =>
+  [...scheduleKeys.drafts, 'at', channelId, threadRootId ?? ''] as const;
+
 /** The person's draft for a channel, or for a thread in it, with its full
- * text (the list has snippets only). */
-export function useDraftAt(channelId: string, threadRootId: string | undefined) {
-  const draft = useQuery({
-    queryKey: [...scheduleKeys.drafts, 'at', channelId, threadRootId ?? ''],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/drafts', {
-        params: { query: { channelId, ...(threadRootId === undefined ? {} : { threadRootId }) } },
-      });
-      if (error) fail(error, response);
-      return data.items[0] ?? null;
-    },
+ * text (the list has snippets only); empty when there is none. */
+export async function readDraft(channelId: string, threadRootId: string | undefined) {
+  const { data, error, response } = await api.GET('/drafts', {
+    params: { query: { channelId, ...(threadRootId === undefined ? {} : { threadRootId }) } },
   });
-  return { loaded: draft.isSuccess, draft: draft.data ?? undefined };
+  if (error) fail(error, response);
+  return data.items[0]?.markdown ?? '';
 }
 
 export type DraftRequest = components['schemas']['DraftRequest'];
@@ -57,17 +55,13 @@ export function saveDraftOnExit(client: QueryClient, body: DraftRequest) {
   void api.PUT('/drafts', { body, keepalive: true }).catch(() => undefined);
 }
 
-export function useSaveDraft() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: DraftRequest) => {
-      // The server reads a draft: only of a channel known to be plain.
-      await plainOnly(queryClient, body.channelId);
-      const { error, response } = await api.PUT('/drafts', { body });
-      if (error) fail(error, response);
-    },
-    onSuccess: () => refreshLater(queryClient, scheduleKeys.drafts),
-  });
+/** Saves a draft; an empty text removes it. The server reads it: only of a
+ * channel known to be plain. */
+export async function saveDraft(client: QueryClient, body: DraftRequest) {
+  await plainOnly(client, body.channelId);
+  const { error, response } = await api.PUT('/drafts', { body });
+  if (error) fail(error, response);
+  void refreshLater(client, scheduleKeys.drafts);
 }
 
 export function useDeleteDraft() {

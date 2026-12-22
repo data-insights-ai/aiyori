@@ -11,7 +11,7 @@ import type { ComposerContext, ComposerView } from '../slots';
 import { useScheduleMessage } from './queries';
 import { ToolButton, useToolDone } from '../../ui/composerTools';
 import { sendPresets, WhenMenu } from '../../ui/when';
-import { useKeptState } from '../../ui/keptState';
+import { readKept, useKeptState } from '../../ui/keptState';
 import '../chat/chat.css';
 
 /**
@@ -28,9 +28,8 @@ export function useSendLater(context: ComposerContext): ComposerView {
   const navigate = useNavigate();
   const schedule = useScheduleMessage();
   // Kept beyond the composer, which the phone and desk layouts mount anew.
-  const [at, setAt] = useKeptState<Date>(
-    `sendAt:${context.channelId}:${context.threadRootId ?? ''}`,
-  );
+  const key = `sendAt:${context.channelId}:${context.threadRootId ?? ''}`;
+  const [at, setAt] = useKeptState<Date>(key);
   const menu = {
     zone,
     label: t('schedule.sendLater.title'),
@@ -38,38 +37,31 @@ export function useSendLater(context: ComposerContext): ComposerView {
     presets: sendPresets,
     onPick: setAt,
   };
-  const send = (draft: { markdown: string; attachmentIds: string[] }, sent: () => void) => {
-    if (!at) return;
-    schedule.mutate(
-      {
-        channelId: context.channelId,
-        markdown: draft.markdown,
-        ...(draft.attachmentIds.length > 0 ? { attachmentIds: draft.attachmentIds } : {}),
-        sendAt: at.toISOString(),
-        ...(context.threadRootId === undefined
-          ? {}
-          : { threadRootId: context.threadRootId, alsoInChannel: context.alsoInChannel }),
-        ...(context.priority ? { priority: context.priority } : {}),
+  const send = async (at: Date, draft: { markdown: string; attachmentIds: string[] }) => {
+    await schedule.mutateAsync({
+      channelId: context.channelId,
+      markdown: draft.markdown,
+      ...(draft.attachmentIds.length > 0 ? { attachmentIds: draft.attachmentIds } : {}),
+      sendAt: at.toISOString(),
+      ...(context.threadRootId === undefined
+        ? {}
+        : { threadRootId: context.threadRootId, alsoInChannel: context.alsoInChannel }),
+      ...(context.priority ? { priority: context.priority } : {}),
+    });
+    toast({
+      title: t('schedule.sendLater.done', { when: listTime(at) }),
+      action: {
+        label: t('schedule.sendLater.view'),
+        onClick: () => void navigate({ to: '/scheduled' }),
       },
-      {
-        onSuccess: () => {
-          sent();
-          toast({
-            title: t('schedule.sendLater.done', { when: listTime(at) }),
-            action: {
-              label: t('schedule.sendLater.view'),
-              onClick: () => void navigate({ to: '/scheduled' }),
-            },
-          });
-        },
-      },
-    );
+    });
   };
   return {
-    error: schedule.error,
-    busy: schedule.isPending,
     onClear: () => {
       setAt(undefined);
+    },
+    restore: () => () => {
+      if (at && readKept(key) === undefined) setAt(at);
     },
     button: () => <SendLaterTool menu={menu} />,
     buttonOrder: 20,
@@ -85,7 +77,7 @@ export function useSendLater(context: ComposerContext): ComposerView {
       sendAs: {
         label: t('schedule.sendLater.schedule'),
         icon: <Clock aria-hidden />,
-        send,
+        send: (draft) => send(at, draft),
       },
     }),
     sendMenu: ({ open, onOpenChange, trigger, anchor }) => (

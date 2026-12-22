@@ -666,7 +666,9 @@
       },
       "picker": "Emoji y GIF",
       "emojiTab": "Emoji",
-      "waiting": "Esperando la conexión. Su mensaje se enviará cuando vuelva a estar en línea."
+      "waiting": "Esperando la conexión. Su mensaje se enviará cuando vuelva a estar en línea.",
+      "notSent": "Su mensaje a {{place}} no se ha enviado. El texto vuelve a estar allí en el campo de mensaje.",
+      "notSentOpen": "Abrir"
     },
     "notAsked": {
       "title": "Solo visible para usted",
@@ -1318,7 +1320,8 @@
       "tooLarge": "Sin comprobar si contiene malware: es más grande de lo que comprueba el analizador.",
       "encrypted": "Sin comprobar si contiene malware: los archivos cifrados de extremo a extremo no pueden analizarse.",
       "unavailable": "Sin comprobar si contiene malware: no se pudo contactar con el analizador."
-    }
+    },
+    "held": "No se ha enviado: un archivo no se pudo adjuntar. Quítelo para enviar el mensaje."
   },
   "workspace": {
     "invalid": "Revise los valores; los límites de subida deben quedar dentro de los límites del servidor.",

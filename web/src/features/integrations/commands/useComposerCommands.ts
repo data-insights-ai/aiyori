@@ -50,15 +50,17 @@ export function useComposerCommands(
       runHere(command.arguments, onDone);
       return true;
     }
-    mutation.mutate(
-      { ...command, ...(threadRootId === undefined ? {} : { threadRootId }) },
-      {
-        onSuccess: (done) => {
+    // Its clean-up runs also once the person looks elsewhere, or the text
+    // that ran would wait in the composer (mutate()'s own callbacks do not).
+    mutation
+      .mutateAsync({ ...command, ...(threadRootId === undefined ? {} : { threadRootId }) })
+      .then(
+        (done) => {
           setResult(done.visibility === 'private' ? done : undefined);
           onDone();
         },
-      },
-    );
+        () => undefined, // shown as the mutation's error
+      );
     return true;
   };
 

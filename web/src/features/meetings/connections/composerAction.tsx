@@ -35,27 +35,25 @@ export const meetAction: ComposerAction = function useMeetAction(context) {
   // keeps every composer from loading the tools and connections.
   const meet = (args: string, done: () => void) => {
     const title = args.trim();
-    create.mutate(
-      { ...(title === '' ? {} : { title }), ...thread },
-      {
-        onSuccess: () => {
-          setAsked(undefined);
-          done();
-        },
-        onError: (error) => {
-          if (!conflict(error)) return;
-          // A 409 is also an archived conversation or a deleted thread:
-          // only without a Google account (Settings → Connectors) is it
-          // the person's to connect.
-          void fetchGoogleAccounts(queries)
-            .then((list) => list.length === 0)
-            .catch(() => true)
-            .then((missing) => {
-              if (!missing) return;
-              setAsked({ tool: callTools[0] ?? 'google', title });
-              done();
-            });
-        },
+    // Also once the person looks elsewhere (mutate()'s own callbacks do not).
+    create.mutateAsync({ ...(title === '' ? {} : { title }), ...thread }).then(
+      () => {
+        setAsked(undefined);
+        done();
+      },
+      (error: unknown) => {
+        if (!conflict(error)) return;
+        // A 409 is also an archived conversation or a deleted thread:
+        // only without a Google account (Settings → Connectors) is it
+        // the person's to connect.
+        void fetchGoogleAccounts(queries)
+          .then((list) => list.length === 0)
+          .catch(() => true)
+          .then((missing) => {
+            if (!missing) return;
+            setAsked({ tool: callTools[0] ?? 'google', title });
+            done();
+          });
       },
     );
   };

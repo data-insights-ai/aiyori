@@ -273,7 +273,7 @@ test('in an encrypted channel a file the draft lets go drops its key', async () 
   if (!sealing) throw new Error('no sealing');
   const forget = vi.spyOn(sealing, 'forget');
   const client = createQueryClient();
-  const { result, unmount } = renderHook(() => useDraftAttachments(general, true), {
+  const { result } = renderHook(() => useDraftAttachments(general, undefined, true), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
@@ -292,12 +292,6 @@ test('in an encrypted channel a file the draft lets go drops its key', async () 
     result.current.remove(result.current.files[0]?.key ?? '');
   });
   expect(forget).toHaveBeenCalledWith(removed);
-  act(() => {
-    result.current.add([new File(['also secret'], 'b.txt', { type: 'text/plain' })]);
-  });
-  const left = await ready();
-  unmount();
-  expect(forget).toHaveBeenCalledWith(left);
 });
 
 // Uploads while the workspace scans for malware, on the mocks: each waits

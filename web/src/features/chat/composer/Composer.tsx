@@ -57,7 +57,7 @@ export function Composer({
   thread?: { rootId: string; channelTitle: string; alsoInChannel?: boolean };
 }) {
   const id = useId();
-  const d = useDraft(channelId, thread?.rootId, id);
+  const d = useDraft({ channelId, threadRootId: thread?.rootId, fieldId: id, name: place });
   if (d.views.some((v) => v.ready === false)) return null;
   const also: AlsoInChannel | undefined =
     thread && thread.alsoInChannel !== false && !d.sealed && !d.views.some((v) => v.threadOnly)

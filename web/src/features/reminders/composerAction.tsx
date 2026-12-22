@@ -24,18 +24,13 @@ export const remindAction: ComposerAction = function useRemindAction() {
     const parsed = parseRemind(args, new Date(), zone);
     setBadCommand(parsed === undefined);
     if (!parsed) return;
-    reminder.mutate(
-      { text: parsed.text, remindAt: parsed.at.toISOString() },
-      {
-        onSuccess: () => {
-          done();
-          toast({
-            title: t('schedule.reminders.set', {
-              when: listTime(parsed.at),
-            }),
-          });
-        },
+    // Also once the person looks elsewhere (mutate()'s own callbacks do not).
+    reminder.mutateAsync({ text: parsed.text, remindAt: parsed.at.toISOString() }).then(
+      () => {
+        done();
+        toast({ title: t('schedule.reminders.set', { when: listTime(parsed.at) }) });
       },
+      () => undefined, // shown as the mutation's error
     );
   };
   return {

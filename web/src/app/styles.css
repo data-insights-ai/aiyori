@@ -771,6 +771,10 @@ img.avatar {
  * a long name ends in an ellipsis, so the size, the state and the × stay
  * in the pane, however narrow (a thread beside the channel, a small
  * phone). */
+/* Why the message waits, on a line of its own below the files. */
+.att-note {
+  flex-basis: 100%;
+}
 .att-pending {
   min-inline-size: 0;
   max-inline-size: 100%;

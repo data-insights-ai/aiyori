@@ -16,7 +16,11 @@ there is no dictation, a greyed **Send**; as soon as there is text, a
 file or a GIF it is **Send**. The text grows as you write, to
 six lines on a phone and twelve at a desk, then scrolls. On a phone
 **Enter** starts a new line, and **Send** sends; at a desk **Enter**
-does so too if you send with **Ctrl+Enter**. Two new lines leave an
+does so too if you send with **Ctrl+Enter**. You can write on while a
+message is on its way; the next one goes after it. If a message cannot
+be sent, its text comes back into the field, and if you are elsewhere by
+then, a notice takes you to it. What you wrote or attached waits for you
+when you look at another conversation in between. Two new lines leave an
 empty line, and the message shows its lines as the field does. A line
 that starts with `- `, `1. `, `# `, `> ` or `---` turns into a list,
 a heading, a quote or a rule as you type it.
@@ -96,7 +100,9 @@ and who acknowledged. Pressed again, it takes yours back.
 
 1. Drop or paste the files on the message field, or choose **Attach
    files** under **+**.
-2. Wait until each file shows **ready**, then send.
+2. Wait until each file shows **ready**, then send. A file that is too
+   large, blocked or whose upload failed holds the message back until you
+   remove it.
 
 An image in a message opens large when you select it. A PDF opens in
 Aiyori's viewer, page by page and with zoom, also in an encrypted
