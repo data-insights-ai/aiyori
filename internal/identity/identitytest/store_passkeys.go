@@ -3,7 +3,11 @@
 package identitytest
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"maps"
+	"slices"
 	"time"
 	"uuid"
 
@@ -54,4 +58,39 @@ func (s *Store) DeletePasskey(_ context.Context, id, userID uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// InsertPasskey implements identity.Store.
+func (s *Store) InsertPasskey(_ context.Context, p identity.Passkey) error {
+	defer s.lock()()
+	s.data.passkeys[p.ID] = p
+	return nil
+}
+
+// PasskeysOfUser implements identity.Store.
+func (s *Store) PasskeysOfUser(_ context.Context, userID uuid.UUID) ([]identity.Passkey, error) {
+	defer s.lock()()
+	var out []identity.Passkey
+	for p := range maps.Values(s.data.passkeys) {
+		if p.UserID == userID {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b identity.Passkey) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
+	})
+	return out, nil
+}
+
+// UpdatePasskeyUse implements identity.Store.
+func (s *Store) UpdatePasskeyUse(_ context.Context, credentialID, credential []byte, at time.Time) error {
+	defer s.lock()()
+	for id, p := range s.data.passkeys {
+		if bytes.Equal(p.Credential.ID, credentialID) {
+			p.Credential.Data, p.LastUsedAt = credential, &at
+			s.data.passkeys[id] = p
+			return nil
+		}
+	}
+	return identity.ErrNotFound
 }

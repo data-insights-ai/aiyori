@@ -23,8 +23,8 @@ var visitorsCases = cases{
 // minute.
 func demo(t *testing.T, s Store, name string, kind identity.DemoKind, minute int) identity.User {
 	t.Helper()
-	u := person(t, s, name, minute)
-	if err := s.AddDemoAccount(t.Context(), u.ID, kind, at(minute)); err != nil {
+	u := Person(t, s, name, minute)
+	if err := s.AddDemoAccount(t.Context(), u.ID, kind, At(minute)); err != nil {
 		t.Fatal(err)
 	}
 	return u
@@ -35,17 +35,17 @@ func demoAccounts(t *testing.T, s Store) {
 	later := demo(t, s, "Vic", identity.DemoVisitor, 5)
 	persona := demo(t, s, "Pia", identity.DemoPersona, 1)
 	erased := demo(t, s, "Val", identity.DemoVisitor, 3)
-	person(t, s, "Ada", 0)
+	Person(t, s, "Ada", 0)
 	if err := inTx(t, s, func(ctx context.Context, tx Store) error { return tx.LockDemoAccounts(ctx) }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.EraseUser(ctx, erased.ID, at(6)); err != nil {
+	if _, err := s.EraseUser(ctx, erased.ID, At(6)); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := must(s.DemoAccountIDs(ctx))(t), []uuid.UUID{persona.ID, erased.ID, later.ID}; !slices.Equal(got, want) {
+	if got, want := Must(s.DemoAccountIDs(ctx))(t), []uuid.UUID{persona.ID, erased.ID, later.ID}; !slices.Equal(got, want) {
 		t.Errorf("demo accounts %v, want oldest first %v", got, want)
 	}
-	if n := must(s.CountDemoVisitors(ctx))(t); n != 2 {
+	if n := Must(s.CountDemoVisitors(ctx))(t); n != 2 {
 		t.Errorf("visitors %d, want 2 with the erased one", n)
 	}
 }
@@ -57,18 +57,18 @@ func endedVisitors(t *testing.T, s Store) {
 	demo(t, s, "Pia", identity.DemoPersona, 5)
 	session(t, s, idle.ID, nil, 6)
 	x := session(t, s, active.ID, nil, 6)
-	if err := s.TouchSession(ctx, x.ID, at(30)); err != nil {
+	if err := s.TouchSession(ctx, x.ID, At(30)); err != nil {
 		t.Fatal(err)
 	}
 	gone := session(t, s, signedOut.ID, nil, 30)
-	if err := s.RevokeSession(ctx, gone.ID, signedOut.ID, at(31)); err != nil {
+	if err := s.RevokeSession(ctx, gone.ID, signedOut.ID, At(31)); err != nil {
 		t.Fatal(err)
 	}
-	got := must(s.EndedDemoVisitors(ctx, at(40), at(20)))(t)
+	got := Must(s.EndedDemoVisitors(ctx, At(40), At(20)))(t)
 	if want := []uuid.UUID{idle.ID, signedOut.ID, never.ID}; !slices.Equal(got, want) {
 		t.Errorf("ended %v, want %v", got, want)
 	}
-	if got := must(s.EndedDemoVisitors(ctx, at(30).Add(24*time.Hour), at(0)))(t); !slices.Contains(got, active.ID) {
+	if got := Must(s.EndedDemoVisitors(ctx, At(30).Add(24*time.Hour), At(0)))(t); !slices.Contains(got, active.ID) {
 		t.Errorf("a visitor whose session expired still lives: %v", got)
 	}
 }
@@ -81,7 +81,7 @@ func forgottenVisitors(t *testing.T, s Store) {
 	p := oidc(t, s, "ID", "https://id.example", "aiyori")
 	link(t, s, visitor.ID, p, "vic", 5)
 	for _, u := range []identity.User{visitor, persona} {
-		if _, err := s.EraseUser(ctx, u.ID, at(6)); err != nil {
+		if _, err := s.EraseUser(ctx, u.ID, At(6)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,14 +90,14 @@ func forgottenVisitors(t *testing.T, s Store) {
 			t.Fatal(err)
 		}
 	}
-	if got := must(s.DemoAccountIDs(ctx))(t); !slices.Equal(got, []uuid.UUID{persona.ID, live.ID}) {
+	if got := Must(s.DemoAccountIDs(ctx))(t); !slices.Equal(got, []uuid.UUID{persona.ID, live.ID}) {
 		t.Errorf("demo accounts %v, want the persona and the live visitor", got)
 	}
-	if got := must(s.ErasedIDs(ctx))(t); !slices.Equal(got, []uuid.UUID{persona.ID}) {
+	if got := Must(s.ErasedIDs(ctx))(t); !slices.Equal(got, []uuid.UUID{persona.ID}) {
 		t.Errorf("erased %v, want the persona alone", got)
 	}
 	_, err := s.SignOnLinkBySubject(ctx, p.ID, "vic")
-	notFound(t, "a forgotten visitor's link", err)
+	NotFound(t, "a forgotten visitor's link", err)
 	if _, err := s.UserByID(ctx, helper.ID); err != nil {
 		t.Errorf("the assistant the visitor made: %v", err)
 	}
