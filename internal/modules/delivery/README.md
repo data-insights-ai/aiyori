@@ -31,7 +31,8 @@ digest of their inbox and the mail about their account. A feature module
 
 - Push is off without `VAPID_PRIVATE_KEY`, mail without `SMTP_HOST`.
 - notify decides whether and whom to push; a push goes to a person's
-  browsers once per message (`ClaimPush`) and carries no message text.
+  browsers once per message (`ClaimPush`, given back when no push service
+  took it) and carries no message text.
 - New reactions to a person's message push at the end of a fold window
   of `ReactionFold`, once per message and window, while the entry is
   still unread; the digest and the missed mail leave reactions out.

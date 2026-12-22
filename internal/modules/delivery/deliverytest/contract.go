@@ -202,6 +202,12 @@ func pushes(t *testing.T, s delivery.Store) {
 	if ok, _ := s.ClaimPush(ctx, ada, about, now); !ok {
 		t.Error("no claim after the prune")
 	}
+	if err := s.ReleasePush(ctx, ada, about); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := s.ClaimPush(ctx, ada, about, now); !ok {
+		t.Error("no claim after its release")
+	}
 	if err := s.EraseUser(ctx, ada); err != nil {
 		t.Fatal(err)
 	}

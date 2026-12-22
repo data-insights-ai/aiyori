@@ -272,6 +272,11 @@ func (s *Store) ClaimPush(ctx context.Context, userID, about uuid.UUID, at time.
 	return rows == 1, err
 }
 
+// ReleasePush implements delivery.Store.
+func (s *Store) ReleasePush(ctx context.Context, userID, about uuid.UUID) error {
+	return s.q(ctx).ReleasePush(ctx, gen.ReleasePushParams{UserID: userID, About: about})
+}
+
 // PrunePushed implements delivery.Store.
 func (s *Store) PrunePushed(ctx context.Context, before time.Time, limit int) (int, error) {
 	rows, err := s.q(ctx).PrunePushed(ctx, gen.PrunePushedParams{Before: before, Batch: safecast.IntToInt32(limit)})

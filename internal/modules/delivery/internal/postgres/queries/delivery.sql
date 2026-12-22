@@ -97,6 +97,10 @@ DELETE FROM delivery.push_subscriptions o WHERE o.renewed_at < sqlc.arg(renewed_
 INSERT INTO delivery.pushed (user_id, about, pushed_at) VALUES ($1, $2, $3)
 ON CONFLICT DO NOTHING;
 
+-- name: ReleasePush :exec
+-- A push no push service took may go again.
+DELETE FROM delivery.pushed WHERE user_id = $1 AND about = $2;
+
 -- name: PrunePushed :execrows
 DELETE FROM delivery.pushed WHERE (user_id, about) IN (
     SELECT user_id, about FROM delivery.pushed WHERE pushed_at < sqlc.arg(before)::timestamptz

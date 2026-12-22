@@ -68,6 +68,8 @@ type Store interface {
 	// before, so a mention at the level all and a job that runs twice
 	// push once.
 	ClaimPush(ctx context.Context, userID, about uuid.UUID, at time.Time) (bool, error)
+	// ReleasePush undoes a claim whose push reached no browser.
+	ReleasePush(ctx context.Context, userID, about uuid.UUID) error
 	// PrunePushed forgets at most limit of the claims made before before
 	// and returns how many.
 	PrunePushed(ctx context.Context, before time.Time, limit int) (int, error)

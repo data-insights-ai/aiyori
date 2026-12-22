@@ -381,6 +381,21 @@ func (q *Queries) ReleaseMissed(ctx context.Context, arg ReleaseMissedParams) er
 	return err
 }
 
+const releasePush = `-- name: ReleasePush :exec
+DELETE FROM delivery.pushed WHERE user_id = $1 AND about = $2
+`
+
+type ReleasePushParams struct {
+	UserID uuid.UUID
+	About  uuid.UUID
+}
+
+// A push no push service took may go again.
+func (q *Queries) ReleasePush(ctx context.Context, arg ReleasePushParams) error {
+	_, err := q.db.Exec(ctx, releasePush, arg.UserID, arg.About)
+	return err
+}
+
 const restartMissed = `-- name: RestartMissed :exec
 UPDATE delivery.choices SET missed_sent_at = $1::timestamptz
 WHERE user_id = ANY($2::uuid[]) AND (missed_sent_at IS NULL OR missed_sent_at < $1::timestamptz)
