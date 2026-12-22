@@ -234,15 +234,6 @@ WHERE a.channel_id = $1 AND convert_from(k.response_body, 'UTF8') NOT LIKE '%#me
 // problemHeaders are the headers of a kept answer a change replaced.
 const problemHeaders = `{"Content-Type":["application/problem+json"]}`
 
-// goneProblem is the 410 a key keeps once the message its first request
-// posted is edited or deleted: the message's id, which tells the client
-// that the message was posted, and no text and no instance, as the
-// request it answers is a later one.
-type goneProblem struct {
-	api.Problem
-	MessageID uuid.UUID `json:"messageId"`
-}
-
 // kept is a problem a key keeps in place of its first answer.
 type kept struct {
 	status int
@@ -250,11 +241,7 @@ type kept struct {
 }
 
 func gone(t api.ProblemType, message uuid.UUID) kept {
-	detail := "the message this key posted was deleted"
-	if t == api.ProblemMessageEdited {
-		detail = "the message this key posted was edited since"
-	}
-	body, err := json.Marshal(goneProblem{Problem: t.Problem(context.Background(), detail), MessageID: message})
+	body, err := json.Marshal(t.MessageGone(message))
 	if err != nil {
 		panic(err)
 	}

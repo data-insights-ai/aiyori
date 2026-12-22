@@ -6,8 +6,10 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
+	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/contextutil"
+	"github.com/oapi-codegen/runtime/types"
 )
 
 // ProblemTypeBase is where the problem types are documented
@@ -151,6 +153,18 @@ func (t ProblemType) problem(requestID, detail string) Problem {
 		p.Instance = &requestID
 	}
 	return p
+}
+
+// MessageGone is the 410 of a retry once the message its key posted is
+// edited or deleted (ProblemMessageEdited, ProblemMessageDeleted): the
+// message's id, which tells the client that the message was posted, and no
+// text and no instance, as the request it answers may be a later one.
+func (t ProblemType) MessageGone(message uuid.UUID) MessageGoneProblem {
+	detail := "the message this key posted was deleted"
+	if t == ProblemMessageEdited {
+		detail = "the message this key posted was edited since"
+	}
+	return MessageGoneProblem{Type: t.URI(), Title: t.Title, Status: t.Status, Detail: &detail, MessageId: types.UUID(message)}
 }
 
 // WriteProblem answers with an RFC 9457 problem of the type and, when

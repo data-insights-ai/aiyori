@@ -157,6 +157,8 @@ type RunStore interface {
 	// workflow's runs in each labeled channel keep that channel's
 	// limits; a channel's workflow runs only in its own.
 	InsertRun(ctx context.Context, r Run, l RunLimits) (Run, bool, error)
+	// RunByTrigger returns the run InsertRun would return for the key.
+	RunByTrigger(ctx context.Context, workflowID uuid.UUID, triggerKey string) (Run, error)
 	Run(ctx context.Context, id uuid.UUID) (Run, error)
 	// Runs returns up to limit runs of a workflow in channelID (zero:
 	// in every channel) below before (zero: from the newest), the newest

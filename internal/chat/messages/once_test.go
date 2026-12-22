@@ -20,6 +20,8 @@ type onceKey struct {
 	fail   error
 }
 
+func (k *onceKey) Key() string { return "key" }
+
 func (k *onceKey) Posted() uuid.UUID { return k.posted }
 
 func (k *onceKey) Note(_ context.Context, id uuid.UUID) error {

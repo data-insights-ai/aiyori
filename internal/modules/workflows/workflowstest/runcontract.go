@@ -364,4 +364,10 @@ func once(t *testing.T, s workflows.Store, w workflows.Workflow, first workflows
 	if err != nil || added || again.ID != first.ID {
 		t.Errorf("the same trigger again: %+v %v %v", again, added, err)
 	}
+	if got, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey); err != nil || got.ID != first.ID {
+		t.Errorf("the run of the trigger: %+v %v", got, err)
+	}
+	if _, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey+"x"); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("another trigger: %v, want ErrNotFound", err)
+	}
 }

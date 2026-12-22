@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 	"uuid"
 
@@ -322,4 +323,23 @@ func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID 
 		pol.Limits = workflows.CopiedLimits(pol.Limits)
 	}
 	return pol, err
+}
+
+// startHeld inserts a held run of w that never waits in the queue: the
+// request moves it at once, and the runs per hour bound it as any.
+func (s *Service) startHeld(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
+	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	if err != nil {
+		return workflows.Run{}, err
+	}
+	l := pol.Limits.Runs()
+	l.AtOnce = math.MaxInt
+	run := s.newRun(w, st)
+	run.Held = true
+	r, added, err := s.p.Store.InsertRun(ctx, run, l)
+	if err != nil || !added {
+		return r, err
+	}
+	s.recordStart(ctx, r)
+	return r, nil
 }

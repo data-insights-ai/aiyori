@@ -13,6 +13,7 @@ import (
 // was lost before the answer was kept. A nil one, of a request without a
 // key, does nothing.
 type Posting struct {
+	key     string
 	message uuid.UUID
 	note    func(ctx context.Context, messageID uuid.UUID) error
 }
@@ -32,12 +33,22 @@ func PostingOf(ctx context.Context) *Posting {
 	return p
 }
 
-// Begin says which message an earlier request with the key posted, zero
-// for none, and how to note the one this request posts.
-func (p *Posting) Begin(posted uuid.UUID, note func(ctx context.Context, messageID uuid.UUID) error) {
+// Begin says under which key the store keeps the request, which message an
+// earlier request with it posted, zero for none, and how to note the one
+// this request posts.
+func (p *Posting) Begin(key string, posted uuid.UUID, note func(ctx context.Context, messageID uuid.UUID) error) {
 	if p != nil {
-		p.message, p.note = posted, note
+		p.key, p.message, p.note = key, posted, note
 	}
+}
+
+// Key names the request to its retries: the Idempotency-Key with the route
+// and the caller; "" without one.
+func (p *Posting) Key() string {
+	if p == nil {
+		return ""
+	}
+	return p.key
 }
 
 // Posted is the message an earlier request with the key posted; zero for

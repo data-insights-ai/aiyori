@@ -268,6 +268,8 @@ func (s *Service) Posters(ctx context.Context, channelID uuid.UUID) ([]Poster, e
 // Once is what makes a post happen once for a request's Idempotency-Key
 // (api.Posting).
 type Once interface {
+	// Key names the request to its retries; "" for one without a key.
+	Key() string
 	// Posted is the message an earlier request with the key posted; zero
 	// for none.
 	Posted() uuid.UUID
