@@ -98,8 +98,9 @@ func TestACallsSpaceIsSubscribedOnceAndRenewed(t *testing.T) {
 }
 
 // conference is a conference record of spaces/abc with its transcript
-// rec/tr: two people, the second anonymous, and two pages of entries.
-func conference(state string) func(*http.ServeMux) {
+// rec/tr: two people, the second anonymous, and two pages of entries. It
+// is the space's first; a week later people met there again (later/tr).
+func conference(t *testing.T, state string) func(*http.ServeMux) {
 	return func(mux *http.ServeMux) {
 		answer := func(path, body string) {
 			mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
@@ -112,6 +113,21 @@ func conference(state string) func(*http.ServeMux) {
 		}
 		answer("/v2/conferenceRecords/rec",
 			`{"name":"conferenceRecords/rec","space":"spaces/abc","startTime":"2026-12-01T09:00:00Z","endTime":"2026-12-01T09:31:00Z"}`)
+		answer("/v2/conferenceRecords/later",
+			`{"name":"conferenceRecords/later","space":"spaces/abc","startTime":"2026-12-08T09:00:00.5Z","endTime":"2026-12-08T09:31:00Z"}`)
+		answer("/v2/conferenceRecords/later/transcripts/tr", `{"state":"FILE_GENERATED","startTime":"2026-12-08T09:00:00Z"}`)
+		answer("/v2/conferenceRecords/later/participants", `{}`)
+		answer("/v2/conferenceRecords/later/transcripts/tr/entries", `{}`)
+		mux.HandleFunc("GET /v2/conferenceRecords", func(w http.ResponseWriter, r *http.Request) {
+			switch filter := r.URL.Query().Get("filter"); filter {
+			case `space.name = "spaces/abc" AND start_time<="2026-12-01T09:00:00Z"`:
+				_, _ = fmt.Fprint(w, `{"conferenceRecords":[{"name":"conferenceRecords/rec"}]}`)
+			case `space.name = "spaces/abc" AND start_time<="2026-12-08T09:00:00.5Z"`:
+				_, _ = fmt.Fprint(w, `{"conferenceRecords":[{"name":"conferenceRecords/later"},{"name":"conferenceRecords/rec"}]}`)
+			default:
+				t.Errorf("filter %q", filter)
+			}
+		})
 		answer("/v2/conferenceRecords/rec/transcripts/tr", `{"state":"`+state+`","startTime":"2026-12-01T09:00:00Z","endTime":"2026-12-01T09:30:00Z"}`)
 		answer("/v2/conferenceRecords/rec/participants", `{"participants":[`+
 			`{"name":"conferenceRecords/rec/participants/p1","signedinUser":{"user":"users/1","displayName":"Ada: Lovelace"}},`+
@@ -128,11 +144,11 @@ func conference(state string) func(*http.ServeMux) {
 	}
 }
 
-// A transcript is read only for its call's space, with every page of its
+// A transcript is read only for the first meeting in its call's space, with every page of its
 // entries, each with its speaker's name, as WebVTT, where no name or
 // word starts a cue of its own; one Meet still writes is pending.
 func TestACallsTranscriptIsReadAsWebVTT(t *testing.T) {
-	c, _, _ := fakeGoogle(t, "", conference("FILE_GENERATED"))
+	c, _, _ := fakeGoogle(t, "", conference(t, "FILE_GENERATED"))
 	as := meetings.Actor{Access: "access"}
 	tr, err := c.CallTranscript(t.Context(), as, "spaces/abc", "conferenceRecords/rec/transcripts/tr")
 	if err != nil {
@@ -151,7 +167,10 @@ func TestACallsTranscriptIsReadAsWebVTT(t *testing.T) {
 	if _, err := c.CallTranscript(t.Context(), as, "spaces/abc", "spaces/abc"); !errors.Is(err, meetings.ErrInvalidInput) {
 		t.Errorf("not a transcript: %v", err)
 	}
-	pending, _, _ := fakeGoogle(t, "", conference("STARTED"))
+	if _, err := c.CallTranscript(t.Context(), as, "spaces/abc", "conferenceRecords/later/transcripts/tr"); !errors.Is(err, meetings.ErrOtherMeeting) {
+		t.Errorf("a later meeting in the call's space: %v", err)
+	}
+	pending, _, _ := fakeGoogle(t, "", conference(t, "STARTED"))
 	if _, err := pending.CallTranscript(t.Context(), as, "spaces/abc", "conferenceRecords/rec/transcripts/tr"); !errors.Is(err, meetings.ErrTranscriptPending) {
 		t.Errorf("a transcript being written: %v", err)
 	}
@@ -184,5 +203,57 @@ func TestTheTranscriptRouteNamesTheSpaceAndTranscript(t *testing.T) {
 	if strings.Join(got, ";") != "google spaces/abc subscriptions/meet-abc conferenceRecords/rec/transcripts/tr;"+
 		"google  subscriptions/meet-abc conferenceRecords/rec/transcripts/tr" {
 		t.Errorf("%v", got)
+	}
+}
+
+// A transcript is read only once Google's list confirms its meeting as the
+// first in the space: a list without it is asked again later, as Google
+// may lag behind a meeting that just ended, another meeting on any page or
+// of the same start is another meeting, and without a start nothing can
+// be confirmed.
+func TestOnlyAConfirmedFirstMeetingsTranscriptIsRead(t *testing.T) {
+	const (
+		started = `"startTime":"2026-12-01T09:00:00Z",`
+		own     = `{"name":"conferenceRecords/rec"}`
+		other   = `{"name":"conferenceRecords/other","startTime":"2026-12-01T09:00:00Z"}`
+	)
+	for name, c := range map[string]struct {
+		start string
+		pages []string
+		want  error
+	}{
+		"confirmed":                 {started, []string{own}, nil},
+		"confirmed on a later page": {started, []string{``, own}, nil},
+		"nothing listed":            {started, []string{``}, meetings.ErrUnavailable},
+		"another on a later page":   {started, []string{own, other}, meetings.ErrOtherMeeting},
+		"another of the same start": {started, []string{own + `,` + other}, meetings.ErrOtherMeeting},
+		"only another":              {started, []string{other}, meetings.ErrOtherMeeting},
+		"no start":                  {``, []string{own}, meetings.ErrUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			google, _, _ := fakeGoogle(t, "", func(mux *http.ServeMux) {
+				mux.HandleFunc("GET /v2/conferenceRecords/rec", func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = fmt.Fprintf(w, `{"name":"conferenceRecords/rec",%s"space":"spaces/abc"}`, c.start)
+				})
+				mux.HandleFunc("GET /v2/conferenceRecords", func(w http.ResponseWriter, r *http.Request) {
+					page := len(r.URL.Query().Get("pageToken")) // "", "x", "xx": the pages by number
+					next := ""
+					if page+1 < len(c.pages) {
+						next = strings.Repeat("x", page+1)
+					}
+					_, _ = fmt.Fprintf(w, `{"conferenceRecords":[%s],"nextPageToken":%q}`, c.pages[page], next)
+				})
+				mux.HandleFunc("GET /v2/conferenceRecords/rec/transcripts/tr", func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = fmt.Fprint(w, `{"state":"FILE_GENERATED","startTime":"2026-12-01T09:00:00Z"}`)
+				})
+				for _, part := range []string{"participants", "transcripts/tr/entries"} {
+					mux.HandleFunc("GET /v2/conferenceRecords/rec/"+part, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, `{}`) })
+				}
+			})
+			_, err := google.CallTranscript(t.Context(), meetings.Actor{Access: "access"}, "spaces/abc", "conferenceRecords/rec/transcripts/tr")
+			if !errors.Is(err, c.want) {
+				t.Errorf("%v, want %v", err, c.want)
+			}
+		})
 	}
 }

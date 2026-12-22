@@ -6346,7 +6346,7 @@ export interface paths {
         get: operations["getMeetingCallSettings"];
         /**
          * Set where the events of a call provider's calls come in, for their transcripts.
-         * @description pubsubTopic and pushServiceAccount (both or neither) bring the transcripts of the calls started with /meet in a channel into that channel, posted by an integration account named after the tool: register eventUrl as the push endpoint of the topic's subscription, authenticating as that service account. Neither stops following calls. A person who connected before a topic was named connects again at their next call, granting the transcripts. Refused on a demo instance. Audited as meeting_call_settings.set.
+         * @description pubsubTopic and pushServiceAccount (both or neither) bring the transcripts of the calls started with /meet in a channel into that channel, only of the first meeting held through a call's link, posted by an integration account named after the tool: register eventUrl as the push endpoint of the topic's subscription, authenticating as that service account. Neither stops following calls. A person who connected before a topic was named connects again at their next call, granting the transcripts. Refused on a demo instance. Audited as meeting_call_settings.set.
          */
         put: operations["setMeetingCallSettings"];
         post?: never;

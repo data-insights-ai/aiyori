@@ -160,6 +160,7 @@ that is the switch **People may use their own Google apps** under
 | Everyone's Google accounts are gone, `/meet` still works | The OAuth client was replaced by another client in Aiyori: that disconnects the accounts connected with the old one; `/meet` and the Pub/Sub settings stay. Each person connects their account again under **Settings → Connectors**. |
 | Transcripts do not arrive, subscription shows errors | Aiyori answers 401: the push endpoint is not `PUBLIC_URL/api/v1/meeting-events/google`, the subscription has an audience, or another push account than the one in Aiyori. |
 | No message reaches the topic | The publisher binding of step 1 is missing, or the topic is in another project than the OAuth client. |
+| A second meeting through the same link brought no transcript | On purpose: only the first one does. It counts from the first person who joins, also one who tried the link alone. |
 | Only some people's calls bring transcripts | They have not connected again since transcripts were set up, or did not turn on **Transcripts** in the meeting. |
 
 ## What each feature does
@@ -169,8 +170,12 @@ that is the switch **People may use their own Google apps** under
   new calls a minute per person.
 - **Transcripts:** when a call started with `/meet` in a channel ends,
   its transcript arrives there as a thread by **Google Meet**; an
-  assistant in observe mode summarizes it. Calls are followed for 30
-  days. Calls in direct conversations bring nothing.
+  assistant in observe mode summarizes it. Only the first meeting held
+  through the link brings its transcript, if it is held within 30 days.
+  Once everyone has left, whoever meets there again meets for
+  themselves: nothing of it reaches the channel. Start a new call with
+  `/meet` for the next meeting. Calls in direct conversations bring
+  nothing.
 - **Calendar:** an assistant answers questions about the asking person's
   calendar: free and busy times, and titles, places and attendees only
   if the person allows **Your events' titles, places and attendees**. With
