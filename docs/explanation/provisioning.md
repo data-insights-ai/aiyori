@@ -38,6 +38,10 @@ and removes access (ADR 0009).
   account's old address is told.
 - **Each new link is mailed** to the person, as every new way in is.
 - `active: false` and DELETE disable the account and end its sessions;
+  nothing sent with `active: false` stops that. A new `externalId` is
+  then left for a request that keeps the account active, and so is a new
+  address of an admin's or a compliance account, or one another account
+  has.
   DELETE also hides it until a later create. `active: true` enables only
   an account the provider disabled and no admin enabled or disabled by
   hand since. Erasure stays an admin's (ADR 0016).

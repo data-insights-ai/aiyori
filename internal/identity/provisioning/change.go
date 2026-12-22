@@ -108,14 +108,16 @@ func to(a Account) edit { return func(Provisioned) (Account, error) { return a, 
 
 // change sets the account to what e makes of it, which mayDisable says can
 // disable it; revive brings back one the provider removed (a create of the
-// same person).
+// same person). A deactivation whose new address the store refuses is made
+// again without it.
 func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id uuid.UUID, e edit, mayDisable, revive bool) (Provisioned, error) {
 	provider, err := s.store.SignOnProvider(ctx, c.ProviderID)
 	if err != nil {
 		return Provisioned{}, err
 	}
 	var done changes
-	err = s.locked(ctx, c, id, revive, mayDisable, func(ctx context.Context, tx Store, p Provisioned) error {
+	leaves, keepAddress := false, false
+	attempt := func(ctx context.Context, tx Store, p Provisioned) error {
 		if revive && p.Managed.RemovedAt == nil {
 			return fmt.Errorf("%w: userName: the account exists", identity.ErrConflict)
 		}
@@ -123,8 +125,16 @@ func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id
 		if err != nil {
 			return err
 		}
+		if !a.Active && !revive { // a create of someone removed: disabled already
+			leaves, a = true, leaving(p, a, keepAddress)
+		}
 		return s.apply(ctx, tx, p, a, provider, &done)
-	})
+	}
+	err = s.locked(ctx, c, id, revive, mayDisable, attempt)
+	if _, refused := errors.AsType[addressRefused](err); refused && leaves {
+		done, keepAddress = changes{}, true
+		err = s.locked(ctx, c, id, revive, mayDisable, attempt)
+	}
 	if err != nil {
 		return Provisioned{}, err
 	}
@@ -159,6 +169,25 @@ func (s *Service) apply(ctx context.Context, tx Store, p Provisioned, a Account,
 	m.RemovedAt, m.UpdatedAt = nil, s.kernel.Now()
 	return tx.UpdateManagedAccount(ctx, m)
 }
+
+// leaving is a, which deactivates the account p, without what could refuse
+// the deactivation: a leaver's access ends whatever else the request
+// changes. The provider's id stays, and is taken from a later request that
+// keeps the account active; so does the address of an admin's or a
+// compliance account (refusePrivileged), and any with keepAddress.
+func leaving(p Provisioned, a Account, keepAddress bool) Account {
+	a.ExternalID = p.Managed.ExternalID
+	if keepAddress || privileged(p.User) {
+		a.Email = p.User.Email
+	}
+	return a
+}
+
+// addressRefused is the store's refusal of a new address, another
+// account's say, which rolled the change back.
+type addressRefused struct{ error }
+
+func (e addressRefused) Unwrap() error { return e.error }
 
 func (s *Service) recordChange(ctx context.Context, id uuid.UUID, revive bool, done changes) {
 	switch {
@@ -204,10 +233,14 @@ func (s *Service) relink(
 // (docs/explanation/provisioning.md). An admin makes it a member first,
 // which takes from the account what its role held.
 func refusePrivileged(u identity.User, field string) error {
-	if u.Role == identity.RoleAdmin || u.Role == identity.RoleCompliance {
+	if privileged(u) {
 		return fmt.Errorf("%w: %s: the account is an admin's or a compliance account; an admin makes it a member first", identity.ErrConflict, field)
 	}
 	return nil
+}
+
+func privileged(u identity.User) bool {
+	return u.Role == identity.RoleAdmin || u.Role == identity.RoleCompliance
 }
 
 // leaveSubject removes the account's link to its provider's id for them,
@@ -249,7 +282,7 @@ func (s *Service) moveAddress(ctx context.Context, tx Store, u identity.User, em
 		return err
 	}
 	if err := tx.SetUserEmail(ctx, u.ID, email); err != nil {
-		return taken(err)
+		return addressRefused{taken(err)}
 	}
 	notice := identity.Notice{UserID: u.ID, Kind: identity.NoticeAddressChanged, Previous: u.Email}
 	if err := s.kernel.Notify(ctx, tx, notice); err != nil {

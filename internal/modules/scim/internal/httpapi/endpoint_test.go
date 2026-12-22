@@ -263,3 +263,57 @@ func TestAPatchOfAPersonUndoesNoOther(t *testing.T) {
 		t.Errorf("one PATCH undid the other: %s", out)
 	}
 }
+
+const patchOp = `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[`
+
+// A provider that deactivates someone always ends their access: for an
+// admin or a compliance account the address and the link it sends along
+// are not taken, but refuse nothing, whatever the request and the order
+// of its operations. While the account stays active they are refused.
+func TestADeactivationIsNeverRefusedForWhatItChangesBeside(t *testing.T) {
+	const off = `{"op":"replace","path":"active","value":false}`
+	for _, field := range []string{"userName", "externalId"} {
+		sets := `{"op":"replace","path":"` + field + `","value":"new@example.org"}`
+		full := map[string]string{"userName": "eva@example.org", "externalId": "u1"}
+		full[field] = "new@example.org"
+		put := `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"` + full["userName"] + `","externalId":"` + full["externalId"] + `","active":`
+		for name, c := range map[string]struct {
+			method, body string
+			status       int
+		}{
+			"PUT":                         {http.MethodPut, put + "false}", http.StatusOK},
+			"PATCH, active first":         {http.MethodPatch, patchOp + off + "," + sets + "]}", http.StatusOK},
+			"PATCH, active last":          {http.MethodPatch, patchOp + sets + "," + off + "]}", http.StatusOK},
+			"PUT of an account to stay":   {http.MethodPut, put + "true}", http.StatusConflict},
+			"PATCH of an account to stay": {http.MethodPatch, patchOp + sets + "]}", http.StatusConflict},
+		} {
+			for _, role := range []identity.Role{identity.RoleAdmin, identity.RoleCompliance} {
+				t.Run(field+" "+name+" "+string(role), func(t *testing.T) { sentForEva(t, role, c.method, c.body, c.status) })
+			}
+		}
+	}
+}
+
+// sentForEva sends the request for Eva, who has role, and checks that she
+// is disabled when it goes, and that her address and link stay.
+func sentForEva(t *testing.T, role identity.Role, method, body string, want int) {
+	w := newWorld(t)
+	do := w.do(w.token)
+	eva := created(t, do, "/Users", `{"userName":"eva@example.org","externalId":"u1","active":true}`)
+	id := uuid.MustParse(eva)
+	if _, err := w.Accounts.SetRole(w.admin, id, role); err != nil {
+		t.Fatal(err)
+	}
+	status, out := do(method, "/Users/"+eva, []byte(body))
+	if status != want {
+		t.Errorf("%d %s, want %d", status, out, want)
+	}
+	u, err := w.Store.UserByID(t.Context(), id)
+	if err != nil || u.Email != "eva@example.org" || u.Disabled != (want == http.StatusOK) {
+		t.Errorf("the account %+v, %v", u, err)
+	}
+	links, err := w.Store.SignOnLinksOfUser(t.Context(), id)
+	if err != nil || len(links) != 1 || links[0].Subject != "u1" {
+		t.Errorf("the links %+v, %v; want the old one", links, err)
+	}
+}

@@ -3,6 +3,7 @@
 package provisioning_test
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/keys"
 	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
 )
 
@@ -168,5 +170,77 @@ func TestAProviderNeverMovesAnAdminsAddress(t *testing.T) {
 		if err != nil || got.User.DisplayName != "Dana D." || got.Active() {
 			t.Errorf("%s: another change: %+v, %v", role, got.User, err)
 		}
+	}
+}
+
+// Someone who leaves loses their sessions and keys also when the request
+// sends an address or an id with it that is not taken: an admin's, or one
+// another account has. A member's own new address is taken as ever.
+func TestALeaverLosesTheirAccessWhateverElseTheRequestSends(t *testing.T) {
+	for name, c := range map[string]struct {
+		role            identity.Role
+		email, external string
+		wantEmail       string
+	}{
+		"an admin renamed":                 {identity.RoleAdmin, "bob.old@example.org", "00u-bob", ""},
+		"an admin relinked":                {identity.RoleAdmin, "", "00u-gone", ""},
+		"a member with a taken address":    {identity.RoleMember, "dana@example.org", "00u-bob", ""},
+		"a member with another's id":       {identity.RoleMember, "", "00u1", ""},
+		"a member with a removed one's id": {identity.RoleMember, "", "00u-rex", ""},
+		"a member with an address of none": {identity.RoleMember, "bob.old@example.org", "00u-bob", "bob.old@example.org"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			bob := h.managedAdmin()
+			h.create(dana)
+			h.removedWithoutLink(t)
+			if c.role != identity.RoleAdmin {
+				if _, err := h.Accounts.SetRole(h.admin, bob.User.ID, c.role); err != nil {
+					t.Fatal(err)
+				}
+			}
+			key, err := keys.New(h.Service, h.Store).CreateMyAPIKey(h.As(bob.Token), identity.NewAPIKey{Name: "CI", Scopes: []string{identity.ScopeIdentityRead}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gone := provisioning.Account{ExternalID: c.external, Email: cmp.Or(c.email, bob.User.Email), DisplayName: bob.User.DisplayName}
+			if _, err := h.scim.UpdateUser(h.asConn, bob.User.ID, gone); err != nil {
+				t.Fatalf("the deactivation was refused: %v", err)
+			}
+			h.accessEnded(t, bob, key.Token, cmp.Or(c.wantEmail, bob.User.Email))
+		})
+	}
+}
+
+// removedWithoutLink is Rex, whom the provider removed and whose link is
+// gone: only the mark of his account still has the id 00u-rex.
+func (h *harness) removedWithoutLink(t *testing.T) {
+	t.Helper()
+	rex := h.create(provisioning.Account{ExternalID: "00u-rex", Email: "rex@example.org", DisplayName: "Rex", Active: true})
+	if err := h.scim.RemoveUser(h.asConn, rex.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	links, err := h.Store.SignOnLinksOfUser(t.Context(), rex.User.ID)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("Rex's links %+v, %v", links, err)
+	}
+	if err := h.Store.DeleteSignOnLink(t.Context(), links[0].ID, rex.User.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// accessEnded checks that the account is disabled, with the address, and
+// that neither its session nor its key signs in.
+func (h *harness) accessEnded(t *testing.T, who identity.SignedIn, key, email string) {
+	t.Helper()
+	u, err := h.Store.UserByID(t.Context(), who.User.ID)
+	if err != nil || !u.Disabled || u.Email != email {
+		t.Errorf("the account %+v, %v", u, err)
+	}
+	if _, err := h.Service.Authenticate(t.Context(), who.Token); err == nil {
+		t.Error("the session still signs in")
+	}
+	if _, err := h.AsKey(key); err == nil {
+		t.Error("the key still signs in")
 	}
 }
