@@ -494,7 +494,7 @@ Once nobody can read its output any more, it goes to
 `deploy/compose/.state/release.log`. A script that could not even do that
 (the host lost power, or the `deploy.sh` of 0.5.0 or older was stopped)
 leaves a release unfinished: `.state/release` still names the one
-before, `.env` the new images. Run `deploy.sh release` again: it finds
+before, `.env` or `deploy/` the new one. Run `deploy.sh release` again: it finds
 the unfinished one, takes no second backup and goes on, with the first
 one's backup as the way back. When that fails too and the release
 stopped the roles, it does not restore the backup by itself, since
@@ -989,8 +989,8 @@ which `node-exporter` reads; a failed one leaves the last good time.
 of slack). A host that backs up less often raises it. The schedule
 records when it was first installed (`.state/metrics/schedule.prom`):
 a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
-fires as well, while a new host stays quiet for that long. A host
-without a schedule at all fires `BackupNotScheduled`.
+fires as well, while a new host stays quiet for that long. A host that
+runs a release without a schedule at all fires `BackupNotScheduled`.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. `BackupCopyFailing` watches the copy to
 `BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`), `WALArchivePruneFailing`
@@ -1521,16 +1521,25 @@ remove entries may also create it anew. Only two things let the chain be
 verified from its start:
 
 - the operator's word after a restore by hand:
-  `DATABASE_RESTORED=yes deploy/compose/deploy.sh audit`;
-- once, in the upgrade after a rollback by the `deploy.sh` of 0.5.0 or
-  older, which restored the database and left the newer head: the host
-  then records a release before 0.5.0 more than a minute after the head was
-  kept, which only that rollback does. The upgrade needs nobody for it.
+  `DATABASE_RESTORED=yes deploy/compose/deploy.sh audit`, or the same
+  before `deploy.sh release vX.Y.Z` when that failed on the chain;
+- once, in the upgrade after a rollback by hand with the `deploy.sh` of
+  0.5.0 or older, which restored the database and left the head of the one
+  it dropped. The backup it restored must still lie in `BACKUP_ROOT` and
+  show it: taken from the release that runs again, before the kept head,
+  and rolled back to after it. The upgrade then needs nobody. A release
+  that failed and went back by itself kept no new head, so the kept one
+  still holds. Without that backup (another `BACKUP_DIR`), or once the chain
+  has failed against the kept head (`.state/audit-head.refused`), only the
+  operator's word counts.
 
-Entries removed from the end before that check do not show. So each such
-run prints `WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR`, keeps
+The kept head stays until the chain passed every check. Entries removed
+from the end before such a run do not show. So each prints
+`WARNING: THE AUDIT CHAIN IS VERIFIED WITHOUT AN ANCHOR`, keeps
 the old head as `.state/audit-head.replaced-<time>` and fires
-`AuditAnchorWaived`. Each run records its result in
+`AuditAnchorWaived`. A host that has run a release and keeps no head has
+lost it: the monthly run fails, and `deploy.sh audit` by hand starts from
+the chain as it is, with the same warning. Each run records its result in
 `.state/metrics/audit.prom`, which `AuditVerifyFailing` and
 `AuditVerifyTooOld` watch (Monitoring).
 
@@ -1743,7 +1752,8 @@ kubectl -n <namespace> logs -l app.kubernetes.io/name=audit-verify --tail=-1
 ```
 
 A connection or a missing key is repaired, and the next check ends the
-alert. A chain that does not match the kept head, with no restore that
+alert. A host that keeps no head (`.state/audit-head`) has lost it: find
+out who took it away before a check by hand starts anew. A chain that does not match the kept head, with no restore that
 explains it, is an incident: entries were changed or removed outside
 Aiyori ("Audit log"). Keep the old head and a backup of the database, and
 do not replace the head to end the alert.
@@ -1897,8 +1907,8 @@ another disk ("Backup and restore").
 backup, scheduled or before a deploy, is older than
 `BACKUP_MAX_AGE_HOURS` (default 26), or none was recorded in that time
 since the schedule was installed. `BackupNotScheduled` (`ticket`, an
-hour): the host has no schedule and has recorded no backup, as one
-restored by hand or never deployed with `deploy.sh`. Look at the schedule
+hour): the host runs a release, but has no schedule and has recorded no
+backup. Look at the schedule
 and the output of its last run ("Backup and restore", The schedule):
 
 ```sh
@@ -2822,7 +2832,9 @@ kubectl -n aiyori delete job/audit-prune configmap/audit-prune-cut
 The CronJob `audit-verify` checks the chain on the first of each month
 against the head the last deploy kept. `deploy.sh` makes it of the Job of
 that name, so an overlay's changes hold for both. A check that fails starts
-again until it verifies, and `AuditVerifyFailing` fires after an hour.
+again until it verifies, and `AuditVerifyFailing` fires after an hour. The
+head kept before stays in the record until a deploy's check passed; a
+deploy that fails puts it back for the monthly one.
 
 Monitoring is the Compose host's ("Monitoring"), with these differences:
 
@@ -3134,10 +3146,29 @@ database on the shared PostgreSQL cluster.
          - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
            regex: aiyori-[a-z][a-z0-9]*;api;9090
            action: keep
-         - source_labels: [__meta_kubernetes_namespace]
+         - &instance
+           source_labels: [__meta_kubernetes_namespace]
            regex: aiyori-(.*)
            target_label: instance_name
+     # The monthly check of an instance's audit chain. Its pod declares no
+     # port and listens on nothing: a check that fails and starts again is a
+     # target that stays down (AuditVerifyFailing), one that ended is none.
+     - job_name: audit-verify
+       scheme: https
+       sample_limit: 1
+       kubernetes_sd_configs: [{ role: pod }]
+       relabel_configs:
+         - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_phase]
+           regex: aiyori-[a-z][a-z0-9]*;audit-verify;Running
+           action: keep
+         - { source_labels: [__meta_kubernetes_pod_ip], target_label: __address__, replacement: "$1:9090" }
+         - *instance
    ```
+
+   Scrape the platform's `postgres-exporter` as the job of that name. The
+   rules ask for no `node-exporter` where series carry `instance_name`: the
+   nodes, their disks and the platform's own certificates are watched by
+   the cluster's monitoring.
 
    `instance-cas.pem` holds each instance's CA certificate, the key
    `ca.crt` of the Secret `ca` in its namespace, copied alone: never the

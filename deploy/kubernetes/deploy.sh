@@ -362,6 +362,7 @@ start_roles() {
 # database is as it was: a stop is undone and the release before runs on.
 back() {
 	echo "deploy.sh: the deploy failed; going back to ${running:-the release before}" >&2
+	anchor_back
 	if [ "$migrating" = 0 ]; then
 		if [ "$stopped" = 0 ] || start_roles; then
 			echo "deploy.sh: nothing was migrated; the release before runs again" >&2
@@ -454,14 +455,28 @@ deployed_version() {
 # in the ConfigMap release of the instance's namespace. On a shared
 # platform that is a copy of the head the platform kept; a tenant who
 # changes it before the Job reads it only fails the deploy, which goes back
-# to the release the platform recorded.
+# to the release the platform recorded. In a namespace of its own it is the
+# record itself, which keeps the head before as held-audit-head until the
+# chain passed: anchor_back, or the next run (read_record), takes it back.
 anchor() {
+	anchored=1
 	if [ "$state_ns" != "$ns" ] || [ -z "$present" ]; then
 		$kubectl -n "$ns" create configmap release --from-literal=audit-head="$1" --dry-run=client -o yaml |
 			$kubectl apply --server-side --force-conflicts -f -
-	elif [ "$last_head" != "$1" ]; then
-		$kubectl -n "$ns" patch configmap release --type merge -p "{\"data\":{\"audit-head\":\"$1\",\"replaced-audit-head\":\"$replaced_head\"}}"
+	elif [ -n "$held_head" ] || [ "$last_head" != "$1" ]; then
+		$kubectl -n "$ns" patch configmap release --type merge -p "{\"data\":{\"audit-head\":\"$1\",\"held-audit-head\":\"$last_head\"}}"
 	fi
+}
+
+# anchor_back: after a deploy that failed, the head kept before is again the
+# one the monthly check and the next deploy hold the chain to.
+anchor_back() {
+	[ -n "$anchored" ] || return 0
+	if [ "$state_ns" != "$ns" ] || [ -z "$present" ]; then
+		anchor "$last_head" >/dev/null
+	else
+		$kubectl -n "$ns" patch configmap release --type merge -p "{\"data\":{\"audit-head\":\"$last_head\",\"held-audit-head\":\"\"}}" >/dev/null
+	fi || echo "deploy.sh: the audit head kept before could not be put back into the ConfigMap release of $ns; the next deploy does" >&2
 }
 
 # verify_audit <manifests>: the Job audit-verify, and the head it prints in
@@ -518,11 +533,13 @@ read_record() {
 	recorded '{.binaryData.previous-manifests\.gz}' | base64 -d >"$work/before" 2>/dev/null || : >"$work/before"
 	backup_head=$(kept_field '{.data.backup-audit-head}')
 	replaced_head=$(kept_field '{.data.replaced-audit-head}')
+	held_head=$(kept_field '{.data.held-audit-head}')
 	waived=$(kept_field '{.data.anchor-waived}')
 	bad=
-	for h in "$last_head" "$before_head" "$backup_head" "$replaced_head"; do
+	for h in "$last_head" "$before_head" "$backup_head" "$replaced_head" "$held_head"; do
 		[ -z "$h" ] || is_audit_head "$h" || bad="an audit head"
 	done
+	[ -z "$held_head" ] || last_head=$held_head
 	[ -z "$before_version" ] || is_version "$before_version" || bad="previous-version"
 	case $before_stopped in "" | yes) ;; *) bad="previous-stopped" ;; esac
 	case $last_acl$waived in *[!0-9]*) bad="redis-acl or anchor-waived" ;; esac
@@ -542,7 +559,7 @@ write_record() {
 		--from-literal=redis-acl="${acl:-$last_acl}" --from-literal=previous-version="$before_version" \
 		--from-literal=previous-audit-head="$before_head" --from-literal=previous-stopped="$before_stopped" \
 		--from-literal=backup-audit-head="$backup_head" --from-literal=replaced-audit-head="$replaced_head" \
-		--from-literal=anchor-waived="$waived" \
+		--from-literal=held-audit-head= --from-literal=anchor-waived="$waived" \
 		--dry-run=client -o yaml >"$work/record"
 	{
 		cat "$work/record"
@@ -733,6 +750,7 @@ fi
 backed_up=0
 stopped=0
 migrating=0
+anchored=
 replicas=
 
 # no_leftover_restore: a Job restore an earlier deploy left after its reset
@@ -861,15 +879,17 @@ $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$manif
 rollouts
 kept=$last_head
 running_head=$kept
+why=
 if [ "${DATABASE_RESTORED:-}" = yes ]; then
 	# The head names entries the restored database need not have.
 	kept=
-	waive_anchor "the operator says that the database was restored (DATABASE_RESTORED)"
+	why="the operator says that the database was restored (DATABASE_RESTORED)"
 elif [ -z "$kept" ] && [ -n "$present" ]; then
-	waive_anchor "the record of $ns holds no audit head"
+	why="the record of $ns holds no audit head"
 fi
 anchor "$kept"
 verify_audit "$manifests"
+[ -z "$why" ] || waive_anchor "$why"
 # A first admin's invitation that fails (its mail) leaves the release
 # running; the next deploy invites again.
 ! has first-admin || run_job first-admin || echo "deploy.sh: the first admin was not invited; the release runs, the next deploy tries again" >&2

@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // The example instance on a shared platform (ADR 0034, overlays/instance).
@@ -571,4 +573,50 @@ func TestInstanceLeavesLastThirtyDays(t *testing.T) {
 			t.Errorf("%s: duration %s, renewBefore %s, want 720h and 240h", c.Metadata.Name, c.Spec.Duration, c.Spec.RenewBefore)
 		}
 	}
+}
+
+// The scrape of the instances in OPERATIONS finds the pod of the monthly
+// audit check while it runs, by the name its Job gives it, and no longer
+// once it ended: a pod that stays a target would alert for ever.
+func TestThePlatformScrapesTheAuditCheckWhileItRuns(t *testing.T) {
+	text, err := os.ReadFile("../OPERATIONS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, block, found := strings.Cut(string(text), "   ```yaml\n   scrape_configs:\n")
+	block, _, closed := strings.Cut(block, "   ```")
+	var scrape struct {
+		Configs []struct {
+			Job     string `yaml:"job_name"`
+			Relabel []struct {
+				Labels []string `yaml:"source_labels"`
+				Regex  string   `yaml:"regex"`
+				Action string   `yaml:"action"`
+			} `yaml:"relabel_configs"`
+		} `yaml:"scrape_configs"`
+	}
+	if err := yaml.Unmarshal([]byte("   scrape_configs:\n"+block), &scrape); err != nil || !found || !closed {
+		t.Fatalf("no scrape_configs in OPERATIONS.md: %v", err)
+	}
+	for _, c := range scrape.Configs {
+		if c.Job != "audit-verify" {
+			continue
+		}
+		keep := c.Relabel[0]
+		if keep.Action != "keep" || !strings.HasSuffix(strings.Join(keep.Labels, ","), "_name,__meta_kubernetes_pod_phase") {
+			t.Fatalf("keeps by %v", keep)
+		}
+		kept := regexp.MustCompile("^(?:" + keep.Regex + ")$")
+		for _, job := range ofKind(render(t, "overlays/instance"), "Job") {
+			name := job.Spec.Template.Metadata.Labels["app.kubernetes.io/name"]
+			for _, phase := range []string{"Running", "Succeeded", "Failed"} {
+				got := kept.MatchString(instanceNamespace + ";" + name + ";" + phase)
+				if want := job.Metadata.Name == "audit-verify" && phase == "Running"; got != want {
+					t.Errorf("a pod of %s that is %s is a target: %v", name, phase, got)
+				}
+			}
+		}
+		return
+	}
+	t.Error("OPERATIONS.md scrapes no audit-verify")
 }

@@ -401,13 +401,6 @@ func TestSecretsMakesTheMetricsDirectory(t *testing.T) {
 	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o755 {
 		t.Errorf("metrics: %v, %v; want a directory of mode 0755", info, err)
 	}
-	// The mark BackupNotScheduled reads; a second run keeps it whole.
-	if out, err := runSecrets(t, state); err != nil {
-		t.Fatalf("secrets.sh again: %v\n%s", err, out)
-	}
-	if host := readFile(t, filepath.Join(state, "metrics", "host.prom")); !strings.HasSuffix(host, "\naiyori_compose_host 1\n") {
-		t.Errorf("host.prom:\n%s", host)
-	}
 }
 
 // A metrics directory the operator cannot write, as Docker makes it,

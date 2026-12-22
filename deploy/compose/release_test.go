@@ -290,7 +290,7 @@ case "$*" in
 *"exec -T web cat /data/caddy/pki/authorities/local/root.crt") echo CADDY-CA ;;
 *"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
-*audit-verify*) echo 7:docker:ab01:1 ;;
+*"api audit-verify"*) echo 7:docker:ab01:1 ;;
 *" config") printf 'services:\n  postgres:\n    image: aiyori-postgres\n' ;;
 *"SELECT EXISTS (SELECT 1 FROM audit."*) echo "${AUDIT_ENTRIES:-}" ;;
 "run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
@@ -298,8 +298,8 @@ case "$*" in
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
 *"info --format"*) echo "${DOCKER_CPUS:-}" ;;
-*"promtool query instant http://127.0.0.1:9090 count(up) == "*) echo "{} => 6 @[1]" ;;
-*"promtool query instant http://127.0.0.1:9090 up == 0") [ -z "$TARGET_DOWN" ] || echo "up{job=\"$TARGET_DOWN\"} => 0 @[1]" ;;
+*"promtool query instant http://127.0.0.1:9090 count(up"*) echo "{} => 6 @[1]" ;;
+*"promtool query instant http://127.0.0.1:9090 up"*" == 0") [ -z "$TARGET_DOWN" ] || echo "up{job=\"$TARGET_DOWN\"} => 0 @[1]" ;;
 esac
 `)
 }
@@ -382,7 +382,7 @@ func hostTree(t *testing.T, compose, name string) {
 		kill -s "$signal" 0
 	fi
 	case "$*" in
-	*audit-verify*)
+	*"api audit-verify"*)
 		printf '%s\n' "${AUDIT_PRINTS:-7:`+name+`:ab01:1}"
 		case "${AUDIT_REFUSES:-none}" in all) return 1 ;; esac
 		case "$*" in *"-anchor ${AUDIT_REFUSES:-none}") return 1 ;; esac ;;
