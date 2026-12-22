@@ -197,22 +197,19 @@ func commits(t *testing.T, s Stores) {
 	}
 }
 
-// commitPages: a page ends before its bytes pass MaxCommitPageBytes, but
-// always holds one commit; the changes are listed whole.
+// commitPages: a page ends before its bytes pass MaxCommitPageBytes, which
+// is two of the largest commits; the changes are listed whole.
 func commitPages(t *testing.T, s Stores) {
 	ctx, gs := t.Context(), s.Groups()
 	g, ds := grouped(t, s, uuid.NewV7())
 	for epoch := range int64(5) {
 		c := newCommit(g, ds[0], 0, epoch)
 		c.Data, c.GroupInfo, c.Added = make([]byte, mlsgroups.MaxMessage), make([]byte, mlsgroups.MaxMessage), []uuid.UUID{ds[0].ID}
-		if epoch == 4 {
-			c.Data = make([]byte, mlsgroups.MaxCommitPageBytes)
-		}
 		if err := gs.InsertCommit(ctx, c); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for from, want := range map[int64][]int64{0: {0, 1}, 2: {2, 3}, 3: {3}, 4: {4}, 5: {}} {
+	for from, want := range map[int64][]int64{0: {0, 1}, 2: {2, 3}, 3: {3, 4}, 4: {4}, 5: {}} {
 		if got := epochs(t, gs, g, 0, from, mlsgroups.MaxCommitPage); !slices.Equal(got, want) {
 			t.Errorf("the page from %d: %v, want %v", from, got, want)
 		}
