@@ -34,7 +34,7 @@ var (
 	// mail, a recipient not on MAIL_RECIPIENT_ALLOWLIST) or the account
 	// lacks what it needs (an address).
 	ErrConflict = errors.New("delivery: conflict")
-	// ErrRefused: the address is refused for good: not on
+	// ErrRefused: the address is refused for good: no address, not on
 	// MAIL_RECIPIENT_ALLOWLIST, or the mail server answered that the mailbox does not exist.
 	// Sending it again does not help.
 	ErrRefused = errors.New("delivery: the address is refused")
