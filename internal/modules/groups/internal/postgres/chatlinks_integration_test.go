@@ -315,3 +315,72 @@ func TestTwoFollowsRecordingInTheAuditLogDoNotDeadlock(t *testing.T) {
 		t.Errorf("member.added entries %v, want %v", got, want)
 	}
 }
+
+// Everyone a group brought leaves with its link in the unlink's own
+// transaction, through writes that go to the database together: each
+// takes a position of the conversation, leaves a line in it and a change
+// on their own topic, and the outbox tells it all in order. A second
+// unlink, whose people an earlier release left behind, is the sweep's.
+func TestEveryoneAGroupBroughtLeavesWithItsLink(t *testing.T) {
+	pool, _ := testdb.New(t)
+	ctx := t.Context()
+	w := newLinkWorld(t, pool)
+	g, c := w.group(ctx, t, "ops"), w.channel(t, "ops")
+	if err := errors.Join(w.member(ctx, g, w.bob, true), w.member(ctx, g, w.carol, true)); err != nil {
+		t.Fatal(err)
+	}
+	for round, end := range []func() error{
+		func() error { return w.links.Unlink(w.asAda, c, g.ID) },
+		func() error {
+			if _, err := pool.Pool().Exec(ctx, "DELETE FROM chat.channel_groups WHERE channel_id = $1", c); err != nil {
+				return err
+			}
+			n, err := w.service.Sweep(ctx)
+			if n != 2 {
+				t.Errorf("the sweep took out %d, want 2", n)
+			}
+			return err
+		},
+	} {
+		if _, err := w.links.Link(w.asAda, c, g.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if members, err := w.chats.MemberIDs(ctx, c); err != nil || len(members) != 3 {
+			t.Fatalf("round %d: members %v, %v with the link, want 3", round, members, err)
+		}
+		if err := end(); err != nil {
+			t.Fatal(err)
+		}
+		if members, err := w.chats.MemberIDs(ctx, c); err != nil || !slices.Equal(members, []uuid.UUID{w.ada}) {
+			t.Errorf("round %d: members %v, %v, want Ada alone", round, members, err)
+		}
+		toldOfLeaving(t, pool, c, 2*(round+1))
+	}
+}
+
+// toldOfLeaving checks that left people left channel c: a change, a line,
+// an event and the end of their requests each, with no gap in the
+// conversation's positions.
+func toldOfLeaving(t *testing.T, pool *pgxbackend.Pool, c uuid.UUID, left int) {
+	t.Helper()
+	count := func(query string, args ...any) int {
+		var n int
+		if err := pool.Pool().QueryRow(t.Context(), query, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for what, n := range map[string]int{
+		"changes":        count("SELECT count(*) FROM chat.channel_changes WHERE channel_id = $1 AND kind = 'member.removed'", c),
+		"lines":          count("SELECT count(*) FROM chat.messages WHERE channel_id = $1 AND system->>'kind' IN ('left', 'removed')", c),
+		"events":         count("SELECT count(*) FROM outbox.outbox_entries WHERE message_type = 'member.removed'"),
+		"ended requests": count("SELECT count(*) FROM outbox.outbox_entries WHERE message_type = 'notify.gone'"),
+	} {
+		if n != left {
+			t.Errorf("%d %s, want %d", n, what, left)
+		}
+	}
+	if gaps := count("SELECT max(seq) - count(*) FROM chat.channel_changes WHERE channel_id = $1", c); gaps != 0 {
+		t.Errorf("%d gaps in the conversation's positions", gaps)
+	}
+}

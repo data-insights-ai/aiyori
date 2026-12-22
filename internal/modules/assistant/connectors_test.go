@@ -247,7 +247,7 @@ func TestAConnectorsReadAfterAResultWaitsForThePerson(t *testing.T) {
 		t.Fatalf("answer %+v, %d calls", got.Answer, len(d.remote.Called()))
 	}
 	pending, err := a.decider().Confirmations(a.ada)
-	if err != nil || len(pending) != 1 || pending[0].Call.ID != "call-2" {
+	if err != nil || len(pending) != 1 || runs.ProviderCallID(pending[0].Call.ID) != "call-2" {
 		t.Errorf("pending %+v: %v", pending, err)
 	}
 }
@@ -424,7 +424,7 @@ func TestCallIDsTieEachResultToOneCall(t *testing.T) {
 		t.Fatalf("answer %+v, %d calls", got.Answer, len(d.remote.Called()))
 	}
 	pending, err := a.decider().Confirmations(a.ada)
-	if err != nil || len(pending) != 1 || pending[0].Call.ID != "y" {
+	if err != nil || len(pending) != 1 || runs.ProviderCallID(pending[0].Call.ID) != "y" {
 		t.Errorf("pending %+v: %v", pending, err)
 	}
 

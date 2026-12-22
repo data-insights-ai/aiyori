@@ -128,3 +128,56 @@ func TestAScheduleFiresAtItsNextTime(t *testing.T) {
 		t.Errorf("minutes: %v", got)
 	}
 }
+
+// Where the clocks change, no day is left out and no time of it either: a
+// time they skip fires as much later as they skip, also when it so passes
+// the day's next time, and one they repeat fires once.
+func TestAScheduleKeepsItsTimesWhenTheClocksChange(t *testing.T) {
+	const layout = "2006-01-02 15:04"
+	for name, c := range map[string]struct {
+		zone     string
+		times    []any
+		weekdays []any
+		from     string
+		want     []string
+	}{
+		"midnight skipped": {
+			zone: "America/Santiago", times: []any{"09:00"}, from: "2027-09-04 08:00",
+			want: []string{"2027-09-04 09:00", "2027-09-05 09:00", "2027-09-06 09:00"},
+		},
+		"midnight skipped, on its weekday": {
+			zone: "America/Santiago", times: []any{"09:00"}, weekdays: []any{"sun"}, from: "2027-09-04 08:00",
+			want: []string{"2027-09-05 09:00", "2027-09-12 09:00"},
+		},
+		"a skipped time beside the next": {
+			zone: "Europe/Berlin", times: []any{"02:30", "03:00"}, from: "2027-03-27 12:00",
+			want: []string{"2027-03-28 03:00", "2027-03-28 03:30", "2027-03-29 02:30"},
+		},
+		"a skipped time after another": {
+			zone: "America/New_York", times: []any{"01:45", "02:30"}, from: "2027-03-13 12:00",
+			want: []string{"2027-03-14 01:45", "2027-03-14 03:30", "2027-03-15 01:45"},
+		},
+		"a repeated time": {
+			zone: "Europe/Berlin", times: []any{"02:30"}, from: "2027-10-30 12:00",
+			want: []string{"2027-10-31 02:30", "2027-11-01 02:30"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			zone, err := time.LoadLocation(c.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at, err := time.ParseInLocation(layout, c.from, zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range c.want {
+				next, ok := engine.NextFire(map[string]any{"times": c.times, "weekdays": c.weekdays, "timeZone": c.zone}, at)
+				if got := next.In(zone).Format(layout); !ok || got != want {
+					t.Fatalf("after %s: %s, want %s", at.In(zone).Format(layout), got, want)
+				}
+				at = next
+			}
+		})
+	}
+}

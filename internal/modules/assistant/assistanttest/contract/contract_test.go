@@ -13,6 +13,7 @@ import (
 func TestTheFakesHoldTheStoreContracts(t *testing.T) {
 	contract.Run(t, func(*testing.T) contract.Stores {
 		grants, runs, hooks, store := assistanttest.NewGrants(), assistanttest.NewRuns(), assistanttest.NewHooks(), assistanttest.NewStore()
+		runs.Decisions = hooks
 		return contract.Stores{
 			Assistants: store, Runs: runs, Grants: grants, Previews: assistanttest.NewPreviews(grants),
 			Skills: assistanttest.NewSkills(), Proposals: assistanttest.NewSkillProposals(), Billing: assistanttest.NewBillingStore(runs),

@@ -56,6 +56,15 @@ INSERT INTO meetings.imports
 VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, $8)
 ON CONFLICT (feed_id, meeting_id) DO NOTHING;
 
+-- name: ImportOf :one
+SELECT * FROM meetings.imports WHERE feed_id = $1 AND meeting_id = $2;
+
+-- name: RequeueImport :execrows
+-- The message id stays, so what a failed attempt posted is not posted twice.
+UPDATE meetings.imports
+SET status = 'pending', attempts = 0, error = NULL, key_id = sqlc.narg(key_id), next_attempt_at = sqlc.arg(at), updated_at = sqlc.arg(at)::timestamptz
+WHERE id = sqlc.arg(id) AND status <> 'pending' AND error <> '';
+
 -- name: ClaimDueImport :many
 -- Takes the next due import, counts an attempt, leases it until
 -- lease_until and fixes its message id, so a retry posts the same message.

@@ -179,7 +179,7 @@ func TestAnAssistantStepElsewhereIsBilledToItsWorkflow(t *testing.T) {
 	}
 }
 
-// An answer that a cap, the hour's runs or billing refused pauses the
+// An answer that a spending limit or billing refused pauses the
 // workflow as agentLimit, whatever the step's onFailure says.
 func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	w := newWorld(t)
@@ -191,7 +191,7 @@ func TestAnAssistantStepPastALimitPausesTheWorkflow(t *testing.T) {
 	}
 	w.work()
 	r := w.chat.woken()[0]
-	w.chat.closeAnswer(r.ReplyID, "", chat.ProblemRateLimited)
+	w.chat.closeAnswer(r.ReplyID, "", chat.ProblemChannelLimit)
 	if err := w.runs.AnswerChanged(context.Background(), r.ReplyID); err != nil {
 		t.Fatal(err)
 	}

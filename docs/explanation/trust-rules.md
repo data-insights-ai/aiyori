@@ -30,6 +30,16 @@ deny (or an allow that leaves the call out) wins over every trust, a
 `confirm` rule always asks, and among trust rules the most specific
 lifts: target, conversation, tool, all.
 
+An `allow` rule passes only what it names, and a call that acts on
+several places only when it names each: every recipient, host, folder
+and file, every workspace file, and every channel besides the run's own.
+A host is named by `host:`, `web/` or `browser/`. What names the call as
+a whole (its tool, its skill, the run's channel) stands for the places of
+a kind the rule names none of: a rule whose only target is the tool
+`my_mail_send` allows a mail to anyone; with `mail:@example.com` beside
+it, only to that domain. `deny` and `confirm` rules apply as soon as one
+place matches.
+
 ## What always asks
 
 Unless an organization `trust` rule names the guarded action
@@ -51,7 +61,9 @@ Each failure asks the person; none refuses.
    not write (`reading.Material.Foreign`: another person's, a service
    account's or webhook's message, a relayed copy, a file someone else
    posted, a summary of a conversation other than the asker's direct one,
-   a record entry someone else asked for or confirmed, a task's channel),
+   a record entry someone else asked for or confirmed, a task's channel,
+   what a trigger or an earlier step delivered to a workflow's step,
+   someone else's answer to a form),
    unless every destination is known and every text of its input (and
    every name its schema does not declare) is a piece of the asker's own
    words as written, on word boundaries (a letter, digit, mark, `_` or a

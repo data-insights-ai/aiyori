@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Fact, FactList, Select, TextField } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { languages } from '../../../i18n/i18n';
 import { LogoFact, useLogoChange } from './LogoField';
-import type { WorkspaceSettings } from '..';
-import { WorkspaceSettingsSection } from './SettingsForm';
+import type { WorkspaceChange, WorkspaceSettings } from '..';
+import { useWorkspaceDraft, WorkspaceSettingsSection } from './SettingsForm';
 
 /** Every IANA zone the browser knows, with the current one kept should the
  * browser not list it. */
@@ -15,12 +14,18 @@ function zones(current: string): string[] {
   return all.includes(current) ? all : [current, ...all];
 }
 
+const draftOf = (s: WorkspaceSettings) => ({
+  name: s.name,
+  defaultLanguage: s.defaultLanguage,
+  timeZone: s.timeZone,
+});
+
+const changeOf = (d: ReturnType<typeof draftOf>): WorkspaceChange => d;
+
 /** The workspace's name, logo, default language and time zone. */
 export function WorkspaceForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(settings.name);
-  const [language, setLanguage] = useState(settings.defaultLanguage);
-  const [timeZone, setTimeZone] = useState(settings.timeZone);
+  const { draft, set, section } = useWorkspaceDraft(settings, draftOf, changeOf);
   const logo = useLogoChange(settings);
   return (
     <WorkspaceSettingsSection
@@ -37,20 +42,15 @@ export function WorkspaceForm({ settings }: { settings: WorkspaceSettings }) {
           <Fact label={t('workspace.general.timeZone')}>{settings.timeZone}</Fact>
         </FactList>
       }
-      onEdit={() => {
-        setName(settings.name);
-        setLanguage(settings.defaultLanguage);
-        setTimeZone(settings.timeZone);
-      }}
-      change={() => ({ name, defaultLanguage: language, timeZone })}
+      {...section}
       also={logo}
     >
       <TextField
         id="workspace-name"
         label={t('workspace.general.name')}
-        value={name}
+        value={draft.name}
         onChange={(event) => {
-          setName(event.target.value);
+          set({ name: event.target.value });
         }}
         required
         maxLength={100}
@@ -60,10 +60,10 @@ export function WorkspaceForm({ settings }: { settings: WorkspaceSettings }) {
         id="workspace-language"
         label={t('workspace.general.language')}
         hint={t('workspace.general.languageHint')}
-        value={language}
+        value={draft.defaultLanguage}
         onChange={(event) => {
           const next = languages.find((l) => l === event.target.value);
-          if (next) setLanguage(next);
+          if (next) set({ defaultLanguage: next });
         }}
       >
         {languages.map((l) => (
@@ -76,9 +76,9 @@ export function WorkspaceForm({ settings }: { settings: WorkspaceSettings }) {
         id="workspace-zone"
         label={t('workspace.general.timeZone')}
         hint={t('workspace.general.timeZoneHint')}
-        value={timeZone}
+        value={draft.timeZone}
         onChange={(event) => {
-          setTimeZone(event.target.value);
+          set({ timeZone: event.target.value });
         }}
       >
         {zones(settings.timeZone).map((zone) => (

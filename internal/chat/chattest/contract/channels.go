@@ -142,10 +142,10 @@ func coMembersAndLeaving(t *testing.T, s Store, channelID, bob, eve uuid.UUID) {
 		t.Errorf("shown when it was: %v, %v", shown, err)
 	}
 
-	if err := s.DeleteMember(ctx, c.ID, eve); err != nil {
+	if err := s.DeleteMembers(ctx, c.ID, []uuid.UUID{eve}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteMember(ctx, c.ID, eve); !errors.Is(err, chat.ErrNotFound) {
+	if err := s.DeleteMembers(ctx, c.ID, []uuid.UUID{eve}); !errors.Is(err, chat.ErrNotFound) {
 		t.Errorf("deleting no member: %v", err)
 	}
 	if n, err := s.CountMembers(ctx, c.ID); err != nil || n != 2 {

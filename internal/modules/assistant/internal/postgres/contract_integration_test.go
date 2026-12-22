@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills/proposals"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
@@ -202,6 +203,39 @@ func (r runStore) StartRun(ctx context.Context, in runs.Run, perHour int) (bool,
 
 func (r runStore) FinishRun(ctx context.Context, in runs.Run) error {
 	return r.work.FinishRun(ctx, in)
+}
+
+func (r runStore) EndRun(ctx context.Context, in runs.Run) error {
+	return r.work.EndRun(ctx, in)
+}
+
+// The progress of runs is the work role's alone.
+func (r runStore) KeepProgress(ctx context.Context, p progress.Kept) error {
+	return r.work.KeepProgress(ctx, p)
+}
+
+func (r runStore) Progress(ctx context.Context, id uuid.UUID) (progress.Kept, error) {
+	return r.work.Progress(ctx, id)
+}
+
+func (r runStore) TakeDecided(ctx context.Context, p progress.Kept, by runs.Resumer) (bool, error) {
+	return r.work.TakeDecided(ctx, p, by)
+}
+
+func (r runStore) SettleProgress(ctx context.Context, in runs.Run, at time.Time) (bool, error) {
+	return r.work.SettleProgress(ctx, in, at)
+}
+
+func (r runStore) DropProgress(ctx context.Context, id, confirmation uuid.UUID) error {
+	return r.work.DropProgress(ctx, id, confirmation)
+}
+
+func (r runStore) LeftProgress(ctx context.Context, before time.Time) ([]chat.AnswerJob, error) {
+	return r.work.LeftProgress(ctx, before)
+}
+
+func (r runStore) PruneProgress(ctx context.Context, before time.Time) error {
+	return r.work.PruneProgress(ctx, before)
 }
 
 // taskStore lets the work role set follow-ups and tasks and the progress

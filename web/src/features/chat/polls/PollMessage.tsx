@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { useMe } from '../../identity';
 import { useListTime } from '../../people/preferences';
 import { type Message, useChannel } from '..';
@@ -286,6 +287,7 @@ function ClosePoll({
     ...(poll.recordsDecision ? [t('chat.poll.closeRecords')] : []),
     ...(poll.ballot === 'anonymous' ? [t('chat.poll.closeAnonymous')] : []),
   ];
+  saysError(close.error);
   return (
     <>
       <Button

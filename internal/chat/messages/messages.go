@@ -78,7 +78,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	var replies []chat.Message
 	var notAsked []chat.NotAsked
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		if err := insertPosted(ctx, tx, events, a, m); err != nil {
+		if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 			return err
 		}
 		if attached, err = forms.AttachParts(ctx, tx, a, m, in); err != nil {
@@ -120,8 +120,13 @@ func (s *Service) toAnswer(ctx context.Context, a chat.Access, kind identity.Kin
 // insertPosted stores a new message under its thread's root, if any,
 // with its event, once its author of a is still a member
 // (chat.StillMember: a removal may commit after the checks before the
-// transaction).
-func insertPosted(ctx context.Context, tx chat.Store, events *chat.Events, a chat.Access, m chat.Message) error {
+// transaction), and names it to the request's key. A message without a
+// preset id gets its id and time here, after the waits for the channel,
+// the member and the thread: readers page and mark as read by id, so one
+// made before a wait would stand below what others posted meanwhile.
+func insertPosted(
+	ctx context.Context, tx chat.Store, events *chat.Events, now func() time.Time, a chat.Access, m *chat.Message, in chat.NewMessage,
+) error {
 	if err := chat.StillMember(ctx, tx, a); err != nil {
 		return err
 	}
@@ -130,15 +135,30 @@ func insertPosted(ctx context.Context, tx chat.Store, events *chat.Events, a cha
 	if err := tx.LockMember(ctx, m.ChannelID, m.AuthorID); err != nil {
 		return err
 	}
+	var root chat.Message
 	if m.Reply() {
-		if err := threadRoot(ctx, tx, m); err != nil {
+		var err error
+		if root, err = threadRoot(ctx, tx, *m); err != nil {
 			return err
 		}
 	}
-	if err := tx.InsertMessage(ctx, m); err != nil {
+	if in.ID == (uuid.UUID{}) {
+		m.ID, m.CreatedAt = uuid.NewV7(), now()
+	}
+	if m.Reply() {
+		if err := reading.Follow(ctx, tx, root, *m); err != nil {
+			return err
+		}
+	}
+	if err := tx.InsertMessage(ctx, *m); err != nil {
 		return err
 	}
-	posted := chat.MessageEvent(chat.MessagePosted, m)
+	if in.Once != nil {
+		if err := in.Once.Note(ctx, m.ID); err != nil {
+			return err
+		}
+	}
+	posted := chat.MessageEvent(chat.MessagePosted, *m)
 	// The author, so readers stop showing them as typing.
 	posted.UserID = m.AuthorID
 	events.Add(posted)
@@ -180,19 +200,14 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 	if guard, err = s.previewsGuard(ctx, a, m, guard); err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, party, err := s.k.Author(ctx, m.AuthorID)
-	if err != nil {
-		return chat.MessageView{}, err
-	}
 	now := s.k.Now()
-	var attached []chat.Attachment
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 		locked, err := lockOwnForEdit(ctx, tx, a, messageID, guard)
 		if err != nil {
 			return err
 		}
 		events.Add(chat.MessageEvent(chat.MessageEdited, locked))
-		if attached, err = files.Attach(ctx, tx, a, messageID, fileIDs); err != nil {
+		if _, err = files.Attach(ctx, tx, a, messageID, fileIDs); err != nil {
 			return err
 		}
 		if text != "" {
@@ -200,7 +215,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 				return err
 			}
 		}
-		if text, err = s.newVersion(ctx, tx, locked, text, now); err != nil {
+		if err := s.newVersion(ctx, tx, locked, text, now); err != nil {
 			return err
 		}
 		return tx.MarkEdited(ctx, messageID, now)
@@ -208,12 +223,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached}}
-	if err := s.k.WithSaved(ctx, view); err != nil {
-		return chat.MessageView{}, err
-	}
-	return view[0], nil
+	return s.k.View(ctx, messageID)
 }
 
 // firstVersion stores the text of a new message and who it mentions, and
@@ -267,25 +277,19 @@ func editedText(markdown *string, files int) (string, error) {
 	return "", nil
 }
 
-// newVersion stores text as the next version of m and returns it; an
-// empty text keeps the current one and returns that. A quote keeps its
+// newVersion stores text as the next version of m; an empty text keeps
+// the current one. A quote keeps its
 // quoted words (keepsQuote).
-func (s *Service) newVersion(ctx context.Context, tx chat.Store, m chat.Message, text string, at time.Time) (string, error) {
+func (s *Service) newVersion(ctx context.Context, tx chat.Store, m chat.Message, text string, at time.Time) error {
 	messageID := m.ID
 	versions, err := tx.VersionsOfMessage(ctx, messageID)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if err := keepsQuote(m, versions, text); err != nil {
-		return "", err
+	if err := keepsQuote(m, versions, text); err != nil || text == "" {
+		return err
 	}
-	if text == "" {
-		if len(versions) == 0 {
-			return "", nil
-		}
-		return versions[len(versions)-1].Markdown, nil
-	}
-	return text, tx.InsertVersion(ctx, chat.Version{MessageID: messageID, Number: len(versions) + 1, Markdown: text, CreatedAt: at})
+	return tx.InsertVersion(ctx, chat.Version{MessageID: messageID, Number: len(versions) + 1, Markdown: text, CreatedAt: at})
 }
 
 // postable checks that the caller may post in to the channel and returns
@@ -318,19 +322,16 @@ func (s *Service) postable(ctx context.Context, channelID uuid.UUID, in chat.New
 }
 
 // threadRoot checks that a reply's thread starts with a message of the
-// same channel that is no reply itself and not deleted, and makes the
-// replier and the root's author follow the thread.
-func threadRoot(ctx context.Context, tx chat.Store, reply chat.Message) error {
+// same channel that is no reply itself and not deleted, and returns it,
+// locked.
+func threadRoot(ctx context.Context, tx chat.Store, reply chat.Message) (chat.Message, error) {
 	// The lock waits for a delete of the root in flight, so a reply never
 	// lands on a root deleted at the same moment.
 	root, err := tx.MessageForUpdate(ctx, reply.ThreadRootID)
 	if err != nil && !errors.Is(err, chat.ErrNotFound) {
-		return fmt.Errorf("thread root: %w", err)
+		return chat.Message{}, fmt.Errorf("thread root: %w", err)
 	}
-	if err := chat.RootOf(root, err, reply.ChannelID); err != nil {
-		return err
-	}
-	return reading.Follow(ctx, tx, root, reply)
+	return root, chat.RootOf(root, err, reply.ChannelID)
 }
 
 // idsOf is the ids of messages, in order: the answers a post opened.

@@ -54,7 +54,11 @@ func (h *Handlers) SetWorkflowBearerToken(
 
 // ConfirmWorkflow implements api.WorkflowsOperations.
 func (h *Handlers) ConfirmWorkflow(ctx context.Context, r api.ConfirmWorkflowRequestObject) (api.ConfirmWorkflowResponseObject, error) {
-	w, err := h.service.Confirm(ctx, uuid.UUID(r.WorkflowId))
+	var version *int
+	if r.Body != nil {
+		version = r.Body.Version
+	}
+	w, err := h.service.Confirm(ctx, uuid.UUID(r.WorkflowId), version)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +67,7 @@ func (h *Handlers) ConfirmWorkflow(ctx context.Context, r api.ConfirmWorkflowReq
 }
 
 func toEndpoints(e workflows.Endpoints) api.WorkflowEndpoints {
-	out := api.WorkflowEndpoints{Calls: make([]api.WorkflowCallUrl, len(e.Calls)), CallsConfirmed: e.Confirmed}
+	out := api.WorkflowEndpoints{Version: e.Version, Calls: make([]api.WorkflowCallUrl, len(e.Calls)), CallsConfirmed: e.Confirmed}
 	for i, c := range e.Calls {
 		out.Calls[i] = api.WorkflowCallUrl{Url: c.URL, BearerTokenSet: c.BearerSet}
 	}

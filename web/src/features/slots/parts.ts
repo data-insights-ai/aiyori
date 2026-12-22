@@ -131,7 +131,10 @@ export interface Sealing {
   knownSealed: (userId: string, channelId: string) => Promise<boolean>;
   markSealed: (userId: string, channelId: string) => Promise<void>;
   /** Encrypts and posts a message, with the keys of its files. */
-  post: (channelId: string, body: components['schemas']['NewMessage']) => Promise<Message>;
+  post: (
+    channelId: string,
+    body: components['schemas']['NewMessage'],
+  ) => Promise<Pick<Message, 'id' | 'threadRootId' | 'notAsked'>>;
   /** Encrypts a file for send to upload, named blank; its key goes with the message. */
   upload: <A extends { id: string }>(
     channelId: string,

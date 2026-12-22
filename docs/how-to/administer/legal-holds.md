@@ -33,6 +33,9 @@ While the hold is active:
 - **Retention** does not remove held content.
 - **A deleted message** disappears from the chat for everyone, with its
   files, and stays in the hold.
+- **A channel's record** keeps the decisions, action items and questions
+  the hold covers. When someone changes or removes one, the record shows
+  the change as usual and the hold keeps what it was before.
 - **A deleted account** leaves the person's held messages and the name
   and address the hold recorded. The deletion names what it kept and why
   (GDPR Art. 17(3)(e)).
@@ -52,8 +55,14 @@ else changed it in the meantime, open it again.
 ## Export a hold
 
 1. Open the hold, choose **Export** and enter the reason.
-2. The server writes the export in the background. When it shows
-   **Ready**, choose **Download** and enter the reason.
+2. The server writes the export in the background, in steps, and saves
+   each. An export of any size finishes, and a restart or an update of
+   the server only interrupts it: it goes on from the last saved step,
+   after a crash within a few hours. When it shows **Ready**, choose
+   **Download** and enter the reason.
+
+An export shows **Failed** when its steps failed ten times in a row, or
+when none began for 7 days. Ask for a new one then.
 
 An export can be downloaded once. The server deletes it after the
 download, or after 7 days without one. Ask for a new export when you
@@ -76,6 +85,11 @@ The export is a zip file with:
   poll of an end-to-end encrypted conversation has `ballots`: who voted
   and when, each choice only as the ciphertext the voter's device
   sealed, with `replacedAt` and `kept` as for votes;
+- for a conversation with a record, `record.jsonl`: every decision,
+  action item and question the hold covers, with who proposed it, the
+  message it comes from, all its versions while on hold (`versions`,
+  oldest first) and who changed (`replaced`) or removed (`removed`) it
+  and when; a change from before the hold is not there;
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

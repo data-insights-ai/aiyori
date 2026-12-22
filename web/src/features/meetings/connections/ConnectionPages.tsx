@@ -114,22 +114,34 @@ function StartCall({
           variant="primary"
           loading={create.isPending}
           onClick={() => {
-            create.mutate(body, {
-              onSuccess: (made) => {
-                // The link comes from the meeting tool; only an https: one opens.
-                const join = URL.parse(made.joinUrl);
-                toast({
-                  title: t('meetings.call.started'),
-                  ...(join?.protocol === 'https:' && {
-                    action: {
-                      label: t('meetings.call.join', { name }),
-                      onClick: () => window.open(join.href, '_blank', 'noopener,noreferrer'),
-                    },
-                  }),
-                });
-                void navigate({ to: '/channels/$channelId', params: { channelId }, replace: true });
-              },
-            });
+            create
+              .mutateAsync(body, {
+                onSuccess: () => {
+                  void navigate({
+                    to: '/channels/$channelId',
+                    params: { channelId },
+                    replace: true,
+                  });
+                },
+              })
+              .then(
+                // The call runs also when the person left meanwhile, so the
+                // way into it shows wherever they are.
+                (made) => {
+                  // The link comes from the meeting tool; only an https: one opens.
+                  const join = URL.parse(made.joinUrl);
+                  toast({
+                    title: t('meetings.call.started'),
+                    ...(join?.protocol === 'https:' && {
+                      action: {
+                        label: t('meetings.call.join', { name }),
+                        onClick: () => window.open(join.href, '_blank', 'noopener,noreferrer'),
+                      },
+                    }),
+                  });
+                },
+                () => undefined, // shown from create.error
+              );
           }}
         >
           {t('meetings.connection.startCall')}

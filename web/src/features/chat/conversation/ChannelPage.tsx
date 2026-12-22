@@ -8,15 +8,16 @@ import { useTopic } from '../../../realtime/useTopic';
 import { useThreadOverChannel } from '../../../ui/media';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import { isMissing } from '../../../ui/page/missing';
 import { ChannelHeader } from './ChannelHeader';
 import { Composer } from '../composer';
 import { ChannelFeed } from './ChannelFeed';
 import { GuestsNotice } from './GuestsNotice';
 import { ThreadResizer, ThreadWidthMenu, useThreadWidth } from './ThreadResizer';
 import { ChannelNotices, useTitle, type Channel, type Message, useChannel, useMessages } from '..';
-import { ReaderNote, useJoinChannel, voiceIn } from '../channels';
+import { MissingChannel, ReaderNote, useJoinChannel, voiceIn } from '../channels';
 import { readMark, ThreadPanel, useMarkRead } from '../threads';
-import { typingEvent } from '../presence';
+import { typingEvent, useAttended } from '../presence';
 import { useNewMessagesLine } from '../messages';
 import { useNames } from '../../people/directory';
 import '../chat.css';
@@ -63,6 +64,7 @@ export function ChannelPage({
     me,
   );
 
+  if (isMissing(channel.error)) return <MissingChannel />;
   return (
     <div
       ref={frame}
@@ -170,19 +172,21 @@ function targets(thread: string | undefined, target: string | undefined) {
   return { channel: inThread ? undefined : target, thread: inThread ? target : undefined };
 }
 
-/** Marks the channel read up to its newest message while it is shown to a
- * member, once per message and per answer that closes there (readMark),
- * and again on Escape (after "Mark unread"), as in Slack. */
+/** Marks the channel read up to its newest message while a member looks at
+ * it (useAttended), once per message and per answer that closes there
+ * (readMark), and again on Escape (after "Mark unread"), as in Slack. What
+ * comes while they look elsewhere is read when they are back. */
 function useReadUpTo(channel: Channel | undefined, items: Message[]) {
   const markRead = useMarkRead(channel?.id ?? '');
   const marked = useRef('');
+  const attended = useAttended();
   const { mutate } = markRead;
   const { id, key } = readMark(items) ?? { id: '', key: '' };
   useEffect(() => {
-    if (!channel?.role || !id || key === marked.current) return;
+    if (!attended || !channel?.role || !id || key === marked.current) return;
     marked.current = key;
     mutate(id);
-  }, [channel?.role, id, key, mutate]);
+  }, [attended, channel?.role, id, key, mutate]);
   useShortcut(channel?.role && id ? 'Escape' : false, () => {
     if (id) mutate(id);
   });

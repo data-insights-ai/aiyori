@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -70,13 +71,35 @@ func serve(s *webhooks.Service, c module.Calls, message func(context.Context, ch
 		return
 	}
 	m, err := post(s, r, copied)
+	if errors.Is(err, integrations.ErrKeyReused) {
+		api.WriteProblem(w, api.ProblemIdempotencyReused, "")
+		return
+	}
 	if err != nil {
 		c.Problem(w, r, err)
+		return
+	}
+	if gone, ok := changed(m); ok {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.WriteHeader(gone.Status)
+		_ = json.MarshalWrite(w, gone) // as below
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
+}
+
+// changed is the answer to a retry whose message, which its workflow's run
+// posted after the first request was lost, was edited or deleted since.
+func changed(m chat.MessageView) (api.MessageGoneProblem, bool) {
+	switch {
+	case m.DeletedAt != nil:
+		return api.ProblemMessageDeleted.MessageGone(m.ID), true
+	case m.EditedAt != nil:
+		return api.ProblemMessageEdited.MessageGone(m.ID), true
+	}
+	return api.MessageGoneProblem{}, false
 }
 
 // post reads the message of a verified request and posts it: through its
@@ -98,6 +121,7 @@ func post(s *webhooks.Service, r *http.Request, copied bool) (chat.MessageView, 
 	if err != nil {
 		return chat.MessageView{}, err
 	}
+	in.Once = api.PostingOf(r.Context())
 	if copied {
 		return s.ReceiveCopied(r.Context(), id, raw, in)
 	}

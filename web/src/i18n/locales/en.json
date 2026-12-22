@@ -173,6 +173,7 @@
       "inviteAction_other": "Create {{count}} invitations",
       "inviteFailed": "not invited",
       "inviteForbidden": "You may not invite with this role.",
+      "inviteLimited": "You have invited as many people as one person may in a day. Please try again tomorrow or ask an admin.",
       "roleOf": "Role of {{name}}",
       "inviteAction": "Create invitation",
       "search": "Search accounts",
@@ -309,7 +310,7 @@
       },
       "admin": {
         "title": "Single sign-on",
-        "intro": "People sign in with Google Workspace, Microsoft Entra ID, another OpenID Connect provider or a SAML 2.0 identity provider of your organization, beside passkeys. Register each provider’s URLs there. A provider on a private network needs its host in the integrations’ allowed hosts.",
+        "intro": "People sign in with Google Workspace, Microsoft Entra ID, another OpenID Connect provider or a SAML 2.0 identity provider of your organization, beside passkeys. Register each provider’s URLs there. A provider on a private network needs its host under Internal hosts.",
         "none": "No providers yet",
         "add": "Add provider",
         "redirect": "Redirect URL:",
@@ -640,7 +641,10 @@
       "loadingNewer": "Loading newer messages…",
       "olderFailed": "Older messages did not load.",
       "newerFailed": "Newer messages did not load.",
-      "filesPlain": "Files"
+      "filesPlain": "Files",
+      "missingKind": "Conversation",
+      "missing": "This conversation is not available",
+      "missingBody": "It does not exist, or you are not a member of it."
     },
     "composer": {
       "label": "Message {{place}}",
@@ -666,7 +670,15 @@
       },
       "picker": "Emoji and GIF",
       "emojiTab": "Emoji",
-      "waiting": "Waiting for the connection. Your message is sent once you are back online."
+      "waiting": "Waiting for the connection. Your message is sent once you are back online.",
+      "notSent": "Your message to {{place}} was not sent. Its text is back in the message field there.",
+      "notSentOpen": "Open",
+      "unknownCommand": {
+        "title": "There is no command /{{name}} here",
+        "body": "Do you want to send the text as a message? Everyone in this conversation can read it.",
+        "send": "Send as a message",
+        "back": "Keep writing"
+      }
     },
     "notAsked": {
       "title": "Only visible to you",
@@ -1277,7 +1289,8 @@
       "tooLarge": "too large",
       "failed": "upload failed",
       "scanning": "checking for malware…",
-      "blocked": "blocked: malware found"
+      "blocked": "blocked: malware found",
+      "plain": "not encrypted: attach it again"
     },
     "remove": "Remove {{name}}",
     "files": "Files",
@@ -1318,7 +1331,10 @@
       "tooLarge": "Not checked for malware: larger than the scanner checks.",
       "encrypted": "Not checked for malware: end-to-end encrypted files cannot be scanned.",
       "unavailable": "Not checked for malware: the scanner could not be reached."
-    }
+    },
+    "held": "Not sent: a file could not be attached. Remove it to send the message.",
+    "heldPlain_one": "Not sent: the channel is encrypted now, and {{files}} was attached before that. Remove it and attach it again.",
+    "heldPlain_other": "Not sent: the channel is encrypted now, and {{files}} were attached before that. Remove them and attach them again."
   },
   "workspace": {
     "invalid": "Please check the values; the upload limits must stay within the server’s bounds.",
@@ -1378,7 +1394,12 @@
       "linkPreviewsHint": "For new messages, the server fetches the title and description of the first three links, in private channels and direct messages too. Its request can use up a single-use link and reaches pages that let in only the server's address; links that look like they carry a token are skipped. A link written in backticks is not fetched. Turning this off keeps the previews there are; channels and people can turn off previews of their new links too.",
       "encryptedChannels": "End-to-end encrypted channels",
       "encryptedChannelsHint": "Members may make a private channel end-to-end encrypted. The server and its admins can’t read those channels, nor search, keep or export their text. Turning it off keeps the encrypted channels there are.",
-      "externalAgentCreation": "Who may create agents that run outside (each person their own)"
+      "externalAgentCreation": "Who may create agents that run outside (each person their own)",
+      "editing": "Editing one’s messages",
+      "deleting": "Deleting one’s messages",
+      "always": "Always",
+      "within_one": "For {{count}} minute after posting",
+      "within_other": "For {{count}} minutes after posting"
     },
     "stats": {
       "title": "Statistics",
@@ -1442,6 +1463,12 @@
         "agents": "Agents (A2A, AG-UI)",
         "mcp": "MCP server",
         "templates": "Agent templates"
+      },
+      "confirm": {
+        "title": "Switch “{{name}}” off?",
+        "body": "It stops at once for everyone, on every server: its requests are refused and it starts no new work until an admin switches it on again.",
+        "off": "Switch off",
+        "cancel": "Cancel"
       }
     },
     "autonomy": {
@@ -1630,8 +1657,7 @@
         "phoneHint": "Shown to everyone in the workspace. Optional."
       },
       "timeZone": "Time zone",
-      "timeZoneHint": "Others see your local time.",
-      "noTimeZone": "Not shown",
+      "timeZoneHint": "Aiyori shows every time in it.",
       "emailVisible": "Show my email address",
       "emailVisibleHint": "Everyone in the workspace sees {{email}} on your profile.",
       "invalid": "Please check your entries: name and title are one line without invisible or text-direction characters, the time zone must be one of the list, and a phone number has digits, spaces and + - ( ) . / only.",
@@ -1651,7 +1677,9 @@
       "avatarUploaded": "Uploaded by you",
       "avatarInvalid": "This image cannot be used: it must be a PNG, JPEG, GIF or WebP of at most 2048 pixels wide and high.",
       "managed": "Your name is managed by {{name}}; change it there.",
-      "managedTitle": "Your name and title are managed by {{name}}; change them there."
+      "managedTitle": "Your name and title are managed by {{name}}; change them there.",
+      "timeZoneVisible": "Show my local time",
+      "timeZoneVisibleHint": "Others see on your profile what time it is for you. Without it, your profile shows them no time zone; assistants and agents that work for you still use it."
     },
     "unknownPerson": "Someone",
     "removedAccount": "Removed account",
@@ -1662,7 +1690,9 @@
       "body": "Aiyori shows times in your profile's time zone, {{profile}}. Switch to {{device}}?",
       "switch": "Use {{device}}",
       "keep": "Keep {{profile}}"
-    }
+    },
+    "missing": "This person is not available",
+    "missingBody": "Their account does not exist or is disabled, or you share no channel with them."
   },
   "audit": {
     "title": "Audit log",
@@ -2423,7 +2453,7 @@
       "groupUnlinked": "Your link of {{group}} went: you no longer manage the group",
       "skillProposal": "{{name}} proposes a skill for you to review",
       "webhookPaused": "A webhook paused: its creator lost access. It runs again with its workflow.",
-      "workflowPaused": "A workflow you own paused",
+      "workflowPaused": "A workflow paused",
       "workflowRunFailed": "A run of a workflow you own failed",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
       "storedFilesBlocked": "The malware scanner blocked files stored before they were checked",
@@ -2488,7 +2518,8 @@
       "hint": "Outside these hours do not disturb is on.",
       "days": "Days",
       "start": "From",
-      "end": "Until"
+      "end": "Until",
+      "perDay": "Your days have different hours: {{hours}}. A change here applies to every day."
     },
     "weekday": {
       "monday": {
@@ -2604,6 +2635,8 @@
       "hour": "Send at",
       "confirmed": "Your address is confirmed; the digest goes to it.",
       "pending": "We sent a link to your address. Open it to confirm the address; no digest goes before that.",
+      "refused": "The mail server refused your address on {{date}}, so no email comes. Check your address in your profile, or ask an admin. Aiyori tries this address again tomorrow at the earliest.",
+      "refusedLink": "The mail server refused your address on {{date}}, so the link to confirm it did not arrive. Check your address in your profile, or ask an admin. For a new link to the same address, change a setting here tomorrow.",
       "missed": "Email me about unread mentions and direct messages",
       "missedHint": "When one stays unread that long, outside do not disturb, without message text, to your confirmed address.",
       "interval": {
@@ -3086,7 +3119,9 @@
       "days": "Keep messages (days)",
       "hint": "0 follows the workspace ({{workspace}}); a channel can only shorten it.",
       "effectiveLabel": "Kept for",
-      "period": "Message retention"
+      "period": "Message retention",
+      "own": "The channel’s own period",
+      "asWorkspace": "None, as the workspace"
     },
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
@@ -3702,6 +3737,12 @@
     "use": {
       "used": "Used",
       "ofLimit": "{{used}} of {{limit}}"
+    },
+    "missing": {
+      "title": "Page not found",
+      "nothing": "There is no page at this address",
+      "body": "The link may be incomplete, or the page has moved.",
+      "home": "Go to Activity"
     }
   },
   "emojiAdmin": {
@@ -3755,13 +3796,13 @@
     "removeConfirm": "Remove",
     "cancel": "Cancel",
     "adopt": "Hand over an existing account",
-    "adoptBody": "An account that exists before the provider creates it is refused until you hand it over under the provider's id for the person.",
+    "adoptBody": "An account that exists before the provider creates it is refused until you hand it over under the provider's id for the person. Make an admin or a compliance account a member first.",
     "adoptPerson": "Account",
     "externalId": "The provider's id for the person (externalId)",
     "externalIdHint": "Okta: the user id. Entra ID: the object id.",
     "adoptSubmit": "Hand over",
     "adopted": "The account is now managed by the provider.",
-    "adoptConflict": "A provider manages this account already, or the id belongs to another account.",
+    "adoptConflict": "It is an admin or a compliance account, a provider manages it already, or the id belongs to another account.",
     "removeTitle": "Remove the provisioning of {{name}}?"
   },
   "holds": {
@@ -3894,6 +3935,7 @@
       "notCompared": "Key not compared",
       "notEncrypted": "Not encrypted: this message can’t be verified and is not shown.",
       "clockOff": "This device’s clock is more than 5 minutes off. Set the date and time to automatic, then send again.",
+      "plainFile": "A file of this message was attached before the channel became encrypted. Remove it and attach it again.",
       "notInGroup": "This device can’t write in the channel’s encrypted group right now. The notice below says why and what to do."
     },
     "tab": {
@@ -3953,7 +3995,8 @@
       "resetConfirmTitle": "Reset your encryption keys?",
       "resetConfirmBody": "You get a new identity key and a new, empty key backup. Every device of yours leaves the encrypted channels until a member adds it again, the other members see that your key changed, and the encrypted messages you could read so far cannot be opened again.",
       "passkeyName": "Name of the passkey",
-      "passkeyNameHint": "So you can tell your passkeys apart, such as the device it is on."
+      "passkeyNameHint": "So you can tell your passkeys apart, such as the device it is on.",
+      "haveKeys": "You already have keys, set up on another device. Nothing was changed: open your backup on this device instead."
     }
   },
   "meetings": {
@@ -4063,12 +4106,13 @@
       "callback": "Connecting a meeting tool",
       "finishing": "Connecting the channel…",
       "signInFailed": "The sign-in at the meeting tool failed or expired. Start it again.",
-      "nothingToFinish": "There is nothing to finish here. A channel's meeting transcripts are under its integrations.",
+      "nothingToFinish": "There is nothing to finish here. A channel’s meeting transcripts are in its details under Meetings.",
       "connected": "The channel is connected to {{name}}.",
-      "back": "Back to the channel's integrations",
+      "back": "Back to the channel’s meetings",
       "agent": "Agent that summarizes",
       "agentHint": "An agent that is a member of this channel.",
-      "noAgent": "None: post the transcript only"
+      "noAgent": "None: post the transcript only",
+      "toChannels": "Go to the channels"
     },
     "tab": "Meetings"
   },
@@ -4667,7 +4711,8 @@
       "retentionAbove": "Longer than the workspace's period of {{value}} days.",
       "invalid": "A value lies outside the workspace's limits.",
       "conflict": "Someone changed these limits meanwhile. Reload them and make your change again.",
-      "reload": "Reload"
+      "reload": "Reload",
+      "dataPerRunSize": "Data per run"
     },
     "tab": "Workflows",
     "list": {
@@ -4874,7 +4919,8 @@
       "unknownAgent": "An agent you cannot see",
       "newOwnTitle": "New workflow of your own",
       "fieldName": "Name of field {{n}}",
-      "fieldValue": "Value of field {{n}}"
+      "fieldValue": "Value of field {{n}}",
+      "fieldTwice": "A field above has this name already; this one is not sent."
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5027,7 +5073,7 @@
       "dayOfMonth": "Instead of weekdays.",
       "timeZone": "Needed with times, such as Europe/Vienna.",
       "everyMinutes": "Instead of times; at least the shortest interval allowed.",
-      "words": "Whole words; any of them starts it.",
+      "words": "Whole words or phrases; any of them starts it.",
       "pattern": "An RE2 pattern the message must match.",
       "command": "Without the slash, such as standup.",
       "instruction": "The only text that instructs the agent.",
@@ -5249,7 +5295,9 @@
       "move": "Move",
       "movedTo": "Moved to the end of {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "What starts it"
+      "triggerTitle": "What starts it",
+      "missing": "This workflow is not available",
+      "missingBody": "It was deleted, or you cannot open it."
     },
     "endpoints": {
       "title": "Webhook and calls",
@@ -5261,6 +5309,7 @@
       "unconfirmed": "Its calls wait: this version was saved with an API key. Confirm it to let its runs call out.",
       "confirm": "Confirm calls",
       "onlyOwner": "Only the workflow’s owner confirms its calls.",
+      "conflict": "The workflow changed in the meantime. Check where its calls go now, then confirm them.",
       "callUrl": "Calls",
       "saveBearer": "Save the token for {{url}}",
       "waiting": "{{name}} waits for you to confirm its calls",

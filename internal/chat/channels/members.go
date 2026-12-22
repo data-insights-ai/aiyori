@@ -6,16 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/chat/observing"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Join adds the caller to a public channel.
@@ -105,8 +101,9 @@ func mayAdd(a chat.Access) error {
 // channel, their membership, may have changed meanwhile. A person's
 // service account becomes a member only where its owner is
 // (docs/explanation/security.md): whoever adds it, and when it joins with
-// its own key. onlyNew leaves a member already in it as it is, without a
-// system message; added reports whether m was stored.
+// its own key. added reports whether m was stored: a member already in it
+// stays as they are, with no system message, event or audit entry, and
+// counts as in by hand now, unless onlyNew.
 func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, may func(chat.Access) error, onlyNew bool) (added bool, err error) {
 	owner, err := s.k.Accounts().ServiceAccountOwner(ctx, m.UserID)
 	if err != nil {
@@ -125,6 +122,9 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if added, err = tx.InsertNewMember(ctx, m); err != nil || (onlyNew && !added) {
 			return err
 		}
+		if !added {
+			return byHand(ctx, tx, events, m)
+		}
 		ev := chat.ChannelEvent(chat.MemberAdded, m.ChannelID)
 		ev.UserID = m.UserID
 		events.Add(ev)
@@ -133,16 +133,27 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if err := chat.PostSystem(ctx, tx, m.ChannelID, author, m.JoinedAt, system); err != nil {
 			return err
 		}
-		// In by hand now, also one who came through a group (docs/explanation/user-groups.md).
-		return tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+		_, err = tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+		return err
 	})
 	if err != nil {
 		return false, err
 	}
-	if added || !onlyNew {
+	if added {
 		s.k.Record(ctx, a.Caller, audit.MemberAdded, chat.MemberTarget(m.ChannelID, m.UserID), map[string]string{"role": string(m.Role)})
 	}
 	return added, nil
+}
+
+// byHand makes a member who came through a group one who is in by hand
+// (docs/explanation/user-groups.md) and tells the channel's readers; any
+// other member stays as they are.
+func byHand(ctx context.Context, tx Store, events *chat.Events, m chat.Member) error {
+	through, err := tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
+	if through {
+		events.Add(chat.ChannelEvent(chat.GroupLinksChanged, m.ChannelID))
+	}
+	return err
 }
 
 // ownerIsMember refuses a person's service account a channel its owner
@@ -256,11 +267,12 @@ func (s *Service) removeMember(ctx context.Context, p identity.Principal, channe
 func (s *Service) removeMemberWith(
 	ctx context.Context, p identity.Principal, channelID, userID uuid.UUID, byHand bool, guard func(context.Context, Store) error,
 ) error {
-	owned, err := s.k.Accounts().ServiceAccountsOwnedBy(ctx, userID)
+	leaving := []uuid.UUID{userID}
+	owned, err := s.k.Accounts().ServiceAccountsOf(ctx, leaving)
 	if err != nil {
 		return fmt.Errorf("look up service accounts: %w", err)
 	}
-	var dropped []uuid.UUID
+	var dropped map[uuid.UUID][]uuid.UUID
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		if guard != nil {
 			if err := guard(ctx, tx); err != nil {
@@ -268,99 +280,15 @@ func (s *Service) removeMemberWith(
 			}
 		}
 		var err error
-		if dropped, err = RemoveWithOwned(ctx, tx, events, channelID, userID, owned, s.k.Now()); err != nil || !byHand {
+		if dropped, err = RemoveWithOwned(ctx, tx, events, channelID, leaving, owned, s.k.Now()); err != nil || !byHand {
 			return err
 		}
 		return tx.MarkRemovedByHand(ctx, channelID, userID, s.k.Now())
 	})
 	if err == nil {
-		RecordOwnedLeft(ctx, s.k, p, channelID, userID, dropped)
+		RecordOwnedLeft(ctx, s.k, p, channelID, userID, dropped[userID])
 	}
 	return err
-}
-
-// RecordOwnedLeft records the service accounts RemoveWithOwned took out of
-// the channel with their owner, by p (zero for the system).
-func RecordOwnedLeft(ctx context.Context, k chat.Kernel, p identity.Principal, channelID, owner uuid.UUID, dropped []uuid.UUID) {
-	for _, id := range dropped {
-		k.Record(ctx, p, audit.MemberRemoved, chat.MemberTarget(channelID, id), map[string]string{"self": "false", "owner": owner.String()})
-	}
-}
-
-// RemoveIn takes userID out of the channel in tx at at: its observer goes,
-// the channel and the person hear it, a channel records it in a system
-// message, and what notified them of it no longer waits; the last owner
-// stays (ErrConflict). The channel is locked first.
-func RemoveIn(ctx context.Context, tx Store, events *chat.Events, channelID, userID uuid.UUID, at time.Time) error {
-	c, err := tx.ChannelForUpdate(ctx, channelID)
-	if err != nil {
-		return err
-	}
-	if err := observing.DropObserver(ctx, tx, events, c, userID); err != nil {
-		return err
-	}
-	members, err := tx.MembersOfChannel(ctx, channelID)
-	if err != nil {
-		return err
-	}
-	if lastOwner(members, userID) {
-		return fmt.Errorf("%w: the last owner cannot leave; archive the channel instead", chat.ErrConflict)
-	}
-	if c.Kind != chat.KindDirect {
-		author, system := chat.Membership(ctx, userID, false)
-		if err := chat.PostSystem(ctx, tx, channelID, author, at, system); err != nil {
-			return err
-		}
-	}
-	// The relay also ends the removed person's subscription.
-	ev := chat.ChannelEvent(chat.MemberRemoved, channelID)
-	ev.UserID = userID
-	events.Add(ev)
-	events.ToMembers([]chat.Member{{ChannelID: channelID, UserID: userID}})
-	// What notified them of the conversation no longer waits for them.
-	if err := tx.Notify(ctx, notify.Gone{UserID: userID, ChannelID: channelID}); err != nil {
-		return err
-	}
-	return tx.DeleteMember(ctx, channelID, userID)
-}
-
-// RemoveWithOwned is RemoveIn, and takes the person's own service accounts
-// (owned, from chat.Accounts.ServiceAccountsOwnedBy) out of the channel with
-// them, so none reads on where its owner no longer does. One that is the
-// channel's last owner stays: it created the channel itself. It returns
-// the accounts it took out besides userID.
-func RemoveWithOwned(
-	ctx context.Context, tx Store, events *chat.Events, channelID, userID uuid.UUID, owned []uuid.UUID, at time.Time,
-) ([]uuid.UUID, error) {
-	if err := RemoveIn(ctx, tx, events, channelID, userID, at); err != nil || len(owned) == 0 {
-		return nil, err
-	}
-	members, err := tx.MembersOfChannel(ctx, channelID)
-	if err != nil {
-		return nil, err
-	}
-	var out []uuid.UUID
-	for _, id := range owned {
-		if !slices.ContainsFunc(members, func(m chat.Member) bool { return m.UserID == id }) || lastOwner(members, id) {
-			continue
-		}
-		if err := RemoveIn(ctx, tx, events, channelID, id, at); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, nil
-}
-
-func lastOwner(members []chat.Member, userID uuid.UUID) bool {
-	owners, leaving := 0, false
-	for _, m := range members {
-		if m.Role == chat.RoleOwner {
-			owners++
-			leaving = leaving || m.UserID == userID
-		}
-	}
-	return leaving && owners == 1
 }
 
 // outsiderOfEncrypted is a caller who is not a member of an end-to-end

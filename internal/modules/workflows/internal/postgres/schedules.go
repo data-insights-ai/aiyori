@@ -128,18 +128,18 @@ const dueCandidates = 10
 // workflow lock before its row, in the order InsertRun and the owner's
 // change take them, and reads it again under both: another round that
 // fired it meanwhile has moved its next time, so it is no longer due.
-func (s *Store) DueSchedule(ctx context.Context, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {
-	ids, err := s.q(ctx).DueSchedules(ctx, gen.DueSchedulesParams{Now: now, MaxWorkflows: dueCandidates})
+func (s *Store) DueSchedule(ctx context.Context, now time.Time, skip []uuid.UUID, fire workflows.Fire) (uuid.UUID, []workflows.Run, error) {
+	ids, err := s.q(ctx).DueSchedules(ctx, gen.DueSchedulesParams{Now: now, MaxWorkflows: dueCandidates, Skip: nonNil(skip)})
 	if err != nil {
-		return false, nil, err
+		return uuid.UUID{}, nil, err
 	}
 	for _, id := range ids {
 		claimed, started, err := s.dueSchedule(ctx, id, now, fire)
 		if err != nil || claimed {
-			return claimed, started, err
+			return id, started, err
 		}
 	}
-	return false, nil, nil
+	return uuid.UUID{}, nil, nil
 }
 
 func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {

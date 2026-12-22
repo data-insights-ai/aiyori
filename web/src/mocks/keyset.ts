@@ -51,3 +51,19 @@ export function keysetPage<T extends { id: string }>(
     ? { items, nextCursor: encode(list, key(last), last.id) }
     : { items };
 }
+
+/** One page of items that stand in the server's order already, as the query
+ * asks; the cursor names the last item of the page before. */
+export function pageInOrder<T>(
+  all: readonly T[],
+  idOf: (item: T) => string,
+  query: { get: (name: 'cursor' | 'limit') => string | null },
+  size = 50,
+): { items: T[]; nextCursor?: string } {
+  const cursor = query.get('cursor');
+  const start = cursor === null ? 0 : all.findIndex((i) => idOf(i) === cursor) + 1;
+  const end = start + (Number(query.get('limit')) || size);
+  const items = all.slice(start, end);
+  const last = items.at(-1);
+  return end < all.length && last ? { items, nextCursor: idOf(last) } : { items };
+}

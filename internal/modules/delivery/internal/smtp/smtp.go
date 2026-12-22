@@ -8,6 +8,7 @@ package smtp
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -37,6 +38,9 @@ import (
 
 // ErrNotAllowed: the recipient is not on MAIL_RECIPIENT_ALLOWLIST.
 var ErrNotAllowed = fmt.Errorf("%w: %w: mail: the recipient is not on MAIL_RECIPIENT_ALLOWLIST", delivery.ErrConflict, delivery.ErrRefused)
+
+// errNamed: the recipient is an address with a name.
+var errNamed = errors.New("a name beside the address")
 
 // Mode is how TLS starts.
 type Mode string
@@ -115,7 +119,7 @@ func New(cfg Config, tlsConfig *tls.Config, dial Dialer) (*Mailer, error) {
 func (m *Mailer) Send(ctx context.Context, msg delivery.Mail) error {
 	to, err := mail.ParseAddress(msg.To)
 	if err != nil || to.Name != "" {
-		return fmt.Errorf("smtp: not an address: %w", err)
+		return fmt.Errorf("%w: smtp: not an address: %w", delivery.ErrRefused, cmp.Or(err, errNamed))
 	}
 	if len(m.cfg.Allowlist) > 0 && !slices.ContainsFunc(m.cfg.Allowlist, func(a string) bool { return strings.EqualFold(strings.TrimSpace(a), to.Address) }) {
 		return ErrNotAllowed
@@ -148,7 +152,8 @@ func (m *Mailer) send(ctx context.Context, to string, body []byte) error {
 	if err := m.deliver(c, to, body); err != nil {
 		return err
 	}
-	return c.Quit()
+	_ = c.Quit() // the server took the mail: an error of the goodbye would have it sent again
+	return nil
 }
 
 // Sends counts the mails handed to the SMTP server, by result: sent;

@@ -47,6 +47,9 @@ func issue(ctx context.Context, k identity.Kernel, in issuance) (identity.Issued
 	}
 	notice := identity.Notice{UserID: in.owner.ID, Kind: identity.NoticeAPIKeyCreated, Name: issued.Key.Name}
 	err = identity.InTxAs(ctx, k, func(ctx context.Context, tx identity.Store) error {
+		if err := stillAllowed(ctx, k, tx, in); err != nil {
+			return err
+		}
 		if err := tx.InsertAPIKey(ctx, issued.Key); err != nil {
 			return err
 		}
@@ -65,6 +68,28 @@ func issue(ctx context.Context, k identity.Kernel, in issuance) (identity.Issued
 		k.Unsent(ctx, in.by, notice)
 	}
 	return issued, nil
+}
+
+// stillAllowed locks the key's owner until tx ends and checks the account
+// as it is now: it is enabled, and its role may carry the scopes. A
+// demotion or a disabling revokes the keys it finds, so one stored behind
+// it would work again once the rights return; one that comes later waits
+// for tx and finds this key.
+func stillAllowed(ctx context.Context, k identity.Kernel, tx identity.Store, in issuance) error {
+	err := tx.LockUser(ctx, in.owner.ID)
+	var owner identity.User
+	if err == nil {
+		owner, err = tx.UserByID(ctx, in.owner.ID)
+	}
+	switch {
+	case errors.Is(err, identity.ErrNotFound):
+		return identity.ErrForbidden
+	case err != nil:
+		return fmt.Errorf("lock the key's owner: %w", err)
+	case owner.Disabled:
+		return identity.ErrForbidden
+	}
+	return checkScopes(k, in.req.Scopes, owner.Role, in.kind)
 }
 
 // PrepareConnection checks and generates the key of a provisioning
@@ -167,7 +192,7 @@ func Revoke(ctx context.Context, k identity.Kernel, p identity.Principal, id, ow
 		if err := tx.RevokeAPIKey(ctx, id, owner, k.Now()); err != nil {
 			return err
 		}
-		if err := tx.DeleteOAuthTokensOfKey(ctx, id); err != nil {
+		if err := identity.EndGrant(ctx, tx, id, k.Now()); err != nil {
 			return err
 		}
 		return emitChanged(ctx, tx, p, owner)
@@ -266,13 +291,17 @@ func IssueGrant(
 	ctx context.Context, k identity.Kernel, by identity.Principal, owner identity.User, req identity.NewAPIKey, client string,
 	also func(ctx context.Context, tx identity.Store, key identity.APIKey) error,
 ) (identity.APIKey, error) {
-	issued, err := prepare(ctx, k, issuance{by: by, owner: owner, req: req, kind: ownKey})
+	in := issuance{by: by, owner: owner, req: req, kind: ownKey}
+	issued, err := prepare(ctx, k, in)
 	if err != nil {
 		return identity.APIKey{}, err
 	}
 	key := issued.Key
 	key.ClientID = &client
 	err = identity.InTxAs(ctx, k, func(ctx context.Context, tx identity.Store) error {
+		if err := stillAllowed(ctx, k, tx, in); err != nil {
+			return err
+		}
 		if err := tx.InsertAPIKey(ctx, key); err != nil {
 			return err
 		}

@@ -30,8 +30,12 @@ type Source interface {
 	// Conversations lists the conversations of the hold's export.
 	Conversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error)
 	Conversation(ctx context.Context, id uuid.UUID) (chat.Channel, []chat.Member, error)
-	Messages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[records.HeldMessage, error]
+	// Messages reads the held messages with ids after after, by id.
+	Messages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[records.HeldMessage, error]
 	OpenFile(ctx context.Context, a chat.Attachment) (io.ReadCloser, error)
+	// Kept lists the files of what the modules keep of the conversation
+	// outside its messages (its record), those with content only.
+	Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) ([]KeptFile, error)
 	People(ctx context.Context, ids []uuid.UUID) ([]Person, error)
 	// MemberHistory lists who was added to or removed from a channel and
 	// when, oldest first, as the audit log keeps it.
@@ -92,45 +96,54 @@ type Summary struct {
 // conversation is split into parts of one event collection.
 const EventsPerFile = 10000
 
-// writer is one export being written.
+// partBytes is how much the files of one part's messages hold before the
+// next message begins another, so writing one part, which a step does not
+// interrupt, stays short.
+const partBytes = 256 << 20
+
+// writer is one export while a step writes on it.
 type writer struct {
-	ctx      context.Context
-	src      Source
-	zw       *zip.Writer
-	req      Request
-	manifest Manifest
-	people   map[uuid.UUID]Person
-	sum      Summary
+	ctx  context.Context
+	src  Source
+	head head
+	zip  *archive
+	// files are the manifest's, directory the zip directory's records and
+	// people the accounts named, of all steps; logged is how many of files
+	// earlier steps wrote, met which of people this step met first.
+	files     []File
+	logged    int
+	directory []byte
+	people    map[uuid.UUID]Person
+	met       []uuid.UUID
 	// names are the entries written, so none is written twice.
 	names map[string]bool
 }
 
-// Write writes the export of req to w, signed by signer.
-func Write(ctx context.Context, w io.Writer, src Source, req Request, signer Signer) (Summary, error) {
-	x := &writer{ctx: ctx, src: src, zw: zip.NewWriter(w), req: req, people: map[uuid.UUID]Person{}, names: map[string]bool{},
-		manifest: Manifest{Format: Format, HoldID: req.Hold.ID, ExportID: req.ExportID, CreatedAt: req.CreatedAt, KeyID: signer.KeyID(), Algorithm: Algorithm}}
-	for _, p := range req.Hold.Custodians {
-		x.people[p.ID] = p
-	}
-	if err := x.jsonEntry("hold.json", req.Hold); err != nil {
-		return x.sum, err
-	}
-	ids, err := src.Conversations(ctx, req.Hold.Rule())
-	if err != nil {
-		return x.sum, fmt.Errorf("list the conversations: %w", err)
-	}
-	for _, id := range ids {
-		if err := x.conversation(id); err != nil {
-			return x.sum, fmt.Errorf("conversation %s: %w", id, err)
+// next writes what comes next: the hold and the list of its conversations,
+// then a part of a conversation at a time, then the people; done says
+// that only the manifest is missing.
+func (x *writer) next() (done bool, err error) {
+	at := &x.head.At
+	switch {
+	case !at.Listed:
+		if err := x.jsonEntry("hold.json", x.head.Request.Hold); err != nil {
+			return false, err
 		}
+		ids, err := x.src.Conversations(x.ctx, x.head.Request.Hold.Rule())
+		if err != nil {
+			return false, fmt.Errorf("list the conversations: %w", err)
+		}
+		x.head.Conversations, at.Listed = ids, true
+		return false, nil
+	case at.Conversation < len(x.head.Conversations):
+		id := x.head.Conversations[at.Conversation]
+		if err := x.conversation(id, at); err != nil {
+			return false, fmt.Errorf("conversation %s: %w", id, err)
+		}
+		return false, nil
+	default:
+		return true, x.peopleEntry()
 	}
-	if err := x.peopleEntry(); err != nil {
-		return x.sum, err
-	}
-	if err := x.sign(signer); err != nil {
-		return x.sum, err
-	}
-	return x.sum, x.zw.Close()
 }
 
 // entry writes one file of the export through fill and lists it in the
@@ -147,7 +160,7 @@ func (x *writer) entry(name string, fill func(io.Writer) error) error {
 		return fmt.Errorf("holds/export: %s written twice", name)
 	}
 	x.names[name] = true
-	w, err := x.zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: x.req.CreatedAt})
+	w, err := x.zip.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: x.head.Request.CreatedAt})
 	if err != nil {
 		return err
 	}
@@ -155,15 +168,15 @@ func (x *writer) entry(name string, fill func(io.Writer) error) error {
 	if err := fill(h); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
-	x.manifest.Files = append(x.manifest.Files, File{Path: name, Size: h.size, SHA256: hex.EncodeToString(h.h.Sum(nil))})
+	x.files = append(x.files, File{Path: name, Size: h.size, SHA256: hex.EncodeToString(h.h.Sum(nil))})
 	return nil
 }
 
 // quarantine marks the manifest's entry of name, once written.
 func (x *writer) quarantine(name string) {
-	for i := range x.manifest.Files {
-		if x.manifest.Files[i].Path == name {
-			x.manifest.Files[i].Quarantined = true
+	for i := range x.files {
+		if x.files[i].Path == name {
+			x.files[i].Quarantined = true
 		}
 	}
 }
@@ -172,10 +185,22 @@ func (x *writer) jsonEntry(name string, v any) error {
 	return x.entry(name, func(w io.Writer) error { return json.MarshalWrite(w, v) })
 }
 
+// writeLine writes v as one line of JSON.
+func writeLine(w io.Writer, v any) error {
+	if err := json.MarshalWrite(w, v); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "\n")
+	return err
+}
+
 // sign writes the manifest and its signature, which the manifest does not
 // list.
 func (x *writer) sign(signer Signer) error {
-	raw, err := json.Marshal(x.manifest)
+	r := x.head.Request
+	raw, err := json.Marshal(Manifest{
+		Format: Format, HoldID: r.Hold.ID, ExportID: r.ExportID, CreatedAt: r.CreatedAt, KeyID: signer.KeyID(), Algorithm: Algorithm, Files: x.files,
+	})
 	if err != nil {
 		return err
 	}
@@ -184,7 +209,7 @@ func (x *writer) sign(signer Signer) error {
 		body []byte
 	}{{ManifestName, raw}, {SignatureName, signer.Sign(raw)}} {
 		name, body := f.name, f.body
-		w, err := x.zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: x.req.CreatedAt})
+		w, err := x.zip.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: x.head.Request.CreatedAt})
 		if err != nil {
 			return err
 		}
@@ -202,6 +227,7 @@ func (x *writer) known(ids []uuid.UUID) error {
 		if _, ok := x.people[id]; !ok && id != (uuid.UUID{}) {
 			missing = append(missing, id)
 			x.people[id] = Person{ID: id}
+			x.met = append(x.met, id)
 		}
 	}
 	if len(missing) == 0 {
@@ -218,10 +244,7 @@ func (x *writer) known(ids []uuid.UUID) error {
 func (x *writer) peopleEntry() error {
 	return x.entry("people.jsonl", func(w io.Writer) error {
 		for _, id := range sortedIDs(x.people) {
-			if err := json.MarshalWrite(w, x.people[id]); err != nil {
-				return err
-			}
-			if _, err := io.WriteString(w, "\n"); err != nil {
+			if err := writeLine(w, x.people[id]); err != nil {
 				return err
 			}
 		}

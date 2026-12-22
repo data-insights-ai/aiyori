@@ -9,6 +9,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -189,6 +190,6 @@ func (s *Service) ImportUnclaimed(ctx context.Context, id uuid.UUID) (bool, erro
 	if links, err := s.store.SignOnLinksOfUser(ctx, id); err != nil || len(links) > 0 {
 		return false, err
 	}
-	sessions, err := s.store.SessionsOfUser(ctx, id, s.kernel.Now())
+	sessions, err := s.store.SessionsOfUser(ctx, id, s.kernel.Now(), time.Time{}) // idle ones too
 	return err == nil && len(sessions) == 0, err
 }

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { toast } from '@data-insights-ai/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
+import { saysError } from '../../../ui/failedChanges';
 import { useDismissCommandAnswer } from '../queries';
 
 type TranslationResult = components['schemas']['TranslationResult'];
@@ -33,6 +36,7 @@ export function useShownTranslation(messageId: string): ShownTranslation | undef
 export function useTranslateMessage() {
   const queryClient = useQueryClient();
   const dismissal = useDismissCommandAnswer();
+  const { t } = useTranslation();
   return useMutation({
     mutationFn: async (input: {
       messageId: string;
@@ -46,6 +50,11 @@ export function useTranslateMessage() {
       });
       if (error) fail(error, response);
       return data;
+    },
+    // The menu that asked is gone by now: said here, not where it was.
+    onError: (error) => {
+      saysError(error);
+      toast({ title: t('agents.translation.failed') });
     },
     onSuccess: (result, input) => {
       // A new translation replaces the shown one, which stops: its answer

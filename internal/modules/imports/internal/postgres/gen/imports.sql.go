@@ -590,3 +590,21 @@ func (q *Queries) Targets(ctx context.Context, arg TargetsParams) ([]uuid.UUID, 
 	}
 	return items, nil
 }
+
+const uploading = `-- name: Uploading :execrows
+UPDATE imports.runs SET updated_at = $2 WHERE id = $1 AND state = 'uploading'
+`
+
+type UploadingParams struct {
+	ID        uuid.UUID
+	UpdatedAt time.Time
+}
+
+// A long upload says that it goes on.
+func (q *Queries) Uploading(ctx context.Context, arg UploadingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, uploading, arg.ID, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

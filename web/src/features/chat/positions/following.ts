@@ -2,8 +2,10 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
+import { keepTrying } from '../../../api/keepTrying';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
+import { accountSignal, onForgetAccount } from '../../identity';
 import { markedHere } from '../encryptedHere';
 import { type Channel, chatKeys, markedAsHere } from '../queries';
 import { heldThreads, movedThreads, refreshThreads, threadsAnew, threadsShown } from './threads';
@@ -49,11 +51,24 @@ const entryChanges = new Set(['channels.changed', 'channel.read', 'mention.added
 interface Asked {
   channels: Set<string>;
   threads: Set<string>;
+  /** The time of the account that asks (accountSignal). */
+  account: AbortSignal;
 }
 
-const cursors = new WeakMap<QueryClient, string>();
-const following = new WeakMap<QueryClient, Promise<void>>();
-const waiting = new WeakMap<QueryClient, { named: Asked; run: Promise<void> }>();
+/** How often a sync that failed is tried in all: over two minutes, or as
+ * soon as the connection is back; the next event syncs anyway. */
+const tries = 7;
+
+let cursors = new WeakMap<QueryClient, string>();
+let following = new WeakMap<QueryClient, Promise<void>>();
+let waiting = new WeakMap<QueryClient, { named: Asked; run: Promise<void> }>();
+
+// The next account follows its own positions, from the start.
+onForgetAccount(() => {
+  cursors = new WeakMap();
+  following = new WeakMap();
+  waiting = new WeakMap();
+});
 
 /** Follows the positions of the caller's conversations and followed
  * threads, refetching the entry or thread named too: one sync at a time
@@ -65,14 +80,20 @@ export function followPositions(
   named: Named = { channel: '', thread: '' },
 ): Promise<void> {
   const joined = waiting.get(queryClient);
-  const ids = joined?.named ?? { channels: new Set<string>(), threads: new Set<string>() };
+  const ids = joined?.named ?? {
+    channels: new Set<string>(),
+    threads: new Set<string>(),
+    account: accountSignal(),
+  };
   if (named.channel) ids.channels.add(named.channel);
   if (named.thread) ids.threads.add(named.thread);
   if (joined) return joined.run;
   const before = following.get(queryClient) ?? Promise.resolve();
   const run = before.then(() => {
+    ids.account.throwIfAborted();
     waiting.delete(queryClient);
-    return follow(queryClient, ids);
+    // An entry that could not be read would stand wrong until its next event.
+    return keepTrying(() => follow(queryClient, ids), ids.account, tries);
   });
   waiting.set(queryClient, { named: ids, run });
   following.set(
@@ -82,30 +103,36 @@ export function followPositions(
   return run;
 }
 
-async function follow(queryClient: QueryClient, named: Asked) {
+async function follow(queryClient: QueryClient, asked: Asked) {
+  const { account } = asked;
   const conversations = queryClient.getQueryData(chatKeys.mine) !== undefined;
   const threads = threadsShown(queryClient);
   if (!conversations && !threads) return;
   const cursor = cursors.get(queryClient);
   const { data, error, response } = await api.GET('/sync', {
     params: { query: cursor ? { cursor } : {} },
+    signal: account,
   });
   if (error) fail(error, response);
-  cursors.set(queryClient, data.cursor);
+  account.throwIfAborted();
   const hadCursor = cursor !== undefined;
-  if (threads) await followThreads(queryClient, data, named.threads);
-  if (conversations) await followConversations(queryClient, data, hadCursor, named.channels);
+  if (threads) await followThreads(queryClient, data, asked);
+  account.throwIfAborted();
+  if (conversations) await followConversations(queryClient, data, hadCursor, asked);
+  account.throwIfAborted();
+  // Only once what moved is in: a try after a failure asks for it again.
+  cursors.set(queryClient, data.cursor);
 }
 
 /** Refetches the followed threads that moved, or the lists whole. */
-async function followThreads(queryClient: QueryClient, data: Sync, named: Set<string>) {
+async function followThreads(queryClient: QueryClient, data: Sync, asked: Asked) {
   if (threadsAnew(data)) {
-    await queryClient.invalidateQueries({ queryKey: chatKeys.threads });
+    await queryClient.invalidateQueries({ queryKey: chatKeys.threads }, { throwOnError: true });
     return;
   }
-  const roots = [...new Set([...named, ...movedThreads(heldThreads(queryClient), data)])];
+  const roots = [...new Set([...asked.threads, ...movedThreads(heldThreads(queryClient), data)])];
   for (let i = 0; i < roots.length; i += 100)
-    await refreshThreads(queryClient, roots.slice(i, i + 100));
+    await refreshThreads(queryClient, roots.slice(i, i + 100), asked.account);
 }
 
 /** Refetches the entries of the conversations that moved, or the list
@@ -114,21 +141,24 @@ async function followConversations(
   queryClient: QueryClient,
   data: Sync,
   hadCursor: boolean,
-  named: Set<string>,
+  asked: Asked,
 ) {
   const list = queryClient.getQueryData<Channel[]>(chatKeys.mine);
   // A cursor that could not be continued, or a change of the list itself:
   // the list loads whole. The first sync has no cursor; its heads say
   // what moved since the list loaded.
   if (!list || (data.reset && hadCursor) || data.changes.some(wholeList)) {
-    await queryClient.invalidateQueries({ queryKey: chatKeys.mine, exact: true });
+    await queryClient.invalidateQueries(
+      { queryKey: chatKeys.mine, exact: true },
+      { throwOnError: true },
+    );
     return;
   }
   const { refetch, patch } = moved(list, data);
   if (patch.size > 0) patchEntries(queryClient, patch);
-  const ids = [...new Set([...named, ...refetch])];
+  const ids = [...new Set([...asked.channels, ...refetch])];
   for (let i = 0; i < ids.length; i += 100)
-    await refreshEntries(queryClient, ids.slice(i, i + 100));
+    await refreshEntries(queryClient, ids.slice(i, i + 100), asked.account);
 }
 
 /** A change that names no conversation: the list itself changed. */
@@ -156,7 +186,7 @@ const sameAs = (a: Head, b: Head) =>
  * a mention of the whole channel is counted, and a change of the name,
  * settings or members is not in the head: those entries refetch, as do
  * those the list lacks. */
-function asked(had: Channel | undefined, h: Head): 'skip' | 'patch' | 'refetch' {
+function askedBy(had: Channel | undefined, h: Head): 'skip' | 'patch' | 'refetch' {
   const was = had?.head;
   if (!had || !was) return 'refetch';
   if (h.seq < was.seq || sameAs(was, h)) return 'skip';
@@ -165,7 +195,7 @@ function asked(had: Channel | undefined, h: Head): 'skip' | 'patch' | 'refetch' 
 }
 
 /** What moved of the list: the entries to refetch, and those whose new
- * head alone says how they stand (patch, asked), besides those a personal
+ * head alone says how they stand (patch, askedBy), besides those a personal
  * change names (a mention counted, a read that clears the counts). */
 export function moved(
   list: Channel[],
@@ -175,7 +205,7 @@ export function moved(
   const refetch = new Set<string>();
   const patch = new Map<string, Head>();
   for (const h of sync.channels) {
-    const what = asked(byId.get(h.channelId), h);
+    const what = askedBy(byId.get(h.channelId), h);
     if (what === 'patch') patch.set(h.channelId, h);
     else if (what === 'refetch') refetch.add(h.channelId);
   }
@@ -188,7 +218,7 @@ export function moved(
 }
 
 /** Puts the heads into their entries: read once the read position is at
- * the newest message, else as it was (asked), and active, as no longer
+ * the newest message, else as it was (askedBy), and active, as no longer
  * hidden, when a message came; never a head older than the entry's,
  * which a load of the whole list in between may have brought. The time of that activity is when this browser heard of
  * it, within a second of the post; the next refetch of the entry brings
@@ -215,11 +245,15 @@ export function patched(list: Channel[], heads: Map<string, Head>, now: string):
 
 /** Refetches the entries of ids and puts them into the list: a changed
  * one in its place, a new one at the end, one the caller left out. */
-async function refreshEntries(queryClient: QueryClient, ids: string[]) {
+async function refreshEntries(queryClient: QueryClient, ids: string[], account: AbortSignal) {
   const marked = markedHere(queryClient);
-  const { data, error, response } = await api.GET('/channels', { params: { query: { id: ids } } });
+  const { data, error, response } = await api.GET('/channels', {
+    params: { query: { id: ids } },
+    signal: account,
+  });
   if (error) fail(error, response);
   const fresh = new Map(markedAsHere(data.items, await marked).map((c) => [c.id, c]));
+  account.throwIfAborted();
   queryClient.setQueryData<Channel[]>(chatKeys.mine, (list) => {
     if (!list) return list;
     const kept = list.flatMap((c) => {

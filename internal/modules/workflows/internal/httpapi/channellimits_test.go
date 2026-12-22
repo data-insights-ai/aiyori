@@ -28,6 +28,8 @@ func (ownedChannel) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, 
 	return v, nil
 }
 
+func (ownedChannel) OwnerIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 func (ownedChannel) MayCreatePolls(context.Context) error { return nil }
 
 // limitsChange is a change of a channel's limits from version.

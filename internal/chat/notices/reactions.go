@@ -12,7 +12,7 @@ import (
 
 // Notifier writes into the outbox of the transaction it is part of.
 type Notifier interface {
-	Notify(ctx context.Context, m notify.Message) error
+	Notify(ctx context.Context, messages ...notify.Message) error
 }
 
 // ReactionsChanged asks notify, in the transaction that adds or takes back

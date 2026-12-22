@@ -17,7 +17,8 @@ const call = /^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/;
  * The composer's `/` menu: while the text is a slash and a name without a
  * space, the channel's commands whose name starts with it; taking one
  * completes it to `/name `. `match` says which command a sent text runs;
- * an unknown or withheld `/word` runs none and is posted as written. `ready` says the
+ * an unknown or withheld `/word` runs none, and the composer asks before
+ * it posts one. `ready` says the
  * commands are known (or failed to load).
  */
 export function useSlashMenu(channelId: string, withheld: (name: string) => boolean) {

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Fact, FactList, Loading, Stack } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { SettingsSection } from '../../../ui/page/settings';
+import { SettingsSection, useSettingsDraft } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import { NumberField } from '../../workspace/settings';
 import { useDays, type RetentionPolicy, useRetentionPolicy, useSetRetentionPolicy } from '..';
@@ -22,13 +21,36 @@ export function RetentionPanel() {
   );
 }
 
+/** The periods as typed. */
+interface Draft {
+  messageDays: string;
+  notificationReadDays: string;
+  notificationDays: string;
+}
+
+const draftOf = (p: RetentionPolicy): Draft => ({
+  messageDays: String(p.messageDays),
+  notificationReadDays: String(p.notificationReadDays),
+  notificationDays: String(p.notificationDays),
+});
+
+/** The three periods are stored as one: one left alone is sent as it is
+ * stored now, not as it was when the form opened. */
+const changeOn = (now: RetentionPolicy) => (draft: Draft, base: RetentionPolicy) => {
+  const period = (key: keyof Draft) =>
+    Number(draft[key]) === base[key] ? now[key] : Number(draft[key]);
+  return {
+    messageDays: period('messageDays'),
+    notificationReadDays: period('notificationReadDays'),
+    notificationDays: period('notificationDays'),
+  };
+};
+
 function RetentionForm({ policy }: { policy: RetentionPolicy }) {
   const { t } = useTranslation();
   const days = useDays();
   const save = useSetRetentionPolicy();
-  const [messages, setMessages] = useState(String(policy.messageDays));
-  const [read, setRead] = useState(String(policy.notificationReadDays));
-  const [all, setAll] = useState(String(policy.notificationDays));
+  const { draft, set, section } = useSettingsDraft(policy, draftOf, changeOn(policy), save);
   return (
     <SettingsSection
       title={t('compliance.retention.periods')}
@@ -50,50 +72,40 @@ function RetentionForm({ policy }: { policy: RetentionPolicy }) {
           </p>
         </Stack>
       }
-      onEdit={() => {
-        setMessages(String(policy.messageDays));
-        setRead(String(policy.notificationReadDays));
-        setAll(String(policy.notificationDays));
-        save.reset();
-      }}
-      onSave={(done) => {
-        save.mutate(
-          {
-            messageDays: Number(messages),
-            notificationReadDays: Number(read),
-            notificationDays: Number(all),
-          },
-          { onSuccess: done },
-        );
-      }}
-      saving={save.isPending}
+      {...section}
     >
       <NumberField
         id="retention-messages"
         label={t('compliance.retention.messages')}
         hint={t('compliance.retention.messagesHint')}
-        value={messages}
+        value={draft.messageDays}
         min={0}
         max={36500}
-        onChange={setMessages}
+        onChange={(v) => {
+          set({ messageDays: v });
+        }}
       />
       <NumberField
         id="retention-read"
         label={t('compliance.retention.read')}
         hint={t('compliance.retention.readHint')}
-        value={read}
+        value={draft.notificationReadDays}
         min={1}
         max={3650}
-        onChange={setRead}
+        onChange={(v) => {
+          set({ notificationReadDays: v });
+        }}
       />
       <NumberField
         id="retention-all"
         label={t('compliance.retention.all')}
         hint={t('compliance.retention.allHint')}
-        value={all}
+        value={draft.notificationDays}
         min={1}
         max={3650}
-        onChange={setAll}
+        onChange={(v) => {
+          set({ notificationDays: v });
+        }}
       />
       <ErrorText error={save.error} invalid={t('compliance.invalid')} />
     </SettingsSection>

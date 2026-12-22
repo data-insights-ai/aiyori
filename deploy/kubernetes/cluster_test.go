@@ -20,20 +20,18 @@ func runCluster(t *testing.T, recorded, version string, wantOK bool) (calls, app
 	t.Helper()
 	dir := t.TempDir()
 	log, appliedFile, kubectl := filepath.Join(dir, "kubectl.log"), filepath.Join(dir, "applied"), filepath.Join(dir, "kubectl")
-	writeTestFile(t, kubectl, `#!/bin/sh
-echo "$*" >>`+log+`
+	writeTestScript(t, kubectl, `echo "$*" >>`+log+`
 case "$*" in *" -f -"*) cat >>`+appliedFile+` ;; esac
 case "$*" in
 "-n aiyori-platform get configmap cluster-release --ignore-not-found -o jsonpath={.data.version}")
 	case "`+recorded+`" in forbidden) echo "`+forbidden+`" >&2; exit 1 ;; *) echo "`+recorded+`" ;; esac ;;
 esac
 `)
-	if err := os.Chmod(kubectl, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	bin := filepath.Join(dir, "bin")
+	writeGoShim(t, bin, "overlays/cluster")
 	cmd := exec.CommandContext(t.Context(), "deploy/kubernetes/cluster.sh", "deploy/kubernetes/overlays/cluster", version)
 	cmd.Dir = "../.."
-	cmd.Env = append(os.Environ(), "KUBECTL="+kubectl)
+	cmd.Env = append(os.Environ(), "KUBECTL="+kubectl, "PATH="+bin+":"+os.Getenv("PATH"))
 	b, err := cmd.CombinedOutput()
 	if (err == nil) != wantOK {
 		t.Fatalf("cluster.sh: %v, want success %v:\n%s", err, wantOK, b)
@@ -53,6 +51,7 @@ esac
 // Established, and only then the release recorded; on a new cluster, and
 // again with the same release.
 func TestClusterAppliesItsPartAndRecordsTheRelease(t *testing.T) {
+	t.Parallel()
 	for _, recorded := range []string{"", "v0.4.1", "v0.4.2"} {
 		calls, applied, _ := runCluster(t, recorded, "v0.4.2", true)
 		inOrder(t, calls, "apply --server-side -f -",
@@ -69,6 +68,7 @@ func TestClusterAppliesItsPartAndRecordsTheRelease(t *testing.T) {
 // (also one of several lines), or one that cannot be read is refused before anything is applied: newer instances may
 // use what the older CRDs lack.
 func TestClusterRefusesToGoBack(t *testing.T) {
+	t.Parallel()
 	for recorded, want := range map[string]string{
 		"v0.5.0": "newer than v0.4.2", "v0.5;x": "no vX.Y.Z", "v0.4.2\nv0.5.0": "no vX.Y.Z", "forbidden": forbidden,
 	} {
@@ -86,6 +86,7 @@ const forbidden = `Error from server (Forbidden): configmaps cluster-release is 
 // in aiyori-platform, the record of cluster.sh, and nothing more: a
 // platform upgrades without an RBAC step of its own.
 func TestClusterLetsTheDeployerReadItsRecord(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "overlays/cluster")
 	var role, binding *object
 	for i, o := range objects {

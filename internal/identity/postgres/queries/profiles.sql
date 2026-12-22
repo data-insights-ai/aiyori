@@ -7,16 +7,17 @@ SELECT * FROM identity.profiles WHERE user_id = ANY(@ids::uuid[]);
 -- name: ChangeProfile :exec
 -- Writes the fields given (NULL leaves one as it is), so two changes at
 -- once both hold.
-INSERT INTO identity.profiles AS p (user_id, title, pronouns, time_zone, phone, email_visible, updated_at)
+INSERT INTO identity.profiles AS p (user_id, title, pronouns, time_zone, time_zone_hidden, phone, email_visible, updated_at)
 VALUES (
     @user_id, coalesce(sqlc.narg(title)::text, ''), coalesce(sqlc.narg(pronouns)::text, ''),
-    coalesce(sqlc.narg(time_zone)::text, ''), coalesce(sqlc.narg(phone)::text, ''),
+    coalesce(sqlc.narg(time_zone)::text, ''), coalesce(sqlc.narg(time_zone_hidden)::boolean, false), coalesce(sqlc.narg(phone)::text, ''),
     coalesce(sqlc.narg(email_visible)::boolean, false), @updated_at
 )
 ON CONFLICT (user_id) DO UPDATE SET
     title = coalesce(sqlc.narg(title)::text, p.title),
     pronouns = coalesce(sqlc.narg(pronouns)::text, p.pronouns),
     time_zone = coalesce(sqlc.narg(time_zone)::text, p.time_zone),
+    time_zone_hidden = coalesce(sqlc.narg(time_zone_hidden)::boolean, p.time_zone_hidden),
     phone = coalesce(sqlc.narg(phone)::text, p.phone),
     email_visible = coalesce(sqlc.narg(email_visible)::boolean, p.email_visible),
     updated_at = excluded.updated_at;

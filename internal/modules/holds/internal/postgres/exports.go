@@ -73,6 +73,7 @@ func (s *Exports) SaveExport(ctx context.Context, e export.Export) error {
 		Sha256: e.SHA256, KeyID: e.KeyID, Messages: safecast.IntToInt32(e.Summary.Messages), Files: safecast.IntToInt32(e.Summary.Files),
 		Conversations: safecast.IntToInt32(e.Summary.Conversations),
 		DownloadedBy:  idPtr(e.DownloadedBy), DownloadedAt: timePtr(e.DownloadedAt),
+		Steps: safecast.IntToInt32(e.Steps), Failures: safecast.IntToInt32(e.Failures), ProgressedAt: timePtr(e.ProgressedAt),
 	})
 }
 
@@ -80,6 +81,11 @@ func (s *Exports) SaveExport(ctx context.Context, e export.Export) error {
 func (s *Exports) Stale(ctx context.Context, before time.Time) ([]export.Export, error) {
 	rows, err := s.q(ctx).StaleExports(ctx, &before)
 	return toExports(rows), err
+}
+
+// Stalled implements export.Store.
+func (s *Exports) Stalled(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	return s.q(ctx).StalledExports(ctx, before)
 }
 
 // Enqueue implements export.Store; in InTx.
@@ -114,5 +120,6 @@ func toExport(r gen.HoldsExport) export.Export {
 		FinishedAt: maybe.Value(r.FinishedAt), Size: r.Size, Parts: int(r.Parts), SHA256: r.Sha256, KeyID: r.KeyID,
 		Summary:      export.Summary{Messages: int(r.Messages), Files: int(r.Files), Conversations: int(r.Conversations)},
 		DownloadedBy: maybe.Value(r.DownloadedBy), DownloadedAt: maybe.Value(r.DownloadedAt),
+		Steps: int(r.Steps), Failures: int(r.Failures), ProgressedAt: maybe.Value(r.ProgressedAt),
 	}
 }

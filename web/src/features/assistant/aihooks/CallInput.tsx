@@ -2,9 +2,11 @@
 import { Notice, NoticeBody, NoticeText, NoticeTitle } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { zoned } from '../../../ui/when';
 import { visible } from '..';
 import { useTimeZone } from '../../people';
+import { useClock } from '../../people/preferences';
 
 type Input = Record<string, unknown>;
 
@@ -123,14 +125,15 @@ function Value({ field, value, allDay }: { field: Field; value: unknown; allDay:
 function When({ value, allDay }: { value: string; allDay: boolean }) {
   const { i18n } = useTranslation();
   const zone = useTimeZone();
+  const clock = useClock();
   // A whole day is the date as written, whatever the zone.
   const at = new Date(allDay ? `${value.slice(0, 10)}T00:00:00Z` : value);
   if (Number.isNaN(at.getTime())) return value;
   return at.toLocaleString(
-    i18n.language,
+    regional(i18n.language),
     allDay
       ? { dateStyle: 'full', timeZone: 'UTC' }
-      : { dateStyle: 'full', timeStyle: 'short', ...zoned(zone) },
+      : { dateStyle: 'full', timeStyle: 'short', ...zoned(zone), ...clock },
   );
 }
 

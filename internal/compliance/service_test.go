@@ -163,56 +163,6 @@ func TestTheSweepAppliesEveryPolicy(t *testing.T) {
 	}
 }
 
-// A deletion records what each part reads first, erases identity, then
-// the parts that act in the person's name, chat, notify and the other
-// parts, each with what it kept, and is in the audit log; one that stops
-// half way is finished by the next sweep from what was recorded; a
-// refused one erases nothing.
-func TestDeletingAnAccountAndFinishingItLater(t *testing.T) {
-	h := newHarness(t, nil)
-	ctx := as(identity.RoleMember)
-	h.modules.Fail = map[string]error{"notifications": errors.New("database down")}
-	if _, err := h.service.DeleteMyAccount(ctx); err == nil {
-		t.Fatal("a failed step went unnoticed")
-	}
-	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 1 || string(pending[0].Kept["data"]) != `["kept"]` {
-		t.Fatalf("pending %+v, want the deletion kept with what the parts read", pending)
-	}
-	h.modules.Fail, h.data.Kept = nil, []byte(`["changed"]`)
-	if _, err := h.service.Sweep(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 0 {
-		t.Errorf("pending %v after the sweep", pending)
-	}
-	want := []string{"identity", "acting", "chat", "notifications", "identity", "acting", "chat", "notifications", "data"}
-	if !slices.Equal(h.modules.Calls, want) {
-		t.Errorf("calls %v, want %v", h.modules.Calls, want)
-	}
-	if len(h.data.Erased) != 1 || string(h.data.Erased[0]) != `["kept"]` {
-		t.Errorf("the data part erased with %q, want what it read when the deletion began", h.data.Erased)
-	}
-	if len(h.modules.Entries) != 1 || h.modules.Entries[0].Action != audit.UserDeleted {
-		t.Errorf("audit %+v", h.modules.Entries)
-	}
-
-	h.modules.Calls, h.modules.Refuse = nil, identity.ErrForbidden
-	if _, err := h.service.DeleteAccount(ctx, uuid.NewV7()); !errors.Is(err, identity.ErrForbidden) || len(h.modules.Calls) != 0 {
-		t.Errorf("a refused deletion: %v, calls %v", err, h.modules.Calls)
-	}
-	h.modules.Calls, h.data.Erased = nil, nil
-	h.modules.Refuse, h.modules.Fail = nil, map[string]error{"identity": identity.ErrInvalidInput}
-	if _, err := h.service.DeleteMyAccount(ctx); !errors.Is(err, identity.ErrInvalidInput) {
-		t.Errorf("the last admin: %v", err)
-	}
-	if len(h.data.Erased) != 0 || !slices.Equal(h.modules.Calls, []string{"identity"}) {
-		t.Errorf("a refused account deletion erased the parts (calls %v)", h.modules.Calls)
-	}
-	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 0 {
-		t.Errorf("a refused erasure stays pending: %v", pending)
-	}
-}
-
 // The export is the caller's own, with every part's fields, and goes to
 // the audit log.
 func TestTheExportIsTheCallersOwn(t *testing.T) {
@@ -258,35 +208,6 @@ func (f fields) Items(name string, items iter.Seq2[any, error]) {
 		all = append(all, v)
 	}
 	f[name] = all
-}
-
-// An erasure of a person a legal hold covers names what it kept (GDPR
-// Art. 17(3)(e)), and the audit entry says so; without a hold it keeps
-// nothing more.
-func TestAnErasureNamesWhatAHoldKeeps(t *testing.T) {
-	person := uuid.NewV7()
-	h := newHarness(t, compliancetest.Hold{
-		Now:       chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{person}}},
-		Custodian: 1,
-	})
-	h.modules.Held = records.HeldCounts{Messages: 4, Reactions: 2}
-	kept, err := h.service.DeleteAccount(as(identity.RoleAdmin), person)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []compliance.Kept{{Item: compliance.KeptMessages, Count: 4}, {Item: compliance.KeptReactions, Count: 2}, {Item: compliance.KeptCustodian, Count: 1}}
-	if !slices.Equal(kept, want) {
-		t.Errorf("kept %+v, want %+v", kept, want)
-	}
-	if e := h.modules.Entries; len(e) != 1 || e[0].Details["kept.messages"] != "4" || e[0].Details["kept.custodian"] != "1" {
-		t.Errorf("audit %+v", e)
-	}
-
-	free := newHarness(t, nil)
-	free.modules.Held = records.HeldCounts{Messages: 4}
-	if kept, err := free.service.DeleteAccount(as(identity.RoleAdmin), uuid.NewV7()); err != nil || len(kept) != 0 {
-		t.Errorf("without a hold: %+v, %v", kept, err)
-	}
 }
 
 // A run a person asked an assistant for is theirs in their export.

@@ -27,20 +27,35 @@ func (s *Service) DisableUser(ctx context.Context, userID uuid.UUID) (identity.U
 	if err != nil {
 		return identity.User{}, err
 	}
-	var guard func(context.Context, identity.Store) error
-	if target.Role == identity.RoleAdmin && target.Kind == identity.KindPerson {
-		guard = func(ctx context.Context, tx identity.Store) error {
-			if err := keepsAnAdmin(ctx, tx, p.UserID, userID, identity.RoleMember); err != nil {
-				return err
-			}
-			return waysin.KeepsEmergencyAccess(ctx, tx, userID)
-		}
-	}
+	guard := func(ctx context.Context, tx identity.Store) error { return stillDisables(ctx, tx, p, target) }
 	u, err := Disable(ctx, s.kernel, userID, guard)
 	if err == nil {
 		s.kernel.Record(ctx, p, audit.UserDisabled, identity.UserTarget(userID), nil)
 	}
 	return u, err
+}
+
+// stillDisables checks in tx, for a person, what disabling an admin asks
+// (checkDisable), with the admins locked and the role read again: they may
+// have been made an admin since.
+func stillDisables(ctx context.Context, tx identity.Store, p identity.Principal, target identity.User) error {
+	if target.Kind != identity.KindPerson {
+		return nil
+	}
+	if _, err := tx.LockAdmins(ctx); err != nil {
+		return fmt.Errorf("lock the admins: %w", err)
+	}
+	now, err := tx.UserByID(ctx, target.ID)
+	if err != nil || now.Role != identity.RoleAdmin {
+		return err
+	}
+	if p.ViaKey() {
+		return identity.ErrForbidden
+	}
+	if err := keepsAnAdmin(ctx, tx, p.UserID, target.ID, identity.RoleMember); err != nil {
+		return err
+	}
+	return waysin.KeepsEmergencyAccess(ctx, tx, target.ID)
 }
 
 // EndAccess ends a disabled account's sessions and keys; it leaves the

@@ -14,6 +14,7 @@ import { api, searchPage } from '../../api/client';
 import { useSettled } from '../../ui/settled';
 import type { components } from '../../api/schema.gen';
 import { fail, isSignInAgain } from '../../api/problem';
+import { endAccount } from './accountTime';
 import { confirmItsYou, freshly } from './confirm';
 import { restartRealtime } from '../../realtime/source';
 import { ceremonies } from './webauthn';
@@ -161,6 +162,7 @@ export function onForgetAccount(forget: (signedIn: boolean) => void) {
  * of dropped: dropped, it would leave its observer on a query the cache no
  * longer holds, deaf to every later change, such as a new theme. */
 export async function forgetAccount(queryClient: QueryClient, keepMe = false) {
+  endAccount();
   await queryClient.cancelQueries();
   // A change started as the previous account must not write into the new
   // one's cache, nor resume once online under the new one's cookie.
@@ -187,6 +189,7 @@ function useReset() {
 export function useSignedOut() {
   const queryClient = useQueryClient();
   return async () => {
+    endAccount();
     await queryClient.cancelQueries();
     queryClient.setQueryData(identityKeys.me, null);
   };

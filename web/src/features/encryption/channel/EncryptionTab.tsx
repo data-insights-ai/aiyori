@@ -31,7 +31,9 @@ export function EncryptionTab({ channel }: { channel: Channel }) {
   const state = useChannelState(channel.id);
   if (status.isPending || state.isPending) return <Loading label={t('encryption.loading')} />;
   const s = state.data;
-  if (!status.data?.device || !s)
+  if (status.data === undefined || s === undefined)
+    return <ErrorText error={status.error ?? state.error} />;
+  if (!status.data.device || !s)
     return (
       <p className="hint">
         <TextLink render={<Link to="/settings/encryption" />}>

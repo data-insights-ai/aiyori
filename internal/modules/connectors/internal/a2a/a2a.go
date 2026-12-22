@@ -25,6 +25,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 )
 
@@ -252,7 +253,8 @@ func hostOf(raw string) string {
 	return u.Host
 }
 
-// bounded is parts as texts, at most left bytes in all: text as it is,
+// bounded is parts as texts, at most left bytes of valid
+// UTF-8 in all: text as it is,
 // data as JSON, a file by its name and type alone.
 func bounded(parts []part, left int) []string {
 	var out []string
@@ -261,11 +263,11 @@ func bounded(parts []part, left int) []string {
 		if t == "" {
 			continue
 		}
-		if len(t) > left {
-			t = t[:left]
+		cut := identity.Truncate(t, left)
+		if cut != "" {
+			out = append(out, cut)
 		}
-		out = append(out, t)
-		if left -= len(t); left == 0 {
+		if left -= len(cut); len(cut) < len(t) || left == 0 {
 			break
 		}
 	}

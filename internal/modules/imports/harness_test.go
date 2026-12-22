@@ -12,6 +12,7 @@ import (
 	"image/color/palette"
 	"image/gif"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -119,7 +120,8 @@ func (p *people) ImportTargetsOf(ctx context.Context, ids []uuid.UUID) ([]identi
 type harness struct {
 	t      *testing.T
 	store  *importstest.Store
-	blobs  *membackend.Backend
+	blobs  *keeping
+	logged bytes.Buffer
 	people *people
 	chats  *chat.Service
 	parts  chattest.Chats
@@ -136,12 +138,14 @@ type harness struct {
 	now   time.Time
 	// tick is how far the clock moves on each reading; zero stops it.
 	tick time.Duration
+	// bubble makes the clock the one of the test's synctest bubble.
+	bubble bool
 }
 
 // newHarness is a workspace with an admin; emojiCaps set the emoji module's caps.
 func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoji.Ports)) *harness {
 	h := &harness{
-		t: t, store: importstest.NewStore(), blobs: membackend.New(), audit: &audittest.Recorder{},
+		t: t, store: importstest.NewStore(), blobs: &keeping{Backend: membackend.New()}, audit: &audittest.Recorder{},
 		now: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC),
 	}
 	adminID := uuid.NewV7()
@@ -151,6 +155,9 @@ func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoj
 		accounts: chattest.Accounts{adminID: true}, admin: adminID,
 	}
 	clock := func() time.Time {
+		if h.bubble {
+			return time.Now()
+		}
 		h.now = h.now.Add(h.tick)
 		return h.now
 	}
@@ -162,7 +169,7 @@ func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoj
 	ports := imports.Ports{
 		Store: h.store, Blobs: h.blobs, People: h.people, Mapping: dying{h.mapping, h},
 		Chats: importing.New(h.chats, chatStore), Audit: h.audit, Own: h.own,
-		Detect: http.DetectContentType, Now: clock,
+		Detect: http.DetectContentType, Now: clock, Log: slog.New(slog.NewTextHandler(&h.logged, nil)),
 	}
 	emojiPorts := emoji.Ports{Store: emojitest.NewStore(), Blobs: h.blobs, Chat: files.New(h.chats, chatStore), Now: clock}
 	for _, set := range emojiCaps {

@@ -144,7 +144,25 @@ check pass.
   (`src/api/`). A read runs up to three times more, and again when
   realtime connects or the browser comes back online; `ErrorText` says
   the server could not be reached, not that something went wrong. A
-  change is never sent again by itself: the person does it again.
+  change is never sent again by itself: the person does it again. Only
+  what the person does not see failing tries again until it is through
+  (`keepTrying`): saving a draft, and following what moved in the
+  conversation list.
+- What a change must clean up after itself goes into the mutation's own
+  callbacks, or after `mutateAsync`, never into the callbacks given to
+  `mutate()`: those are skipped once the component is gone (ESLint
+  refuses clean-up there).
+- What outlives its component (a draft being saved, a message or a file
+  on its way) belongs to the account that began it: it takes
+  `accountSignal()` as it starts, hands it to its requests and checks it
+  after every wait, so it ends as the person signs out or another one is
+  signed in, also in another tab (`src/features/identity/accountTime.ts`,
+  `otherTabs.ts`).
+- A change that fails is said where it was made (`ErrorText`,
+  `failureText`, or `saysError` beside words of its own). One that
+  nothing on the page says is said by a toast (`src/ui/failedChanges.ts`,
+  wired in `src/app/queryClient.ts`); a change the app makes by itself
+  carries `meta: quietChange` and fails silently.
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes
@@ -322,8 +340,16 @@ build: try it with `make dev-up` or the e2e `pwa` project.
   (`RequiredUpdate`, `src/app/release/`); a patch keeps the offer.
 - Signing out, deleting the account and an ended session clear the
   caches.
-- Offline, queries pause and the page says so; a message waits in the
-  composer.
+- Offline, queries pause and the page says so. The composer empties as a
+  message leaves it; the messages of a place go out one after the other,
+  offline once the connection is back, and one that fails gives its text
+  and what it took along back, before what was written since
+  (`chat/composer/sending`). Text, files and choices are kept by place
+  (`src/ui/keptState.ts`), so nothing of this depends on the composer
+  being shown.
+- A message is read while the person looks at it: the window visible and
+  with the focus (`useAttended`), so one that comes behind another window
+  alerts.
 - The tab decides its own alerts in one place (`useAlerts`); a device
   that receives push shows no browser alert of its own.
 
@@ -349,7 +375,8 @@ handlers.
 - Each feature keeps its handlers, state and seed data in its `mocks/`,
   loaded by its manifest; `src/mocks/handlers.ts` collects them.
 - A mock behaves as the server does for the rules the page depends on:
-  access, paging, search syntax, limits.
+  access, paging (`src/mocks/paging.test.ts` pages every list of the
+  contract), search syntax, limits.
 - An API change updates the owning feature's mocks in the same change.
 - Sign in with `/join#mock-invite`. `VITE_MOCK_SCALE=large` seeds the
   server's maximums (`src/mocks/scale.ts`).

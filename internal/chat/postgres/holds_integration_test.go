@@ -141,7 +141,7 @@ func TestADeletionWaitsForAHoldBeingCreatedInPostgreSQL(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	for h, err := range kept.HeldMessages(t.Context(), holds.Now[0], uuid.UUID{}) {
+	for h, err := range kept.HeldMessages(t.Context(), holds.Now[0], uuid.UUID{}, uuid.UUID{}) {
 		if err != nil || h.Deletion == nil || len(h.Versions) != 1 {
 			t.Errorf("the deletion that waited kept %+v, %v", h, err)
 		}
@@ -151,7 +151,7 @@ func TestADeletionWaitsForAHoldBeingCreatedInPostgreSQL(t *testing.T) {
 func collectHeld(t *testing.T, kept *records.Service, hold chat.Hold) []records.HeldMessage {
 	t.Helper()
 	var out []records.HeldMessage
-	for m, err := range kept.HeldMessages(t.Context(), hold, uuid.UUID{}) {
+	for m, err := range kept.HeldMessages(t.Context(), hold, uuid.UUID{}, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}

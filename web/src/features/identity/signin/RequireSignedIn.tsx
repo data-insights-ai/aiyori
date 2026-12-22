@@ -8,7 +8,7 @@ import {
   NoticeTitle,
 } from '@data-insights-ai/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate } from '@tanstack/react-router';
+import { Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,8 +16,8 @@ import type { components } from '../../../api/schema.gen';
 import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
-import { forgetAccount, useMe } from '..';
-import { rememberAfterSignIn } from './afterSignIn';
+import { forgetAccount, useAgreeWithTabs, useMe } from '..';
+import { forgetAfterSignIn, rememberAfterSignIn } from '../afterSignIn';
 import { forgetPersonalStorage } from './personalStorage';
 
 type User = components['schemas']['User'];
@@ -50,23 +50,11 @@ export function RequireSignedIn({
     forgetPersonalStorage();
     void forgetAccount(queryClient, true);
   }, [signedOut, queryClient]);
-  // A session that died quietly in this tab while another tab signed in as
-  // someone else: the next refetch of me is that person, with this tab's
-  // cache still the first one's. Nothing renders for them until it is gone.
-  const account = me.data?.id;
-  const [shown, setShown] = useState(account);
-  const switched = shown !== undefined && account !== undefined && shown !== account;
-  if (!switched && shown !== account) setShown(account);
+  const { switched, last } = useSwitched(me.data?.id);
+  const known = me.data?.id !== undefined;
   useEffect(() => {
-    if (!switched) return;
-    let current = true;
-    void forgetAccount(queryClient, true).then(() => {
-      if (current) setShown(account);
-    });
-    return () => {
-      current = false;
-    };
-  }, [switched, account, queryClient]);
+    if (known) forgetAfterSignIn();
+  }, [known]);
   if (switched) return <Loading label={t('ui.loading')} shape="app" />;
   if (me.isPending && me.fetchStatus === 'paused') return offline;
   if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;
@@ -77,10 +65,7 @@ export function RequireSignedIn({
   // return to the tab while realtime was down) leaves the app as it is,
   // instead of putting the error in its whole place.
   if (me.isError && me.data === undefined) return <ErrorText error={me.error} />;
-  if (!me.data) {
-    rememberAfterSignIn(window.location.pathname + window.location.search);
-    return <Navigate to="/sign-in" />;
-  }
+  if (!me.data) return <ToSignIn last={last} />;
   if (texts === 'failed')
     return (
       <Notice tone="danger">
@@ -101,6 +86,17 @@ export function RequireSignedIn({
     );
   if (texts === 'loading') return <Loading label={t('ui.loading')} shape="app" />;
   return children(me.data);
+}
+
+/** Goes to sign in, and keeps the page asked for until then: the one it
+ * was first shown on, as the address changes before the sign-in page has
+ * loaded. `last` is who was signed in on it. */
+function ToSignIn({ last }: { last: string | undefined }) {
+  const [asked] = useState(() => window.location.pathname + window.location.search);
+  useEffect(() => {
+    rememberAfterSignIn(asked, last);
+  }, [asked, last]);
+  return <Navigate to="/sign-in" />;
 }
 
 /** Loads the signed-in texts; the sign-in page needs none of them, so a
@@ -125,4 +121,33 @@ function useSignedInTexts(): 'loading' | 'ready' | 'failed' {
     };
   }, [state]);
   return state;
+}
+
+/** Whether another person is signed in than the page showed `last`, until
+ * the account is forgotten and the page is home: the address was the last
+ * one's. */
+function useSwitched(account: string | undefined) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  // A session that died quietly in this tab while another tab signed in as
+  // someone else: the next refetch of me is that person, with this tab's
+  // cache still the first one's. Nothing renders for them until it is gone.
+  const [shown, setShown] = useState(account);
+  const switched = shown !== undefined && account !== undefined && shown !== account;
+  // While it is asked anew (useAgreeWithTabs), the one shown last stays known.
+  if (!switched && account !== undefined && shown !== account) setShown(account);
+  useAgreeWithTabs(account);
+  useEffect(() => {
+    if (!switched) return;
+    let current = true;
+    void forgetAccount(queryClient, true)
+      .then(() => navigate({ to: '/', replace: true }))
+      .then(() => {
+        if (current) setShown(account);
+      });
+    return () => {
+      current = false;
+    };
+  }, [switched, account, queryClient, navigate]);
+  return { switched, last: shown };
 }

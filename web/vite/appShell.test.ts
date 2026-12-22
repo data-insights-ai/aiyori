@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { dynamicFiles, shellFiles, themeColours } from './appShell';
+import { appShell, dynamicFiles, shellFiles, themeColours } from './appShell';
 
 // The api draws the installed app's icons on the page's ground and names
 // it in its manifest; it has no design system to read, so it keeps the
@@ -16,6 +16,29 @@ test("the api names the design system's ground", () => {
   expect(constant, 'update AppGround in internal/identity/pictures/logosquare.go').toBe(
     themeColours().light.toLowerCase(),
   );
+});
+
+// The mock mode serves mock-public/, so the app's own icons, which the
+// banner for the Home Screen shows, come from the plugin.
+test('the dev server serves the app icons in every mode', () => {
+  const served = new Map<string, (...args: unknown[]) => void>();
+  const { configureServer } = appShell();
+  if (typeof configureServer !== 'function') throw new Error('no configureServer');
+  void configureServer.call(
+    {} as never,
+    {
+      middlewares: {
+        use: (path: string, handle: (...args: unknown[]) => void) => served.set(path, handle),
+      },
+    } as never,
+  );
+  const res = { setHeader: vi.fn(), end: vi.fn() };
+  const next = vi.fn();
+  served.get('/icons')?.({ url: '/apple-touch-icon.png' }, res, next);
+  expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'image/png');
+  expect(res.end).toHaveBeenCalledOnce();
+  served.get('/icons')?.({ url: '/none.png' }, res, next);
+  expect(next).toHaveBeenCalledOnce();
 });
 
 // The manifest and iOS's icon carry the workspace's name and logo from the

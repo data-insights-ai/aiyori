@@ -13,6 +13,7 @@ import { matchOnly } from '../../test/media';
 import { mockAddedByBob } from '../../features/chat/mocks/chat';
 import { state } from '../../features/chat/mocks/chatState';
 import { mockAccounts, resetIdentityMock } from '../../features/identity/mocks/identity';
+import { api } from '../../api/client';
 import { server } from '../../mocks/server';
 import { failingPreferenceChanges } from '../../features/people/mocks/preferences';
 import { mockRealtime } from '../../mocks/realtime';
@@ -288,4 +289,18 @@ test('the phone frame keeps the push subscription fresh on every screen, not onl
   const client = withSubscriptions();
   renderShell('/threads', client);
   await expectPushKept();
+});
+
+test('on a phone a profile without a time zone takes the device’s on every screen, not only the start', async () => {
+  matchOnly('(max-width: 720px)');
+  const { ada } = renderShell('/threads');
+  const zone = async () => {
+    const path = { userId: ada.id };
+    const { data } = await api.GET('/users/{userId}/profile', { params: { path } });
+    return data?.timeZone;
+  };
+  expect(await screen.findByRole('heading', { name: 'Page' })).toBeInTheDocument();
+  await waitFor(async () => {
+    expect(await zone()).toBe(new Intl.DateTimeFormat().resolvedOptions().timeZone);
+  });
 });

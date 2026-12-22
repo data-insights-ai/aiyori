@@ -54,22 +54,16 @@ func insertNotes(t *testing.T, s memory.Store, notes ...memory.Note) {
 }
 
 // eraseUnheld erases person with no hold in force, after it checked that
-// the messages chat is asked about are those of the entries naming them.
+// the entries naming them are found.
 func eraseUnheld(t *testing.T, s memory.Store, person uuid.UUID, naming ...memory.Entry) {
 	t.Helper()
 	ctx := t.Context()
-	messages, err := s.NamingMessages(ctx, []uuid.UUID{person})
-	want := make([]uuid.UUID, len(naming))
-	for i, e := range naming {
-		want[i] = e.MessageID
-	}
-	slices.SortFunc(want, uuid.UUID.Compare)
-	slices.SortFunc(messages, uuid.UUID.Compare)
-	if err != nil || !slices.Equal(messages, want) {
-		t.Errorf("the messages of the entries naming them: %v, %v", messages, err)
-	}
-	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
-		kept, err := tx.ErasePerson(ctx, person, memory.HeldCheck{Checked: messages, Keep: []uuid.UUID{}})
+	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
+		found, err := tx.NamingEntries(ctx, []uuid.UUID{person})
+		if err != nil || !slices.Equal(ids(found), sortedIDs(naming...)) {
+			t.Errorf("the entries naming them, by id: %v, %v", ids(found), err)
+		}
+		kept, err := tx.ErasePerson(ctx, person, ids(found))
 		if err == nil && kept != 0 {
 			t.Errorf("kept %d entries without a hold", kept)
 		}
@@ -80,10 +74,9 @@ func eraseUnheld(t *testing.T, s memory.Store, person uuid.UUID, naming ...memor
 	}
 }
 
-// heldNamesKept: an erasure leaves the person's names on the entries of a
-// message a hold keeps and of one it did not check, clears a held action
-// item's reminder all the same, and counts the entries that still name
-// them.
+// heldNamesKept: an erasure leaves the person's names on the entries it was
+// not told are unheld, clears a held action item's reminder all the same,
+// and counts the entries that still name them.
 func heldNamesKept(t *testing.T, s memory.Store) {
 	ctx := t.Context()
 	ada := uuid.NewV7()
@@ -92,7 +85,7 @@ func heldNamesKept(t *testing.T, s memory.Store) {
 	insert(t, s, held, unchecked, free)
 
 	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
-		kept, err := tx.ErasePerson(ctx, ada, memory.HeldCheck{Checked: []uuid.UUID{held.MessageID, free.MessageID}, Keep: []uuid.UUID{held.MessageID}})
+		kept, err := tx.ErasePerson(ctx, ada, []uuid.UUID{free.ID})
 		if err == nil && kept != 2 {
 			t.Errorf("kept %d entries naming ada, want the held and the unchecked", kept)
 		}
@@ -113,7 +106,7 @@ func heldNamesKept(t *testing.T, s memory.Store) {
 	if err != nil || got.ProposedBy != (uuid.UUID{}) {
 		t.Errorf("the entry no hold keeps: %+v, %v", got, err)
 	}
-	_, err = s.ErasePerson(ctx, ada, memory.HeldCheck{})
+	_, err = s.ErasePerson(ctx, ada, nil)
 	if err == nil {
 		t.Error("an erasure outside a transaction")
 	}
@@ -140,8 +133,7 @@ func namedPeople(t *testing.T, s memory.Store) {
 }
 
 // erasedForgotten: the sweep's ForgetErased clears the names of several
-// erased people at once, in a transaction only, but on the entries of a
-// message held keeps or did not check, and leaves their notes and others'
+// erased people at once, in a transaction only, on the unheld entries alone, and leaves their notes and others'
 // names alone.
 func erasedForgotten(t *testing.T, s memory.Store) {
 	ctx := t.Context()
@@ -152,14 +144,14 @@ func erasedForgotten(t *testing.T, s memory.Store) {
 	insert(t, s, adas, bobs, held, unchecked, cys)
 	note := memory.Note{ID: uuid.NewV7(), UserID: ada, AssistantID: uuid.NewV7(), Text: "Be brief", CreatedAt: day, UpdatedAt: day}
 	insertNotes(t, s, note)
-	check := memory.HeldCheck{Checked: []uuid.UUID{adas.MessageID, bobs.MessageID, held.MessageID}, Keep: []uuid.UUID{held.MessageID}}
+	free := []uuid.UUID{adas.ID, bobs.ID}
 
-	err := s.ForgetErased(ctx, []uuid.UUID{ada, bob}, check)
+	err := s.ForgetErased(ctx, []uuid.UUID{ada, bob}, free)
 	if err == nil {
 		t.Error("ForgetErased outside a transaction")
 	}
 	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
-		return tx.ForgetErased(ctx, []uuid.UUID{ada, bob}, check)
+		return tx.ForgetErased(ctx, []uuid.UUID{ada, bob}, free)
 	})
 	if err != nil {
 		t.Fatal(err)

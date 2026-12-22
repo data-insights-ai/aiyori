@@ -189,23 +189,28 @@ LIMIT sqlc.arg(max_runs);
 -- The last runs that ended, of those that ended since the workflow was
 -- last enabled or resumed, as a whole or in that channel (channel_resumes),
 -- in one channel (a person's own workflow's runs have none: all of them):
--- a run from before that was retried since counts.
+-- a run from before that was retried since counts. One that met a
+-- limit of its agent does not: a limit pauses the workflow itself, and
+-- the hour's runs come back.
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = r.workflow_id AND cr.channel_id = r.channel_id
 WHERE r.workflow_id = sqlc.arg(workflow_id) AND (r.channel_id = sqlc.arg(channel_id) OR r.person_id IS NOT NULL) AND r.ended_at IS NOT NULL
-    AND r.state <> 'skipped' AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
+    AND r.state <> 'skipped' AND r.error IS DISTINCT FROM 'agentLimit'
+    AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
 ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 
 -- name: DueSchedules :many
 -- Workflows with a schedule trigger whose next time is unknown, of an
 -- older version, or due: candidates, read without a lock. A workspace
 -- workflow has no owner; it fires in every channel with its label.
+-- skip are those this round could not fire.
 SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
+  AND w.id <> ALL(sqlc.arg(skip)::uuid[])
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
 

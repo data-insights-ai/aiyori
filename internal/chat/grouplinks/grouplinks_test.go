@@ -35,6 +35,11 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
+// as is the context of the member id.
+func (h *harness) as(id uuid.UUID) context.Context {
+	return identity.WithPrincipal(h.T.Context(), identity.Principal{UserID: id, Role: identity.RoleMember})
+}
+
 func (h *harness) members(ctx context.Context, channelID uuid.UUID) []uuid.UUID {
 	h.T.Helper()
 	ms, err := h.Service.Members(ctx, channelID)
@@ -215,8 +220,12 @@ func TestAnAddByHandMakesAGroupMemberStay(t *testing.T) {
 	if _, err := h.links.Link(owner, c.ID, ops, false); err != nil {
 		t.Fatal(err)
 	}
+	h.Store.Events()
 	if _, err := h.Channels.AddMember(owner, c.ID, adaID); err != nil {
 		t.Fatal(err)
+	}
+	if got := chattest.Topics(h.Store.Events()); !slices.Equal(got, []string{"group_links.changed " + chat.ChannelTopic(c.ID)}) {
+		t.Errorf("events %v: only how she is in changed", got)
 	}
 	if through, err := h.links.Through(owner, c.ID); err != nil || len(through[adaID]) != 0 {
 		t.Fatalf("through %v, %v: Ada is in by hand now", through, err)

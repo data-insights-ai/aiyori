@@ -97,6 +97,14 @@ export const adminRoute = createRoute({
   component: lazyRouteComponent(() => import('./shell/sectionPages'), 'AdminLayout'),
 });
 
+/** Every address without a page of its own, also below /settings and
+ * /admin: in the frame, as the installed app has no address bar to leave by. */
+export const notFoundRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '$',
+  component: lazyRouteComponent(() => import('./shell/NotFoundPage'), 'NotFoundPage'),
+});
+
 /** An address a page moved from, which leads to where it is now (a
  * bookmark, a link in a mail or the handbook of an older release). */
 export function movedRoute(from: string, to: NonNullable<Parameters<typeof redirect>[0]['to']>) {

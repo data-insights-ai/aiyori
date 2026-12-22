@@ -153,7 +153,10 @@ func apply(ev google.CalendarEvent, e google.EventChange) google.CalendarEvent {
 		ev.End = *e.End
 	}
 	if e.Attendees != nil {
-		ev.Attendees = slices.Clone(*e.Attendees)
+		ev.Attendees = nil
+		for _, a := range *e.Attendees {
+			ev.Attendees = append(ev.Attendees, google.MailAddress{Email: a})
+		}
 	}
 	ev.AllDay = e.AllDay
 	return ev

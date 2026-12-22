@@ -67,7 +67,8 @@ function useEngineMutation<A, R>(
         device,
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: encryptionKeys.all }),
+    // After a refusal too: the page stood on what is no longer so.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: encryptionKeys.all }),
   });
 }
 
@@ -82,12 +83,17 @@ async function askPasskey(engine: EngineOps, except?: Uint8Array) {
   return prfCeremonies.evaluatePrf(others);
 }
 
-/** Sets up (or resets) the person's keys with a new passkey, named as
- * given or after this browser; it answers the recovery code to show once. */
+/** Sets up the person's first keys with a new passkey, named as given or
+ * after this browser, or with `reset`, which the person confirmed, replaces
+ * theirs; it answers the recovery code to show once. */
 export function useSetUpEncryption(label: string) {
-  return useEngineMutation(async (engine, name: string | undefined, me, device) =>
-    engine.setUp({ ...(await newPasskey(me, label)), name: name?.trim() || device }, device),
-  );
+  return useEngineMutation(async (engine, p: { name?: string; reset: boolean }, me, device) => {
+    const prf = { ...(await newPasskey(me, label)), name: p.name?.trim() || device };
+    return engine.setUp(prf, device, p.reset).catch((e: unknown) => {
+      // They have keys after all: another device set them up meanwhile.
+      throw e instanceof Conflict ? new Explained('encryption.settings.haveKeys') : e;
+    });
+  });
 }
 
 /** Opens the backup on this device with a passkey or the recovery code. */

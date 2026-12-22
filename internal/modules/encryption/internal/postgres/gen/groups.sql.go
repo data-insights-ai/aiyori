@@ -26,23 +26,85 @@ func (q *Queries) AddSeat(ctx context.Context, arg AddSeatParams) error {
 	return err
 }
 
+const commitChanges = `-- name: CommitChanges :many
+SELECT epoch, user_id, device_id, added, removed, external, created_at FROM encryption.commits
+WHERE channel_id = $1 AND generation = $2 AND epoch >= $3 ORDER BY epoch
+`
+
+type CommitChangesParams struct {
+	ChannelID  uuid.UUID
+	Generation int32
+	Epoch      int64
+}
+
+type CommitChangesRow struct {
+	Epoch     int64
+	UserID    uuid.UUID
+	DeviceID  uuid.UUID
+	Added     []uuid.UUID
+	Removed   []uuid.UUID
+	External  bool
+	CreatedAt time.Time
+}
+
+// Who made each commit and which devices it added and removed.
+func (q *Queries) CommitChanges(ctx context.Context, arg CommitChangesParams) ([]CommitChangesRow, error) {
+	rows, err := q.db.Query(ctx, commitChanges, arg.ChannelID, arg.Generation, arg.Epoch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CommitChangesRow{}
+	for rows.Next() {
+		var i CommitChangesRow
+		if err := rows.Scan(
+			&i.Epoch,
+			&i.UserID,
+			&i.DeviceID,
+			&i.Added,
+			&i.Removed,
+			&i.External,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commitsSince = `-- name: CommitsSince :many
-SELECT channel_id, generation, epoch, user_id, device_id, data, group_info, added, removed, external, created_at FROM encryption.commits WHERE channel_id = $1 AND generation = $2 AND epoch >= $3 ORDER BY epoch LIMIT $4
+SELECT c.channel_id, c.generation, c.epoch, c.user_id, c.device_id, c.data, c.group_info, c.added, c.removed, c.external, c.created_at FROM encryption.commits c JOIN (
+    SELECT p.epoch, row_number() OVER (ORDER BY p.epoch) AS place, sum(p.size) OVER (ORDER BY p.epoch) AS bytes
+    FROM (SELECT o.epoch, octet_length(o.data)::bigint + octet_length(o.group_info) AS size FROM encryption.commits o
+          WHERE o.channel_id = $1 AND o.generation = $2 AND o.epoch >= $3
+          ORDER BY o.epoch LIMIT $4) p
+) page ON page.epoch = c.epoch AND (page.place = 1 OR page.bytes <= $5::bigint)
+WHERE c.channel_id = $1 AND c.generation = $2
+ORDER BY c.epoch
 `
 
 type CommitsSinceParams struct {
 	ChannelID  uuid.UUID
 	Generation int32
 	Epoch      int64
-	Limit      int32
+	RowLimit   int32
+	MaxBytes   int64
 }
 
+// A page of at most row_limit commits and max_bytes of what they carry,
+// but always the first, so a reader gets on. The lengths come from the
+// rows without reading the stored bytes.
 func (q *Queries) CommitsSince(ctx context.Context, arg CommitsSinceParams) ([]EncryptionCommit, error) {
 	rows, err := q.db.Query(ctx, commitsSince,
 		arg.ChannelID,
 		arg.Generation,
 		arg.Epoch,
-		arg.Limit,
+		arg.RowLimit,
+		arg.MaxBytes,
 	)
 	if err != nil {
 		return nil, err

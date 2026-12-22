@@ -7,7 +7,7 @@ other, signed, through the egress client. It owns the schema `shares`.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the domain and `Service`; ports in `ports.go`; the relay in `relay.go`; protocol versions in `versions.go` |
+| `*.go` | the domain and `Service`; ports in `ports.go`; what is relayed in `relay.go`, its delivery in `deliver.go`; protocol versions in `versions.go` |
 | `sharestest/` | in-memory `Store`, `People` and `Workspace` |
 | `internal/postgres/` | `Store` on the schema `shares`; migrations, queries, `gen/`, `rights.txt` |
 | `internal/httpapi/` | the operations of `api/modules/shares.yaml`, the endpoint of the other side's connection and events, a person's data |

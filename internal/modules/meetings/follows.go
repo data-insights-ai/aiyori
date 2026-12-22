@@ -74,8 +74,9 @@ type Follower interface {
 	Subscribe(ctx context.Context, as Actor, space, topic string) (Subscription, error)
 	// Renew extends a subscription as far as the tool allows.
 	Renew(ctx context.Context, as Actor, name string) (Subscription, error)
-	// CallTranscript reads a transcript of the call at space;
-	// ErrOtherMeeting when it is of another call.
+	// CallTranscript reads a transcript of the call at space, the first
+	// meeting held there; ErrOtherMeeting when it is of a later one or of
+	// another call.
 	CallTranscript(ctx context.Context, as Actor, space, transcript string) (Transcript, error)
 }
 

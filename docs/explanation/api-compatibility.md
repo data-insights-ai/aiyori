@@ -31,6 +31,9 @@ crashed; nothing compared the contract between releases.
   removed tool, skill, field or operation, or a field made required, is
   a break; `api/oasdiff-levels.txt` raises removing an optional field
   of an answer or payload to ERR, which oasdiff alone reports as INFO.
+  It keeps a field added to an answer or payload at INFO, since a
+  client ignores a field it does not know; oasdiff alone reports it as
+  ERR in a schema that lists its fields, as ours do.
   The snapshots first exist after v0.2.1 and cannot be generated at an
   older tag (the roles that write them came later), so MCP tools and
   the A2A card are compared from the first release that has them;
@@ -41,7 +44,17 @@ crashed; nothing compared the contract between releases.
   caller (API key, or person of a browser session) within 24 hours gets
   the first answer instead of doing it twice; the key with another body
   is 422 `idempotency-key-reused`, a key still being answered 409
-  `idempotency-key-in-flight`. The rule fails closed. The bundle adds
+  `idempotency-key-in-flight`. A server lost after the change was
+  committed and before the answer was kept leaves the key locked for 2
+  minutes. A post (`postMessage`, `quoteMessage`, an incoming webhook)
+  names its message beside the key in its own transaction, so its retry
+  gets that message and posts no second one. An incoming webhook that
+  became a workflow starts its run under the key first, so the retry goes
+  on with that run, whatever the run did meanwhile. Any other operation runs
+  again then, so a create may be there twice: that is the limit of the
+  key, and a client that must not repeat such a request looks for what it
+  created before it retries after an answer lost for that long. The rule
+  fails closed. The bundle adds
   the header (stated once as `IdempotencyKey` in `api/core.yaml`) to a
   POST whose every success answer has no headers and a body that holds
   no content (ids, flags, counts, times, enum values, in a schema of

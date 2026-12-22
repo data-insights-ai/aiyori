@@ -79,6 +79,7 @@ func noUnits(t *testing.T, bin string) {
 // WAL lines turn the WAL jobs on with their destination; without
 // WAL_ARCHIVE_TO the WAL timers go again.
 func TestScheduleInstallsSystemdTimersAsRoot(t *testing.T) {
+	t.Parallel()
 	host, root, bin, env := scheduleHost(t, "0", true)
 	env = append(env, "SUDO_USER=ada")
 	units := filepath.Join(bin, "units")
@@ -141,7 +142,9 @@ func TestScheduleInstallsSystemdTimersAsRoot(t *testing.T) {
 // have been changed: it is named, refused and not repaired, and a root
 // run refuses too.
 func TestScheduleChecksALooseTreeAsRoot(t *testing.T) {
+	t.Parallel()
 	t.Run("root's own group", func(t *testing.T) {
+		t.Parallel()
 		host, root, bin, env := scheduleHost(t, "0", true)
 		writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
 		chmod(t, host, 0o775)
@@ -159,6 +162,7 @@ func TestScheduleChecksALooseTreeAsRoot(t *testing.T) {
 		"writable for others": func(t *testing.T, path string) { chmod(t, path, 0o666) },
 		"writable for another group": func(t *testing.T, path string) {
 			gid := otherGroup(t)
+			own(t, path)
 			if err := os.Chown(path, -1, gid); err != nil {
 				t.Fatal(err)
 			}
@@ -167,6 +171,7 @@ func TestScheduleChecksALooseTreeAsRoot(t *testing.T) {
 	}
 	for name, loosen := range refused {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host, root, bin, env := scheduleHost(t, "0", true)
 			writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
 			upgrade := filepath.Join(root, "deploy", "upgrade.sh")
@@ -219,6 +224,7 @@ func otherGroup(t *testing.T) int {
 // not lie in a deploy/ tree. A refused install leaves the mark that lets BackupTooOld
 // fire, and a refused run does not back up.
 func TestScheduleRefusesAnUnsafeTreeAsRoot(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(t *testing.T, root, host string) (string, string){
 		"a writable directory above deploy/": func(t *testing.T, root, host string) (string, string) {
 			chmod(t, filepath.Dir(root), 0o770)
@@ -247,6 +253,7 @@ func TestScheduleRefusesAnUnsafeTreeAsRoot(t *testing.T) {
 	}
 	for name, unsafe := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host, root, bin, env := scheduleHost(t, "0", true)
 			writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
 			at, want := unsafe(t, root, host)
@@ -265,6 +272,7 @@ func TestScheduleRefusesAnUnsafeTreeAsRoot(t *testing.T) {
 
 func chmod(t *testing.T, path string, mode os.FileMode) {
 	t.Helper()
+	own(t, path)
 	if err := os.Chmod(path, mode); err != nil {
 		t.Fatal(err)
 	}
@@ -275,6 +283,7 @@ func chmod(t *testing.T, path string, mode os.FileMode) {
 // tree (also through a symlink), a symlink or a relative path is refused
 // before anything is backed up or removed.
 func TestScheduledBackupRefusesASharedBackupRoot(t *testing.T) {
+	t.Parallel()
 	host, _, _, env := scheduleHost(t, "", false)
 	into := filepath.Join(t.TempDir(), "into-the-tree")
 	if err := os.Symlink(filepath.Dir(host), into); err != nil {
@@ -297,11 +306,13 @@ func TestScheduledBackupRefusesASharedBackupRoot(t *testing.T) {
 // As root, BACKUP_ROOT and the directories above it are root's alone, as
 // deploy/ is: no one else can swap it for a link before the removal.
 func TestScheduledBackupRefusesAWritableBackupRootAsRoot(t *testing.T) {
+	t.Parallel()
 	for name, writable := range map[string]func(dir string) string{
 		"BACKUP_ROOT":          func(dir string) string { return dir },
 		"a directory above it": func(dir string) string { return filepath.Dir(dir) },
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host, _, _, env := scheduleHost(t, "0", false)
 			backups := filepath.Join(t.TempDir(), "parent", "backups")
 			if err := os.MkdirAll(backups, 0o750); err != nil {
@@ -347,6 +358,7 @@ func oldBackups(t *testing.T, dir string) (gone, kept []string) {
 // the copy, and removes the backups older than BACKUP_KEEP_DAYS and
 // nothing else it finds there.
 func TestScheduledBackupCopiesAndPrunes(t *testing.T) {
+	t.Parallel()
 	host, _, bin, env := scheduleHost(t, "", false)
 	real := filepath.Join(t.TempDir(), "real")
 	link := filepath.Join(t.TempDir(), "link")
@@ -375,16 +387,46 @@ func TestScheduledBackupCopiesAndPrunes(t *testing.T) {
 			t.Errorf("%s went: %v", path, err)
 		}
 	}
-	assertFile(t, filepath.Join(bin, "rsync.log"), "-a --delete "+backups+"/ backup-host:aiyori/\n")
+	assertFile(t, filepath.Join(bin, "rsync.log"), "-a "+backups+"/ backup-host:aiyori/\n--list-only backup-host:aiyori/\n")
 	copied := readFile(t, filepath.Join(host, ".state", "metrics", "backup-copy.prom"))
 	if !strings.Contains(copied, "\naiyori_backup_copy_last_success_timestamp_seconds ") {
 		t.Errorf("backup-copy.prom:\n%s", copied)
 	}
 }
 
+// The copy off the host loses a backup only by its age. What BACKUP_ROOT
+// lacks stays there: after a restore onto a new host the copy holds the
+// only older backups. Nothing else that lies there goes.
+func TestScheduledBackupPrunesTheCopyByAge(t *testing.T) {
+	t.Parallel()
+	host, backups, bin, env := walHost(t,
+		listed("d", ".", 0),
+		listed("d", "2026-01-01", 9*day),
+		listed("d", "2026-01-02-before-v0.4.2-101112", 9*day),
+		listed("-", "base-2026-01-04.tar.gz.age", 9*day),
+		listed("-", "base-2026-01-04.wal", 9*day),
+		listed("d", "2026-01-09", 7*day),
+		listed("d", "2026-01-10", 2*day),
+		listed("d", "notes", 90*day),
+		listed("-", "2026-01-01 notes.txt", 90*day),
+	)
+	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nBACKUP_COPY_TO=backup-host:aiyori\nBACKUP_KEEP_DAYS=7\n")
+	out, err := schedule(t, host, env, "run", "backup")
+	if err != nil {
+		t.Fatalf("run backup: %v\n%s", err, out)
+	}
+	assertFile(t, filepath.Join(bin, "deleted"), "/2026-01-01\n/2026-01-02-before-v0.4.2-101112\n/base-2026-01-04.tar.gz.age\n/base-2026-01-04.wal\n")
+	log := readFile(t, filepath.Join(bin, "rsync.log"))
+	if !strings.HasPrefix(log, "-a "+backups+"/ backup-host:aiyori\n--list-only backup-host:aiyori/\n") ||
+		!strings.Contains(log, " --delete-missing-args --force ") || strings.Contains(log, "--delete ") {
+		t.Errorf("rsync.log:\n%s", log)
+	}
+}
+
 // A copy that fails still prunes, keeps the time of the last copy that
 // succeeded for BackupCopyFailing, and fails the run.
 func TestScheduledBackupFailsOnAFailedCopy(t *testing.T) {
+	t.Parallel()
 	host, _, _, env := scheduleHost(t, "", false)
 	backups := filepath.Join(t.TempDir(), "backups")
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nBACKUP_COPY_TO=backup-host:aiyori/\nBACKUP_KEEP_DAYS=7\n")
@@ -407,6 +449,7 @@ func TestScheduledBackupFailsOnAFailedCopy(t *testing.T) {
 // A daily backup waits while a release holds the host's lock, and gives
 // up after AIYORI_LOCK_WAIT seconds without backing up.
 func TestScheduledBackupWaitsForARelease(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("/usr/bin/flock"); err != nil {
 		t.Skip("no flock(1) on this machine; hosts have it (util-linux)")
 	}
@@ -484,6 +527,7 @@ func rootInstall(t *testing.T, host, bin string) (string, error) {
 // lands without a write bit for group and others, and a root schedule
 // installs on it.
 func TestDeployUnpacksABundleARootScheduleAccepts(t *testing.T) {
+	t.Parallel()
 	root, host, bin, _ := rollBackToABundle(t, 0o664)
 	// Only what the bundle and the old tree hold; .env and .state are the
 	// host's own.
@@ -500,6 +544,7 @@ func TestDeployUnpacksABundleARootScheduleAccepts(t *testing.T) {
 // A leftover others may write may have been changed: unpack names it and
 // leaves it as it is, and a root schedule refuses the tree.
 func TestDeployLeavesATamperableLeftoverToTheOperator(t *testing.T) {
+	t.Parallel()
 	root, host, bin, out := rollBackToABundle(t, 0o666)
 	leftover := filepath.Join(root, "deploy", "OLD")
 	if !strings.Contains(out, "another user may have changed these") || !strings.Contains(out, "deploy/OLD") {
@@ -517,6 +562,7 @@ func TestDeployLeavesATamperableLeftoverToTheOperator(t *testing.T) {
 // BACKUP_UNENCRYPTED and BACKUP_RECIPIENTS only from the environment; the
 // daily run passes what .env sets.
 func TestScheduledBackupPassesItsSettingsToAnOlderBackup(t *testing.T) {
+	t.Parallel()
 	host, _, _, env := scheduleHost(t, "", false)
 	backups := filepath.Join(t.TempDir(), "backups")
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nBACKUP_UNENCRYPTED=yes\nBACKUP_RECIPIENTS=/etc/aiyori/recipients.txt\n")
@@ -532,6 +578,7 @@ func TestScheduledBackupPassesItsSettingsToAnOlderBackup(t *testing.T) {
 // A check whose find fails refuses: a root schedule never runs a tree it
 // could not check.
 func TestScheduleRefusesATreeItCouldNotCheckAsRoot(t *testing.T) {
+	t.Parallel()
 	host, _, bin, env := scheduleHost(t, "0", true)
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
 	writeScript(t, filepath.Join(bin, "find"), `[ -z "${FIND_FAIL:-}" ] || { echo "find: I/O error" >&2; exit 1; }

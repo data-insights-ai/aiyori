@@ -21,7 +21,9 @@ import (
 // that names one long string many times costs no more than one part.
 const (
 	maxParts    = 500
-	maxInflated = 2 << 20
+	maxInflated = 32 << 20
+	// stringCost is what a shared string takes in memory beside its bytes.
+	stringCost = 16
 )
 
 // officeParts are the parts of each Office kind that hold its text.
@@ -37,16 +39,22 @@ var errSpent = errors.New("extract: spent")
 // officeText is the text of an Office file's parts that hold it, in their
 // order: the character data of their XML, a paragraph, row or cell per
 // line or column; a spreadsheet's shared strings stand in its cells. It
-// stops at maxBytes of text.
-func officeText(ctx context.Context, content []byte, kind Kind, maxBytes int) (string, error) {
+// stops at maxBytes of text or when its budget is spent, and the bool says
+// that there was more.
+func officeText(ctx context.Context, content []byte, kind Kind, maxBytes int) (string, bool, error) {
+	return officeWithin(ctx, content, kind, maxBytes, maxInflated)
+}
+
+// officeWithin is officeText within a budget of inflated bytes.
+func officeWithin(ctx context.Context, content []byte, kind Kind, maxBytes int, inflated int64) (string, bool, error) {
 	z, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	r := &partReader{ctx: ctx, left: maxInflated, maxBytes: maxBytes}
+	r := &partReader{ctx: ctx, left: inflated, maxBytes: maxBytes}
 	if kind == XLSX {
-		if r.shared, err = r.sharedStrings(z); err != nil {
-			return "", err
+		if err := r.sharedStrings(z); err != nil {
+			return "", false, err
 		}
 	}
 	files := slices.Clone(z.File)
@@ -57,12 +65,13 @@ func officeText(ctx context.Context, content []byte, kind Kind, maxBytes int) (s
 			continue
 		}
 		if err := r.text(f, &b); errors.Is(err, errSpent) {
+			r.cut = true
 			break
 		} else if err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
-	return b.String(), nil
+	return b.String(), r.cut, nil
 }
 
 // partReader reads an Office file's parts within one budget of parts and
@@ -73,49 +82,61 @@ type partReader struct {
 	parts    int
 	maxBytes int
 	shared   []string
+	// cut says that something of the file was not read.
+	cut bool
 }
 
-// open opens a part, refusing one past the parts' bound.
-func (r *partReader) open(f *zip.File) (*xml.Decoder, func(), error) {
+// open opens a part, read until left is spent, refusing one past the
+// parts' bound.
+func (r *partReader) open(f *zip.File, left *int64) (*xml.Decoder, func(), error) {
 	if err := r.ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	if r.parts++; r.parts > maxParts || r.left <= 0 {
+	if r.parts++; r.parts > maxParts || *left <= 0 {
 		return nil, nil, errSpent
 	}
 	rc, err := f.Open()
 	if err != nil {
 		return nil, nil, err
 	}
-	return xml.NewDecoder(&budget{r: rc, left: &r.left}), func() { _ = rc.Close() }, nil
+	return xml.NewDecoder(&budget{r: rc, left: left}), func() { _ = rc.Close() }, nil
 }
 
-// sharedStrings are a spreadsheet's strings its cells name by index.
-func (r *partReader) sharedStrings(z *zip.Reader) ([]string, error) {
+// sharedStrings reads a spreadsheet's strings its cells name by index,
+// as many as half the budget holds, with what each costs in memory: its
+// cells are still read.
+func (r *partReader) sharedStrings(z *zip.Reader) error {
 	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == "xl/sharedStrings.xml" })
 	if i < 0 {
-		return nil, nil
+		return nil
 	}
-	d, done, err := r.open(z.File[i])
+	half := r.left / 2
+	left := half
+	defer func() { r.left -= half - max(left, 0) }()
+	d, done, err := r.open(z.File[i], &left)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer done()
-	var out []string
-	var b strings.Builder
+	var b bytes.Buffer
 	err = walk(d, func(tok xml.Token) error {
 		switch t := tok.(type) {
 		case xml.CharData:
 			b.Write(t)
 		case xml.EndElement:
 			if t.Name.Local == "si" {
-				out = append(out, b.String())
+				r.shared = append(r.shared, b.String())
 				b.Reset()
+				left -= stringCost
 			}
 		}
 		return nil
 	})
-	return out, err
+	if errors.Is(err, errSpent) {
+		r.cut = true
+		return nil
+	}
+	return err
 }
 
 // text writes a part's character data, a line for each paragraph or row,
@@ -123,7 +144,7 @@ func (r *partReader) sharedStrings(z *zip.Reader) ([]string, error) {
 // whose every copy is charged to the budget. It ends with errSpent once
 // the text passes maxBytes or the budget is spent.
 func (r *partReader) text(f *zip.File, b *strings.Builder) error {
-	d, done, err := r.open(f)
+	d, done, err := r.open(f, &r.left)
 	if err != nil {
 		return err
 	}
@@ -136,11 +157,15 @@ func (r *partReader) text(f *zip.File, b *strings.Builder) error {
 				shared = slices.ContainsFunc(t.Attr, func(a xml.Attr) bool { return a.Name.Local == "t" && a.Value == "s" })
 			}
 		case xml.CharData:
-			if n, err := strconv.Atoi(strings.TrimSpace(string(t))); shared && err == nil && n >= 0 && n < len(r.shared) {
+			if !shared {
+				b.Write(t)
+				break
+			}
+			// A number no string was read for stays out: it would pass for
+			// the cell's value.
+			if n, err := strconv.Atoi(strings.TrimSpace(string(t))); err == nil && n >= 0 && n < len(r.shared) {
 				r.left -= int64(len(r.shared[n]))
 				b.WriteString(r.shared[n])
-			} else {
-				b.Write(t)
 			}
 		case xml.EndElement:
 			switch t.Name.Local {
@@ -181,7 +206,7 @@ type budget struct {
 
 func (b *budget) Read(p []byte) (int, error) {
 	if *b.left <= 0 {
-		return 0, io.EOF
+		return 0, errSpent // no io.EOF: a part cut short is no broken one
 	}
 	n, err := b.r.Read(p[:min(int64(len(p)), *b.left)])
 	*b.left -= int64(n)

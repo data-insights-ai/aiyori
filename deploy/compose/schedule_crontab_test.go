@@ -41,6 +41,7 @@ func handWAL(root string) string {
 // what they named kept in .env, the other jobs and another instance's
 // line stay, and a second run changes nothing.
 func TestScheduleReplacesTheHandMadeCrontabLine(t *testing.T) {
+	t.Parallel()
 	host, root, bin, env := scheduleHost(t, "1000", true)
 	other := "15 3 * * * cd " + anotherInstance(t) + " && deploy/compose/backup.sh /var/backups/aiyori/$(date +\\%F)\n"
 	writeFile(t, filepath.Join(bin, "crontabs", "self"), otherJobs+handBackup(root, "BACKUP_UNENCRYPTED=yes ")+handAudit(root)+other)
@@ -80,6 +81,7 @@ func TestScheduleReplacesTheHandMadeCrontabLine(t *testing.T) {
 // the schedule leaves the daily backup to it and names it, installing
 // only the rest.
 func TestScheduleKeepsABackupLineOfAnotherShape(t *testing.T) {
+	t.Parallel()
 	host, root, bin, env := scheduleHost(t, "1000", false)
 	line := "15 3 * * * cd " + root + " && deploy/compose/backup.sh /var/backups/aiyori/$(date +\\%F) && " +
 		"rsync -az --delete -e 'ssh -p 2222' /var/backups/aiyori/ backup-host:aiyori/\n"
@@ -100,6 +102,7 @@ func TestScheduleKeepsABackupLineOfAnotherShape(t *testing.T) {
 // A crontab that cannot be read is not taken for an empty one: the
 // install stops before it writes over it.
 func TestScheduleStopsOnAnUnreadableCrontab(t *testing.T) {
+	t.Parallel()
 	host, _, bin, env := scheduleHost(t, "1000", false)
 	writeFile(t, filepath.Join(bin, "crontabs", "self"), otherJobs)
 
@@ -125,6 +128,7 @@ func anotherInstance(t *testing.T) string {
 // stop that line before its copy off the host. Only a line that clearly
 // runs another instance's backup.sh does not count.
 func TestScheduleLeavesTheBackupToAnyLineOfThisHost(t *testing.T) {
+	t.Parallel()
 	forms := map[string]func(root string) string{
 		"nice": func(root string) string {
 			return "cd " + root + " && nice deploy/compose/backup.sh /var/backups/aiyori/x"
@@ -143,6 +147,7 @@ func TestScheduleLeavesTheBackupToAnyLineOfThisHost(t *testing.T) {
 	}
 	for name, form := range forms {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host, root, bin, env := scheduleHost(t, "1000", false)
 			line := "15 3 * * * " + form(root) + "\n"
 			writeFile(t, filepath.Join(bin, "crontabs", "self"), line)
@@ -157,6 +162,7 @@ func TestScheduleLeavesTheBackupToAnyLineOfThisHost(t *testing.T) {
 		})
 	}
 	t.Run("another instance", func(t *testing.T) {
+		t.Parallel()
 		host, _, bin, env := scheduleHost(t, "1000", false)
 		line := "15 3 * * * nice " + anotherInstance(t) + "/deploy/compose/backup.sh /var/backups/other/x\n"
 		writeFile(t, filepath.Join(bin, "crontabs", "self"), line)

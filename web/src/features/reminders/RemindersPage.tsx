@@ -24,7 +24,7 @@ import { ListPageHeader } from '../../ui/page/TopBar';
 import { ErrorText } from '../../ui/ErrorText';
 import { AssistantTasks } from '../assistant/tasks';
 import { LoadMore } from '../../ui/lists/LoadMore';
-import { placeLink, usePlaceName, useServerText } from '../chat';
+import { messageLink, usePlaceName, useServerText } from '../chat';
 import {
   type Reminder,
   useCompleteReminder,
@@ -139,6 +139,7 @@ function ReminderItem({
   const placeName = usePlaceName();
   const name = useNames();
   const { title, unavailable } = useReminderView(r, messages);
+  const message = r.messageId ? messages?.messages.get(r.messageId) : undefined;
   const complete = useCompleteReminder();
   const snooze = useUpdateReminder();
   const time = r.due
@@ -156,8 +157,18 @@ function ReminderItem({
         {(unavailable ? `${t('schedule.reminders.messageGone')} · ${time}` : where + time) + setBy}
       </RecordDetail>
       <RecordActions>
-        {r.messageId && r.channelId && !unavailable && (
-          <Button variant="ghost" size="sm" render={<Link {...placeLink(r.channelId)} />}>
+        {r.messageId && !unavailable && (
+          <Button
+            variant="ghost"
+            size="sm"
+            render={
+              message ? (
+                <Link {...messageLink(message)} />
+              ) : (
+                <Link to="/messages/$messageId" params={{ messageId: r.messageId }} />
+              )
+            }
+          >
             {t('schedule.reminders.open')}
           </Button>
         )}

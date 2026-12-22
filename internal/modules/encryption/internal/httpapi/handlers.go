@@ -98,7 +98,8 @@ func (h *Handlers) GetEncryptionKeys(ctx context.Context, _ api.GetEncryptionKey
 
 // SetUpEncryptionKeys implements api.EncryptionOperations.
 func (h *Handlers) SetUpEncryptionKeys(ctx context.Context, r api.SetUpEncryptionKeysRequestObject) (api.SetUpEncryptionKeysResponseObject, error) {
-	k, err := h.account.SetUp(ctx, r.Body.IdentityKey, r.Body.Recovery, passkeyOf(r.Body.Passkey))
+	firstOnly := r.Body.Reset != nil && !*r.Body.Reset
+	k, err := h.account.SetUp(ctx, r.Body.IdentityKey, r.Body.Recovery, passkeyOf(r.Body.Passkey), firstOnly)
 	if err != nil {
 		return nil, err
 	}

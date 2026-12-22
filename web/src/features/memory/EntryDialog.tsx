@@ -3,6 +3,7 @@ import { DateField, Dialog, DialogFooter, Select, Stack, TextArea } from '@data-
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { useMembers } from '../chat';
 import { ErrorText } from '../../ui/ErrorText';
 import { SaveActions } from './SaveFooter';
@@ -114,7 +115,7 @@ export function EntryDialog({
             hint={t('memory.dialog.dueHint')}
             value={day}
             onChange={setDay}
-            locale={i18n.language}
+            locale={regional(i18n.language)}
             weekStartsOn={1}
             required
           />

@@ -80,20 +80,23 @@ func actorID(w workflows.Workflow) uuid.UUID {
 	return w.OwnerID
 }
 
-// actor is a context that acts for w in channelID now, or the code of why
+// Actor is a context that acts for w in channelID now, or the code of why
 // nothing may act there: for a channel's workflow its owner, who reads
 // the channel (ownerLost otherwise); for a workspace workflow its account,
 // a member of the channel, which joins it while the workflow's label is
 // on it (placeLost otherwise; accountLost while the account is disabled).
 // A direct or encrypted conversation is never a place. A person's workflow
 // acts as its person (personActor).
-func (s *Service) actor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
+func (s *Service) Actor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
 	if w.Workspace() {
 		return s.workspaceActor(ctx, w, channelID)
 	}
 	owner, err := s.owner(ctx, w)
+	if refused(err) {
+		return nil, workflows.ErrorOwnerLost, nil // starts nothing; a step pauses the workflow
+	}
 	if err != nil {
-		return nil, workflows.ErrorOwnerLost, nil //nolint:nilerr // an owner who cannot act starts nothing; a step pauses the workflow
+		return nil, "", err
 	}
 	if w.Personal() {
 		return s.personActor(owner, channelID)

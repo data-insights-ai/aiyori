@@ -13,6 +13,6 @@ export { MembersDialog } from './members';
 export { NewDirectDialog } from './DirectForm';
 export { CreateChannelDialog, useMayCreateChannel } from './CreateChannelForm';
 export { useChannelDirectory } from './channelDirectory';
-export { ReaderNote, useVoice, voiceIn } from './details';
+export { MissingChannel, ReaderNote, useVoice, voiceIn } from './details';
 export { unreadWords } from './unreadWords';
 export { useCreateChannel, useJoinChannel, useOpenDirect } from './conversationMutations';

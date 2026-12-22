@@ -65,14 +65,14 @@ func TestTheNameQueriesUseTheirIndexes(t *testing.T) {
 	ids := []uuid.UUID{uuid.NewV7()}
 	for name, indexes := range map[string][]string{
 		"ForgetOwner":     {"entries_owner"},
-		"ForgetProposer":  {"entries_proposed_by"},
-		"ForgetRequester": {"entries_requested_by"},
-		"ForgetConfirmer": {"entries_confirmed_by"},
-		"NamingMessages":  {"entries_owner", "entries_proposed_by", "entries_requested_by", "entries_confirmed_by"},
+		"ForgetProposer":  nil, // by the name or by the unheld ids, whichever are fewer
+		"ForgetRequester": nil,
+		"ForgetConfirmer": nil,
+		"NamingEntries":   {"entries_owner", "entries_proposed_by", "entries_requested_by", "entries_confirmed_by"},
 	} {
 		args := []any{ids}
-		if name != "NamingMessages" {
-			args = []any{ids, ids, ids}
+		if name != "NamingEntries" {
+			args = []any{ids, ids}
 		}
 		rows, err := tx.Query(ctx, "EXPLAIN "+query(t, name), args...)
 		if err != nil {
@@ -119,9 +119,7 @@ func TestTheSweepLeavesAHeldUnchangedEntryUnwritten(t *testing.T) {
 		return xmin
 	}
 	before := version()
-	held := memory.HeldCheck{Checked: []uuid.UUID{e.MessageID}, Keep: []uuid.UUID{e.MessageID}}
-
-	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error { return tx.ForgetErased(ctx, []uuid.UUID{ada}, held) })
+	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error { return tx.ForgetErased(ctx, []uuid.UUID{ada}, nil) })
 	if err != nil {
 		t.Fatal(err)
 	}

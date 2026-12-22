@@ -3,7 +3,9 @@
 package identitytest
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 	"uuid"
 
@@ -53,7 +55,7 @@ func (s *Store) TouchAPIKey(_ context.Context, id uuid.UUID, at time.Time) error
 }
 
 // RevokeAPIKey implements identity.Store.
-func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, _ time.Time) error {
+func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, at time.Time) error {
 	defer s.lock()()
 	k, ok := s.data.apiKeys[id]
 	if !ok || k.UserID != userID || k.Revoked {
@@ -61,17 +63,19 @@ func (s *Store) RevokeAPIKey(_ context.Context, id, userID uuid.UUID, _ time.Tim
 	}
 	k.Revoked = true
 	s.data.apiKeys[id] = k
+	s.data.endedAt[id] = at
 	return nil
 }
 
 // RevokeAPIKeysOfUser implements identity.Store.
-func (s *Store) RevokeAPIKeysOfUser(_ context.Context, userID uuid.UUID, _ time.Time) ([]uuid.UUID, error) {
+func (s *Store) RevokeAPIKeysOfUser(_ context.Context, userID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
 	defer s.lock()()
 	var revoked []uuid.UUID
 	for id, k := range s.data.apiKeys {
 		if k.UserID == userID && !k.Revoked {
 			k.Revoked = true
 			s.data.apiKeys[id] = k
+			s.data.endedAt[id] = at
 			revoked = append(revoked, id)
 		}
 	}
@@ -100,5 +104,84 @@ func (s *Store) DeleteExpiredRunKeys(_ context.Context, now time.Time) ([]identi
 			out = append(out, k)
 		}
 	}
+	return out, nil
+}
+
+// RevokeGrantsOfClient implements oauth.Store.
+func (s *Store) RevokeGrantsOfClient(_ context.Context, id string, at time.Time) ([]identity.APIKey, error) {
+	defer s.lock()()
+	var out []identity.APIKey
+	for keyID, k := range s.data.apiKeys {
+		if k.ClientID != nil && *k.ClientID == id && !k.Revoked {
+			k.Revoked = true
+			s.data.apiKeys[keyID] = k
+			s.data.endedAt[keyID] = at
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// GrantsOfClientByOwner implements oauth.Store.
+func (s *Store) GrantsOfClientByOwner(_ context.Context, clientID string, owner uuid.UUID, now time.Time) ([]identity.APIKey, error) {
+	defer s.lock()()
+	var out []identity.APIKey
+	for _, k := range s.data.apiKeys {
+		u := s.data.users[k.UserID]
+		if k.ClientID != nil && *k.ClientID == clientID && u.OwnerID != nil && *u.OwnerID == owner && !k.Revoked && k.ExpiresAt.After(now) {
+			out = append(out, k)
+		}
+	}
+	slices.SortFunc(out, func(a, b identity.APIKey) int { return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), a.ID.Compare(b.ID)) })
+	return out, nil
+}
+
+// SetGrantScopes implements oauth.Store.
+func (s *Store) SetGrantScopes(_ context.Context, keyID uuid.UUID, scopes []string) error {
+	defer s.lock()()
+	k, ok := s.data.apiKeys[keyID]
+	if !ok || k.ClientID == nil || k.Revoked {
+		return identity.ErrNotFound
+	}
+	k.Scopes = slices.Clone(scopes)
+	s.data.apiKeys[keyID] = k
+	return nil
+}
+
+// SetGrantOwnerMessageYes implements oauth.Store.
+func (s *Store) SetGrantOwnerMessageYes(_ context.Context, keyID uuid.UUID, yes bool) error {
+	defer s.lock()()
+	k, ok := s.data.apiKeys[keyID]
+	if !ok || k.ClientID == nil || k.Revoked {
+		return identity.ErrNotFound
+	}
+	k.OwnerMessageYes = yes
+	s.data.apiKeys[keyID] = k
+	return nil
+}
+
+// RevokeGrant implements oauth.Store.
+func (s *Store) RevokeGrant(_ context.Context, keyID uuid.UUID, at time.Time) (identity.APIKey, error) {
+	defer s.lock()()
+	k, ok := s.data.apiKeys[keyID]
+	if !ok || k.ClientID == nil || k.Revoked {
+		return identity.APIKey{}, identity.ErrNotFound
+	}
+	k.Revoked = true
+	s.data.apiKeys[keyID] = k
+	s.data.endedAt[keyID] = at
+	return identity.APIKey{ID: k.ID, UserID: k.UserID, ClientID: k.ClientID, Revoked: true}, nil
+}
+
+// LiveGrantsOfUser implements oauth.Store.
+func (s *Store) LiveGrantsOfUser(_ context.Context, userID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for _, k := range s.data.apiKeys {
+		if k.UserID == userID && k.ClientID != nil && !k.Revoked && k.ExpiresAt.After(now) {
+			out = append(out, k.ID)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
 	return out, nil
 }

@@ -10,9 +10,13 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/auth/oauth2/v2"
+	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 	xoauth2 "golang.org/x/oauth2"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -278,4 +282,39 @@ type CopiedTask struct {
 	Bounded bool
 	// Read is what the copy read of it, for MarkCopied.
 	Read string
+}
+
+// Jobs is one River queue the api works: never leading, so the work
+// role's client keeps the periodic jobs.
+type Jobs struct {
+	Queue      string
+	MaxWorkers int
+	// Register adds the queue's workers (periodic.AddWorker).
+	Register func(*periodic.Registry)
+	// Use hands the module the client it inserts its jobs with.
+	Use func(*river.Client[pgx.Tx])
+}
+
+// Held is what a module keeps of held conversations outside their messages
+// (Provides.Held), which a legal hold's export holds as one JSON Lines file
+// of each conversation (docs/explanation/legal-holds.md). It checks no
+// caller; the holds module does.
+type Held interface {
+	// HeldFile names the file, the same for every conversation.
+	HeldFile() string
+	// HeldConversations lists the conversations the module may hold
+	// something of that hold covers, beside those chat names.
+	HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error)
+	// HeldItems lists what hold covers of the conversation, in a fixed
+	// order; a conversation without any has no file.
+	HeldItems(ctx context.Context, hold chat.Hold, conversation uuid.UUID) ([]HeldItem, error)
+}
+
+// HeldItem is one line of a Held's file.
+type HeldItem struct {
+	// Value is marshaled as the line.
+	Value any
+	// People are the accounts it names, which the export describes; zero
+	// ids are none.
+	People []uuid.UUID
 }

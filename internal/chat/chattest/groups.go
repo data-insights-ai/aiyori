@@ -5,6 +5,7 @@ package chattest
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -15,8 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 )
 
-// The groups: a fake of chat.Groups, the store of linked groups and of
-// the poster lists that name groups and accounts.
+// The groups: a fake of chat.Groups and the store of linked groups.
 
 // Groups is a fake of chat.Groups: each group's enabled people.
 type Groups map[uuid.UUID][]uuid.UUID
@@ -61,13 +61,25 @@ func (g Groups) locked(ids []uuid.UUID, creators map[uuid.UUID]uuid.UUID) map[uu
 	return out
 }
 
-// GroupsBy are Groups with their creators, who manage them, and a hook
-// that runs as a lock begins, before it reads the groups: the change a
+// FollowLater implements chat.Groups; a plain fake follows nobody later.
+func (g Groups) FollowLater(context.Context, uuid.UUID, []uuid.UUID) error {
+	return errors.New("chattest: Groups follow nobody later; use GroupsBy")
+}
+
+// GroupsBy are Groups with their creators, who manage them, those a
+// change leaves to a later follow (Later), and a hook that runs as a lock begins, before it reads the groups: the change a
 // concurrent writer commits just then (a race forced to one order).
 type GroupsBy struct {
 	Groups
 	Creators   map[uuid.UUID]uuid.UUID
 	BeforeLock func()
+	Later      []uuid.UUID
+}
+
+// FollowLater implements chat.Groups: it keeps people in Later.
+func (g *GroupsBy) FollowLater(_ context.Context, _ uuid.UUID, people []uuid.UUID) error {
+	g.Later = append(g.Later, people...)
+	return nil
 }
 
 // LockGroups implements chat.Groups.
@@ -148,13 +160,40 @@ func (s *Store) AddMemberGroup(_ context.Context, channelID, userID, groupID uui
 	return nil
 }
 
-// DropMemberGroup implements grouplinks.Store.
-func (s *Store) DropMemberGroup(_ context.Context, channelID, userID, groupID uuid.UUID) (bool, error) {
+// LeaveGroup implements grouplinks.Store.
+func (s *Store) LeaveGroup(_ context.Context, channelID, groupID uuid.UUID, people []uuid.UUID) (leave, stay []uuid.UUID, err error) {
+	for _, userID := range s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[2] == groupID }, 1) {
+		if people != nil && !slices.Contains(people, userID) {
+			continue
+		}
+		others := s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[1] == userID && k[2] != groupID }, 2)
+		unlock := s.lock()
+		delete(s.data.through, [3]uuid.UUID{channelID, userID, groupID})
+		owner := s.data.members[[2]uuid.UUID{channelID, userID}].Role == chat.RoleOwner
+		unlock()
+		if owner || len(others) > 0 {
+			stay = append(stay, userID)
+		} else {
+			leave = append(leave, userID)
+		}
+	}
+	return leave, stay, nil
+}
+
+// Unfollowed implements grouplinks.Store.
+func (s *Store) Unfollowed(context.Context) ([]grouplinks.Followed, error) {
 	defer s.lock()()
-	key := [3]uuid.UUID{channelID, userID, groupID}
-	ok := s.data.through[key] && s.member(channelID, userID)
-	delete(s.data.through, key)
-	return ok, nil
+	var out []grouplinks.Followed
+	for k := range s.data.through {
+		f := grouplinks.Followed{ChannelID: k[0], GroupID: k[2]}
+		if _, linked := s.data.links[[2]uuid.UUID{k[0], k[2]}]; !linked && s.member(k[0], k[1]) && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b grouplinks.Followed) int {
+		return cmp.Or(a.ChannelID.Compare(b.ChannelID), a.GroupID.Compare(b.GroupID))
+	})
+	return out, nil
 }
 
 // MemberGroups implements grouplinks.Store.
@@ -177,9 +216,18 @@ func (s *Store) MemberGroupsOfChannel(_ context.Context, channelID uuid.UUID) (m
 	return out, nil
 }
 
-// MembersThroughGroup implements grouplinks.Store.
-func (s *Store) MembersThroughGroup(_ context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error) {
-	return s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[2] == groupID }, 1), nil
+// ChannelsThroughGroup implements grouplinks.Store.
+func (s *Store) ChannelsThroughGroup(_ context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error) {
+	return s.throughs(func(k [3]uuid.UUID) bool { return k[1] == userID && k[2] == groupID }, 0), nil
+}
+
+// ForgetHandRemovals implements grouplinks.Store.
+func (s *Store) ForgetHandRemovals(_ context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
+	defer s.lock()()
+	for _, id := range userIDs {
+		delete(s.data.removals, [2]uuid.UUID{channelID, id})
+	}
+	return nil
 }
 
 // throughs are the part at of the noted groups that keep holds, of
@@ -209,11 +257,15 @@ func (s *Store) MarkRemovedByHand(_ context.Context, channelID, userID uuid.UUID
 }
 
 // MarkAddedByHand implements channels.Store.
-func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) error {
+func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) (bool, error) {
 	defer s.lock()()
 	delete(s.data.removals, [2]uuid.UUID{channelID, userID})
+	through := false
+	for k := range s.data.through {
+		through = through || k[0] == channelID && k[1] == userID && s.member(channelID, userID)
+	}
 	s.forgetThrough(channelID, userID)
-	return nil
+	return through, nil
 }
 
 // RemovedByHand implements grouplinks.Store.
@@ -291,70 +343,4 @@ func (s *Store) HoldLinksAsManager(_ context.Context, channelID, userID uuid.UUI
 		}
 	}
 	return nil
-}
-
-// poster is a channel's poster with when it was named.
-type poster struct {
-	chat.Poster
-	at time.Time
-}
-
-// ChannelPosters implements chat.Store.
-func (s *Store) ChannelPosters(_ context.Context, channelID uuid.UUID) ([]chat.Poster, error) {
-	defer s.lock()()
-	var out []chat.Poster
-	for _, p := range s.data.posters[channelID] {
-		out = append(out, p.Poster)
-	}
-	return out, nil
-}
-
-// SetChannelPosters implements channels.Store; the slice is replaced, so
-// a transaction's copy of the map never shares it.
-func (s *Store) SetChannelPosters(_ context.Context, channelID uuid.UUID, posters []chat.Poster, at time.Time) error {
-	defer s.lock()()
-	old := s.data.posters[channelID]
-	var out []poster
-	for _, p := range old {
-		if slices.Contains(posters, p.Poster) {
-			out = append(out, p)
-		}
-	}
-	for _, p := range posters {
-		if !slices.ContainsFunc(out, func(o poster) bool { return o.ID == p.ID }) {
-			out = append(out, poster{Poster: p, at: at})
-		}
-	}
-	s.data.posters[channelID] = out
-	return nil
-}
-
-// ForgetPoster implements channels.Store.
-func (s *Store) ForgetPoster(_ context.Context, p chat.Poster) ([]uuid.UUID, error) {
-	defer s.lock()()
-	var channels []uuid.UUID
-	for id, list := range s.data.posters {
-		kept := slices.DeleteFunc(slices.Clone(list), func(o poster) bool { return o.Poster == p })
-		if len(kept) < len(list) {
-			s.data.posters[id] = kept
-			channels = append(channels, id)
-		}
-	}
-	slices.SortFunc(channels, uuid.UUID.Compare)
-	return channels, nil
-}
-
-// postingOf is the channels naming userID as a poster, for the export;
-// the caller holds the lock.
-func (s *Store) postingOf(userID uuid.UUID) []records.PosterMark {
-	var out []records.PosterMark
-	for id, list := range s.data.posters {
-		for _, p := range list {
-			if p.Poster == (chat.Poster{Kind: chat.PosterAccount, ID: userID}) {
-				out = append(out, records.PosterMark{ChannelID: id, Since: p.at})
-			}
-		}
-	}
-	slices.SortFunc(out, func(a, b records.PosterMark) int { return a.ChannelID.Compare(b.ChannelID) })
-	return out
 }

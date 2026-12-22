@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Checkbox, ChoiceGroup, Fact, FactList, Stack, TextArea } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { WorkspaceChange, WorkspaceSettings } from '..';
-import { WorkspaceSettingsSection } from './SettingsForm';
+import { useWorkspaceDraft, WorkspaceSettingsSection } from './SettingsForm';
 
 type Mode = WorkspaceSettings['mcpOAuth'];
 
@@ -37,7 +36,7 @@ function changeOf(d: Draft): WorkspaceChange {
  * whether a connected tool may read for its owner when asked. */
 export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(() => draftOf(settings));
+  const { draft, set, section } = useWorkspaceDraft(settings, draftOf, changeOf);
   return (
     <WorkspaceSettingsSection
       title={t('workspace.mcp.title')}
@@ -54,10 +53,7 @@ export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {
           </Fact>
         </FactList>
       }
-      onEdit={() => {
-        setDraft(draftOf(settings));
-      }}
-      change={() => changeOf(draft)}
+      {...section}
     >
       <Stack variant="form">
         <ChoiceGroup
@@ -66,7 +62,7 @@ export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {
           hint={t('workspace.mcp.modeHint')}
           value={draft.mode}
           onChange={(next) => {
-            setDraft((d) => ({ ...d, mode: next === 'off' || next === 'hosts' ? next : 'on' }));
+            set({ mode: next === 'off' || next === 'hosts' ? next : 'on' });
           }}
           options={[
             { value: 'on', label: t('workspace.mcp.on') },
@@ -82,7 +78,7 @@ export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {
             value={draft.hosts}
             rows={4}
             onChange={(event) => {
-              setDraft((d) => ({ ...d, hosts: event.target.value }));
+              set({ hosts: event.target.value });
             }}
           />
         )}
@@ -92,7 +88,7 @@ export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {
           description={t('workspace.mcp.ownerReadingHint')}
           checked={draft.ownerReading}
           onChange={(event) => {
-            setDraft((d) => ({ ...d, ownerReading: event.target.checked }));
+            set({ ownerReading: event.target.checked });
           }}
         />
       </Stack>

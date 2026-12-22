@@ -118,17 +118,31 @@ func (s *Store) TouchSession(_ context.Context, id uuid.UUID, at time.Time) erro
 }
 
 // SessionsOfUser implements identity.Store.
-func (s *Store) SessionsOfUser(_ context.Context, userID uuid.UUID, now time.Time) ([]identity.Session, error) {
+func (s *Store) SessionsOfUser(_ context.Context, userID uuid.UUID, now, liveSince time.Time) ([]identity.Session, error) {
 	defer s.lock()()
 	return newestFirst(s.data.sessions,
 		func(session identity.Session) bool {
-			return session.UserID == userID && !session.Revoked && now.Before(session.ExpiresAt)
+			return session.UserID == userID && !session.Revoked && now.Before(session.ExpiresAt) && session.LastSeenAt.After(liveSince)
 		},
 		func(session identity.Session) time.Time { return session.LastSeenAt }), nil
 }
 
+// endSessions revokes at at the sessions match picks that are not revoked
+// yet and returns them. The caller holds the lock.
+func (s *Store) endSessions(at time.Time, match func(identity.Session) bool) []identity.Session {
+	var ended []identity.Session
+	for id, session := range s.data.sessions {
+		if !session.Revoked && match(session) {
+			session.Revoked = true
+			s.data.sessions[id], s.data.endedAt[id] = session, at
+			ended = append(ended, session)
+		}
+	}
+	return ended
+}
+
 // RevokeSession implements identity.Store.
-func (s *Store) RevokeSession(_ context.Context, id, userID uuid.UUID, _ time.Time) error {
+func (s *Store) RevokeSession(_ context.Context, id, userID uuid.UUID, at time.Time) error {
 	defer s.lock()()
 	session, ok := s.data.sessions[id]
 	if !ok || session.UserID != userID || session.Revoked {
@@ -136,18 +150,14 @@ func (s *Store) RevokeSession(_ context.Context, id, userID uuid.UUID, _ time.Ti
 	}
 	session.Revoked = true
 	s.data.sessions[id] = session
+	s.data.endedAt[id] = at
 	return nil
 }
 
 // RevokeSessionsOfUser implements identity.Store.
-func (s *Store) RevokeSessionsOfUser(_ context.Context, userID uuid.UUID, _ time.Time) error {
+func (s *Store) RevokeSessionsOfUser(_ context.Context, userID uuid.UUID, at time.Time) error {
 	defer s.lock()()
-	for id, session := range s.data.sessions {
-		if session.UserID == userID {
-			session.Revoked = true
-			s.data.sessions[id] = session
-		}
-	}
+	s.endSessions(at, func(session identity.Session) bool { return session.UserID == userID })
 	return nil
 }
 

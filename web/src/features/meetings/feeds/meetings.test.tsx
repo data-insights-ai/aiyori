@@ -72,7 +72,7 @@ test('coming back from Zoom connects the channel once, and an imported meeting i
   expect(window.location.search).toBe('');
   expect(meetings.feeds).toHaveLength(1);
 
-  await userEvent.click(screen.getByRole('link', { name: "Back to the channel's integrations" }));
+  await userEvent.click(screen.getByRole('link', { name: 'Back to the channel’s meetings' }));
   const feeds = await panel('Meeting transcripts');
   expect(await feeds.findByText('Every meeting')).toBeInTheDocument();
   await userEvent.click(await feeds.findByRole('button', { name: 'Import a meeting' }));
@@ -103,9 +103,13 @@ test("the callback passes the tool's issuer on, and a load without an answer sen
   renderAt('/meetings/callback');
   expect(
     await screen.findByText(
-      "There is nothing to finish here. A channel's meeting transcripts are under its integrations.",
+      'There is nothing to finish here. A channel’s meeting transcripts are in its details under Meetings.',
     ),
   ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Go to the channels' })).toHaveAttribute(
+    'href',
+    '/channels',
+  );
   expect(finish).not.toHaveBeenCalled();
   finish.mockRestore();
 });
@@ -131,6 +135,9 @@ test('an answer the sign-in does not know is refused with the reason', async () 
 test('an admin sets up Zoom in a side dialog and cannot remove it while a channel is connected', async () => {
   await connectedFeed();
   renderAt('/admin/meeting-tools');
+  // The status stands at the row's end, not on a line under it.
+  const [ready] = await screen.findAllByText('Set up');
+  expect(ready?.closest('.di-record-head')).toHaveTextContent('Zoom');
   const tools = await openRecord('Zoom');
   expect(tools.getByText('Set up')).toBeInTheDocument();
   await userEvent.click(tools.getByRole('button', { name: 'Change Zoom' }));

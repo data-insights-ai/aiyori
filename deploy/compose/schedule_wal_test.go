@@ -84,6 +84,7 @@ func pruned(t *testing.T, host string) string {
 // kept needs, a directory and any file that is not a segment's, however
 // old, stay.
 func TestScheduledBackupPrunesTheWALArchive(t *testing.T) {
+	t.Parallel()
 	host, backups, bin, env := walHost(t,
 		listed("d", ".", 0),
 		listed("-", "000000010000000000000009.age", 20*day),
@@ -127,8 +128,10 @@ func TestScheduledBackupPrunesTheWALArchive(t *testing.T) {
 // as the backups, and a timeline's history; so it does when no base
 // backup is kept at all.
 func TestScheduledBackupPrunesTheWALArchiveByAgeWithoutAMarker(t *testing.T) {
+	t.Parallel()
 	for name, unmarked := range map[string]bool{"unmarked": true, "none": false} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host, backups, bin, env := walHost(t,
 				listed("-", "000000010000000000000009.age", 9*day),
 				listed("-", "000000010000000000000003.age", 6*day),
@@ -152,6 +155,7 @@ func TestScheduledBackupPrunesTheWALArchiveByAgeWithoutAMarker(t *testing.T) {
 // fails, so the journal or syslog shows it, and WALArchivePruneFailing;
 // the backup and its pruning are done.
 func TestScheduledBackupFailsOnAWALArchiveItCannotList(t *testing.T) {
+	t.Parallel()
 	host, backups, bin, env := walHost(t)
 	base(t, backups, "2026-01-04", "000000010000000000000001", 9*day)
 
@@ -172,6 +176,7 @@ func TestScheduledBackupFailsOnAWALArchiveItCannotList(t *testing.T) {
 // A WAL_ARCHIVE_TO rsync would read as an option fails the daily run: the
 // archive is not pruned, and the journal or syslog says so.
 func TestScheduledBackupFailsOnAWALArchiveItCannotName(t *testing.T) {
+	t.Parallel()
 	host, backups, bin, env := walHost(t, listed("-", "000000010000000000000009.age", 9*day))
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nWAL_ARCHIVE_TO=--rsh=x\nBACKUP_KEEP_DAYS=7\n")
 
@@ -186,6 +191,7 @@ func TestScheduledBackupFailsOnAWALArchiveItCannotName(t *testing.T) {
 // began, beside it, once it is complete, and prunes the archive then
 // too, for a host whose daily backup a hand-made line keeps.
 func TestScheduledBaseBackupNotesItsFirstSegment(t *testing.T) {
+	t.Parallel()
 	host, backups, bin, env := walHost(t, listed("-", "000000010000000000000009.age", day))
 	writeFile(t, filepath.Join(host, ".state", "backup-recipients.txt"), "age1test\n")
 	writeScript(t, filepath.Join(bin, "age"), "cat\n")
@@ -228,4 +234,80 @@ esac
 		t.Fatalf("run base with a failing backup: %v\n%s", err, out)
 	}
 	assertFile(t, file+".wal", marker)
+}
+
+// shipping is a walHost whose PostgreSQL holds the archived segment files
+// names, with an age that passes through.
+func shipping(t *testing.T, names string) (string, string, []string) {
+	t.Helper()
+	host, _, bin, env := walHost(t)
+	writeFile(t, filepath.Join(host, ".state", "backup-recipients.txt"), "age1test\n")
+	writeScript(t, filepath.Join(bin, "age"), "cat\n")
+	writeScript(t, filepath.Join(bin, "docker"), `case "$*" in
+*"exec -T postgres find "*) [ -z "${FIND_FAIL:-}" ] || exit 1; printf '%s\n' `+names+` ;;
+*"exec -T postgres cat "*) [ -z "${CAT_FAIL:-}" ] || exit 1; echo segment ;;
+*"FROM pg_stat_archiver") echo "${ARCHIVING:-t}" ;;
+esac
+`)
+	return host, bin, env
+}
+
+// The WAL shipping counts as done, for WALArchiveFailing, only when all of
+// it worked: PostgreSQL answered and archives, and every segment was
+// encrypted and moved. A run that fails keeps the time of the last one
+// that did, fails, and removes no segment it did not ship.
+func TestWALShippingRecordsOnlyWhatWorked(t *testing.T) {
+	t.Parallel()
+	const metric = "aiyori_wal_archive_last_success_timestamp_seconds "
+	for name, c := range map[string]struct{ setting, want string }{
+		"shipped":                    {"", ""},
+		"PostgreSQL does not answer": {"FIND_FAIL=1", "could not list"},
+		"a segment does not encrypt": {"CAT_FAIL=1", "could not encrypt"},
+		"the destination is gone":    {"RSYNC_FAIL=1", "could not move"},
+		"archive_command fails":      {"ARCHIVING=f", "does not archive its log"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			host, _, env := shipping(t, "/var/lib/postgresql/wal-archive/00000001000000000000002A")
+			record := filepath.Join(host, ".state", "metrics", "wal-archive.prom")
+			writeFile(t, record, metric+"1000\n")
+			out, err := schedule(t, host, append(env, c.setting), "run", "wal")
+			if (err == nil) != (c.want == "") || !strings.Contains(out, c.want) {
+				t.Fatalf("run wal: %v, want %q\n%s", err, c.want, out)
+			}
+			if kept := strings.Contains(readFile(t, record), "\n"+metric+"1000\n"); kept != (c.want != "") {
+				t.Errorf("kept the last success %v:\n%s", kept, readFile(t, record))
+			}
+			removed := strings.Contains(composeCalls(t, filepath.Join(host, "..", "..")), "postgres rm -f")
+			if removed != (name != "PostgreSQL does not answer" && name != "a segment does not encrypt") {
+				t.Errorf("removed the segment %v", removed)
+			}
+		})
+	}
+}
+
+// Both counts of the WAL archive start with the schedule, so a shipping
+// or a base backup that never runs is noticed too, and end with it.
+func TestTheScheduleStartsAndEndsTheWALArchivesRecord(t *testing.T) {
+	t.Parallel()
+	host, _, env := shipping(t, "")
+	writeFile(t, filepath.Join(host, ".state", "secrets", "postgres_password"), "x")
+	files := []string{filepath.Join(host, ".state", "metrics", "wal-archive.prom"), filepath.Join(host, ".state", "metrics", "wal-base.prom")}
+	out, err := schedule(t, host, env, "install")
+	if err != nil {
+		t.Fatalf("install: %v\n%s", err, out)
+	}
+	for _, file := range files {
+		if !strings.Contains(readFile(t, file), "_last_success_timestamp_seconds ") {
+			t.Errorf("%s:\n%s", file, readFile(t, file))
+		}
+	}
+	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+physical(t, t.TempDir())+"\n")
+	out, err = schedule(t, host, env, "install")
+	if err != nil {
+		t.Fatalf("install without the archive: %v\n%s", err, out)
+	}
+	for _, file := range files {
+		absent(t, file)
+	}
 }

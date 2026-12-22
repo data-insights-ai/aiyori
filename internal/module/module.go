@@ -21,7 +21,6 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
-	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/storage"
 	"github.com/jackc/pgx/v5"
@@ -232,6 +231,11 @@ type Core struct {
 	// bound late as SlashCommands, whatever the providing module's switch
 	// says.
 	Builtins func() []Builtin
+	// Held are what the modules keep of held conversations outside their
+	// messages (Provides.Held), for the holds module's exports; bound late
+	// as SlashCommands, whatever the providing module's switch says, as a
+	// hold keeps what a switched-off module wrote.
+	Held func() []Held
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -312,23 +316,15 @@ type Provides struct {
 	// Proposals are what the module keeps waiting for a person's yes,
 	// which notify lists and hands the decisions back (listProposals).
 	Proposals waiting.Source
+	// Held is what it keeps of held conversations (memory's record),
+	// which Core.Held hands the holds module.
+	Held Held
 	// Builtins are its built-in connectors (google module), which
 	// Core.Builtins hands the connectors module.
 	Builtins []Builtin
 	// Offers is the service the modules that need this one call, of a type
 	// of its root package; their wire asserts that type and fails without it.
 	Offers any
-}
-
-// Jobs is one River queue the api works: never leading, so the work
-// role's client keeps the periodic jobs.
-type Jobs struct {
-	Queue      string
-	MaxWorkers int
-	// Register adds the queue's workers (periodic.AddWorker).
-	Register func(*periodic.Registry)
-	// Use hands the module the client it inserts its jobs with.
-	Use func(*river.Client[pgx.Tx])
 }
 
 // Built is a module and what it provides.

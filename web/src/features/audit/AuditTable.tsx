@@ -10,8 +10,10 @@ import {
   TableHead,
   TableRow,
 } from '@data-insights-ai/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { useTimeZone } from '../people';
 import { useClock } from '../people/preferences';
 import type { Pages } from '../../ui/lists/LoadMore';
@@ -19,6 +21,7 @@ import { zoned } from '../../ui/when';
 
 import type { AuditEvent } from './queries';
 import { useIsRemoved, usePersonLookup } from '../people/directory';
+import './audit.css';
 
 /** Audit entries, newest first: when, what, who, on what, how it ended,
  * from where; read by scrolling, a page at a time (InfiniteTable, which
@@ -28,12 +31,16 @@ export function AuditTable({ events, list }: { events: AuditEvent[]; list: Pages
   const lookup = usePersonLookup();
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
-  const time = new Intl.DateTimeFormat(i18n.language, {
+  const time = new Intl.DateTimeFormat(regional(i18n.language), {
     ...zoned(zone),
     dateStyle: 'medium',
     timeStyle: 'medium',
     ...useClock(),
   });
+  // The table measures its columns once. Until every name is there an id
+  // stands in its place, whose width would leave the target cut off.
+  const [named, setNamed] = useState(false);
+  if (!named && events.every((e) => !e.actor || lookup(e.actor) !== undefined)) setNamed(true);
   const actor = (e: AuditEvent) => {
     // Names come from the directory by id, disabled accounts too; a
     // deleted one no longer resolves and the lookup marks it removed.
@@ -47,6 +54,7 @@ export function AuditTable({ events, list }: { events: AuditEvent[]; list: Pages
     <InfiniteTable
       caption={t('audit.caption')}
       narrow="stack"
+      layout={named ? 'measured' : 'auto'}
       count={events.length}
       rowKey={(i) => events[i]?.id ?? String(i)}
       renderRow={(i, { key, ...place }) => {
@@ -78,7 +86,7 @@ export function AuditTable({ events, list }: { events: AuditEvent[]; list: Pages
         <TableColumn>{t('audit.when')}</TableColumn>
         <TableColumn rowHeader>{t('audit.action')}</TableColumn>
         <TableColumn>{t('audit.actor')}</TableColumn>
-        <TableColumn>{t('audit.target')}</TableColumn>
+        <TableColumn width="fill">{t('audit.target')}</TableColumn>
         <TableColumn>{t('audit.outcome')}</TableColumn>
         <TableColumn>{t('audit.address')}</TableColumn>
       </TableHead>
@@ -107,8 +115,8 @@ function AuditRow({
       <TableCell label={t('audit.actor')}>
         <CellStack primary={who} {...(e.keyId ? { secondary: t('audit.viaKey') } : {})} />
       </TableCell>
-      <TableCell mono label={t('audit.target')}>
-        {e.target}
+      <TableCell label={t('audit.target')}>
+        <span className="audit-target">{e.target}</span>
       </TableCell>
       <TableCell label={t('audit.outcome')}>
         <StatusPill tone={e.outcome === 'success' ? 'ok' : 'warn'}>

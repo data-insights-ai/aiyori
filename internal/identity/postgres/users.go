@@ -249,12 +249,12 @@ func (s *Store) Admission(ctx context.Context, userID uuid.UUID, keyID, sessionI
 
 // ServiceAccountsOwnedBy implements identity.Store. The api's login may
 // not read identity.accounts, the work role only that view.
-func (s *Store) ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]identity.User, error) {
+func (s *Store) ServiceAccountsOwnedBy(ctx context.Context, ownerIDs ...uuid.UUID) ([]identity.User, error) {
 	if s.accountsOnly {
-		rows, err := s.q(ctx).ServiceAccountsOwnedByForWork(ctx, new(ownerID))
+		rows, err := s.q(ctx).ServiceAccountsOwnedByForWork(ctx, ownerIDs)
 		return mapAll(rows, fromAccount), err
 	}
-	rows, err := s.q(ctx).ServiceAccountsOwnedBy(ctx, new(ownerID))
+	rows, err := s.q(ctx).ServiceAccountsOwnedBy(ctx, ownerIDs)
 	return mapAll(rows, toUser), err
 }
 

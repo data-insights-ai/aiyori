@@ -89,7 +89,7 @@ func connectorsOn(core module.Core) func() bool {
 	}
 }
 
-// runsHeld says the assistants' new runs wait (runs.Slots.HoldWhile):
+// runsHeld says the assistants' new runs wait (admission.Slots.HoldWhile):
 // an admin switched their runs off.
 func runsHeld(core module.Core) func() bool {
 	return func() bool { return !core.On(module.Part(Name, assistant.SwitchRuns)) }

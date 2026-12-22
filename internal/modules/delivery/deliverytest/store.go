@@ -293,6 +293,13 @@ func (s *Store) ClaimPush(_ context.Context, userID, about uuid.UUID, at time.Ti
 	return true, nil
 }
 
+// ReleasePush implements delivery.Store.
+func (s *Store) ReleasePush(_ context.Context, userID, about uuid.UUID) error {
+	defer s.lock()()
+	delete(s.data.pushed, [2]uuid.UUID{userID, about})
+	return nil
+}
+
 // PrunePushed implements delivery.Store.
 func (s *Store) PrunePushed(_ context.Context, before time.Time, limit int) (int, error) {
 	defer s.lock()()

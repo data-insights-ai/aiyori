@@ -15,6 +15,7 @@ import (
 // Caddy's local CA while PUBLIC_TLS is empty or internal, against the
 // system's CAs for a public certificate, and never without a check.
 func TestDeploySmokeChecksTheCertificate(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ env, url, ca string }{
 		"no settings":         {"", "https://localhost:8443/", "ca: CADDY-CA"},
 		"an empty PUBLIC_TLS": {"PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=\n", "https://chat.example.org:8443/", "ca: CADDY-CA"},
@@ -22,6 +23,7 @@ func TestDeploySmokeChecksTheCertificate(t *testing.T) {
 		"ACME":                {"PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=ops@example.org\nPUBLIC_PORT=443\n", "https://chat.example.org:443/", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			got := smokeCalls(t, c.env)
 			for _, path := range []string{"api/v1/health", "", "docs/", "docs/THIRD_PARTY_LICENSES"} {
 				if !strings.Contains(got, c.url+path+"\n") {
@@ -81,6 +83,7 @@ func smokeCalls(t *testing.T, env string) string {
 // an exporter that restarts in a loop, and names it; it asks only once
 // every target has been scraped after it began.
 func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
+	t.Parallel()
 	host := smokeHost(t)
 	log := filepath.Join(t.TempDir(), "docker.log")
 	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
@@ -93,9 +96,28 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scraped := strings.Index(string(calls), "count(up) == count(timestamp(up) > ")
-	if scraped < 0 || scraped > strings.Index(string(calls), "up == 0") {
+	scraped := strings.Index(string(calls), `count(up{job!="audit-verify"}) == count(timestamp(up{job!="audit-verify"}) > `)
+	if scraped < 0 || scraped > strings.Index(string(calls), `up{job!="audit-verify"} == 0`) {
 		t.Errorf("smoke asked for the down targets before every target was scraped:\n%s", calls)
+	}
+}
+
+// A dead Alertmanager sends no alert, its own included, so the smoke test
+// names it and fails; within a release, which holds the host's lock, it
+// only names it, as a wrong mail setting is no reason to roll back.
+func TestDeploySmokeNamesADeadAlertmanager(t *testing.T) {
+	t.Parallel()
+	for name, locked := range map[string]string{"by hand": "", "in a release": "1"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			host := smokeHost(t)
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "TARGET_DOWN=alertmanager", "AIYORI_LOCKED="+locked)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (locked != "") || !strings.Contains(string(out), "NO ALERT IS SENT") {
+				t.Errorf("smoke: %v\n%s", err, out)
+			}
+		})
 	}
 }
 
@@ -105,6 +127,7 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 // SMOKE_TLS_WAIT seconds for a trusted certificate, and fails at once on
 // anything else.
 func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		tlsFails, code, wait string
 		noCSP                bool
@@ -118,11 +141,14 @@ func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
 		"no CSP":                    {noCSP: true, output: "not served with its Content-Security-Policy"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			host := smokeHost(t)
 			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=ops@example.org\nPUBLIC_PORT=443\n")
 			dir := t.TempDir()
 			sleeps := filepath.Join(dir, "sleep.log")
-			env := append(hostEnv(releaseShims(t, "", nil)), "SLEEP_LOG="+sleeps)
+			bin := releaseShims(t, "", nil)
+			clockOfSleeps(t, bin)
+			env := append(hostEnv(bin), "SLEEP_LOG="+sleeps)
 			if c.tlsFails != "" {
 				fails := filepath.Join(dir, "tls-fails")
 				writeFile(t, fails, c.tlsFails)
@@ -151,9 +177,38 @@ func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
 	}
 }
 
+// A wait ends by the clock too: a connection that stalls for longer than
+// the wait is not tried again, whatever the count of pauses.
+func TestDeploySmokeWaitEndsByTheClock(t *testing.T) {
+	t.Parallel()
+	host := smokeHost(t)
+	bin := releaseShims(t, "", nil)
+	clockOfSleeps(t, bin)
+	writeScript(t, filepath.Join(bin, "curl"), "sleep 7\nexit 35\n")
+	sleeps := filepath.Join(t.TempDir(), "sleep.log")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+	cmd.Env = append(hostEnv(bin), "SMOKE_TLS_WAIT=10", "SLEEP_LOG="+sleeps)
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "presents no trusted certificate after 10s") {
+		t.Errorf("smoke: %v\n%s", err, out)
+	}
+	assertFile(t, sleeps, "7\n2\n7\n")
+}
+
+// clockOfSleeps gives the tools in bin a clock, for date +%s, that only
+// their sleep moves, so a wait ends the same on a busy machine.
+func clockOfSleeps(t *testing.T, bin string) {
+	t.Helper()
+	writeFile(t, filepath.Join(bin, "clock"), "1800000000\n")
+	writeScript(t, filepath.Join(bin, "sleep"), readFile(t, filepath.Join(bin, "sleep"))+
+		`read -r now <"${0%/*}/clock"; echo $((now + $1)) >"${0%/*}/clock"`+"\n")
+	writeScript(t, filepath.Join(bin, "date"), `[ "$*" != +%s ] || exec cat "${0%/*}/clock"; exec /bin/date "$@"`+"\n")
+}
+
 // Only the certificate check is waited for: another failure of the
 // first call, such as an api that answers with an error, fails at once.
 func TestDeploySmokeFailsAtOnceWhenTheAPIFails(t *testing.T) {
+	t.Parallel()
 	host := smokeHost(t)
 	dir := t.TempDir()
 	fails := filepath.Join(dir, "fails")
@@ -174,9 +229,11 @@ func TestDeploySmokeFailsAtOnceWhenTheAPIFails(t *testing.T) {
 // check: it could otherwise pass for an endless wait or none, and bash
 // would read a leading zero as octal.
 func TestDeploySmokeRefusesAWaitThatIsNoNumber(t *testing.T) {
+	t.Parallel()
 	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=-5",
 		"SMOKE_TLS_WAIT=08", "SMOKE_TLS_WAIT=99999", "SMOKE_TLS_WAIT=123456789012345678901"} {
 		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
 			host := smokeHost(t)
 			log := filepath.Join(t.TempDir(), "curl.log")
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")

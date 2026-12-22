@@ -54,7 +54,10 @@ func Judge(ctx context.Context, w runs.Writer, run runs.Call, words []string, ca
 			usage = *d.Usage
 		}
 		if err != nil {
-			return false, "The check of this call could not run.", usage.OrEstimate(w.Estimate(c, text.String()))
+			if ctx.Err() != nil {
+				usage = usage.OrEstimate(w.Estimate(c, text.String()))
+			}
+			return false, "The check of this call could not run.", usage
 		}
 		text.WriteString(d.Text)
 	}

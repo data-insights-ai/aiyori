@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 )
 
@@ -24,6 +25,7 @@ type Runs interface {
 	commands.CommandRuns
 	sandbox.RunHistory
 	feedback.OpenRuns
+	progress.Store
 	module.RunCosts
 	Run(ctx context.Context, id uuid.UUID) (runs.Run, error)
 }
@@ -32,6 +34,8 @@ type Runs interface {
 var runsCases = cases{
 	{"a run starts within its hourly rate, once, and is read back", startedRuns},
 	{"a finished run adds its usage and keeps what the attempt left empty", finishedRuns},
+	{"a run's progress is kept until it is dropped, its usage until the run holds it", keptProgress},
+	{"a decision is taken with its rounds, and kept usage settled once", decidedProgress},
 	{"an observe trigger's runs are counted per channel", observeWindows},
 	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
 	{"a workflow run's steps' costs are summed by the workflow run", workflowRunCosts},
@@ -171,6 +175,18 @@ func openRuns(t *testing.T, s Stores) {
 	finished.State, finished.FinishedAt = chat.AnswerDone, &done
 	if err := s.Runs.FinishRun(ctx, finished); err != nil {
 		t.Fatal(err)
+	}
+	finished.State, finished.Problem = chat.AnswerFailed, chat.ProblemCanceled
+	ended := start(t, s, run(ada, bot, runs.TriggerCommand, 2))
+	ended.State, ended.Problem, ended.FinishedAt = chat.AnswerFailed, chat.ProblemCanceled, &done
+	for _, r := range []runs.Run{finished, ended} {
+		if err := s.Runs.EndRun(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a, b := must(s.Runs.Run(ctx, finished.ID))(t), must(s.Runs.Run(ctx, ended.ID))(t); a.State != chat.AnswerDone || b.State != chat.AnswerFailed ||
+		b.Problem != chat.ProblemCanceled || b.FinishedAt == nil {
+		t.Errorf("ended after it was done %+v, while it was writing %+v", a, b)
 	}
 	if got := must(s.Runs.OpenCommandRuns(ctx, at(5)))(t); !slices.Equal(got, []uuid.UUID{command.ID, later.ID}) {
 		t.Errorf("open command runs: %v", got)

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
-  hashKey,
   type QueryClient,
   type QueryKey,
   useInfiniteQuery,
@@ -9,17 +8,19 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { api } from '../../api/client';
+import { api, everyPage } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { channelKey, channelQuery, markedHere, mineKey, plainOrRefuse } from './encryptedHere';
 import { slot } from '../slots';
 import {
   bothWays,
-  type MessagePage,
+  messagePage,
   type MessagePages,
   openPagesAt,
-  type PageParam,
+  refetchNewest,
+  replyPage,
+  windowed,
 } from './pages';
 
 export type Channel = components['schemas']['Channel'];
@@ -52,6 +53,9 @@ export const chatKeys = {
    * delete of any message makes them stale. */
   messagesByID: ['chat', 'messages-by-id'] as const,
   replies: (rootId: string) => ['chat', 'replies', rootId] as const,
+  /** Not a query: an event's "the thread has a new reply", which refetches
+   * only the newest page of `replies` (refetchNewestReplies). */
+  newestReplies: (rootId: string) => ['chat', 'replies', rootId, 'newest'] as const,
   /** The followed threads: a reply, a reaction on a first message or
    * reading a thread changes them. */
   threads: ['chat', 'threads'] as const,
@@ -75,17 +79,20 @@ export function savedKeys(channelId?: string, messageId?: string): QueryKey[] {
   return keys;
 }
 
-/** The caller's conversations; with readableBy only those that account reads too. */
+/** Every conversation of the caller; with readableBy only those that account reads too. */
 export function useMyChannels(readableBy?: string) {
   return useQuery({
     queryKey: readableBy ? [...chatKeys.mine, readableBy] : chatKeys.mine,
     queryFn: async ({ client }: { client: QueryClient }) => {
       const marked = markedHere(client);
-      const { data, error, response } = await api.GET('/channels', {
-        params: { query: { limit: 200, ...(readableBy ? { readableBy } : {}) } },
+      const all = await everyPage(async (cursor) => {
+        const { data, error, response } = await api.GET('/channels', {
+          params: { query: { limit: 200, ...(readableBy ? { readableBy } : {}), ...cursor } },
+        });
+        if (error) fail(error, response);
+        return data;
       });
-      if (error) fail(error, response);
-      return markedAsHere(data.items, await marked);
+      return markedAsHere(all, await marked);
     },
   });
 }
@@ -107,14 +114,6 @@ export function useMembers(channelId: string) {
   });
 }
 
-async function messagePage(channelId: string, query: PageParam) {
-  const { data, error, response } = await api.GET('/channels/{channelId}/messages', {
-    params: { path: { channelId }, query: query ?? {} },
-  });
-  if (error) fail(error, response);
-  return data;
-}
-
 /** A channel's messages, newest page first; older pages load on demand,
  * and newer ones too when the pages start around a message
  * (openMessagesAt) instead of at the newest. */
@@ -124,13 +123,6 @@ export function useMessages(channelId: string) {
     ...bothWays,
     queryFn: ({ pageParam }) => messagePage(channelId, pageParam),
   });
-}
-
-/** Whether the loaded pages stop short of the newest message. */
-function windowed(queryClient: QueryClient, channelId: string): boolean {
-  return Boolean(
-    queryClient.getQueryData<MessagePages>(chatKeys.messages(channelId))?.pages[0]?.prevCursor,
-  );
 }
 
 /** Starts a channel's pages around a message (a link, a read position)
@@ -151,77 +143,22 @@ export function openNewestMessages(queryClient: QueryClient, channelId: string) 
   return queryClient.resetQueries({ queryKey: chatKeys.messages(channelId), exact: true });
 }
 
-/** The loaded pages with a fresh newest page in front: its messages
- * replace the first page's, which keeps its cursor to the older ones.
- * Undefined when the fresh page does not reach the loaded ones (more new
- * messages than a page holds): then every page must load again. */
-export function withNewest(old: MessagePages, fresh: MessagePage): MessagePages | undefined {
-  const [first, ...rest] = old.pages;
-  if (!first || first.items.length === 0) return { ...old, pages: [fresh, ...rest] };
-  const ids = new Set(fresh.items.map((m) => m.id));
-  if (!first.items.some((m) => ids.has(m.id))) return undefined;
-  const items = [...fresh.items, ...first.items.filter((m) => !ids.has(m.id))];
-  return { ...old, pages: [{ ...first, items }, ...rest] };
-}
+/** Refetches the newest page of a channel (refetchNewest), of a new
+ * message. */
+export const refetchNewestMessages = (queryClient: QueryClient, channelId: string) =>
+  refetchNewest(queryClient, chatKeys.messages(channelId), (q) => messagePage(channelId, q));
 
-/** A new message in a channel: one request for its newest page, instead
- * of refetching every page loaded (an infinite query refetches them all).
- * While the pages are fetching (an older page, a jump), that fetch would
- * write back the pages it started from and drop the merge; when the pages
- * were fetched while the request ran (a reply refetched them all), the
- * fresh page may be the older one and would take back what they gained,
- * such as a reply count; then, and when the request fails, every page
- * loads again instead. A patch of one message (a streamed answer) is no
- * such fetch. */
-export async function refetchNewestMessages(queryClient: QueryClient, channelId: string) {
-  const key = chatKeys.messages(channelId);
-  // Pages short of the newest reach it by paging on; nothing to merge.
-  if (!queryClient.getQueryData<MessagePages>(key) || windowed(queryClient, channelId)) return;
-  const idle = () => queryClient.isFetching({ queryKey: key, exact: true }) === 0;
-  if (idle()) {
-    const fetched = watchFetches(queryClient, key);
-    const fresh = await messagePage(channelId, undefined).catch(() => undefined);
-    const refetched = fetched();
-    const old = queryClient.getQueryData<MessagePages>(key);
-    // A jump meanwhile (openPagesAt) left the newest: the pages go there again.
-    const still = !windowed(queryClient, channelId);
-    const merged =
-      fresh && old && idle() && !refetched && still ? withNewest(old, fresh) : undefined;
-    if (merged) {
-      queryClient.setQueryData(key, merged);
-      return;
-    }
-  }
-  await queryClient.invalidateQueries({ queryKey: key, exact: true });
-}
+/** Refetches the newest page of a thread (refetchNewest), of a new reply. */
+export const refetchNewestReplies = (queryClient: QueryClient, rootId: string) =>
+  refetchNewest(queryClient, chatKeys.replies(rootId), (q) => replyPage(rootId, q));
 
-/** Watches the query of key for a fetch that lands, not a write of its
- * data (setQueryData); the returned function stops watching and says
- * whether one did. */
-function watchFetches(queryClient: QueryClient, key: QueryKey): () => boolean {
-  const hash = hashKey(key);
-  let fetched = false;
-  const stop = queryClient.getQueryCache().subscribe((event) => {
-    if (
-      event.type === 'updated' &&
-      event.action.type === 'success' &&
-      event.action.manual !== true &&
-      event.query.queryHash === hash
-    )
-      fetched = true;
-  });
-  return () => {
-    stop();
-    return fetched;
-  };
-}
-
-/** The channel of a `chatKeys.newest` key, else undefined. */
-export function newestChannelOf(key: QueryKey): string | undefined {
-  const [chat, messages, id, newest] = key;
-  return chat === 'chat' && messages === 'messages' && newest === 'newest' && typeof id === 'string'
-    ? id
-    : undefined;
+/** The channel or thread of a `chatKeys.newest` or `chatKeys.newestReplies`
+ * key, else undefined. */
+export function newestOf(key: QueryKey): { channelId: string } | { rootId: string } | undefined {
+  const [chat, list, id, newest] = key;
+  if (chat !== 'chat' || newest !== 'newest' || typeof id !== 'string') return undefined;
+  if (list === 'messages') return { channelId: id };
+  return list === 'replies' ? { rootId: id } : undefined;
 }
 
 /** The channel and message of a `chatKeys.streamed` key, else undefined. */
@@ -286,15 +223,17 @@ export async function refetchStreamed(
 /** Refetches what one's own change in a channel touches; `thread` names
  * the thread a reply or a thread's first message belongs to. One's own
  * messages never change one's unread counts, so the costly conversation
- * list is left alone. A sent message's composer clears once this settles,
- * so it waits for the messages, not for the channel. */
+ * list is left alone. The next message of a place goes out once this
+ * settles, so it waits for the messages, not for the channel. */
 export function useChannelChanged() {
   const queryClient = useQueryClient();
-  return (channelId: string, thread?: string, posted = false) => {
+  return (channelId: string, thread?: string, isNew = false) => {
+    const posted = isNew && thread === undefined;
+    const replied = isNew && thread !== undefined;
     void queryClient.invalidateQueries({ queryKey: chatKeys.channel(channelId) });
     return Promise.all([
       // One's own new message shows at the newest, so the feed goes there.
-      posted && windowed(queryClient, channelId)
+      posted && windowed(queryClient, chatKeys.messages(channelId))
         ? openNewestMessages(queryClient, channelId)
         : posted
           ? refetchNewestMessages(queryClient, channelId)
@@ -302,14 +241,18 @@ export function useChannelChanged() {
       ...(thread === undefined
         ? []
         : [
-            queryClient.invalidateQueries({ queryKey: chatKeys.replies(thread) }),
+            replied
+              ? refetchNewestReplies(queryClient, thread)
+              : queryClient.invalidateQueries({ queryKey: chatKeys.replies(thread) }),
             queryClient.invalidateQueries({ queryKey: chatKeys.message(thread) }),
           ]),
     ]);
   };
 }
 
-export function usePostMessage(channelId: string) {
+/** Posts a message; `taken` hears that the server has it, before the
+ * messages that show it were fetched. */
+export function usePostMessage(channelId: string, taken?: (body: NewMessage) => void) {
   const changed = useChannelChanged();
   const channel = useChannel(channelId).data;
   return useMutation({
@@ -331,7 +274,10 @@ export function usePostMessage(channelId: string) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (m) => changed(channelId, m.threadRootId, m.threadRootId === undefined),
+    onSuccess: (m, body) => {
+      taken?.(body);
+      return changed(channelId, m.threadRootId, true);
+    },
   });
 }
 

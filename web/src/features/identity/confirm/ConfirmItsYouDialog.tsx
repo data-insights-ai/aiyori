@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../../api/problem';
-import { failureText } from '../../../ui/ErrorText';
+import { ErrorText, failureText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { useConfirmSignIn } from '../queries';
 import { useMyPasskeys } from '../passkeys';
 import { useSignOnLinks, useSignOnOptions, useStartSignOn } from '../signon';
@@ -28,9 +29,10 @@ export function ConfirmItsYouDialog() {
     signOn.reset();
     answerConfirm(yes);
   };
-  if (open && way.kind === 'none')
+  if (open && (way.kind === 'none' || way.kind === 'failed'))
     return (
       <NoWayDialog
+        error={way.kind === 'failed' ? way.error : null}
         onClose={() => {
           close(false);
         }}
@@ -76,11 +78,13 @@ export function ConfirmItsYouDialog() {
 
 type Way =
   | { kind: 'loading' | 'passkey' | 'none' }
+  | { kind: 'failed'; error: Error }
   | { kind: 'signOn'; provider: { id: string; name: string } };
 
 /** How the person can confirm: a passkey, which is quicker, unless the
  * workspace signs in by its provider; the provider of their sign-on link,
- * known by its id; or no way at all. Read only while the question is open. */
+ * known by its id; or no way at all, which only complete answers tell: a
+ * read that failed is `failed`. Read only while the question is open. */
 function useWay(open: boolean): Way {
   const passkeys = useMyPasskeys(open);
   const links = useSignOnLinks(open);
@@ -92,15 +96,18 @@ function useWay(open: boolean): Way {
   const hasPasskey = (passkeys.data?.length ?? 0) > 0;
   if (provider && (!hasPasskey || options.data?.ssoOnly === true))
     return { kind: 'signOn', provider };
-  return { kind: hasPasskey ? 'passkey' : 'none' };
+  if (hasPasskey) return { kind: 'passkey' };
+  const error = passkeys.error ?? links.error ?? options.error;
+  return error ? { kind: 'failed', error } : { kind: 'none' };
 }
 
-/** Neither a passkey nor a sign-on link to confirm with: who can help. */
-function NoWayDialog({ onClose }: { onClose: () => void }) {
+/** Neither a passkey nor a sign-on link to confirm with: who can help; or
+ * the ways could not be read: that, with Try again. */
+function NoWayDialog({ error, onClose }: { error: Error | null; onClose: () => void }) {
   const { t } = useTranslation();
   return (
     <Dialog open placement="center" size="sm" title={t('identity.confirm.title')} onClose={onClose}>
-      <p>{t('identity.confirm.noWay')}</p>
+      {error ? <ErrorText error={error} /> : <p>{t('identity.confirm.noWay')}</p>}
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {t('identity.confirm.close')}
@@ -114,6 +121,7 @@ function NoWayDialog({ onClose }: { onClose: () => void }) {
  * (400) is the person's to fix by choosing another. */
 function errorOf(error: Error | null, t: (key: string) => string): { error?: string } {
   if (!error) return {};
+  saysError(error);
   if (error instanceof PasskeyCancelled) return { error: t('identity.error.cancelled') };
   if (error instanceof ProblemError && error.status === 400)
     return { error: t('identity.confirm.failed') };

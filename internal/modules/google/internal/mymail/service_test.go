@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,6 +30,9 @@ type gmail struct {
 	mails  map[string]google.Mail
 	owners map[string]string
 	asked  []string
+	// reads counts the mails read whole: each names its attachments'
+	// content anew.
+	reads  int
 	drafts []draft
 	sent   []draft
 	// labels are the mailbox's, changed the changes made.
@@ -63,6 +67,11 @@ func (g *gmail) Mail(_ context.Context, access, user, id string) (google.Mail, e
 	m, ok := g.mails[id]
 	if !ok || g.owners[access] != user {
 		return google.Mail{}, google.ErrNotFound
+	}
+	g.reads++
+	m.Attachments = slices.Clone(m.Attachments)
+	for i := range m.Attachments {
+		m.Attachments[i].FetchID = fmt.Sprint("fetch-", g.reads)
 	}
 	return m, nil
 }

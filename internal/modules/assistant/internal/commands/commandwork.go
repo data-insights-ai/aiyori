@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
@@ -44,7 +45,7 @@ type CommandWorker struct {
 	audit     assistant.Audit
 	answers   assistant.CommandAnswers
 	live      Live
-	slots     *runs.Slots
+	slots     *admission.Slots
 	log       *slog.Logger
 }
 
@@ -91,7 +92,7 @@ type CommandWorkerPorts struct {
 	Audit assistant.Audit
 	// Slots bound the calls at once, shared with the answers to mentions;
 	// nil gives the commands slots of their own (tests).
-	Slots *runs.Slots
+	Slots *admission.Slots
 	// Log takes what fails after the model was called; nil discards it.
 	Log *slog.Logger
 	// Now is the clock, time.Now when nil; tests set it.
@@ -105,7 +106,7 @@ func NewCommandWorker(p CommandWorkerPorts, limits runs.Limits) *CommandWorker {
 		runs:        p.Runs, billing: p.Billing, callers: p.Callers, writer: p.Writer, skills: p.Skills,
 		proposals: p.SkillProposals, conns: p.Connectors, modules: p.ModuleTools, memory: p.Memory, search: p.Search,
 		asks: p.Questions, handbook: p.Handbook, hooks: p.Hooks, audit: p.Audit, answers: p.Answers, live: p.Live,
-		slots: runs.SlotsOr(p.Slots, limits), log: assistant.LogOr(p.Log),
+		slots: admission.SlotsOr(p.Slots, limits), log: assistant.LogOr(p.Log),
 	}
 	if w.audit == nil {
 		w.audit = assistant.NoAudit{}
@@ -262,7 +263,12 @@ func (w *CommandWorker) stream(ctx context.Context, r runs.Run, p prepared, answ
 	st := rs.Start(p.call)
 	r.AssistantVersion = p.version
 	end := rs.Loop(ctx, runCtx, st)
-	text := shown(p, searching.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String()))
+	text, err := searching.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String())
+	if err != nil {
+		// Written and paid for, as an answer is.
+		w.log.LogAttrs(ctx, slog.LevelWarn, "a command's answer without its links", slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+	text = shown(p, text)
 	out := answering.Done(text, st.Usage)
 	switch {
 	case end.Refused != nil:

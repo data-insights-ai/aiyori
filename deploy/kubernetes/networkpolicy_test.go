@@ -82,6 +82,7 @@ var probes = map[string]map[string][]string{"blackbox-exporter": {"web": {"8443/
 // Each pod carries the label of exactly the Compose networks its service
 // joins, so the policies, which select by them, apply as Compose's networks.
 func TestEveryWorkloadSitsOnItsComposeNetworks(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	for name, w := range everyWorkload(t) {
 		var got []string
@@ -122,6 +123,7 @@ func TestEveryWorkloadSitsOnItsComposeNetworks(t *testing.T) {
 // Every container port is a listener's port on a network of its service,
 // so the table above covers each.
 func TestEveryPortIsAListenersPort(t *testing.T) {
+	t.Parallel()
 	for name, w := range everyWorkload(t) {
 		for _, c := range w.pod.Containers {
 			for _, p := range c.Ports {
@@ -139,8 +141,10 @@ func TestEveryPortIsAListenersPort(t *testing.T) {
 // Within each build two pods connect exactly when their services share a
 // Compose network on which the target listens on that port.
 func TestPoliciesAllowExactlyComposesEdges(t *testing.T) {
+	t.Parallel()
 	for _, b := range []string{"base", "overlays/dev", "overlays/production"} {
 		t.Run(b, func(t *testing.T) {
+			t.Parallel()
 			policies := ofKind(render(t, b), "NetworkPolicy")
 			pods := workloads(t, b)
 			for _, from := range pods {
@@ -237,6 +241,7 @@ func portOf(port int, protocol string) string {
 // or cache for the members of db and cache on their port. Only web is
 // reached from outside.
 func TestOnlyComposesOutboundNetworksLeaveTheNamespace(t *testing.T) {
+	t.Parallel()
 	for _, b := range builds {
 		for _, p := range ofKind(render(t, b), "NetworkPolicy") {
 			for _, r := range p.Spec.Egress {
@@ -367,6 +372,7 @@ func checkExternal(t *testing.T, p object, r rule, member map[string]string) {
 // way in names the Prometheus pod, and blackbox-exporter alone has a way
 // to web on edge (Compose's redis-metrics and ADR 0004).
 func TestOnlyPrometheusReachesRedisExporter(t *testing.T) {
+	t.Parallel()
 	want := map[string]struct{ pod, direction, peer string }{
 		"redis-metrics-redis-exporter-ingress": {"redis-exporter", "Ingress", "prometheus"},
 		"redis-metrics-redis-exporter-egress":  {"prometheus", "Egress", "redis-exporter"},

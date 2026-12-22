@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // SandboxSetup is the time a sandbox takes to start and to take a
@@ -46,7 +47,7 @@ type ScriptRunner struct {
 	keys         RunKeys
 	proxy        ProxyCredentials
 	public       string
-	stops        *runs.Stops
+	stops        *admission.Stops
 	limits       SandboxLimits
 	now          func() time.Time
 }
@@ -81,7 +82,7 @@ type ScriptRunnerPorts struct {
 	PublicURL string
 	// Stops end a run whose answer someone stopped at once; nil runs it
 	// to its end, and its result is dropped.
-	Stops *runs.Stops
+	Stops *admission.Stops
 	// Audit records each run; nil records nothing.
 	Audit assistant.Audit
 	// Now is the clock, time.Now when nil.
@@ -146,6 +147,7 @@ func (s *ScriptRunner) Run(ctx context.Context, id uuid.UUID, retry bool) error 
 	if watched.Err() != nil && ctx.Err() == nil {
 		run.State = SandboxCanceled
 	}
+	run.Output = runs.Storable(run.Output)
 	placings, err := s.runs.Finish(ctx, run, s.limits, s.now())
 	if err != nil {
 		return err

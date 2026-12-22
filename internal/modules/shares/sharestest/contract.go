@@ -4,6 +4,7 @@ package sharestest
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) shares.Store) {
 	t.Run("one share per channel, invited until it connects", func(t *testing.T) { connecting(t, open(t)) })
 	t.Run("deliveries: queued once, claimed under a lease, cleaned up", func(t *testing.T) { deliveries(t, open(t)) })
 	t.Run("a delivery's outcome", func(t *testing.T) { outcomes(t, open(t)) })
+	t.Run("the log keeps which history crossed", func(t *testing.T) { historySent(t, open(t)) })
 	t.Run("an event the other side sent counts once", func(t *testing.T) { receipts(t, open(t)) })
 	t.Run("a share's end takes its deliveries and receipts", func(t *testing.T) { ending(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
@@ -208,6 +210,52 @@ func outcomes(t *testing.T, s shares.Store) {
 	if err := s.FinishShareDelivery(ctx, shares.ShareDelivery{ID: uuid.NewV7(), Status: egress.DeliveryDelivered}, lease); err != nil {
 		t.Errorf("the outcome of a delivery that is gone: %v", err)
 	}
+}
+
+// historySent: a message older than its share stays in the log as sent
+// for as long as the share lasts; one written after it goes at its time.
+func historySent(t *testing.T, s shares.Store) {
+	ctx := t.Context()
+	sh := insert(t, s, invited())
+	connected := now.Add(time.Minute)
+	if err := s.ActivateShare(ctx, shares.Share{
+		ID: sh.ID, AccountID: uuid.NewV7(), PeerURL: "https://other.example.org", PeerShareID: uuid.NewV7(), PeerName: "Other", ConnectedAt: &connected,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	older, later, failed := IDAt(connected.Add(-time.Second)), IDAt(connected.Add(time.Second)), IDAt(connected.Add(-2*time.Second))
+	lease := now.Add(time.Hour)
+	for id, status := range map[uuid.UUID]egress.DeliveryStatus{older: egress.DeliveryDelivered, later: egress.DeliveryDelivered, failed: egress.DeliveryFailed} {
+		if sent, err := s.ShareMessageSent(ctx, sh.ID, id); err != nil || sent {
+			t.Errorf("before it was sent: %t, %v", sent, err)
+		}
+		queue(t, s, sh.ID, shares.ShareMessage, id, now)
+		d := claim(t, s, now, lease)
+		d.Status, d.NextAttemptAt, d.UpdatedAt = status, nil, now
+		if err := s.FinishShareDelivery(ctx, d, lease); err != nil {
+			t.Fatal(err)
+		}
+		if sent, err := s.ShareMessageSent(ctx, sh.ID, id); err != nil || sent != (status == egress.DeliveryDelivered) {
+			t.Errorf("after it was %s: %t, %v", status, sent, err)
+		}
+	}
+	if n, err := s.DeleteShareDeliveriesBefore(ctx, now.Add(time.Hour)); err != nil || n != 2 {
+		t.Errorf("dropped from the log: %d, %v; want the later and the failed one", n, err)
+	}
+	if sent, err := s.ShareMessageSent(ctx, sh.ID, older); err != nil || !sent {
+		t.Errorf("the history that crossed: %t, %v", sent, err)
+	}
+	if sent, _ := s.ShareMessageSent(ctx, uuid.NewV7(), older); sent {
+		t.Error("sent by another share")
+	}
+}
+
+// IDAt is a UUIDv7 of the time t, as a message written then has.
+func IDAt(t time.Time) uuid.UUID {
+	id := uuid.NewV7()
+	ms := binary.BigEndian.AppendUint64(nil, uint64(t.UnixMilli()))
+	copy(id[:6], ms[2:])
+	return id
 }
 
 func receipts(t *testing.T, s shares.Store) {

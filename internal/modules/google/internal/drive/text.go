@@ -21,9 +21,9 @@ var errUnreadable = errors.New("drive: no text can be read from this file")
 
 // Extractor reads a PDF's or an Office file's text in a process of its
 // own (extract.Runner): every parser of an untrusted file runs outside
-// the api.
+// the api. The bool says that the file holds more than was read.
 type Extractor interface {
-	Text(ctx context.Context, content []byte, kind extract.Kind, maxBytes int) (string, error)
+	Text(ctx context.Context, content []byte, kind extract.Kind, maxBytes int) (string, bool, error)
 }
 
 // extracted are the types whose text the Extractor reads, by kind.
@@ -45,16 +45,17 @@ func plain(mime string) bool {
 	return strings.HasPrefix(mime, "text/") || mime == "application/json" || mime == "image/svg+xml"
 }
 
-// TextOf is the text of a file's content of type mime, cut at MaxText;
-// cut says it was.
+// TextOf is the text of a file's content of type mime, cut at MaxText or
+// where the Extractor stopped; the bool says it was.
 func TextOf(ctx context.Context, content []byte, mime string, ex Extractor) (string, bool, error) {
 	var text string
+	var cut bool
 	var err error
 	switch kind := extracted[mime]; {
 	case plain(mime):
 		text = string(content)
 	case kind != "" && ex != nil:
-		text, err = ex.Text(ctx, content, kind, 4*MaxText)
+		text, cut, err = ex.Text(ctx, content, kind, 4*MaxText)
 	default:
 		return "", false, errUnreadable
 	}
@@ -63,7 +64,7 @@ func TextOf(ctx context.Context, content []byte, mime string, ex Extractor) (str
 	}
 	text = strings.ToValidUTF8(text, "")
 	if utf8.RuneCountInString(text) <= MaxText {
-		return text, false, nil
+		return text, cut, nil
 	}
 	return string([]rune(text)[:MaxText]), true, nil
 }

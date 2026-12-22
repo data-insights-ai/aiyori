@@ -12,6 +12,7 @@ import (
 	kitpostgres "github.com/bds421/rho-kit/app/postgres/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2"
+	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	rhooutbox "github.com/bds421/rho-kit/infra/v2/outbox"
 	"github.com/prometheus/client_golang/prometheus"
@@ -157,4 +158,16 @@ func startAuditRelay(background func(string, func(context.Context) error), pools
 // relays (relay), so OutboxBehind covers the audit handover too.
 func relayMetrics(relay string) *rhooutbox.Metrics {
 	return rhooutbox.NewMetrics(rhooutbox.WithRegisterer(prometheus.WrapRegistererWith(prometheus.Labels{"relay": relay}, prometheus.DefaultRegisterer)))
+}
+
+// outboxChannel is the PostgreSQL notification channel on which commits to
+// the notifying outbox (notifyingOutbox) wake the api's relay; the relay polls
+// only for what it missed while not listening.
+const outboxChannel = "aiyori_outbox"
+
+// listenForWork wakes the api's relay for every commit of the notifying
+// outbox (the work role's and the audit log's), on a connection of its
+// own; it runs until the api stops.
+func listenForWork(pool *pgxbackend.Pool, wake func()) func(context.Context) error {
+	return func(ctx context.Context) error { return kitoutbox.Listen(ctx, pool.Pool(), outboxChannel, wake) }
 }

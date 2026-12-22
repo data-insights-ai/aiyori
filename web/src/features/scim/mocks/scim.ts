@@ -88,6 +88,10 @@ export const scimHandlers = [
     const { userId } = await request.json();
     const user = mockAllAccounts().find((u) => u.id === userId);
     if (!c || !user) return response('default').json(problem(404), { status: 404 });
+    if (user.role === 'admin' || user.role === 'compliance')
+      return response('default').json(problem(409, 'userId: an admin or a compliance account'), {
+        status: 409,
+      });
     if (user.managedBy)
       return response('default').json(problem(409, 'userId: managed already'), { status: 409 });
     mockManage(user.id, c.providerName);

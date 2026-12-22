@@ -10,6 +10,7 @@ import {
   ComposerNotes,
   WaitingNote,
 } from './ComposerNotes';
+import { UnknownCommand } from './sending';
 import { useDraft } from './useDraft';
 import { ComposerPicker } from './ComposerPicker';
 import { PriorityChosen, PriorityMenu } from '../priority';
@@ -57,7 +58,7 @@ export function Composer({
   thread?: { rootId: string; channelTitle: string; alsoInChannel?: boolean };
 }) {
   const id = useId();
-  const d = useDraft(channelId, thread?.rootId, id);
+  const d = useDraft({ channelId, threadRootId: thread?.rootId, fieldId: id, name: place });
   if (d.views.some((v) => v.ready === false)) return null;
   const also: AlsoInChannel | undefined =
     thread && thread.alsoInChannel !== false && !d.sealed && !d.views.some((v) => v.threadOnly)
@@ -93,6 +94,7 @@ export function Composer({
         sendError={d.out.error ?? d.views.find((v) => v.error)?.error ?? null}
         notes={parts(d.views, (v) => v.notes)}
       />
+      <UnknownCommand name={d.unknown.name} close={d.unknown.close} send={d.unknown.send} />
       <NotAskedStatus ids={d.unanswered} />
       {parts(d.views, (v) => v.below)}
     </form>

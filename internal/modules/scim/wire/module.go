@@ -34,6 +34,9 @@ func build(core module.Core) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	p := core.IdentityParts.Provisioning
+	if p != nil {
+		p.SetGroups(managed)
+	}
 	base := core.PublicURL.JoinPath(httpapi.Prefix).String()
 	docs := core.PublicURL.JoinPath(docsPath).String()
 	endpoint := httpapi.NewEndpoint(p, managed, base, docs, core.Logger)

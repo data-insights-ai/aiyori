@@ -41,6 +41,9 @@ func (s *Store) ChangeProfile(_ context.Context, userID uuid.UUID, c people.Prof
 			*dst = *src
 		}
 	}
+	if c.TimeZoneHidden != nil {
+		p.TimeZoneHidden = *c.TimeZoneHidden
+	}
 	if c.EmailVisible != nil {
 		p.EmailVisible = *c.EmailVisible
 	}

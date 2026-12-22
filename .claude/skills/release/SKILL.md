@@ -84,7 +84,8 @@ agent never starts one on its own.
    "Kubernetes", "Install and upgrade"). A step the notes name beyond
    these is a gap: make it part of the sequence.
 6. **Verify.** The health endpoints report the new version and no alert
-   fires (OPERATIONS.md, "Monitoring"). Otherwise "Roll back".
+   fires (OPERATIONS.md, "Monitoring"). Otherwise `deploy.sh rollback`
+   ("Roll back", "Roll back on a cluster").
 
 ## Pre-release: beta or candidate
 

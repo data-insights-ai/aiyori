@@ -208,6 +208,7 @@ type IdentityProfile struct {
 	UpdatedAt            time.Time
 	AvatarPicture        []byte
 	AvatarPictureVersion *uuid.UUID
+	TimeZoneHidden       bool
 }
 
 type IdentityProvisioningAccount struct {

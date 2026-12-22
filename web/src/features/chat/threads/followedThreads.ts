@@ -6,7 +6,9 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { closeReadAlerts } from '../../../worker/register';
 import type { components } from '../../../api/schema.gen';
+import { useAttended } from '../presence';
 import { chatKeys } from '..';
+import { quietChange } from '../../../ui/failedChanges';
 
 export type FollowedThread = components['schemas']['FollowedThread'];
 type Message = components['schemas']['Message'];
@@ -30,10 +32,10 @@ export function useMyThreads(unread = false) {
   });
 }
 
-/** How many followed threads have new replies, from the first page of
+/** How many followed threads have new replies, from the loaded pages of
  * those (listMyThreads?unread=true). */
 export function useUnreadThreads(): number {
-  return useMyThreads(true).data?.pages[0]?.items.length ?? 0;
+  return useMyThreads(true).data?.pages.flatMap((p) => p.items).length ?? 0;
 }
 
 /** Marks every followed thread read up to its newest reply
@@ -54,6 +56,7 @@ export function useMarkAllThreadsRead() {
 function useMarkThreadRead(channelId: string, rootId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: quietChange,
     mutationFn: async (messageId: string) => {
       const { error, response } = await api.POST('/messages/{messageId}/read', {
         params: { path: { messageId: rootId } },
@@ -83,16 +86,17 @@ export function readMark(items: Message[]): { id: string; key: string } | undefi
   return { id: newest.id, key: `${newest.id} ${closed}` };
 }
 
-/** Marks a thread read up to its newest reply while it is shown, once per
- * reply and per answer that closes there (readMark), also in a thread the
+/** Marks a thread read up to its newest reply while the person looks at it
+ * (useAttended), once per reply and per answer that closes there (readMark), also in a thread the
  * caller does not follow, so a push that waited for it does not go. */
 export function useThreadReadUpTo(channelId: string, rootId: string, replies: Message[]) {
   const { mutate } = useMarkThreadRead(channelId, rootId);
   const marked = useRef('');
+  const attended = useAttended();
   const { id, key } = readMark(replies) ?? { id: '', key: '' };
   useEffect(() => {
-    if (!id || key === marked.current) return;
+    if (!attended || !id || key === marked.current) return;
     marked.current = key;
     mutate(id);
-  }, [id, key, mutate]);
+  }, [attended, id, key, mutate]);
 }

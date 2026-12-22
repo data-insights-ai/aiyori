@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
-  Button,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupLabel,
@@ -94,16 +93,19 @@ export function SidebarSections({ arranged, ctx }: { arranged: Arranged[]; ctx: 
         </SectionGroup>
       ))}
       <div className="nav-section-add">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setAdding(true);
-          }}
-        >
-          <Plus aria-hidden />
-          {t('sidebar.add')}
-        </Button>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              label={t('sidebar.add')}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              <Plus />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <ErrorText
           error={failed?.error ?? null}
           invalid={t('sidebar.invalid')}

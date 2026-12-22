@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { useTimeZone } from './timeZone';
 import { zoned } from '../../ui/when';
 
@@ -9,7 +10,7 @@ import { zoned } from '../../ui/when';
 export function useDate() {
   const { i18n } = useTranslation();
   const timeZone = useTimeZone();
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'medium',
     ...zoned(timeZone),
   });

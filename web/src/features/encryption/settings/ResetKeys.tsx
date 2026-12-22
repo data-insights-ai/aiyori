@@ -47,7 +47,7 @@ export function ResetKeys({
         busy={setUp.isPending}
         onConfirm={() => {
           void setUp
-            .mutateAsync(undefined)
+            .mutateAsync({ reset: true })
             .then(onCode, ignore)
             .finally(() => {
               setAsking(false);

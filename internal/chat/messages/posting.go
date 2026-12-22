@@ -44,7 +44,38 @@ func (s *Service) posted(ctx context.Context, channelID, id uuid.UUID) (chat.Mes
 		}
 		return chat.MessageView{}, false, chat.ErrIDTaken
 	}
-	return chat.MessageView{Message: m}, true, nil
+	view, err := s.asPosted(ctx, m)
+	return view, err == nil, err
+}
+
+// once is the message the request's key posted already, if any.
+func (s *Service) once(ctx context.Context, channelID uuid.UUID, key chat.Once) (chat.MessageView, bool, error) {
+	if key == nil || key.Posted() == (uuid.UUID{}) {
+		return chat.MessageView{}, false, nil
+	}
+	view, ok, err := s.posted(ctx, channelID, key.Posted())
+	if err == nil && !ok {
+		err = chat.ErrNotFound // removed since; posting it again would be a second one
+	}
+	return view, ok, err
+}
+
+// asPosted is the caller's own message m whole, as its first post answered.
+// A caller who no longer reads its channel gets the message alone: its
+// thread, reactions and votes are what others did there since.
+func (s *Service) asPosted(ctx context.Context, m chat.Message) (chat.MessageView, error) {
+	a, err := s.k.AccessTo(ctx, m.ChannelID)
+	switch {
+	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden):
+		return chat.MessageView{Message: m}, nil
+	case err != nil:
+		return chat.MessageView{}, err
+	}
+	page, err := s.k.Page(ctx, a.Channel, []chat.Message{m}, 1)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return page.Items[0], nil
 }
 
 // PostedBy reports whether the message id is posted, by userID in

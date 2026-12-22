@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Definitions are the workflows the runs belong to; the module's
@@ -32,6 +33,8 @@ type Definitions interface {
 	AccessRuns(ctx context.Context, id, channelID uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
 	// Pause disables a workflow without a caller, for a cause from at.
 	Pause(ctx context.Context, w workflows.Workflow, reason string, at time.Time) error
+	// ToLiving are the notices whose person was not erased.
+	ToLiving(ctx context.Context, notices []notify.Request) ([]notify.Request, error)
 	// Effective is the workspace's policy as it applies, checking no caller.
 	Effective(ctx context.Context) (workflows.Policy, error)
 	// ForChannel is the policy as it applies in a channel, its limits

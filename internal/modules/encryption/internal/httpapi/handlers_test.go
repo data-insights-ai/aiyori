@@ -52,6 +52,13 @@ func TestKeysRoundTripAndThePersonalData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	again := body
+	again.Reset = new(false)
+	setUpEncryptionKeys, err = handlers.SetUpEncryptionKeys(ctx, api.SetUpEncryptionKeysRequestObject{Body: &again})
+	apitest.Answer(t, setUpEncryptionKeys)
+	if !errors.Is(err, encryption.ErrConflict) {
+		t.Errorf("a first set-up over keys: %v, want a conflict", err)
+	}
 	got, err = handlers.GetEncryptionKeys(ctx, api.GetEncryptionKeysRequestObject{})
 	apitest.Answer(t, got)
 	keys, ok := got.(api.GetEncryptionKeys200JSONResponse)

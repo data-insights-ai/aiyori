@@ -71,25 +71,25 @@ func TestAPDFIsReadInItsOwnBoundedProcess(t *testing.T) {
 	stream := "BT /F1 12 Tf (Offer for ACME) Tj ET"
 	good := build("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", page,
 		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-	text, err := r.Text(t.Context(), good, extract.PDF, 1000)
-	if err != nil || !bytes.Contains([]byte(text), []byte("Offer for ACME")) {
+	text, cut, err := r.Text(t.Context(), good, extract.PDF, 1000)
+	if err != nil || cut || !bytes.Contains([]byte(text), []byte("Offer for ACME")) {
 		t.Errorf("%q %v", text, err)
 	}
 	cycle := build("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [2 0 R] /Count 5 >>")
-	text, err = runner(t, time.Second).Text(t.Context(), cycle, extract.PDF, 1000)
+	text, _, err = runner(t, time.Second).Text(t.Context(), cycle, extract.PDF, 1000)
 	if err == nil {
 		t.Errorf("cycle: %q, want it unreadable", text)
 	}
-	text, err = r.Text(t.Context(), []byte("no pdf"), extract.PDF, 1000)
+	text, _, err = r.Text(t.Context(), []byte("no pdf"), extract.PDF, 1000)
 	if err == nil {
 		t.Errorf("no pdf: %q, want it unreadable", text)
 	}
 	count := build("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 2000000000 >>")
-	text, err = r.Text(t.Context(), count, extract.PDF, 1000)
-	if err != nil || text != "" {
-		t.Errorf("count: %q %v, want no text", text, err)
+	text, cut, err = r.Text(t.Context(), count, extract.PDF, 1000)
+	if err != nil || text != "" || !cut {
+		t.Errorf("count: %q %v %v, want no text and its pages unread", text, cut, err)
 	}
-	_, err = (*extract.Runner)(nil).Text(t.Context(), good, extract.PDF, 1000)
+	_, _, err = (*extract.Runner)(nil).Text(t.Context(), good, extract.PDF, 1000)
 	if !errors.Is(err, extract.ErrUnreadable) {
 		t.Errorf("no role: %v", err)
 	}
@@ -101,10 +101,19 @@ func TestAnOfficeFileIsReadInItsOwnProcessToo(t *testing.T) {
 	t.Parallel()
 	r := runner(t, time.Minute)
 	doc := docx(t, "<d><p><t>Offer for ACME</t></p></d>")
-	if text, err := r.Text(t.Context(), doc, extract.DOCX, 1000); err != nil || text != "Offer for ACME\n" {
-		t.Errorf("%q %v", text, err)
+	text, cut, err := r.Text(t.Context(), doc, extract.DOCX, 1000)
+	if err != nil || cut || text != "Offer for ACME\n" {
+		t.Errorf("%q %v %v", text, cut, err)
 	}
-	if _, err := r.Text(t.Context(), doc, "exe", 1000); !errors.Is(err, extract.ErrUnreadable) {
+	text, cut, err = r.Text(t.Context(), doc, extract.DOCX, 5)
+	if err != nil || !cut || text != "Offer" {
+		t.Errorf("in five bytes: %q %v %v", text, cut, err)
+	}
+	large := append(docx(t, "<d/>"), make([]byte, extract.MaxFile)...)
+	if _, _, err := r.Text(t.Context(), large, extract.DOCX, 1000); !errors.Is(err, extract.ErrUnreadable) {
+		t.Errorf("a file past the bound: %v", err)
+	}
+	if _, _, err := r.Text(t.Context(), doc, "exe", 1000); !errors.Is(err, extract.ErrUnreadable) {
 		t.Errorf("an unknown kind: %v", err)
 	}
 }

@@ -3,7 +3,7 @@ import { Checkbox, Fact, FactList, Stack, TextField } from '@data-insights-ai/ui
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ModeChoice, SettingsSection, useSettingsDraft } from '../../ui/page/settings';
+import { ModeChoice, SettingsSection, onlyEdited, useSettingsDraft } from '../../ui/page/settings';
 import { ErrorText } from '../../ui/ErrorText';
 import {
   type DictationMode,
@@ -58,13 +58,15 @@ function changeOf(d: Draft): DictationSettingsChange {
   };
 }
 
+const edited = onlyEdited(draftOf, changeOf);
+
 /** The mode and, for the service, its address, model and key, changed
  * with Edit. */
 function DictationSection({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateDictationSettings();
-  const { draft, set, section } = useSettingsDraft(settings, draftOf, changeOf, update);
+  const { draft, set, section } = useSettingsDraft(settings, draftOf, edited, update);
   return (
     <SettingsSection
       title={t('dictation.admin.section')}

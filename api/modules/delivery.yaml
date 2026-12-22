@@ -181,7 +181,8 @@ paths:
       description: >-
         The digest goes to the account's address once it is confirmed; until
         then this sends a confirmation link, at most every 10 minutes. 409
-        when the server sends no mail or the account has no address.
+        when the server sends no mail or the account has no address. An address
+        the mail server refused today (digest.refusedAt) gets no link that day.
       tags: [notifications]
       x-guests: true
       x-permission: signed-in
@@ -389,6 +390,10 @@ components:
           description: The account's address was confirmed for the digest (the address itself is in account).
         missed:
           $ref: "#/components/schemas/MissedMail"
+        mailRefusedAt:
+          type: string
+          format: date-time
+          description: When the mail server last refused the account's address; absent while mail goes.
 x-personal-data:
   deliveryChoice:
     type: array

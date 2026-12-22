@@ -20,12 +20,13 @@ import (
 // ProfileChange is a change of the caller's profile; nil fields stay as
 // they are and an empty text clears its field.
 type ProfileChange struct {
-	DisplayName  *string
-	Title        *string
-	Pronouns     *string
-	TimeZone     *string
-	Phone        *string
-	EmailVisible *bool
+	DisplayName    *string
+	Title          *string
+	Pronouns       *string
+	TimeZone       *string
+	TimeZoneHidden *bool
+	Phone          *string
+	EmailVisible   *bool
 }
 
 // The longest texts of a profile, in characters.
@@ -71,11 +72,15 @@ func (s *Service) Profile(ctx context.Context, userID uuid.UUID) (identity.Perso
 }
 
 // shown is what others may see of an account: no passkey handle, and the
-// address only when the account shows it or the caller is the account.
+// address and the time zone only when the account shows them or the caller
+// is the account.
 func shown(u identity.User, p identity.Profile, self bool) identity.Person {
 	u.Handle = nil
 	if !self && !p.EmailVisible {
 		u.Email = ""
+	}
+	if !self && p.TimeZoneHidden {
+		p.TimeZone = ""
 	}
 	return identity.Person{User: u, Profile: p}
 }

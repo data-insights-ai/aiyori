@@ -38,14 +38,14 @@ func TestTheTextOfAnOfficeFile(t *testing.T) {
 			`</w:body></w:document>`,
 		"word/styles.xml": `<x>not text</x>`,
 	})
-	if text, err := officeText(t.Context(), doc, DOCX, 1000); err != nil || text != "Offer for ACME\nPrice: 10\n" {
+	if text, cut, err := officeText(t.Context(), doc, DOCX, 1000); err != nil || cut || text != "Offer for ACME\nPrice: 10\n" {
 		t.Errorf("docx %q %v", text, err)
 	}
 	slides := office(t, map[string]string{
 		"ppt/slides/slide10.xml": `<p:sld xmlns:a="a"><a:p><a:t>Ten</a:t></a:p></p:sld>`,
 		"ppt/slides/slide2.xml":  `<p:sld xmlns:a="a"><a:p><a:t>Two</a:t></a:p></p:sld>`,
 	})
-	if text, _ := officeText(t.Context(), slides, PPTX, 1000); text != "Two\nTen\n" {
+	if text, _, _ := officeText(t.Context(), slides, PPTX, 1000); text != "Two\nTen\n" {
 		t.Errorf("pptx %q", text)
 	}
 	sheet := office(t, map[string]string{
@@ -54,13 +54,13 @@ func TestTheTextOfAnOfficeFile(t *testing.T) {
 			`<row><c t="s"><v>0</v></c><c><v>10</v></c></row><row><c t="s"><v>1</v></c><c><v>200</v></c></row>` +
 			`</sheetData></worksheet>`,
 	})
-	if text, err := officeText(t.Context(), sheet, XLSX, 1000); err != nil || text != "Seat\t10\t\nSupport\t200\t\n" {
+	if text, cut, err := officeText(t.Context(), sheet, XLSX, 1000); err != nil || cut || text != "Seat\t10\t\nSupport\t200\t\n" {
 		t.Errorf("xlsx %q %v", text, err)
 	}
 }
 
 // An Office file of many parts that inflate to much is read within one
-// budget: at most maxParts parts and maxInflated bytes of all of them.
+// budget: at most maxParts parts and the bytes left of all of them.
 func TestAZipBombCostsNoMoreThanItsBudget(t *testing.T) {
 	t.Parallel()
 	var b bytes.Buffer
@@ -76,7 +76,7 @@ func TestAZipBombCostsNoMoreThanItsBudget(t *testing.T) {
 	if err := z.Close(); err != nil {
 		t.Fatal(err)
 	}
-	r := &partReader{ctx: t.Context(), left: maxInflated, maxBytes: 1 << 20}
+	r := &partReader{ctx: t.Context(), left: 2 << 20, maxBytes: 1 << 20}
 	zr, _ := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
 	var out strings.Builder
 	for _, f := range zr.File {
@@ -100,12 +100,44 @@ func TestRepeatedSharedStringsCostTheirCopies(t *testing.T) {
 		"xl/sharedStrings.xml":     "<sst><si><t>" + long + "</t></si></sst>",
 		"xl/worksheets/sheet1.xml": "<worksheet><sheetData><row>" + cells + "</row></sheetData></worksheet>",
 	})
-	text, err := officeText(t.Context(), sheet, XLSX, 800_000)
-	if err != nil || len(text) > 900_000 || len(text) < 100_000 {
+	text, cut, err := officeText(t.Context(), sheet, XLSX, 800_000)
+	if err != nil || !cut || len(text) > 900_000 || len(text) < 100_000 {
 		t.Errorf("%d bytes, %v", len(text), err)
 	}
-	text, err = officeText(t.Context(), sheet, XLSX, 1<<30)
-	if err != nil || len(text) > maxInflated+len(long)+1 {
+	text, cut, err = officeText(t.Context(), sheet, XLSX, 1<<30)
+	if err != nil || !cut || len(text) > maxInflated+len(long)+1 {
 		t.Errorf("past the budget: %d bytes, %v", len(text), err)
+	}
+}
+
+// A long document, whose formatting is far larger than its words, is read
+// whole; one past the budget is read up to it and says so, also when only
+// a spreadsheet's strings were too many: its cells then stay empty and
+// never show a string's number.
+func TestALongOfficeFileIsReadOrSaysItIsCut(t *testing.T) {
+	t.Parallel()
+	const budget = 1 << 20
+	run := `<w:p><w:pPr><w:rPr><w:sz val="` + strings.Repeat("2", 1000) + `"/></w:rPr></w:pPr><w:r><w:t>word</w:t></w:r></w:p>`
+	doc := func(paragraphs int) []byte {
+		return office(t, map[string]string{"word/document.xml": "<w:body>" + strings.Repeat(run, paragraphs) + "<w:p><w:t>the end</w:t></w:p></w:body>"})
+	}
+	text, cut, err := officeText(t.Context(), doc(5000), DOCX, 800_000) // 5 MiB
+	if err != nil || cut || !strings.HasSuffix(text, "the end\n") {
+		t.Errorf("a long document: %d bytes, %v, %v", len(text), cut, err)
+	}
+	text, cut, err = officeWithin(t.Context(), doc(budget/1000), DOCX, 800_000, budget)
+	if err != nil || !cut || !strings.HasPrefix(text, "word\nword\n") {
+		t.Errorf("past the budget: %d bytes, %v, %v", len(text), cut, err)
+	}
+	pad := strings.Repeat("x", 1000)
+	strs := "<si><t>Seat</t></si>" + strings.Repeat("<si><t>"+pad+"</t></si>", budget/1000) + "<si><t>last</t></si>"
+	sheet := office(t, map[string]string{
+		"xl/sharedStrings.xml": "<sst>" + strs + "</sst>",
+		"xl/worksheets/sheet1.xml": `<sheetData><row><c t="s"><v>0</v></c><c><v>10</v></c><c t="s"><v>` +
+			strconv.Itoa(budget/1000+1) + `</v></c></row></sheetData>`,
+	})
+	text, cut, err = officeWithin(t.Context(), sheet, XLSX, 800_000, budget)
+	if err != nil || !cut || text != "Seat\t10\t\t\n" {
+		t.Errorf("too many strings: %q, %v, %v", text, cut, err)
 	}
 }

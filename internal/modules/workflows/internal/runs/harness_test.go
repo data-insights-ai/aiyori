@@ -5,6 +5,7 @@ package runs_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -30,6 +32,7 @@ type world struct {
 	store                     *workflowstest.Store
 	defs                      *workflows.Service
 	runs                      *runs.Service
+	orphans                   *orphans.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
 	record                    *fakeRecord
@@ -77,6 +80,7 @@ func newWorld(t *testing.T) *world {
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
 	})
+	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
 	return w
 }
 
@@ -211,6 +215,18 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 	return v, nil
 }
 
+func (c *fakeChat) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []uuid.UUID
+	for id, role := range c.members[channelID] {
+		if role == chat.RoleOwner {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error) {
 	c.mu.Lock()
 	m, ok := c.messages[id]
@@ -275,6 +291,17 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	p, err := identity.PrincipalFrom(ctx)
 	if _, member := c.members[channelID][author]; !member || err != nil || !p.Reaches(channelID) {
 		return chat.MessageView{}, chat.ErrNotFound
+	}
+	if in.Once != nil {
+		if m, ok := c.messages[in.Once.Posted()]; ok {
+			return m, nil
+		}
+		if in.Once.Posted() != (uuid.UUID{}) {
+			return chat.MessageView{}, chat.ErrNotFound // removed since
+		}
+		if err := in.Once.Note(ctx, in.ID); err != nil {
+			return chat.MessageView{}, err
+		}
 	}
 	if m, ok := c.messages[in.ID]; ok {
 		return m, nil
@@ -353,6 +380,8 @@ type fakeAccounts struct {
 	mu       sync.Mutex
 	kinds    map[uuid.UUID]identity.Kind
 	disabled map[uuid.UUID]bool
+	// erased are the accounts an erasure left, disabled and without address.
+	erased map[uuid.UUID]bool
 	// admins are the accounts that are admins.
 	admins map[uuid.UUID]bool
 	made   []uuid.UUID
@@ -361,11 +390,17 @@ type fakeAccounts struct {
 	created func()
 	// disableFails, when set, is what disabling an account returns.
 	disableFails error
+	// fails is how many lookups fail next, as a database that is away.
+	fails int
 }
 
 func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.fails > 0 {
+		a.fails--
+		return identity.Principal{}, errors.New("connection lost")
+	}
 	if a.disabled[userID] {
 		return identity.Principal{}, identity.ErrNotFound
 	}
@@ -373,6 +408,19 @@ func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (iden
 		return identity.Principal{UserID: userID, Role: identity.RoleAdmin}, nil
 	}
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (a *fakeAccounts) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+		if a.erased[id] {
+			out[i].Email = ""
+		}
+	}
+	return out, nil
 }
 
 func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {

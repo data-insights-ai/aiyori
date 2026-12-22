@@ -19,6 +19,17 @@ type AssistantAnswerPreview struct {
 	DecidedAt *time.Time
 }
 
+type AssistantAnswerProgress struct {
+	ReplyID        uuid.UUID
+	RequestedBy    uuid.UUID
+	ConfirmationID *uuid.UUID
+	Turns          []byte
+	Text           string
+	Usage          []byte
+	Began          bool
+	KeptAt         time.Time
+}
+
 type AssistantAssistant struct {
 	UserID       uuid.UUID
 	Model        string

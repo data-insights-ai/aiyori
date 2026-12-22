@@ -50,8 +50,10 @@ type data struct {
 	invites   map[uuid.UUID]identity.Invite
 	sessions  map[uuid.UUID]identity.Session
 	apiKeys   map[uuid.UUID]identity.APIKey
-	prefs     map[uuid.UUID]identity.Preferences
-	profiles  map[uuid.UUID]identity.Profile
+	// endedAt is when each revoked session and key was revoked.
+	endedAt  map[uuid.UUID]time.Time
+	prefs    map[uuid.UUID]identity.Preferences
+	profiles map[uuid.UUID]identity.Profile
 	// pictureVersions are the versions of the stored sign-on pictures.
 	pictureVersions map[uuid.UUID]uuid.UUID
 	guests          map[uuid.UUID]identity.Guest
@@ -91,6 +93,7 @@ func NewStore() *Store {
 		refusedAt: map[uuid.UUID]time.Time{}, passkeys: map[uuid.UUID]identity.Passkey{},
 		invites: map[uuid.UUID]identity.Invite{}, sessions: map[uuid.UUID]identity.Session{},
 		apiKeys:  map[uuid.UUID]identity.APIKey{},
+		endedAt:  map[uuid.UUID]time.Time{},
 		prefs:    map[uuid.UUID]identity.Preferences{},
 		profiles: map[uuid.UUID]identity.Profile{}, pictureVersions: map[uuid.UUID]uuid.UUID{},
 		guests: map[uuid.UUID]identity.Guest{}, acceptedBy: map[uuid.UUID]uuid.UUID{},
@@ -108,7 +111,8 @@ func (d *data) clone() *data {
 		users: maps.Clone(d.users), disabledAt: maps.Clone(d.disabledAt), claimable: maps.Clone(d.claimable),
 		refusedAt: maps.Clone(d.refusedAt), passkeys: maps.Clone(d.passkeys),
 		invites: maps.Clone(d.invites), sessions: maps.Clone(d.sessions),
-		apiKeys: maps.Clone(d.apiKeys), prefs: maps.Clone(d.prefs), profiles: maps.Clone(d.profiles), pictureVersions: maps.Clone(d.pictureVersions),
+		apiKeys: maps.Clone(d.apiKeys), endedAt: maps.Clone(d.endedAt),
+		prefs: maps.Clone(d.prefs), profiles: maps.Clone(d.profiles), pictureVersions: maps.Clone(d.pictureVersions),
 		guests: maps.Clone(d.guests), acceptedBy: maps.Clone(d.acceptedBy),
 		erased: maps.Clone(d.erased),
 		events: slices.Clone(d.events), workspace: d.workspace, logo: d.logo, signOn: d.signOn.clone(), demo: slices.Clone(d.demo),
@@ -281,41 +285,6 @@ func (s *Store) SetUserDisabled(_ context.Context, id uuid.UUID, at *time.Time) 
 	return nil
 }
 
-// InsertPasskey implements identity.Store.
-func (s *Store) InsertPasskey(_ context.Context, p identity.Passkey) error {
-	defer s.lock()()
-	s.data.passkeys[p.ID] = p
-	return nil
-}
-
-// PasskeysOfUser implements identity.Store.
-func (s *Store) PasskeysOfUser(_ context.Context, userID uuid.UUID) ([]identity.Passkey, error) {
-	defer s.lock()()
-	var out []identity.Passkey
-	for p := range maps.Values(s.data.passkeys) {
-		if p.UserID == userID {
-			out = append(out, p)
-		}
-	}
-	slices.SortFunc(out, func(a, b identity.Passkey) int {
-		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
-	})
-	return out, nil
-}
-
-// UpdatePasskeyUse implements identity.Store.
-func (s *Store) UpdatePasskeyUse(_ context.Context, credentialID, credential []byte, at time.Time) error {
-	defer s.lock()()
-	for id, p := range s.data.passkeys {
-		if bytes.Equal(p.Credential.ID, credentialID) {
-			p.Credential.Data, p.LastUsedAt = credential, &at
-			s.data.passkeys[id] = p
-			return nil
-		}
-	}
-	return identity.ErrNotFound
-}
-
 func found[T any](v T, ok bool) (T, error) {
 	if !ok {
 		var zero T
@@ -361,11 +330,11 @@ func (s *Store) DisableAccountsOwnedBy(_ context.Context, ownerID uuid.UUID, at 
 }
 
 // ServiceAccountsOwnedBy implements identity.Store.
-func (s *Store) ServiceAccountsOwnedBy(_ context.Context, ownerID uuid.UUID) ([]identity.User, error) {
+func (s *Store) ServiceAccountsOwnedBy(_ context.Context, ownerIDs ...uuid.UUID) ([]identity.User, error) {
 	defer s.lock()()
 	var out []identity.User
 	for id, u := range s.data.users {
-		if _, erased := s.data.erased[id]; !erased && u.Kind == identity.KindService && u.OwnerID != nil && *u.OwnerID == ownerID {
+		if _, erased := s.data.erased[id]; !erased && u.Kind == identity.KindService && u.OwnerID != nil && slices.Contains(ownerIDs, *u.OwnerID) {
 			out = append(out, u)
 		}
 	}

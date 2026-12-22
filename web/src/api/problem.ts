@@ -43,6 +43,12 @@ export class Unreachable extends Error {
   }
 }
 
+/** Whether a call failed for want of an answer: it did not reach the
+ * server, or the server did not begin to answer in time (client.ts,
+ * answerTimeout). */
+export const unanswered = (error: unknown): boolean =>
+  error instanceof Unreachable || (error instanceof DOMException && error.name === 'TimeoutError');
+
 /** Throws the problem an API call answered, for TanStack Query to hold. */
 export function fail(
   error: { status: number; title: string; type?: string },

@@ -31,19 +31,37 @@ func normalize(a Account) (Account, error) {
 	if err != nil {
 		return Account{}, fmt.Errorf("%w: userName: an email address", identity.ErrInvalidInput)
 	}
-	a.Email = email
-	// The name is cleaned where it is stored (accounts.PersonName), cut
-	// only after what it may not have is dropped.
-	if a.Title != nil {
-		// A title is cleaned, never refused, as a name is; an empty one is
-		// none: the provider clears what it managed.
-		t := identity.CleanText(*a.Title, maxTitle)
-		a.Title = &t
-		if t == "" {
-			a.Title = nil
-		}
-	}
+	a.Email, a.Title = email, cleanTitle(a.Title)
 	return a, nil
+}
+
+// normalizeChange is normalize for an account that exists. One that is
+// deactivated needs neither an id nor an address: the id stays, and so
+// does the address for one that is none, left empty here (leaving).
+func normalizeChange(a Account) (Account, error) {
+	if a.Active {
+		return normalize(a)
+	}
+	email, err := identity.NormalizeEmail(a.Email)
+	if err != nil {
+		email = ""
+	}
+	a.ExternalID, a.Email, a.Title = "", email, cleanTitle(a.Title)
+	return a, nil
+}
+
+// cleanTitle is a title as stored: cleaned, never refused, as a name is
+// (accounts.PersonName, where it is stored). An empty one is none: the
+// provider clears what it managed.
+func cleanTitle(title *string) *string {
+	if title == nil {
+		return nil
+	}
+	t := identity.CleanText(*title, maxTitle)
+	if t == "" {
+		return nil
+	}
+	return &t
 }
 
 // normalizeExternal checks a provider's id for a person.
@@ -207,25 +225,44 @@ func (s *Service) revive(ctx context.Context, c identity.ProvisioningAccount, id
 	case m.RemovedAt == nil:
 		return Provisioned{}, fmt.Errorf("%w: userName: the account exists", identity.ErrConflict)
 	}
-	return s.change(ctx, c, id, a, true)
+	return s.change(ctx, c, id, to(a), !a.Active, true)
 }
 
-// UpdateUser sets one of the caller's accounts to a, as a SCIM PUT or
-// PATCH leaves it. active false disables it and ends its sessions; true
+// UpdateUser sets one of the caller's accounts to a, as a SCIM PUT
+// does. active false disables it and ends its sessions; true
 // enables it only when the provider disabled it, not when an admin did.
 func (s *Service) UpdateUser(ctx context.Context, id uuid.UUID, a Account) (Provisioned, error) {
 	c, err := s.Caller(ctx, true)
 	if err != nil {
 		return Provisioned{}, err
 	}
-	if a, err = normalize(a); err != nil {
+	if a, err = normalizeChange(a); err != nil {
 		return Provisioned{}, err
 	}
-	return s.change(ctx, c, id, a, false)
+	return s.change(ctx, c, id, to(a), !a.Active, false)
+}
+
+// ChangeUser sets one of the caller's accounts to what change makes of it,
+// as a SCIM PATCH does; else it is UpdateUser. The account stays locked
+// from the read to the write, so of two changes at once neither undoes the
+// other.
+func (s *Service) ChangeUser(ctx context.Context, id uuid.UUID, change func(Provisioned) (Account, error)) (Provisioned, error) {
+	c, err := s.Caller(ctx, true)
+	if err != nil {
+		return Provisioned{}, err
+	}
+	return s.change(ctx, c, id, func(p Provisioned) (Account, error) {
+		a, err := change(p)
+		if err != nil {
+			return Account{}, err
+		}
+		return normalizeChange(a)
+	}, true, false)
 }
 
 // RemoveUser is SCIM's DELETE: the account is disabled, its sessions
-// end, and the provider no longer finds it. Its data stays until an admin
+// end, it leaves the provider's groups in the same transaction, and the
+// provider no longer finds it. Its data stays until an admin
 // erases it.
 func (s *Service) RemoveUser(ctx context.Context, id uuid.UUID) error {
 	c, err := s.Caller(ctx, true)
@@ -238,12 +275,15 @@ func (s *Service) RemoveUser(ctx context.Context, id uuid.UUID) error {
 		m := p.Managed
 		if !p.User.Disabled {
 			m.DisabledByProvider = true
-			if ended, err = accounts.DisableIn(ctx, tx, id, now); err != nil {
+			if ended, err = disable(ctx, tx, p.User, now); err != nil {
 				return err
 			}
 		}
 		m.RemovedAt, m.UpdatedAt = &now, now
-		return tx.UpdateManagedAccount(ctx, m)
+		if err := tx.UpdateManagedAccount(ctx, m); err != nil {
+			return err
+		}
+		return s.leaveGroups(ctx, m)
 	})
 	if err != nil {
 		return err

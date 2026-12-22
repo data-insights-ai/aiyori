@@ -17,15 +17,14 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { appTools, type MeetingApp, type MeetingAppTool, useMeetingApps } from '../meetingQueries';
 import { AppCredentials, appUrls, RemoveApp } from './AppCredentials';
 
-/** A tool's status: set up or not. */
+/** A tool's status: set up or not. Its RecordStatus stands around it in the
+ * row itself, which finds it only there and places it at the row's end. */
 function Status({ ready }: { ready: boolean }) {
   const { t } = useTranslation();
   return (
-    <RecordStatus>
-      <StatusPill tone={ready ? 'ok' : 'neutral'} track="prose">
-        {t(ready ? 'meetings.app.ready' : 'meetings.app.notSet')}
-      </StatusPill>
-    </RecordStatus>
+    <StatusPill tone={ready ? 'ok' : 'neutral'} track="prose">
+      {t(ready ? 'meetings.app.ready' : 'meetings.app.notSet')}
+    </StatusPill>
   );
 }
 
@@ -57,8 +56,10 @@ export function MeetingApps() {
               opened.open(tool);
             }}
           >
-            <Status ready={byTool.has(tool)} />
             <RecordDetail>{byTool.get(tool)?.clientId ?? '—'}</RecordDetail>
+            <RecordStatus>
+              <Status ready={byTool.has(tool)} />
+            </RecordStatus>
           </RecordRow>
         ))}
         <RecordRow
@@ -67,8 +68,10 @@ export function MeetingApps() {
             void navigate({ to: '/admin/google-workspace' });
           }}
         >
-          <Status ready={Boolean(google.app)} />
           <RecordDetail>{google.app?.clientId ?? '—'}</RecordDetail>
+          <RecordStatus>
+            <Status ready={Boolean(google.app)} />
+          </RecordStatus>
         </RecordRow>
       </Collection>
       {opened.opened && (

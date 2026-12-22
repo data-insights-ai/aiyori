@@ -186,7 +186,7 @@ func (c *checker) trigger(v any) map[string]ValueType {
 		k.check(n, c)
 	}
 	c.triggerKind = k.Name
-	return results("trigger.", k)
+	return Results("trigger.", k)
 }
 
 // steps checks a list of steps; each sees the values of the steps before
@@ -238,7 +238,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	if id == "" {
 		return given
 	}
-	return mergedValues(results("steps."+id+".", k), given)
+	return mergedValues(Results("steps."+id+".", k), given)
 }
 
 var stepID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)

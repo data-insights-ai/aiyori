@@ -67,8 +67,17 @@ func (s *Store) data() *data { return s.m.Data() }
 
 // InTx implements groups.Store.
 func (s *Store) InTx(ctx context.Context, fn func(context.Context, groups.Store) error) error {
-	return s.m.Tx(func(m *moduletest.Memory[data]) error { return fn(ctx, &Store{m: m}) })
+	if tx, ok := ctx.Value(txKey{}).(*Store); ok {
+		return fn(ctx, tx) // joins the transaction it runs in, as the schema's does
+	}
+	return s.m.Tx(func(m *moduletest.Memory[data]) error {
+		tx := &Store{m: m}
+		return fn(context.WithValue(ctx, txKey{}, tx), tx)
+	})
 }
+
+// txKey holds the transaction a context runs in.
+type txKey struct{}
 
 // Emit implements groups.Store: in a transaction only.
 func (s *Store) Emit(_ context.Context, groupID uuid.UUID) error {

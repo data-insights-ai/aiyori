@@ -221,6 +221,9 @@ func (h *Hooks) settle(id uuid.UUID, state runs.ConfirmationState, at time.Time)
 
 // Ask implements assistant.Confirmations.
 func (h *Hooks) Ask(_ context.Context, c runs.Confirmation) error {
+	if err := takes(c); err != nil {
+		return err
+	}
 	defer h.lock()()
 	for id, other := range h.confirmations {
 		if other.Job.ReplyID == c.Job.ReplyID && other.State == runs.ConfirmationPending {

@@ -33,6 +33,9 @@ const (
 	MaxMessage = 1 << 20
 	// MaxCommitPage is the most commits one page lists.
 	MaxCommitPage = 100
+	// MaxCommitPageBytes bounds the commits and GroupInfos of one page, but
+	// for its first commit: a page of the largest would be 200 MiB.
+	MaxCommitPageBytes = 4 << 20
 	// KeptGeneration is how long after a reset the generation it left keeps
 	// its commits, at most until the next reset: the members' browsers that
 	// were behind catch up to open its messages. A commit after it deletes
@@ -144,8 +147,12 @@ type Store interface {
 	RemoveSeats(ctx context.Context, channelID uuid.UUID, deviceIDs []uuid.UUID) error
 	InsertCommit(ctx context.Context, c Commit) error
 	// CommitsSince are the generation's commits made from epoch on, in
-	// order, at most limit.
+	// order: at most limit and MaxCommitPageBytes of them, but always the
+	// first.
 	CommitsSince(ctx context.Context, channelID uuid.UUID, generation int32, epoch int64, limit int) ([]Commit, error)
+	// CommitChanges are all the generation's commits made from epoch on, in
+	// order, without their Data and GroupInfo.
+	CommitChanges(ctx context.Context, channelID uuid.UUID, generation int32, epoch int64) ([]Commit, error)
 	// DeleteCommitsFrom deletes the generation's commits made from epoch on.
 	DeleteCommitsFrom(ctx context.Context, channelID uuid.UUID, generation int32, epoch int64) error
 	// DeleteCommitsBefore deletes the commits of the generations before

@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* What an entry is about is a path of long ids: it takes the width the
+   other columns leave and breaks inside it, so the outcome and the address
+   stay in view beside it. */
+.audit-target {
+  font-family: var(--di-font-code);
+  overflow-wrap: anywhere;
+}

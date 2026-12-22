@@ -16,13 +16,17 @@ there is no dictation, a greyed **Send**; as soon as there is text, a
 file or a GIF it is **Send**. The text grows as you write, to
 six lines on a phone and twelve at a desk, then scrolls. On a phone
 **Enter** starts a new line, and **Send** sends; at a desk **Enter**
-does so too if you send with **Ctrl+Enter**. Two new lines leave an
+does so too if you send with **Ctrl+Enter**. You can write on while a
+message is on its way; the next one goes after it. If a message cannot
+be sent, its text comes back into the field, and if you are elsewhere by
+then, a notice takes you to it. What you wrote or attached waits for you
+when you look at another conversation in between. Two new lines leave an
 empty line, and the message shows its lines as the field does. A line
 that starts with `- `, `1. `, `# `, `> ` or `---` turns into a list,
 a heading, a quote or a rule as you type it.
 
 **+** only adds to the message: **Attach files**, **Send later…**,
-**Priority…** and **Revise with assistant…**. What you choose shows as a
+**Priority…** and **Revise with agent…**. What you choose shows as a
 chip above the text, with **×** to remove it.
 
 To format, select text: a bar appears over it with **Bold**, **Italic**,
@@ -96,14 +100,16 @@ and who acknowledged. Pressed again, it takes yours back.
 
 1. Drop or paste the files on the message field, or choose **Attach
    files** under **+**.
-2. Wait until each file shows **ready**, then send.
+2. Wait until each file shows **ready**, then send. A file that is too
+   large, blocked or whose upload failed holds the message back until you
+   remove it.
 
 An image in a message opens large when you select it. A PDF opens in
 Aiyori's viewer, page by page and with zoom, also in an encrypted
 channel. **Download**, in the viewer or beside the file, saves it.
 
-**Files** in the conversation menu, or the paperclip in the channel's
-header, lists the channel's files. There you search, filter, sort,
+The paperclip in the channel's header (on a phone **Files** in the
+menu under the channel's name) lists the channel's files. There you search, filter, sort,
 open and download them, or show the message each came with.
 
 ## Reply in a thread
@@ -139,8 +145,9 @@ button. **More actions** holds the rest:
 - **Mark unread from here** and **Remind** (see
   [Reminders](later.md#set-a-reminder))
 - **Save for later**: adds it to **Saved**, which only you see.
-- **Pin to the channel**: everyone sees it under **Pinned messages** in
-  the conversation menu, which opens from the name at the top.
+- **Pin to the channel**: everyone sees it behind the pin in the
+  channel's header (on a phone **Pinned messages** in the menu under
+  the channel's name).
 - **Copy text** and **Copy link**
 - **Edit** and **Delete** for your own messages
 
@@ -148,7 +155,8 @@ button. **More actions** holds the rest:
 
 1. Open the message's **More actions** and choose **Edit** or **Delete**.
 2. For an edit, change the text and choose **Save**. The message shows
-   **(edited)**.
+   **(edited)**. An edit you have not saved waits for you when you look at
+   another conversation in between.
 
 The workspace decides how long after posting you may edit or delete. A
 deleted message shows as **This message was deleted.**
@@ -167,7 +175,8 @@ deleted message shows as **This message was deleted.**
   without text; its **×** takes it out again. A second GIF replaces the
   first. An email reply takes no GIF.
 - Type `/gif` and a word to find a GIF for your message.
-- Type `/` to see every command you can use.
+- Type `/` to see every command you can use. If a message starts with a
+  `/word` that is no command, Aiyori asks before it sends it.
 
 GIFs work only if an admin turned GIF search on.
 
@@ -260,7 +269,9 @@ what.
 Type `/meet` and a title if you like, such as `/meet Weekly`, and
 send it. Aiyori creates a Google Meet call in your name and posts a card
 with its title and link, in the thread if you write in one. Everyone who
-reads the conversation can join.
+reads the conversation can join. If your admin turned transcripts on,
+the transcript of the call's first meeting arrives in the channel; for
+the next meeting, start a new call.
 
 The first time, Aiyori asks you to connect a Google account: choose
 **Connect Google Meet** and sign in at Google. Back in Aiyori, choose
@@ -280,11 +291,13 @@ The command is there once an admin has set up Google Meet.
 1. Open the channel, choose **Details**, then **Members**.
 2. Under **Linked groups**, pick the **Group** and choose **Link group**.
 
-The group's members join the channel now. Who joins the group later
-joins the channel. Who leaves the group leaves the channel, unless they
-were added by hand or are in another linked group. Removing someone by
-hand, or leaving, keeps them out until they join a linked group again, a
-group is linked anew, or someone adds them.
+The group's members join the channel now; of a large group, the first 25
+at once and the rest within the next minutes. Unlinking takes them all out
+at once. Who joins the group later joins the channel. Who leaves the
+group leaves the channel, unless they were added by hand or are in
+another linked group. Removing someone by hand, or leaving, keeps them
+out until they join a linked group again, a group is linked anew, or
+someone adds them.
 
 The members list shows **through @group** beside those who came through
 a group. Each join and leave shows in the person's notifications.

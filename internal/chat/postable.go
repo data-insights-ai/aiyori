@@ -9,6 +9,7 @@ import (
 	"slices"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -262,4 +263,86 @@ func (s *Service) Posters(ctx context.Context, channelID uuid.UUID) ([]Poster, e
 		return nil, err
 	}
 	return s.store.ChannelPosters(ctx, channelID)
+}
+
+// Once is what makes a post happen once for a request's Idempotency-Key
+// (api.Posting).
+type Once interface {
+	// Key names the request to its retries; "" for one without a key.
+	Key() string
+	// Posted is the message an earlier request with the key posted; zero
+	// for none.
+	Posted() uuid.UUID
+	// Note names the message in its post's transaction, and fails the post
+	// when the key posted one meanwhile.
+	Note(ctx context.Context, messageID uuid.UUID) error
+}
+
+// NewMessage is what a message is posted with. A reply names its thread's
+// first message and may be shown in the channel too. Its text may be
+// empty when it attaches the caller's uploads to that channel.
+type NewMessage struct {
+	// ID, when set, is the new message's id and makes posting idempotent:
+	// a message of the caller with this id is returned as it is. The
+	// scheduler retries a send with the same id (internal/modules/schedule).
+	//
+	// Without it the id is made in the post's transaction, once it holds
+	// the member and the thread. Lists and read positions follow the ids,
+	// so a preset one, made before, stands below what others posted since:
+	// whoever read up to one of those has this one as read (README.md,
+	// "Order and unread go by id").
+	ID uuid.UUID
+	// Once, when set, is the request's Idempotency-Key: a message it
+	// posted already is returned as it is, and a new one is named in its
+	// post's transaction, so the key posts one message whatever is lost
+	// after the commit.
+	Once          Once
+	Markdown      string
+	ThreadRootID  uuid.UUID
+	AlsoInChannel bool
+	AttachmentIDs []uuid.UUID
+	// Origin marks a message relayed from the other side of a shared
+	// channel; only the integrations module sets it, never the API. Its
+	// text must mention nobody (mentions.Escape).
+	Origin Origin
+	// NoPreviews is a relayed copy's Message.NoPreviews, as its origin
+	// decided; only with Origin.
+	NoPreviews bool
+	// AgentDepth is how many A2A hops led to the message, 0 to
+	// MaxAgentDepth; an outside agent's endpoint declares it, so the runs
+	// that answer hand no more to other agents than the chain allows.
+	AgentDepth int
+	// Persona is the name and icon an integration's or a channel's
+	// workflow's account posts under, set only after its webhook allowed
+	// it (a person's own workflow never does: it posts as them).
+	Persona *Persona
+	// Automation marks the message as posted by the author's own workflow
+	// on their behalf; only the workflows module sets it, for the person
+	// whose workflow it runs, never the API.
+	Automation *Automation
+	// Cards are the structured blocks under the text that an incoming
+	// webhook or an import gave it (CheckCards); nil for most messages.
+	Cards []rich.Card
+	// Interaction gives the message buttons and a form; its text may then
+	// be empty.
+	Interaction *NewInteraction
+	// Poll makes the message a poll whose question is its text; the
+	// polls part derives Interaction from it (polls.Prepare).
+	Poll *NewPoll
+	// Priority marks a thread's first message important or urgent and may
+	// ask its readers to acknowledge it; a reply takes none.
+	Priority Priority
+	// Sealed is the message of an end-to-end encrypted channel, which
+	// then has no Markdown, interaction or cards; nil elsewhere.
+	Sealed *Sealed
+	// SealedPoll makes a sealed message a poll whose question and options
+	// are in its ciphertext; only with Sealed (polls.PrepareSealed).
+	SealedPoll *NewSealedPoll
+}
+
+// Structured reports whether n carries more than text and files that the
+// server builds or shows: a form, a poll or cards. A sealed poll
+// (SealedPoll) is none: the server shows nothing of it but its modes.
+func (n NewMessage) Structured() bool {
+	return n.Interaction != nil || n.Poll != nil || len(n.Cards) > 0
 }

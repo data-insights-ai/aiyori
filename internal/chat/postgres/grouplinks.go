@@ -66,10 +66,27 @@ func (s *Store) AddMemberGroup(ctx context.Context, channelID, userID, groupID u
 	return s.q(ctx).AddMemberGroup(ctx, gen.AddMemberGroupParams{ChannelID: channelID, UserID: userID, GroupID: groupID})
 }
 
-// DropMemberGroup implements grouplinks.Store.
-func (s *Store) DropMemberGroup(ctx context.Context, channelID, userID, groupID uuid.UUID) (bool, error) {
-	rows, err := s.q(ctx).DropMemberGroup(ctx, gen.DropMemberGroupParams{ChannelID: channelID, UserID: userID, GroupID: groupID})
-	return rows == 1, err
+// LeaveGroup implements grouplinks.Store.
+func (s *Store) LeaveGroup(ctx context.Context, channelID, groupID uuid.UUID, people []uuid.UUID) (leave, stay []uuid.UUID, err error) {
+	rows, err := s.q(ctx).LeaveGroup(ctx, gen.LeaveGroupParams{ChannelID: channelID, GroupID: groupID, People: people})
+	for _, r := range rows {
+		if r.Leaves {
+			leave = append(leave, r.UserID)
+		} else {
+			stay = append(stay, r.UserID)
+		}
+	}
+	return leave, stay, err
+}
+
+// Unfollowed implements grouplinks.Store.
+func (s *Store) Unfollowed(ctx context.Context) ([]grouplinks.Followed, error) {
+	rows, err := s.q(ctx).Unfollowed(ctx)
+	out := make([]grouplinks.Followed, len(rows))
+	for i, r := range rows {
+		out[i] = grouplinks.Followed(r)
+	}
+	return out, err
 }
 
 // MemberGroups implements grouplinks.Store.
@@ -87,9 +104,14 @@ func (s *Store) MemberGroupsOfChannel(ctx context.Context, channelID uuid.UUID) 
 	return out, err
 }
 
-// MembersThroughGroup implements grouplinks.Store.
-func (s *Store) MembersThroughGroup(ctx context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error) {
-	return s.q(ctx).MembersThroughGroup(ctx, gen.MembersThroughGroupParams{ChannelID: channelID, GroupID: groupID})
+// ChannelsThroughGroup implements grouplinks.Store.
+func (s *Store) ChannelsThroughGroup(ctx context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).ChannelsThroughGroup(ctx, gen.ChannelsThroughGroupParams{GroupID: groupID, UserID: userID})
+}
+
+// ForgetHandRemovals implements grouplinks.Store.
+func (s *Store) ForgetHandRemovals(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
+	return s.q(ctx).ForgetHandRemovals(ctx, gen.ForgetHandRemovalsParams{ChannelID: channelID, UserIds: userIDs})
 }
 
 // MarkRemovedByHand implements channels.Store.
@@ -98,11 +120,12 @@ func (s *Store) MarkRemovedByHand(ctx context.Context, channelID, userID uuid.UU
 }
 
 // MarkAddedByHand implements channels.Store.
-func (s *Store) MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) error {
+func (s *Store) MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) (bool, error) {
 	if err := s.q(ctx).ForgetHandRemoval(ctx, gen.ForgetHandRemovalParams{ChannelID: channelID, UserID: userID}); err != nil {
-		return err
+		return false, err
 	}
-	return s.q(ctx).ForgetMemberGroups(ctx, gen.ForgetMemberGroupsParams{ChannelID: channelID, UserID: userID})
+	forgotten, err := s.q(ctx).ForgetMemberGroups(ctx, gen.ForgetMemberGroupsParams{ChannelID: channelID, UserID: userID})
+	return forgotten > 0, err
 }
 
 // RemovedByHand implements grouplinks.Store.

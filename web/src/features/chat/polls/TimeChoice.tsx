@@ -2,6 +2,7 @@
 import { Checkbox, DateField, TimeField } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { toFields } from '../../../ui/when';
 import type { TimeDraft } from './pollDraft';
 
@@ -52,7 +53,7 @@ export function TimeChoice({
             onChange={(day) => {
               onChange({ ...value, day });
             }}
-            locale={i18n.language}
+            locale={regional(i18n.language)}
             min={today}
             weekStartsOn={1}
             required
@@ -64,7 +65,7 @@ export function TimeChoice({
             onChange={(time) => {
               onChange({ ...value, time });
             }}
-            locale={i18n.language}
+            locale={regional(i18n.language)}
             required
             hint={problem ? t(`chat.pollDialog.${problem}`) : t('schedule.when.zone', { zone })}
             {...(problem ? { hintTone: 'error' as const } : {})}

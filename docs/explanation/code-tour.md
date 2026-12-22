@@ -16,7 +16,7 @@ messages through the API again.
 The composer (`web/src/features/chat/composer/Composer.tsx`) keeps the
 text in `useDraft` (`web/src/features/chat/composer/useDraft.ts`), which
 sends through `useOutgoing`
-(`web/src/features/chat/composer/outgoing.ts`). That calls the mutation
+(`web/src/features/chat/composer/sending/outgoing.ts`). That calls the mutation
 `usePostMessage` in `web/src/features/chat/queries.ts`: it posts to
 `/channels/{channelId}/messages` with the client generated from the
 contract (`api.POST`). An encrypted channel takes another branch here and

@@ -20,12 +20,14 @@ type MemberEvent struct {
 	Added       bool
 }
 
-// EmitMember implements groups.Store: in a transaction only.
-func (s *Store) EmitMember(_ context.Context, groupID, userID uuid.UUID, added bool) error {
+// EmitMembers implements groups.Store: in a transaction only.
+func (s *Store) EmitMembers(_ context.Context, groupID uuid.UUID, added bool, userIDs ...uuid.UUID) error {
 	if !s.m.InTx() {
 		return moduletest.ErrOutsideTx
 	}
-	s.data().memberEvents = append(s.data().memberEvents, MemberEvent{groupID, userID, added})
+	for _, userID := range userIDs {
+		s.data().memberEvents = append(s.data().memberEvents, MemberEvent{groupID, userID, added})
+	}
 	return nil
 }
 
@@ -76,6 +78,19 @@ func (s *Store) ClaimGroups(_ context.Context, providerID uuid.UUID) ([]groups.G
 	var out []groups.Group
 	for _, g := range s.data().groups {
 		if g.ClaimProvider != nil && *g.ClaimProvider == providerID {
+			out = append(out, g)
+		}
+	}
+	slices.SortFunc(out, func(a, b groups.Group) int { return a.ID.Compare(b.ID) })
+	return out, nil
+}
+
+// ManagedOf implements groups.Store.
+func (s *Store) ManagedOf(_ context.Context, providerID, userID uuid.UUID) ([]groups.Group, error) {
+	defer s.lock()()
+	var out []groups.Group
+	for _, g := range s.data().groups {
+		if _, in := s.data().members[membership{g.ID, userID}]; in && g.ManagedBy != nil && *g.ManagedBy == providerID {
 			out = append(out, g)
 		}
 	}

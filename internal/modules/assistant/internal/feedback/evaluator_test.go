@@ -125,7 +125,9 @@ func (s doneAnswers) SaveAnswer(ctx context.Context, id uuid.UUID, a feedback.An
 	return s.Feedback.SaveAnswer(ctx, id, a, runID, ev)
 }
 
-func TestWhatACallUsedIsKeptWhenTheJobsTimeRunsOut(t *testing.T) {
+// A call the job's end cut off (a stop of the work role, its time) is paid
+// and recorded, and is no answer of its side: the job asks it again.
+func TestAQuestionTheJobsEndCutOffIsAskedAgain(t *testing.T) {
 	f := newFixture(t)
 	e := startAgentEvaluation(t, f, f.helper, f.as(f.ada))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -139,15 +141,23 @@ func TestWhatACallUsedIsKeptWhenTheJobsTimeRunsOut(t *testing.T) {
 		Instructions: assistanttest.NewStore(),
 		Now:          func() time.Time { return f.now },
 	}, runs.DefaultLimits)
-	if err := ev.Evaluate(ctx, e.ID); err == nil {
-		t.Fatal("the job went on past its time")
+	if err := ev.Evaluate(ctx, e.ID); !errors.Is(err, runs.ErrInterrupted) {
+		t.Fatalf("the stopped job: %v", err)
 	}
-	runs := f.runs.All()
-	if len(runs) != 1 || runs[0].State == chat.AnswerWriting || runs[0].Usage.CostUSD != 0.4 || b.settled != 0.4 {
-		t.Fatalf("runs %+v, settled %v", runs, b.settled)
+	all := f.runs.All()
+	if len(all) != 1 || all[0].State == chat.AnswerWriting || all[0].Usage.CostUSD != 0.4 || b.settled != 0.4 {
+		t.Fatalf("runs %+v, settled %v", all, b.settled)
 	}
-	if got, _ := f.data.Evaluation(t.Context(), e.ID); len(got.Answers) != 1 {
-		t.Errorf("answers %+v", got.Answers)
+	if got, _ := f.data.Evaluation(t.Context(), e.ID); len(got.Answers) != 0 || got.State != feedback.StateRunning {
+		t.Errorf("%s with answers %+v", got.State, got.Answers)
+	}
+	w.OnCall = nil
+	if err := ev.Evaluate(t.Context(), e.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.data.Evaluation(t.Context(), e.ID)
+	if got.State != feedback.StateDone || len(got.Answers) != 2*len(got.Questions) || got.Answers[0].State != chat.AnswerDone {
+		t.Errorf("the job again: %s with answers %+v", got.State, got.Answers)
 	}
 }
 

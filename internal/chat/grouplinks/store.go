@@ -36,6 +36,9 @@ const (
 	RightManager Right = "manager"
 )
 
+// Followed is a channel and a group its members came through.
+type Followed struct{ ChannelID, GroupID uuid.UUID }
+
 // Store is what the links keep in chat's database: the channels' store
 // with the links and the groups each member came through; chat's postgres
 // store implements it.
@@ -54,19 +57,28 @@ type Store interface {
 	GroupLinksOfGroup(ctx context.Context, groupID uuid.UUID) ([]Link, error)
 	// GroupLinksByLinker are the links an account holds, by channel.
 	GroupLinksByLinker(ctx context.Context, userID uuid.UUID) ([]Link, error)
-	// AddMemberGroup notes that the member came through the group;
-	// DropMemberGroup forgets it and reports whether it was noted.
+	// AddMemberGroup notes that the member came through the group.
 	AddMemberGroup(ctx context.Context, channelID, userID, groupID uuid.UUID) error
-	DropMemberGroup(ctx context.Context, channelID, userID, groupID uuid.UUID) (bool, error)
+	// LeaveGroup forgets that people came to the channel through the group,
+	// everyone who did for nil. It returns, by id, those nothing else keeps
+	// there, who are to leave, and those who stay: they came through
+	// another group too, or own the channel.
+	LeaveGroup(ctx context.Context, channelID, groupID uuid.UUID, people []uuid.UUID) (leave, stay []uuid.UUID, err error)
+	// Unfollowed are the channels with members noted as coming through a
+	// group that is not linked there, each with that group, by channel.
+	Unfollowed(ctx context.Context) ([]Followed, error)
 	// MemberGroups are the groups the member came through; none for one
 	// who came by hand.
 	MemberGroups(ctx context.Context, channelID, userID uuid.UUID) ([]uuid.UUID, error)
 	// MemberGroupsOfChannel are, for each member who came through a group,
 	// those groups.
 	MemberGroupsOfChannel(ctx context.Context, channelID uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
-	// MembersThroughGroup are the channel's members who came through the
-	// group.
-	MembersThroughGroup(ctx context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error)
+	// ChannelsThroughGroup are the channels the person came to through the
+	// group, linked still or not.
+	ChannelsThroughGroup(ctx context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error)
+	// ForgetHandRemovals forgets that the people were taken out of the
+	// channel by hand.
+	ForgetHandRemovals(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error
 	// RemovedByHand is when the person was last taken out of the channel
 	// by hand; false when they were not, or were added by hand since.
 	RemovedByHand(ctx context.Context, channelID, userID uuid.UUID) (time.Time, bool, error)

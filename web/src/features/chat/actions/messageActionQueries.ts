@@ -12,8 +12,9 @@ type QuoteRequest = components['schemas']['QuoteRequest'];
 
 /** Posts a message that quotes another (`quoteMessage`): a quote-reply in
  * its channel or thread, or a forward; the server reads quote and text, so
- * only into a channel known to be plain. */
-export function useQuoteMessage() {
+ * only into a channel known to be plain. `taken` hears that the server has
+ * it, before the messages that show it were fetched. */
+export function useQuoteMessage(taken?: (body: QuoteRequest) => void) {
   const changed = useChannelChanged();
   const client = useQueryClient();
   return useMutation({
@@ -26,7 +27,10 @@ export function useQuoteMessage() {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (m) => changed(m.channelId, m.threadRootId, m.threadRootId === undefined),
+    onSuccess: (m, { body }) => {
+      taken?.(body);
+      return changed(m.channelId, m.threadRootId, true);
+    },
   });
 }
 
@@ -77,6 +81,14 @@ function subscribe(listener: () => void) {
  * for a reply, the channel's otherwise. */
 export function quoteInComposer(message: Message) {
   quoting.set(composerPlace(message.channelId, message.threadRootId), message);
+  changed();
+}
+
+/** Gives the quote of a message that was not sent back to its composer,
+ * unless the person chose another since. */
+export function returnQuote(place: string, message: Message) {
+  if (quoting.has(place)) return;
+  quoting.set(place, message);
   changed();
 }
 

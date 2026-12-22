@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
 import { useCommandAnswer, useDismissCommandAnswer } from '../../assistant';
+import { sameAccount } from '../../identity';
 import { useRunCommand } from './commandQueries';
 import type { LocalCommand, SlashCompletion } from '../../slots';
 import { useSlashMenu } from './slashMenu';
@@ -50,14 +51,16 @@ export function useComposerCommands(
       runHere(command.arguments, onDone);
       return true;
     }
-    mutation.mutate(
-      { ...command, ...(threadRootId === undefined ? {} : { threadRootId }) },
-      {
-        onSuccess: (done) => {
-          setResult(done.visibility === 'private' ? done : undefined);
-          onDone();
-        },
+    // Its clean-up runs also once the person looks elsewhere, or the text
+    // that ran would wait in the composer (mutate()'s own callbacks do not).
+    sameAccount(
+      mutation.mutateAsync({ ...command, ...(threadRootId === undefined ? {} : { threadRootId }) }),
+    ).then(
+      (done) => {
+        setResult(done.visibility === 'private' ? done : undefined);
+        onDone();
       },
+      () => undefined, // shown as the mutation's error
     );
     return true;
   };

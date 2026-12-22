@@ -74,13 +74,20 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
           <Action
             shown={e.calls.length > 0 && !e.callsConfirmed}
             label={t('workflows.endpoints.confirm')}
-            mutation={confirm}
+            mutation={{
+              isPending: confirm.isPending,
+              // The version whose URLs the panel shows, never a later one.
+              mutate: () => {
+                confirm.mutate(e.version);
+              },
+            }}
             primary
           />
         </Toolbar>
         <ErrorText
           error={token.error ?? secret.error ?? confirm.error}
           forbidden={t('workflows.endpoints.onlyOwner')}
+          conflict={t('workflows.endpoints.conflict')}
         />
       </Stack>
     </Panel>

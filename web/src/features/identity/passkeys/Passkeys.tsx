@@ -14,6 +14,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import type { components } from '../../../api/schema.gen';
 import { useClock } from '../../people/preferences';
 import { useTimeZone } from '../../people';
@@ -110,7 +111,7 @@ function useDate() {
   const { i18n } = useTranslation();
   const clock = useClock();
   const timeZone = useTimeZone();
-  return new Intl.DateTimeFormat(i18n.language, {
+  return new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'medium',
     ...zoned(timeZone),
     ...clock,

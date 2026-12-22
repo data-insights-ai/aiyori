@@ -13,7 +13,7 @@ import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifySt
 import { resetExtraState } from './chatExtraState';
 import { addForm, addPoll, pollRefusal, resetForms } from './formState';
 import { addSealedPoll, resetSealedPolls } from './sealedPollState';
-import { emitPosted } from './fromBob';
+import { emitMessage, emitPosted } from './fromBob';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
 import { seededLarge } from '../../../mocks/scale';
@@ -36,9 +36,10 @@ import {
 } from './chatState';
 import { problem } from '../../../mocks/problem';
 import * as sealed from './sealed';
-import { mayPost, postingRefusal, resetPostingMock } from './channelSettings';
+import { channelName, mayPost, postingRefusal, resetPostingMock } from './channelSettings';
 import { membershipLine } from './systemMessages';
-import { changesQuote } from './messageActions';
+import { changesQuote, postRefused, replyRefusal, textRefused } from './messageActions';
+import { pageInOrder } from '../../../mocks/keyset';
 
 // An in-memory chat for `pnpm dev:mock` and the tests, seeded with the demo
 // in chatSeed.ts. Lists are newest first in one page, as the server's first;
@@ -116,17 +117,6 @@ const find = (channelId: string) => state.channels.find((c) => c.id === channelI
 const findMessage = (messageId: string) => state.messages.find((m) => m.id === messageId);
 const newestFirst = <T>(items: T[]) => [...items].reverse();
 
-/** The page after the message `cursor` names; the cursor is the id of a
- * page's last message. */
-function pageOf(items: Message[], cursor: string | null) {
-  const start = cursor === null ? 0 : items.findIndex((m) => m.id === cursor) + 1;
-  const page = items.slice(start, start + messagePage);
-  const last = page.at(-1);
-  return start + messagePage < items.length && last
-    ? { items: page, nextCursor: last.id }
-    : { items: page };
-}
-
 const nilId = '00000000-0000-0000-0000-000000000000';
 
 /** items[start, end) of a list newest first, with cursors both ways. */
@@ -158,11 +148,12 @@ function windowOf(items: Message[], at: { around: string | null; after: string |
  * for, as the server pages; undefined for around a message not in it. */
 function listPage(
   stored: Message[],
-  query: { get: (name: 'cursor' | 'after' | 'around') => string | null },
+  query: { get: (name: 'cursor' | 'after' | 'around' | 'limit') => string | null },
 ) {
   const listed = newestFirst(stored).map(viewMessage);
   const at = { around: query.get('around'), after: query.get('after') };
-  if (at.around === null && at.after === null) return pageOf(listed, query.get('cursor'));
+  if (at.around === null && at.after === null)
+    return pageInOrder(listed, (m) => m.id, query, messagePage);
   return windowOf(listed, at);
 }
 
@@ -185,11 +176,9 @@ function postRefusal(
   if (posting) return posting;
   const refused = sealed.sealedRefusal(c, body);
   if (refused !== undefined) return refused;
+  if (postRefused(body)) return 422;
   if (/<@(channel|here)>/.test(body.markdown) && !mayNotifyAll(c)) return 403;
-  if (body.threadRootId === undefined) return undefined;
-  const root = findMessage(body.threadRootId);
-  if (!root || root.threadRootId !== undefined) return 422;
-  return body.priority ? 400 : undefined;
+  return body.threadRootId === undefined ? undefined : replyRefusal(body.threadRootId, body);
 }
 
 const channelHandlers = [
@@ -198,20 +187,24 @@ const channelHandlers = [
     const reader = query.get('readableBy');
     // By id, those named: a client refetches the entries that moved.
     const named = query.has('id') ? query.getAll('id') : undefined;
+    const mine = state.channels
+      .filter((c) => state.members.get(c.id)?.has(me()))
+      .filter((c) => !named || named.includes(c.id))
+      .filter((c) => !reader || c.kind === 'public' || state.members.get(c.id)?.has(reader));
+    const page = named ? { items: mine } : pageInOrder(mine, (c) => c.id, query);
     return response(200).json({
-      items: state.channels
-        .filter((c) => state.members.get(c.id)?.has(me()))
-        .filter((c) => !named || named.includes(c.id))
-        .filter((c) => !reader || c.kind === 'public' || state.members.get(c.id)?.has(reader))
-        .map((c) => withIgnored(viewChannel(c, true))),
+      ...page,
+      items: page.items.map((c) => withIgnored(viewChannel(c, true))),
     });
   }),
   http.post('/channels', async ({ request, response }) => {
     const body = await request.json();
-    const name = body.name.replace(/^#/, '').toLowerCase();
+    const name = channelName(body.name);
+    if (!name) return response('default').json(problem(422), { status: 422 });
     const refused = state.channels.some((c) => c.name === name) ? 409 : sealed.sealedChannel(body);
     if (refused) return response('default').json(problem(refused), { status: refused });
     const c = addChannel(name, me(), [me()], sealed.channelOptions(body));
+    emitChannelsChanged(c.id);
     return response(201).json(viewChannel(c));
   }),
   http.post('/direct-channels', async ({ request, response }) => {
@@ -247,8 +240,11 @@ const channelHandlers = [
   http.post('/channels/{channelId}/join', ({ params, response }) => {
     const c = find(params.channelId);
     if (!c) return response('default').json(problem(404), notFound);
-    if (!state.members.get(c.id)?.has(me())) membershipLine(c.id, me(), me(), true);
-    state.members.get(c.id)?.add(me());
+    if (!state.members.get(c.id)?.has(me())) {
+      membershipLine(c.id, me(), me(), true);
+      state.members.get(c.id)?.add(me());
+      membersChanged('member.added', c.id, me());
+    }
     return response(200).json(viewChannel(c));
   }),
   http.post('/channels/{channelId}/read', async ({ params, request, response }) => {
@@ -366,7 +362,10 @@ const messageHandlers = [
     const body = await request.json();
     const refused = sealed.sealedEdit(find(m.channelId), m, body);
     if (refused) return response('default').json(problem(refused), { status: refused });
-    if (body.markdown !== undefined && changesQuote(m, body.markdown))
+    if (
+      body.markdown !== undefined &&
+      (changesQuote(m, body.markdown) || textRefused(body.markdown))
+    )
       return response('default').json(problem(422), { status: 422 });
     m.editedAt = new Date().toISOString();
     m.attachments.push(...mockAttach(body.attachmentIds ?? [], m.channelId, m.id));
@@ -376,11 +375,15 @@ const messageHandlers = [
       versions.push({ version: versions.length + 1, markdown: m.markdown, createdAt: m.editedAt });
       state.versions.set(m.id, versions);
     }
+    emitMessage('message.edited', m);
     return response(200).json(viewMessage(m));
   }),
   http.delete('/messages/{messageId}', ({ params, response }) => {
     const m = findMessage(params.messageId);
-    if (m) Object.assign(m, { deleted: true, markdown: '', attachments: [] });
+    if (m) {
+      Object.assign(m, { deleted: true, markdown: '', attachments: [] });
+      emitMessage('message.deleted', m);
+    }
     forgetMessage(params.messageId);
     state.versions.delete(params.messageId);
     return response(204).empty();

@@ -29,7 +29,7 @@ function changed() {
 }
 
 /** Keeps what a posted message did not ask, for the notice at it. */
-export function rememberNotAsked(m: Message) {
+export function rememberNotAsked(m: Pick<Message, 'id' | 'notAsked'>) {
   if (!m.notAsked || m.notAsked.length === 0) return;
   byMessage.set(m.id, m.notAsked);
   changed();

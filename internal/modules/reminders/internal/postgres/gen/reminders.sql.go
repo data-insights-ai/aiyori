@@ -94,9 +94,10 @@ func (q *Queries) CountReminders(ctx context.Context, userID uuid.UUID) (int32, 
 }
 
 const countRemindersSetBy = `-- name: CountRemindersSetBy :one
-SELECT count(*)::integer FROM reminders.reminders WHERE set_by = $1
+SELECT count(*)::integer FROM reminders.reminders WHERE set_by = $1 AND due_at IS NULL
 `
 
+// Pending ones only: a due one stays until its person deals with it.
 func (q *Queries) CountRemindersSetBy(ctx context.Context, setBy *uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countRemindersSetBy, setBy)
 	var column_1 int32

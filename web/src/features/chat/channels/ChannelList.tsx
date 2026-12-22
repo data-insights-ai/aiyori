@@ -5,6 +5,7 @@ import { Hash, Lock, SearchX } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { ErrorText } from '../../../ui/ErrorText';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
 import {
@@ -112,7 +113,7 @@ function ChannelRow({
   const purpose = c.description || c.topic;
   const members = t('chat.channels.memberCount', {
     count: c.memberCount ?? 0,
-    formatted: new Intl.NumberFormat(i18n.language).format(c.memberCount ?? 0),
+    formatted: new Intl.NumberFormat(regional(i18n.language)).format(c.memberCount ?? 0),
   });
   return (
     <li className="item-row">

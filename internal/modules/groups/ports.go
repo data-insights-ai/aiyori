@@ -41,10 +41,10 @@ type Store interface {
 	// deletes the groups it created (a demo visitor's).
 	EraseMember(ctx context.Context, userID uuid.UUID, created bool) error
 	// Emit writes EventUpdated for the group to the directory, and
-	// EmitMember EventMemberAdded or EventMemberRemoved for the person;
-	// only inside InTx.
+	// EmitMembers EventMemberAdded or EventMemberRemoved for each of the
+	// people, together; only inside InTx.
 	Emit(ctx context.Context, groupID uuid.UUID) error
-	EmitMember(ctx context.Context, groupID, userID uuid.UUID, added bool) error
+	EmitMembers(ctx context.Context, groupID uuid.UUID, added bool, userIDs ...uuid.UUID) error
 	// Share returns a group without members, held shared until the
 	// transaction ends: a change of it (ForUpdate) waits.
 	Share(ctx context.Context, id uuid.UUID) (Group, error)
@@ -60,6 +60,9 @@ type Store interface {
 	// Managed is a page of the groups a provider manages, by creation, and
 	// how many match in all.
 	Managed(ctx context.Context, providerID uuid.UUID, q ManagedQuery) ([]Group, int, error)
+	// ManagedOf are the provider's groups the account is in, locked in id
+	// order.
+	ManagedOf(ctx context.Context, providerID, userID uuid.UUID) ([]Group, error)
 }
 
 // Providers names the sign-on providers, for the groups they manage,
@@ -100,6 +103,9 @@ type Channels interface {
 	// groups it still manages.
 	Recheck(ctx context.Context, groupID, manager uuid.UUID) error
 	RecheckLinker(ctx context.Context, userID, channelID uuid.UUID, manages []uuid.UUID) error
+	// Sweep takes out who came to a channel through a group it follows no
+	// more, and returns how many left.
+	Sweep(ctx context.Context) (int, error)
 	// LinkedToPrivate reports whether the group is linked to a private
 	// channel.
 	LinkedToPrivate(ctx context.Context, groupID uuid.UUID) (bool, error)

@@ -36,7 +36,7 @@ func TestForgettingAndExpiryAskChatOnAPoolOfOne(t *testing.T) {
 	chats := chat.NewService(chatStore, chattest.Accounts{}, membackend.New())
 	// A hold in force, so chat asks its store rather than answering none.
 	chats.SetHolds(&chattest.HeldNow{Now: chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{uuid.NewV7()}}}})
-	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(records.New(chats, chatStore).HeldAmong))
+	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(records.New(chats, chatStore)))
 
 	at := time.Now().UTC().Add(-72 * time.Hour).Truncate(time.Microsecond)
 	entry := func() memory.Entry {

@@ -5,13 +5,17 @@ package llm_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"strings"
+	"syscall"
 	"testing"
 
 	llm "github.com/bds421/rho-llm"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	rhollm "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/clients/llm"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/embeddings"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
@@ -145,6 +149,49 @@ func TestAnEstimateCountsThePromptAndPricesIt(t *testing.T) {
 		u := p.Estimate(c, "partial answer")
 		if u.InputTokens < len(prompt)/4 || u.OutputTokens == 0 || u.CostUSD <= 0 {
 			t.Errorf("%s: %+v", c.Provider, u)
+		}
+	}
+}
+
+// A provider bills no request it refused or never got, so none counts
+// against anyone's limit; one it may have worked on counts as estimated.
+func TestARefusedRequestCostsNothing(t *testing.T) {
+	model := pricedModel(t)
+	call := plainCall("anthropic", model)
+	call.Secret, call.Messages = "placeholder", []runs.Message{{Text: strings.Repeat("word ", 1000)}}
+	embed := embeddings.EmbedCall{Provider: "openai", Model: "text-embedding-3-small", Secret: "placeholder", Inputs: []string{"a longer text"}}
+	for name, tc := range map[string]struct {
+		err  error
+		free bool
+	}{
+		"a rejected key":          {llm.NewAuthError("anthropic", "invalid x-api-key", 401), true},
+		"a rate limit":            {llm.NewRateLimitError("anthropic", "slow down"), true},
+		"an exhausted quota":      {llm.NewAPIErrorFromStatus("anthropic", 429, "insufficient_quota"), true},
+		"a too long request":      {llm.NewContextLengthError("anthropic", "prompt is too long"), true},
+		"an overload":             {llm.NewAPIErrorFromStatus("anthropic", 529, "overloaded"), true},
+		"no connection":           {fmt.Errorf("request failed: %w", &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}), true},
+		"no such host":            {fmt.Errorf("request failed: %w", &net.DNSError{Err: "no such host"}), true},
+		"an open circuit":         {fmt.Errorf("stream: %w", llm.ErrCircuitOpen), true},
+		"a private address":       {fmt.Errorf("request failed: %w", llm.ErrPrivateAddress), true},
+		"no time left":            {context.DeadlineExceeded, false},
+		"a stop":                  {context.Canceled, false},
+		"a request timeout":       {llm.NewAPIErrorFromStatus("anthropic", 408, "timeout"), false},
+		"a server error":          {llm.NewAPIErrorFromStatus("anthropic", 500, "internal"), false},
+		"a gateway's timeout":     {llm.NewAPIErrorFromStatus("anthropic", 504, "timeout"), false},
+		"a connection that ended": {fmt.Errorf("request failed: %w", &net.OpError{Op: "read", Err: syscall.ECONNRESET}), false},
+	} {
+		p, _ := withMock(t, llm.NewMockClient("anthropic", model).PushError(tc.err))
+		_, usage, err := collect(t, p, call)
+		if err == nil || usage == nil || (usage.InputTokens+usage.OutputTokens == 0 && usage.CostUSD == 0) != tc.free {
+			t.Errorf("%s: usage %+v, %v", name, usage, err)
+		}
+		e, newErr := rhollm.New("openai", rhollm.WithModalityClient(func(llm.Config) (llm.ModalityClient, error) { return &modality{err: tc.err}, nil }))
+		if newErr != nil {
+			t.Fatal(newErr)
+		}
+		_, embedded, err := e.Embed(t.Context(), embed)
+		if err == nil || (embedded.InputTokens == 0 && embedded.CostUSD == 0) != tc.free {
+			t.Errorf("%s: embedding's usage %+v, %v", name, embedded, err)
 		}
 	}
 }

@@ -55,7 +55,12 @@ func (s *Service) Answer(ctx context.Context, messageID uuid.UUID, in chat.Answe
 	}
 	anonymous := false
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		var err error
+		// The channel before the message, as posting locks them: a removal
+		// may commit after the checks before the transaction.
+		err := chat.StillMember(ctx, tx, a)
+		if err != nil {
+			return err
+		}
 		anonymous, err = s.answerIn(ctx, tx, events, messageID, a.Caller.UserID, in)
 		return err
 	})
@@ -242,7 +247,10 @@ func (s *Service) UpdateInteraction(ctx context.Context, messageID uuid.UUID, ch
 	}
 	var voters []uuid.UUID
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		var err error
+		err := chat.StillMember(ctx, tx, a)
+		if err != nil {
+			return err
+		}
 		voters, err = s.changeIn(ctx, tx, events, m, a.Caller.UserID, change)
 		return err
 	})

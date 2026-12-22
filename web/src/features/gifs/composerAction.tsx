@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ComposerAction } from '../slots';
+import { readKept, useKeptState } from '../../ui/keptState';
 import { ChosenGif } from './ChosenGif';
 import { GifPicker, GifSearch } from './GifPicker';
 import { type Gif, useGifSettings } from './queries';
@@ -19,7 +20,9 @@ import './gifs.css';
 export const gifAction: ComposerAction = function useGifAction(context) {
   const { t } = useTranslation();
   const [query, setQuery] = useState<string>();
-  const [chosen, setChosen] = useState<Gif>();
+  // Kept beyond the composer, as its text and files are.
+  const key = `gif:${context.channelId}:${context.threadRootId ?? ''}`;
+  const [chosen, setChosen] = useKeptState<Gif>(key);
   const offered = useGifSettings().data?.enabled === true && !context.external;
   const close = () => {
     setQuery(undefined);
@@ -28,6 +31,9 @@ export const gifAction: ComposerAction = function useGifAction(context) {
     markdown: chosen?.markdown,
     onSent: () => {
       setChosen(undefined);
+    },
+    restore: () => () => {
+      if (chosen && readKept(key) === undefined) setChosen(chosen);
     },
     above: chosen && (
       <ChosenGif

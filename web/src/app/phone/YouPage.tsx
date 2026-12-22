@@ -138,7 +138,7 @@ function ThemeRow() {
   const theme = useThemeChoice();
   return (
     <div className="item-list you-list">
-      <div className="item-row">
+      <div className="item-row you-theme-row">
         <span className="item-row-icon" aria-hidden>
           <SunMoon />
         </span>

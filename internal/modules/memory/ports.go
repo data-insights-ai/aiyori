@@ -66,34 +66,46 @@ type Store interface {
 	NotesOf(ctx context.Context, userID, assistantID uuid.UUID) ([]Note, error)
 
 	// PersonalData reads everything of one person. ErasePerson, in a
-	// transaction under LockHolds, deletes their notes and makes the
-	// entries name them no more, but those of a message held keeps or did
-	// not check, and returns how many entries still name them.
-	// ForgetErased does the same for the names of erased accounts, notes
-	// aside; NamingMessages are the messages of the entries that name any
-	// of people.
+	// transaction, deletes their notes and makes those of the entries in
+	// unheld name them no more, and returns how many entries still name
+	// them. ForgetErased does the same for the names of erased accounts,
+	// notes aside. NamingEntries are the entries that name any of people,
+	// locked until the transaction ends.
 	PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error)
-	ErasePerson(ctx context.Context, userID uuid.UUID, held HeldCheck) (int, error)
-	ForgetErased(ctx context.Context, people []uuid.UUID, held HeldCheck) error
-	NamingMessages(ctx context.Context, people []uuid.UUID) ([]uuid.UUID, error)
+	ErasePerson(ctx context.Context, userID uuid.UUID, unheld []uuid.UUID) (int, error)
+	ForgetErased(ctx context.Context, people, unheld []uuid.UUID) error
+	NamingEntries(ctx context.Context, people []uuid.UUID) ([]Entry, error)
 	// NamedPeople lists up to limit of the accounts entries still name, by
 	// id after the cursor, for a demo instance's sweep.
 	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// ForgetMessage deletes the proposals linked to a deleted message and
 	// unlinks the confirmed entries, as of at.
 	ForgetMessage(ctx context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []Entry, err error)
+	// EntriesOfMessage lists the entries of a message, locked until the
+	// transaction ends.
+	EntriesOfMessage(ctx context.Context, messageID uuid.UUID) ([]Entry, error)
 	// DeleteVisitorEntries deletes and returns the entries proposed by or
 	// for the visitor, those of messages and those in channels.
 	DeleteVisitorEntries(ctx context.Context, visitorID uuid.UUID, messages, channels []uuid.UUID) ([]Entry, error)
-	// ExpireEntries deletes up to limit entries whose message was written
-	// before the expiry's time, in its channel or in every one, but those
-	// of a message held keeps or did not check, and returns them;
-	// ExpiringMessages are the messages of the entries it considers. LockHolds takes chat.HoldsLock
-	// shared until the transaction ends, before chat is asked which a hold
-	// keeps.
-	ExpireEntries(ctx context.Context, e Expiry, held HeldCheck, limit int) ([]Entry, error)
-	ExpiringMessages(ctx context.Context, e Expiry) ([]uuid.UUID, error)
+	// ExpiringEntries lists up to limit entries whose message was written
+	// before the expiry's time, in its channel or in every one, by id
+	// after the cursor, locked until the transaction ends; DeleteEntries
+	// deletes entries. LockHolds takes chat.HoldsLock shared until the
+	// transaction ends, before anything is read or asked of the holds.
+	ExpiringEntries(ctx context.Context, e Expiry, after uuid.UUID, limit int) ([]Entry, error)
+	DeleteEntries(ctx context.Context, ids []uuid.UUID) error
 	LockHolds(ctx context.Context) error
+
+	// InsertKept keeps an entry's former state for a legal hold.
+	// KeptEntries lists up to limit of them by id after the cursor, those
+	// of f only; DeleteKept removes some. HeldChannels lists the channels
+	// with an entry or a kept one of a message written in [from, to), zero
+	// for no bound, that is in one of channels or that one of people
+	// proposed, asked for or confirmed.
+	InsertKept(ctx context.Context, k KeptEntry) error
+	KeptEntries(ctx context.Context, f KeptFilter, after uuid.UUID, limit int) ([]KeptEntry, error)
+	DeleteKept(ctx context.Context, ids []uuid.UUID) error
+	HeldChannels(ctx context.Context, channels, people []uuid.UUID, from, to time.Time) ([]uuid.UUID, error)
 }
 
 // Chat is what the module needs of conversations; *chat.Service is one.
@@ -138,9 +150,3 @@ type Reminders interface {
 	// DropReminder removes it once the item is settled; checks no caller.
 	DropReminder(ctx context.Context, userID, id uuid.UUID) error
 }
-
-// HeldCheck is chat's answer on legal holds for a removal: the messages
-// it was asked about and those of them a hold keeps. A removal takes only
-// entries of the first and none of the second, so one written in between
-// waits for the next sweep.
-type HeldCheck struct{ Checked, Keep []uuid.UUID }

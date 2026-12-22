@@ -92,7 +92,7 @@ someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 | Step | Does | Gives later steps |
 |---|---|---|
 | **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#webhooks-and-slash-commands) would post it; the answers to its buttons and form go to its **Action URL** | the message |
-| **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
+| **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. Someone who left the place is not waited for. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
@@ -152,7 +152,9 @@ A call sends data out of Aiyori, so saving or turning on a workflow in
 the browser confirms its calls. A version saved with an API key waits at
 its first call until its owner chooses **Confirm calls** in the browser;
 they get a notification once per version, and it waits for them in
-**Waiting for you** on the Activity page. Your own workflow waits for
+**Waiting for you** on the Activity page. A newer
+version replaces the request, and runs of the version before that still
+waited are canceled. Your own workflow waits for
 you alone. For a workspace workflow, the
 admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a
@@ -255,12 +257,14 @@ example:
 | **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
 | **Its account is gone.** | an admin disabled the workflow's account |
 | **Its agent is gone.** | the agent may no longer answer there |
-| **Its agent reached a limit.** | a cap, the hour's runs or billing refused the answer |
+| **Its agent reached a limit.** | a spending limit or billing refused the answer. An agent at its runs per hour only fails the run; the workflow stays on |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
 
 The person it acts for is notified when it pauses and when a run fails,
-once per cause and day.
+once per cause and day. When that person left the workspace or the
+channel, the workflow pauses at once and the channel's other owners are
+notified.
 
 To resume it, fix the cause and choose **Resume**. You then own it, and
 it acts with your rights. A workflow whose account an admin disabled

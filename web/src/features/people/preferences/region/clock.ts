@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../../i18n/regional';
 import { usePreferenceValues } from '../queries';
 import { useTimeZone } from '../..';
 import { formatWhen, sameDay, zoned } from '../../../../ui/when';
@@ -17,7 +18,7 @@ export function useClock(): Pick<Intl.DateTimeFormatOptions, 'hourCycle'> {
  * time zone and clock: a saved or pinned message. */
 export function useDateTime() {
   const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'short',
     timeStyle: 'short',
     ...zoned(useTimeZone()),
@@ -32,7 +33,7 @@ export function useListTime() {
   const { i18n } = useTranslation();
   const zone = useTimeZone();
   const clock = useClock();
-  return (at: string | Date) => formatWhen(at, i18n.language, zone, clock);
+  return (at: string | Date) => formatWhen(at, regional(i18n.language), zone, clock);
 }
 
 /** When something happened, short, as a list's row ends with it: the time
@@ -45,12 +46,12 @@ export function useShortWhen() {
   return (iso: string) => {
     const at = new Date(iso);
     return sameDay(at, new Date(), timeZone)
-      ? at.toLocaleTimeString(i18n.language, {
+      ? at.toLocaleTimeString(regional(i18n.language), {
           hour: '2-digit',
           minute: '2-digit',
           ...zone,
           ...clock,
         })
-      : at.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', ...zone });
+      : at.toLocaleDateString(regional(i18n.language), { day: 'numeric', month: 'short', ...zone });
   };
 }

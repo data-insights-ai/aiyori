@@ -11,6 +11,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useTimeZone } from '../../people';
 import { zoned } from '../../../ui/when';
 
@@ -174,7 +175,7 @@ function Browsers({ publicKey }: { publicKey: string }) {
   };
   const renewed = (s: StoredSubscription) =>
     t('notify.push.renewed', {
-      date: new Date(s.renewedAt).toLocaleDateString(i18n.language, zoned(zone)),
+      date: new Date(s.renewedAt).toLocaleDateString(regional(i18n.language), zoned(zone)),
     });
   const open = subscriptions.data?.find((s) => s.id === opened.opened);
   return (

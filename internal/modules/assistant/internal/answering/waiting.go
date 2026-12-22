@@ -13,15 +13,17 @@ import (
 	chatanswers "github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
-// resumption is how a waiting answer goes on: the decided confirmation
-// and the text the answer had when it began to wait.
+// resumption is how an answer goes on that a run before began: after the
+// decided confirmation it waited for, or, where that is nil, after the
+// rounds an attempt that was cut off kept.
 type resumption struct {
-	confirmation runs.Confirmation
-	text         string
+	confirmation *runs.Confirmation
+	progress     progress.Kept
 }
 
 // resumable says what a job does with an answer that is open: run it
@@ -38,8 +40,8 @@ type resumption struct {
 //     confirmation itself, as no answer waits for the decision's job; a
 //     pending one ends, and it answers anew;
 //   - a job that finds the answer open after it took the confirmation
-//     itself, an earlier attempt of its own that failed, closes the
-//     answer as failed: the call may have run;
+//     itself, an earlier attempt of its own that was cut off, goes on after
+//     what that attempt kept (retaken);
 //   - any other job leaves the answer alone.
 func (a *Answerer) resumable(ctx context.Context, j chat.AnswerJob, reply chat.MessageView) (*resumption, bool, error) {
 	if reply.Answer.State != chat.AnswerWaiting && reply.Answer.State != chat.AnswerWriting {
@@ -50,7 +52,7 @@ func (a *Answerer) resumable(ctx context.Context, j chat.AnswerJob, reply chat.M
 	case errors.Is(err, assistant.ErrNotFound):
 		if reply.Answer.State == chat.AnswerWaiting {
 			// Waiting without a call to wait for: nothing will decide it.
-			return nil, false, a.closeQuietly(ctx, reply.ID, Failed(chat.ProblemFailed).Answer)
+			return nil, false, errors.Join(a.closeQuietly(ctx, reply.ID, Failed(chat.ProblemFailed).Answer), a.forgetLeft(ctx, j))
 		}
 		return nil, true, nil
 	case err != nil:
@@ -63,25 +65,26 @@ func (a *Answerer) resumable(ctx context.Context, j chat.AnswerJob, reply chat.M
 	if j.Confirmation != (uuid.UUID{}) && latest.ID == j.Confirmation {
 		by = runs.ResumedByDecision
 	}
-	return a.resumeDecided(ctx, latest, by, reply)
+	return a.resumeDecided(ctx, j, latest, by, reply)
 }
 
 // resumeDecided resumes reply after its decided confirmation exactly once:
-// only the job that wins the take runs the call. A job whose own earlier
-// take left the answer open failed after it, before or after the call
-// ran, so it closes the answer instead of running the call again. The
+// only the job that wins the take runs the call, and a job that runs again
+// after its take does not make a call again that began. The
 // decision's job waits for the run that asked only as long as that run
 // can last (StaleAnswerAfter).
-func (a *Answerer) resumeDecided(ctx context.Context, latest runs.Confirmation, by runs.Resumer, reply chat.MessageView) (*resumption, bool, error) {
+func (a *Answerer) resumeDecided(
+	ctx context.Context, j chat.AnswerJob, latest runs.Confirmation, by runs.Resumer, reply chat.MessageView,
+) (*resumption, bool, error) {
 	switch {
 	case latest.ResumedBy == by:
-		return nil, false, a.closeQuietly(ctx, reply.ID, Failed(chat.ProblemFailed).Answer)
+		return a.retaken(ctx, j, latest)
 	case latest.ResumedBy != "":
 		return nil, false, nil
 	case reply.Answer.State == chat.AnswerWaiting && by == runs.ResumedByRetry:
 		return nil, false, nil
 	case reply.Answer.State == chat.AnswerWriting && by == runs.ResumedByDecision && a.waitedOut(latest):
-		return nil, false, a.closeQuietly(ctx, reply.ID, Failed(chat.ProblemFailed).Answer)
+		return nil, false, a.end(ctx, j, chat.ProblemFailed)
 	case reply.Answer.State == chat.AnswerWriting && by == runs.ResumedByDecision:
 		return nil, false, runs.ErrNotYet
 	}
@@ -104,13 +107,44 @@ func (a *Answerer) undecided(ctx context.Context, reply chat.MessageView, latest
 }
 
 // take takes c for job by and resumes reply after it, if no other job
-// took it first.
+// took it first. The confirmation holds the rounds no more, so they are
+// kept in the same step: a stop, a crash or an error goes on after them.
 func (a *Answerer) take(ctx context.Context, c runs.Confirmation, by runs.Resumer, reply chat.MessageView) (*resumption, bool, error) {
-	took, err := a.waits.Confirmations.Take(ctx, c.ID, by, a.now())
+	if len(c.Turns) == 0 {
+		c.Turns = []runs.Turn{{Calls: []runs.ToolCall{c.Call}}}
+	}
+	p := progress.Kept{
+		RunID: reply.ID, RequestedBy: c.Job.RequestedBy, Confirmation: c.ID, Turns: c.Turns, Text: strings.TrimSpace(reply.Markdown), At: a.now(),
+	}
+	var took bool
+	var err error
+	if a.waits.Progress != nil {
+		took, err = a.waits.Progress.TakeDecided(ctx, p, by)
+	} else {
+		took, err = a.waits.Confirmations.Take(ctx, c.ID, by, p.At)
+	}
 	if err != nil || !took {
 		return nil, false, err
 	}
-	return &resumption{confirmation: c, text: strings.TrimSpace(reply.Markdown)}, true, nil
+	return &resumption{confirmation: &c, progress: p}, true, nil
+}
+
+// retaken goes on after c, which an attempt of this job took before it was
+// cut off: with the call as decided when it did not begin, else after what
+// ran. An attempt that kept nothing may have run the call, so the answer
+// closes as failed.
+func (a *Answerer) retaken(ctx context.Context, j chat.AnswerJob, c runs.Confirmation) (*resumption, bool, error) {
+	p, found, err := a.progressOf(ctx, j.ReplyID)
+	switch {
+	case err != nil:
+		return nil, false, err
+	case !found || p.Confirmation != c.ID:
+		return nil, false, a.end(ctx, j, chat.ProblemFailed)
+	case p.Undecided(c.ID):
+		c.Turns = p.Turns
+		return &resumption{confirmation: &c, progress: p}, true, nil
+	}
+	return &resumption{progress: p}, true, nil
 }
 
 // maxExpired is how many expired confirmations one sweep closes.
@@ -130,7 +164,10 @@ func (a *Answerer) ExpireWaiting(ctx context.Context) (int, error) {
 	if a.waits.Confirmations == nil {
 		return 0, nil
 	}
-	errs := []error{a.waits.Confirmations.Prune(ctx, a.now().Add(-keepDecided), a.now().Add(-a.limits.StaleAnswerAfter))}
+	errs := []error{
+		a.sweepProgress(ctx),
+		a.waits.Confirmations.Prune(ctx, a.now().Add(-keepDecided), a.now().Add(-a.limits.StaleAnswerAfter)),
+	}
 	expired, err := a.waits.Confirmations.Expired(ctx, a.now(), maxExpired)
 	if err != nil {
 		return 0, errors.Join(append(errs, err)...)
@@ -209,7 +246,8 @@ func (a *Answerer) Stop(ctx context.Context, j chatanswers.StopJob) error {
 }
 
 // finishWaiting records the run of c's answer, which waited and will not
-// go on, as answer says it ended, and audits it.
+// go on, as answer says it ended, with what a run that was cut off as it
+// asked had used, and audits it.
 func (a *Answerer) finishWaiting(ctx context.Context, c runs.Confirmation, answer chat.Answer) error {
 	trigger, payer := runs.TriggerOf(c.Job)
 	end := a.now()
@@ -217,11 +255,21 @@ func (a *Answerer) finishWaiting(ctx context.Context, c runs.Confirmation, answe
 		ID: c.Job.ReplyID, AssistantID: c.Job.AssistantID, ChannelID: c.Job.ChannelID, MessageID: c.Job.MessageID,
 		RequestedBy: c.Job.RequestedBy, Trigger: trigger, Payer: payer, State: answer.State, Problem: answer.Problem, FinishedAt: &end,
 	}
-	stored := run
-	stored.Payer = ""
-	if err := a.turn.Runs.FinishRun(ctx, stored); err != nil {
+	j := c.Job
+	j.Confirmation = c.ID
+	p, err := a.left(ctx, j)
+	if err != nil {
 		return err
 	}
+	stored := run
+	stored.Payer = ""
+	if err := a.record(ctx, stored, p); err != nil {
+		return err
+	}
+	if p.RunID != (uuid.UUID{}) {
+		a.over(ctx, p.RunID, p.Confirmation)
+	}
+	run.Usage = p.Usage
 	a.turn.Audit.Record(ctx, answeredEntry(run))
 	return nil
 }

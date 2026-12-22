@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 
+import { useKeptState } from '../../../../ui/keptState';
 import { type FeedRow, nextIndex, withPinned } from './feedRows';
 import { useHoldTarget } from './holdTarget';
 import { useEdited } from './showEdited';
@@ -47,6 +48,15 @@ const fixed = {
   useAnimationFrameWithResizeObserver: true,
 } as const;
 
+interface FeedOptions {
+  target: string | undefined;
+  older?: Older;
+  newer?: Newer;
+  watch?: string;
+  /** The feed, by its composer's place: what is edited in it is kept. */
+  place: string;
+}
+
 /**
  * The virtualized feed's state. TanStack Virtual anchors to the end: it
  * keeps the reader's place when older pages load above; `useStickToEnd`
@@ -58,12 +68,13 @@ const fixed = {
 export function useMessageFeed(
   frame: RefObject<HTMLDivElement | null>,
   rows: FeedRow[],
-  options: { target: string | undefined; older?: Older; newer?: Newer; watch?: string },
+  options: FeedOptions,
 ) {
   const { target, older, newer, watch } = options;
   const [current, setCurrent] = useState<string>();
-  // The message being edited stays rendered, so its draft and focus live on.
-  const [editing, setEditing] = useState<string>();
+  // The message being edited stays rendered, so its focus lives on, and is
+  // edited on when the person comes back to the feed (EditForm keeps the text).
+  const [editing, setEditing] = useKeptState<string>(`editing:${options.place}`);
   const watched = useWatched(frame, rows, watch);
   const targetIndex = target === undefined ? -1 : rows.findIndex((r) => r.key === target);
   const currentIndex = indexOr(rows, current, targetIndex >= 0 ? targetIndex : rows.length - 1);

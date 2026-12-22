@@ -29,8 +29,8 @@ type others struct {
 // text so far every FlushEvery, so readers see it grow. Each write checks
 // again that the assistant is enabled and may write there, the first
 // before the model is called, so losing either stops the run at the next
-// flush. A resumed run starts with the rounds its confirmation kept and
-// the decided call's result. A woken run (a follow-up, a task) runs with
+// flush. A resumed run starts with the rounds kept of it and, after a
+// decision, the decided call's result. A woken run (a follow-up, a task) runs with
 // nobody there to ask: a call that needs a confirmation is refused. Every
 // text it stores mentions as say lets it (runs.Roster.Mentions). foreign
 // taints its calls (Rounds.Foreign) and its material goes to
@@ -60,13 +60,20 @@ func (a *Answerer) stream(
 			return nil
 		},
 		step:   func(ctx context.Context, s chat.AnswerStep) { _ = a.turn.Chat.StepAnswer(ctx, j.ReplyID, s) },
-		Cancel: cancel, Uses: a.tools.uses(run.ID), Asking: strings.TrimSpace(a.tools.kit.AskingText(ctx, j) + "\n" + instructed),
+		Cancel: cancel, Uses: a.tools.uses(run.ID), Progress: a.waits.Progress, Asking: strings.TrimSpace(a.tools.kit.AskingText(ctx, j) + "\n" + instructed),
 		Foreign: foreign.names, Read: foreign.read,
 	}
 	r := &looping{Rounds: rounds, RunState: rounds.Start(call)}
 	if resume != nil {
-		r.Text.WriteString(resume.text)
-		turns, wait := r.resumed(runCtx, resume.confirmation)
+		r.Text.WriteString(resume.progress.Text)
+		r.after = resume.progress.Confirmation
+		var turns []runs.Turn
+		var wait *pending
+		if resume.confirmation != nil {
+			turns, wait = r.resumed(runCtx, *resume.confirmation)
+		} else {
+			turns = r.carried(runCtx, resume.progress)
+		}
 		r.Call.Turns = turns
 		if wait != nil {
 			return a.hold(ctx, r, j, wait)
@@ -82,31 +89,6 @@ func (a *Answerer) stream(
 		return a.hold(ctx, r, j, end.wait)
 	}
 	return Done(withSources(r.Text.String(), readIn(r.Call.Turns)), r.Usage)
-}
-
-// keptResults is how many characters of earlier results a confirmation
-// keeps; past them a result says it was left out, so the stored rounds
-// stay small while the model still knows what ran.
-const keptResults = 200_000
-
-// leftOut is what the model reads of a result a confirmation did not keep.
-const leftOut = "(This result was not kept while the answer waited; call the tool again if you need it.)"
-
-// kept are turns as a confirmation stores them.
-func kept(turns []runs.Turn) []runs.Turn {
-	out := make([]runs.Turn, len(turns))
-	budget := keptResults
-	for i := len(turns) - 1; i >= 0; i-- {
-		out[i] = turns[i]
-		out[i].Results = slices.Clone(turns[i].Results)
-		for k, res := range out[i].Results {
-			budget -= len(res.Content)
-			if budget < 0 {
-				out[i].Results[k].Content = leftOut
-			}
-		}
-	}
-	return out
 }
 
 // hold ends this part of the run on a call that waits: for its
@@ -147,17 +129,18 @@ func (a *Answerer) queueFor(ctx context.Context, r *looping, j chat.AnswerJob, p
 	conf := runs.Confirmation{
 		ID: uuid.NewV7(), Kind: runs.ConfirmationSandbox, Job: j, Call: p.call, Turns: kept(p.turns), Target: p.used.targets[0],
 		State: runs.ConfirmationPending, CreatedAt: now, ExpiresAt: now.Add(a.waits.Sandbox.MaxWait),
+		Ask: runs.Ask{DecidedBy: p.used.trace.DecidedBy},
 	}
 	conf.Job.Confirmation = uuid.UUID{}
 	run := *p.used.queued
 	run.ID, run.ConfirmationID, run.QueuedAt = uuid.NewV7(), conf.ID, now
-	hc := runs.HookCall{Tool: p.call.Name, Targets: p.used.targets, Writes: true}
+	hc := p.used.hc
 	placings, err := a.waits.SandboxRuns.Queue(ctx, conf, run, a.waits.Sandbox, now)
 	if err != nil {
-		r.audit(ctx, hc, "failed", p.used.verdict.Applied)
+		r.trace(ctx, hc, "failed", p.used.verdict.Applied, p.used.trace)
 		return RunOutcome{Text: r.Text.String(), Usage: r.Usage, Answer: Failed(chat.ProblemFailed).Answer}
 	}
-	r.audit(ctx, hc, "queued", p.used.verdict.Applied)
+	r.trace(ctx, hc, "queued", p.used.verdict.Applied, p.used.trace)
 	place := 0
 	for _, pl := range placings {
 		if pl.RunID == run.ID {

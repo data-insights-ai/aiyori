@@ -149,9 +149,10 @@ ORDER BY created_at DESC LIMIT 1;
 -- name: WaitingOwnerAccess :one
 SELECT count(*) FROM identity.oauth_owner_access WHERE key_id = $1 AND state = 'waiting' AND created_at > $2;
 
--- name: EndOwnerAccessOfKey :execrows
+-- name: EndOwnerAccessOfKey :many
 UPDATE identity.oauth_owner_access SET state = 'ended', until = $2
-WHERE key_id = $1 AND (state IN ('offered', 'waiting') OR (state = 'granted' AND until > $2));
+WHERE key_id = $1 AND (state IN ('offered', 'waiting') OR (state = 'granted' AND until > $2))
+RETURNING owner_id;
 
 -- name: EndMentionAccess :execrows
 -- The tool answered in the conversation that asked it.

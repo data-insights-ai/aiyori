@@ -14,6 +14,7 @@ import (
 // as exactly the three images by digest and never runs what it holds
 // (deploy/OPERATIONS.md, Deploy a release).
 func TestDeployRefusesACraftedImagesEnv(t *testing.T) {
+	t.Parallel()
 	digest := "@sha256:" + strings.Repeat("0", 64)
 	good := "AIYORI_IMAGE=ghcr.io/o/aiyori" + digest + "\n" +
 		"AIYORI_WEB_IMAGE=ghcr.io/o/aiyori-web" + digest + "\n" +
@@ -59,6 +60,7 @@ func checkImages(t *testing.T, dir, content string) (string, error) {
 // not exactly vX.Y.Z, or a directory that is missing or holds files (an
 // images.env planted there must not count).
 func TestDeployVerifyRefusesBeforeTheNetwork(t *testing.T) {
+	t.Parallel()
 	empty := t.TempDir()
 	planted := t.TempDir()
 	if err := os.WriteFile(filepath.Join(planted, "images.env"), []byte("x"), 0o600); err != nil {
@@ -78,6 +80,7 @@ func TestDeployVerifyRefusesBeforeTheNetwork(t *testing.T) {
 		"a directory in use":  {"v1.2.3", planted},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			cmd := exec.CommandContext(t.Context(), "./deploy.sh", "verify", c.tag, c.dir)
 			cmd.Env = append(os.Environ(), "PATH="+shims+":/usr/bin:/bin")
 			out, err := cmd.CombinedOutput()
@@ -99,11 +102,13 @@ func TestDeployVerifyRefusesBeforeTheNetwork(t *testing.T) {
 // names no version. It refuses those before it asks the network: curl
 // only leaves a mark here.
 func TestDeployVerifyNeedsCosignV3(t *testing.T) {
+	t.Parallel()
 	for version, ok := range map[string]bool{
 		"v3.0.2": true, "v3.1.0-rc.1": true, "v10.0.0": true,
 		"v2.5.0": false, "2.5.0": false, "devel": false, "": false, "vx.0.0": false,
 	} {
 		t.Run(version, func(t *testing.T) {
+			t.Parallel()
 			bin := releaseShims(t, "", nil)
 			marker := filepath.Join(t.TempDir(), "curl.log")
 			writeScript(t, filepath.Join(bin, "curl"), "echo \"$*\" >>"+marker+"\nexit 22\n")

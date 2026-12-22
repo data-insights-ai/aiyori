@@ -372,11 +372,14 @@ func (q *Queries) ListUsers(ctx context.Context) ([]IdentityUser, error) {
 }
 
 const lockAdmins = `-- name: LockAdmins :many
-SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE
+SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE
 `
 
 // The enabled admins, locked until the transaction ends, so concurrent
 // role changes see each other.
+// NO KEY UPDATE, as LockUser: whoever changes, disables or erases an admin
+// takes this lock too, while inserts that reference one (a group member)
+// go on; what those give an admin is checked against the role when used.
 func (q *Queries) LockAdmins(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockAdmins)
 	if err != nil {
@@ -504,12 +507,12 @@ func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]Ide
 }
 
 const serviceAccountsOwnedBy = `-- name: ServiceAccountsOwnedBy :many
-SELECT id, email, display_name, role, webauthn_handle, created_at, disabled_at, kind, created_by, owner_id, initials, deleted_at, email_confirmed_at, claimable, sign_on_refused_at FROM identity.users WHERE owner_id = $1 AND kind = 'service' AND deleted_at IS NULL ORDER BY created_at, id
+SELECT id, email, display_name, role, webauthn_handle, created_at, disabled_at, kind, created_by, owner_id, initials, deleted_at, email_confirmed_at, claimable, sign_on_refused_at FROM identity.users WHERE owner_id = ANY($1::uuid[]) AND kind = 'service' AND deleted_at IS NULL ORDER BY created_at, id
 `
 
-// A person's own service accounts, disabled ones too, oldest first.
-func (q *Queries) ServiceAccountsOwnedBy(ctx context.Context, ownerID *uuid.UUID) ([]IdentityUser, error) {
-	rows, err := q.db.Query(ctx, serviceAccountsOwnedBy, ownerID)
+// People's own service accounts, disabled ones too, oldest first.
+func (q *Queries) ServiceAccountsOwnedBy(ctx context.Context, ownerIds []uuid.UUID) ([]IdentityUser, error) {
+	rows, err := q.db.Query(ctx, serviceAccountsOwnedBy, ownerIds)
 	if err != nil {
 		return nil, err
 	}
@@ -545,12 +548,12 @@ func (q *Queries) ServiceAccountsOwnedBy(ctx context.Context, ownerID *uuid.UUID
 }
 
 const serviceAccountsOwnedByForWork = `-- name: ServiceAccountsOwnedByForWork :many
-SELECT id, kind, display_name, initials, role, owner_id, created_by, created_at, disabled_at FROM identity.accounts WHERE owner_id = $1 AND kind = 'service' ORDER BY created_at, id
+SELECT id, kind, display_name, initials, role, owner_id, created_by, created_at, disabled_at FROM identity.accounts WHERE owner_id = ANY($1::uuid[]) AND kind = 'service' ORDER BY created_at, id
 `
 
 // ServiceAccountsOwnedBy for the work role, which reads the accounts view.
-func (q *Queries) ServiceAccountsOwnedByForWork(ctx context.Context, ownerID *uuid.UUID) ([]IdentityAccount, error) {
-	rows, err := q.db.Query(ctx, serviceAccountsOwnedByForWork, ownerID)
+func (q *Queries) ServiceAccountsOwnedByForWork(ctx context.Context, ownerIds []uuid.UUID) ([]IdentityAccount, error) {
+	rows, err := q.db.Query(ctx, serviceAccountsOwnedByForWork, ownerIds)
 	if err != nil {
 		return nil, err
 	}

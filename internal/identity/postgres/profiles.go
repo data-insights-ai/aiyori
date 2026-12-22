@@ -17,7 +17,7 @@ import (
 func toProfile(p gen.IdentityProfile) identity.Profile {
 	out := identity.Profile{
 		UserID: p.UserID, Title: p.Title, Pronouns: p.Pronouns, TimeZone: p.TimeZone, Phone: p.Phone,
-		EmailVisible: p.EmailVisible, UpdatedAt: p.UpdatedAt,
+		TimeZoneHidden: p.TimeZoneHidden, EmailVisible: p.EmailVisible, UpdatedAt: p.UpdatedAt,
 	}
 	if p.AvatarVersion != nil {
 		// The sign-on picture is shown exactly under its own version; any
@@ -47,8 +47,13 @@ func (s *Store) ProfilesOf(ctx context.Context, ids []uuid.UUID) ([]identity.Pro
 func (s *Store) ChangeProfile(ctx context.Context, userID uuid.UUID, c people.ProfileChange, at time.Time) error {
 	return s.q(ctx).ChangeProfile(ctx, gen.ChangeProfileParams{
 		UserID: userID, Title: c.Title, Pronouns: c.Pronouns, TimeZone: c.TimeZone, Phone: c.Phone,
-		EmailVisible: pgtype.Bool{Bool: c.EmailVisible != nil && *c.EmailVisible, Valid: c.EmailVisible != nil}, UpdatedAt: at,
+		TimeZoneHidden: optionalBool(c.TimeZoneHidden), EmailVisible: optionalBool(c.EmailVisible), UpdatedAt: at,
 	})
+}
+
+// optionalBool is a field of a change, NULL when it was not sent.
+func optionalBool(b *bool) pgtype.Bool {
+	return pgtype.Bool{Bool: b != nil && *b, Valid: b != nil}
 }
 
 // SetAvatar implements pictures.Store.

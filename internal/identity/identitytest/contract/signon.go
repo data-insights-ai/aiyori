@@ -31,7 +31,7 @@ var signOnCases = cases{
 // oidc stores an OpenID Connect provider of issuer and client.
 func oidc(t *testing.T, s Store, name, issuer, client string) signon.SignOnProvider {
 	t.Helper()
-	p := signon.SignOnProvider{ID: uuid.NewV7(), Name: name, Kind: signon.KindOIDC, Issuer: issuer, ClientID: client, CreatedAt: at(0), UpdatedAt: at(0)}
+	p := signon.SignOnProvider{ID: uuid.NewV7(), Name: name, Kind: signon.KindOIDC, Issuer: issuer, ClientID: client, CreatedAt: At(0), UpdatedAt: At(0)}
 	if err := s.InsertSignOnProvider(t.Context(), p); err != nil {
 		t.Fatal(err)
 	}
@@ -42,15 +42,15 @@ func providers(t *testing.T, s Store) {
 	ctx := t.Context()
 	p := signon.SignOnProvider{
 		ID: uuid.NewV7(), Name: "Zitadel", Kind: signon.KindOIDC, Issuer: "https://id.example", ClientID: "aiyori",
-		SignUpDomains: []string{"example.org", "example.com"}, SealedSecret: []byte("sealed"), CreatedAt: at(1), UpdatedAt: at(2),
+		SignUpDomains: []string{"example.org", "example.com"}, SealedSecret: []byte("sealed"), CreatedAt: At(1), UpdatedAt: At(2),
 	}
 	if err := s.InsertSignOnProvider(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	got := must(s.SignOnProvider(ctx, p.ID))(t)
+	got := Must(s.SignOnProvider(ctx, p.ID))(t)
 	if got.Name != p.Name || got.Kind != p.Kind || got.Issuer != p.Issuer || got.ClientID != p.ClientID || !slices.Equal(got.SignUpDomains, p.SignUpDomains) ||
 		!bytes.Equal(got.SealedSecret, p.SealedSecret) || got.SAML != nil || got.TenantID != (uuid.UUID{}) ||
-		!got.CreatedAt.Equal(at(1)) || !got.UpdatedAt.Equal(at(2)) {
+		!got.CreatedAt.Equal(At(1)) || !got.UpdatedAt.Equal(At(2)) {
 		t.Errorf("read back %+v", got)
 	}
 	twin := p
@@ -61,13 +61,13 @@ func providers(t *testing.T, s Store) {
 	other := oidc(t, s, "Another client", p.Issuer, "other")
 	oidc(t, s, "Google", "https://accounts.google.com", "aiyori")
 	var names []string
-	for _, x := range must(s.SignOnProviders(ctx))(t) {
+	for _, x := range Must(s.SignOnProviders(ctx))(t) {
 		names = append(names, x.Name)
 	}
 	if want := []string{"Another client", "Google", "Zitadel"}; !slices.Equal(names, want) {
 		t.Errorf("providers %v, want by name %v", names, want)
 	}
-	of := must(s.SignOnProvidersOfIssuer(ctx, p.Issuer))(t)
+	of := Must(s.SignOnProvidersOfIssuer(ctx, p.Issuer))(t)
 	gotIDs := []uuid.UUID{}
 	for _, x := range of {
 		gotIDs = append(gotIDs, x.ID)
@@ -76,31 +76,31 @@ func providers(t *testing.T, s Store) {
 		t.Errorf("the issuer's providers %v, want by id %v", gotIDs, want)
 	}
 	_, err := s.SignOnProvider(ctx, uuid.NewV7())
-	notFound(t, "an unknown provider", err)
+	NotFound(t, "an unknown provider", err)
 }
 
 func providerChanges(t *testing.T, s Store) {
 	ctx := t.Context()
 	p := oidc(t, s, "ID", "https://id.example", "aiyori")
 	changed := p
-	changed.Name, changed.SignUpDomains, changed.UpdatedAt = "Renamed", []string{"example.org"}, at(5)
-	if err := s.UpdateSignOnProvider(ctx, changed, at(-1)); !errors.Is(err, identity.ErrConflict) {
+	changed.Name, changed.SignUpDomains, changed.UpdatedAt = "Renamed", []string{"example.org"}, At(5)
+	if err := s.UpdateSignOnProvider(ctx, changed, At(-1)); !errors.Is(err, identity.ErrConflict) {
 		t.Errorf("a write over a change made meanwhile: %v, want ErrConflict", err)
 	}
 	if err := s.UpdateSignOnProvider(ctx, changed, p.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	got := must(s.SignOnProvider(ctx, p.ID))(t)
-	if got.Name != "Renamed" || !slices.Equal(got.SignUpDomains, changed.SignUpDomains) || !got.UpdatedAt.Equal(at(5)) {
+	got := Must(s.SignOnProvider(ctx, p.ID))(t)
+	if got.Name != "Renamed" || !slices.Equal(got.SignUpDomains, changed.SignUpDomains) || !got.UpdatedAt.Equal(At(5)) {
 		t.Errorf("changed %+v", got)
 	}
 	unknown := changed
 	unknown.ID = uuid.NewV7()
-	if err := s.UpdateSignOnProvider(ctx, unknown, at(5)); !errors.Is(err, identity.ErrNotFound) && !errors.Is(err, identity.ErrConflict) {
+	if err := s.UpdateSignOnProvider(ctx, unknown, At(5)); !errors.Is(err, identity.ErrNotFound) && !errors.Is(err, identity.ErrConflict) {
 		t.Errorf("an unknown provider changed: %v", err)
 	}
 	err := inTx(t, s, func(ctx context.Context, tx Store) error {
-		notFound(t, "an unknown provider locked", tx.LockSignOnProvider(ctx, uuid.NewV7()))
+		NotFound(t, "an unknown provider locked", tx.LockSignOnProvider(ctx, uuid.NewV7()))
 		return tx.LockSignOnProvider(ctx, p.ID)
 	})
 	if err != nil {
@@ -110,8 +110,8 @@ func providerChanges(t *testing.T, s Store) {
 		t.Fatal(err)
 	}
 	_, err = s.SignOnProvider(ctx, p.ID)
-	notFound(t, "a deleted provider", err)
-	notFound(t, "a deleted provider deleted again", s.DeleteSignOnProvider(ctx, p.ID))
+	NotFound(t, "a deleted provider", err)
+	NotFound(t, "a deleted provider deleted again", s.DeleteSignOnProvider(ctx, p.ID))
 }
 
 // samlWaiting stores a saml provider waiting for its identity provider.
@@ -119,7 +119,7 @@ func samlWaiting(t *testing.T, s Store) signon.SignOnProvider {
 	t.Helper()
 	p := signon.SignOnProvider{
 		ID: uuid.NewV7(), Name: "Okta", Kind: signon.KindSAML, ClientID: "https://chat.example/saml/" + uuid.NewV7().String(),
-		SAML: &signon.SAMLProvider{SealedKey: []byte("sealed-key"), Certificate: []byte("sp-cert")}, CreatedAt: at(0), UpdatedAt: at(0),
+		SAML: &signon.SAMLProvider{SealedKey: []byte("sealed-key"), Certificate: []byte("sp-cert")}, CreatedAt: At(0), UpdatedAt: At(0),
 	}
 	if err := s.InsertSignOnProvider(t.Context(), p); err != nil {
 		t.Fatal(err)
@@ -130,12 +130,12 @@ func samlWaiting(t *testing.T, s Store) signon.SignOnProvider {
 func samlProviders(t *testing.T, s Store) {
 	ctx := t.Context()
 	p := samlWaiting(t, s)
-	waiting := must(s.SignOnProvider(ctx, p.ID))(t)
+	waiting := Must(s.SignOnProvider(ctx, p.ID))(t)
 	if waiting.Enabled() || waiting.SAML == nil ||
 		!bytes.Equal(waiting.SAML.SealedKey, []byte("sealed-key")) || !bytes.Equal(waiting.SAML.Certificate, []byte("sp-cert")) {
 		t.Fatalf("waiting %+v", waiting)
 	}
-	p.Issuer, p.VerifiesAddresses, p.UpdatedAt = "urn:example:idp", true, at(1)
+	p.Issuer, p.VerifiesAddresses, p.UpdatedAt = "urn:example:idp", true, At(1)
 	p.SAML = &signon.SAMLProvider{
 		SSOURL: "https://idp.example.com/sso", Certificates: [][]byte{[]byte("cert-1")}, MetadataURL: "https://idp.example.com/metadata",
 		SealedKey: []byte("sealed-key"), Certificate: []byte("sp-cert"),
@@ -143,33 +143,33 @@ func samlProviders(t *testing.T, s Store) {
 	if err := s.UpdateSignOnProvider(ctx, p, waiting.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	got := must(s.SignOnProvider(ctx, p.ID))(t)
+	got := Must(s.SignOnProvider(ctx, p.ID))(t)
 	if !got.Enabled() || got.SAML.SSOURL != p.SAML.SSOURL || len(got.SAML.Certificates) != 1 ||
 		got.SAML.MetadataURL != p.SAML.MetadataURL || !got.VerifiesAddresses {
 		t.Fatalf("read back %+v (saml %+v)", got, got.SAML)
 	}
 	refreshed, saml := got, *got.SAML
 	saml.Certificates = append(slices.Clone(saml.Certificates), []byte("cert-2"))
-	refreshed.SAML, refreshed.UpdatedAt = &saml, at(2)
-	if taken := must(s.UpdateSAMLMetadata(ctx, refreshed, at(0)))(t); taken {
+	refreshed.SAML, refreshed.UpdatedAt = &saml, At(2)
+	if taken := Must(s.UpdateSAMLMetadata(ctx, refreshed, At(0)))(t); taken {
 		t.Error("a refresh over a change made meanwhile was taken")
 	}
-	if taken := must(s.UpdateSAMLMetadata(ctx, refreshed, got.UpdatedAt))(t); !taken {
+	if taken := Must(s.UpdateSAMLMetadata(ctx, refreshed, got.UpdatedAt))(t); !taken {
 		t.Error("a refresh was dropped")
 	}
-	if again := must(s.SignOnProvider(ctx, p.ID))(t); len(again.SAML.Certificates) != 2 || again.SAML.MetadataURL != p.SAML.MetadataURL || again.Name != "Okta" {
+	if again := Must(s.SignOnProvider(ctx, p.ID))(t); len(again.SAML.Certificates) != 2 || again.SAML.MetadataURL != p.SAML.MetadataURL || again.Name != "Okta" {
 		t.Errorf("after the refresh %+v", again.SAML)
 	}
 	plain := oidc(t, s, "ID", "https://id.example", "aiyori")
-	plain.SAML, plain.UpdatedAt = &saml, at(3)
-	if taken := must(s.UpdateSAMLMetadata(ctx, plain, at(0)))(t); taken {
+	plain.SAML, plain.UpdatedAt = &saml, At(3)
+	if taken := Must(s.UpdateSAMLMetadata(ctx, plain, At(0)))(t); taken {
 		t.Error("an OpenID Connect provider took saml metadata")
 	}
 }
 
 func invalidProviders(t *testing.T, s Store) {
 	ctx := t.Context()
-	urn := signon.SignOnProvider{ID: uuid.NewV7(), Name: "x", Kind: signon.KindOIDC, Issuer: "urn:example:idp", ClientID: "c", CreatedAt: at(0), UpdatedAt: at(0)}
+	urn := signon.SignOnProvider{ID: uuid.NewV7(), Name: "x", Kind: signon.KindOIDC, Issuer: "urn:example:idp", ClientID: "c", CreatedAt: At(0), UpdatedAt: At(0)}
 	if err := s.InsertSignOnProvider(ctx, urn); err == nil {
 		t.Error("an OpenID Connect provider took a URN issuer")
 	}

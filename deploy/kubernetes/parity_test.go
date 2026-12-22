@@ -85,6 +85,7 @@ func networks(node yaml.Node) []string {
 }
 
 func TestEveryComposeServiceRunsHere(t *testing.T) {
+	t.Parallel()
 	all := everyWorkload(t)
 	for name := range compose(t).Services {
 		if _, ok := all[name]; !ok && composeOnly[name] == "" {
@@ -97,6 +98,7 @@ func TestEveryComposeServiceRunsHere(t *testing.T) {
 // at least app.WorkStopGrace: its jobs' soft and hard stop and its hooks
 // (internal/app/work.go).
 func TestStopGraceMatchesCompose(t *testing.T) {
+	t.Parallel()
 	all := everyWorkload(t)
 	for name, s := range compose(t).Services {
 		w, ok := all[name]
@@ -121,6 +123,7 @@ func TestStopGraceMatchesCompose(t *testing.T) {
 // The same variables as Compose, the same fixed values, and each value the
 // operator sets from the settings key of its name.
 func TestEnvironmentMatchesCompose(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	for name, w := range everyWorkload(t) {
 		if kubernetesOnly[w.name] != "" {
@@ -166,6 +169,7 @@ func differsFromCompose(variable, value, composeText, composeValue string) bool 
 }
 
 func TestSecretsMatchCompose(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	for name, w := range everyWorkload(t) {
 		if kubernetesOnly[w.name] != "" {
@@ -192,6 +196,7 @@ var composeOwnImage = regexp.MustCompile(`^\$\{AIYORI_\w+:-([a-z-]+):dev\}$`)
 // Every image is compose's: the same digest of another's image, the same
 // repository of our own.
 func TestImagesMatchCompose(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	eachWorkload(t, func(name string, w workload) {
 		if kubernetesOnly[w.name] != "" {
@@ -222,6 +227,7 @@ func repository(image string) string {
 // Compose (attachments on disk) has no use for: a disk-backed emptyDir at
 // STORAGE_SPOOL_DIR with a size limit. Every other mount is read-only.
 func TestOnlyComposesWritableMountsAreWritable(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	eachWorkload(t, func(name string, w workload) {
 		if kubernetesOnly[w.name] != "" {
@@ -256,6 +262,7 @@ func TestOnlyComposesWritableMountsAreWritable(t *testing.T) {
 
 // Each workload mounts the certificate compose gives it at /run/certs.
 func TestEveryWorkloadMountsComposesCertificate(t *testing.T) {
+	t.Parallel()
 	f := compose(t)
 	eachWorkload(t, func(name string, w workload) {
 		if kubernetesOnly[w.name] != "" {
@@ -284,6 +291,7 @@ func TestEveryWorkloadMountsComposesCertificate(t *testing.T) {
 // SPIFFE ID, its DNS names, server use only with them, 30 days renewed 10
 // days before, from the internal CA. Each DNS name is a Service's.
 func TestCertificatesMatchCertsJSON(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../compose/certs.json")
 	if err != nil {
 		t.Fatal(err)
@@ -362,6 +370,7 @@ type promTarget struct {
 // mutual TLS with the monitor certificate, each verified under its own
 // name; a replicated one through a headless Service of its pods.
 func TestPrometheusScrapesEveryReplicaOverMutualTLS(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("base/prometheus/prometheus.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -398,7 +407,8 @@ func TestPrometheusScrapesEveryReplicaOverMutualTLS(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"alertmanager", "api", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
+	// Alertmanager twice: scraped, and sent the alerts.
+	want := []string{"alertmanager", "alertmanager", "api", "audit-verify", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
 	if slices.Sort(jobs); !slices.Equal(jobs, want) {
 		t.Errorf("Prometheus scrapes %v, want %v", jobs, want)
 	}
@@ -416,6 +426,7 @@ func spool(c container, v volume, mountPath string) bool {
 // database takes every replica out of service, and none is restarted for
 // it (OPERATIONS.md, Kubernetes).
 func TestProbesAskReadinessAndLivenessOnlyTheProcess(t *testing.T) {
+	t.Parallel()
 	all := everyWorkload(t)
 	ready, live := []string{"/aiyori", "health"}, []string{"/aiyori", "health", "--live"}
 	for _, name := range []string{"api", "work"} {
@@ -439,6 +450,7 @@ func TestProbesAskReadinessAndLivenessOnlyTheProcess(t *testing.T) {
 // Compose's but for its type, so the sandbox tests, which run on Compose,
 // hold for the cluster's sandboxes too.
 func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
+	t.Parallel()
 	got := runtimeSettings(t, "base/opensandbox/server.toml")
 	want := runtimeSettings(t, "../compose/opensandbox/server.toml")
 	if len(want) == 0 || !slices.Equal(got, want) {
@@ -450,6 +462,7 @@ func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
 // no mix of them, but Dependabot sees only the server's image: every other
 // copy, the CRDs included, moves with it by hand.
 func TestOpenSandboxIsOneRelease(t *testing.T) {
+	t.Parallel()
 	named := regexp.MustCompile(`(?:opensandbox/[a-z]+:|OpenSandbox )release-([0-9.]+)`)
 	server := named.FindStringSubmatch(compose(t).Services["opensandbox-1"].Image)
 	if server == nil {
@@ -480,6 +493,7 @@ func TestOpenSandboxIsOneRelease(t *testing.T) {
 // of their votes, so it reads SECRETS_KEK and its older keys as the api,
 // whose command Compose runs, does.
 func TestClosingAnonymousPollsReadsTheSecretsKEK(t *testing.T) {
+	t.Parallel()
 	w := everyWorkload(t)["close-anonymous-polls"]
 	if len(w.pod.Containers) == 0 {
 		t.Fatal("no Job close-anonymous-polls")

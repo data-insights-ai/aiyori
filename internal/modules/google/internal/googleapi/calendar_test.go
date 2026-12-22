@@ -65,7 +65,7 @@ func fakeCalendar(t *testing.T) *googleapi.Client {
 		}
 		_, _ = fmt.Fprint(w, `{"timeZone":"Europe/Vienna","items":[
 			{"summary":"Review","start":{"dateTime":"2026-12-01T10:00:00Z"},"end":{"dateTime":"2026-12-01T11:00:00Z"},
-			 "attendees":[{"email":"ada@example.org","self":true,"responseStatus":"accepted"},{"email":"bob@example.org","displayName":"Bob"}]},
+			 "attendees":[{"email":"ada@example.org","self":true,"responseStatus":"accepted"},{"email":"Bob@example.org","displayName":"Bob"}]},
 			{"summary":"Gone","status":"`+calledOff+`","start":{"dateTime":"2026-12-01T12:00:00Z"},"end":{"dateTime":"2026-12-01T13:00:00Z"}},
 			{"summary":"Offsite","transparency":"transparent","start":{"date":"2026-12-02"},"end":{"date":"2026-12-03"}}]}`)
 	}))
@@ -93,7 +93,8 @@ func TestTheCalendarReadsWhatThePersonShows(t *testing.T) {
 	if err != nil || len(events) != 2 {
 		t.Fatalf("%+v %v", events, err)
 	}
-	if e := events[0]; e.Title != "Review" || e.Response != "accepted" || !slices.Equal(e.Attendees, []string{"Bob"}) || e.AllDay {
+	if e := events[0]; e.Title != "Review" || e.Response != "accepted" || e.AllDay ||
+		!slices.Equal(e.Attendees, []google.MailAddress{{Name: "Bob", Email: "bob@example.org"}}) {
 		t.Errorf("event %+v", e)
 	}
 	if e := events[1]; !e.AllDay || !e.Free || e.Start.Location().String() != "Europe/Vienna" {

@@ -58,13 +58,18 @@ func (s *Store) MessageForUpdate(ctx context.Context, id uuid.UUID) (chat.Messag
 }
 
 // MessagesOfChannel implements chat.Store.
-func (s *Store) MessagesOfChannel(_ context.Context, channelID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inList(channelID), limit, -1, before), nil
+func (s *Store) MessagesOfChannel(_ context.Context, channelID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inList(channelID)), limit, -1, before), nil
 }
 
 // MessagesOfChannelAfter implements chat.Store.
-func (s *Store) MessagesOfChannelAfter(_ context.Context, channelID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inList(channelID), limit, 1, after), nil
+func (s *Store) MessagesOfChannelAfter(_ context.Context, channelID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inList(channelID)), limit, 1, after), nil
+}
+
+// read is in for the messages within reads, all for nil.
+func read(within *chat.ReadBounds, in func(chat.Message) bool) func(chat.Message) bool {
+	return func(m chat.Message) bool { return in(m) && (within == nil || within.Reads(m)) }
 }
 
 // inList is whether a message shows in a channel's list: a reply only when
@@ -197,8 +202,8 @@ func (a Accounts) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { re
 // Directable implements chat.Accounts: as Addable.
 func (a Accounts) Directable(ctx context.Context, ids []uuid.UUID) error { return a.Addable(ctx, ids) }
 
-// ServiceAccountsOwnedBy implements chat.Accounts: nobody owns one.
-func (a Accounts) ServiceAccountsOwnedBy(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+// ServiceAccountsOf implements chat.Accounts: nobody owns one.
+func (a Accounts) ServiceAccountsOf(context.Context, []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
 	return nil, nil
 }
 
@@ -234,12 +239,12 @@ func (a PersonalServiceAccounts) ServiceAccountOwner(_ context.Context, id uuid.
 	return a.Owners[id], nil
 }
 
-// ServiceAccountsOwnedBy implements chat.Accounts.
-func (a PersonalServiceAccounts) ServiceAccountsOwnedBy(_ context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
-	var out []uuid.UUID
+// ServiceAccountsOf implements chat.Accounts.
+func (a PersonalServiceAccounts) ServiceAccountsOf(_ context.Context, ownerIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	out := map[uuid.UUID][]uuid.UUID{}
 	for id, owner := range a.Owners {
-		if owner == ownerID {
-			out = append(out, id)
+		if slices.Contains(ownerIDs, owner) {
+			out[owner] = append(out[owner], id)
 		}
 	}
 	return out, nil
@@ -257,13 +262,13 @@ func (a WithGuests) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, err
 }
 
 // RepliesOf implements chat.Store.
-func (s *Store) RepliesOf(_ context.Context, rootID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inThread(rootID), limit, -1, before), nil
+func (s *Store) RepliesOf(_ context.Context, rootID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inThread(rootID)), limit, -1, before), nil
 }
 
 // RepliesOfAfter implements chat.Store.
-func (s *Store) RepliesOfAfter(_ context.Context, rootID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inThread(rootID), limit, 1, after), nil
+func (s *Store) RepliesOfAfter(_ context.Context, rootID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inThread(rootID)), limit, 1, after), nil
 }
 
 func inThread(rootID uuid.UUID) func(chat.Message) bool {

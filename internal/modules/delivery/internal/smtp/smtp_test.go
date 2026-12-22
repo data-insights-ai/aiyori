@@ -25,10 +25,12 @@ type server struct {
 	addr     *net.TCPAddr
 	starttls bool
 	offerTLS bool
-	tls      *tls.Config
-	mu       sync.Mutex
-	data     string
-	auth     string
+	// hangsUp closes the connection once it took a mail, without answering QUIT.
+	hangsUp bool
+	tls     *tls.Config
+	mu      sync.Mutex
+	data    string
+	auth    string
 }
 
 func newServer(t *testing.T, starttls, offerTLS bool) (*server, *tls.Config) {
@@ -101,6 +103,7 @@ func (c *session) answer(line string) bool {
 		c.say("354 go")
 		c.data()
 		c.say("250 ok")
+		return !c.s.hangsUp
 	case strings.HasPrefix(cmd, "RCPT TO:<NOBODY@"):
 		c.say("550 5.1.1 no such user")
 	case strings.HasPrefix(cmd, "RCPT TO:<RELAY@"):
@@ -237,5 +240,27 @@ func TestTheAllowlistKeepsEveryoneElseOut(t *testing.T) {
 	}
 	if err := m.Send(t.Context(), delivery.Mail{To: "tester@example.org", Subject: "s", Text: "t"}); err != nil || s.sent() == "" {
 		t.Errorf("mail to the listed tester: %v", err)
+	}
+}
+
+// A mail the server took is sent, whatever becomes of the connection
+// after: failed, its sender would send it again.
+func TestAMailTheServerTookIsSentWithoutAGoodbye(t *testing.T) {
+	s, roots := newServer(t, false, false)
+	s.hangsUp = true
+	err := mailer(t, s, smtp.Implicit, roots).Send(t.Context(), delivery.Mail{To: "person@example.org", Subject: "s", Text: "t"})
+	if err != nil || !strings.Contains(s.sent(), "Subject: s") {
+		t.Errorf("the mail taken counts as not sent: %v, %q", err, s.sent())
+	}
+}
+
+// What is no address is refused for good, as nothing mends it.
+func TestWhatIsNoAddressIsRefusedForGood(t *testing.T) {
+	s, roots := newServer(t, false, false)
+	for _, to := range []string{"", "nobody", "Eve <eve@example.org>"} {
+		err := mailer(t, s, smtp.Implicit, roots).Send(t.Context(), delivery.Mail{To: to, Subject: "s", Text: "t"})
+		if !errors.Is(err, delivery.ErrRefused) {
+			t.Errorf("%q: %v", to, err)
+		}
 	}
 }

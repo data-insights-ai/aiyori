@@ -12,7 +12,9 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/externalagents"
+	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
+	"github.com/data-insights-ai/aiyori/internal/identity/records"
 )
 
 // Deleting one's own account needs a browser session signed in a moment
@@ -137,5 +139,43 @@ func TestAnErasedAccountCannotComeBack(t *testing.T) {
 	}
 	if removed, err := h.records.RemovedAccounts(asAda); err != nil || !slices.Equal(removed, []uuid.UUID{grace.User.ID}) {
 		t.Errorf("removed accounts %v, %v; want the erased one, so clients name it", removed, err)
+	}
+}
+
+// madeAdmin is a store on which a change commits between what an erasure
+// reads and its transaction.
+type madeAdmin struct {
+	records.Store
+	change func()
+}
+
+func (m madeAdmin) InTx(ctx context.Context, fn func(context.Context, identity.Store) error) error {
+	m.change()
+	return m.Store.InTx(ctx, fn)
+}
+
+// The workspace keeps an admin also when the account became the only one
+// after the erasure read it.
+func TestAnAccountMadeTheOnlyAdminMeanwhileIsNotErased(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	ada, bob := h.Admin(), h.Member()
+	store := madeAdmin{Store: h.Store, change: func() {
+		for id, role := range map[uuid.UUID]identity.Role{bob.User.ID: identity.RoleAdmin, ada.User.ID: identity.RoleMember} {
+			if err := h.Store.SetUserRole(ctx, id, role); err != nil {
+				t.Error(err)
+			}
+		}
+	}}
+	core, err := identity.NewService(store, h.Ceremonies, &identitytest.Authenticator{}, identitytest.Settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = records.New(core, store).EraseAccount(ctx, bob.User.ID)
+	if !errors.Is(err, identity.ErrInvalidInput) {
+		t.Errorf("erasing the only admin: %v, want ErrInvalidInput", err)
+	}
+	if u, err := h.Store.UserByID(ctx, bob.User.ID); err != nil || u.Disabled {
+		t.Errorf("Bob %+v, %v; want him kept", u, err)
 	}
 }

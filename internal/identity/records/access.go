@@ -33,7 +33,7 @@ func (s *Service) accessOf(ctx context.Context, userID uuid.UUID) (Access, error
 	var out Access
 	var err error
 	now := s.kernel.Now()
-	if out.Sessions, err = s.store.SessionsOfUser(ctx, userID, now); err != nil {
+	if out.Sessions, err = s.kernel.LiveSessions(ctx, s.store, userID); err != nil {
 		return Access{}, err
 	}
 	if out.Passkeys, err = s.store.PasskeysOfUser(ctx, userID); err != nil {
@@ -80,4 +80,27 @@ func withoutSecrets(keys []identity.APIKey) []identity.APIKey {
 		keys[i].SecretHash = nil
 	}
 	return keys
+}
+
+// KeptEnded is how long a session, an API key and an invitation are kept
+// after they ended: long enough to look into what happened, after which
+// only the audit log names them.
+const KeptEnded = 90 * 24 * time.Hour
+
+// sweepBatch bounds what one statement of SweepEnded deletes of a kind, so
+// the first sweep of an old workspace holds no lock for long.
+const sweepBatch = 1000
+
+// SweepEnded deletes the sessions, API keys and invitations that ended
+// KeptEnded ago and returns how many. It checks no caller.
+func (s *Service) SweepEnded(ctx context.Context) (int, error) {
+	before := s.kernel.Now().Add(-KeptEnded)
+	idle, all := before.Add(-s.kernel.Settings().IdleTimeout), 0
+	for {
+		n, err := s.store.DeleteEndedAccess(ctx, before, idle, sweepBatch)
+		all += n
+		if err != nil || n == 0 {
+			return all, err
+		}
+	}
 }

@@ -4,5 +4,6 @@ export { feedRowsOf } from './feedRows';
 export type { FeedRow } from './feedRows';
 export { JumpToNewest, movesFocus } from './JumpToNewest';
 export { NewMessageAnnouncer } from './NewMessageAnnouncer';
+export { useEditRequests } from './showEdited';
 export { useMessageFeed } from './useMessageFeed';
 export type { Newer, Older } from './useMessageFeed';

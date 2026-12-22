@@ -13,7 +13,7 @@ import {
   Stack,
 } from '@data-insights-ai/ui';
 import { useParams } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
@@ -22,7 +22,6 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { leaveFor } from '../../../ui/navigation/leave';
 import { endOfDay } from '../../../ui/when';
 import { useTimeZone } from '../../people';
-import { forgetAfterSignIn } from '../signin';
 import './connect.css';
 import {
   AccountField,
@@ -53,7 +52,6 @@ export function ConnectPage() {
   const { t } = useTranslation();
   // Not strict: the page reads its parameter in any frame it is mounted in.
   const { requestId = '' } = useParams({ strict: false });
-  useEffect(forgetAfterSignIn, []);
   const request = useOAuthRequest(requestId);
   usePageTitle(t('identity.connect.title'));
   return (

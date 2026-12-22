@@ -5,6 +5,7 @@ package shares_test
 import (
 	"bytes"
 	"context"
+	"encoding/json/v2"
 	"testing"
 	"time"
 	"uuid"
@@ -46,6 +47,8 @@ type harness struct {
 	// chatStore is chat's store, which a test makes a message an answer in.
 	chatStore *chattest.Store
 	service   *shares.Service
+	// ports are what service works on, which with changes.
+	ports shares.Ports
 	// answers is what its endpoint answers an event it took with; nil
 	// is v0.1's 204 without a body.
 	answers []byte
@@ -70,15 +73,50 @@ func newHarnessAt(t *testing.T, publicURL, name string, limiter shares.Limiter) 
 		t.Fatal(err)
 	}
 	key := bytes.Repeat([]byte(name[:1]), egress.MinKeyLength)
-	h.service = shares.NewService(shares.Ports{
+	h.ports = shares.Ports{
 		Store: h.store, Chat: h.chats, Bodies: h.chats, People: h.people, Authors: h.authors, Groups: h.people, Workspace: h.rules,
 		Accounts: identitytest.IntegrationAccounts{
 			Created: func(u identity.User) { h.accounts[u.ID] = true }, Disabled: func(id uuid.UUID) { h.accounts[id] = false },
 		},
 		Sender: h.sender, Sealer: envelope.NewBox(kek, "shares"), SecretOf: func(salt []byte) string { return egress.SecretOf(key, salt) },
 		Limiter: limiter, PublicURL: publicURL, Now: clock,
-	})
+	}
+	h.service = shares.NewService(h.ports)
 	return h
+}
+
+// with is the service on h's ports as change leaves them.
+func (h *harness) with(change func(*shares.Ports)) *shares.Service {
+	p := h.ports
+	change(&p)
+	return shares.NewService(p)
+}
+
+// lastEvent is the last event h sent.
+func (h *harness) lastEvent(t *testing.T) sentEvent {
+	t.Helper()
+	sent := h.sender.Requests()
+	if len(sent) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	var env struct {
+		Event string `json:"event"`
+	}
+	if err := json.Unmarshal(sent[len(sent)-1].Body, &env); err != nil {
+		t.Fatal(err)
+	}
+	var ev sentEvent
+	if err := json.Unmarshal([]byte(env.Event), &ev); err != nil {
+		t.Fatal(err)
+	}
+	return ev
+}
+
+// sentEvent is an event on the wire, as far as the tests look at it.
+type sentEvent struct {
+	Message struct {
+		ThreadRootID uuid.UUID `json:"threadRootId"`
+	} `json:"message"`
 }
 
 func (h *harness) person(role identity.Role) (context.Context, uuid.UUID) {

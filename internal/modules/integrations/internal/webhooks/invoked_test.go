@@ -4,6 +4,7 @@ package webhooks_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -48,6 +49,46 @@ func TestAMembersDeliveryIsLoggedAsItsInvocation(t *testing.T) {
 	sent(h, grok.secret)
 	if got := store.Invocations()[0]; got.Outcome != invocations.OutcomeDelivered {
 		t.Errorf("closed as %q", got.Outcome)
+	}
+}
+
+// failsOnce is an invocations store whose next opening fails, as a
+// connection lost does.
+type failsOnce struct {
+	*invocationstest.Store
+	failed bool
+}
+
+func (s *failsOnce) OpenInvocation(ctx context.Context, i invocations.Invocation) error {
+	if !s.failed {
+		s.failed = true
+		return errors.New("connection lost")
+	}
+	return s.Store.OpenInvocation(ctx, i)
+}
+
+// A delivery whose invocation could not be logged is not queued either:
+// the event comes again, and the message reaches the account then. A
+// delivery alone would be skipped, as one whose call has ended.
+func TestADeliveryIsQueuedWithItsInvocationOrNotAtAll(t *testing.T) {
+	store := &failsOnce{Store: invocationstest.NewStore()}
+	var h *integrationstest.Harness
+	inv := invocations.NewService(invocations.Ports{Store: store, Now: func() time.Time { return h.Now }})
+	h = integrationstest.NewHarness(t, integrations.WithInvocations(inv))
+	grok := newTool(h)
+	alice, _ := h.Member()
+	dm, err := h.Parts.OpenDirect(alice, []uuid.UUID{grok.id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := h.Post(alice, dm.ID, "summarize the week")
+	if err := h.Webhooks.MessagePosted(t.Context(), dm.ID, m.ID); err == nil {
+		t.Fatal("an event whose delivery could not be logged was acknowledged")
+	}
+	h.Posted(m)
+	sent(h, grok.secret)
+	if got := store.Invocations(); len(got) != 1 || got[0].Outcome != invocations.OutcomeDelivered {
+		t.Errorf("logged %+v; want the one delivery", got)
 	}
 }
 

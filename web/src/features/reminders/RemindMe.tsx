@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useTimeZone } from '../people';
 import { useListTime } from '../people/preferences';
 
+import { saysError } from '../../ui/failedChanges';
 import { useCreateReminder } from './queries';
 import { remindPresets, WhenDialog, WhenItems } from '../../ui/when';
 
@@ -42,7 +43,8 @@ export function RemindMeItems({
           },
         });
       },
-      () => {
+      (error: unknown) => {
+        saysError(error);
         toast({ title: t('schedule.reminders.failed') });
       },
     );

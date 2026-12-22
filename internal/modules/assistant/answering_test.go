@@ -34,6 +34,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/answering"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	searchtools "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
@@ -51,46 +52,48 @@ type rig struct {
 	logged      *invocations.Service
 	chats       chatParts
 	runs        *assistanttest.Runs
-	writer      *assistanttest.Writer
-	audit       *audittest.Recorder
-	models      assistant.Models
-	billing     runs.Billing
-	skills      runs.Skills         // nil offers none
-	proposals   runs.SkillProposals // nil offers no propose_skill
-	conns       runs.Connectors     // nil offers none
-	reminders   tools.Reminders     // nil offers no tool that acts later
-	later       tools.Later         // nil offers no tool that acts later
-	memory      tools.Memory        // nil gives runs no record, notes or proposals
-	polls       tools.Polls         // nil offers no create_poll
-	longJobs    runs.LongJobQueue   // nil follows no long job
-	summaries   *assistanttest.Summaries
-	limits      runs.Limits
-	slots       *runs.Slots            // shared by the answerer and the commands when set
-	stops       *runs.Stops            // nil stops a run only at its next write
-	stored      *assistanttest.Answers // the commands' answers, on the clock now
-	live        *assistanttest.Live
-	queue       *assistanttest.Queue
-	rules       *assistanttest.Hooks // the hooks and confirmations of the answers
-	scripts     sandbox.SandboxRuns  // nil offers no script
-	sandbox     sandbox.SandboxLimits
-	browser     runs.Browser           // zero offers no browser
-	search      runs.Searcher          // nil offers no search_workspace
-	questions   searchtools.Questions  // nil searches by words alone
-	handbook    searchtools.Handbook   // nil offers no search_handbook
-	modules     tools.ModuleTools      // the other modules' tools; nil offers none
-	previews    answering.HeldAnswers  // the held answers' texts; nil keeps none
-	files       tools.Workspace        // the workspaces; nil offers none of their tools
-	command     runs.Resources         // what a command needs
-	fetcher     tools.WebFetcher       // nil offers no web_fetch
-	searcher    tools.WebSearcher      // nil offers no web_search
-	on          func(part string) bool // the parts an admin left on; nil: all
-	hold        bool                   // commands' jobs wait for a.work; else they run at once
-	now         time.Time
-	admin       context.Context
-	ada         context.Context
-	adaID       uuid.UUID
-	helper      assistant.Assistant
-	general     uuid.UUID
+	// record, when set, records the runs in place of runs.
+	record    runs.Runs
+	writer    *assistanttest.Writer
+	audit     *audittest.Recorder
+	models    assistant.Models
+	billing   runs.Billing
+	skills    runs.Skills         // nil offers none
+	proposals runs.SkillProposals // nil offers no propose_skill
+	conns     runs.Connectors     // nil offers none
+	reminders tools.Reminders     // nil offers no tool that acts later
+	later     tools.Later         // nil offers no tool that acts later
+	memory    tools.Memory        // nil gives runs no record, notes or proposals
+	polls     tools.Polls         // nil offers no create_poll
+	longJobs  runs.LongJobQueue   // nil follows no long job
+	summaries *assistanttest.Summaries
+	limits    runs.Limits
+	slots     *admission.Slots       // shared by the answerer and the commands when set
+	stops     *admission.Stops       // nil stops a run only at its next write
+	stored    *assistanttest.Answers // the commands' answers, on the clock now
+	live      *assistanttest.Live
+	queue     *assistanttest.Queue
+	rules     *assistanttest.Hooks // the hooks and confirmations of the answers
+	scripts   sandbox.SandboxRuns  // nil offers no script
+	sandbox   sandbox.SandboxLimits
+	browser   runs.Browser           // zero offers no browser
+	search    runs.Searcher          // nil offers no search_workspace
+	questions searchtools.Questions  // nil searches by words alone
+	handbook  searchtools.Handbook   // nil offers no search_handbook
+	modules   tools.ModuleTools      // the other modules' tools; nil offers none
+	previews  answering.HeldAnswers  // the held answers' texts; nil keeps none
+	files     tools.Workspace        // the workspaces; nil offers none of their tools
+	command   runs.Resources         // what a command needs
+	fetcher   tools.WebFetcher       // nil offers no web_fetch
+	searcher  tools.WebSearcher      // nil offers no web_search
+	on        func(part string) bool // the parts an admin left on; nil: all
+	hold      bool                   // commands' jobs wait for a.work; else they run at once
+	now       time.Time
+	admin     context.Context
+	ada       context.Context
+	adaID     uuid.UUID
+	helper    assistant.Assistant
+	general   uuid.UUID
 }
 
 func newAnswers(t *testing.T) *rig {
@@ -107,6 +110,7 @@ func newAnswers(t *testing.T) *rig {
 	}
 	a.stored, a.live, a.queue = assistanttest.NewAnswers(10*time.Minute, func() time.Time { return a.now }), &assistanttest.Live{}, &assistanttest.Queue{}
 	a.rules = assistanttest.NewHooks()
+	a.runs.Decisions = a.rules
 	core := chat.NewService(a.chatStore, h.identities, membackend.New())
 	// The module the assistant needs logs and admits every answer.
 	a.invocations = invocationstest.NewStore()
