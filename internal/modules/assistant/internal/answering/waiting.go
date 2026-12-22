@@ -107,30 +107,24 @@ func (a *Answerer) undecided(ctx context.Context, reply chat.MessageView, latest
 }
 
 // take takes c for job by and resumes reply after it, if no other job
-// took it first.
+// took it first. The confirmation holds the rounds no more, so they are
+// kept in the same step: a stop, a crash or an error goes on after them.
 func (a *Answerer) take(ctx context.Context, c runs.Confirmation, by runs.Resumer, reply chat.MessageView) (*resumption, bool, error) {
-	took, err := a.waits.Confirmations.Take(ctx, c.ID, by, a.now())
-	if err != nil || !took {
-		return nil, false, err
-	}
 	if len(c.Turns) == 0 {
 		c.Turns = []runs.Turn{{Calls: []runs.ToolCall{c.Call}}}
 	}
 	p := progress.Kept{
 		RunID: reply.ID, RequestedBy: c.Job.RequestedBy, Confirmation: c.ID, Turns: c.Turns, Text: strings.TrimSpace(reply.Markdown), At: a.now(),
 	}
+	var took bool
+	var err error
 	if a.waits.Progress != nil {
-		// What the run that asked used, where a crash kept it from its row.
-		before, _, err := a.progressOf(ctx, reply.ID)
-		if err != nil {
-			return nil, false, err
-		}
-		p.Usage, p.Paid = before.Usage, before.Paid
-		// The confirmation holds the rounds no more: a stop or a crash from
-		// here on goes on after these.
-		if err := a.waits.Progress.KeepProgress(context.WithoutCancel(ctx), p); err != nil {
-			return nil, false, err
-		}
+		took, err = a.waits.Progress.TakeDecided(ctx, p, by)
+	} else {
+		took, err = a.waits.Confirmations.Take(ctx, c.ID, by, p.At)
+	}
+	if err != nil || !took {
+		return nil, false, err
 	}
 	return &resumption{confirmation: &c, progress: p}, true, nil
 }

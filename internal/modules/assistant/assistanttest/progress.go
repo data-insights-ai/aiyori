@@ -41,6 +41,38 @@ func (r *Runs) KeepProgress(_ context.Context, p progress.Kept) error {
 	return nil
 }
 
+// TakeDecided implements progress.Store: ProgressErr fails it before the
+// confirmation is taken, as the store's transaction does.
+func (r *Runs) TakeDecided(ctx context.Context, p progress.Kept, by runs.Resumer) (bool, error) {
+	r.mu.Lock()
+	err, before := r.ProgressErr, r.progress[p.RunID]
+	r.mu.Unlock()
+	if err != nil {
+		return false, err
+	}
+	took, err := r.Decisions.Take(ctx, p.Confirmation, by, p.At)
+	if err != nil || !took {
+		return false, err
+	}
+	p.Began, p.Usage, p.Paid = false, before.Usage, before.Paid
+	return true, r.KeepProgress(ctx, p)
+}
+
+// SettleProgress implements progress.Store.
+func (r *Runs) SettleProgress(ctx context.Context, run runs.Run, at time.Time) (bool, error) {
+	r.mu.Lock()
+	p, ok := r.progress[run.ID]
+	ok = ok && p.At.Equal(at) && p.Usage.Model != ""
+	if ok {
+		r.settled(run.ID)
+	}
+	r.mu.Unlock()
+	if !ok {
+		return false, nil
+	}
+	return true, r.FinishRun(ctx, run)
+}
+
 // Progress implements progress.Store.
 func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (progress.Kept, error) {
 	r.mu.Lock()

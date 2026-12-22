@@ -152,29 +152,55 @@ func (a *Answerer) left(ctx context.Context, j chat.AnswerJob) (progress.Kept, e
 // used and its row does not hold, and drops p.
 func (a *Answerer) pay(ctx context.Context, j chat.AnswerJob, p progress.Kept) error {
 	if p.Usage.Model != "" {
-		answer, end := a.closedAs(ctx, j.ReplyID), a.now()
-		if err := a.record(ctx, runs.Run{
-			ID: j.ReplyID, AssistantID: j.AssistantID, ChannelID: j.ChannelID, MessageID: j.MessageID, RequestedBy: p.RequestedBy,
-			State: answer.State, Problem: answer.Problem, FinishedAt: &end,
-		}, p); err != nil {
+		j.RequestedBy = p.RequestedBy
+		if err := a.record(ctx, closedRun(j, a.closedAs(ctx, j.ReplyID), a.now()), p); err != nil {
 			return err
 		}
 	}
 	return a.waits.Progress.DropProgress(ctx, p.RunID, p.Confirmation)
 }
 
-// record ends run with the usage kept in p, which the key that paid it is
-// charged.
+// closedRun is the run of j's answer, which closed as answer without it.
+func closedRun(j chat.AnswerJob, answer chat.Answer, at time.Time) runs.Run {
+	return runs.Run{
+		ID: j.ReplyID, AssistantID: j.AssistantID, ChannelID: j.ChannelID, MessageID: j.MessageID, RequestedBy: j.RequestedBy,
+		State: answer.State, Problem: answer.Problem, FinishedAt: &at,
+	}
+}
+
+// payKept records what an attempt before used of run, which goes on as
+// resume says, if its row does not hold it yet: it is charged to what
+// paid it, whoever pays from here on, and what run uses now is its own.
+// It returns the decision run goes on after, if any.
+func (a *Answerer) payKept(ctx context.Context, run runs.Run, resume *resumption) (uuid.UUID, error) {
+	if resume == nil {
+		return uuid.UUID{}, nil
+	}
+	after := resume.progress.Confirmation
+	p, _, err := a.progressOf(ctx, run.ID)
+	if err != nil || p.Usage.Model == "" {
+		return after, err
+	}
+	return after, a.record(ctx, run, p)
+}
+
+// record stores run as it is with the usage kept in p, charged to the key
+// that paid it, unless another recorded that already.
 func (a *Answerer) record(ctx context.Context, run runs.Run, p progress.Kept) error {
-	run.Usage, run.KeyID, run.KeyScope = p.Usage, p.Paid.KeyID, p.Paid.KeyScope
-	if err := a.turn.Runs.FinishRun(ctx, run); err != nil {
-		return err
-	}
 	if p.Usage.Model != "" {
-		a.spent(ctx, run.ID, p.Usage.CostUSD)
-		a.spend.Billing.Settle(ctx, p.Paid, p.Usage.CostUSD)
+		paid := run
+		paid.Usage, paid.Payer, paid.KeyID, paid.KeyScope = p.Usage, p.Paid.Payer, p.Paid.KeyID, p.Paid.KeyScope
+		settled, err := a.waits.Progress.SettleProgress(ctx, paid, p.At)
+		if err != nil {
+			return err
+		}
+		if settled {
+			a.spent(ctx, run.ID, p.Usage.CostUSD)
+			a.spend.Billing.Settle(ctx, p.Paid, p.Usage.CostUSD)
+			return nil
+		}
 	}
-	return nil
+	return a.turn.Runs.FinishRun(ctx, run)
 }
 
 // over drops the progress an attempt kept that went on after confirmation

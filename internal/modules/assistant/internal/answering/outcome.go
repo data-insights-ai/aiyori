@@ -90,23 +90,33 @@ func (a *Answerer) stopped(ctx context.Context, j chat.AnswerJob, err error, usa
 	return RunOutcome{Usage: usage, Answer: Failed(problem).Answer}
 }
 
-// finish closes the answer, records the run and audits it, or makes the
-// answer wait (wait). An answer the assistant may no longer write text
-// into is closed with noAccess. When closing fails otherwise, the run
-// still records what the call used, as failed, before the job tries
-// again: that call was paid for. after is the decision the run went on
-// after, if any.
+// finish records the run, closes its answer or makes it wait, and audits
+// it. The run comes first: its cost is never lost with a crash, and the
+// decision's job, which may start the moment the answer waits, finds no
+// usage that no run holds. A job that runs again after a crash or a
+// failure in between makes its last call again, and adds that one. An
+// answer the assistant may no longer write text into is closed with
+// noAccess. after is the decision the run went on after, if any.
 func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome, after uuid.UUID) error {
-	var err error
-	if out.confirmation != nil {
-		run, err = a.wait(ctx, run, out)
-	} else {
-		closeErr := a.close(ctx, run.ID, &out)
-		run = a.ended(run, out, closeErr)
-		err = errors.Join(closeErr, a.settle(ctx, run, out))
-	}
-	if err != nil {
+	recorded := a.ended(run, out, nil)
+	if err := a.settle(ctx, recorded, out); err != nil {
 		return err
+	}
+	closeErr := a.close(ctx, run.ID, &out)
+	run = a.ended(run, out, closeErr)
+	if out.confirmation != nil && run.State != chat.AnswerWaiting {
+		// The answer did not begin to wait: nothing waits for the decision.
+		_, _ = a.waits.Confirmations.Expire(ctx, out.confirmation.ID, a.now())
+	}
+	if run.State != recorded.State || run.Problem != recorded.Problem {
+		stored := run // which holds the usage already
+		stored.Usage, stored.Payer = runs.Usage{CutOff: run.Usage.CutOff}, ""
+		if err := a.turn.Runs.FinishRun(ctx, stored); err != nil {
+			return errors.Join(closeErr, err)
+		}
+	}
+	if closeErr != nil {
+		return closeErr
 	}
 	// Its rounds are over, or wait with its confirmation.
 	a.over(ctx, run.ID, after)
@@ -116,25 +126,6 @@ func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome, aft
 		a.turn.Audit.Record(ctx, answeredEntry(run))
 	}
 	return nil
-}
-
-// wait records the run and only then makes its answer wait: the
-// decision's job may start the moment it does, and must not find usage
-// that no run holds. It returns the run as it ended.
-func (a *Answerer) wait(ctx context.Context, run runs.Run, out RunOutcome) (runs.Run, error) {
-	if err := a.settle(ctx, a.ended(run, out, nil), out); err != nil {
-		return run, err
-	}
-	closeErr := a.close(ctx, run.ID, &out)
-	run = a.ended(run, out, closeErr)
-	if run.State == chat.AnswerWaiting {
-		return run, nil
-	}
-	// The answer did not begin to wait: nothing waits for the decision.
-	_, _ = a.waits.Confirmations.Expire(ctx, out.confirmation.ID, a.now())
-	stored := run // which holds the usage already
-	stored.Usage, stored.Payer = runs.Usage{}, ""
-	return run, errors.Join(closeErr, a.turn.Runs.FinishRun(ctx, stored))
 }
 
 // ended is run as out ended it; failed when closing its answer failed.
@@ -217,6 +208,28 @@ func (a *Answerer) closedAs(ctx context.Context, replyID uuid.UUID) chat.Answer 
 		return Failed(chat.ProblemFailed).Answer
 	}
 	return chat.Answer{State: chat.AnswerFailed, Problem: m.Answer.Problem}
+}
+
+// Abandon closes the answer of a job that will not run again, so its
+// thread shows that it failed, and its run with it.
+func (a *Answerer) Abandon(ctx context.Context, j chat.AnswerJob) error {
+	ctx = assistant.AsAssistant(ctx, j.AssistantID)
+	answer := Failed(chat.ProblemFailed).Answer
+	err := a.turn.Chat.WriteAnswer(ctx, j.ReplyID, "", answer)
+	switch {
+	case errors.Is(err, chat.ErrAnswerClosed), errors.Is(err, chat.ErrNotFound):
+		return a.forget(ctx, j)
+	case err != nil:
+		return err
+	}
+	p, _, err := a.progressOf(ctx, j.ReplyID)
+	if err != nil {
+		return err
+	}
+	if err := a.record(ctx, closedRun(j, answer, a.now()), p); err != nil {
+		return err
+	}
+	return a.forget(ctx, j)
 }
 
 // interrupted keeps the answer of a run open that a stop of the work role

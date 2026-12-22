@@ -39,6 +39,36 @@ func (q *Queries) DropProgress(ctx context.Context, arg DropProgressParams) erro
 	return err
 }
 
+const keepDecided = `-- name: KeepDecided :exec
+INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, began, kept_at)
+VALUES ($1, $2, $3::uuid, $4, $5, false, $6)
+ON CONFLICT (reply_id) DO UPDATE SET confirmation_id = excluded.confirmation_id, turns = excluded.turns, text = excluded.text,
+    began = false, kept_at = excluded.kept_at
+`
+
+type KeepDecidedParams struct {
+	ReplyID        uuid.UUID
+	RequestedBy    uuid.UUID
+	ConfirmationID uuid.UUID
+	Turns          []byte
+	Text           string
+	KeptAt         time.Time
+}
+
+// The usage stays: what the run that asked used, if a crash kept it from
+// the run's row.
+func (q *Queries) KeepDecided(ctx context.Context, arg KeepDecidedParams) error {
+	_, err := q.db.Exec(ctx, keepDecided,
+		arg.ReplyID,
+		arg.RequestedBy,
+		arg.ConfirmationID,
+		arg.Turns,
+		arg.Text,
+		arg.KeptAt,
+	)
+	return err
+}
+
 const keepProgress = `-- name: KeepProgress :exec
 INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, usage, began, kept_at)
 VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8)
@@ -142,4 +172,22 @@ UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1
 func (q *Queries) SettleProgress(ctx context.Context, replyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, settleProgress, replyID)
 	return err
+}
+
+const takeProgressUsage = `-- name: TakeProgressUsage :execrows
+UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1 AND kept_at = $2 AND usage IS NOT NULL
+`
+
+type TakeProgressUsageParams struct {
+	ReplyID uuid.UUID
+	KeptAt  time.Time
+}
+
+// Whoever ends or goes on with a run records what was kept of it: one does.
+func (q *Queries) TakeProgressUsage(ctx context.Context, arg TakeProgressUsageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeProgressUsage, arg.ReplyID, arg.KeptAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

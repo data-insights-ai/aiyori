@@ -64,6 +64,11 @@ func keptProgress(t *testing.T, s Stores) {
 // endsOfProgress checks how p, kept of r at 3, is found and goes.
 func endsOfProgress(t *testing.T, s Stores, r runs.Run, p progress.Kept) {
 	ctx := t.Context()
+	other := r
+	other.State, other.Usage = chat.AnswerFailed, p.Usage
+	if must(s.Runs.SettleProgress(ctx, other, p.At))(t) {
+		t.Error("usage the run holds was settled again")
+	}
 	if left := must(s.Runs.LeftProgress(ctx, at(3)))(t); len(left) != 0 {
 		t.Errorf("left before it was kept: %+v", left)
 	}
@@ -93,5 +98,47 @@ func endsOfProgress(t *testing.T, s Stores, r runs.Run, p progress.Kept) {
 	}
 	if _, err := s.Runs.Progress(ctx, r.ID); !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("dropped: %v", err)
+	}
+}
+
+// decidedProgress: a decision is taken together with the rounds it goes on
+// after, once, and leaves the usage kept, which one end records.
+func decidedProgress(t *testing.T, s Stores) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	r := start(t, s, run(ada, uuid.NewV7(), runs.TriggerMention, 1))
+	usage := runs.Usage{Model: "m", CostUSD: 0.5}
+	if err := s.Runs.KeepProgress(ctx, progress.Kept{RunID: r.ID, RequestedBy: ada, Usage: usage, At: at(1)}); err != nil {
+		t.Fatal(err)
+	}
+	c := confirmation(ada, 1, 30)
+	c.Job.ReplyID = r.ID
+	ask(t, s, c)
+	turns := []runs.Turn{{Calls: []runs.ToolCall{{ID: "1", Name: "react"}}}}
+	p := progress.Kept{RunID: r.ID, RequestedBy: ada, Confirmation: c.ID, Turns: turns, Text: "So far", At: at(4)}
+	if must(s.Runs.TakeDecided(ctx, p, runs.ResumedByDecision))(t) {
+		t.Error("a pending confirmation was taken")
+	}
+	if got := must(s.Runs.Progress(ctx, r.ID))(t); got.Confirmation != (uuid.UUID{}) {
+		t.Errorf("rounds kept without the decision: %+v", got)
+	}
+	if !must(s.Confirmations.Decide(ctx, c, runs.ConfirmationConfirmed, false, at(3)))(t) {
+		t.Fatal("not decided")
+	}
+	if !must(s.Runs.TakeDecided(ctx, p, runs.ResumedByDecision))(t) || must(s.Runs.TakeDecided(ctx, p, runs.ResumedByRetry))(t) {
+		t.Error("a decision is taken once")
+	}
+	got := must(s.Runs.Progress(ctx, r.ID))(t)
+	if !got.Undecided(c.ID) || got.Text != "So far" || got.Usage.CostUSD != 0.5 || !got.At.Equal(at(4)) {
+		t.Errorf("kept %+v", got)
+	}
+	if latest := must(s.Confirmations.Latest(ctx, r.ID))(t); latest.ResumedBy != runs.ResumedByDecision {
+		t.Errorf("taken by %q", latest.ResumedBy)
+	}
+	r.Usage = usage
+	if must(s.Runs.SettleProgress(ctx, r, at(1)))(t) || !must(s.Runs.SettleProgress(ctx, r, at(4)))(t) || must(s.Runs.SettleProgress(ctx, r, at(4)))(t) {
+		t.Error("the usage kept at a time is settled once")
+	}
+	if held := must(s.Runs.Run(ctx, r.ID))(t); held.Usage.CostUSD != 0.5 {
+		t.Errorf("the run cost %v", held.Usage.CostUSD)
 	}
 }

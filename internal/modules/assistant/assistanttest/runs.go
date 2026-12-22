@@ -26,6 +26,8 @@ type Runs struct {
 	progress map[uuid.UUID]progress.Kept
 	// ProgressErr, when set, fails KeepProgress.
 	ProgressErr error
+	// Decisions are the confirmations TakeDecided takes from.
+	Decisions runs.Confirmations
 	// OnFinish, when set, runs before FinishRun records anything.
 	OnFinish func()
 	// Starts counts StartRun calls.

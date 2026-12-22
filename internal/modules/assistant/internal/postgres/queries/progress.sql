@@ -12,6 +12,18 @@ SELECT * FROM assistant.answer_progress WHERE reply_id = $1;
 -- adds it: a job that goes on adds only its own.
 UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1;
 
+-- name: TakeProgressUsage :execrows
+-- Whoever ends or goes on with a run records what was kept of it: one does.
+UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = @reply_id AND kept_at = @kept_at AND usage IS NOT NULL;
+
+-- name: KeepDecided :exec
+-- The usage stays: what the run that asked used, if a crash kept it from
+-- the run's row.
+INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, began, kept_at)
+VALUES (@reply_id, @requested_by, sqlc.arg(confirmation_id)::uuid, @turns, @text, false, @kept_at)
+ON CONFLICT (reply_id) DO UPDATE SET confirmation_id = excluded.confirmation_id, turns = excluded.turns, text = excluded.text,
+    began = false, kept_at = excluded.kept_at;
+
 -- name: DropProgress :exec
 -- Only what the attempt after that confirmation kept: a decision's job may
 -- have replaced it with its own.

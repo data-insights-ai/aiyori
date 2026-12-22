@@ -67,27 +67,31 @@ func (s *Store) StartRun(ctx context.Context, r runs.Run, perHour int) (bool, er
 
 // FinishRun implements assistant.Runs.
 func (s *Store) FinishRun(ctx context.Context, r runs.Run) error {
+	return s.changes.inTx(ctx, s.usageChanged(ctx, r), func(q *gen.Queries) error {
+		// An end without usage took none over: another records it.
+		if r.Usage.Model != "" {
+			if err := q.SettleProgress(ctx, r.ID); err != nil {
+				return err
+			}
+		}
+		return q.FinishRun(ctx, finishOf(r))
+	})
+}
+
+func finishOf(r runs.Run) gen.FinishRunParams {
 	var problem *string
 	if r.Problem != "" {
 		problem = new(string(r.Problem))
 	}
 	u := r.Usage
-	return s.changes.inTx(ctx, s.usageChanged(ctx, r), func(q *gen.Queries) error {
-		// An end without usage took none over: another records it.
-		if u.Model != "" {
-			if err := q.SettleProgress(ctx, r.ID); err != nil {
-				return err
-			}
-		}
-		return q.FinishRun(ctx, gen.FinishRunParams{
-			ID: r.ID, State: string(r.State), Problem: problem, Model: u.Model,
-			InputTokens: count(u.InputTokens), OutputTokens: count(u.OutputTokens),
-			CacheReadTokens: count(u.CacheReadTokens), CacheWriteTokens: count(u.CacheWriteTokens),
-			CostUsd: u.CostUSD, FinishedAt: r.FinishedAt, Provider: r.Provider, KeyScope: keyScope(r), KeyID: nullable(r.KeyID), Payer: string(r.Payer),
-			CompactionFailed: r.CompactionFailed,
-			AssistantVersion: version(r.AssistantVersion), Skills: orEmpty(r.Usage.Skills), Tools: orEmpty(r.Usage.Tools),
-		})
-	})
+	return gen.FinishRunParams{
+		ID: r.ID, State: string(r.State), Problem: problem, Model: u.Model,
+		InputTokens: count(u.InputTokens), OutputTokens: count(u.OutputTokens),
+		CacheReadTokens: count(u.CacheReadTokens), CacheWriteTokens: count(u.CacheWriteTokens),
+		CostUsd: u.CostUSD, FinishedAt: r.FinishedAt, Provider: r.Provider, KeyScope: keyScope(r), KeyID: nullable(r.KeyID), Payer: string(r.Payer),
+		CompactionFailed: r.CompactionFailed,
+		AssistantVersion: version(r.AssistantVersion), Skills: orEmpty(u.Skills), Tools: orEmpty(u.Tools),
+	}
 }
 
 // usageChanged is ai_usage.changed of a run for the admins and the person

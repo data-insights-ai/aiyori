@@ -60,6 +60,14 @@ type Store interface {
 	KeepProgress(ctx context.Context, p Kept) error
 	// Progress is what is kept of a run; assistant.ErrNotFound for nothing.
 	Progress(ctx context.Context, runID uuid.UUID) (Kept, error)
+	// TakeDecided marks the decided confirmation p.Confirmation taken by a
+	// job, as runs.Confirmations.Take does, and keeps p's rounds with it, so
+	// the decision is never without them; the usage kept of the run stays.
+	// It is false when another job took the confirmation.
+	TakeDecided(ctx context.Context, p Kept, by runs.Resumer) (bool, error)
+	// SettleProgress is FinishRun for the usage kept of run at a time, which
+	// r carries; false, and nothing done, when its row holds it already.
+	SettleProgress(ctx context.Context, r runs.Run, at time.Time) (bool, error)
 	// DropProgress forgets what is kept of a run, if it is still what an
 	// attempt kept that went on after that confirmation (zero for none).
 	DropProgress(ctx context.Context, runID, confirmation uuid.UUID) error
