@@ -5,6 +5,7 @@
 // and by recovery code, and a renewed code retires the old factors.
 import * as account from './account';
 import type { Client } from './client';
+import { Refused } from './server';
 import { World, enroll, listed, person, prfOf, text } from './testing';
 
 const channel = crypto.randomUUID();
@@ -143,6 +144,60 @@ test('a device without its owner’s certificate is never admitted', async () =>
   await alice.device.invite(channel, bob.userId);
   expect([...(w.groups.get(channel)?.seats ?? [])]).not.toContain(forged.id);
   expect([...(w.groups.get(channel)?.seats ?? [])]).toContain(bob.device.device.deviceId);
+});
+
+test('a message whose answer was lost reads here, and sent again posts once', async () => {
+  const w = new World();
+  const alice = await person(w, 'alice');
+  w.members.set(channel, new Set([alice.userId]));
+  await alice.device.send(channel, text('one'));
+  const postSealed = alice.server.postSealed.bind(alice.server);
+  const lost = vi.spyOn(alice.server, 'postSealed').mockImplementationOnce(async (id, m) => {
+    await postSealed(id, m);
+    throw new Error('timed out');
+  });
+  await expect(alice.device.send(channel, text('two'))).rejects.toThrow('timed out');
+  const read = async () =>
+    [...(await alice.device.read(channel, listed(w, channel))).values()].map((o) =>
+      o.state === 'open' ? [o.payload.text, o.sender.verified] : o.state,
+    );
+  // Before anything read it, the same message again is the one posted.
+  const id = await alice.device.send(channel, text('two'));
+  expect(w.messages.map((m) => m.id)).toContain(id);
+  expect(w.messages).toHaveLength(2);
+  expect(await read()).toEqual([
+    ['one', true],
+    ['two', true],
+  ]);
+
+  // Listed without another try, it reads too; the same words sent after
+  // that are a message of their own.
+  lost.mockImplementationOnce(async (channelId, m) => {
+    await postSealed.call(alice.server, channelId, m);
+    throw new Error('timed out');
+  });
+  await expect(alice.device.send(channel, text('three'))).rejects.toThrow('timed out');
+  expect((await read()).at(-1)).toEqual(['three', true]);
+  await alice.device.send(channel, text('three'));
+  expect((await read()).slice(-2)).toEqual([
+    ['three', true],
+    ['three', true],
+  ]);
+});
+
+test('a message that never arrived goes under a new id once its own is too old', async () => {
+  const w = new World();
+  const alice = await person(w, 'alice');
+  w.members.set(channel, new Set([alice.userId]));
+  const post = vi.spyOn(alice.server, 'postSealed');
+  post.mockRejectedValueOnce(new Error('timed out'));
+  await expect(alice.device.send(channel, text('one'))).rejects.toThrow('timed out');
+  const old = post.mock.lastCall?.[1].id;
+  post.mockRejectedValueOnce(new Refused(400, 'id: a UUIDv7 of now'));
+  const id = await alice.device.send(channel, text('one'));
+  expect(post.mock.calls.at(-2)?.[1].id).toBe(old);
+  expect(id).not.toBe(old);
+  expect(w.messages.map((m) => m.id)).toEqual([id]);
 });
 
 test('the first message makes the group; an outsider writes nothing', async () => {

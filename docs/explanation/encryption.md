@@ -329,6 +329,10 @@ delivery, never with membership.
   backup gone. A client that means to set up first keys sends
   `reset: false`; for a person who has keys the server then changes
   nothing (409), so a page that could not read them resets nothing.
+- A device keeps what it seals before it posts it, since MLS gives no
+  sender its own message back. A post whose answer was lost shows from
+  there, and sent again it goes under its first id, which the server
+  takes once.
 - A device reads only messages from after it joined ("messages before
   you joined"). A person's new device gets history from their key
   backup, to which each device appends what it decrypted, never from
