@@ -381,3 +381,20 @@ func BenchmarkContractLimits(b *testing.B) {
 		h.ServeHTTP(httptest.NewRecorder(), r)
 	}
 }
+
+// A JSON type without a body is no body where the body is optional: an
+// API client may name the type on every request.
+func TestAnOptionalBodyMayBeLeftOut(t *testing.T) {
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := mustLimits(t, spec)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/login/options", http.NoBody)
+	r.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}

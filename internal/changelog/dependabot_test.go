@@ -5,6 +5,8 @@ package changelog
 import (
 	"os"
 	"path"
+	"path/filepath"
+	"regexp"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -87,6 +89,9 @@ func (u dependabotUpdate) files(t *testing.T) []string {
 			continue
 		}
 		before := len(files)
+		if u.Ecosystem == "docker" {
+			files = append(files, manifests(t, dir[1:])...)
+		}
 		for _, name := range names {
 			file := path.Join(dir[1:], name)
 			_, err := os.Stat("../../" + file)
@@ -100,3 +105,26 @@ func (u dependabotUpdate) files(t *testing.T) []string {
 	}
 	return files
 }
+
+// manifests are the Kubernetes manifests in dir that name an image of
+// others, by its digest; ours are named without a version.
+func manifests(t *testing.T, dir string) []string {
+	t.Helper()
+	paths, err := filepath.Glob("../../" + dir + "/*.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if imageOfOthers.Match(raw) {
+			files = append(files, path.Join(dir, filepath.Base(p)))
+		}
+	}
+	return files
+}
+
+var imageOfOthers = regexp.MustCompile(`(?m)^\s*image: \S+@sha256:`)

@@ -1,25 +1,31 @@
-# The prefixes make its commits valid Conventional Commits (build(deps),
-# build(deps-dev), ci); make lint-commits exempts Dependabot's commits with
-# these subjects from the sign-off (CONTRIBUTING.md, Sign-off and
-# Contributor License Agreement).
+# One pull request a week for every ecosystem (multi-ecosystem-groups), so
+# all updates are tested, reviewed and merged together; security updates
+# come on their own. Its prefix makes its commits valid Conventional Commits
+# (build(deps)); make lint-commits exempts Dependabot's commits with that
+# subject from the sign-off (CONTRIBUTING.md, Sign-off and Contributor
+# License Agreement).
 # Version updates wait 7 days after a release (AGENTS.md, Dependencies);
 # our own libraries come at once. Security updates ignore the cooldown and
 # come at once; check their diff and publisher before merging.
 version: 2
+multi-ecosystem-groups:
+  dependencies:
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "build", include: scope }
+
 updates:
   - package-ecosystem: gomod
     directories: ["/", "/tools", "/tools/lint"]
-    schedule: { interval: weekly, day: monday }
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
       exclude: ["github.com/bds421/*"]
-    groups:
-      go:
-        update-types: [minor, patch]
-    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: npm # the pnpm-lock.yaml of the web app, the documentation site and Squawk; corepack's package-lock.json
     directories: ["/web", "/docs", "/tools/squawk", "/tools/corepack"]
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     # @types/node goes up to the Node.js 26 LTS of .node-version, not
     # beyond: types of a newer Node.js describe APIs the
     # runtime lacks. Raise the bound with the next LTS.
@@ -28,39 +34,38 @@ updates:
     # bundled. An ignore also stops Dependabot's security pull requests
     # for them (GitHub, Troubleshooting Dependabot errors); their alerts
     # still appear and are fixed through the design system.
+    # jsdom 31.3.0 hangs the web tests that upload a file.
     ignore:
       - dependency-name: "@types/node"
         versions: [">= 27"]
       - dependency-name: "lucide-react"
       - dependency-name: "@tanstack/react-virtual"
-    schedule: { interval: weekly, day: monday }
+      - dependency-name: "jsdom"
+        versions: ["31.3.0"]
     cooldown:
       default-days: 7
-    groups:
-      web:
-        update-types: [minor, patch]
-    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: github-actions
     directory: "/"
-    schedule: { interval: weekly, day: monday }
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
-    groups:
-      actions:
-        patterns: ["*"]
-    commit-message: { prefix: "ci" }
 
+  # The Dockerfiles, and the images of the Kubernetes manifests, which are
+  # Compose's (TestImagesMatchCompose). OpenSandbox's controller and execd
+  # are in dev/pins.yaml and move by hand with its server and CRDs
+  # (TestOpenSandboxIsOneRelease).
   - package-ecosystem: docker
-    directories: ["/deploy", "/deploy/web", "/deploy/postgres"]
-    schedule: { interval: weekly, day: monday }
+    directories: ["/deploy", "/deploy/web", "/deploy/postgres", "/deploy/kubernetes/base", "/deploy/kubernetes/components/redis", "/deploy/kubernetes/components/tracing"]
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
-    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: docker-compose
     directory: "/deploy/compose"
-    schedule: { interval: weekly, day: monday }
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     cooldown:
       default-days: 7
-    commit-message: { prefix: "build", include: scope }

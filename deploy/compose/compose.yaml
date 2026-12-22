@@ -406,7 +406,7 @@ services:
     labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_SANDBOX:-}" }
     mem_limit: 512m
     cpus: 1
-    image: opensandbox/server:release-1.3.0@sha256:7b7b314cc7e5e9c04f315d7b159ea2fd23cf473b09e9a50079991062a422c160
+    image: opensandbox/server:release-1.3.1@sha256:2e529fbadc4ac4758303a08020bb4661b98f2d594b758fa895d30d7b2aaa2985
     user: "65532:65532"
     profiles: [sandbox]
     entrypoint: [/bin/sh, /usr/local/bin/start.sh]
@@ -486,7 +486,7 @@ services:
       DOCKER_PROXY_CLIENTS: 10.213.11.10=aiyori-sandboxes-1,10.213.11.11=aiyori-sandboxes-2,10.213.11.20=aiyori-sandboxes-internet-1,10.213.11.21=aiyori-sandboxes-internet-2
       # execd, which every sandbox starts with, the work role's
       # SANDBOX_IMAGE and its BROWSER_IMAGE (Playwright MCP, docs/explanation/agent-tools.md).
-      DOCKER_PROXY_IMAGES: opensandbox/execd:release-1.3.0@sha256:98b148fd299dd1b806692a9fcedc489e6ce1eaf69bf6e55d41b79cf4f6a52167,python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962,mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+      DOCKER_PROXY_IMAGES: opensandbox/execd:release-1.3.1@sha256:773e18fdef801f446f084bda3ed38271731e79549abf27e505a3e8cc8915cda8,python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962,mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
@@ -568,7 +568,7 @@ services:
     labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
     mem_limit: 512m
     cpus: 1
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     user: "65534:65534"
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -658,7 +658,7 @@ services:
     labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
     mem_limit: 64m
     cpus: 0.2
-    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+    image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
     user: "65534:65534"
     command:
       - --web.listen-address=redis-exporter-listen:9121
@@ -749,7 +749,7 @@ services:
     labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_COLLECTOR:-}" }
     mem_limit: 256m
     cpus: 0.5
-    image: otel/opentelemetry-collector:0.166.0@sha256:5dfb40297a8da893e4e9b6b98d3ddbdd9082f73611170d6381e355e08b235334
+    image: otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
     user: "10001:10001"
     profiles: [tracing]
     command: [--config=/etc/otelcol/config.yaml]

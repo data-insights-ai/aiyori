@@ -94,7 +94,10 @@ func TestTheExportsItemsStopAtTheFirstError(t *testing.T) {
 		t.Errorf("%v %v", got, errs)
 	}
 	var all []any
-	for v := range module.All([]string{"a", "b"}, strings.ToUpper) {
+	for v, err := range module.All([]string{"a", "b"}, strings.ToUpper) {
+		if err != nil {
+			t.Fatal(err)
+		}
 		all = append(all, v)
 	}
 	if !slices.Equal(all, []any{"A", "B"}) {

@@ -50,17 +50,19 @@ in that file signed off. The check is part of this repository
 Dependabot's dependency updates are exempt. A commit needs no sign-off
 only when all four hold: its author is exactly
 `dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>`,
-its subject is `build(deps): …`, `build(deps-dev): …` or `ci: …` (as
-[`.github/dependabot.yml`](.github/dependabot.yml) writes them), it
-changes only the dependency files of the ecosystems configured there
+its subject is `build(deps): …` (as
+[`.github/dependabot.yml`](.github/dependabot.yml) writes it), or the
+`build(deps-dev)`, `chore(deps)`, `chore(deps-dev)` or `ci` Dependabot
+picks itself for a security update, it changes only the dependency files
+of the ecosystems configured there
 (`go.mod`, `go.sum`, `package.json`, `pnpm-lock.yaml`, the Dockerfiles,
-`deploy/compose/compose.yaml`, the workflows), and every line it changes
-in them, the lock files aside, differs from the old line only in a
-version, a digest or an action's commit: a Dockerfile's base image,
-compose.yaml's `image:`, a workflow's `uses:`, a dependency's
-version or `packageManager` in `package.json` (never a script or the
-license), a version in `go.mod`, whose requirements it may also add or
-remove. Anyone can set that author, so the check reads the change
+`deploy/compose/compose.yaml`, the Kubernetes manifests, the workflows),
+and every line it changes in them, the lock files aside, differs from
+the old line only in a version, a digest or an action's commit: a
+Dockerfile's base image, an `image:` of Compose or Kubernetes, a
+workflow's `uses:`, a dependency's version or `packageManager` in
+`package.json` (never a script or the license), a version in `go.mod`,
+whose requirements it may also add or remove. Anyone can set that author, so the check reads the change
 itself; any other commit, a step, a script or a setting added on
 Dependabot's branch included, is signed off. The exemption replaces
 the sign-off, not the review: a Dependabot pull request is reviewed

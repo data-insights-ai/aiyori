@@ -191,5 +191,5 @@ var appGround = func() color.NRGBA {
 	if err != nil {
 		panic(err)
 	}
-	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 255}
+	return color.NRGBA{R: uint8(v >> 16 & 0xff), G: uint8(v >> 8 & 0xff), B: uint8(v & 0xff), A: 255}
 }()

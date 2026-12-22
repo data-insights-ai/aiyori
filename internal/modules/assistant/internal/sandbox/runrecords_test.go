@@ -46,7 +46,10 @@ func TestRunsNameWhoAskedOnlyAsLongAsNeeded(t *testing.T) {
 	if _, err := runRecords.Forget(t.Context(), bob); err != nil {
 		t.Fatal(err)
 	}
-	for run := range runRecords.RunsBy(t.Context(), bob) {
+	for run, err := range runRecords.RunsBy(t.Context(), bob) {
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Errorf("a deleted account still asked for %v", run.ID)
 	}
 }

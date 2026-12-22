@@ -62,13 +62,20 @@ func Check(spec *openapi3.T, path string, item *openapi3.PathItem, method string
 		ExcludeRequestBody:  op.RequestBody != nil && op.RequestBody.Value.Content.Get("application/json") == nil,
 	}
 	anyType := op.OperationID == jsonWhateverItsType
+	// A client may name a type and send no body; where the body is optional
+	// that is no body, and the filter skips a body only when no type is named.
+	optional := op.RequestBody != nil && !op.RequestBody.Value.Required
 	return func(w http.ResponseWriter, r *http.Request) {
 		params := make(map[string]string, len(names))
 		for _, name := range names {
 			params[name] = r.PathValue(name)
 		}
 		checked := r
-		if anyType {
+		switch {
+		case optional && r.ContentLength == 0:
+			checked = r.Clone(r.Context())
+			checked.Header.Del("Content-Type")
+		case anyType:
 			checked = r.Clone(r.Context())
 			checked.Header.Set("Content-Type", "application/json")
 		}

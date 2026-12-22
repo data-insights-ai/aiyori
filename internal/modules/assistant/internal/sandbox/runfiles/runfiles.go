@@ -128,7 +128,7 @@ func NewClient(base string, tlsConfig *tls.Config) (*Client, error) {
 
 // Input gets one input file of a running run.
 func (c *Client) Input(ctx context.Context, runID, file uuid.UUID) (runs.SandboxFile, error) {
-	u := c.base.JoinPath("internal", "sandbox-runs", runID.String(), "inputs", file.String())
+	u := c.base.JoinPath("internal", "sandbox-runs", url.PathEscape(runID.String()), "inputs", url.PathEscape(file.String()))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return runs.SandboxFile{}, err
@@ -198,7 +198,7 @@ func sniff(content []byte) string {
 // Output gives the api a running sandbox run's file
 // (assistant.OutputSender).
 func (c *Client) Output(ctx context.Context, runID uuid.UUID, name string, content []byte) (uuid.UUID, error) {
-	u := c.base.JoinPath("internal", "sandbox-runs", runID.String(), "outputs")
+	u := c.base.JoinPath("internal", "sandbox-runs", url.PathEscape(runID.String()), "outputs")
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(content))
 	if err != nil {
 		return uuid.UUID{}, err

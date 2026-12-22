@@ -72,6 +72,8 @@ func TestCheckSignedOffExemptsOnlyDependabotsDependencyUpdates(t *testing.T) {
 	}{
 		{"build(deps) of go.mod", changelog.Commit{Author: bot, Files: gomod, Patches: bumped("go.mod"),
 			Text: "build(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
+		{"chore(deps) of a security update", changelog.Commit{Author: bot, Files: gomod, Patches: bumped("go.mod"),
+			Text: "chore(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
 		{"build(deps-dev) of the web app", changelog.Commit{Author: bot, Files: []string{"web/package.json", "web/pnpm-lock.yaml"},
 			Patches: npmBump, Manifests: npmManifests, Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
 		{"build(deps-dev) of the web app without its manifests", changelog.Commit{Author: bot, Files: []string{"web/package.json"},
@@ -118,6 +120,8 @@ var dependencyTree = map[string]string{
 		"COPY --from=build /aiyori /aiyori\n",
 	"deploy/compose/compose.yaml": "services:\n  redis:\n    image: redis:8.12.1-alpine@sha256:" + strings.Repeat("3", 64) + "\n" +
 		"    read_only: true\n    ports: [\"127.0.0.1:6379:6379\"]\n",
+	"deploy/kubernetes/components/redis/redis.yaml": "kind: Deployment\nspec:\n  image: redis:8.12.1-alpine@sha256:" + strings.Repeat("3", 64) + "\n" +
+		"  runAsUser: 999\n  readOnlyRootFilesystem: true\n",
 	"web/package.json": "{\n  \"packageManager\": \"pnpm@12.17.0+sha512." + strings.Repeat("4", 128) + "\",\n" +
 		"  \"license\": \"MPL-2.0\",\n  \"scripts\": {\n    \"dev\": \"vite --host 127.0.0.1\",\n    \"preview\": \"vite@7.1.0\",\n" +
 		"    \"build\": \"vite build\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^4.0.0\"\n  }\n}\n",
@@ -138,6 +142,7 @@ var bump = []change{
 	{".github/workflows/ci.yml", "actions/setup-go@v6", "actions/setup-go@v7"},
 	{"deploy/Dockerfile", "1.27.4-alpine@sha256:" + strings.Repeat("1", 64), "1.27.5-alpine@sha256:" + strings.Repeat("5", 64)},
 	{"deploy/compose/compose.yaml", "8.12.1-alpine@sha256:" + strings.Repeat("3", 64), "8.12.2-alpine@sha256:" + strings.Repeat("6", 64)},
+	{"deploy/kubernetes/components/redis/redis.yaml", "8.12.1-alpine@sha256:" + strings.Repeat("3", 64), "8.12.2-alpine@sha256:" + strings.Repeat("6", 64)},
 	{"web/package.json", "12.17.0+sha512." + strings.Repeat("4", 128), "12.18.0+sha512." + strings.Repeat("7", 128)},
 	{"web/package.json", `"vitest": "^4.0.0"`, `"vitest": "^4.1.0"`},
 	{"web/pnpm-lock.yaml", "'9.0'\n", "'9.0'\nanything: the package manager's\n"},
@@ -166,6 +171,7 @@ func TestCheckSignedOffReadsWhatDependabotChanged(t *testing.T) {
 		{"a compose setting changed", &change{"deploy/compose/compose.yaml", "read_only: true", "read_only: false"}},
 		{"a compose port opened by its numbers", &change{"deploy/compose/compose.yaml", "127.0.0.1:6379", "0.0.0.0:6379"}},
 		{"a compose setting added", &change{"deploy/compose/compose.yaml", "    read_only: true\n", "    read_only: true\n    privileged: true\n"}},
+		{"a Kubernetes setting changed", &change{"deploy/kubernetes/components/redis/redis.yaml", "readOnlyRootFilesystem: true", "readOnlyRootFilesystem: false"}},
 		{"a package.json script changed", &change{"web/package.json", `"vite build"`, `"vite build && ` + evil + `"`}},
 		{"a package.json script's host changed by its numbers", &change{"web/package.json", "--host 127.0.0.1", "--host 0.0.0.0"}},
 		{"a package.json script without whitespace changed", &change{"web/package.json", "vite@7.1.0", "vite@6.6.6"}},

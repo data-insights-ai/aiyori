@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package opensandbox runs a skill's script in an OpenSandbox sandbox
-// (github.com/opensandbox-group/OpenSandbox, release 1.3.0; docs/explanation/agent-tools.md): it
+// (github.com/opensandbox-group/OpenSandbox, release 1.3.1; docs/explanation/agent-tools.md): it
 // implements assistant.Sandbox on the lifecycle API of the OpenSandbox
 // server and the execd API inside each sandbox, which the server proxies
 // to on the sandbox's internal network. A server runs one sandbox at a
@@ -131,7 +131,7 @@ func (c *Client) Run(ctx context.Context, s sandbox.SandboxSpec) (sandbox.Sandbo
 	defer c.remove(context.WithoutCancel(ctx), id)
 	// The server proxies to execd on the sandbox's internal network,
 	// where no port is published (docs/explanation/agent-tools.md).
-	at := c.base.JoinPath("v1", "sandboxes", id, "proxy", strconv.Itoa(execdPort))
+	at := c.base.JoinPath("v1", "sandboxes", url.PathEscape(id), "proxy", strconv.Itoa(execdPort)) //nolint:gosec // the ID is escaped, the port a number
 	e := &execd{client: c.http, base: at, token: token, poll: c.cfg.Poll, env: c.env()}
 	if err := e.ready(ctx); err != nil {
 		return sandbox.SandboxResult{}, err
@@ -181,7 +181,7 @@ func (c *Client) create(ctx context.Context, s sandbox.SandboxSpec, token string
 }
 
 // env is the environment of a script: execd's token blanked, since
-// execd 1.3.0 hands its own environment to a command, and the proxy.
+// execd 1.3.1 hands its own environment to a command, and the proxy.
 func (c *Client) env() map[string]string {
 	env := map[string]string{tokenEnv: ""}
 	if c.cfg.Proxy != "" {
@@ -223,7 +223,7 @@ func (c *Client) remove(ctx context.Context, id string) {
 
 // lifecycle calls the server's API under /v1 with the API key.
 func (c *Client) lifecycle(ctx context.Context, method, path string, in, out any) error {
-	return c.call(ctx, method, c.base.JoinPath("v1", path), nil, in, out)
+	return c.call(ctx, method, c.base.JoinPath("v1", path), nil, in, out) //nolint:gosec // callers pass constant paths with escaped IDs
 }
 
 // call calls the server at u with query and the API key.

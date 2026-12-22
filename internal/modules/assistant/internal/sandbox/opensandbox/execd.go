@@ -81,7 +81,7 @@ func (e *execd) upload(ctx context.Context, dir string, files []runs.SandboxFile
 		if err != nil {
 			return err
 		}
-		// execd 1.3.0 reads the metadata as a file part, like the file.
+		// execd 1.3.1 reads the metadata as a file part, like the file.
 		if err := writePart(w, "metadata", "metadata.json", "application/json", meta); err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func read(r io.Reader) (sandbox.SandboxResult, error) {
 }
 
 func (e *execd) request(ctx context.Context, method, p string, body io.Reader) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, method, e.base.JoinPath(p).String(), body)
+	req, err := http.NewRequestWithContext(ctx, method, e.base.JoinPath(p).String(), body) //nolint:gosec // p is one of this file's constant paths
 	if err != nil {
 		return nil, err
 	}
