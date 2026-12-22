@@ -140,6 +140,75 @@ func TestDeployGoesOnFromAnUnfinishedRelease(t *testing.T) {
 	}
 }
 
+// The deploy.sh of 0.5.0 and older unpacks the new deploy/ before it
+// writes the images: stopped in between, the host has the new scripts and
+// the old images, and the next release still knows it is unfinished.
+func TestDeployGoesOnFromAReleaseStoppedBeforeItsImages(t *testing.T) {
+	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
+	script := filepath.Join(h.compose, "deploy.sh")
+	const first = "\tuse_images \"$1/images.checked\"\n\tunpack \"$1/deploy-$2.tar.gz\"\n"
+	old := readFile(t, script)
+	killed := strings.Replace(old, first, "\tunpack \"$1/deploy-$2.tar.gz\"\n\tkill -s KILL 0\n", 1)
+	if killed == old {
+		t.Fatal("put does not write the images, then deploy/")
+	}
+	writeScript(t, script, killed)
+	out, err := h.deploy(t, nil, "release", "v1.0.0")
+	if err == nil {
+		t.Fatalf("the killed release passed:\n%s", out)
+	}
+	assertFile(t, filepath.Join(h.compose, "..", "NEW"), "NEW")
+	assertFile(t, filepath.Join(h.compose, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
+	out, err = h.deploy(t, nil, "release", "v1.0.0")
+	if err != nil || !strings.Contains(out, "with "+h.backup+" as its way back") {
+		t.Fatalf("release again: %v\n%s", err, out)
+	}
+	out, err = h.deploy(t, nil, "rollback", h.backup)
+	if err != nil {
+		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	h.asBefore(t)
+}
+
+// A rollback or restore stopped after the backup's secrets took the
+// host's place, and before the stack went down for it, takes it down when
+// it runs again: the containers still mount the secrets before.
+func TestDeployTakesTheStackDownForTheSecretsAfterAnInterruption(t *testing.T) {
+	const initSQL = "OLD exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -q -f /docker-entrypoint-initdb.d/init.sql"
+	for name, c := range map[string]struct {
+		at   string
+		args func(backup string) []string
+	}{
+		"rollback": {initSQL, func(backup string) []string { return []string{"rollback", backup} }},
+		"restore":  {"OLD down", func(backup string) []string { return []string{"restore", backup, "v1.0.0"} }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := restoreHost(t, false)
+			backup := takenOn(t, "v0.9.3")
+			writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+			writeFile(t, filepath.Join(backup, "stopped"), "")
+			run(t, h.root, "tar", "-czf", filepath.Join(backup, "deploy.previous.tar.gz"), "--exclude", ".state", "--exclude", ".env", "deploy")
+			out, err := h.deploy(t, []string{signalAt(t, "KILL", c.at)}, c.args(backup)...)
+			if err == nil {
+				t.Fatalf("the killed %s passed:\n%s", name, out)
+			}
+			assertFile(t, filepath.Join(h.compose, ".state", "secrets", "secrets_kek"), "backup")
+			before := len(composeCalls(t, h.root))
+			for _, down := range []bool{true, false} {
+				out, err = h.deploy(t, nil, c.args(backup)...)
+				if err != nil {
+					t.Fatalf("%s again: %v\n%s", name, err, out)
+				}
+				calls := composeCalls(t, h.root)
+				if strings.Contains(calls[before:], "\ndown\n") != down {
+					t.Errorf("took the stack down %v, want %v:\n%s", !down, down, calls[before:])
+				}
+				before = len(calls)
+			}
+		})
+	}
+}
+
 // When going on fails too, a database people may have used since the
 // backup is not dropped by the script: the operator decides. Without a
 // stop nothing is lost, so it goes back by itself.

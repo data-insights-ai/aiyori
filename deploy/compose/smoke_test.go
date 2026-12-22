@@ -93,8 +93,8 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scraped := strings.Index(string(calls), "count(up) == count(timestamp(up) > ")
-	if scraped < 0 || scraped > strings.Index(string(calls), "up == 0") {
+	scraped := strings.Index(string(calls), `count(up{job!="audit-verify"}) == count(timestamp(up{job!="audit-verify"}) > `)
+	if scraped < 0 || scraped > strings.Index(string(calls), `up{job!="audit-verify"} == 0`) {
 		t.Errorf("smoke asked for the down targets before every target was scraped:\n%s", calls)
 	}
 }

@@ -161,14 +161,7 @@ chmod 0700 "$dir"
 # mounts read-only (BackupTooOld). Made here, before any `compose up`, it
 # is the operator's; Docker would make a missing one as root. One the
 # operator cannot write is left as it is and named: the backups still
-# work, only their time goes unrecorded. host.prom marks a Compose host,
-# whose backups are its own to schedule (BackupNotScheduled); a cluster has
-# no such file.
+# work, only their time goes unrecorded.
 metrics="$state/metrics"
 [ -d "$metrics" ] || mkdir -m 0755 "$metrics"
-[ ! -w "$metrics" ] || {
-	printf '%s\n' "# HELP aiyori_compose_host Always 1 on a Compose host." "# TYPE aiyori_compose_host gauge" "aiyori_compose_host 1" >"$metrics/.host.prom"
-	chmod 0644 "$metrics/.host.prom"
-	mv -f "$metrics/.host.prom" "$metrics/host.prom"
-}
 [ -w "$metrics" ] || echo "secrets.sh: $metrics is not writable for $(id -un): backup.sh cannot record its backups and BackupTooOld fires; chown it to $(id -un)" >&2
