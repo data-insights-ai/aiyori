@@ -110,6 +110,7 @@ func newAnswers(t *testing.T) *rig {
 	}
 	a.stored, a.live, a.queue = assistanttest.NewAnswers(10*time.Minute, func() time.Time { return a.now }), &assistanttest.Live{}, &assistanttest.Queue{}
 	a.rules = assistanttest.NewHooks()
+	a.runs.Decisions = a.rules
 	core := chat.NewService(a.chatStore, h.identities, membackend.New())
 	// The module the assistant needs logs and admits every answer.
 	a.invocations = invocationstest.NewStore()

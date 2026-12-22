@@ -103,6 +103,26 @@ func (a *rig) abandon(j chat.AnswerJob) {
 	}
 }
 
+// A decision taken while its rounds cannot be kept is not taken: the job
+// runs again and makes the call.
+func TestAYesIsTakenWithItsRounds(t *testing.T) {
+	a := newAnswers(t)
+	j, spy := a.asksAfterReading()
+	a.answer(j)
+	a.confirm(j)
+	resume := a.rules.Resumed()[0]
+	a.runs.ProgressErr = errors.New("database gone")
+	if err := a.answerer().Answer(t.Context(), resume); !errors.Is(err, a.runs.ProgressErr) || a.latest(j).ResumedBy != "" {
+		t.Fatalf("%v, taken by %q", err, a.latest(j).ResumedBy)
+	}
+	a.runs.ProgressErr = nil
+	a.answer(resume)
+	a.cost(j, spy, 0.75)
+	if got := a.reply(j).Answer; got.State != chat.AnswerDone || a.called("react") != 1 {
+		t.Errorf("answer %+v, react ran %d times", got, a.called("react"))
+	}
+}
+
 // cutAtTheEnd is the chat service of a process that is gone as it closes
 // an answer: before the write, or right after it.
 type cutAtTheEnd struct {

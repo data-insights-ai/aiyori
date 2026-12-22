@@ -81,6 +81,27 @@ func (s *Store) Progress(ctx context.Context, runID uuid.UUID) (progress.Kept, e
 	return p, nil
 }
 
+// TakeDecided implements progress.Store.
+func (s *Store) TakeDecided(ctx context.Context, p progress.Kept, by runs.Resumer) (bool, error) {
+	turns, err := json.Marshal(p.Turns)
+	if err != nil {
+		return false, fmt.Errorf("encode the turns: %w", err)
+	}
+	took := false
+	err = s.db.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		n, err := q.TakeConfirmation(ctx, gen.TakeConfirmationParams{ID: p.Confirmation, At: p.At, ResumedBy: string(by)})
+		if err != nil || n == 0 {
+			return err
+		}
+		took = true
+		return q.KeepDecided(ctx, gen.KeepDecidedParams{
+			ReplyID: p.RunID, RequestedBy: p.RequestedBy, ConfirmationID: p.Confirmation, Turns: turns, Text: p.Text, KeptAt: p.At,
+		})
+	})
+	return took && err == nil, err
+}
+
 // SettleProgress implements progress.Store.
 func (s *Store) SettleProgress(ctx context.Context, r runs.Run, at time.Time) (bool, error) {
 	settled, event := false, s.usageChanged(ctx, r)

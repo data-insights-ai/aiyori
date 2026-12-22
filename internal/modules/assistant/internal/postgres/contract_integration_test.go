@@ -214,6 +214,10 @@ func (r runStore) Progress(ctx context.Context, id uuid.UUID) (progress.Kept, er
 	return r.work.Progress(ctx, id)
 }
 
+func (r runStore) TakeDecided(ctx context.Context, p progress.Kept, by runs.Resumer) (bool, error) {
+	return r.work.TakeDecided(ctx, p, by)
+}
+
 func (r runStore) SettleProgress(ctx context.Context, in runs.Run, at time.Time) (bool, error) {
 	return r.work.SettleProgress(ctx, in, at)
 }

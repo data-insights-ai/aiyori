@@ -35,6 +35,7 @@ var runsCases = cases{
 	{"a run starts within its hourly rate, once, and is read back", startedRuns},
 	{"a finished run adds its usage and keeps what the attempt left empty", finishedRuns},
 	{"a run's progress is kept until it is dropped, its usage until the run holds it", keptProgress},
+	{"a decision is taken with its rounds, and kept usage settled once", decidedProgress},
 	{"an observe trigger's runs are counted per channel", observeWindows},
 	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
 	{"a workflow run's steps' costs are summed by the workflow run", workflowRunCosts},

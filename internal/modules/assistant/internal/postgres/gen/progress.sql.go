@@ -39,6 +39,36 @@ func (q *Queries) DropProgress(ctx context.Context, arg DropProgressParams) erro
 	return err
 }
 
+const keepDecided = `-- name: KeepDecided :exec
+INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, began, kept_at)
+VALUES ($1, $2, $3::uuid, $4, $5, false, $6)
+ON CONFLICT (reply_id) DO UPDATE SET confirmation_id = excluded.confirmation_id, turns = excluded.turns, text = excluded.text,
+    began = false, kept_at = excluded.kept_at
+`
+
+type KeepDecidedParams struct {
+	ReplyID        uuid.UUID
+	RequestedBy    uuid.UUID
+	ConfirmationID uuid.UUID
+	Turns          []byte
+	Text           string
+	KeptAt         time.Time
+}
+
+// The usage stays: what the run that asked used, if a crash kept it from
+// the run's row.
+func (q *Queries) KeepDecided(ctx context.Context, arg KeepDecidedParams) error {
+	_, err := q.db.Exec(ctx, keepDecided,
+		arg.ReplyID,
+		arg.RequestedBy,
+		arg.ConfirmationID,
+		arg.Turns,
+		arg.Text,
+		arg.KeptAt,
+	)
+	return err
+}
+
 const keepProgress = `-- name: KeepProgress :exec
 INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, usage, began, kept_at)
 VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8)
