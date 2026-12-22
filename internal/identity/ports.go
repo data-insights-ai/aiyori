@@ -183,6 +183,9 @@ type Store interface {
 	// DeleteOAuthTokensOfKey deletes a grant's tokens and refresh
 	// families (docs/explanation/mcp-oauth.md), in the transaction that ends the grant.
 	DeleteOAuthTokensOfKey(ctx context.Context, keyID uuid.UUID) error
+	// EndOwnerAccessOfKey ends what is offered, waiting or granted for a
+	// grant and returns the owners it ended something for.
+	EndOwnerAccessOfKey(ctx context.Context, keyID uuid.UUID, at time.Time) ([]uuid.UUID, error)
 
 	// OAuthTokenByHash is a stored access token by its hash (docs/explanation/mcp-oauth.md);
 	// ErrNotFound for none.

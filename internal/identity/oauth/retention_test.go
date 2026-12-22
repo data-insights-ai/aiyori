@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,62 @@ func TestARevokedGrantKeepsNoTokensOrFamily(t *testing.T) {
 			_, err = w.h.Store.OAuthTokenByHash(context.Background(), identity.TokenHash(tokens.AccessToken))
 			if !errors.Is(err, identity.ErrNotFound) {
 				t.Errorf("the access token of the revoked grant: %v, want it deleted", err)
+			}
+		})
+	}
+}
+
+// waitingFor is a tool whose grant ends at ends and its request that waits
+// for the owner.
+func (w world) waitingFor(t *testing.T, ends time.Time) (identity.Principal, oauth.OwnerAccessView) {
+	t.Helper()
+	tool, err := w.grant(t, w.connect(t, oauth.Approval{ExpiresAt: &ends}), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked, err := w.s.RequestOwnerAccess(identity.WithPrincipal(context.Background(), tool), oauth.OwnerAccessRequest{
+		Scopes: []string{identity.ScopeIdentityRead}, Reason: "summarize",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tool, asked
+}
+
+// A tool disconnected while its request waits asks nobody any more: the
+// request leaves the owner's list, whose pages hear of it, and takes no
+// answer.
+func TestADisconnectedToolsRequestWaitsNoMore(t *testing.T) {
+	for name, end := range map[string]func(w world, account, key uuid.UUID) error{
+		"its key revoked": func(w world, account, key uuid.UUID) error {
+			return w.h.ServiceAccounts.RevokeServiceAccountKey(w.h.As(w.person.Token), account, key)
+		},
+		"its account disabled": func(w world, account, _ uuid.UUID) error {
+			_, err := w.h.ServiceAccounts.DisableMyServiceAccount(w.h.As(w.person.Token), account)
+			return err
+		},
+		"its grant over": func(w world, _, _ uuid.UUID) error {
+			w.h.Advance(2 * time.Hour)
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			tool, asked := w.waitingFor(t, w.h.Now.Add(time.Hour))
+			told := len(w.h.Store.Events())
+			if err := end(w, tool.UserID, tool.KeyID); err != nil {
+				t.Fatal(err)
+			}
+			owner := w.h.As(w.person.Token)
+			waiting, err := w.s.WaitingForMe(owner)
+			if err != nil || len(waiting) != 0 {
+				t.Errorf("waiting %+v (%v), want none", waiting, err)
+			}
+			if _, err := w.s.Decide(owner, asked.ID, oauth.DecideRequest); err == nil {
+				t.Error("the request of a disconnected tool took a yes")
+			}
+			if name != "its grant over" && !slices.Contains(w.h.Store.Events()[told:], identity.OwnerAccessEvent(w.person.User.ID)) {
+				t.Error("the owner's pages were not told")
 			}
 		})
 	}

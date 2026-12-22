@@ -211,9 +211,10 @@ func (q *Queries) EndMentionAccess(ctx context.Context, arg EndMentionAccessPara
 	return result.RowsAffected(), nil
 }
 
-const endOwnerAccessOfKey = `-- name: EndOwnerAccessOfKey :execrows
+const endOwnerAccessOfKey = `-- name: EndOwnerAccessOfKey :many
 UPDATE identity.oauth_owner_access SET state = 'ended', until = $2
 WHERE key_id = $1 AND (state IN ('offered', 'waiting') OR (state = 'granted' AND until > $2))
+RETURNING owner_id
 `
 
 type EndOwnerAccessOfKeyParams struct {
@@ -221,12 +222,24 @@ type EndOwnerAccessOfKeyParams struct {
 	Until *time.Time
 }
 
-func (q *Queries) EndOwnerAccessOfKey(ctx context.Context, arg EndOwnerAccessOfKeyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, endOwnerAccessOfKey, arg.KeyID, arg.Until)
+func (q *Queries) EndOwnerAccessOfKey(ctx context.Context, arg EndOwnerAccessOfKeyParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, endOwnerAccessOfKey, arg.KeyID, arg.Until)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var owner_id uuid.UUID
+		if err := rows.Scan(&owner_id); err != nil {
+			return nil, err
+		}
+		items = append(items, owner_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const grantedOwnerAccess = `-- name: GrantedOwnerAccess :one

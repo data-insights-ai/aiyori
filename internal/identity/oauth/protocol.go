@@ -345,10 +345,7 @@ func (s *Service) end(ctx context.Context, keyID uuid.UUID, by string) {
 
 // endedWith is what goes with a revoked grant, in its transaction.
 func endedWith(ctx context.Context, tx Store, key identity.APIKey, now time.Time) error {
-	if err := tx.DeleteOAuthTokensOfKey(ctx, key.ID); err != nil {
-		return err
-	}
-	if err := tx.EndOwnerAccessOfKey(ctx, key.ID, now); err != nil {
+	if err := identity.EndGrant(ctx, tx, key.ID, now); err != nil {
 		return err
 	}
 	return tx.Emit(ctx, identity.APIKeysEvent(key.UserID))
