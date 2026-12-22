@@ -419,7 +419,10 @@ model answers in its place (`wrongProvider`).
 `billing.ResolvePayer` is the only place that decides; its table test
 covers every policy, conversation and trigger. Spend lives in Redis and
 is summed from `assistant.runs` again when Redis lost it or it is older
-than ten minutes.
+than ten minutes. A run names one key, the last that paid: when the key
+changes while an answer waits or is cut off, each key is charged its own
+calls at once, but the next sum and the usage pages count the whole run
+under the last one.
 
 **Keys are sealed to the work role.** Provider keys and the remote
 connectors' tokens are write-only and envelope-encrypted with HPKE

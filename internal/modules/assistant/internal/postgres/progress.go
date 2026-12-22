@@ -81,6 +81,20 @@ func (s *Store) Progress(ctx context.Context, runID uuid.UUID) (progress.Kept, e
 	return p, nil
 }
 
+// SettleProgress implements progress.Store.
+func (s *Store) SettleProgress(ctx context.Context, r runs.Run, at time.Time) (bool, error) {
+	settled, event := false, s.usageChanged(ctx, r)
+	err := s.changes.inTxOf(ctx, func(q *gen.Queries) ([]assistant.Event, error) {
+		n, err := q.TakeProgressUsage(ctx, gen.TakeProgressUsageParams{ReplyID: r.ID, KeptAt: at})
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		settled = true
+		return []assistant.Event{event}, q.FinishRun(ctx, finishOf(r))
+	})
+	return settled && err == nil, err
+}
+
 // DropProgress implements progress.Store.
 func (s *Store) DropProgress(ctx context.Context, runID, confirmation uuid.UUID) error {
 	return s.q(ctx).DropProgress(ctx, gen.DropProgressParams{ReplyID: runID, ConfirmationID: nullable(confirmation)})

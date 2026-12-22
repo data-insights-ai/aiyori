@@ -143,3 +143,21 @@ func (q *Queries) SettleProgress(ctx context.Context, replyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, settleProgress, replyID)
 	return err
 }
+
+const takeProgressUsage = `-- name: TakeProgressUsage :execrows
+UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1 AND kept_at = $2 AND usage IS NOT NULL
+`
+
+type TakeProgressUsageParams struct {
+	ReplyID uuid.UUID
+	KeptAt  time.Time
+}
+
+// Whoever ends or goes on with a run records what was kept of it: one does.
+func (q *Queries) TakeProgressUsage(ctx context.Context, arg TakeProgressUsageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeProgressUsage, arg.ReplyID, arg.KeptAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

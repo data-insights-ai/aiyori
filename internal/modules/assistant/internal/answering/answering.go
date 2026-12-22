@@ -226,14 +226,11 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 	if !started {
 		return a.end(ctx, j, chat.ProblemRateLimited)
 	}
-	var after uuid.UUID
-	if resume != nil {
-		after = resume.progress.Confirmation
-		// What an attempt before used that its run does not hold yet.
-		run.Usage = resume.progress.Usage
+	after, err := a.payKept(context.WithoutCancel(ctx), run, resume)
+	if err != nil {
+		return err
 	}
 	out := a.answer(ctx, j, run, resume)
-	out.Usage = run.Usage.Plus(out.Usage)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		out.err = nil
 		return a.interrupted(context.WithoutCancel(ctx), run, out, runs.ErrInterrupted)
@@ -249,17 +246,6 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 	}
 	// An observer whose answer billing refused pauses, as for a decision.
 	return a.pauseForBilling(ctx, j.ChannelID, out.Answer.Problem, run.StartedAt)
-}
-
-// Abandon closes the answer of a job that will not run again, so its
-// thread shows that it failed.
-func (a *Answerer) Abandon(ctx context.Context, j chat.AnswerJob) error {
-	ctx = assistant.AsAssistant(ctx, j.AssistantID)
-	err := a.turn.Chat.WriteAnswer(ctx, j.ReplyID, "", Failed(chat.ProblemFailed).Answer)
-	if err != nil && !errors.Is(err, chat.ErrAnswerClosed) && !errors.Is(err, chat.ErrNotFound) {
-		return err
-	}
-	return a.forget(ctx, j)
 }
 
 // open reports whether the answer still waits to be written. One the

@@ -41,6 +41,21 @@ func (r *Runs) KeepProgress(_ context.Context, p progress.Kept) error {
 	return nil
 }
 
+// SettleProgress implements progress.Store.
+func (r *Runs) SettleProgress(ctx context.Context, run runs.Run, at time.Time) (bool, error) {
+	r.mu.Lock()
+	p, ok := r.progress[run.ID]
+	ok = ok && p.At.Equal(at) && p.Usage.Model != ""
+	if ok {
+		r.settled(run.ID)
+	}
+	r.mu.Unlock()
+	if !ok {
+		return false, nil
+	}
+	return true, r.FinishRun(ctx, run)
+}
+
 // Progress implements progress.Store.
 func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (progress.Kept, error) {
 	r.mu.Lock()

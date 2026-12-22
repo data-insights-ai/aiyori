@@ -64,6 +64,11 @@ func keptProgress(t *testing.T, s Stores) {
 // endsOfProgress checks how p, kept of r at 3, is found and goes.
 func endsOfProgress(t *testing.T, s Stores, r runs.Run, p progress.Kept) {
 	ctx := t.Context()
+	other := r
+	other.State, other.Usage = chat.AnswerFailed, p.Usage
+	if must(s.Runs.SettleProgress(ctx, other, p.At))(t) {
+		t.Error("usage the run holds was settled again")
+	}
 	if left := must(s.Runs.LeftProgress(ctx, at(3)))(t); len(left) != 0 {
 		t.Errorf("left before it was kept: %+v", left)
 	}

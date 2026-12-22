@@ -12,6 +12,10 @@ SELECT * FROM assistant.answer_progress WHERE reply_id = $1;
 -- adds it: a job that goes on adds only its own.
 UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1;
 
+-- name: TakeProgressUsage :execrows
+-- Whoever ends or goes on with a run records what was kept of it: one does.
+UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = @reply_id AND kept_at = @kept_at AND usage IS NOT NULL;
+
 -- name: DropProgress :exec
 -- Only what the attempt after that confirmation kept: a decision's job may
 -- have replaced it with its own.
