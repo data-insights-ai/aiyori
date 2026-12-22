@@ -148,6 +148,10 @@ check pass.
   what the person does not see failing tries again until it is through
   (`keepTrying`): saving a draft, and following what moved in the
   conversation list.
+- What a change must clean up after itself goes into the mutation's own
+  callbacks, or after `mutateAsync`, never into the callbacks given to
+  `mutate()`: those are skipped once the component is gone (ESLint
+  refuses clean-up there).
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes

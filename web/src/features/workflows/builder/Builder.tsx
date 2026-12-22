@@ -123,15 +123,21 @@ function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
   const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
   const submit = () => {
     if (!draft.request) return;
-    save.mutate(draft.request, {
-      onSuccess: (w) => {
-        // The draft is done with: the page shows the saved version, and
-        // what others save later.
-        draft.forget();
-        setSaved(t('workflows.builder.saved', { version: w.version }));
-        onSaved(w);
-      },
-    });
+    save
+      .mutateAsync(draft.request, {
+        onSuccess: (w) => {
+          setSaved(t('workflows.builder.saved', { version: w.version }));
+          onSaved(w);
+        },
+      })
+      .then(
+        // The draft is done with, also when the person left meanwhile: the
+        // page shows the saved version, and what others save later.
+        () => {
+          draft.forget();
+        },
+        () => undefined, // shown from save.error
+      );
   };
   return { save, submit, saved, nameTaken };
 }
