@@ -97,6 +97,9 @@ type RunState struct {
 	// yes is the confirmation the run resumes after with the person's yes;
 	// zero otherwise.
 	yes uuid.UUID
+	// decidedBy is who decided the call the run resumes with
+	// (trust.Trace.DecidedBy).
+	decidedBy string
 	// reply is the person's answer to the question (ask_person) the run
 	// resumes after; empty otherwise.
 	reply string

@@ -5,6 +5,7 @@ package assistant_test
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -360,5 +361,56 @@ func TestAScriptsBinaryOutputIsKept(t *testing.T) {
 	s.answer(s.rules.Resumed()[0])
 	if r := s.writer.Calls()[1].Turns[0].Results[0]; !strings.Contains(r.Content, "a.csv\uFFFDb.csv") || s.reply(j).Answer.State != chat.AnswerDone {
 		t.Errorf("answer %+v, the model read %+v", s.reply(j).Answer, r)
+	}
+}
+
+// The audit of a script that waited for its sandbox says who let it run
+// all the way: nobody was asked for the first one, a trust rule let the
+// second, the person confirmed the third.
+func TestAScriptsAuditNamesWhoLetItRun(t *testing.T) {
+	for name, tc := range map[string]struct {
+		calls        int
+		trusted, yes bool
+		want         string
+	}{
+		"nobody was asked": {calls: 1},
+		"a trust rule":     {calls: 2, trusted: true, want: "rule:"},
+		"the person":       {calls: 2, yes: true, want: "person"},
+	} {
+		s := newScripts(t, 2000)
+		if tc.trusted {
+			s.trust(hooks.ScopePerson, s.adaID, runs.LevelTool, "run_skill_script")
+		}
+		for i := range tc.calls {
+			s.writer.Rounds = append(s.writer.Rounds, assistanttest.Round{Calls: []runs.ToolCall{runScript("call", "rows-"+strconv.Itoa(i)+".csv")}})
+			if tc.trusted && i > 0 { // the judge allows the call after a result
+				s.writer.Rounds = append(s.writer.Rounds, assistanttest.Round{Pieces: []string{`{"allow":true,"reason":"asked for"}`}})
+			}
+		}
+		j := s.askIn(s.general, "convert the rows")
+		s.answer(j)
+		for range tc.calls {
+			if tc.yes {
+				if c, err := s.rules.Latest(t.Context(), j.ReplyID); err == nil && c.Kind == runs.ConfirmationPerson && c.State == runs.ConfirmationPending {
+					if _, err := s.decider().Decide(s.ada, c.ID, c.Call.Hash(), true, false, nil); err != nil {
+						t.Fatal(err)
+					}
+					s.answer(s.rules.Resumed()[0])
+				}
+			}
+			s.run()
+			for _, resume := range s.rules.Resumed() {
+				s.answer(resume)
+			}
+		}
+		if got := s.reply(j).Answer; got.State != chat.AnswerDone || len(s.box.Specs()) != tc.calls {
+			t.Fatalf("%s: answer %+v after %d runs", name, got, len(s.box.Specs()))
+		}
+		called := entries(s.audit.Entries(), audit.AssistantToolCalled)
+		for _, e := range called[len(called)-2:] {
+			if by := e.Details["decidedBy"]; !strings.HasPrefix(by, tc.want) || tc.want == "" && by != "" {
+				t.Errorf("%s: %s, decided by %q", name, e.Details["outcome"], by)
+			}
+		}
 	}
 }

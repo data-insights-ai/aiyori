@@ -57,7 +57,10 @@ func (r *looping) decided(ctx context.Context, c runs.Confirmation) (runs.ToolRe
 	if c.ReadGranted {
 		r.granted = c.ID
 	}
-	r.reply = c.Answer
+	r.reply, r.decidedBy = c.Answer, decidedByPerson
+	if c.Kind == runs.ConfirmationSandbox {
+		r.decidedBy = c.Ask.DecidedBy
+	}
 	call := c.Call
 	u := r.use(ctx, &call, true)
 	if u.wait {

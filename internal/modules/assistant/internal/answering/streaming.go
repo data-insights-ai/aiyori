@@ -147,17 +147,18 @@ func (a *Answerer) queueFor(ctx context.Context, r *looping, j chat.AnswerJob, p
 	conf := runs.Confirmation{
 		ID: uuid.NewV7(), Kind: runs.ConfirmationSandbox, Job: j, Call: p.call, Turns: kept(p.turns), Target: p.used.targets[0],
 		State: runs.ConfirmationPending, CreatedAt: now, ExpiresAt: now.Add(a.waits.Sandbox.MaxWait),
+		Ask: runs.Ask{DecidedBy: p.used.trace.DecidedBy},
 	}
 	conf.Job.Confirmation = uuid.UUID{}
 	run := *p.used.queued
 	run.ID, run.ConfirmationID, run.QueuedAt = uuid.NewV7(), conf.ID, now
-	hc := runs.HookCall{Tool: p.call.Name, Targets: p.used.targets, Writes: true}
+	hc := p.used.hc
 	placings, err := a.waits.SandboxRuns.Queue(ctx, conf, run, a.waits.Sandbox, now)
 	if err != nil {
-		r.audit(ctx, hc, "failed", p.used.verdict.Applied)
+		r.trace(ctx, hc, "failed", p.used.verdict.Applied, p.used.trace)
 		return RunOutcome{Text: r.Text.String(), Usage: r.Usage, Answer: Failed(chat.ProblemFailed).Answer}
 	}
-	r.audit(ctx, hc, "queued", p.used.verdict.Applied)
+	r.trace(ctx, hc, "queued", p.used.verdict.Applied, p.used.trace)
 	place := 0
 	for _, pl := range placings {
 		if pl.RunID == run.ID {
