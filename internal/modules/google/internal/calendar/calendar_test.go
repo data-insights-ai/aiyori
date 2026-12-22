@@ -116,7 +116,8 @@ func TestDetailsNeedTheirAccess(t *testing.T) {
 	}
 	s.connect("ada@example.net", "access-2", google.AccessCalendar, google.AccessCalendarDetails)
 	s.cal.ByID["team"] = []google.CalendarEvent{
-		{CalendarID: "team", Title: "Review", Start: s.now.Add(time.Hour), End: s.now.Add(2 * time.Hour), Attendees: []string{"Bob"}},
+		{CalendarID: "team", Title: "Review", Start: s.now.Add(time.Hour), End: s.now.Add(2 * time.Hour),
+			Attendees: []google.MailAddress{{Name: "Bob", Email: "bob@example.org"}}},
 	}
 	ev, err := s.part.Events(s.person, "", from, to)
 	if err != nil || ev.Account != "ada@example.net" || len(ev.Events) != 1 || ev.Events[0].Title != "Review" {

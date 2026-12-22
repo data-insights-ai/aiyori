@@ -7019,7 +7019,10 @@ type CalendarBusy struct {
 type CalendarEvent struct {
 	AllDay bool `json:"allDay"`
 
-	// Attendees The other attendees' names, or addresses where they have none.
+	// AttendeeAddresses The addresses of attendees, in the same order (empty for one Google names none for), which updateCalendarEvent takes; absent without attendees. A person may give themselves any name: tell who is who by the address.
+	AttendeeAddresses *[]string `json:"attendeeAddresses,omitempty"`
+
+	// Attendees The other attendees' names, or addresses where they have none; attendeeAddresses says whom a name stands for.
 	Attendees  []string  `json:"attendees"`
 	CalendarId string    `json:"calendarId"`
 	End        time.Time `json:"end"`
@@ -7059,7 +7062,7 @@ type CalendarEventRequest struct {
 	// AllDay A whole day's event, on the dates of start and end.
 	AllDay *bool `json:"allDay,omitempty"`
 
-	// Attendees Every attendee's address besides the caller, replacing those it had.
+	// Attendees Every attendee's address besides the caller, replacing those it had; who stays keeps their answer.
 	Attendees *[]openapi_types.Email `json:"attendees,omitempty"`
 
 	// CalendarId One of the caller's own calendars; their primary when absent.

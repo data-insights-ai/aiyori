@@ -5071,7 +5071,7 @@ export interface paths {
         head?: never;
         /**
          * Change an event of the caller's own calendars.
-         * @description Only the fields given change; `attendees` replaces the list. As createCalendarEvent; 404 for an event the calendar does not hold. Audited as calendar_event.updated.
+         * @description Only the fields given change; `attendees` replaces the list: to add someone, give the event's attendeeAddresses too. As createCalendarEvent; 404 for an event the calendar does not hold. Audited as calendar_event.updated.
          */
         patch: operations["updateCalendarEvent"];
         trace?: never;
@@ -12599,7 +12599,7 @@ export interface components {
             end?: string;
             /** @description A whole day's event, on the dates of start and end. */
             allDay?: boolean;
-            /** @description Every attendee's address besides the caller, replacing those it had. */
+            /** @description Every attendee's address besides the caller, replacing those it had; who stays keeps their answer. */
             attendees?: string[];
             /** @description Send Google's invitation or update to the attendees; false when absent. */
             notifyAttendees?: boolean;
@@ -12839,8 +12839,10 @@ export interface components {
             free: boolean;
             /** @description The person's own answer to the invitation (accepted, declined, tentative, needsAction). */
             response?: string;
-            /** @description The other attendees' names, or addresses where they have none. */
+            /** @description The other attendees' names, or addresses where they have none; attendeeAddresses says whom a name stands for. */
             attendees: string[];
+            /** @description The addresses of attendees, in the same order (empty for one Google names none for), which updateCalendarEvent takes; absent without attendees. A person may give themselves any name: tell who is who by the address. */
+            attendeeAddresses?: string[];
         };
         /** @description A group such as @backend; mentioned as <@group:id>, it mentions its members who may read the channel. */
         Group: {

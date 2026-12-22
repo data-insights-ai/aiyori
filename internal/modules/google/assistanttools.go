@@ -100,8 +100,8 @@ var readSpecs = map[string]module.AssistantTool{
 	},
 	ToolCalendarEvents: {
 		Name: ToolCalendarEvents, Needs: identity.ScopeCalendarRead, Group: module.ToolGroupCalendar, Schema: rangeSchema,
-		Description: "Read the asking person's calendar events between from and to: id, calendar, title, time, place, attendees and their own answer. " +
-			"Only while the person lets their events be read; name only what they asked for.",
+		Description: "Read the asking person's calendar events between from and to: id, calendar, title, time, place, " +
+			"attendees (name and address) and their own answer. Only while the person lets their events be read; name only what they asked for.",
 	},
 	ToolDriveSearch: {
 		Name: ToolDriveSearch, Needs: identity.ScopeDriveRead, Group: module.ToolGroupDrive,

@@ -99,7 +99,9 @@ type CalendarEvent struct {
 	AllDay     bool
 	Free       bool
 	Response   string
-	Attendees  []string
+	// Attendees are the others invited, by address: a change names them by
+	// it, and rules check it, never the name anyone may give themselves.
+	Attendees []MailAddress
 }
 
 // ErrNoCalendar: the person has not connected their calendar, or not let
