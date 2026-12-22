@@ -327,6 +327,9 @@ build: try it with `make dev-up` or the e2e `pwa` project.
   caches.
 - Offline, queries pause and the page says so; a message waits in the
   composer.
+- A message is read while the person looks at it: the window visible and
+  with the focus (`useAttended`), so one that comes behind another window
+  alerts.
 - The tab decides its own alerts in one place (`useAlerts`); a device
   that receives push shows no browser alert of its own.
 

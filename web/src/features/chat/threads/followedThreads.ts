@@ -6,6 +6,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { closeReadAlerts } from '../../../worker/register';
 import type { components } from '../../../api/schema.gen';
+import { useAttended } from '../presence';
 import { chatKeys } from '..';
 
 export type FollowedThread = components['schemas']['FollowedThread'];
@@ -83,16 +84,17 @@ export function readMark(items: Message[]): { id: string; key: string } | undefi
   return { id: newest.id, key: `${newest.id} ${closed}` };
 }
 
-/** Marks a thread read up to its newest reply while it is shown, once per
- * reply and per answer that closes there (readMark), also in a thread the
+/** Marks a thread read up to its newest reply while the person looks at it
+ * (useAttended), once per reply and per answer that closes there (readMark), also in a thread the
  * caller does not follow, so a push that waited for it does not go. */
 export function useThreadReadUpTo(channelId: string, rootId: string, replies: Message[]) {
   const { mutate } = useMarkThreadRead(channelId, rootId);
   const marked = useRef('');
+  const attended = useAttended();
   const { id, key } = readMark(replies) ?? { id: '', key: '' };
   useEffect(() => {
-    if (!id || key === marked.current) return;
+    if (!attended || !id || key === marked.current) return;
     marked.current = key;
     mutate(id);
-  }, [id, key, mutate]);
+  }, [attended, id, key, mutate]);
 }

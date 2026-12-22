@@ -8,3 +8,4 @@ export { MyStatusDialog, useMyStatusLabel } from './StatusMenu';
 export { typingEvent, useTypingSender } from './typing';
 export { TypingLine } from './TypingLine';
 export { useActivity } from './useActivity';
+export { useAttended } from './useAttended';

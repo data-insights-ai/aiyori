@@ -52,6 +52,9 @@ configure({ asyncUtilTimeout: 100_000 });
 // jsdom has no layout; the router's scroll restoration calls this.
 window.scrollTo = () => undefined;
 Element.prototype.scrollIntoView = () => undefined;
+// The window under test is the one in front (jsdom says so only while an
+// element has the focus); a test of one behind others spies on it.
+document.hasFocus = () => true;
 // The message feed's virtualizer scrolls its frame with it, which a test
 // can watch.
 Element.prototype.scrollTo = () => undefined;
