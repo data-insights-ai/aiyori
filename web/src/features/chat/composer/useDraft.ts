@@ -23,6 +23,7 @@ import {
   useKeptText,
   useOutgoing,
   useReplyField,
+  useUnknownCommand,
 } from './sending';
 import { useTouchLayout } from '../../../ui/media';
 import { composerPlace } from '../actions';
@@ -87,7 +88,7 @@ export function useDraft(p: DraftOf) {
   const attachmentIds = views.flatMap((v) => v.attachmentIds ?? []);
   const markdown = withAdded(text, views);
   const instead = insteadOf(views, { text, markdown, files: attachmentIds.length }, !!out.quoting);
-  const { send, unanswered } = useSending({
+  const { send, unknown, unanswered } = useSending({
     place,
     threadRootId,
     text,
@@ -104,6 +105,8 @@ export function useDraft(p: DraftOf) {
     reset,
   });
   return {
+    /** The question before a text that looks like a command goes out. */
+    unknown,
     views,
     sealed,
     files: attachmentIds.length,
@@ -131,7 +134,8 @@ export function useDraft(p: DraftOf) {
 }
 
 /** How the draft leaves as it stands now: an action may run it (a
- * command), send it instead or hold it back. */
+ * command), send it instead or hold it back, and what looks like a
+ * command that nothing ran is asked about first. */
 function useSending(d: {
   place: string;
   threadRootId: string | undefined;
@@ -152,6 +156,7 @@ function useSending(d: {
   const { sendAs, blocked } = d.instead;
   // The assistants the last message did not ask, for the status line.
   const [unanswered, setUnanswered] = useState<string[]>([]);
+  const unknown = useUnknownCommand(d.text);
   const empty = markdown.trim() === '' && attachmentIds.length === 0 && !out.quoting;
   const post = () => {
     // The draft empties as the message leaves, so what is written while it
@@ -185,12 +190,20 @@ function useSending(d: {
     if (d.busy || empty) return;
     // A command's answer is its own; files stay in the draft for the next message.
     if (!out.quoting && d.views.some((v) => v.intercept?.(d.text, ran) === true)) return;
-    if (blocked) return;
+    if (blocked || (!sendAs?.external && unknown.ask())) return;
     post();
   };
   return {
     send: useHeldSend(d.views, sendNow),
     unanswered,
+    /** The question before a text that looks like a command goes out. */
+    unknown: {
+      ...unknown,
+      send: () => {
+        unknown.close();
+        post();
+      },
+    },
   };
 }
 

@@ -668,7 +668,13 @@
       "emojiTab": "Emoji",
       "waiting": "Esperando la conexión. Su mensaje se enviará cuando vuelva a estar en línea.",
       "notSent": "Su mensaje a {{place}} no se ha enviado. El texto vuelve a estar allí en el campo de mensaje.",
-      "notSentOpen": "Abrir"
+      "notSentOpen": "Abrir",
+      "unknownCommand": {
+        "title": "Aquí no existe el comando /{{name}}",
+        "body": "¿Desea enviar el texto como mensaje? Todas las personas de esta conversación podrán leerlo.",
+        "send": "Enviar como mensaje",
+        "back": "Seguir escribiendo"
+      }
     },
     "notAsked": {
       "title": "Solo visible para usted",

@@ -4,3 +4,4 @@
 export { insteadOf, useHeldSend } from './instead';
 export { useOutgoing, useReplyField } from './outgoing';
 export { removeText, useKeptText } from './text';
+export { UnknownCommand, useUnknownCommand } from './UnknownCommand';

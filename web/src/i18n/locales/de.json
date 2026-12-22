@@ -668,7 +668,13 @@
       "emojiTab": "Emoji",
       "waiting": "Warten auf die Verbindung. Ihre Nachricht wird gesendet, sobald Sie wieder online sind.",
       "notSent": "Ihre Nachricht an {{place}} wurde nicht gesendet. Der Text steht dort wieder im Nachrichtenfeld.",
-      "notSentOpen": "Öffnen"
+      "notSentOpen": "Öffnen",
+      "unknownCommand": {
+        "title": "Den Befehl /{{name}} gibt es hier nicht",
+        "body": "Möchten Sie den Text als Nachricht senden? Alle in dieser Unterhaltung können ihn lesen.",
+        "send": "Als Nachricht senden",
+        "back": "Weiterschreiben"
+      }
     },
     "notAsked": {
       "title": "Nur für Sie sichtbar",

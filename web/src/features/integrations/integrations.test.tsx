@@ -184,10 +184,20 @@ test("an assistant's command answers only the caller and names the assistant", a
   expect(await screen.findByRole('alert')).toBeInTheDocument();
 });
 
-test('an unknown /word is posted as written; a command runs in a thread', async () => {
+test('an unknown /word asks before it is posted; a command runs in a thread', async () => {
   renderAt(`/channels/${engineering}?thread=${releaseThread}`);
   const text = await composer();
+  // A path is no command.
+  await userEvent.type(text, '/etc/hosts is wrong{Enter}');
+  expect(await within(await messages()).findByText('/etc/hosts is wrong')).toBeInTheDocument();
   await userEvent.type(text, '/nope not a command{Enter}');
+  const question = await screen.findByRole('dialog', { name: 'There is no command /nope here' });
+  await userEvent.click(within(question).getByRole('button', { name: 'Keep writing' }));
+  expect(fieldText(text)).toBe('/nope not a command');
+  expect(within(await messages()).queryByText('/nope not a command')).not.toBeInTheDocument();
+  await userEvent.type(text, '{Enter}');
+  await userEvent.click(await screen.findByRole('button', { name: 'Send as a message' }));
+  expect(fieldText(text)).toBe('');
   expect(await within(await messages()).findByText('/nope not a command')).toBeInTheDocument();
   const thread = screen.getByRole('region', { name: 'Thread' });
   await userEvent.type(within(thread).getByLabelText('Message the thread'), '/me waves{Enter}');

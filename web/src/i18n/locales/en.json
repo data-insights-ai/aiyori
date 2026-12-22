@@ -668,7 +668,13 @@
       "emojiTab": "Emoji",
       "waiting": "Waiting for the connection. Your message is sent once you are back online.",
       "notSent": "Your message to {{place}} was not sent. Its text is back in the message field there.",
-      "notSentOpen": "Open"
+      "notSentOpen": "Open",
+      "unknownCommand": {
+        "title": "There is no command /{{name}} here",
+        "body": "Do you want to send the text as a message? Everyone in this conversation can read it.",
+        "send": "Send as a message",
+        "back": "Keep writing"
+      }
     },
     "notAsked": {
       "title": "Only visible to you",

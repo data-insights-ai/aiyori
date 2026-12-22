@@ -10,6 +10,7 @@ import {
   ComposerNotes,
   WaitingNote,
 } from './ComposerNotes';
+import { UnknownCommand } from './sending';
 import { useDraft } from './useDraft';
 import { ComposerPicker } from './ComposerPicker';
 import { PriorityChosen, PriorityMenu } from '../priority';
@@ -93,6 +94,7 @@ export function Composer({
         sendError={d.out.error ?? d.views.find((v) => v.error)?.error ?? null}
         notes={parts(d.views, (v) => v.notes)}
       />
+      <UnknownCommand name={d.unknown.name} close={d.unknown.close} send={d.unknown.send} />
       <NotAskedStatus ids={d.unanswered} />
       {parts(d.views, (v) => v.below)}
     </form>

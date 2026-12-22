@@ -174,7 +174,8 @@ deleted message shows as **This message was deleted.**
   without text; its **×** takes it out again. A second GIF replaces the
   first. An email reply takes no GIF.
 - Type `/gif` and a word to find a GIF for your message.
-- Type `/` to see every command you can use.
+- Type `/` to see every command you can use. If a message starts with a
+  `/word` that is no command, Aiyori asks before it sends it.
 
 GIFs work only if an admin turned GIF search on.
 
