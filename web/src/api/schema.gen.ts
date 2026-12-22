@@ -6458,7 +6458,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the transcript of a past meeting into the channel.
-         * @description Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background, and a meeting already asked for is not imported twice; meeting_import.updated on the channel tells when it changes.
+         * @description Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background; meeting_import.updated on the channel tells when it changes. A meeting already asked for is not imported twice: the answer is its import as it stands, queued again when it had ended with an error.
          */
         post: operations["importMeetingTranscript"];
         delete?: never;
@@ -26290,7 +26290,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The import, queued. */
+            /** @description The import. */
             202: {
                 headers: {
                     [name: string]: unknown;

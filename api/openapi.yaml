@@ -10426,7 +10426,7 @@ paths:
       operationId: importMeetingTranscript
       summary: Bring the transcript of a past meeting into the channel.
       description: >-
-        Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background, and a meeting already asked for is not imported twice; meeting_import.updated on the channel tells when it changes.
+        Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background; meeting_import.updated on the channel tells when it changes. A meeting already asked for is not imported twice: the answer is its import as it stands, queued again when it had ended with an error.
       tags: [integrations]
       x-permission: the person who connected the feed, while they own or administer the channel
       requestBody:
@@ -10437,7 +10437,7 @@ paths:
               $ref: "#/components/schemas/MeetingImportRequest"
       responses:
         "202":
-          description: The import, queued.
+          description: The import.
           content:
             application/json:
               schema:

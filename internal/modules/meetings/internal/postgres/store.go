@@ -149,6 +149,21 @@ func (s *Store) InsertImport(ctx context.Context, i meetings.Import) (bool, erro
 	return n == 1, mapErr(err)
 }
 
+// ImportOf implements meetings.Store.
+func (s *Store) ImportOf(ctx context.Context, feedID uuid.UUID, meeting string) (meetings.Import, error) {
+	r, err := s.q(ctx).ImportOf(ctx, gen.ImportOfParams{FeedID: feedID, MeetingID: meeting})
+	if err != nil {
+		return meetings.Import{}, mapErr(err)
+	}
+	return toImport(r), nil
+}
+
+// RequeueImport implements meetings.Store.
+func (s *Store) RequeueImport(ctx context.Context, id, keyID uuid.UUID, at time.Time) (bool, error) {
+	n, err := s.q(ctx).RequeueImport(ctx, gen.RequeueImportParams{ID: id, KeyID: ptr(keyID), At: &at})
+	return n == 1, err
+}
+
 // ClaimDueImport implements meetings.Store.
 func (s *Store) ClaimDueImport(ctx context.Context, now, leaseUntil time.Time, messageID uuid.UUID) (meetings.Import, bool, error) {
 	rows, err := s.q(ctx).ClaimDueImport(ctx, gen.ClaimDueImportParams{LeaseUntil: &leaseUntil, MessageID: &messageID, Now: &now})

@@ -199,6 +199,7 @@ func imports(t *testing.T, open Opener) {
 		t.Errorf("up to the limit: %+v", page)
 	}
 	importClaimed(t, s, sooner, later)
+	importAskedAgain(t, s, sooner, later)
 	importInstance(t, s, sooner, later)
 	importsPruned(t, s, f, sooner, later)
 }
@@ -249,6 +250,46 @@ func importClaimed(t *testing.T, s meetings.Store, sooner, later meetings.Import
 	}
 	if i, ok, _ := s.ClaimDueImport(ctx, at.Add(2*time.Hour), at.Add(3*time.Hour), uuid.NewV7()); ok {
 		t.Errorf("a finished import was due: %+v", i)
+	}
+}
+
+// importAskedAgain: one that ended with an error is queued again under its
+// message id for the key that asks now; a pending one is left alone, and
+// so is one that ended well.
+func importAskedAgain(t *testing.T, s meetings.Store, failed, pending meetings.Import) {
+	ctx := t.Context()
+	key, due := uuid.NewV7(), at.Add(-time.Hour)
+	for name, id := range map[string]uuid.UUID{"pending": pending.ID, "unknown": uuid.NewV7()} {
+		if again, err := s.RequeueImport(ctx, id, key, due); err != nil || again {
+			t.Errorf("queued one that is %s: %v, %v", name, again, err)
+		}
+	}
+	before, err := s.ImportOf(ctx, failed.FeedID, failed.MeetingID)
+	if err != nil || before.ID != failed.ID {
+		t.Fatalf("the feed's import: %+v, %v", before, err)
+	}
+	if again, err := s.RequeueImport(ctx, failed.ID, key, due); err != nil || !again {
+		t.Fatalf("asked again: %v, %v", again, err)
+	}
+	got, err := s.ImportOf(ctx, failed.FeedID, failed.MeetingID)
+	if err != nil || got.Status != meetings.ImportPending || got.Attempts != 0 || got.Error != "" || got.KeyID != key ||
+		got.MessageID != before.MessageID || !sameTime(got.NextAttemptAt, &due) || !got.UpdatedAt.Equal(due) {
+		t.Errorf("queued again: %+v, %v", got, err)
+	}
+	lease := at.Add(-30 * time.Minute)
+	claimed, ok, err := s.ClaimDueImport(ctx, due, lease, uuid.NewV7())
+	if err != nil || !ok || claimed.ID != failed.ID {
+		t.Fatalf("due again: %+v, %v, %v", claimed, ok, err)
+	}
+	claimed.Status, claimed.NextAttemptAt = meetings.ImportImported, nil
+	if err := s.FinishImport(ctx, claimed, lease); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := s.RequeueImport(ctx, failed.ID, uuid.UUID{}, due); err != nil || again {
+		t.Errorf("queued one that ended well: %v, %v", again, err)
+	}
+	if _, err := s.ImportOf(ctx, failed.FeedID, "meeting-none"); !errors.Is(err, meetings.ErrNotFound) {
+		t.Errorf("a meeting nobody asked for: %v", err)
 	}
 }
 
