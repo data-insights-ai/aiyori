@@ -366,6 +366,8 @@ type fakeAccounts struct {
 	mu       sync.Mutex
 	kinds    map[uuid.UUID]identity.Kind
 	disabled map[uuid.UUID]bool
+	// erased are the accounts an erasure left, disabled and without address.
+	erased map[uuid.UUID]bool
 	// admins are the accounts that are admins.
 	admins map[uuid.UUID]bool
 	made   []uuid.UUID
@@ -392,6 +394,19 @@ func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (iden
 		return identity.Principal{UserID: userID, Role: identity.RoleAdmin}, nil
 	}
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (a *fakeAccounts) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+		if a.erased[id] {
+			out[i].Email = ""
+		}
+	}
+	return out, nil
 }
 
 func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {

@@ -279,7 +279,11 @@ func (s *Service) fail(ctx context.Context, w workflows.Workflow, from, at workf
 	next := at
 	next.State, next.Error, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunFailed, code, time.Time{}, now, now
 	ev := workflows.RunEventOf(next)
-	ev.Notices = workflows.RunFailedNotice(w, code, now)
+	notices, err := s.p.Definitions.ToLiving(ctx, workflows.RunFailedNotice(w, code, now))
+	if err != nil {
+		return err
+	}
+	ev.Notices = notices
 	ev.Acted = acted
 	if err := settled(s.move(ctx, next, from, records, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)

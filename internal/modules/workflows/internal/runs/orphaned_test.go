@@ -3,11 +3,13 @@
 package runs_test
 
 import (
+	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 const hookPost = `{"trigger":{"kind":"webhook"},"steps":[{"id":"p","kind":"post","text":"hi"}]}`
@@ -135,5 +137,38 @@ func TestALostOwnersOpenQuestionCloses(t *testing.T) {
 	}
 	if !w.chat.askOf(msg).closed || w.chat.isMember(w.channel, account) {
 		t.Errorf("closed %v, still a member %v", w.chat.askOf(msg).closed, w.chat.isMember(w.channel, account))
+	}
+}
+
+// An erased account is told nothing, neither of the pause its
+// account.disabled makes nor of a run that fails for want of its owner: a
+// notice could be stored after the deletion cleared theirs. A disabled
+// person, who may come back, is told.
+func TestAnErasedOwnerIsToldNothing(t *testing.T) {
+	for name, erased := range map[string]bool{"erased": true, "disabled": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.chat.members[w.channel][w.other] = chat.RoleOwner
+			paused := w.create(hookPost)
+			failing := w.create(hookPost)
+			if err := w.runs.WebhookReceived(t.Context(), failing.ID, w.integrations.Receive(failing.ID, `{}`)); err != nil {
+				t.Fatal(err)
+			}
+			w.accounts.disable(w.owner)
+			w.accounts.erased = map[uuid.UUID]bool{w.owner: erased}
+			w.work()
+			if err := w.runs.OwnerDisabled(t.Context(), w.owner); err != nil {
+				t.Fatal(err)
+			}
+			for _, source := range []notify.Source{workflows.SourceWorkflowPaused, workflows.SourceWorkflowRunFailed} {
+				toOwner := slices.ContainsFunc(w.noticesFrom(source), func(r notify.Request) bool { return r.Recipients[0].UserID == w.owner })
+				if toOwner == erased {
+					t.Errorf("%s: the owner is told: %v", source, toOwner)
+				}
+			}
+			if w.orphanedNotices(paused) == 0 {
+				t.Error("the other owner heard nothing")
+			}
+		})
 	}
 }

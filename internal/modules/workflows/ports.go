@@ -313,6 +313,8 @@ type Chat interface {
 // answers it.
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// AccountsOf are the accounts of ids that exist, erased ones too.
+	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	// PrincipalOf is the account as it would authenticate now: whether a
 	// workspace workflow's enabler is still an admin, an owner still one.
