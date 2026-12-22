@@ -68,9 +68,13 @@ export const people = {
       guests: true,
     },
   ],
-  // A time zone for a new profile, and the offer to follow the device's.
+  // The offer to follow the device's time zone.
   notices: [
     lazyRouteComponent(() => import('./preferences/region/TimeZoneOffer'), 'TimeZoneOffer'),
+  ],
+  // A time zone for a profile without one.
+  background: [
+    lazyRouteComponent(() => import('./preferences/region/TakeTimeZone'), 'TakeTimeZone'),
   ],
   realtime: { keys: peopleEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../../api/client';
 import { renderChat } from '../../../chat/testing';
+import { TakeTimeZone } from './TakeTimeZone';
 import { TimeZoneOffer } from './TimeZoneOffer';
 import { useTimeZone } from '../..';
 import { zoned } from '../../../../ui/when';
@@ -17,6 +18,7 @@ function Clock() {
   const at = (d: Date) => d.toLocaleTimeString('en-GB', { ...zone, timeStyle: 'short' });
   return (
     <>
+      <TakeTimeZone />
       <TimeZoneOffer />
       <p>{`winter ${at(winter)}, summer ${at(summer)}`}</p>
     </>
