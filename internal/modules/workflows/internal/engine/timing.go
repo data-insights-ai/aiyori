@@ -34,22 +34,43 @@ func NextFire(trigger map[string]any, after time.Time) (time.Time, bool) {
 	days := texts(trigger["weekdays"])
 	day, byDay := number(trigger["dayOfMonth"])
 	local := after.In(zone)
+	// The days are counted in UTC, which has every midnight; a zone whose
+	// clocks change at midnight does not, and would skip or shift a day.
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 	for d := range horizon {
-		date := time.Date(local.Year(), local.Month(), local.Day()+d, 0, 0, 0, 0, zone)
+		date := today.AddDate(0, 0, d)
 		if byDay && date.Day() != day {
 			continue
 		}
 		if !byDay && len(days) > 0 && !slices.Contains(days, weekday(date)) {
 			continue
 		}
+		// A time the clocks skip moves past a later one of the day.
+		var first time.Time
 		for _, c := range times {
-			at := time.Date(date.Year(), date.Month(), date.Day(), c/60, c%60, 0, 0, zone)
-			if at.After(after) {
-				return at.UTC(), true
+			at := onDay(date, c, zone)
+			if at.After(after) && (first.IsZero() || at.Before(first)) {
+				first = at
 			}
+		}
+		if !first.IsZero() {
+			return first.UTC(), true
 		}
 	}
 	return time.Time{}, false
+}
+
+// onDay is the time of day clock, in minutes after midnight, on date in
+// zone. A time the clocks skip that day is as much later as they skip: 02:30
+// is 03:30 when they go from 02:00 to 03:00. One they repeat is the first.
+func onDay(date time.Time, clock int, zone *time.Location) time.Time {
+	wall := date.Add(time.Duration(clock) * time.Minute)
+	at := time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), 0, 0, zone)
+	if at.Hour() == wall.Hour() && at.Minute() == wall.Minute() {
+		return at
+	}
+	_, before := at.Add(-24 * time.Hour).Zone()
+	return wall.Add(-time.Duration(before) * time.Second).In(zone)
 }
 
 // WaitUntil is when a wait step that starts at now ends: after its
