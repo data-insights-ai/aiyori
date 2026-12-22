@@ -255,14 +255,14 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	n := 0
+	var errs []error
 	for _, f := range unfollowed {
+		// One that fails keeps nobody in another channel.
 		gone, err := s.leave(ctx, f, nil, true)
-		if err != nil {
-			return n, err
-		}
+		errs = append(errs, err)
 		n += gone
 	}
-	return n, nil
+	return n, errors.Join(errs...)
 }
 
 // followed reports whether the channel follows the group and its members
