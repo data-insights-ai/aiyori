@@ -200,12 +200,14 @@ ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 -- Workflows with a schedule trigger whose next time is unknown, of an
 -- older version, or due: candidates, read without a lock. A workspace
 -- workflow has no owner; it fires in every channel with its label.
+-- skip are those this round could not fire.
 SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
+  AND w.id <> ALL(sqlc.arg(skip)::uuid[])
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
 

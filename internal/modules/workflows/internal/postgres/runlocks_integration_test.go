@@ -160,14 +160,14 @@ func TestAWorkspaceScheduleFiresOncePerChannel(t *testing.T) {
 	}
 	first := hold(t, pool)
 	lockRuns(t, first, w.ID)
-	var claimed bool
+	var claimed uuid.UUID
 	var started []workflows.Run
 	var err error
-	waitFor(t, pool, first, func() { claimed, started, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), fire) })
-	if err != nil || !claimed || len(started) != 2 || started[0].ChannelID == started[1].ChannelID {
+	waitFor(t, pool, first, func() { claimed, started, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), nil, fire) })
+	if err != nil || claimed != w.ID || len(started) != 2 || started[0].ChannelID == started[1].ChannelID {
 		t.Fatalf("fired: %v %+v %v", claimed, started, err)
 	}
-	if claimed, _, err := store.DueSchedule(ctx, runsAt.Add(time.Minute), fire); err != nil || claimed {
+	if claimed, _, err := store.DueSchedule(ctx, runsAt.Add(time.Minute), nil, fire); err != nil || claimed != (uuid.UUID{}) {
 		t.Errorf("again: %v %v", claimed, err)
 	}
 }
@@ -201,16 +201,16 @@ func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	fired := 0
-	var claimed bool
+	var claimed uuid.UUID
 	var err error
 	waitFor(t, pool, first, func() {
-		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute),
+		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), nil,
 			func(workflows.Workflow, time.Time, bool) (time.Time, []workflows.Start, error) {
 				fired++
 				return runsAt.Add(10 * time.Minute), nil, nil
 			})
 	})
-	if err != nil || claimed || fired != 0 {
+	if err != nil || claimed != (uuid.UUID{}) || fired != 0 {
 		t.Errorf("the second round: claimed %v, fired %d, %v; want nothing", claimed, fired, err)
 	}
 }

@@ -5,6 +5,7 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -200,35 +201,38 @@ func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Cont
 // different rows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
-	if _, err := s.p.Store.WakeRuns(ctx, now, maxPerRound); err != nil {
-		return err
-	}
-	if err := s.endOverdue(ctx, now); err != nil {
-		return err
-	}
-	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
-		return err
-	}
-	err := errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, uuid.UUID{}, now))
+	// Each part goes on whatever another met: a run or a schedule that keeps
+	// failing never stops the other workflows.
+	_, waking := s.p.Store.WakeRuns(ctx, now, maxPerRound)
+	overdue := s.endOverdue(ctx, now)
+	_, idle := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound)
+	err := errors.Join(waking, overdue, idle, s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, uuid.UUID{}, now))
 	s.measure(ctx, now)
 	return err
 }
 
-// fireDue fires the schedules that are due, up to maxPerRound.
+// fireDue fires the schedules that are due, up to maxPerRound. One that
+// fails stays due for the next round, and the others fire.
 func (s *Service) fireDue(ctx context.Context, now time.Time) error {
+	fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
+		return s.fire(ctx, w, due, current, now)
+	}
+	var failed []uuid.UUID
+	var errs []error
 	for range maxPerRound {
-		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
-			return s.fire(ctx, w, due, current, now)
+		id, started, err := s.p.Store.DueSchedule(ctx, now, failed, fire)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("schedule of workflow %s: %w", id, err))
+			failed = append(failed, id)
 		}
-		claimed, started, err := s.p.Store.DueSchedule(ctx, now, fire)
-		if err != nil || !claimed {
-			return err
+		if id == (uuid.UUID{}) {
+			break // none is due, or they cannot be read
 		}
 		for _, r := range started {
 			s.recordStart(ctx, r)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // idleAfter is how long a running run may go unmoved before the round

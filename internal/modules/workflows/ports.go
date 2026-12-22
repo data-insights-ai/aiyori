@@ -252,8 +252,10 @@ type RunStore interface {
 	// was enabled. It stores the next time fire returns and inserts each
 	// run it returns within that run's limits, as InsertRun does (one per
 	// labeled channel for a workspace workflow, each its own job),
-	// returning those that were added. False when none was due.
-	DueSchedule(ctx context.Context, now time.Time, fire Fire) (bool, []Run, error)
+	// returning those that were added. It returns the workflow claimed, zero
+	// when none was due but those of skip; with an error the one that
+	// failed, whose schedule stays due, so the caller goes on past it.
+	DueSchedule(ctx context.Context, now time.Time, skip []uuid.UUID, fire Fire) (uuid.UUID, []Run, error)
 	// SetAccount gives the workflow its service account unless it has one,
 	// and returns the one it has; ErrNotFound when the workflow is gone.
 	SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error)

@@ -307,28 +307,47 @@ func proposingSchedule(t *testing.T, s workflows.Store) workflows.Workflow {
 func schedules(t *testing.T, s workflows.Store) {
 	w := proposingSchedule(t, s)
 	var calls []fired
-	claimed, started, err := s.DueSchedule(t.Context(), runAt, firing(t, w, runAt, &calls))
-	if err != nil || !claimed || len(started) != 0 || len(calls) != 1 || calls[0].current {
+	claimed, started, err := s.DueSchedule(t.Context(), runAt, nil, firing(t, w, runAt, &calls))
+	if err != nil || claimed != w.ID || len(started) != 0 || len(calls) != 1 || calls[0].current {
 		t.Fatalf("the first round sets the time: %v %+v %v %+v", claimed, started, err, calls)
 	}
 	early := runAt.Add(time.Minute)
 	nothingDue(t, s, early, firing(t, w, early, &calls), "before the time")
 	later := runAt.Add(5 * time.Minute)
-	claimed, started, err = s.DueSchedule(t.Context(), later, firing(t, w, later, &calls))
-	if err != nil || !claimed || len(started) != 1 || started[0].State != workflows.RunRunning {
+	claimed, started, err = s.DueSchedule(t.Context(), later, nil, firing(t, w, later, &calls))
+	if err != nil || claimed != w.ID || len(started) != 1 || started[0].State != workflows.RunRunning {
 		t.Errorf("at the time: %v %+v %v", claimed, started, err)
 	}
 	if len(calls) != 2 || !calls[1].current {
 		t.Errorf("calls %+v", calls)
 	}
 	nothingDue(t, s, later, firing(t, w, later, &calls), "again at the same time")
+	failingSchedule(t, s, w, later.Add(5*time.Minute))
+}
+
+// failingSchedule: a schedule that fails to fire is named, stays due, and
+// is left out where the caller skips it.
+func failingSchedule(t *testing.T, s workflows.Store, w workflows.Workflow, at time.Time) {
+	t.Helper()
+	broken := errors.New("broken")
+	fail := func(workflows.Workflow, time.Time, bool) (time.Time, []workflows.Start, error) {
+		return time.Time{}, nil, broken
+	}
+	for range 2 {
+		if id, _, err := s.DueSchedule(t.Context(), at, nil, fail); !errors.Is(err, broken) || id != w.ID {
+			t.Errorf("a failing schedule: %v %v", id, err)
+		}
+	}
+	if id, _, err := s.DueSchedule(t.Context(), at, []uuid.UUID{w.ID}, fail); err != nil || id != (uuid.UUID{}) {
+		t.Errorf("skipped: %v %v", id, err)
+	}
 }
 
 // nothingDue checks that a round at now claims no schedule.
 func nothingDue(t *testing.T, s workflows.Store, now time.Time, fire workflows.Fire, when string) {
 	t.Helper()
-	claimed, _, err := s.DueSchedule(t.Context(), now, fire)
-	if err != nil || claimed {
+	claimed, _, err := s.DueSchedule(t.Context(), now, nil, fire)
+	if err != nil || claimed != (uuid.UUID{}) {
 		t.Errorf("%s: %v %v", when, claimed, err)
 	}
 }

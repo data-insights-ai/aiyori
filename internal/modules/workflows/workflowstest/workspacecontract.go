@@ -117,8 +117,8 @@ func workspaceSchedule(t *testing.T, s workflows.Store, enqueued func() []uuid.U
 		}
 	}
 	enqueued()
-	claimed, started, err := s.DueSchedule(t.Context(), runAt, fire(false))
-	if err != nil || !claimed {
+	claimed, started, err := s.DueSchedule(t.Context(), runAt, nil, fire(false))
+	if err != nil || claimed != w.ID {
 		t.Fatalf("claimed %v %v", claimed, err)
 	}
 	// The trigger key is the workflow's per event: the second channel's
@@ -127,8 +127,8 @@ func workspaceSchedule(t *testing.T, s workflows.Store, enqueued func() []uuid.U
 	if len(started) != 1 || len(enqueued()) != 1 {
 		t.Errorf("one key, one run: %+v", started)
 	}
-	claimed, started, err = s.DueSchedule(t.Context(), runAt.Add(5*time.Minute), fire(true))
-	if err != nil || !claimed || len(started) != 2 || len(enqueued()) != 2 {
+	claimed, started, err = s.DueSchedule(t.Context(), runAt.Add(5*time.Minute), nil, fire(true))
+	if err != nil || claimed != w.ID || len(started) != 2 || len(enqueued()) != 2 {
 		t.Errorf("the next time, a key per channel: %v %+v %v", claimed, started, err)
 	}
 }

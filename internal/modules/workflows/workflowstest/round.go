@@ -125,11 +125,11 @@ func (s *Store) FailedInARow(_ context.Context, workflowID, channelID uuid.UUID,
 }
 
 // DueSchedule implements workflows.RunStore.
-func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {
+func (s *Store) DueSchedule(_ context.Context, now time.Time, skip []uuid.UUID, fire workflows.Fire) (uuid.UUID, []workflows.Run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, w := range s.workflows {
-		if !scheduled(w) {
+		if !scheduled(w) || slices.Contains(skip, w.ID) {
 			continue
 		}
 		sc, known := s.schedules[w.ID]
@@ -148,7 +148,7 @@ func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fir
 		next, starts, err := fire(clone(w), sc.due, current)
 		s.mu.Lock()
 		if err != nil {
-			return true, nil, err
+			return w.ID, nil, err
 		}
 		if s.schedules == nil {
 			s.schedules = map[uuid.UUID]schedule{}
@@ -158,15 +158,15 @@ func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fir
 		for _, st := range starts {
 			r, added, err := s.insertRun(st.Run, st.Limits)
 			if err != nil {
-				return true, started, err
+				return w.ID, started, err
 			}
 			if added {
 				started = append(started, r)
 			}
 		}
-		return true, started, nil
+		return w.ID, started, nil
 	}
-	return false, nil, nil
+	return uuid.UUID{}, nil, nil
 }
 
 // scheduled reports whether w is a workflow that acts whose trigger is a

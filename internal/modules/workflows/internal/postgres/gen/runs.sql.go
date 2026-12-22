@@ -397,20 +397,23 @@ JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
 WHERE w.enabled AND w.deleted_at IS NULL AND (w.owner_id IS NOT NULL OR w.scope IN ('workspace', 'person')) AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $1)
+  AND w.id <> ALL($2::uuid[])
 ORDER BY s.due_at NULLS FIRST, w.id
-LIMIT $2
+LIMIT $3
 `
 
 type DueSchedulesParams struct {
 	Now          time.Time
+	Skip         []uuid.UUID
 	MaxWorkflows int32
 }
 
 // Workflows with a schedule trigger whose next time is unknown, of an
 // older version, or due: candidates, read without a lock. A workspace
 // workflow has no owner; it fires in every channel with its label.
+// skip are those this round could not fire.
 func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, dueSchedules, arg.Now, arg.MaxWorkflows)
+	rows, err := q.db.Query(ctx, dueSchedules, arg.Now, arg.Skip, arg.MaxWorkflows)
 	if err != nil {
 		return nil, err
 	}
