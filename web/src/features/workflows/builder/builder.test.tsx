@@ -642,3 +642,29 @@ test('leaving while a version is saved leaves no draft of it behind', async () =
     expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
   });
 });
+
+test("a call's body: a removed field's name is free again, and typing past a name loses nothing", async () => {
+  const page = await edit({
+    trigger: member,
+    steps: [
+      { id: 'c', kind: 'call', url: 'https://example.org/hook', fields: { name: 'Ada', b: 'x' } },
+    ],
+  });
+  const form = within(step(page, 1));
+  const name = (n: number) => form.getByRole('textbox', { name: `Name of field ${String(n)}` });
+  const value = (n: number) => form.getByRole('textbox', { name: `Value of field ${String(n)}` });
+  await userEvent.clear(name(2));
+  await userEvent.type(name(2), 'name');
+  expect(name(2)).toHaveAccessibleDescription(/has this name already/);
+  expect(value(1)).toHaveValue('Ada');
+  expect(value(2)).toHaveValue('x');
+  await userEvent.type(name(2), '2');
+  const add = form.getByRole('button', { name: /^Add/ });
+  await userEvent.click(add);
+  await userEvent.type(value(3), 'three');
+  await userEvent.click(form.getAllByRole('button', { name: 'Remove name' })[0] as HTMLElement);
+  await userEvent.click(add);
+  await userEvent.type(value(3), 'four');
+  const def = await save(page);
+  expect(def?.steps[0]).toMatchObject({ fields: { name2: 'x', field3: 'three', field4: 'four' } });
+});

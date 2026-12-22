@@ -4886,7 +4886,8 @@
       "unknownAgent": "An agent you cannot see",
       "newOwnTitle": "New workflow of your own",
       "fieldName": "Name of field {{n}}",
-      "fieldValue": "Value of field {{n}}"
+      "fieldValue": "Value of field {{n}}",
+      "fieldTwice": "A field above has this name already; this one is not sent."
     },
     "problem": {
       "autonomy": "Act or propose.",

@@ -4886,7 +4886,8 @@
       "unknownAgent": "Un agente que usted no ve",
       "newOwnTitle": "Nuevo flujo de trabajo propio",
       "fieldName": "Nombre del campo {{n}}",
-      "fieldValue": "Valor del campo {{n}}"
+      "fieldValue": "Valor del campo {{n}}",
+      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía."
     },
     "problem": {
       "autonomy": "Actuar o proponer.",

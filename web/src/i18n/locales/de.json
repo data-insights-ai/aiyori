@@ -4886,7 +4886,8 @@
       "unknownAgent": "Ein Agent, den Sie nicht sehen",
       "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
-      "fieldValue": "Wert von Feld {{n}}"
+      "fieldValue": "Wert von Feld {{n}}",
+      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet."
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
