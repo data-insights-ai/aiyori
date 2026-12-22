@@ -2830,7 +2830,9 @@ kubectl -n aiyori delete job/audit-prune configmap/audit-prune-cut
 The CronJob `audit-verify` checks the chain on the first of each month
 against the head the last deploy kept. `deploy.sh` makes it of the Job of
 that name, so an overlay's changes hold for both. A check that fails starts
-again until it verifies, and `AuditVerifyFailing` fires after an hour.
+again until it verifies, and `AuditVerifyFailing` fires after an hour. The
+head kept before stays in the record until a deploy's check passed; a
+deploy that fails puts it back for the monthly one.
 
 Monitoring is the Compose host's ("Monitoring"), with these differences:
 

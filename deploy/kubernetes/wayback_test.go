@@ -240,7 +240,7 @@ func TestDeployRefusesARecordWithForeignValues(t *testing.T) {
 	t.Parallel()
 	const hostile = `7:old:ab01:1","version":"v9.9.9`
 	for path, value := range map[string]string{
-		"data.audit-head": hostile, "data.previous-audit-head": hostile, "data.backup-audit-head": hostile, "data.replaced-audit-head": hostile,
+		"data.audit-head": hostile, "data.previous-audit-head": hostile, "data.backup-audit-head": hostile, "data.replaced-audit-head": hostile, "data.held-audit-head": hostile,
 		"data.previous-version": "v0.1.35\n  audit-head: x", "data.previous-stopped": "yes\"", "data.redis-acl": `1", "version": "v9.9.9`,
 	} {
 		for _, command := range []string{"", "rollback", "restore"} {
@@ -301,6 +301,43 @@ func TestDeployStartsTheChainAnewOnlyAfterARestore(t *testing.T) {
 			}
 			waivedAnchor(t, out, applied, env != nil)
 		})
+	}
+}
+
+// The head kept before survives a check that does not pass, also where the
+// operator's word lets the chain start anew: a failure puts it back where
+// the monthly check reads it, and a deploy that nothing could end leaves it
+// in the record, from where the next one takes it.
+func TestDeployKeepsTheHeadUntilTheChainPassed(t *testing.T) {
+	t.Parallel()
+	for name, noPlatform := range map[string]bool{"on a shared platform": false, "in a namespace of its own": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := wayBack("", "")
+			d.version, d.env, d.noPlatform = "v0.3.0", []string{"DATABASE_RESTORED=yes"}, noPlatform
+			d.wantOK, d.failJob = false, "audit-verify"
+			calls, out, applied := d.runApplying(t)
+			if strings.Contains(out, "WITHOUT AN ANCHOR") || strings.Contains(applied, "reason: AuditAnchorWaived") {
+				t.Errorf("said the anchor was waived by a check that failed:\n%s", out)
+			}
+			_, after, _ := strings.Cut(calls, "wait --for=condition=complete job/audit-verify")
+			if !noPlatform {
+				if got := anchors(after); !slices.Equal(got, []string{"7:new:ab01:1"}) {
+					t.Errorf("put back %v", got)
+				}
+				return
+			}
+			inOrder(t, calls, `patch configmap release --type merge -p {"data":{"audit-head":"","held-audit-head":"7:new:ab01:1"}}`,
+				"job/audit-verify", `patch configmap release --type merge -p {"data":{"audit-head":"7:new:ab01:1","held-audit-head":""}}`)
+		})
+	}
+	cut := wayBack("", "")
+	cut.version, cut.noPlatform, cut.fields["data.audit-head"], cut.fields["data.held-audit-head"] = "v0.3.0", true, "", "7:new:ab01:1"
+	calls, out, applied := cut.runApplying(t)
+	waivedAnchor(t, out, applied, false)
+	inOrder(t, calls, `patch configmap release --type merge -p {"data":{"audit-head":"7:new:ab01:1"`, "job/audit-verify")
+	if record := lastRecord(t, applied); record.Data["held-audit-head"] != "" || record.Data["audit-head"] != "7:1:ab01:1" {
+		t.Errorf("record: %v", record.Data)
 	}
 }
 
