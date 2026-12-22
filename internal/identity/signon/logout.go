@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,7 +54,7 @@ const (
 // SignOnLogoutURL is the back-channel logout URI admins register at a
 // provider, one per provider as the redirect URI is.
 func (s *Service) SignOnLogoutURL(providerID uuid.UUID) string {
-	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", providerID.String(), "logout").String()
+	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", url.PathEscape(providerID.String()), "logout").String()
 }
 
 // LogoutByProvider ends the sessions a provider's back-channel logout token

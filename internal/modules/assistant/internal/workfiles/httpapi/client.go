@@ -84,7 +84,7 @@ func (c *Client) Attach(ctx context.Context, runID uuid.UUID, paths []string) ([
 func (c *Client) Attachment(ctx context.Context, runID, file uuid.UUID) (workfiles.Attachment, error) {
 	var out workfiles.Attachment
 	header := http.Header{}
-	err := c.do(ctx, http.MethodGet, c.runURL(runID, "attachments", file.String()), nil, header, &out.Content, workfiles.MaxFileBytes)
+	err := c.do(ctx, http.MethodGet, c.runURL(runID, "attachments", url.PathEscape(file.String())), nil, header, &out.Content, workfiles.MaxFileBytes)
 	out.Name, _ = url.PathUnescape(header.Get(nameHeader))
 	out.ContentType = header.Get(typeHeader)
 	return out, err
@@ -95,7 +95,7 @@ func (c *Client) Contents(ctx context.Context, sandboxRunID uuid.UUID) ([]workfi
 	var out struct {
 		Files []workfiles.Content `json:"files"`
 	}
-	u := c.base.JoinPath("internal", "assistant-commands", sandboxRunID.String(), "workspace")
+	u := c.base.JoinPath("internal", "assistant-commands", url.PathEscape(sandboxRunID.String()), "workspace")
 	err := c.do(ctx, http.MethodGet, u, nil, nil, &out, c.bounds.MaxBytes*4/3+1<<20)
 	return out.Files, err
 }
@@ -112,11 +112,12 @@ func (c *Client) Apply(ctx context.Context, sandboxRunID uuid.UUID, puts []workf
 	if err != nil {
 		return err
 	}
-	return c.do(ctx, http.MethodPut, c.base.JoinPath("internal", "assistant-commands", sandboxRunID.String(), "workspace"), body, nil, nil, 0)
+	return c.do(ctx, http.MethodPut, c.base.JoinPath("internal", "assistant-commands", url.PathEscape(sandboxRunID.String()), "workspace"), body, nil, nil, 0)
 }
 
 func (c *Client) runURL(runID uuid.UUID, parts ...string) *url.URL {
-	return c.base.JoinPath(append([]string{"internal", "assistant-runs", runID.String()}, parts...)...)
+	path := append([]string{"internal", "assistant-runs", url.PathEscape(runID.String())}, parts...)
+	return c.base.JoinPath(path...) //nolint:gosec // parts are constants and escaped IDs
 }
 
 // do sends a request and reads its answer within limit: into out as JSON,

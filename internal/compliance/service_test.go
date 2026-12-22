@@ -5,6 +5,7 @@ package compliance_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"slices"
 	"testing"
@@ -222,7 +223,10 @@ func TestTheExportIsTheCallersOwn(t *testing.T) {
 	if err != nil || e.Account.User.ID != p.UserID {
 		t.Fatalf("export %+v, %v", e.Account, err)
 	}
-	for m := range e.Messages {
+	for m, err := range e.Messages {
+		if err != nil {
+			t.Fatal(err)
+		}
 		if m.AuthorID != p.UserID {
 			t.Errorf("someone else's message %+v", m)
 		}
@@ -247,7 +251,10 @@ type fields map[string][]any
 
 func (f fields) Items(name string, items iter.Seq2[any, error]) {
 	var all []any
-	for v := range items {
+	for v, err := range items {
+		if err != nil { // the writer has no test to fail: a read error must not count as an item
+			panic(fmt.Sprintf("%s: %v", name, err))
+		}
 		all = append(all, v)
 	}
 	f[name] = all

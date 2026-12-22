@@ -86,7 +86,7 @@ type SignOnOptions struct {
 // one per provider, so an answer at one provider's URL cannot complete
 // another's sign-in (RFC 9207 mix-up; rho-kit's Flow checks the path).
 func (s *Service) SignOnRedirectURL(providerID uuid.UUID) string {
-	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", providerID.String(), "callback").String()
+	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", url.PathEscape(providerID.String()), "callback").String()
 }
 
 // PublicSignOn lists the providers for the sign-in page; it checks no

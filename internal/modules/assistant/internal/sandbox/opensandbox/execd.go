@@ -218,7 +218,7 @@ func read(r io.Reader) (sandbox.SandboxResult, error) {
 }
 
 func (e *execd) request(ctx context.Context, method, p string, body io.Reader) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, method, e.base.JoinPath(p).String(), body)
+	req, err := http.NewRequestWithContext(ctx, method, e.base.JoinPath(p).String(), body) //nolint:gosec // p is one of this file's constant paths
 	if err != nil {
 		return nil, err
 	}

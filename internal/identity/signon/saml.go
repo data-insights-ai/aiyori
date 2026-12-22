@@ -94,13 +94,13 @@ func (p SignOnProvider) Enabled() bool {
 // SAMLEntityID is the service provider's entity ID for a provider, the
 // URL of its metadata: admins give it to the identity provider.
 func (s *Service) SAMLEntityID(providerID uuid.UUID) string {
-	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", providerID.String(), "saml", "metadata").String()
+	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", url.PathEscape(providerID.String()), "saml", "metadata").String()
 }
 
 // SAMLACSURL is the provider's AssertionConsumerService, one per
 // provider, so one provider's answer cannot complete another's sign-in.
 func (s *Service) SAMLACSURL(providerID uuid.UUID) string {
-	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", providerID.String(), "saml", "acs").String()
+	return s.kernel.Settings().PublicURL.JoinPath("/api/v1/sign-on/providers", url.PathEscape(providerID.String()), "saml", "acs").String()
 }
 
 // FinishSAMLSignOn completes a SAML sign-in from the answer the identity
