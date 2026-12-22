@@ -31,17 +31,25 @@ test('settings that cannot be read say so, and Try again reads them', async () =
   expect(await screen.findByRole('heading', { name: 'What notifies you' })).toBeInTheDocument();
 });
 
-test('hours that differ by day are shown, and stay when something else is saved', async () => {
-  const days = [
-    { day: 'monday' as const, start: '09:00', end: '17:00' },
-    { day: 'tuesday' as const, start: '09:00', end: '17:00' },
-    { day: 'friday' as const, start: '08:00', end: '12:30' },
-  ];
+const days = [
+  { day: 'monday' as const, start: '09:00', end: '17:00' },
+  { day: 'tuesday' as const, start: '09:00', end: '17:00' },
+  { day: 'friday' as const, start: '08:00', end: '12:30' },
+];
+
+test('hours that differ by day are shown', async () => {
   notifyState.settings.schedule = { enabled: true, days };
   renderSettings();
   expect(await screen.findByText('Monday and Tuesday · 09:00–17:00')).toBeInTheDocument();
   expect(screen.getByText('Friday · 08:00–12:30')).toBeInTheDocument();
-  const edit = screen.getByRole('heading', { name: 'What notifies you' }).closest('section');
+});
+
+test('hours that differ by day stay when something else is saved', async () => {
+  notifyState.settings.schedule = { enabled: true, days };
+  renderSettings();
+  const edit = (await screen.findByRole('heading', { name: 'What notifies you' })).closest(
+    'section',
+  );
   await userEvent.click(
     [...(edit?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Edit') as Element,
   );

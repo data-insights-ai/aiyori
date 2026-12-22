@@ -2,11 +2,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
-import { server } from '../../../mocks/server';
 import { useTopic } from '../../../realtime/useTopic';
 import { renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { bumpWorkflowPolicyMock } from '../mocks/policy';
+import { allowWorkflowStepKindsMock, bumpWorkflowPolicyMock } from '../mocks/policy';
 import { mockLabelId, mockLabelOn } from '../../chat/mocks/labels';
 import { changed, current, mockWorkspaceWorkflow, state } from '../mocks/workflowState';
 import { NewWorkflowPage, WorkflowBuilderPage } from '../builder';
@@ -99,16 +98,15 @@ test('the workspace workflows are paged apart from the channels’ workflows', a
 });
 
 test('a new workflow is not marked wrong before anyone filled it in', async () => {
-  const checked = new Promise<void>((resolve) => {
-    server.events.on('response:mocked', ({ request }) => {
-      if (request.url.endsWith('/workflow-validations')) resolve();
-    });
-  });
+  // No kind allowed: "Add step" goes once the check has answered.
+  allowWorkflowStepKindsMock([]);
   renderOverview();
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   await userEvent.click(within(list).getByRole('button', { name: 'New workflow' }));
   const name = await screen.findByRole('textbox', { name: 'Name' });
-  await checked;
+  await waitFor(() => {
+    expect(screen.queryByRole('button', { name: 'Add step at the end' })).toBeNull();
+  });
   const label = screen.getByRole('combobox', { name: /Place: channels with the label/ });
   expect(label).toHaveAccessibleDescription(/^The workflow runs in every channel/);
   await userEvent.type(name, 'W');
