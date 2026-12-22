@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // The rounds an answer keeps fit its row whatever its calls and results
@@ -23,7 +24,7 @@ func TestKeptRoundsFitTheirRow(t *testing.T) {
 	}
 	turns = append(turns, runs.Turn{Text: "last", Calls: []runs.ToolCall{{ID: "p", Name: "run", Input: map[string]any{"command": "ls"}}}})
 	got := kept(turns)
-	if n := runs.StoredBytes(got); n > runs.MaxStoredTurns {
+	if n := progress.StoredBytes(got); n > progress.MaxStoredTurns {
 		t.Errorf("%d bytes kept", n)
 	}
 	if len(got) != len(turns) || got[12].Text != "last" || got[12].Calls[0].Input["command"] != "ls" ||

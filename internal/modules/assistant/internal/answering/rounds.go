@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/trust"
@@ -51,7 +52,7 @@ type Rounds struct {
 	// Progress keeps how far the run got, for the job that goes on with it
 	// after a deploy or a crash; nil keeps nothing, as a command's, whose
 	// tools only propose what a person accepts.
-	Progress runs.Progresses
+	Progress progress.Store
 	// Asking is the text the person asked with (the message, a command's
 	// arguments), their own words the destination check and the judge
 	// read (trust.Words). Foreign names what of the run's context they did
@@ -65,7 +66,7 @@ type Rounds struct {
 	// input against it (docs/explanation/documents-and-polls.md).
 	Read []memory.Material
 	// The rest is an answer's; a command leaves it zero. after is the
-	// decision the run went on after (runs.Progress.Confirmation); asked is who asked
+	// decision the run went on after (progress.Kept.Confirmation); asked is who asked
 	// for the answer; canAsk says a call may wait for its person, else a
 	// rule that asks for a confirmation refuses the call; step shows a
 	// tool the run uses on its answer, and a step that cannot be shown is

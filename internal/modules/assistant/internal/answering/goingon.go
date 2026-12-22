@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // keepProgress is how long progress may stay that its run's end did not
@@ -27,7 +28,7 @@ func (r *looping) keep(ctx context.Context, turns []runs.Turn, began bool) error
 	if r.Progress == nil {
 		return nil
 	}
-	return r.Progress.KeepProgress(context.WithoutCancel(ctx), runs.Progress{
+	return r.Progress.KeepProgress(context.WithoutCancel(ctx), progress.Kept{
 		RunID: r.Run.ID, RequestedBy: r.Run.RequestedBy, Confirmation: r.after, Turns: kept(turns), Began: began,
 		Text: r.Text.String(), Usage: r.Run.Usage.Plus(r.Usage), At: r.Now(),
 	})
@@ -74,7 +75,7 @@ func (r *looping) goOn(turns []runs.Turn) {
 
 // carried are the turns a run goes on with that was cut off: the rounds
 // kept, a call that began and has no result told as one that may have run.
-func (r *looping) carried(ctx context.Context, p runs.Progress) []runs.Turn {
+func (r *looping) carried(ctx context.Context, p progress.Kept) []runs.Turn {
 	turns := slices.Clone(p.Turns)
 	r.goOn(turns)
 	if p.Unanswered() {
@@ -91,13 +92,13 @@ func (r *looping) carried(ctx context.Context, p runs.Progress) []runs.Turn {
 }
 
 // progressOf is what is kept of the answer's run; false for nothing.
-func (a *Answerer) progressOf(ctx context.Context, replyID uuid.UUID) (runs.Progress, bool, error) {
+func (a *Answerer) progressOf(ctx context.Context, replyID uuid.UUID) (progress.Kept, bool, error) {
 	if a.waits.Progress == nil {
-		return runs.Progress{}, false, nil
+		return progress.Kept{}, false, nil
 	}
 	p, err := a.waits.Progress.Progress(ctx, replyID)
 	if errors.Is(err, assistant.ErrNotFound) {
-		return runs.Progress{}, false, nil
+		return progress.Kept{}, false, nil
 	}
 	return p, err == nil, err
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills/proposals"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
@@ -205,11 +206,11 @@ func (r runStore) FinishRun(ctx context.Context, in runs.Run) error {
 }
 
 // The progress of runs is the work role's alone.
-func (r runStore) KeepProgress(ctx context.Context, p runs.Progress) error {
+func (r runStore) KeepProgress(ctx context.Context, p progress.Kept) error {
 	return r.work.KeepProgress(ctx, p)
 }
 
-func (r runStore) Progress(ctx context.Context, id uuid.UUID) (runs.Progress, error) {
+func (r runStore) Progress(ctx context.Context, id uuid.UUID) (progress.Kept, error) {
 	return r.work.Progress(ctx, id)
 }
 

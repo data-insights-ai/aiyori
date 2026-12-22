@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -23,9 +23,9 @@ func TestAnErasedPersonsRoundsGo(t *testing.T) {
 	app, name := testdb.New(t)
 	work := postgres.NewStore(testdb.Pool(t, name, "aiyori_work"))
 	at := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
-	ada := runs.Progress{RunID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Text: "Hers", At: at}
-	bob := runs.Progress{RunID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Text: "His", At: at}
-	for _, p := range []runs.Progress{ada, bob} {
+	ada := progress.Kept{RunID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Text: "Hers", At: at}
+	bob := progress.Kept{RunID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Text: "His", At: at}
+	for _, p := range []progress.Kept{ada, bob} {
 		if err := work.KeepProgress(t.Context(), p); err != nil {
 			t.Fatal(err)
 		}

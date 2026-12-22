@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // ObserveKind is the River kind of an observer's job.
@@ -87,7 +88,7 @@ func (w *ObserveWorker) Work(ctx context.Context, job *river.Job[observeArgs]) e
 	switch {
 	case errors.Is(err, runs.ErrBusy):
 		return river.JobSnooze(w.busyWait)
-	case runs.Interrupted(ctx, err):
+	case admission.Interrupted(ctx, err):
 		// Not an attempt that failed, as an answer's (Worker.Work).
 		return river.JobSnooze(0)
 	}

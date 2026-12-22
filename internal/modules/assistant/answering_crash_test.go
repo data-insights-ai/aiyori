@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/answering"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // errCrash ends the work role's process where it is raised.
@@ -200,7 +201,7 @@ func TestTheRoundsOfAnEndedAnswerGo(t *testing.T) {
 	if run, _ := a.runs.Recorded(j.ReplyID); run.Usage.CostUSD != 0.25 || run.State != chat.AnswerFailed {
 		t.Errorf("run %+v", run)
 	}
-	if err := a.runs.KeepProgress(t.Context(), runs.Progress{RunID: j.ReplyID, At: a.now}); err != nil {
+	if err := a.runs.KeepProgress(t.Context(), progress.Kept{RunID: j.ReplyID, At: a.now}); err != nil {
 		t.Fatal(err)
 	}
 	a.now = a.now.Add(8 * 24 * time.Hour)

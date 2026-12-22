@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs_test
+package admission_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // sharedSlots are another replica's view of the same Redis: one count per
@@ -42,7 +43,7 @@ func (s *sharedSlots) TryAcquire(_ context.Context, key string) (func(), bool, e
 // a refusal or a failure of the shared slots leaves this replica's free.
 func TestSlotsHoldThePerPersonBoundAcrossReplicas(t *testing.T) {
 	shared := &sharedSlots{held: map[string]int{}, bound: 1}
-	first, second := runs.NewSlots(4, 1, shared), runs.NewSlots(4, 1, shared)
+	first, second := admission.NewSlots(4, 1, shared), admission.NewSlots(4, 1, shared)
 	person := uuid.NewV7()
 
 	release, ok, err := first.TryAcquire(t.Context(), person)
@@ -72,7 +73,7 @@ func TestSlotsHoldThePerPersonBoundAcrossReplicas(t *testing.T) {
 }
 
 func TestSlotsOrBoundsAPersonInThisProcess(t *testing.T) {
-	slots := runs.SlotsOr(nil, runs.Limits{PerPerson: 1})
+	slots := admission.SlotsOr(nil, runs.Limits{PerPerson: 1})
 	person := uuid.NewV7()
 	release, ok, _ := slots.TryAcquire(t.Context(), person)
 	if !ok {
