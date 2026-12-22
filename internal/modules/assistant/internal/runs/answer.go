@@ -309,7 +309,8 @@ type Runs interface {
 	StartRun(ctx context.Context, r Run, perHour int) (started bool, err error)
 	// FinishRun records r's state, problem, end and the side that pays, and
 	// adds its usage to the run's: each attempt of a retried job is a paid
-	// call. An empty Payer, KeyScope or Provider keeps the run's.
+	// call. It takes over the usage kept with its progress (Progresses). An
+	// empty Payer, KeyScope or Provider keeps the run's.
 	FinishRun(ctx context.Context, r Run) error
 	// ObserveWindow counts the runs of trigger, an observe trigger, in the
 	// channel after since, and says when the oldest of them started.

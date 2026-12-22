@@ -133,6 +133,9 @@ type WaitPorts struct {
 	// Confirmations keep the calls that wait for the person; nil makes
 	// a hook that asks for one refuse the call.
 	Confirmations runs.Confirmations
+	// Progress keeps how far each run got until it is over; nil has a job
+	// that runs again start anew (tests).
+	Progress runs.Progresses
 	// SandboxRuns queue skills' scripts and browsers within Sandbox; nil
 	// offers neither.
 	SandboxRuns sandbox.SandboxRuns
@@ -210,7 +213,7 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		return err
 	}
 	if err := runs.AskerDoing(ctx, a.turn.Callers, j, identity.ScopeChatRead); errors.Is(err, runs.ErrAskerGone) || errors.Is(err, identity.ErrForbidden) {
-		return a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer)
+		return errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.forget(ctx, j))
 	} else if err != nil {
 		return err
 	}
@@ -221,7 +224,12 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 	if !started {
 		return a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemRateLimited).Answer)
 	}
+	if resume != nil {
+		// What an attempt before used that its run does not hold yet.
+		run.Usage = resume.progress.Usage
+	}
 	out := a.answer(ctx, j, run, resume)
+	out.Usage = run.Usage.Plus(out.Usage)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return a.interrupted(context.WithoutCancel(ctx), run, out)
 	}
@@ -238,11 +246,12 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 // Abandon closes the answer of a job that will not run again, so its
 // thread shows that it failed.
 func (a *Answerer) Abandon(ctx context.Context, j chat.AnswerJob) error {
-	err := a.turn.Chat.WriteAnswer(assistant.AsAssistant(ctx, j.AssistantID), j.ReplyID, "", Failed(chat.ProblemFailed).Answer)
-	if errors.Is(err, chat.ErrAnswerClosed) || errors.Is(err, chat.ErrNotFound) {
-		return nil
+	ctx = assistant.AsAssistant(ctx, j.AssistantID)
+	err := a.turn.Chat.WriteAnswer(ctx, j.ReplyID, "", Failed(chat.ProblemFailed).Answer)
+	if err != nil && !errors.Is(err, chat.ErrAnswerClosed) && !errors.Is(err, chat.ErrNotFound) {
+		return err
 	}
-	return err
+	return a.forget(ctx, j)
 }
 
 // open reports whether the answer still waits to be written. One the
@@ -254,15 +263,23 @@ func (a *Answerer) open(ctx context.Context, j chat.AnswerJob) (*resumption, boo
 	reply, err := a.turn.Chat.Message(ctx, j.ReplyID)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j))
+		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j), a.forget(ctx, j))
 	case err != nil:
 		return nil, false, err
 	case !reply.Answer.Open() || reply.Deleted():
-		return nil, false, a.dropTurns(ctx, j)
-	case a.waits.Confirmations == nil:
-		return nil, reply.Answer.State != chat.AnswerWaiting, nil
+		return nil, false, errors.Join(a.dropTurns(ctx, j), a.forget(ctx, j))
+	case a.waits.Confirmations == nil && reply.Answer.State == chat.AnswerWaiting:
+		return nil, false, nil
 	}
-	return a.resumable(ctx, j, reply)
+	if a.waits.Confirmations != nil {
+		resume, run, err := a.resumable(ctx, j, reply)
+		if err != nil || !run || resume != nil {
+			return resume, run, err
+		}
+	}
+	// No decision to go on after: after what an attempt before kept.
+	resume, err := a.goingOn(ctx, j.ReplyID)
+	return resume, err == nil, err
 }
 
 func (a *Answerer) closeQuietly(ctx context.Context, replyID uuid.UUID, answer chat.Answer) error {

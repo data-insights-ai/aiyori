@@ -32,9 +32,8 @@ func (a *rig) waitingForDecision() (asked, decided chat.AnswerJob) {
 }
 
 // A decision's job that took the call and failed before the answer began
-// to write leaves it waiting; run again, it closes the answer as failed
-// and runs nothing.
-func TestAResumeThatFailedBeforeWritingClosesTheAnswer(t *testing.T) {
+// to write leaves it waiting; run again, it makes the call, once.
+func TestAResumeThatFailedBeforeWritingGoesOn(t *testing.T) {
 	a := newAnswers(t)
 	j, resume := a.waitingForDecision()
 	a.runs.StartErr = errors.New("database gone")
@@ -45,7 +44,7 @@ func TestAResumeThatFailedBeforeWritingClosesTheAnswer(t *testing.T) {
 		t.Fatalf("answer %+v", got.Answer)
 	}
 	a.answer(resume)
-	if got := a.reply(j); got.Answer.State != chat.AnswerFailed || a.called("react") != 0 {
+	if got := a.reply(j); got.Answer.State != chat.AnswerDone || a.called("react") != 1 {
 		t.Errorf("answer %+v, react ran %d times", got.Answer, a.called("react"))
 	}
 }

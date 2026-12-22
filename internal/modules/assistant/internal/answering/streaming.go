@@ -29,8 +29,8 @@ type others struct {
 // text so far every FlushEvery, so readers see it grow. Each write checks
 // again that the assistant is enabled and may write there, the first
 // before the model is called, so losing either stops the run at the next
-// flush. A resumed run starts with the rounds its confirmation kept and
-// the decided call's result. A woken run (a follow-up, a task) runs with
+// flush. A resumed run starts with the rounds kept of it and, after a
+// decision, the decided call's result. A woken run (a follow-up, a task) runs with
 // nobody there to ask: a call that needs a confirmation is refused. Every
 // text it stores mentions as say lets it (runs.Roster.Mentions). foreign
 // taints its calls (Rounds.Foreign) and its material goes to
@@ -60,13 +60,20 @@ func (a *Answerer) stream(
 			return nil
 		},
 		step:   func(ctx context.Context, s chat.AnswerStep) { _ = a.turn.Chat.StepAnswer(ctx, j.ReplyID, s) },
-		Cancel: cancel, Uses: a.tools.uses(run.ID), Asking: strings.TrimSpace(a.tools.kit.AskingText(ctx, j) + "\n" + instructed),
+		Cancel: cancel, Uses: a.tools.uses(run.ID), Progress: a.waits.Progress, Asking: strings.TrimSpace(a.tools.kit.AskingText(ctx, j) + "\n" + instructed),
 		Foreign: foreign.names, Read: foreign.read,
 	}
 	r := &looping{Rounds: rounds, RunState: rounds.Start(call)}
 	if resume != nil {
-		r.Text.WriteString(resume.text)
-		turns, wait := r.resumed(runCtx, resume.confirmation)
+		r.Text.WriteString(resume.progress.Text)
+		r.after = resume.progress.Confirmation
+		var turns []runs.Turn
+		var wait *pending
+		if resume.confirmation != nil {
+			turns, wait = r.resumed(runCtx, *resume.confirmation)
+		} else {
+			turns = r.carried(runCtx, resume.progress)
+		}
 		r.Call.Turns = turns
 		if wait != nil {
 			return a.hold(ctx, r, j, wait)

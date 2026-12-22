@@ -12,6 +12,7 @@ columns assistant.tasks: INSERT (agent_depth, asked, assistant_id, channel_id, c
 columns assistant.tasks: UPDATE (status)
 schema assistant: USAGE
 table assistant.answer_previews: SELECT
+table assistant.answer_progress: DELETE, INSERT, SELECT, UPDATE
 table assistant.assistants: SELECT
 table assistant.billing: SELECT
 table assistant.confirmations: DELETE, SELECT

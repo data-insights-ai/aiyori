@@ -49,6 +49,7 @@ func (a *Answerer) compose(
 		out.Usage, out.compactionFailed = folded.Usage, folded.Failed
 		return out
 	}
+	run.Usage = run.Usage.Plus(folded.Usage) // kept with its rounds
 	say := a.mentioning(ctx, j, m.People)
 	out := a.stream(ctx, j, run, call, chain, offered, resume, say, foreign, m.Instructed())
 	// Citing changes the text, and so what is code in it: the mentions are

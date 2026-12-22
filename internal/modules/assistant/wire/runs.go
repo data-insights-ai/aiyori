@@ -113,8 +113,9 @@ func newAnswerer(pool *pgxbackend.Pool, events *outbox.Writer, cfg aiConfig, cha
 			On: later.on,
 		},
 		Spend: answering.SpendPorts{Billing: bills, Slots: cfg.slots, Spent: later.spent},
-		Waits: answering.WaitPorts{Confirmations: bound, SandboxRuns: scripts, Sandbox: sandbox.limits, Stops: cfg.stops, Held: assistantpostgres.NewStore(pool)},
-		Log:   logger,
+		Waits: answering.WaitPorts{Confirmations: bound, Progress: store, SandboxRuns: scripts, Sandbox: sandbox.limits, Stops: cfg.stops,
+			Held: assistantpostgres.NewStore(pool)},
+		Log: logger,
 	}, cfg.limits)
 }
 

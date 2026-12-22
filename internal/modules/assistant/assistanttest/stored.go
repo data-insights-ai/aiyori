@@ -17,7 +17,7 @@ var errNUL = errors.New("assistanttest: a NUL byte no column takes")
 // takes refuses the confirmation the database would: a NUL or bytes that
 // are no UTF-8, or more than its columns hold.
 func takes(c runs.Confirmation) error {
-	raw, err := json.Marshal([]any{c.Call, c.Turns, c.Ask})
+	raw, err := json.Marshal([]any{c.Call, c.Turns, c.Ask, c.Answer})
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,23 @@
+-- name: KeepProgress :exec
+INSERT INTO assistant.answer_progress (reply_id, requested_by, confirmation_id, turns, text, usage, began, kept_at)
+VALUES (@reply_id, @requested_by, sqlc.narg(confirmation_id)::uuid, @turns, @text, @usage, @began, @kept_at)
+ON CONFLICT (reply_id) DO UPDATE SET requested_by = excluded.requested_by, confirmation_id = excluded.confirmation_id,
+    turns = excluded.turns, text = excluded.text, usage = excluded.usage, began = excluded.began, kept_at = excluded.kept_at;
+
+-- name: Progress :one
+SELECT * FROM assistant.answer_progress WHERE reply_id = $1;
+
+-- name: SettleProgress :exec
+-- The run's row holds what the calls so far used, in the transaction that
+-- adds it: a job that goes on adds only its own.
+UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1;
+
+-- name: DropProgress :exec
+DELETE FROM assistant.answer_progress WHERE reply_id = $1;
+
+-- name: PruneProgress :exec
+DELETE FROM assistant.answer_progress WHERE kept_at < sqlc.arg(before)::timestamptz;
+
+-- name: DeleteProgressOf :exec
+-- A deleted account's: the job that would go on finds nobody who asked.
+DELETE FROM assistant.answer_progress WHERE requested_by = $1;

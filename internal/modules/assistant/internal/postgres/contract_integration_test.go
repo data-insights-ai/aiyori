@@ -204,6 +204,23 @@ func (r runStore) FinishRun(ctx context.Context, in runs.Run) error {
 	return r.work.FinishRun(ctx, in)
 }
 
+// The progress of runs is the work role's alone.
+func (r runStore) KeepProgress(ctx context.Context, p runs.Progress) error {
+	return r.work.KeepProgress(ctx, p)
+}
+
+func (r runStore) Progress(ctx context.Context, id uuid.UUID) (runs.Progress, error) {
+	return r.work.Progress(ctx, id)
+}
+
+func (r runStore) DropProgress(ctx context.Context, id uuid.UUID) error {
+	return r.work.DropProgress(ctx, id)
+}
+
+func (r runStore) PruneProgress(ctx context.Context, before time.Time) error {
+	return r.work.PruneProgress(ctx, before)
+}
+
 // taskStore lets the work role set follow-ups and tasks and the progress
 // of a long job; the api sets a person's own tasks and the rest.
 type taskStore struct {

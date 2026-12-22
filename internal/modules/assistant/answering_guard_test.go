@@ -62,7 +62,7 @@ func (a *rig) answererWith(chats runs.Conversations, confirmations runs.Confirma
 			On: a.on,
 		},
 		Spend: answering.SpendPorts{Billing: a.billing, Slots: a.slots, Spent: a.logged.Spent},
-		Waits: answering.WaitPorts{Confirmations: confirmations, SandboxRuns: a.scripts, Sandbox: a.sandbox, Stops: a.stops, Held: a.previews},
+		Waits: answering.WaitPorts{Confirmations: confirmations, Progress: a.runs, SandboxRuns: a.scripts, Sandbox: a.sandbox, Stops: a.stops, Held: a.previews},
 		Now:   func() time.Time { return a.now },
 	}, a.limits)
 }
