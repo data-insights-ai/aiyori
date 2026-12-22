@@ -56,6 +56,9 @@ func toMyMail(m mymail.Mail) api.MyMail {
 		Id: m.ID, ThreadId: m.ThreadID, From: toParty(m.From), To: toParties(m.To), Subject: m.Subject,
 		Snippet: maybe.Of(m.Snippet), Link: m.Link,
 	}
+	if len(m.ReplyTo) > 0 {
+		out.ReplyTo = new(toParties(m.ReplyTo))
+	}
 	if len(m.Cc) > 0 {
 		out.Cc = new(toParties(m.Cc))
 	}

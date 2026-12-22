@@ -11390,15 +11390,19 @@ type MyMail struct {
 	Id          string              `json:"id"`
 
 	// Link Opens the mail in Gmail, in the caller's account.
-	Link     string        `json:"link"`
-	Snippet  *string       `json:"snippet,omitempty"`
-	Subject  string        `json:"subject"`
-	ThreadId string        `json:"threadId"`
-	To       []MyMailParty `json:"to"`
+	Link string `json:"link"`
+
+	// ReplyTo Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing.
+	ReplyTo  *[]MyMailParty `json:"replyTo,omitempty"`
+	Snippet  *string        `json:"snippet,omitempty"`
+	Subject  string         `json:"subject"`
+	ThreadId string         `json:"threadId"`
+	To       []MyMailParty  `json:"to"`
 }
 
 // MyMailAttachment defines model for MyMailAttachment.
 type MyMailAttachment struct {
+	// Id Names the file in its mail and stays the same.
 	Id   string `json:"id"`
 	Name string `json:"name"`
 	Size int64  `json:"size"`

@@ -2393,6 +2393,21 @@
             "link": {
               "type": "string"
             },
+            "replyTo": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
             "snippet": {
               "type": "string"
             },
@@ -2518,6 +2533,21 @@
               },
               "link": {
                 "type": "string"
+              },
+              "replyTo": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
               },
               "snippet": {
                 "type": "string"
@@ -2763,6 +2793,21 @@
                   },
                   "link": {
                     "type": "string"
+                  },
+                  "replyTo": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "snippet": {
                     "type": "string"

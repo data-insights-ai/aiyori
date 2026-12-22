@@ -32,7 +32,8 @@ type MailAttachment struct {
 // headers that thread it. Bcc is known only on a copy the mailbox sent.
 // Text is the mail's text (from its HTML when it has no plain text);
 // Sent says the mailbox sent it, Received when the mailbox got it (the
-// tool's time, not the sender's). Mail is false for a draft, spam,
+// tool's time, not the sender's). ReplyTo is where the sender wants
+// answers, none when that is From. Mail is false for a draft, spam,
 // trash, a chat, and anything neither in the inbox nor sent.
 type Mail struct {
 	ID          string
@@ -41,6 +42,7 @@ type Mail struct {
 	InReplyTo   string
 	References  []string
 	From        MailAddress
+	ReplyTo     []MailAddress
 	To, Cc, Bcc []MailAddress
 	Subject     string
 	Date        time.Time

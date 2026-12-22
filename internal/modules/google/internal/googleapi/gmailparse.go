@@ -68,6 +68,7 @@ func (m gmailMessage) mail() google.Mail {
 		MessageID: google.MessageID(p.header("Message-ID")), InReplyTo: google.MessageID(p.header("In-Reply-To")),
 		References: google.MessageIDs(strings.Fields(p.header("References"))), Subject: decodeWords(p.header("Subject")),
 		To: addresses(p.header("To")), Cc: addresses(p.header("Cc")), Bcc: addresses(p.header("Bcc")),
+		ReplyTo: addresses(p.header("Reply-To")),
 	}
 	if from := addresses(p.header("From")); len(from) > 0 {
 		out.From = from[0]

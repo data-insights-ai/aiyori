@@ -5289,7 +5289,7 @@ export interface paths {
         put?: never;
         /**
          * Put a mail into the caller's own Gmail as a draft.
-         * @description The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
+         * @description The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: where it wants answers (`replyTo`), else who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
          */
         post: operations["createMyMailDraft"];
         delete?: never;
@@ -12717,6 +12717,8 @@ export interface components {
             id: string;
             threadId: string;
             from: components["schemas"]["MyMailParty"];
+            /** @description Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing. */
+            replyTo?: components["schemas"]["MyMailParty"][];
             to: components["schemas"]["MyMailParty"][];
             cc?: components["schemas"]["MyMailParty"][];
             subject: string;
@@ -12728,6 +12730,7 @@ export interface components {
             attachments?: components["schemas"]["MyMailAttachment"][];
         };
         MyMailAttachment: {
+            /** @description Names the file in its mail and stays the same. */
             id: string;
             name: string;
             /** @description Its media type. */

@@ -490,8 +490,8 @@ paths:
       summary: Put a mail into the caller's own Gmail as a draft.
       description: >-
         The caller sends it from Gmail (`link` opens it there). A reply
-        (`mailId`) goes to the recipients of the mail it answers: who sent
-        it, and with `replyAll` everyone else it went to, never the caller,
+        (`mailId`) goes to the recipients of the mail it answers: where it
+        wants answers (`replyTo`), else who sent it, and with `replyAll` everyone else it went to, never the caller,
         never taken from the text, so a draft an assistant wrote, or a mail it
         read, cannot add one; it is written with the grant the mail is read
         with, in the same mailbox. A new mail goes to `to` and `cc` with
@@ -1062,6 +1062,11 @@ components:
           type: string
         from:
           $ref: "#/components/schemas/MyMailParty"
+        replyTo:
+          type: array
+          description: Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing.
+          items:
+            $ref: "#/components/schemas/MyMailParty"
         to:
           type: array
           items:
@@ -1091,6 +1096,7 @@ components:
       properties:
         id:
           type: string
+          description: Names the file in its mail and stays the same.
         name:
           type: string
         type:

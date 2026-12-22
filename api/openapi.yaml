@@ -8625,7 +8625,7 @@ paths:
       operationId: createMyMailDraft
       summary: Put a mail into the caller's own Gmail as a draft.
       description: >-
-        The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
+        The caller sends it from Gmail (`link` opens it there). A reply (`mailId`) goes to the recipients of the mail it answers: where it wants answers (`replyTo`), else who sent it, and with `replyAll` everyone else it went to, never the caller, never taken from the text, so a draft an assistant wrote, or a mail it read, cannot add one; it is written with the grant the mail is read with, in the same mailbox. A new mail goes to `to` and `cc` with `subject`. Only a person asks for it, never an assistant's account (403). 409 until the caller grants drafts (the access personalMailDrafts); at most 60 an hour per person (429). Audited as my_mail.draft_created with the recipients' count and domains, never the text.
       tags: [my-mail]
       x-permission: signed-in person, with drafts on
       requestBody:
@@ -21983,6 +21983,11 @@ components:
           type: string
         from:
           $ref: "#/components/schemas/MyMailParty"
+        replyTo:
+          type: array
+          description: Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing.
+          items:
+            $ref: "#/components/schemas/MyMailParty"
         to:
           type: array
           items:
@@ -22012,6 +22017,7 @@ components:
       properties:
         id:
           type: string
+          description: Names the file in its mail and stays the same.
         name:
           type: string
         type:

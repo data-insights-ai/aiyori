@@ -94,4 +94,14 @@ test('a replyâ€™s text leaves out the sources, and its recipients are the mailâ€
     to: [bob],
     cc: [],
   });
+  // A mail that names another address for answers is answered there; one
+  // that names the person's own goes to its sender.
+  const desk = { email: 'orders@customer.example' };
+  expect(replyRecipients({ ...mail, replyTo: [desk] }, 'ada@example.org', true)).toEqual({
+    to: [desk],
+    cc: [bob, grace],
+  });
+  expect(replyRecipients({ ...mail, replyTo: [ada] }, 'ada@example.org', false).to).toEqual([
+    grace,
+  ]);
 });

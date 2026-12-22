@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/google"
@@ -27,6 +28,7 @@ func TestGmailReadsAndSendsAMailbox(t *testing.T) {
 	mux.HandleFunc("GET /gmail/v1/users/{user}/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"id":"m1","threadId":"t1","labelIds":["INBOX"],"snippet":"Hi &amp; hello","payload":{"mimeType":"multipart/mixed",
 			"headers":[{"name":"From","value":"Ada Customer <Ada@Acme.example>"},{"name":"To","value":"support@example.org, bob@example.org"},
+			{"name":"Reply-To","value":"Orders <Orders@acme.example>"},
 			{"name":"Cc","value":"=?UTF-8?Q?Z=C3=B6e?= <zoe@acme.example>"},{"name":"Subject","value":"=?UTF-8?Q?Gr=C3=BC=C3=9Fe?="},
 			{"name":"Message-ID","value":"<a1@acme.example>"},{"name":"References","value":"<a0@acme.example>"},
 			{"name":"Date","value":"Wed, 02 Dec 2026 09:00:00 +0100"}],
@@ -48,6 +50,7 @@ func TestGmailReadsAndSendsAMailbox(t *testing.T) {
 
 	m, err := c.Mail(ctx, "tok", "support@example.org", "m1")
 	if err != nil || m.From != (google.MailAddress{Name: "Ada Customer", Email: "ada@acme.example"}) || len(m.To) != 2 ||
+		!slices.Equal(m.ReplyTo, []google.MailAddress{{Name: "Orders", Email: "orders@acme.example"}}) ||
 		m.Cc[0].Name != "Zöe" || m.Subject != "Grüße" || m.MessageID != "<a1@acme.example>" || m.Text != "Hello team\n\nSecond" ||
 		m.Snippet != "Hi & hello" || len(m.Attachments) != 1 || m.Attachments[0].Name != "offer.pdf" ||
 		m.Attachments[0].ID != "part-1-2" || m.Attachments[0].FetchID != "att1" || m.Date.Hour() != 8 || !m.Mail {
