@@ -200,12 +200,14 @@ func (s *Store) FilesOfChannel(ctx context.Context, channelID uuid.UUID, l files
 	return schema.Attachments(rows), err
 }
 
-// queryBounds are chat.ReadBounds as the files' queries take them:
+// queryBounds are chat.ReadBounds as the queries take them:
 // unbounded for nil, and the threads as two arrays of the same length.
 type queryBounds struct {
 	bounded           bool
 	ids, roots, upTos []uuid.UUID
 	upTo              *uuid.UUID
+	// from and to are the ends of what they read (chat.ReadBounds.Span).
+	from, to uuid.UUID
 }
 
 func readBounds(b *chat.ReadBounds) queryBounds {
@@ -214,6 +216,7 @@ func readBounds(b *chat.ReadBounds) queryBounds {
 		return q
 	}
 	q.bounded, q.ids = true, append(q.ids, b.Messages...)
+	q.from, q.to = b.Span()
 	if b.UpTo != (uuid.UUID{}) {
 		q.upTo = &b.UpTo
 	}

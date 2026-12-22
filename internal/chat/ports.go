@@ -99,10 +99,13 @@ type Store interface {
 	MessageByID(ctx context.Context, id uuid.UUID) (Message, error)
 	// MessagesByID reads those of ids that exist, in no particular order.
 	MessagesByID(ctx context.Context, ids []uuid.UUID) ([]Message, error)
-	// MessagesOfChannel lists messages older than the cursor id, newest first.
-	MessagesOfChannel(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Message, error)
-	// RepliesOf lists a thread's replies older than the cursor id, newest first.
-	RepliesOf(ctx context.Context, rootID, before uuid.UUID, limit int) ([]Message, error)
+	// MessagesOfChannel lists messages older than the cursor id, newest
+	// first; within keeps only those it reads (Access.Bounds), nil every
+	// one, so a page is full while more follow.
+	MessagesOfChannel(ctx context.Context, channelID, before uuid.UUID, limit int, within *ReadBounds) ([]Message, error)
+	// RepliesOf lists a thread's replies older than the cursor id, newest
+	// first, within as above.
+	RepliesOf(ctx context.Context, rootID, before uuid.UUID, limit int, within *ReadBounds) ([]Message, error)
 	// Threads sums up the replies of those of the ids that have any.
 	Threads(ctx context.Context, rootIDs []uuid.UUID) (map[uuid.UUID]Thread, error)
 	// ThreadParticipants lists who wrote a thread's first message or a

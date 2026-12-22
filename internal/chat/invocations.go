@@ -86,6 +86,30 @@ type ReadBounds struct {
 // UpTo.
 type ThreadBound struct{ Root, UpTo uuid.UUID }
 
+// Span is the first and the last id a message b reads can have, so a
+// query looks at no other; the first after the last when it reads none.
+func (b ReadBounds) Span() (from, to uuid.UUID) {
+	from = uuid.Max()
+	reads := func(first, last uuid.UUID) {
+		if first.Compare(from) < 0 {
+			from = first
+		}
+		if last.Compare(to) > 0 {
+			to = last
+		}
+	}
+	for _, id := range b.Messages {
+		reads(id, id)
+	}
+	for _, t := range b.Threads {
+		reads(t.Root, t.UpTo)
+	}
+	if b.UpTo != (uuid.UUID{}) {
+		reads(uuid.UUID{}, b.UpTo)
+	}
+	return from, to
+}
+
 // Reads reports whether b reads m, as the stores' queries filter.
 func (b ReadBounds) Reads(m Message) bool {
 	switch {

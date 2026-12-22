@@ -157,7 +157,7 @@ func TestAnErasedOwnersChannelsPassOn(t *testing.T) {
 	if c, err := h.Store.ChannelByID(t.Context(), alone.ID); err != nil || !c.Archived() || len(owners(alone.ID)) != 0 {
 		t.Errorf("channel nobody is left in: %+v, %v, want archived without a new owner", c, err)
 	}
-	page, err := h.Store.MessagesOfChannel(t.Context(), team.ID, uuid.Max(), 10)
+	page, err := h.Store.MessagesOfChannel(t.Context(), team.ID, uuid.Max(), 10, nil)
 	if err != nil || page[0].System == nil || *page[0].System != (chat.System{Kind: chat.SystemAdded, UserID: bobID, Owner: true}) {
 		t.Errorf("newest message in the private channel %+v, %v, want the hand-over", page[0], err)
 	}
