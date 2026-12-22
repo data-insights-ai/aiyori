@@ -70,6 +70,8 @@ func TestAStatusIsAnEmojiOrAShortLine(t *testing.T) {
 		"long emoji":  {Emoji: strings.Repeat("🙂", 9)},
 		"long text":   {Text: strings.Repeat("a", 101)},
 		"two lines":   {Text: "a\nb"},
+		"two emoji":   {Emoji: "🎉🔥"},
+		"a symbol":    {Emoji: "€"},
 		"bidi text":   {Text: "ok \u202egnp.exe"},
 		"hidden text": {Text: "a\u200bb"},
 		"bidi emoji":  {Emoji: "\u2066🙂"},
@@ -80,7 +82,7 @@ func TestAStatusIsAnEmojiOrAShortLine(t *testing.T) {
 		}
 	}
 	// The joiner and the tags build one emoji of several; they stay.
-	for _, emoji := range []string{"👩\u200d💻", "🏴\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"} {
+	for _, emoji := range []string{"👩\u200d💻", "1️⃣", "🏴\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"} {
 		h.Now = h.Now.Add(5 * time.Second)
 		if st, err := h.service.SetStatus(ada, presence.NewStatus{Emoji: emoji}); err != nil || st.Emoji != emoji {
 			t.Errorf("%q: %+v, %v", emoji, st, err)
