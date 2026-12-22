@@ -82,10 +82,13 @@ func TestAManagedGroupChangesOnlyThroughItsProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Handle != "back-end" || len(g.Members) != 1 || g.ManagedByName != "Okta" {
+	if g.Handle != "back-end" || len(g.Members) != 2 || g.ManagedByName != "Okta" {
 		t.Fatalf("created %+v", g)
 	}
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: ada, Role: identity.RoleAdmin, SessionID: uuid.NewV7()})
+	if seen, err := s.Group(admin, g.ID); err != nil || len(seen.Members) != 1 {
+		t.Fatalf("the directory shows %+v, %v; want only the enabled member", seen, err)
+	}
 	if _, err := s.Update(admin, g.ID, groups.Change{DisplayName: new("Mine")}); !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("an admin renamed a managed group: %v", err)
 	}
@@ -134,5 +137,70 @@ func TestAManagedGroupsNameNeverStopsAMembershipChange(t *testing.T) {
 	}
 	if _, err := s.CreateManaged(as, conn, groups.Managed{ExternalID: "00g2", DisplayName: "\u200b"}); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Fatalf("a new group without a name: %v", err)
+	}
+}
+
+// add is a provider's PATCH that adds a member to the group as it is.
+func add(id uuid.UUID) func(groups.Managed) (groups.Managed, error) {
+	return func(m groups.Managed) (groups.Managed, error) {
+		m.Members = append(m.Members, id)
+		return m, nil
+	}
+}
+
+// A disabled member stays in a managed group until the provider takes them
+// out, so they are in it when they are enabled again: a change of others
+// keeps them, and so does a PUT of what the provider read.
+func TestAManagedGroupKeepsItsDisabledMembers(t *testing.T) {
+	ada, bob, cyd := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	people := &groupstest.People{}
+	people.Enable(ada, bob, cyd)
+	s, conn, as := managedWorld(people, map[uuid.UUID]bool{ada: true, bob: true, cyd: true})
+	g, err := s.CreateManaged(as, conn, groups.Managed{ExternalID: "g", DisplayName: "Ops", Members: []uuid.UUID{ada}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	people.Disable(ada)
+	if _, err := s.ChangeManaged(as, conn, g.ID, add(bob)); err != nil {
+		t.Fatal(err)
+	}
+	read, err := s.ManagedGroup(as, conn, g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := groups.Managed{ExternalID: "g", DisplayName: "Ops", Members: append(read.Members, cyd)}
+	if _, err := s.ReplaceManaged(as, conn, g.ID, put); err != nil {
+		t.Fatal(err)
+	}
+	people.Enable(ada)
+	seen, err := s.GroupMembers(t.Context(), []uuid.UUID{g.ID})
+	if err != nil || len(seen[g.ID]) != 3 {
+		t.Errorf("members %v, %v; want ada, enabled again, with bob and cyd", seen[g.ID], err)
+	}
+	out, err := s.ReplaceManaged(as, conn, g.ID, groups.Managed{ExternalID: "g", DisplayName: "Ops", Members: []uuid.UUID{bob}})
+	if err != nil || len(out.Members) != 1 {
+		t.Errorf("the provider took ada and cyd out: %+v, %v", out, err)
+	}
+}
+
+// A member the provider no longer manages stops no change of the others,
+// and one it never managed is still not taken.
+func TestAMemberTheProviderNoLongerManagesStopsNoChange(t *testing.T) {
+	ada, bob, admin := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	people := &groupstest.People{}
+	people.Enable(ada, bob, admin)
+	own := map[uuid.UUID]bool{ada: true, bob: true}
+	s, conn, as := managedWorld(people, own)
+	g, err := s.CreateManaged(as, conn, groups.Managed{ExternalID: "g", DisplayName: "Ops", Members: []uuid.UUID{ada}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(s.Ports().Providers.(providers).managed, ada)
+	g, err = s.ChangeManaged(as, conn, g.ID, add(bob))
+	if err != nil || len(g.Members) != 2 {
+		t.Errorf("bob added beside ada: %+v, %v", g, err)
+	}
+	if _, err := s.ChangeManaged(as, conn, g.ID, add(admin)); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Errorf("an account the provider does not manage: %v", err)
 	}
 }

@@ -52,7 +52,10 @@ const MaxPage = 100
 
 // The steps below take the connection whose request it is, which the
 // scim module checked (identity's provisioning.Service.Caller): its
-// service account acts, and only its provider's groups are found.
+// service account acts, and only its provider's groups are found. The
+// provider reads and changes a group's members as they are stored,
+// disabled ones too, so what it leaves out of a group is what it took
+// out; everyone else sees the enabled ones (GroupMembers).
 
 // ManagedGroups lists by's provider's groups by q.
 func (s *Service) ManagedGroups(ctx context.Context, by identity.ProvisioningAccount, q ManagedQuery) ([]Group, int, error) {
@@ -61,7 +64,7 @@ func (s *Service) ManagedGroups(ctx context.Context, by identity.ProvisioningAcc
 	if err != nil {
 		return nil, 0, err
 	}
-	found, err = s.withMembers(ctx, found)
+	found, err = s.withMembers(ctx, found, s.p.Store.Members)
 	return found, total, err
 }
 
@@ -75,7 +78,7 @@ func (s *Service) ManagedGroup(ctx context.Context, by identity.ProvisioningAcco
 	if g.ManagedBy == nil || *g.ManagedBy != by.ProviderID {
 		return Group{}, identity.ErrNotFound
 	}
-	out, err := s.withMembers(ctx, []Group{g})
+	out, err := s.withMembers(ctx, []Group{g}, s.p.Store.Members)
 	if err != nil {
 		return Group{}, err
 	}
@@ -84,10 +87,10 @@ func (s *Service) ManagedGroup(ctx context.Context, by identity.ProvisioningAcco
 
 // CreateManaged creates a group for by's provider, its handle made of the
 // name (a number added while another group has it). Members are only
-// accounts the provider manages (else identity.ErrInvalidInput); those
-// it disabled are left out.
+// accounts the provider manages (else identity.ErrInvalidInput), disabled
+// ones too.
 func (s *Service) CreateManaged(ctx context.Context, by identity.ProvisioningAccount, m Managed) (Group, error) {
-	m, err := s.checkManaged(ctx, by, m)
+	m, err := s.checkManaged(ctx, by, m, nil)
 	if err != nil {
 		return Group{}, err
 	}
@@ -144,7 +147,9 @@ func handleOf(name string) string {
 	return strings.TrimRight(h[:min(len(h), 40)], "-._")
 }
 
-func (s *Service) checkManaged(ctx context.Context, by identity.ProvisioningAccount, m Managed) (Managed, error) {
+// checkManaged cleans what the provider sent for a group with the members
+// had: those it adds must be accounts it manages.
+func (s *Service) checkManaged(ctx context.Context, by identity.ProvisioningAccount, m Managed, had []uuid.UUID) (Managed, error) {
 	m.ExternalID = strings.TrimSpace(m.ExternalID)
 	if len(m.ExternalID) > 255 {
 		return Managed{}, fmt.Errorf("%w: externalId: at most 255 characters", identity.ErrInvalidInput)
@@ -166,11 +171,9 @@ func (s *Service) checkManaged(ctx context.Context, by identity.ProvisioningAcco
 	if len(distinct) > MaxMembers {
 		return Managed{}, fmt.Errorf("%w: members: at most %d", identity.ErrInvalidInput, MaxMembers)
 	}
-	if err := s.ownMembers(ctx, by, distinct); err != nil {
-		return Managed{}, err
-	}
-	m.Members, err = s.p.People.InsidersOf(ctx, distinct)
-	return m, err
+	m.Members = distinct
+	added := slices.DeleteFunc(slices.Clone(distinct), func(id uuid.UUID) bool { return slices.Contains(had, id) })
+	return m, s.ownMembers(ctx, by, added)
 }
 
 // ownMembers refuses a member the provider does not manage: another
@@ -192,19 +195,35 @@ func (s *Service) ownMembers(ctx context.Context, by identity.ProvisioningAccoun
 }
 
 // ReplaceManaged sets one of by's provider's groups to m, as a SCIM PUT
-// or PATCH leaves it.
+// does.
 func (s *Service) ReplaceManaged(ctx context.Context, by identity.ProvisioningAccount, id uuid.UUID, m Managed) (Group, error) {
-	m, err := s.checkManaged(ctx, by, m)
-	if err != nil {
-		return Group{}, err
-	}
+	return s.ChangeManaged(ctx, by, id, func(Managed) (Managed, error) { return m, nil })
+}
+
+// ChangeManaged sets one of by's provider's groups to what change makes of
+// it as it is stored, as a SCIM PATCH does: the group stays locked from the
+// read to the write, so of two changes at once neither undoes the other.
+func (s *Service) ChangeManaged(
+	ctx context.Context, by identity.ProvisioningAccount, id uuid.UUID, change func(Managed) (Managed, error),
+) (Group, error) {
 	var fields []string
-	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		g, err := s.lockManaged(ctx, tx, by, id)
 		if err != nil {
 			return err
 		}
-		if fields, err = s.replace(ctx, tx, g, m); err != nil || len(fields) == 0 {
+		had, err := tx.Members(ctx, []uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		m, err := change(Managed{ExternalID: g.ExternalID, DisplayName: g.DisplayName, Members: slices.Clone(had[id])})
+		if err != nil {
+			return err
+		}
+		if m, err = s.checkManaged(ctx, by, m, had[id]); err != nil {
+			return err
+		}
+		if fields, err = s.replace(ctx, tx, g, m, had[id]); err != nil || len(fields) == 0 {
 			return err
 		}
 		return tx.Emit(ctx, id)
@@ -230,7 +249,7 @@ func (s *Service) lockManaged(ctx context.Context, tx Store, by identity.Provisi
 }
 
 // replace writes what differs and names the fields.
-func (s *Service) replace(ctx context.Context, tx Store, g Group, m Managed) ([]string, error) {
+func (s *Service) replace(ctx context.Context, tx Store, g Group, m Managed, had []uuid.UUID) ([]string, error) {
 	var fields []string
 	m.DisplayName = cmp.Or(m.DisplayName, g.DisplayName)
 	if g.DisplayName != m.DisplayName || g.ExternalID != m.ExternalID {
@@ -245,22 +264,18 @@ func (s *Service) replace(ctx context.Context, tx Store, g Group, m Managed) ([]
 			return nil, err
 		}
 	}
-	changed, err := s.replaceMembers(ctx, tx, g.ID, m.Members)
+	changed, err := s.replaceMembers(ctx, tx, g.ID, had, m.Members)
 	if changed {
 		fields = append(fields, "members")
 	}
 	return fields, err
 }
 
-// replaceMembers makes members the group's members and reports whether
-// that changed any.
-func (s *Service) replaceMembers(ctx context.Context, tx Store, id uuid.UUID, members []uuid.UUID) (bool, error) {
-	had, err := tx.Members(ctx, []uuid.UUID{id})
-	if err != nil {
-		return false, err
-	}
+// replaceMembers makes members the members of the group, which had others,
+// and reports whether that changed any.
+func (s *Service) replaceMembers(ctx context.Context, tx Store, id uuid.UUID, had, members []uuid.UUID) (bool, error) {
 	changed := false
-	for _, user := range had[id] {
+	for _, user := range had {
 		if slices.Contains(members, user) {
 			continue
 		}

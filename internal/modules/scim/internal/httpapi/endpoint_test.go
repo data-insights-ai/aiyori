@@ -5,10 +5,12 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"encoding/json/v2"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"uuid"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/signon/signontest"
 	"github.com/data-insights-ai/aiyori/internal/modules/groups"
 	"github.com/data-insights-ai/aiyori/internal/modules/groups/groupstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/scim"
 	"github.com/data-insights-ai/aiyori/internal/modules/scim/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/scim/scimtest"
 )
@@ -38,6 +41,7 @@ type world struct {
 	admin    context.Context
 	adminID  uuid.UUID
 	token    string
+	groups   *groups.Service
 }
 
 func newWorld(t *testing.T) *world {
@@ -59,8 +63,8 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.token = c.Token
-	managed := groups.NewService(groups.Ports{Store: groupstest.NewStore(), People: s.Service, Workspace: s.Service, Audit: log, Providers: w.scim})
-	w.endpoint = httpapi.NewEndpoint(w.scim, managed, base, "https://chat.example/docs/", slog.New(slog.DiscardHandler))
+	w.groups = groups.NewService(groups.Ports{Store: groupstest.NewStore(), People: s.Service, Workspace: s.Service, Audit: log, Providers: w.scim})
+	w.endpoint = httpapi.NewEndpoint(w.scim, w.groups, base, "https://chat.example/docs/", slog.New(slog.DiscardHandler))
 	return w
 }
 
@@ -169,4 +173,56 @@ func TestAGroupOfAnAccountTheProviderDoesNotManageIsRefused(t *testing.T) {
 	if status, out := w.do(w.token)(http.MethodGet, "/Groups", nil); status != http.StatusOK || !bytes.Contains(out, []byte(`"totalResults":0`)) {
 		t.Fatalf("the groups after the refusal: %d %s", status, out)
 	}
+}
+
+// interrupted is the groups service of an endpoint that reads a group and
+// then writes what it made of it: another request changes the group in
+// between.
+type interrupted struct {
+	scim.Groups
+	meanwhile func()
+}
+
+func (g interrupted) ManagedGroup(ctx context.Context, by identity.ProvisioningAccount, id uuid.UUID) (groups.Group, error) {
+	out, err := g.Groups.ManagedGroup(ctx, by, id)
+	g.meanwhile()
+	return out, err
+}
+
+// A PATCH of a group applies its operations to the group as it is when it
+// writes, so another PATCH that came between is not undone. That the group
+// stays locked meanwhile, the groups module's integration test shows.
+func TestAPatchOfAGroupUndoesNoOther(t *testing.T) {
+	w := newWorld(t)
+	do := w.do(w.token)
+	ada := created(t, do, "/Users", `{"userName":"ada2@example.org","externalId":"u1","active":true}`)
+	bob := created(t, do, "/Users", `{"userName":"bob2@example.org","externalId":"u2","active":true}`)
+	group := created(t, do, "/Groups", `{"displayName":"Ops","externalId":"g1"}`)
+	add := func(do scimtest.Do, id string) {
+		status, out := do(http.MethodPatch, "/Groups/"+group, []byte(`{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],`+
+			`"Operations":[{"op":"add","path":"members","value":[{"value":"`+id+`"}]}]}`))
+		if status != http.StatusNoContent {
+			t.Errorf("PATCH: %d %s", status, out)
+		}
+	}
+	bobJoins := sync.OnceFunc(func() { add(do, bob) }) // meanwhile, or after when the PATCH reads nothing unlocked
+	slow := *w
+	slow.endpoint = httpapi.NewEndpoint(w.scim, interrupted{Groups: w.groups, meanwhile: bobJoins}, base, "", slog.New(slog.DiscardHandler))
+	add(slow.do(w.token), ada)
+	bobJoins()
+	_, out := do(http.MethodGet, "/Groups/"+group, nil)
+	if !bytes.Contains(out, []byte(ada)) || !bytes.Contains(out, []byte(bob)) {
+		t.Errorf("the group %s lost a member", out)
+	}
+}
+
+// created makes a resource and returns its id.
+func created(t *testing.T, do scimtest.Do, path, body string) string {
+	t.Helper()
+	status, out := do(http.MethodPost, path, []byte(body))
+	var res struct{ ID string }
+	if err := json.Unmarshal(out, &res, json.MatchCaseInsensitiveNames(true)); err != nil || status != http.StatusCreated {
+		t.Fatalf("POST %s: %d %s, %v", path, status, out, err)
+	}
+	return res.ID
 }
