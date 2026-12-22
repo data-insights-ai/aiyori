@@ -24,27 +24,35 @@ import (
 // Link does the joins). It checks no caller: the groups module calls it
 // once the change committed, locking the group shared so no later change
 // of the same person overtakes it, and calls it again should it fail.
-// Running it twice changes nothing.
+// Running it twice changes nothing. It holds one channel after another
+// until the caller's transaction ends, so it takes them all in the order
+// of their ids, whether it joins or leaves.
 // since is when the person joined the group: one taken out of a channel
 // by hand after that stays out (docs/explanation/user-groups.md).
 func (s *Service) Follow(ctx context.Context, groupID, userID uuid.UUID, member bool, since time.Time) error {
+	all, err := s.store.ChannelsThroughGroup(ctx, groupID, userID)
+	if err != nil {
+		return err
+	}
+	linked := map[uuid.UUID]bool{}
 	if member {
 		links, err := s.store.GroupLinksOfGroup(ctx, groupID)
 		if err != nil {
 			return err
 		}
 		for _, l := range links {
-			if err := s.join(ctx, l.ChannelID, groupID, userID, since); err != nil {
-				return err
-			}
+			linked[l.ChannelID] = true
+			all = append(all, l.ChannelID)
 		}
 	}
-	through, err := s.store.ChannelsThroughGroup(ctx, groupID, userID)
-	if err != nil {
-		return err
-	}
-	for _, channelID := range through {
-		if err := s.leave(ctx, channelID, groupID, userID, member); err != nil {
+	slices.SortFunc(all, uuid.UUID.Compare)
+	for _, channelID := range slices.Compact(all) {
+		if linked[channelID] {
+			err = s.join(ctx, channelID, groupID, userID, since)
+		} else {
+			err = s.leave(ctx, channelID, groupID, userID, member)
+		}
+		if err != nil {
 			return err
 		}
 	}

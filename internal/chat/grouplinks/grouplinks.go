@@ -108,16 +108,18 @@ func (s *Service) Link(ctx context.Context, channelID, groupID uuid.UUID, isDefa
 		if !ok {
 			return errNoGroup
 		}
+		if created, err = s.storeLink(ctx, a, &l, g.Manager); err != nil {
+			return err
+		}
+		// The channel is held from here on: who is missing is read after an
+		// unlink that ended just before, and removals by hand are forgotten
+		// in the order a removal takes them.
 		missing, err := s.missing(ctx, l, g.People)
 		if err != nil {
 			return err
 		}
 		first := missing[:min(channels.AtOnce, len(missing))]
-		// Before the channel is locked.
 		if err := s.joinLater(ctx, l, missing[len(first):]); err != nil {
-			return err
-		}
-		if created, err = s.storeLink(ctx, a, &l, g.Manager); err != nil {
 			return err
 		}
 		for _, userID := range first {
@@ -159,7 +161,7 @@ func (s *Service) missing(ctx context.Context, l Link, people []uuid.UUID) ([]uu
 	return slices.DeleteFunc(slices.Clone(people), func(id uuid.UUID) bool { return done[id] }), nil
 }
 
-// joinLater leaves people to a later Follow. A new link brings in who was
+// joinLater leaves people to a later Follow, holding the channel. A new link brings in who was
 // taken out by hand before it, so that is forgotten: Follow would keep
 // them out.
 func (s *Service) joinLater(ctx context.Context, l Link, people []uuid.UUID) error {
