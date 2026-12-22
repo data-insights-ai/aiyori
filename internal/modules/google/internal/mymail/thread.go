@@ -4,6 +4,7 @@ package mymail
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode/utf8"
 	"uuid"
@@ -100,12 +101,9 @@ func (s *Service) AttachmentOf(ctx context.Context, person uuid.UUID, account, m
 		if err != nil {
 			return err
 		}
-		i := -1
-		for j, a := range m.Attachments {
-			if a.ID == attachmentID {
-				i = j
-			}
-		}
+		// FetchID too: the id given for an attachment before it was named by
+		// its part.
+		i := slices.IndexFunc(m.Attachments, func(a google.MailAttachment) bool { return a.ID == attachmentID || a.FetchID == attachmentID })
 		if i < 0 {
 			return google.ErrNotFound
 		}
@@ -113,7 +111,7 @@ func (s *Service) AttachmentOf(ctx context.Context, person uuid.UUID, account, m
 		if !drive.Readable(out.Type) || out.Size > MaxAttachment {
 			return google.Invalid("attachmentId", "a text, PDF or Office file of at most 20 MiB")
 		}
-		content, err := g.MailAttachment(ctx, access, address, mailID, attachmentID)
+		content, err := g.MailAttachment(ctx, access, address, mailID, out.FetchID)
 		if err != nil {
 			return err
 		}

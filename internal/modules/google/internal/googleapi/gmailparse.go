@@ -3,6 +3,7 @@
 package googleapi
 
 import (
+	"cmp"
 	"encoding/base64"
 	"net/mail"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 // gmailPart is a part of a Gmail message as format=full gives it.
 type gmailPart struct {
+	PartID   string `json:"partId"`
 	MimeType string `json:"mimeType"`
 	Filename string `json:"filename"`
 	Headers  []struct {
@@ -52,6 +54,12 @@ func (p gmailPart) header(name string) string {
 	return ""
 }
 
+// name is p's name in its mail: Gmail's partId, immutable, written as an
+// attachment's id may be (1.2 is part-1-2); the mail itself has none.
+func (p gmailPart) name() string {
+	return "part-" + cmp.Or(strings.ReplaceAll(p.PartID, ".", "-"), "mail")
+}
+
 // mail is the message as google.Mail.
 func (m gmailMessage) mail() google.Mail {
 	p := m.Payload
@@ -77,7 +85,7 @@ func (m gmailMessage) mail() google.Mail {
 		switch {
 		case part.Filename != "" && part.Body.AttachmentID != "":
 			out.Attachments = append(out.Attachments, google.MailAttachment{
-				ID: part.Body.AttachmentID, Name: part.Filename, Type: part.MimeType, Size: part.Body.Size,
+				ID: part.name(), FetchID: part.Body.AttachmentID, Name: part.Filename, Type: part.MimeType, Size: part.Body.Size,
 			})
 		case part.MimeType == "text/plain" && plain == "":
 			plain = text(part.Body.Data)

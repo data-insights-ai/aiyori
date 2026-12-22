@@ -14,13 +14,17 @@ type MailAddress struct {
 	Email string
 }
 
-// MailAttachment is a file a mail carries: ID is the tool's name for it
-// (Gmail's attachmentId), read with Gmail.MailAttachment.
+// MailAttachment is a file a mail carries. ID names it for as long as the
+// mail exists: its part of the mail, which never changes. FetchID is the
+// tool's name for its content (Gmail's attachmentId), read with
+// Gmail.MailAttachment; Google does not say that it stays the same, so it
+// is good only for the answer it came with.
 type MailAttachment struct {
-	ID   string
-	Name string
-	Type string
-	Size int64
+	ID      string
+	FetchID string
+	Name    string
+	Type    string
+	Size    int64
 }
 
 // Mail is one mail of a mailbox as the tool keeps it: ID and ThreadID

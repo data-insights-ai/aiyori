@@ -30,7 +30,8 @@ func TestGmailReadsAndSendsAMailbox(t *testing.T) {
 			{"name":"Cc","value":"=?UTF-8?Q?Z=C3=B6e?= <zoe@acme.example>"},{"name":"Subject","value":"=?UTF-8?Q?Gr=C3=BC=C3=9Fe?="},
 			{"name":"Message-ID","value":"<a1@acme.example>"},{"name":"References","value":"<a0@acme.example>"},
 			{"name":"Date","value":"Wed, 02 Dec 2026 09:00:00 +0100"}],
-			"parts":[{"mimeType":"text/html","body":{"data":%q}},{"mimeType":"application/pdf","filename":"offer.pdf","body":{"attachmentId":"att1","size":3}}]}}`,
+			"parts":[{"mimeType":"text/html","body":{"data":%q}},
+			{"partId":"1.2","mimeType":"application/pdf","filename":"offer.pdf","body":{"attachmentId":"att1","size":3}}]}}`,
 			b64("<html><head><style>p{}</style></head><body><p>Hello <b>team</b></p><p>Second</p></body></html>"))
 	})
 	mux.HandleFunc("GET /gmail/v1/users/{user}/messages/{id}/attachments/{att}", func(w http.ResponseWriter, r *http.Request) {
@@ -48,7 +49,8 @@ func TestGmailReadsAndSendsAMailbox(t *testing.T) {
 	m, err := c.Mail(ctx, "tok", "support@example.org", "m1")
 	if err != nil || m.From != (google.MailAddress{Name: "Ada Customer", Email: "ada@acme.example"}) || len(m.To) != 2 ||
 		m.Cc[0].Name != "Zöe" || m.Subject != "Grüße" || m.MessageID != "<a1@acme.example>" || m.Text != "Hello team\n\nSecond" ||
-		m.Snippet != "Hi & hello" || len(m.Attachments) != 1 || m.Attachments[0].Name != "offer.pdf" || m.Date.Hour() != 8 || !m.Mail {
+		m.Snippet != "Hi & hello" || len(m.Attachments) != 1 || m.Attachments[0].Name != "offer.pdf" ||
+		m.Attachments[0].ID != "part-1-2" || m.Attachments[0].FetchID != "att1" || m.Date.Hour() != 8 || !m.Mail {
 		t.Errorf("mail %+v %v", m, err)
 	}
 	if b, err := c.MailAttachment(ctx, "tok", "support@example.org", "m1", "att1"); err != nil || string(b) != "pdf" {
