@@ -134,7 +134,7 @@ func (l Letter) HTML() string {
 	var b bytes.Buffer
 	err := page.Execute(&b, view{
 		Letter: l, Name: Name(l.Brand.Name), Lang: lang(l.Language),
-		Logo: template.URL("cid:" + LogoID), LogoWidth: w, LogoHeight: h, //nolint:gosec // a constant cid: URL, which html/template would refuse as unsafe
+		Logo: template.URL("cid:" + LogoID), LogoWidth: w, LogoHeight: h, // a constant cid: URL, which html/template would refuse as unsafe
 		Fallback: say(l.Language, "fallback"), Colors: colors,
 	})
 	if err != nil { // the template is fixed and its data plain strings: a failure is a bug

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"log/slog"
 	"slices"
@@ -197,7 +198,10 @@ type partFields map[string]int
 func (f partFields) Value(name string, _ any) { f[name]++ }
 
 func (f partFields) Items(name string, items iter.Seq2[any, error]) {
-	for range items {
+	for _, err := range items {
+		if err != nil { // the writer has no test to fail: a read error must not count as an item
+			panic(fmt.Sprintf("%s: %v", name, err))
+		}
 		f[name]++
 	}
 }

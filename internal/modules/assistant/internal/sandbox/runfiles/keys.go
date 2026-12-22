@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -95,7 +96,7 @@ func (c *Client) Delete(ctx context.Context, runID uuid.UUID) error {
 }
 
 func (c *Client) key(ctx context.Context, method string, runID uuid.UUID) (*http.Response, error) {
-	u := c.base.JoinPath("internal", "sandbox-runs", runID.String(), "key")
+	u := c.base.JoinPath("internal", "sandbox-runs", url.PathEscape(runID.String()), "key")
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 	if err != nil {
 		return nil, err

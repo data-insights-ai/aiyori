@@ -131,7 +131,7 @@ func (c *Client) Run(ctx context.Context, s sandbox.SandboxSpec) (sandbox.Sandbo
 	defer c.remove(context.WithoutCancel(ctx), id)
 	// The server proxies to execd on the sandbox's internal network,
 	// where no port is published (docs/explanation/agent-tools.md).
-	at := c.base.JoinPath("v1", "sandboxes", id, "proxy", strconv.Itoa(execdPort))
+	at := c.base.JoinPath("v1", "sandboxes", url.PathEscape(id), "proxy", strconv.Itoa(execdPort)) //nolint:gosec // the ID is escaped, the port a number
 	e := &execd{client: c.http, base: at, token: token, poll: c.cfg.Poll, env: c.env()}
 	if err := e.ready(ctx); err != nil {
 		return sandbox.SandboxResult{}, err
@@ -223,7 +223,7 @@ func (c *Client) remove(ctx context.Context, id string) {
 
 // lifecycle calls the server's API under /v1 with the API key.
 func (c *Client) lifecycle(ctx context.Context, method, path string, in, out any) error {
-	return c.call(ctx, method, c.base.JoinPath("v1", path), nil, in, out)
+	return c.call(ctx, method, c.base.JoinPath("v1", path), nil, in, out) //nolint:gosec // callers pass constant paths with escaped IDs
 }
 
 // call calls the server at u with query and the API key.
