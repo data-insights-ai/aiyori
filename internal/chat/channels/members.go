@@ -48,7 +48,7 @@ func mayJoin(a chat.Access) error {
 
 // AddMember adds an account to a channel; any member may, not to a direct
 // conversation, whose members are fixed. Only an admin adds a guest
-// (ADR 0019), as that opens the channel to someone from outside.
+// (docs/explanation/guests.md), as that opens the channel to someone from outside.
 func (s *Service) AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error) {
 	a, m, err := s.toAdd(ctx, channelID, userID)
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if err := chat.PostSystem(ctx, tx, m.ChannelID, author, m.JoinedAt, system); err != nil {
 			return err
 		}
-		// In by hand now, also one who came through a group (ADR 0014).
+		// In by hand now, also one who came through a group (docs/explanation/user-groups.md).
 		return tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
 	})
 	if err != nil {
@@ -245,7 +245,7 @@ func (s *Service) DropMember(ctx context.Context, channelID, userID uuid.UUID) e
 // removeMember removes the member unless they are the last owner, with
 // their own service accounts (RemoveWithOwned); an observer leaving sets
 // the channel back to mention. byHand notes the removal, so a group
-// membership from before it brings them back no more (ADR 0014). It
+// membership from before it brings them back no more (docs/explanation/user-groups.md). It
 // records the service accounts it took out, by p.
 func (s *Service) removeMember(ctx context.Context, p identity.Principal, channelID, userID uuid.UUID, byHand bool) error {
 	return s.removeMemberWith(ctx, p, channelID, userID, byHand, nil)

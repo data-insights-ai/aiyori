@@ -30,8 +30,6 @@ export const assistantKeys = {
   /** Every scope's hooks (hook.changed). */
   allHooks: ['assistant', 'hooks'] as const,
   hooks: (scope: string, ownerId: string) => ['assistant', 'hooks', scope, ownerId] as const,
-  /** A channel's event rules (event_rule.updated). */
-  eventRules: (channelId: string) => ['assistant', 'event-rules', channelId] as const,
   /** The caller's rating of each answer (answer.rated). */
   ratings: ['assistant', 'ratings'] as const,
   rating: (answerId: string) => ['assistant', 'ratings', answerId] as const,

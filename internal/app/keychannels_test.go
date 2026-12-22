@@ -147,7 +147,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 		"ListSavedMessages": http.StatusOK, "ListPresence": http.StatusOK, "ListAvailability": http.StatusOK,
 		// Groups are read like the directory (getGroup names a group, so a
 		// random one answers 404 below); creating and changing them is
-		// workspace-wide and closed to the key (no x-channels, ADR 0014).
+		// workspace-wide and closed to the key (no x-channels, docs/explanation/user-groups.md).
 		"ListGroups": http.StatusOK,
 		// Channel labels are workspace-wide names, read like the groups;
 		// which channels carry one is read per channel or through the
@@ -345,7 +345,7 @@ func operation(spec *openapi3.T, id string) *openapi3.Operation {
 
 // The billing operations are closed to a key limited to channels, the
 // channel's own keys and usage included: a provider key spends money
-// wherever it is used, and usage names every channel (ADR 0005).
+// wherever it is used, and usage names every channel (docs/explanation/assistants.md#who-pays).
 func TestBillingIsClosedToAKeyLimitedToChannels(t *testing.T) {
 	t.Parallel()
 	spec, err := api.GetSpec()
@@ -406,7 +406,6 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListAiProviders":          "?scope=channel&channelId=" + ids["{channelId}"],
 		"ListAgentHooks":           "?scope=channel&ownerId=" + ids["{channelId}"],
 		"ListAgentHookOwners":      "?scope=channel",
-		"ListAgentEventRules":      "?channelId=" + ids["{channelId}"],
 		"ListWorkflows":            "?channelId=" + ids["{channelId}"],
 		"GetAiUsage":               "?by=channel",
 		"SearchMessages":           "?q=hello",
@@ -505,7 +504,7 @@ func tokenOnlyOperations(bodies map[string]string) map[string]int {
 		"LogoutSignOnSessions": http.StatusNotFound, "FinishSamlSignOn": http.StatusNotFound,
 		"ConnectChannelShare": http.StatusUnauthorized, "ReceiveChannelShareEvent": http.StatusBadRequest,
 		// The OAuth endpoints of MCP clients take no session or key: the
-		// client's own credentials or none (ADR 0035).
+		// client's own credentials or none (docs/explanation/mcp-oauth.md).
 		"RegisterOAuthClient": http.StatusBadRequest, "ExchangeOAuthToken": http.StatusBadRequest, "RevokeOAuthToken": http.StatusOK}
 }
 

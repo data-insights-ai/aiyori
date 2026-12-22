@@ -13,7 +13,7 @@ type Autonomy = Workflow['autonomy'];
 const modes: readonly Autonomy[] = ['act', 'propose'];
 
 /**
- * A workflow's own autonomy (ADR 0037, "Autonomy"): act follows the
+ * A workflow's own autonomy (docs/explanation/workflows.md, "Autonomy"): act follows the
  * autonomy of the channel it writes in, propose makes what it writes a
  * proposal everywhere. Its managers change it (Edit, then Save), everyone
  * else reads it.

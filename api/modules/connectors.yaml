@@ -1,5 +1,5 @@
 # The connectors module's part of the contract (internal/modules/connectors,
-# docs/adr/0018-feature-modules.md, ADR 0029); make generate bundles it
+# docs/adr/0018-feature-modules.md, docs/explanation/connectors.md); make generate bundles it
 # into api/openapi.yaml.
 tags:
   - name: connector

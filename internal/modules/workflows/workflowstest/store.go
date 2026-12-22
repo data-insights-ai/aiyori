@@ -24,6 +24,9 @@ import (
 type Store struct {
 	mu   sync.Mutex
 	asks []askRow
+	// copies are the workflows the upgrade copied; tombstones the deleted
+	// ones whose source is not deleted yet.
+	copies, tombstones map[uuid.UUID]bool
 	// unconfirmed are the versions whose calls wait for a person.
 	unconfirmed []workflows.Unconfirmed
 	// Told are the people told what waits for them changed (SetAsked,
@@ -173,6 +176,8 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 	// comes as it ran in one channel.
 	w.Manageable, w.AccountID = false, s.workflows[i].AccountID
 	w.ChannelID, w.LabelID = s.workflows[i].ChannelID, s.workflows[i].LabelID
+	// A new version ends a copy's own limits, as in postgres.
+	w.CopyLimits = s.workflows[i].CopyLimits && !newVersion
 	if w.Enabled && !s.workflows[i].Enabled {
 		if s.enabledAt == nil {
 			s.enabledAt = map[uuid.UUID]time.Time{}

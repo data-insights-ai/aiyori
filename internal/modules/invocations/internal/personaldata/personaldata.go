@@ -3,7 +3,7 @@
 // Package personaldata is what the invocations module keeps of one person
 // (ADR 0016, ADR 0040 "The invocation log"): its read for the export,
 // the erasure, and the retention sweep of the askers, each under the
-// legal holds (ADR 0023). The export's format is internal/personal's.
+// legal holds (docs/explanation/legal-holds.md). The export's format is internal/personal's.
 package personaldata
 
 import (
@@ -80,7 +80,7 @@ type Store interface {
 
 // Holds reads what legal holds keep by conversation and person (chat's
 // records.Service.HeldScope): a held conversation and a custodian keep
-// what the module records there for the hold (ADR 0023). The caller
+// what the module records there for the hold (docs/explanation/legal-holds.md). The caller
 // holds Store.LockHolds in the transaction it reads them in.
 type Holds func(ctx context.Context) (records.HeldScope, error)
 

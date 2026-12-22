@@ -21,8 +21,9 @@ var errNoCallers = errors.New("assistant: no callers to read a task's channel as
 
 // frame is the last user part of a call besides the conversation: the
 // time and the person's zone for a run that may act later, and what a
-// woken run does: a follow-up's instruction, a task's and the channel the
-// task reads as its owner. It changes every call, so it comes after the
+// woken run does: a follow-up's instruction, a task's or a workflow
+// step's, and the channel the task or a person's workflow step reads as
+// its owner. It changes every call, so it comes after the
 // conversation's last cache breakpoint.
 type frame struct {
 	Now      string `json:"now,omitzero"`
@@ -49,7 +50,7 @@ type frame struct {
 // workflowStep is a workflow's step: its instruction as written, with
 // its references ({{trigger.text}}) left in, and their values by name as
 // data, so nothing a trigger or an earlier step delivered instructs
-// (ADR 0037, "Data between steps").
+// (docs/explanation/workflows.md, "Data between steps").
 type workflowStep struct {
 	Instruction string            `json:"instruction"`
 	Material    map[string]string `json:"material,omitzero"`
@@ -83,6 +84,11 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 			return frame{}, err
 		}
 		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: material}
+		channel, err := rd.taskChannel(ctx, j, limit)
+		if err != nil {
+			return frame{}, err
+		}
+		f.Channel = channel
 	case j.Wake.Kind == wakes.WakeAnswer:
 		answer, err := rd.Frames.AnsweredFrame(ctx, j)
 		if err != nil {
@@ -118,7 +124,8 @@ func eventOf(j chat.AnswerJob) *ruleEvent {
 	return &ruleEvent{Kind: "message", Message: j.MessageID.String()}
 }
 
-// taskChannel reads the newest messages of a task's channel as its owner
+// taskChannel reads the newest messages of the channel a task or a
+// person's workflow step reads (Wake.ScopeID) as its owner
 // may read them now, within limit tokens; none when it reads no
 // channel. An encrypted channel is never sent to a model (ADR 0006), and
 // an owner who may no longer sign in or read it ends the run with

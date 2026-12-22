@@ -7,7 +7,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { type ChannelAgentAccess, useSwitchConversation } from '../queries';
 
 /**
- * The conversation's switch for agents that are no member (ADR 0040,
+ * The conversation's switch for agents that are no member (docs/explanation/agents.md,
  * "Consent"): it can only turn the workspace's switch off here, so it is
  * off and fixed while the workspace's is off. Off ends the open calls of
  * outside agents here at once. For a channel's owners and admins and the

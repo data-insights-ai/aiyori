@@ -81,7 +81,7 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 			return err
 		}
 	}
-	// No hold keeps an anonymous choice (ADR 0038): the poll's rows stay
+	// No hold keeps an anonymous choice (docs/explanation/documents-and-polls.md): the poll's rows stay
 	// with the hold, sealed as at its closing.
 	_, err := s.SealPoll(ctx, messageID)
 	return err

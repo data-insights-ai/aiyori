@@ -12,7 +12,7 @@ import (
 )
 
 // errNoHolds is a removal without chat's answer on holds: it removes
-// nothing rather than what a hold may keep (ADR 0023).
+// nothing rather than what a hold may keep (docs/explanation/legal-holds.md).
 var errNoHolds = errors.New("assistant/postgres: no answer on legal holds")
 
 // heldIn locks the holds in q's transaction (chat.HoldsLock, shared) and

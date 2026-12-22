@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package connectors is the connectors module's root (ADR 0010, ADR 0029,
+// Package connectors is the connectors module's root (docs/explanation/agent-tools.md, docs/explanation/connectors.md,
 // docs/adr/0018-feature-modules.md): remote MCP servers and A2A agents
 // admins list in a catalog, bound to the organization, a channel, a
 // person or an assistant, and the connections that sign in to them with
@@ -44,7 +44,7 @@ const (
 // Kind is how Aiyori speaks to a server of the catalog.
 type Kind string
 
-// The kinds of connectors (ADR 0029).
+// The kinds of connectors (docs/explanation/connectors.md).
 const (
 	// KindMCP: a remote MCP server whose tools runs call.
 	KindMCP Kind = "mcp"

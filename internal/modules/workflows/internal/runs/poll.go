@@ -50,7 +50,7 @@ func (s *Service) MessageDeleted(ctx context.Context, messageID uuid.UUID) error
 // without a process until poll.closed or the round at the deadline wakes
 // it. Each time it reads the poll as the workflow's account, which sent
 // it; once closed, it gives the counts as chat has them at closing and
-// the winner or the tie. The engine counts nothing itself (ADR 0038). At
+// the winner or the tie. The engine counts nothing itself (docs/explanation/documents-and-polls.md). At
 // the deadline a poll chat's poll round has not closed yet the step
 // closes, as its sender.
 func (s *Service) poll(ctx context.Context, a act) (outcome, error) {

@@ -30,7 +30,13 @@ FROM postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf
 ARG PGVECTOR=0.8.7
 ADD --checksum=sha256:cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85 \
     https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR}.tar.gz /tmp/pgvector.tar.gz
-RUN apk add --no-cache --virtual .build build-base \
+# The base image's krb5-libs and busybox carry CVE-2026-155441,
+# CVE-2026-124747, CVE-2026-38753 and CVE-2026-38755, which Alpine 3.25
+# fixed after the digest; the floors take its fixed packages until a
+# newer digest carries them.
+RUN apk add --no-cache "krb5-libs>=1.22.5-r0" "busybox>=1.38.0-r13" "busybox-binsh>=1.38.0-r13" \
+        "ssl_client>=1.38.0-r13" \
+    && apk add --no-cache --virtual .build build-base \
     && mkdir /tmp/pgvector && tar -xzf /tmp/pgvector.tar.gz -C /tmp/pgvector --strip-components=1 \
     && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no \
     && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no install \

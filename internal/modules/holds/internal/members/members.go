@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package members keeps the membership history of the conversations the
-// legal holds in force cover (ADR 0023): who was added to or removed
+// legal holds in force cover (docs/explanation/legal-holds.md): who was added to or removed
 // from them, when and by whom. The audit log records each change, but its
 // retention prunes it; so the hold copies a conversation's membership
 // entries into its own table, idempotently by the entry's id, before the

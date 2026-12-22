@@ -65,7 +65,7 @@ func (s *Store) RotateWorkflowSecret(ctx context.Context, workflowID uuid.UUID, 
 // deliveries along (ON DELETE CASCADE); the bodies go with them.
 func (s *Store) DeleteWorkflowRows(ctx context.Context, workflowID uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		if _, err := s.q(ctx).DeleteWorkflowRows(ctx, &workflowID); err != nil {
+		if _, err := s.q(ctx).DeleteWorkflowRows(ctx, workflowID); err != nil {
 			return err
 		}
 		return s.q(ctx).DeleteWorkflowReceived(ctx, workflowID)

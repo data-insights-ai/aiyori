@@ -1,5 +1,4 @@
-# Closes every open anonymous poll (`aiyori close-anonymous-polls`, ADR
-# 0038) before a release that knows none runs: it would show one as a
+# Closes every open anonymous poll (`aiyori close-anonymous-polls`, docs/explanation/documents-and-polls.md) before a release that knows none runs: it would show one as a
 # form and store each vote with its voter. deploy.sh runs it only on the
 # way back to such a release, with the image of the release that knows
 # them, from that release's manifests; a failure never stops the way

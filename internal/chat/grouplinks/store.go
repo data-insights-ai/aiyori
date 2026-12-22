@@ -22,7 +22,7 @@ type Link struct {
 	LinkedAt time.Time
 }
 
-// Right is what let LinkedBy link (ADR 0014). A manager's link is checked
+// Right is what let LinkedBy link (docs/explanation/user-groups.md). A manager's link is checked
 // again when the right may have gone: the group changed, the linker left
 // the channel, or their account was disabled or erased.
 type Right string

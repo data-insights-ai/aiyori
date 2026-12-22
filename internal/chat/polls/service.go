@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package polls is chat's part for polls (ADR 0038): a message with a
+// Package polls is chat's part for polls (docs/explanation/documents-and-polls.md): a message with a
 // form derived from the poll, posted in the message's transaction
 // (Prepare, Attach), voted on as the form is answered (chat/forms), and
 // closed by its sender, a channel owner (chat/forms) or the api's poll

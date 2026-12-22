@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { openDetails } from './chat';
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 import { addWorkflowStep, closeStepForm, openStepForm } from './workflows';
 
 // Ada, an owner of #general, builds a workflow on its own page: "Add

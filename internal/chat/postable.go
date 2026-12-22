@@ -188,7 +188,7 @@ func (s *Service) mayAct(ctx context.Context, a Access, act Act) error {
 }
 
 // poster reports whether the caller of kind is on the channel's poster
-// list: named, or a person in a named group. A guest (ADR 0019) and an
+// list: named, or a person in a named group. A guest (docs/explanation/guests.md) and an
 // assistant or service account post only when named themselves, never
 // through a group, as no group brings them into a channel either.
 func (s *Service) poster(ctx context.Context, channelID uuid.UUID, p identity.Principal, kind identity.Kind) (bool, error) {

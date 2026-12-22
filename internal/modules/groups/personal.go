@@ -30,7 +30,7 @@ func (s *Service) MemberOf(ctx context.Context, userID uuid.UUID) ([]Group, erro
 // visitor's groups go too, as the account itself goes afterwards, with
 // their channel links. Groups a person created stay, with the erased
 // account as their creator, and the links the account made as their
-// manager go (ADR 0014). It checks no caller; the erasure runs it again
+// manager go (docs/explanation/user-groups.md). It checks no caller; the erasure runs it again
 // until it succeeds.
 func (s *Service) EraseMember(ctx context.Context, userID uuid.UUID, visitor bool) error {
 	var own []uuid.UUID

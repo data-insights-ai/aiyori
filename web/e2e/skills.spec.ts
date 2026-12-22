@@ -4,7 +4,8 @@ import { expect, test } from './test';
 import path from 'node:path';
 
 import { openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('an admin reviews a skill with scripts and approves it', async ({ page }) => {
   await join(page, 'Ada');

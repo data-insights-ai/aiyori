@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { openConversation, openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('the assistants sections are accessible; an admin creates, changes and disables one', async ({
   page,

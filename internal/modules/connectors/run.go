@@ -19,7 +19,7 @@ type Run struct {
 	// ChannelID is set for a mention, PersonID for a direct conversation.
 	ChannelID uuid.UUID
 	PersonID  uuid.UUID
-	// Guests says a guest is in the run's conversation (ADR 0019): the run
+	// Guests says a guest is in the run's conversation (docs/explanation/guests.md): the run
 	// then gets only the connectors bound to that channel, signed in with
 	// the channel's own connection, never the organization's.
 	Guests bool
@@ -27,7 +27,7 @@ type Run struct {
 	// chat.MaxAgentDepth hands nothing to another agent.
 	AgentDepth int
 	// Limited says the assistant's owner limited which connectors it may
-	// use (ADR 0029) to the catalog entries of Only: a server bound to the
+	// use (docs/explanation/connectors.md) to the catalog entries of Only: a server bound to the
 	// run's scope that is not among them is missing as Restricted, never
 	// signed in to nor called. It only narrows what the scope offers.
 	Limited bool
@@ -37,7 +37,7 @@ type Run struct {
 // allows reports whether the run may use the catalog entry id.
 func (r Run) allows(id uuid.UUID) bool { return !r.Limited || slices.Contains(r.Only, id) }
 
-// Tool is a tool of a server a run may call (ADR 0010): Name is how the
+// Tool is a tool of a server a run may call (docs/explanation/agent-tools.md): Name is how the
 // model calls it, the catalog's name of the server and the tool's own
 // joined by "__"; Remote is the tool's name at the server. Writes is true
 // unless the server marks it read-only, so a tool that says nothing asks
@@ -135,7 +135,7 @@ const (
 )
 
 // Available is a catalog entry as a run of an assistant would find it,
-// for the view of what an assistant can do (ADR 0029): never a token,
+// for the view of what an assistant can do (docs/explanation/connectors.md): never a token,
 // and of connections only the asker's own.
 type Available struct {
 	Server Server

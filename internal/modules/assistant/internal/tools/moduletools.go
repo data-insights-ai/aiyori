@@ -58,7 +58,7 @@ func PlaceOf(asked chat.Asking) runs.GrantPlace {
 	case chat.AskedByWorkflow:
 		// A workflow's step answers where others read, for its owner, who
 		// waits on nothing: its writes run only under trust rules marked
-		// "also unattended" (ADR 0037, "Autonomy").
+		// "also unattended" (docs/explanation/workflows.md, "Autonomy").
 		return runs.PlaceMentions
 	case chat.AskedByDirect:
 		return runs.PlaceAnswers
@@ -80,7 +80,7 @@ func PlaceOf(asked chat.Asking) runs.GrantPlace {
 // (heldText). A writing tool asks the person first unless an
 // trust rule lifts it (ConfirmByDefault), one whose input may reach
 // others after any tool result unless a trust rule lifts it past the
-// countermeasures (ADR 0031), and one whose input sets a GuardWhen is a
+// countermeasures (docs/explanation/trust-rules.md), and one whose input sets a GuardWhen is a
 // guarded action.
 // The caller adds ModuleToolRules once it knows which of them the
 // asker keeps (ForAsker).
@@ -100,7 +100,7 @@ func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.T
 		}
 		run.Tools[t.Name] = Tool{
 			Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, From: groupSource(t, offer.Groups),
-			Writes: t.Writes, ConfirmByDefault: t.Writes, ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
+			Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: t.Writes, ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
 			Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
 				return ModuleCall(ctx, mt, at, t, call.Input)
 			},
@@ -163,8 +163,12 @@ func ModuleCall(ctx context.Context, mt ModuleTools, at module.AssistantToolCont
 	if err != nil {
 		return ToolArgs{}, err
 	}
+	targets, err := channelTargets(t, at, input)
+	if err != nil {
+		return ToolArgs{}, err
+	}
 	return ToolArgs{
-		input: input, Targets: []string{"tools/" + t.Name},
+		input: input, Targets: append([]string{"tools/" + t.Name}, targets...),
 		Destinations: resolved(ctx, mt, at, t.Name, input, ds), Guards: guardsOf(t, input),
 	}, nil
 }
@@ -176,6 +180,7 @@ func ModuleCall(ctx context.Context, mt ModuleTools, at module.AssistantToolCont
 func ModuleHookCall(t module.AssistantTool, p ToolArgs, channelID uuid.UUID, unattended bool) runs.HookCall {
 	hc := runs.HookCall{
 		Tool: t.Name, Writes: t.Writes, Asks: t.Writes, Outbound: t.Sends, Group: t.Group, ChannelID: channelID, Unattended: unattended,
+		Confirm:      t.Confirm,
 		Destinations: p.Destinations, Guards: p.Guards, Targets: slices.Clone(p.Targets),
 	}
 	for _, d := range p.Destinations {
@@ -201,7 +206,7 @@ func guardsOf(t module.AssistantTool, input map[string]any) []string {
 }
 
 // ErrUnresolved: the module could not say whom a call reaches; the call
-// counts as reaching people unknown and outside (ADR 0031).
+// counts as reaching people unknown and outside (docs/explanation/trust-rules.md).
 var ErrUnresolved = errors.New("the call's recipients are unknown")
 
 // destinationsOf are where a call of t sends: each string, or string in
@@ -259,7 +264,7 @@ func destinationsOf(t module.AssistantTool, input map[string]any) ([]runs.Destin
 
 // resolved replaces ds' implicit destinations (a reply's thread, an
 // event's attendees) by the addresses the module says the call reaches,
-// so rules and checks see them (ADR 0031). Without an answer they stay:
+// so rules and checks see them (docs/explanation/trust-rules.md). Without an answer they stay:
 // unknown and outside the organization.
 func resolved(
 	ctx context.Context, mt ModuleTools, at module.AssistantToolContext, name string, input map[string]any, ds []runs.Destination,
@@ -287,4 +292,30 @@ func resolved(
 		}
 	}
 	return out
+}
+
+// channelTargets are the channels a call of t names
+// (module.AssistantTool.ChannelInputs) and the run's conversation, as
+// channels/<id>, so a rule of a channel matches the call; none for a
+// tool that names no channel.
+func channelTargets(t module.AssistantTool, at module.AssistantToolContext, input map[string]any) ([]string, error) {
+	if len(t.ChannelInputs) == 0 {
+		return nil, nil
+	}
+	var out []string
+	if at.ChannelID != (uuid.UUID{}) {
+		out = append(out, "channels/"+at.ChannelID.String())
+	}
+	for _, name := range t.ChannelInputs {
+		raw, _ := input[name].(string)
+		if raw == "" {
+			continue
+		}
+		id, err := module.ChannelInput(raw)
+		if err != nil {
+			return nil, ErrToolInput
+		}
+		out = append(out, "channels/"+id.String())
+	}
+	return out, nil
 }

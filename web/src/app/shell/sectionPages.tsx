@@ -84,8 +84,8 @@ function useGroups(key: 'settings' | 'admin'): SectionGroup[] {
 }
 
 /** The sections in the features' order, each that names another after
- * it, also one that is itself placed after a third (meeting tools after
- * Google Workspace after slash commands); a name not found puts it last. */
+ * it (meeting tools after Google Workspace), also after one that is itself
+ * placed so; a name not found puts it last. */
 function placed(sections: readonly Section[]): Section[] {
   const out = sections.filter((s) => s.after === undefined);
   let left = sections.filter((s) => s.after !== undefined);

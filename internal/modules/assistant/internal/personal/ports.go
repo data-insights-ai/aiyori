@@ -45,7 +45,7 @@ type AIRule struct {
 	Priority  int
 	Mode      string
 	CreatedAt time.Time
-	// Level and the rest are a trust rule's (ADR 0031); Level empty for
+	// Level and the rest are a trust rule's (docs/explanation/trust-rules.md); Level empty for
 	// any other rule.
 	Level                         string
 	ChannelID                     uuid.UUID
@@ -104,7 +104,7 @@ type Summaries interface {
 }
 
 // Workspaces are the assistants' workspace files a person's runs wrote
-// last (ADR 0030): their export, erasure and retention.
+// last (docs/explanation/agent-tools.md#the-workspace): their export, erasure and retention.
 type Workspaces interface {
 	FilesOf(ctx context.Context, person uuid.UUID) ([]workfiles.ExportedFile, error)
 	EraseFilesOf(ctx context.Context, person uuid.UUID) error

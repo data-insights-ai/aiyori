@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package browser reads hosts as Chromium goes to them, so a rule on
-// browser/<host> holds for every spelling (ADR 0010).
+// browser/<host> holds for every spelling (docs/explanation/agent-tools.md).
 package browser
 
 import (

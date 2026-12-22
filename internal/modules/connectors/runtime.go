@@ -233,7 +233,7 @@ func sideOf(s Run) (side Side, owner uuid.UUID) {
 // channels use it (Server.ChannelsUseOrganization): whoever owns a
 // channel binds servers to it, and must not reach the organization's
 // account that way. A person's never falls back, nor a channel's when
-// shared is false: a guest is in it (ADR 0019).
+// shared is false: a guest is in it (docs/explanation/guests.md).
 func sideConnection(ctx context.Context, store Store, srv Server, side Side, owner uuid.UUID, shared bool) (Connection, error) {
 	switch {
 	case side == SideOrganization:

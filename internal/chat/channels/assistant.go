@@ -16,7 +16,7 @@ import (
 // that changes it. Only an admin of the workspace sets it, and not with a
 // key limited to channels: observe mode sends every message to a
 // provider and spends the channel side's money, which may be the
-// organization's key (ADR 0005). An encrypted channel answers mentions
+// organization's key (docs/explanation/assistants.md#who-pays). An encrypted channel answers mentions
 // only, since its text is not on the server (ADR 0006). The observer is
 // an enabled assistant (anAssistant) that is a member of the channel.
 func (s *Service) withAssistant(ctx context.Context, tx Store, a chat.Access, c chat.Channel, set chat.AssistantSetting) (chat.Channel, error) {

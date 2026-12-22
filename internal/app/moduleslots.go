@@ -232,3 +232,60 @@ func proposalSources(built []module.Built, on func(string) bool) []waiting.Sourc
 	}
 	return out
 }
+
+// copies is Core.Copies, bound late as webhooks: the rows of the first
+// module that provides them (the assistant module), whether it is on or
+// not; without one, nothing waits to be copied.
+type copies struct{ built *[]module.Built }
+
+func (c copies) provider() module.Copies {
+	for _, b := range *c.built {
+		if b.Copies != nil {
+			return b.Copies
+		}
+	}
+	return nil
+}
+
+func (c copies) UncopiedRules(ctx context.Context, after uuid.UUID, limit int) ([]module.CopiedRule, error) {
+	if p := c.provider(); p != nil {
+		return p.UncopiedRules(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+func (c copies) UncopiedTasks(ctx context.Context, after uuid.UUID, limit int) ([]module.CopiedTask, error) {
+	if p := c.provider(); p != nil {
+		return p.UncopiedTasks(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+func (c copies) MarkCopied(ctx context.Context, id uuid.UUID, read string) (bool, error) {
+	if p := c.provider(); p != nil {
+		return p.MarkCopied(ctx, id, read)
+	}
+	return false, nil
+}
+
+func (c copies) CopiedSources(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if p := c.provider(); p != nil {
+		return p.CopiedSources(ctx, after, limit)
+	}
+	return nil, nil
+}
+
+// CopySource: a build without the assistant module has no rules or tasks.
+func (c copies) CopySource(ctx context.Context, id uuid.UUID) (module.CopySource, error) {
+	if p := c.provider(); p != nil {
+		return p.CopySource(ctx, id)
+	}
+	return module.CopySourceGone, nil
+}
+
+func (c copies) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource) error {
+	if p := c.provider(); p != nil {
+		return p.SetCopySource(ctx, id, to)
+	}
+	return nil
+}

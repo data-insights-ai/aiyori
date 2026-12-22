@@ -11,7 +11,7 @@ import (
 )
 
 // Outcome is a poll as the modules that hear chat.PollClosed read it
-// (memory records its decision, ADR 0038 "Outcome"): its message, without
+// (memory records its decision, docs/explanation/documents-and-polls.md "Outcome"): its message, without
 // text, which comes through the body reader (chat.Service.Bodies), its
 // options with their counts, and of its channel whether it is end-to-end
 // encrypted and the autonomy in effect there.

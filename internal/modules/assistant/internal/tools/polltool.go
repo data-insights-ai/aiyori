@@ -14,7 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// A poll is a message with a form (ADR 0038): create_poll makes the run's
+// A poll is a message with a form (docs/explanation/documents-and-polls.md): create_poll makes the run's
 // answer the poll, as show_form puts a form on it, since the work role
 // writes only assistants' answers. Its votes wake no run; they are the
 // people's.

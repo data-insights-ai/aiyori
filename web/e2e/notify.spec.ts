@@ -8,7 +8,8 @@ import {
   openActivity,
   openTab,
 } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('the inbox has no accessibility violations, and a notification opens its place', async ({
   page,

@@ -201,7 +201,7 @@ func TestADirectConversationShowsTheCallersOwnSetup(t *testing.T) {
 		t.Error("Ada, a member, asks as if a guest read along")
 	}
 	// Bob is a guest: his direct conversation is a guest's, whose runs get
-	// only what is bound to it (ADR 0019), as the view says.
+	// only what is bound to it (docs/explanation/guests.md), as the view says.
 	if _, err := w.service().View(as(w.bob), w.helper, uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}

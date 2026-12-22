@@ -53,21 +53,21 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 		err   error
 		check func() error
 	}{
-		"with a key": {invocations.ErrForbidden, func() error { _, err := o.s.OptIn(key, o.mine, invocations.EnvelopeVersion); return err }},
+		"with a key": {invocations.ErrForbidden, func() error { _, err := o.s.OptIn(key, o.mine, invocations.EnvelopeVersion, ""); return err }},
 		"another version": {invocations.ErrInvalidInput, func() error {
-			_, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion+1)
+			_, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion+1, "")
 			return err
 		}},
 		"another person": {invocations.ErrNotFound, func() error {
-			_, err := o.s.OptIn(as(t, o.other, false), o.mine, invocations.EnvelopeVersion)
+			_, err := o.s.OptIn(as(t, o.other, false), o.mine, invocations.EnvelopeVersion, "")
 			return err
 		}},
 		"a member for the organization's": {invocations.ErrNotFound, func() error {
-			_, err := o.s.OptIn(as(t, o.person, false), o.ours, invocations.EnvelopeVersion)
+			_, err := o.s.OptIn(as(t, o.person, false), o.ours, invocations.EnvelopeVersion, "")
 			return err
 		}},
 		"an admin for a person's": {invocations.ErrNotFound, func() error {
-			_, err := o.s.OptIn(as(t, o.other, true), o.mine, invocations.EnvelopeVersion)
+			_, err := o.s.OptIn(as(t, o.other, true), o.mine, invocations.EnvelopeVersion, "")
 			return err
 		}},
 	} {
@@ -75,11 +75,11 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	e, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion)
+	e, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion, "")
 	if err != nil || e.OptedInBy != o.person {
 		t.Fatalf("the owner: %+v, %v", e, err)
 	}
-	_, err = o.s.OptIn(as(t, o.other, true), o.ours, invocations.EnvelopeVersion)
+	_, err = o.s.OptIn(as(t, o.other, true), o.ours, invocations.EnvelopeVersion, "")
 	if err != nil {
 		t.Errorf("an admin for the organization's: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err != nil || d.Runtime != invocations.RuntimeExternal {
 		t.Errorf("opted in: %+v, %v", d, err)
 	}
-	o.shows(t, map[uuid.UUID]bool{o.mine: true, o.ours: true})
+	o.shows(t, map[uuid.UUID]invocations.Askers{o.mine: invocations.AskersOwner, o.ours: invocations.AskersEveryone})
 	inv, token := o.externalOf(t, o.mine)
 	err = o.s.OptOut(key, o.mine)
 	if err != nil {
@@ -100,7 +100,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err := o.read(t, inv, token); !errors.Is(err, invocations.ErrHandleEnded) {
 		t.Errorf("its handle: %v", err)
 	}
-	o.shows(t, map[uuid.UUID]bool{o.mine: false})
+	o.shows(t, map[uuid.UUID]invocations.Askers{o.mine: ""})
 }
 
 // Out again, as a retry after a failure, still ends what is open, and
@@ -108,7 +108,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 func TestAnOptOutRepeatedStillEndsTheHandles(t *testing.T) {
 	o := ownership(t)
 	owner := as(t, o.person, false)
-	_, err := o.s.OptIn(owner, o.mine, invocations.EnvelopeVersion)
+	_, err := o.s.OptIn(owner, o.mine, invocations.EnvelopeVersion, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,11 +133,11 @@ func TestAnOptOutRepeatedStillEndsTheHandles(t *testing.T) {
 // mention lists refetch; a refused opt-in tells no one.
 func TestAnOptInOrOutTellsEveryoneTheRuntimeChanged(t *testing.T) {
 	o := ownership(t)
-	_, err := o.s.OptIn(as(t, o.other, false), o.mine, invocations.EnvelopeVersion)
+	_, err := o.s.OptIn(as(t, o.other, false), o.mine, invocations.EnvelopeVersion, "")
 	if !errors.Is(err, invocations.ErrNotFound) || len(o.store.RuntimesChanged()) != 0 {
 		t.Fatalf("a refused opt-in: %v, told %v", err, o.store.RuntimesChanged())
 	}
-	_, err = o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion)
+	_, err = o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,13 +151,14 @@ func TestAnOptInOrOutTellsEveryoneTheRuntimeChanged(t *testing.T) {
 	}
 }
 
-// shows checks the runtimes identity shows of the agents in want, as the
-// module derives them for it.
-func (o owned) shows(t *testing.T, askable map[uuid.UUID]bool) {
+// shows checks the runtimes identity shows of the agents in askers, as the
+// module derives them for it: askable with who may ask them, or not
+// askable without.
+func (o owned) shows(t *testing.T, askers map[uuid.UUID]invocations.Askers) {
 	t.Helper()
 	want := map[uuid.UUID]identity.Described{}
-	for id, yes := range askable {
-		want[id] = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: yes}
+	for id, who := range askers {
+		want[id] = identity.Described{Party: identity.PartyAgent, Runtime: identity.RuntimeExternal, Askable: who != "", Askers: string(who)}
 	}
 	got, err := o.s.DescribeServices(t.Context(), slices.Collect(maps.Keys(want)))
 	for id := range got {
@@ -192,7 +193,7 @@ func (o owned) externalOf(t *testing.T, agent uuid.UUID) (invocations.Invocation
 // a host it no longer sends to is refused.
 func TestTheNoticeShowsOnFirstUseAndOnANewHost(t *testing.T) {
 	o := ownership(t)
-	_, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion)
+	_, err := o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func TestTheLogIsAdminsAndTheOwnersAsTheyMaySee(t *testing.T) {
 	if !errors.Is(err, invocations.ErrNotFound) {
 		t.Errorf("an agent the caller does not own: %v", err)
 	}
-	// Only where the owner reads (ADR 0040, "Who sees it"): the call
+	// Only where the owner reads (docs/explanation/agents.md, "Who sees it"): the call
 	// elsewhere is left out, not shown with its ids blanked.
 	mine, err := o.s.OwnerLog(as(t, o.person, false), o.mine, uuid.UUID{}, 0)
 	if err != nil || len(mine.Items) != 1 {

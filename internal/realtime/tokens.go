@@ -64,7 +64,7 @@ func (t Tokens) Issue(ctx context.Context, p identity.Principal) (string, time.T
 }
 
 // errGrant refuses a connected MCP tool: its access token is only for
-// /api/v1/mcp (ADR 0035, RFC 8707), so it signs no realtime token, also
+// /api/v1/mcp (docs/explanation/mcp-oauth.md, RFC 8707), so it signs no realtime token, also
 // not through call_api.
 var errGrant = fmt.Errorf("%w: a connected MCP tool's access token gets no realtime token", identity.ErrForbidden)
 

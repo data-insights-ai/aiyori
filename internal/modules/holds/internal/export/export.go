@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package export writes a legal hold's export (the holds module,
-// docs/adr/0023-legal-hold-and-ediscovery.md): one zip with the hold, its
+// docs/explanation/legal-holds.md): one zip with the hold, its
 // conversations' messages as JSON Lines with every version, deletion,
 // reaction and file, the people they name, an RSMF 2.0 rendering of each
 // conversation for review tools, and a manifest of every file's SHA-256

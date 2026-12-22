@@ -182,13 +182,13 @@ func (s *Store) IntegrationsOfChannel(_ context.Context, channelID uuid.UUID) ([
 // OutgoingOfChannel implements integrations.Store.
 func (s *Store) OutgoingOfChannel(_ context.Context, channelID uuid.UUID) ([]integrations.Integration, error) {
 	return s.list(func(i integrations.Integration) bool {
-		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing
+		return i.ChannelID == channelID && i.Kind == integrations.KindOutgoing && i.CopiedAt == nil
 	}, byID), nil
 }
 
 // Commands implements integrations.Store.
 func (s *Store) Commands(context.Context) ([]integrations.Integration, error) {
-	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand },
+	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindCommand && i.CopiedAt == nil },
 		func(a, b integrations.Integration) int { return cmp.Compare(a.Name, b.Name) }), nil
 }
 
@@ -241,13 +241,6 @@ func (s *Store) PauseWebhook(_ context.Context, id uuid.UUID, at time.Time, noti
 	i.PausedAt, i.PauseNotified = &at, slices.Clone(notified)
 	s.d.integrations[id] = i
 	return true, nil
-}
-
-// ResumeWebhook implements integrations.Store.
-func (s *Store) ResumeWebhook(_ context.Context, id uuid.UUID, createdBy uuid.UUID) error {
-	return s.update(id, func(stored *integrations.Integration) {
-		stored.PausedAt, stored.PauseNotified, stored.CreatedBy = nil, nil, createdBy
-	})
 }
 
 // DeleteIntegration implements integrations.Store; its deliveries go too.

@@ -15,8 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// A connected tool reads for its owner only when its owner asks (ADR
-// 0035, Acting for its owner), and only through a handle it sends with
+// A connected tool reads for its owner only when its owner asks (docs/explanation/mcp-oauth.md, Acting for its owner), and only through a handle it sends with
 // each such call (identity.OwnerAccessHeader): the id of a request it
 // made and the owner granted (RequestOwnerAccess, Decide), or the owner's
 // own message to it (Mentioned), which the tool asks with; that is

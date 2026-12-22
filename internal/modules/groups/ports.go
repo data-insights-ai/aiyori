@@ -71,7 +71,7 @@ type Providers interface {
 }
 
 // People tells which accounts are enabled people of the organization,
-// guests left out (ADR 0019), in their order; identity's service answers
+// guests left out (docs/explanation/guests.md), in their order; identity's service answers
 // it.
 type People interface {
 	InsidersOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)

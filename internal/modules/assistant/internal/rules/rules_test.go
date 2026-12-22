@@ -35,10 +35,3 @@ func TestAMessageMatchesOnWholeWordsAPatternAndASender(t *testing.T) {
 		}
 	}
 }
-
-func TestWordsAreKeptLowercaseAndOnce(t *testing.T) {
-	r, err := Rule{Name: " alerts ", Kind: KindMessage, Words: []string{"Alert", " alert ", "PAGE"}, Instruction: "Go."}.normalized()
-	if err != nil || r.Name != "alerts" || len(r.Words) != 2 || r.Words[0] != "alert" || r.Words[1] != "page" {
-		t.Errorf("normalized %+v %v", r, err)
-	}
-}

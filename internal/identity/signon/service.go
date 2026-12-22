@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package signon is identity's single sign-on (ADR 0015): the OpenID
+// Package signon is identity's single sign-on (docs/explanation/sign-on.md): the OpenID
 // Connect and SAML providers admins configure, the links of accounts to a
 // provider's subject, the workspace's rules for both, the sign-in flow and
 // the providers' back-channel logout. It is a part of identity's core, not

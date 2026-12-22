@@ -6,7 +6,7 @@
 // answer loop (answering) offers them through Kit and runs their calls.
 // The search tools are the sub-package searching's.
 //
-// The connectors' and modules' tools are loaded on demand (ADR 0029):
+// The connectors' and modules' tools are loaded on demand (docs/explanation/connectors.md):
 // ondemand.go holds find_tools, load_tools and call_tool and what a run
 // loaded, offering.go what the model is offered and the filters by the
 // asker's key and a visitor, index.go the run's connector index.
@@ -60,7 +60,7 @@ type KitPorts struct {
 	Sandbox       sandbox.SandboxLimits
 	Browser       runs.Browser
 	// Workspace reaches the conversations' workspaces through the api;
-	// nil offers none of their tools (ADR 0030). Command is what one run
+	// nil offers none of their tools (docs/explanation/agent-tools.md#the-workspace). Command is what one run
 	// of a command needs (SANDBOX_COMMAND_*).
 	Workspace Workspace
 	Command   runs.Resources

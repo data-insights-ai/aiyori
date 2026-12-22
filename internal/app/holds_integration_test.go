@@ -79,7 +79,7 @@ func TestALegalHoldKeepsAndExportsInPostgreSQL(t *testing.T) {
 		t.Fatalf("under the hold the sweep left %v; want ada's and the deal's message", left)
 	}
 	// The sweep copied the membership entries of what the hold covers, Ada's
-	// joining the channel she wrote in among them (ADR 0023).
+	// joining the channel she wrote in among them (docs/explanation/legal-holds.md).
 	var joined int
 	err = pool.Pool().QueryRow(t.Context(),
 		"SELECT count(*) FROM holds.member_changes WHERE channel_id = $1 AND user_id = $2 AND added", general.ID, ada).Scan(&joined)

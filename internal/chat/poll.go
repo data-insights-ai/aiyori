@@ -12,7 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// A poll (ADR 0038) is a message with a form: its question is the
+// A poll (docs/explanation/documents-and-polls.md) is a message with a form: its question is the
 // message's text, its form a ChoicePicker of the options that the polls
 // part derives from it, so its votes are the form's answers and are
 // kept, exported, erased and held as those are. The poll adds its modes,
@@ -40,7 +40,7 @@ const (
 )
 
 // CountsFrom is how many must have voted on an anonymous poll for its
-// counts to show at closing; before closing none show (ADR 0038).
+// counts to show at closing; before closing none show (docs/explanation/documents-and-polls.md).
 const CountsFrom = 3
 
 // Anonymous reports whether nobody may see who chose what.
@@ -185,7 +185,7 @@ type pollsForKey struct{}
 
 // PollsFor marks ctx so that the workspace's rule on who creates polls
 // (PollCreation) is checked for owner, not for the caller: a workflow's
-// account posts the polls of its owner, whose rights decide (ADR 0037,
+// account posts the polls of its owner, whose rights decide (docs/explanation/workflows.md,
 // "Identity"). Only that rule moves to owner; posting in the place stays
 // the caller's. Only code in the process sets it: no request carries it.
 func PollsFor(ctx context.Context, owner identity.Principal) context.Context {
@@ -217,7 +217,7 @@ func (s *Service) MayCreatePolls(ctx context.Context) error {
 	return MayCreatePolls(ctx, rules)
 }
 
-// A sealed poll (ADR 0038, "Polls, sealed") is a poll of an end-to-end
+// A sealed poll (docs/explanation/documents-and-polls.md, "Polls, sealed") is a poll of an end-to-end
 // encrypted channel: its question and options are sealed in its message's
 // ciphertext, and each ballot is a ciphertext of the channel's group that
 // names the poll inside. The server keeps in clear only what it bounds
@@ -263,7 +263,7 @@ type SealedBallot struct {
 	Ciphertext string
 	CastAt     time.Time
 	// ReplacedAt is when a later ballot replaced it, for one only a legal
-	// hold keeps (ADR 0023); zero for any other.
+	// hold keeps (docs/explanation/legal-holds.md); zero for any other.
 	ReplacedAt time.Time
 	// Kept marks a ballot that left the chat (replaced, with its poll or
 	// its erased voter) and only a legal hold keeps.

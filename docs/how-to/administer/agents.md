@@ -1,17 +1,17 @@
 # Agents
 
-An agent is an account that works for people: hosted in Aiyori (an
-assistant) or running outside (a person's or the organization's service
-account for an AI tool). Workflows' and integrations' accounts and the
-system accounts of provisioning connections and meeting feeds are no
-agents and are not listed here. Members
+An agent is an account that works for people: it runs in Aiyori (with a
+model, instructions and tools) or outside (an AI tool of a person or of
+the organization that reaches Aiyori with its own keys). Workflows'
+accounts and the system accounts of provisioning connections and meeting
+feeds are no agents and are not listed here. Members
 can ask an agent in a conversation it is not in ("mention without
 membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
 
 **Administration → Agents** is the one page for all of them: the switch
 and the caps below, one list of the organization's and people's agents
-(each with its badge, what it reads where it is no member, and its
+(each with where it runs, what it reads where it is no member, and its
 owner), each agent with the settings of where it runs (a hosted one's
 model and instructions, an outside one's keys and webhook) and its log,
 and the log of every call. **New agent** first asks where it runs. Over
@@ -22,6 +22,30 @@ skills, connectors) and its AI providers are under **Administration →
 AI**; an agent's own rules are in its dialog. Members find their own agents under
 **Settings → Agents**; their API keys stay under **Settings → API keys**.
 
+## Create and stop agents
+
+1. **Administration → Agents**, tab **Organization**, choose **New agent**.
+2. Choose where it runs: **In Aiyori** or **Outside**, then **Continue**.
+3. For one in Aiyori, fill in its name, model and instructions and choose
+   **Create agent**. For one outside, enter the **Name of the agent** and
+   choose **Create agent**, then open it and choose **New key for** its name and pick what
+   the key may do ([Build an agent](../build-an-agent.md)).
+
+To stop an agent, such as a bot brought over from Mattermost, open it
+and choose **Disable** with its name. An outside agent's keys end at
+once and its messages stay; **Enable** brings it back, and it then needs
+a new key. The tab **People's** lists the agents people made for
+themselves: you can revoke their keys, disable them and enable them
+again, but only their owner creates keys for them. An owner who disables
+their own agent cannot enable it again and creates a new one instead.
+
+Who may create an agent that runs outside for themselves is the rule
+**Who may create agents that run outside (each person their own)**
+([Workspace rules](rules.md)). Set to **Admins only**, people can no
+longer create one, issue it a key, connect a tool to it or change its
+webhook; the ones they have keep working with the keys and webhooks they
+have. To stop one, disable it here.
+
 ## Turn mention without membership on or off
 
 **Administration → Agents**, **People may ask agents where they are no
@@ -29,10 +53,13 @@ member** (or `updateAgentSettings`). It is off by default.
 
 While it is on:
 
-- an **outside agent** (a service account with a webhook whose owner
-  opted in) can be asked in any conversation that allows it; a person's
-  only where that person is a member. It reads the asking message, or
-  more where a channel's owners or everyone in a direct conversation
+- an **outside agent** (one with a webhook whose owner opted in) can be
+  asked in any conversation that allows it; a person's only where that
+  person is a member, and only by that person unless they chose
+  **Members of my conversations**. For the organization's outside
+  agents an admin chooses **Nobody** or **Everyone** in the agent's
+  **Mention without membership**. It reads the asking message, or more
+  where a channel's owners or everyone in a direct conversation
   allowed it.
 - an **assistant** that is no member of a channel can be asked there and
   reads the thread. The channel side pays, and it uses only the

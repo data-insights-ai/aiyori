@@ -2,7 +2,7 @@
 
 // Package shares is the shared channels module
 // (docs/adr/0018-feature-modules.md,
-// docs/adr/0017-shared-channels-and-link-previews.md): a channel of this
+// docs/explanation/shared-channels.md): a channel of this
 // workspace linked with one of another Aiyori workspace, whose messages
 // each side relays to the other, signed, through the egress client.
 package shares
@@ -36,7 +36,7 @@ const (
 const ShareCodeValidity = 7 * 24 * time.Hour
 
 // Share is a channel of this workspace linked with one of another Aiyori
-// workspace (docs/adr/0017-shared-channels-and-link-previews.md). Its
+// workspace (docs/explanation/shared-channels.md). Its
 // secret is not kept in the clear: the inviting side derives it from the
 // service key and SecretSalt, the connecting side keeps it in
 // SealedSecret, sealed by Deps.ShareSecrets.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A page that only a signed-in person can answer and that someone else's
-// site sent the browser to (an MCP client's consent page, ADR 0035) is
+// site sent the browser to (an MCP client's consent page, docs/explanation/mcp-oauth.md) is
 // where sign-in goes back to; any other page starts at home, as before.
 
 const key = 'aiyori.afterSignIn';

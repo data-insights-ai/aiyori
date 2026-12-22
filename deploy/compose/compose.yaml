@@ -259,12 +259,12 @@ services:
       AUDIT_CUT_SIGNING_KEY_FILE: /run/secrets/audit_cut_signing_key
       # The provider of the fallback key (with `fake` the api lists the fake
       # model). The key is the work role's alone, which announces that it
-      # has one (ADR 0005).
+      # has one (docs/explanation/assistants.md#who-pays).
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       INTEGRATION_KEY_FILE: /run/secrets/integration_key
       # SECRETS_KEK seals and opens; its older keys, empty until a rotation,
       # only open until `aiyori rekey` ran (deploy/OPERATIONS.md). The AI
-      # keys' public key only seals: the api opens no AI key (ADR 0005).
+      # keys' public key only seals: the api opens no AI key (docs/explanation/assistants.md#who-pays).
       SECRETS_KEK_FILE: /run/secrets/secrets_kek
       SECRETS_KEKS_OLDER_FILE: /run/secrets/secrets_keks_older
       AI_KEYS_PUBLIC_KEY_FILE: /run/secrets/ai_keys_public_key
@@ -290,7 +290,7 @@ services:
       - attachments:/var/lib/aiyori/attachments
     # egress: the outside calls of integrations, single sign-on, web push
     # and mail, through guarded dialers (docs/adr/0013-egress.md).
-    # work-api: the work role fetches scripts' input files (ADR 0010).
+    # work-api: the work role fetches scripts' input files (docs/explanation/agent-tools.md).
     networks: [edge, db, cache, egress, monitor, work-api]
     healthcheck:
       test: [CMD, /aiyori, health]
@@ -338,14 +338,14 @@ services:
       # key, which opens the stored keys and the remote connectors' tokens
       # for the calls they pay, with its older keys and the former
       # symmetric AI_KEYS_KEK, which only open until `aiyori rekey` ran; no
-      # other key-encryption key: sign-on secrets stay closed to it (ADR 0005).
+      # other key-encryption key: sign-on secrets stay closed to it (docs/explanation/assistants.md#who-pays).
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       AI_ORGANIZATION_KEY_FILE: /run/secrets/ai_organization_key
       AI_KEYS_PRIVATE_KEY_FILE: /run/secrets/ai_keys_private_key
       AI_KEYS_PRIVATE_KEYS_OLDER_FILE: /run/secrets/ai_keys_private_keys_older
       AI_KEYS_KEK_FILE: /run/secrets/ai_keys_kek
       AI_KEYS_KEKS_OLDER_FILE: /run/secrets/ai_keys_keks_older
-      # Skills' scripts run in OpenSandbox (ADR 0010), offline ones on
+      # Skills' scripts run in OpenSandbox (docs/explanation/agent-tools.md), offline ones on
       # opensandbox-1 and -2, internet ones on opensandbox-internet-1 and
       # -2, one sandbox per server at a time: with the profile sandbox set
       # SANDBOX_URL=http://opensandbox-1:8080,http://opensandbox-2:8080 and
@@ -373,7 +373,7 @@ services:
       - attachments:/var/lib/aiyori/attachments
     # egress: the model providers, through rho-llm's guarded dialer
     # (docs/adr/0013-egress.md); sandbox-control: the OpenSandbox servers,
-    # which proxy to execd (ADR 0010).
+    # which proxy to execd (docs/explanation/agent-tools.md).
     networks: [db, cache, egress, monitor, sandbox-control, work-api]
     healthcheck:
       test: [CMD, /aiyori, health]
@@ -384,7 +384,7 @@ services:
       rekey: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
-  # OpenSandbox's servers (ADR 0010): each creates the sandbox of a
+  # OpenSandbox's servers (docs/explanation/agent-tools.md): each creates the sandbox of a
   # skill's script with gVisor on its own internal network, one at a time,
   # and proxies the work role's calls to the sandbox's execd there; no
   # port is published. So no sandbox ever shares its network with another
@@ -467,7 +467,7 @@ services:
       sandboxes-internet-2: {}
       docker-api: { ipv4_address: 10.213.11.21 }
 
-  # The Docker API as OpenSandbox's servers may use it (ADR 0010): only
+  # The Docker API as OpenSandbox's servers may use it (docs/explanation/agent-tools.md): only
   # it holds the Docker socket, which is root on the host. It knows each
   # server by its address on docker-api and lets it create gVisor
   # containers of the images below on that server's network alone, within
@@ -485,14 +485,14 @@ services:
       GOMEMLIMIT: 54MiB
       DOCKER_PROXY_CLIENTS: 10.213.11.10=aiyori-sandboxes-1,10.213.11.11=aiyori-sandboxes-2,10.213.11.20=aiyori-sandboxes-internet-1,10.213.11.21=aiyori-sandboxes-internet-2
       # execd, which every sandbox starts with, the work role's
-      # SANDBOX_IMAGE and its BROWSER_IMAGE (Playwright MCP, ADR 0010).
+      # SANDBOX_IMAGE and its BROWSER_IMAGE (Playwright MCP, docs/explanation/agent-tools.md).
       DOCKER_PROXY_IMAGES: opensandbox/execd:release-1.3.0@sha256:98b148fd299dd1b806692a9fcedc489e6ce1eaf69bf6e55d41b79cf4f6a52167,python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962,mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       docker-api: { ipv4_address: 10.213.11.2 }
 
-  # The only way out of internet sandboxes (ADR 0010): an HTTP proxy that
+  # The only way out of internet sandboxes (docs/explanation/agent-tools.md): an HTTP proxy that
   # connects to public addresses only, checked after DNS, never to an
   # address of PUBLIC_URL. Only a tunnel carrying the credential the work
   # role signs with sandbox_proxy_secret for a run whose person let its
@@ -805,13 +805,13 @@ networks:
         - subnet: 10.213.15.0/24
   # The only route out of Aiyori, of the api, the work role, the
   # collector, Alertmanager (mail) and the sandboxes' proxy; nothing else
-  # joins it (ADR 0013, ADR 0010).
+  # joins it (ADR 0013, docs/explanation/agent-tools.md).
   egress:
     ipam:
       config:
         - subnet: 10.213.5.0/24
   # The work role calls the api here, on its internal route alone, with
-  # its own certificate (ADR 0010).
+  # its own certificate (docs/explanation/agent-tools.md).
   work-api:
     internal: true
     ipam:
@@ -825,13 +825,13 @@ networks:
       config:
         - subnet: 10.213.6.0/24
   # OpenSandbox's servers call docker-proxy here, each at its address, and
-  # nothing else joins it (ADR 0010).
+  # nothing else joins it (docs/explanation/agent-tools.md).
   docker-api:
     internal: true
     ipam:
       config:
         - subnet: 10.213.11.0/24
-  # The sandboxes' networks (ADR 0010), one per OpenSandbox server, which
+  # The sandboxes' networks (docs/explanation/agent-tools.md), one per OpenSandbox server, which
   # runs one sandbox at a time: internal and without an address of the
   # host, so they lead nowhere but to the server and, on the internet
   # ones, the proxy, their only way out. No sandbox reaches another.

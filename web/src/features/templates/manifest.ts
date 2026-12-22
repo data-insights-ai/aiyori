@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Assistant templates (ADR 0039): Settings → AI → Templates with the
+// Assistant templates (docs/explanation/templates.md): Settings → AI → Templates with the
 // gallery, a template's form beside its preview, and the applied
 // templates; their part of the mock server and their realtime events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';

@@ -238,7 +238,7 @@ function messageKeys(channel: string, event: RealtimeEvent): QueryKey[] {
 
 /** An answer streams often: only the reply and its thread refetch, not
  * the channel's list or unread counts. An answer in a direct conversation
- * itself (ADR 0005) has no thread: only that message refetches, patched
+ * itself (docs/explanation/assistants.md#who-pays) has no thread: only that message refetches, patched
  * into the conversation's pages (chatKeys.streamed). */
 function answerKeys(event: RealtimeEvent): QueryKey[] {
   const keys: QueryKey[] = [];

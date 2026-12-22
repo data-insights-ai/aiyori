@@ -126,16 +126,6 @@ func (h *Harness) Channel(ctx context.Context, name string, kind chat.Kind) chat
 	return c
 }
 
-// Webhook creates a webhook in the channel as the caller of ctx.
-func (h *Harness) Webhook(ctx context.Context, channelID uuid.UUID, in integrations.NewWebhook) integrations.Issued {
-	h.T.Helper()
-	w, err := h.Webhooks.CreateWebhook(ctx, channelID, in)
-	if err != nil {
-		h.T.Fatalf("create webhook: %v", err)
-	}
-	return w
-}
-
 // Post posts text in the channel as the caller of ctx.
 func (h *Harness) Post(ctx context.Context, channelID uuid.UUID, text string) chat.MessageView {
 	h.T.Helper()
@@ -223,4 +213,14 @@ func (k kinds) Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identi
 		}
 	}
 	return out, err
+}
+
+// MarkCopied marks the webhook or command id copied as it is now, as the
+// upgrade's copy does once its workflow is stored.
+func (h *Harness) MarkCopied(id uuid.UUID) error {
+	i, err := h.Store.IntegrationByID(context.Background(), id)
+	if err != nil {
+		return err
+	}
+	return h.Service.MarkCopiedAsRead(context.Background(), i)
 }

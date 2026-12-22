@@ -119,7 +119,13 @@ func Sets() []Set {
 // run after a newer one migrated (expand-only migrations make it safe);
 // applied hears how many migrations each set applied.
 func Up(ctx context.Context, dsn string, allowAhead bool, applied func(set string, n int)) error {
-	for _, set := range Sets() {
+	return UpSets(ctx, dsn, Sets(), allowAhead, applied)
+}
+
+// UpSets is Up of sets: a test migrates a database as a release before
+// did, by sets that hold that release's migrations only.
+func UpSets(ctx context.Context, dsn string, sets []Set, allowAhead bool, applied func(set string, n int)) error {
+	for _, set := range sets {
 		config, err := pgx.ParseConfig(dsn)
 		if err != nil {
 			return fmt.Errorf("database address: %w", err)

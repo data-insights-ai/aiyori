@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('an admin binds a server to the organization and imports its skills', async ({ page }) => {
   await join(page, 'Ada');

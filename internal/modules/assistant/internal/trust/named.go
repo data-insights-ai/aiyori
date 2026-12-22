@@ -20,8 +20,7 @@ const (
 )
 
 // Named says a call sends nothing but the person's own words (Words), so
-// what others wrote in the conversation cannot have steered it (ADR
-// 0031): every destination is known, and every text of its input, and
+// what others wrote in the conversation cannot have steered it (docs/explanation/trust-rules.md): every destination is known, and every text of its input, and
 // every name of an object its schema does not declare, is a piece of
 // what they wrote, byte for byte (only runs of white space count as one
 // space), starting and ending on word boundaries, at least minNamed

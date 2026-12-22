@@ -127,7 +127,7 @@ func work(logger *slog.Logger, version string) (err error) {
 	}
 	defer func() { err = errors.Join(err, storage.Close(blobs)) }()
 	// The modules call the api's internal port as the work role's own
-	// certificate (ADR 0010).
+	// certificate (docs/explanation/agent-tools.md).
 	apiTLS := netutil.ReloadingClientTLS(certificates)
 	apiTLS.ServerName = "api"
 	newIdentity, _, err := cores.Identity(cfg.publicURL, origin(cfg.publicURL), 0)

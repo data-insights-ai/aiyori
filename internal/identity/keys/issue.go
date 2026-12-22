@@ -23,7 +23,7 @@ func Issue(ctx context.Context, k identity.Kernel, by identity.Principal, owner 
 }
 
 // IssueRun issues the key of a script's run for its owner, by the owner
-// (ADR 0010): deleted when the run ends.
+// (docs/explanation/agent-tools.md): deleted when the run ends.
 func IssueRun(ctx context.Context, k identity.Kernel, owner identity.User, req identity.NewAPIKey, run uuid.UUID) (identity.IssuedAPIKey, error) {
 	return issue(ctx, k, issuance{by: identity.Principal{UserID: owner.ID, Role: owner.Role}, owner: owner, req: req, run: run, kind: ownKey})
 }
@@ -68,7 +68,7 @@ func issue(ctx context.Context, k identity.Kernel, in issuance) (identity.Issued
 }
 
 // PrepareConnection checks and generates the key of a provisioning
-// connection (ADR 0020), the one kind of key that carries the provisioning
+// connection (docs/explanation/provisioning.md), the one kind of key that carries the provisioning
 // scopes, as Issue does otherwise; the caller stores it in its own
 // transaction (tx.InsertAPIKey) and records audit.APIKeyCreated after the
 // commit.
@@ -85,7 +85,7 @@ const (
 	// ownKey is a person's or an account's own key, or its run's.
 	ownKey keyKind = iota
 	// connectionKey is a provisioning connection's, the one kind that
-	// carries the provisioning scopes (ADR 0020).
+	// carries the provisioning scopes (docs/explanation/provisioning.md).
 	connectionKey
 )
 
@@ -156,7 +156,7 @@ func CheckGrant(k identity.Kernel, role identity.Role, req identity.NewAPIKey) e
 	return err
 }
 
-// Revoke revokes one of owner's keys for p. A grant (ADR 0035) is
+// Revoke revokes one of owner's keys for p. A grant (docs/explanation/mcp-oauth.md) is
 // recorded as ended by the person or an admin.
 func Revoke(ctx context.Context, k identity.Kernel, p identity.Principal, id, owner uuid.UUID) error {
 	key, err := k.Store().APIKeyByID(ctx, id)
@@ -256,7 +256,7 @@ func checkChannels(ctx context.Context, k identity.Kernel, owner uuid.UUID, ids 
 	return out, nil
 }
 
-// IssueGrant checks and stores an OAuth grant (ADR 0035) of owner for
+// IssueGrant checks and stores an OAuth grant (docs/explanation/mcp-oauth.md) of owner for
 // client by the principal by, as Issue does a key: the same scope,
 // channel and lifetime rules. Its secret is random and shown to nobody,
 // so no key token matches it; the client gets tokens instead. also runs

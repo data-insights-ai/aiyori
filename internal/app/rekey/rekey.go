@@ -34,7 +34,7 @@ import (
 // identity is what the core seals under SECRETS_KEK: sign-on's client
 // secrets and SAML service provider keys (internal/identity/signon), and
 // the secret of an open anonymous poll, which chat derives its voters'
-// keys from (ADR 0038).
+// keys from (docs/explanation/documents-and-polls.md).
 var identity = []module.Sealed{
 	{Table: "identity.sign_on_providers", Column: "client_secret", RowKey: "id", Key: module.SecretsKey},
 	{Table: "identity.sign_on_providers", Column: "sp_key", RowKey: "id", Key: module.SecretsKey},

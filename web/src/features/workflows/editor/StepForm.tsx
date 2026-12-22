@@ -3,7 +3,7 @@ import { FieldHint, Select, Stack } from '@data-insights-ai/ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { fieldsOf, kindOf } from './catalog';
+import { fieldsOf, kindOf, offeredIn } from './catalog';
 import { useEditing } from './context';
 import { type Path, type WorkflowNode, at, pointer, referencesAt } from './draft';
 import { FieldControl, KeptValue } from './FieldControl';
@@ -12,7 +12,7 @@ import './editor.css';
 // The form of the trigger or of one step, built from its kind's schema.
 // A step's own lists of steps (a condition's branches, a parallel step's
 // branches, the steps that recover from its failure) are not fields of
-// its form: the builder's list and graph show them (ADR 0037,
+// its form: the builder's list and graph show them (docs/explanation/workflows.md,
 // "Authoring"). A parallel step's form adds and removes its branches.
 
 /** What a node's kind is called: a trigger's or a step's word, or the
@@ -27,11 +27,12 @@ export function useKindLabel() {
  * catalog does not describe (kept, shown as it is). */
 export function StepForm({ path, role }: { path: Path; role: 'trigger' | 'step' }) {
   const { t } = useTranslation();
-  const { kinds, definition, problemsAt } = useEditing();
+  const { kinds, definition, problemsAt, personal, workspace } = useEditing();
   const node = at(definition, path) as WorkflowNode | undefined;
   if (!node) return null;
   const kind = kindOf(kinds, node.kind, role);
   const here = pointer(path);
+  const scope = personal ? 'person' : workspace ? 'workspace' : 'channel';
   if (!kind) {
     return (
       <Stack gap={8}>
@@ -40,7 +41,7 @@ export function StepForm({ path, role }: { path: Path; role: 'trigger' | 'step' 
       </Stack>
     );
   }
-  const fields = fieldsOf(kind);
+  const fields = fieldsOf(kind).filter((f) => offeredIn(f, scope));
   const named = new Set(['kind', ...fields.map((f) => f.name)]);
   const extra = Object.keys(node).filter((name) => !named.has(name));
   const references = role === 'trigger' ? [] : referencesAt(definition, kinds, path);

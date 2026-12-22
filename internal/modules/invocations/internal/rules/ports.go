@@ -62,7 +62,7 @@ type Members interface {
 }
 
 // Lines post the system message that a channel's owner set what an agent
-// that is no member reads there (chat's PostAgentGrant, ADR 0040, "In a
+// that is no member reads there (chat's PostAgentGrant, docs/explanation/agents.md, "In a
 // channel"): grant as grants.Grant.Name says it, empty for the default
 // again.
 type Lines interface {

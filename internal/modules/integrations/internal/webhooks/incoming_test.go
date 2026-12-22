@@ -21,7 +21,7 @@ func TestAnIncomingWebhookPostsAsItsAccount(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPrivate)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy bot"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Deploy bot"})
 	m, err := h.Receive(t.Context(), w.ID, w.Secret, webhooks.IncomingMessage{Markdown: "**v1.2** is live"})
 	if err != nil {
 		t.Fatal(err)
@@ -35,8 +35,8 @@ func TestAWrongTokenAndAnUnknownWebhookLookTheSame(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	in := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
-	out := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/"})
+	in := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	out := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/"})
 	msg := webhooks.IncomingMessage{Markdown: "hi"}
 	for name, call := range map[string]func() error{
 		"wrong token":   func() error { _, err := h.Receive(t.Context(), in.ID, in.Secret+"x", msg); return err },
@@ -47,16 +47,6 @@ func TestAWrongTokenAndAnUnknownWebhookLookTheSame(t *testing.T) {
 		if err := call(); !errors.Is(err, integrations.ErrBadToken) {
 			t.Errorf("%s: %v, want ErrBadToken", name, err)
 		}
-	}
-	rotated, err := h.Webhooks.RotateWebhookSecret(alice, in.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.Receive(t.Context(), in.ID, in.Secret, msg); !errors.Is(err, integrations.ErrBadToken) {
-		t.Errorf("the old token after rotating: %v", err)
-	}
-	if _, err := h.Receive(t.Context(), in.ID, rotated.Secret, msg); err != nil {
-		t.Errorf("the new token: %v", err)
 	}
 }
 
@@ -71,7 +61,7 @@ func TestAnIncomingWebhookIsRateLimited(t *testing.T) {
 	h := integrationstest.NewHarness(t, integrations.WithLimiter(&countingLimiter{left: 1}))
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
 	msg := webhooks.IncomingMessage{Markdown: "hi"}
 	if _, err := h.Receive(t.Context(), w.ID, w.Secret, msg); err != nil {
 		t.Fatal(err)
@@ -86,7 +76,7 @@ func TestAnIncomingWebhookAttachesFilesFetchedByURL(t *testing.T) {
 	h.Fetcher["https://files.example.org/report.txt"] = "all green"
 	alice, _ := h.Member()
 	c := h.Channel(alice, "deploys", chat.KindPublic)
-	w := h.Webhook(alice, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	w := h.Webhook(alice, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
 	m, err := h.Receive(t.Context(), w.ID, w.Secret, webhooks.IncomingMessage{
 		Files: []webhooks.FileRef{{URL: "https://files.example.org/report.txt", Name: "report.txt"}},
 	})

@@ -65,7 +65,7 @@ func TestTheScriptedModelAndItsLimitNeedDemoMode(t *testing.T) {
 }
 
 // Each listed server runs sandboxes of its network, and each internet
-// server needs a proxy of its own (ADR 0010); without one, the proxies go
+// server needs a proxy of its own (docs/explanation/agent-tools.md); without one, the proxies go
 // unused.
 func TestSandboxServersAreListedPerNetwork(t *testing.T) {
 	t.Setenv("SANDBOX_URL", "http://10.213.6.10:8080, http://10.213.6.11:8080")

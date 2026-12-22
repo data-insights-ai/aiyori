@@ -276,7 +276,7 @@ func TestAHeldAnswerProposesNothing(t *testing.T) {
 
 // An erasure leaves the person's name on the entries of messages a legal
 // hold keeps, by their channel or their author as custodian; the others
-// name them no more (ADR 0023).
+// name them no more (docs/explanation/legal-holds.md).
 func TestAnErasureKeepsTheNamesOnHeldEntries(t *testing.T) {
 	h := memorytest.NewHarness(t)
 	ada, adaID := h.Person()

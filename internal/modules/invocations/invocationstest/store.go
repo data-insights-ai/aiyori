@@ -161,7 +161,7 @@ func (s *Store) OptIn(_ context.Context, e invocations.Envelope) error {
 	if slices.ContainsFunc(s.data().envelopes, func(o invocations.Envelope) bool { return o.AgentID == e.AgentID }) {
 		return ErrDuplicate
 	}
-	s.data().envelopes = append(s.data().envelopes, e)
+	s.data().envelopes = append(s.data().envelopes, kept(e))
 	return nil
 }
 

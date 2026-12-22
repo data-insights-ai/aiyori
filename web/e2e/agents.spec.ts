@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { openDetails, send } from './chat';
 import { openConversation, openDirect, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 /** Turns on mention without membership for the workspace, as an admin. */
 async function allowAgents(page: import('@playwright/test').Page) {

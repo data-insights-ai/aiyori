@@ -15,7 +15,7 @@ import (
 // JoinDefaults makes a new account a member of every default channel that
 // is not archived, as if they had joined it; internal/app calls it when
 // identity reports a new person (account.created, through the outbox, so
-// it runs again after a failure). A guest joins none (ADR 0019): it is in
+// it runs again after a failure). A guest joins none (docs/explanation/guests.md): it is in
 // the channels of its invitation only. It checks no caller: the account
 // is new and the channels are public.
 func (s *Service) JoinDefaults(ctx context.Context, userID uuid.UUID) error {

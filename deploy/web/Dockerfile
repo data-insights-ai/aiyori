@@ -32,7 +32,11 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
 WORKDIR /srv
 COPY --from=caddy --chmod=0555 /caddy /usr/bin/caddy
-RUN apk add --no-cache ca-certificates mailcap \
+# The base image's busybox carries CVE-2026-124747, CVE-2026-38753 and
+# CVE-2026-38755, which Alpine 3.25 fixed after the digest; the floors
+# take its fixed packages until a newer digest carries them.
+RUN apk add --no-cache ca-certificates mailcap "busybox>=1.38.0-r13" "busybox-binsh>=1.38.0-r13" \
+        "ssl_client>=1.38.0-r13" \
     && mkdir -p /data /config /srv && chown 65532:65532 /data /config
 COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
 COPY --chmod=0555 deploy/web/reload-on-renewal.sh /usr/local/bin/reload-on-renewal.sh

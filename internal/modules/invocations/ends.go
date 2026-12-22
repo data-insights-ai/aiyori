@@ -9,7 +9,7 @@ import (
 	"uuid"
 )
 
-// What happens elsewhere in Aiyori and ends read handles (ADR 0040, "The
+// What happens elsewhere in Aiyori and ends read handles (docs/explanation/agents.md, "The
 // read handle"): the module hears identity's and chat's events and ends
 // the handles each scopes, closing their calls (End). Each may run twice;
 // a handle ends once.

@@ -282,8 +282,7 @@ func TestJoiningSeesAChangeThatCommittedMeanwhile(t *testing.T) {
 // MayAddMember answers as AddMember would, without adding anyone: an
 // outsider may not, a member may, one who is in already is reported, and
 // an account not yet created is checked by the caller's right alone.
-// A member takes back their own add (an applied template's undo, ADR
-// 0039) although only owners remove others, and nobody else's: not a
+// A member takes back their own add (an applied template's undo, docs/explanation/templates.md) although only owners remove others, and nobody else's: not a
 // membership that was there before, nor one someone else added.
 func TestAMemberTakesBackTheirOwnAddOnly(t *testing.T) {
 	h := newHarness(t)

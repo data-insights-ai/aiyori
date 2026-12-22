@@ -103,7 +103,7 @@ DELETE FROM assistant.run_tool_grants g WHERE g.created_at < $1
 -- Deleted accounts' runs keep their sums for billing but no longer name
 -- them: the nil id stands for nobody. A run a legal hold keeps, in a held
 -- channel (channel_id, where it answers) or of a custodian, keeps who
--- asked until the hold is released (ADR 0023); the caller holds
+-- asked until the hold is released (docs/explanation/legal-holds.md); the caller holds
 -- chat.HoldsLock shared and read the holds in its transaction.
 UPDATE assistant.runs SET requested_by = '00000000-0000-0000-0000-000000000000'
 WHERE requested_by = ANY(sqlc.arg(requested_by)::uuid[])

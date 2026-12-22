@@ -158,7 +158,10 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 		return grantedRun{}, false
 	}
 	return grantedRun{
-		at:     module.AssistantToolContext{RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID},
+		at: module.AssistantToolContext{
+			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
+			Unattended: g.Woken || g.Place == runs.PlaceCommand,
+		},
 		asker:  asker,
 		shared: shared,
 		limit:  settings.Connectors,
@@ -278,7 +281,7 @@ func Handler(p Ports) http.Handler {
 		to, err := Local(p.Sources).Recipients(r.Context(), run.at, c.Name, c.Input)
 		if err != nil {
 			// The assistant counts the call's recipients as unknown and
-			// outside: a failure here only makes it ask (ADR 0031).
+			// outside: a failure here only makes it ask (docs/explanation/trust-rules.md).
 			p.Log.LogAttrs(r.Context(), slog.LevelWarn, "a module tool's recipients", slog.String("tool", c.Name), slog.Any("error", err))
 			write(w, recipientsAnswer{Unknown: true})
 			return

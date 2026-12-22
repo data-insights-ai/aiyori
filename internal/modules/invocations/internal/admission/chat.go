@@ -145,13 +145,17 @@ func (s *Service) conversation(ctx context.Context, channel, agent uuid.UUID, me
 	// A member reads the whole conversation and its documents: what the
 	// owner as a member caps a grant at. A guest reads the conversation
 	// of its channel, but no documents: no operation that reads them is
-	// open to a guest (ADR 0019).
+	// open to a guest (docs/explanation/guests.md).
 	member := grants.Grant{Reach: grants.Conversation, Documents: true}
 	ask.GuestMember, ask.GuestReads = len(guests) > 0, grants.Grant{Reach: grants.Conversation}
 	ask.PersonsAgent = d.Owner != runtime.Nobody
 	if ask.PersonsAgent && slices.Contains(members, d.Owner) {
 		ask.OwnerMember, ask.OwnerReads = true, member
 	}
+	// Who the owner lets ask it; a wake no person asked (AskerID nil) is
+	// never the owner's.
+	ask.Askers = d.Askers
+	ask.AskerOwner = ask.PersonsAgent && ask.AskerID != (uuid.UUID{}) && ask.AskerID == d.Owner
 	return nil
 }
 

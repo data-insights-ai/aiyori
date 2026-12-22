@@ -100,6 +100,7 @@ func (h *Handlers) users(ctx context.Context, us ...identity.User) ([]api.User, 
 		d := described[u.ID]
 		out[i].Kind = api.Kind(d.Party)
 		out[i].Runtime, out[i].Askable, out[i].Host = agentFacts(d)
+		out[i].Askers = askersOf(d)
 	}
 	return out, nil
 }
@@ -153,6 +154,15 @@ func agentFacts(d identity.Described) (*api.AgentRuntime, *bool, *string) {
 		return runtime, nil, nil
 	}
 	return runtime, new(d.Askable), optional(d.Host)
+}
+
+// askersOf is who may ask an askable external agent where it is no
+// member; nil for every other account.
+func askersOf(d identity.Described) *api.AgentAskers {
+	if !d.Agent() || d.Runtime != identity.RuntimeExternal || !d.Askable || d.Askers == "" {
+		return nil
+	}
+	return new(api.AgentAskers(d.Askers))
 }
 
 // storedKinds are the kinds the database keeps an account of kind as

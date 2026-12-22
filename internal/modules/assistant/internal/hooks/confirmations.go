@@ -175,7 +175,7 @@ func alwaysLevel(a *Always) string {
 // for any other call, always only with a yes.
 func checkDecision(p identity.Principal, c runs.Confirmation, confirm, readChannel bool, reply string, always *Always) error {
 	// Approving a call lets the assistant do it: a key approves only with
-	// the scope the person grants it knowingly (ADR 0031). An answer or a
+	// the scope the person grants it knowingly (docs/explanation/trust-rules.md). An answer or a
 	// refusal adds nothing the assistant may do, so assistant:write does.
 	if !p.Allows(identity.ScopeAssistantWrite) {
 		return fmt.Errorf("%w: deciding a call with an API key needs the scope %s", assistant.ErrForbidden, identity.ScopeAssistantWrite)

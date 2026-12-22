@@ -54,7 +54,7 @@ export function seedLargeChat() {
 }
 
 /** #agents-at-work: answers of an outside agent and of an assistant, for
- * the sweep's look at their badges (ADR 0040, "Askers are told"). */
+ * the sweep's look at their badges (docs/explanation/agents.md, "Askers are told"). */
 function seedAgents({ me, at }: Seed) {
   const assistant = assistantAccounts()[0];
   const c = addChannel('agents-at-work', me, [me], { createdAt: at(3100) });
@@ -111,7 +111,7 @@ function seedChannel({ me, people, someone, at }: Seed, n: number) {
 }
 
 /** #team-polls: a poll in each of its modes, for the sweep's look at them
- * (ADR 0038, "Polls"): an open ballot with votes, an anonymous one open
+ * (docs/explanation/documents-and-polls.md, "Polls"): an open ballot with votes, an anonymous one open
  * and one closed with its counts, and a final choice of several, closed. */
 function seedPolls({ me, people, at }: Seed) {
   const team = people.slice(0, 6);

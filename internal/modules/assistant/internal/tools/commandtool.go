@@ -23,7 +23,7 @@ import (
 )
 
 // RunTool runs a shell command in a sandbox over a copy of the
-// conversation's workspace (ADR 0030).
+// conversation's workspace (docs/explanation/agent-tools.md#the-workspace).
 const RunTool = "run"
 
 // maxCommand bounds a command's text.
@@ -107,7 +107,7 @@ func (in commandCall) valid(limit time.Duration, internet bool) bool {
 // internet can carry out of the sandbox whatever the model or the
 // workspace holds, which earlier runs and other people wrote: the person
 // says yes first unless their trust rule lifts it, and then the judge
-// checks it as an outbound call without a destination (ADR 0031).
+// checks it as an outbound call without a destination (docs/explanation/trust-rules.md).
 func (a *Kit) commandArgs(ctx context.Context, j chat.AnswerJob, internet bool, call *runs.ToolCall) (ToolArgs, error) {
 	raw, err := json.Marshal(call.Input)
 	if err != nil {

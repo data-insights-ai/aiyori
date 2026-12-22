@@ -10,6 +10,7 @@ import { german as de } from './texts';
 // (src/features/workflows/mocks/seed.ts).
 
 const generalWorkflows = (ids: Ids) => `/channels/${ids.general}/details/workflows`;
+const engineeringWorkflows = (ids: Ids) => `/channels/${ids.engineering}/details/workflows`;
 
 /** Opens the standup's record, then its builder. */
 async function editStandup(page: Page) {
@@ -178,6 +179,22 @@ export const workflowScreens: Screen[] = [
     },
     shown: async (page) => {
       await page.getByRole('combobox', { name: de('Votes') }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // #engineering's copied webhooks in its list, and the incoming one's
+    // trigger with its name of its own allowed.
+    name: 'workflow-builder-webhook',
+    path: engineeringWorkflows,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Deploy bot' }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: de('Edit'), exact: true })
+        .click();
+      await expect(
+        page.getByRole('checkbox', { name: de('Allow a name and icon of its own') }),
+      ).toBeChecked();
     },
   },
   {

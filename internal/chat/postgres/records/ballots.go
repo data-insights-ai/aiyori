@@ -10,7 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
 )
 
-// What legal holds read of sealed polls' ballots (ADR 0038, "Polls,
+// What legal holds read of sealed polls' ballots (docs/explanation/documents-and-polls.md, "Polls,
 // sealed"): the current ones and those that left the chat for the holds.
 
 // heldBallotsOf lists the sealed ballots that left the chat for the holds,

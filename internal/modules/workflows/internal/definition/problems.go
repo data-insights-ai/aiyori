@@ -113,6 +113,12 @@ const (
 	CodeWebhookTrigger    Code = "webhookTrigger"
 	CodeTextOrWebhook     Code = "textOrWebhook"
 	CodeActionWithWebhook Code = "actionWithWebhook"
+	// CodeEverywhereCommand: a field that goes only with a command that
+	// works in every channel (everywhere).
+	CodeEverywhereCommand Code = "everywhereCommand"
+	// CodeAnswerFirst: a post that answers the command, which runs in the
+	// request, at the top after nothing but calls.
+	CodeAnswerFirst Code = "answerFirst"
 	// CodeInternalHost: a host admins listed as internal, which only a
 	// workflow an admin owns or a workspace workflow reaches, never a
 	// person's own.
@@ -203,6 +209,8 @@ var texts = map[Code]string{
 	CodeWebhookTrigger:       "the webhook's message is posted only with a webhook trigger",
 	CodeTextOrWebhook:        "either text or the webhook's message",
 	CodeActionWithWebhook:    "goes with the webhook's message, whose buttons and form it answers",
+	CodeEverywhereCommand:    "goes only with a command that works in every channel",
+	CodeAnswerFirst:          "answers the command only at the top, after nothing but calls",
 	CodeInternalHost:         "a host admins listed as internal, which only a workflow an admin owns or a workspace workflow calls",
 	CodeHTTPS:                "https; http only to a host admins listed as internal",
 }
