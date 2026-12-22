@@ -65,7 +65,8 @@ type Presence interface {
 	Attending(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
-// Messages is what a push asks chat of a new message.
+// Messages is what a push asks chat of a new message, and a missed mail
+// of a conversation.
 type Messages interface {
 	// Posted is when the message became news, its post or for an
 	// assistant's answer its closing, its priority and its author; an
@@ -75,6 +76,9 @@ type Messages interface {
 	// conversation or, for a reply, in the thread of threadRootID; false
 	// when they are no member.
 	Unread(ctx context.Context, userID, channelID, threadRootID, messageID uuid.UUID) (bool, error)
+	// UnreadIn tells whether the caller, userID, has not read a message
+	// that someone else posted in the conversation in (since, until].
+	UnreadIn(ctx context.Context, userID, channelID uuid.UUID, since, until time.Time) (bool, error)
 }
 
 // Later runs a push again at a time, for the person's other devices: a

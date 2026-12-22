@@ -11,6 +11,7 @@ digest of their inbox and the mail about their account. A feature module
 | `internal/jobs/` | delayed pushes and digest confirmations as River jobs |
 | `internal/accountmail/` | identity's `identity.AccountMail` and the sending of identity's notices |
 | `internal/digest/` | the digest and missed mail |
+| `internal/reading/` | `Messages`: what is unread in a conversation, from chat |
 | `internal/webpush/` | `Pusher`: web push (RFC 8291, VAPID) through the egress client |
 | `internal/letter/` | how every mail looks: one letter as plain text and HTML, the workspace's name and logo (inline, `cid:`), the design system's colours; golden files under each sender's `testdata/` |
 | `internal/smtp/` | `Mailer` through the operator's SMTP server: multipart/alternative with the HTML and its images in multipart/related, the sender's name, `aiyori_mail_sends_total` |

@@ -32,6 +32,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/push"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/smtp"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/webpush"
 )
@@ -135,7 +136,8 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 		public = core.PublicURL.String()
 	}
 	ports := delivery.Ports{
-		Store: store, Notify: core.Notifications(), Messages: core.ChatParts.Messages, Presence: core.ChatParts.Presence,
+		Store: store, Notify: core.Notifications(), Presence: core.ChatParts.Presence,
+		Messages: reading.Messages{Service: core.ChatParts.Messages, History: core.ChatParts.History},
 		Directory: directory.Directory{
 			People: core.IdentityParts.People, Chats: chatsOf(core), Workspace: core.Identity, Logos: core.IdentityParts.Pictures,
 		}, PublicURL: public,
