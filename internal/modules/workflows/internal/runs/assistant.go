@@ -5,7 +5,6 @@ package runs
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 	"uuid"
 
@@ -199,12 +198,12 @@ func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID
 
 // answered is how the step stands with its answer. Open, it waits until
 // the step's deadline; past it the step fails as timedOut, which cancels
-// the answer (assistant), so it does not run later. Closed by a cap, the hour's runs
-// or billing, or because the assistant may not answer there (any more),
+// the answer (assistant), so it does not run later. Closed by a spending
+// limit or billing, or because the assistant may not answer there (any more),
 // the workflow pauses as the ADR says, whatever the step's onFailure;
-// with another problem, or deleted, the step failed. With an answer it
-// gives the message, which starts the run's thread there when the step
-// has none.
+// at the hour's runs, with another problem, or deleted, the step failed.
+// With an answer it gives the message, which starts the run's thread there
+// when the step has none.
 func (s *Service) answered(ctx context.Context, a act, place, root, assistantID uuid.UUID) (outcome, error) {
 	reply := a.claim.EffectID
 	m, err := s.p.Chat.Message(a.owner, reply)
@@ -236,7 +235,11 @@ func unanswered(m chat.MessageView) *outcome {
 	switch {
 	case m.Deleted():
 		return &outcome{failed: workflows.ErrorStepFailed}
-	case limited(m.Answer.Problem):
+	case m.Answer.Problem == chat.ProblemRateLimited:
+		// The hour's runs come back by themselves: the run fails, and
+		// the workflow stays on.
+		return &outcome{failed: workflows.ErrorAgentLimit}
+	case refusedToPay(m.Answer.Problem):
 		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
 	case m.Answer.Problem == chat.ProblemNoAccess || m.Answer.Problem == chat.ProblemDisabled:
 		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
@@ -246,11 +249,12 @@ func unanswered(m chat.MessageView) *outcome {
 	return nil
 }
 
-// limited reports whether a cap, the hour's runs or billing refused an
-// answer (docs/explanation/workflows.md, "Billing": the workflow pauses and says why).
-func limited(p chat.AnswerProblem) bool {
+// refusedToPay reports whether a spending limit or billing refused an
+// answer, which lasts until somebody changes it: the workflow pauses and
+// says why (docs/explanation/workflows.md, "Billing").
+func refusedToPay(p chat.AnswerProblem) bool {
 	switch p {
-	case chat.ProblemRateLimited, chat.ProblemOrganizationLimit, chat.ProblemChannelLimit, chat.ProblemPersonalLimit,
+	case chat.ProblemOrganizationLimit, chat.ProblemChannelLimit, chat.ProblemPersonalLimit,
 		chat.ProblemPersonLimit, chat.ProblemNoOrganizationKey, chat.ProblemNoChannelKey, chat.ProblemNoPersonalKey,
 		chat.ProblemWrongProvider, chat.ProblemUnpriced, chat.ProblemKeyRejected:
 		return true
@@ -264,13 +268,14 @@ func limited(p chat.AnswerProblem) bool {
 // reads as the owner when it starts. A reference without a value, and an
 // entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
+	types := s.types(a.prog)
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
 	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
 		if v, ok := a.r.Data[ref]; ok {
 			values[ref] = v
 			return v, true, nil
 		}
-		prefix, ok := strings.CutSuffix(ref, ".text")
+		prefix, ok := readsText(types, ref)
 		if !ok {
 			return "", false, nil
 		}

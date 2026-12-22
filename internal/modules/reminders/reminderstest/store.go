@@ -163,7 +163,7 @@ func (s *Store) CountItemReminders(_ context.Context, userID uuid.UUID) (int, er
 // CountRemindersSetBy implements reminders.Store.
 func (s *Store) CountRemindersSetBy(_ context.Context, assistantID uuid.UUID) (int, error) {
 	defer s.lock()()
-	return moduletest.Count(s.data().reminders, func(r reminders.Reminder) bool { return r.SetBy == assistantID }), nil
+	return moduletest.Count(s.data().reminders, func(r reminders.Reminder) bool { return r.SetBy == assistantID && !r.Due() }), nil
 }
 
 // CountDue implements reminders.Store.

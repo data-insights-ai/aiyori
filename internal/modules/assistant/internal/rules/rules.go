@@ -13,11 +13,10 @@ package rules
 import (
 	"regexp"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 )
 
 // Kind is what fires a rule.
@@ -91,7 +90,7 @@ func (r Rule) matches(text string, author uuid.UUID, files int) bool {
 	if r.Kind == KindFile {
 		return files > 0
 	}
-	if len(r.Words) > 0 && !slices.ContainsFunc(r.Words, func(w string) bool { return containsWord(text, w) }) {
+	if len(r.Words) > 0 && !slices.ContainsFunc(r.Words, func(w string) bool { return search.HasPhrase(text, w) }) {
 		return false
 	}
 	if r.Pattern != "" {
@@ -101,30 +100,4 @@ func (r Rule) matches(text string, author uuid.UUID, files int) bool {
 		}
 	}
 	return true
-}
-
-// containsWord reports whether text holds word as a whole word (or
-// phrase) in any case: the letters and digits around it are not part of
-// it, in any script.
-func containsWord(text, word string) bool {
-	lower := strings.ToLower(text)
-	for from := 0; from <= len(lower); {
-		i := strings.Index(lower[from:], word)
-		if i < 0 {
-			return false
-		}
-		start, end := from+i, from+i+len(word)
-		before, _ := utf8.DecodeLastRuneInString(lower[:start])
-		after, _ := utf8.DecodeRuneInString(lower[end:])
-		if !wordRune(before) && !wordRune(after) {
-			return true
-		}
-		_, size := utf8.DecodeRuneInString(lower[start:])
-		from = start + size
-	}
-	return false
-}
-
-func wordRune(r rune) bool {
-	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }

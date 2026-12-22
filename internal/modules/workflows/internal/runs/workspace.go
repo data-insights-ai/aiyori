@@ -92,8 +92,11 @@ func (s *Service) actor(ctx context.Context, w workflows.Workflow, channelID uui
 		return s.workspaceActor(ctx, w, channelID)
 	}
 	owner, err := s.owner(ctx, w)
+	if refused(err) {
+		return nil, workflows.ErrorOwnerLost, nil // starts nothing; a step pauses the workflow
+	}
 	if err != nil {
-		return nil, workflows.ErrorOwnerLost, nil //nolint:nilerr // an owner who cannot act starts nothing; a step pauses the workflow
+		return nil, "", err
 	}
 	if w.Personal() {
 		return s.personActor(owner, channelID)

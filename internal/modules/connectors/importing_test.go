@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ type callers map[uuid.UUID]identity.Principal
 func (c callers) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
 	p, ok := c[userID]
 	if !ok {
-		return p, connectors.ErrNotFound
+		return p, identity.ErrNotFound
 	}
 	return p, nil
 }
@@ -174,6 +175,33 @@ func TestAnImportOfSomeoneWhoLostTheirRightsFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, _ := w.store.Connector(t.Context(), c.ID); got.Import.State != connectors.ImportFailed || got.Import.Problem != connectors.ProblemSignIn {
+		t.Errorf("import %+v", got.Import)
+	}
+}
+
+// awayCallers cannot ask who may act now, as while the database is away.
+type awayCallers struct{}
+
+func (awayCallers) PrincipalOf(context.Context, uuid.UUID, uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{}, errors.New("connection lost")
+}
+
+// An import whose person could not be looked up runs again: it says
+// nothing of their rights.
+func TestAnImportWaitsForALookupThatFailed(t *testing.T) {
+	w := newWorld(t)
+	c := w.bind(w.ada, connectors.ScopeChannel, w.channel)
+	before, err := w.store.Connector(t.Context(), c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	im := importing.New(importing.Ports{
+		Runtime: w.runtime, Scopes: w.scopes(), Skills: &stored{}, Store: w.store, Remote: w.remote, Callers: awayCallers{}, Audit: w.audit,
+	})
+	if err := im.Import(t.Context(), c.ID, w.adaID, uuid.UUID{}); err == nil {
+		t.Error("the queue does not ask again")
+	}
+	if got, _ := w.store.Connector(t.Context(), c.ID); got.Import.State != before.Import.State || got.Import.Problem != "" {
 		t.Errorf("import %+v", got.Import)
 	}
 }

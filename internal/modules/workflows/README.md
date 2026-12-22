@@ -193,7 +193,11 @@ versions, checks them against the catalog of kinds, and runs them.
   the owner can no longer reach the workflow's channel (`ownerLost`) the
   notice is of no conversation, since notify tells a person of a
   conversation only while they may read it, and names neither the
-  channel nor the workflow.
+  channel nor the workflow; the channel's other owners get one in the
+  channel. An owner whose account is disabled or who leaves the channel
+  pauses the workflow at once (`account.disabled`, `member.removed`), a
+  round every 15 minutes catches what the events missed
+  (`internal/runs/orphaned.go`).
 - A run's history links each step that posted (`post`, `ask`, `poll`,
   `record`, `agent`) to its message, whose id is the step's effect id
   (`StepRun.MessageID`), and tells its managers what its agent steps
@@ -311,8 +315,9 @@ versions, checks them against the catalog of kinds, and runs them.
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
-  step reads through chat. An answer a cap, the hour's runs or billing
-  refused pauses the workflow as `agentLimit`, one the assistant may
+  step reads through chat. An answer a spending limit or billing
+  refused pauses the workflow as `agentLimit`, one past the hour's runs
+  only fails its step so, and one the assistant may
   no longer give as `agentLost`, whatever the step's `onFailure`;
   another problem fails the step. Whenever the step or its run ends
   other than by the answer closing (the owner lost the place, the
@@ -416,8 +421,11 @@ versions, checks them against the catalog of kinds, and runs them.
   wrote waits at its first call until its owner (for a workspace
   workflow the admin who last wrote or enabled the version,
   `workflows.enablers`, while still an admin) confirms it in a session
-  (`confirmWorkflow`, `workflows.confirmations`), and asks them once per
-  version (notify source `workflowConfirm`). Each attempt of a call to an
+  (`confirmWorkflow`, `workflows.confirmations`; the version they
+  saw, else 409, compared under the workflow's lock; a client that names
+  none confirms only what its person was asked about, `Confirmation`), and asks them once per version (notify source
+  `workflowConfirm`); saving a newer version hides the request and
+  cancels the waiting runs. Each attempt of a call to an
   internal host asks again whether the workflow may reach it
   (`PrivilegedNow`, which integrations asks); a retry after the owner
   lost admin fails. A `post` with `message: webhook` posts the

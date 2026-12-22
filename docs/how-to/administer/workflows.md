@@ -126,8 +126,8 @@ How it runs:
   starts the channel's own workflow in N channels**, counting the
   channels you read.
 
-A pause for one channel's reason (failed runs in a row, the assistant's
-hourly limit, a billing refusal) holds in that channel alone; the
+A pause for one channel's reason (failed runs in a row, a spending
+limit, a billing refusal) holds in that channel alone; the
 overview shows **Paused in N channels**. A workflow's own runs per hour
 never pause it: later runs are skipped. To resume it in one channel,
 fix the cause there, open the workflow and choose **Resume** beside the

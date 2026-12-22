@@ -134,7 +134,7 @@ func listed(t *testing.T, s reminders.Store) {
 	soon := time.Now().Add(time.Hour)
 	text, inGeneral := newReminder(ada, uuid.UUID{}, soon), newReminder(ada, general, soon.Add(time.Minute))
 	inRandom := newReminder(ada, random, soon.Add(2*time.Minute))
-	inRandom.ForItem, inGeneral.SetBy = true, bot
+	inRandom.ForItem, inGeneral.SetBy, text.SetBy = true, bot, bot
 	insert(t, s, inRandom, text, inGeneral, newReminder(bob, general, soon))
 	dueGeneral := inGeneral
 	dueGeneral.DueAt = soon
@@ -175,8 +175,8 @@ func listed(t *testing.T, s reminders.Store) {
 	}
 }
 
-// counts checks what listed stored: of ada's three, one for an item, one
-// set by bot and due in general.
+// counts checks what listed stored: of ada's three, one for an item, two
+// set by bot, one of them due in general.
 func counts(t *testing.T, s reminders.Store, ada, bot, general uuid.UUID) {
 	t.Helper()
 	ctx := t.Context()
@@ -187,7 +187,7 @@ func counts(t *testing.T, s reminders.Store, ada, bot, general uuid.UUID) {
 		t.Errorf("ada's for items: %d, %v", n, err)
 	}
 	if n, err := s.CountRemindersSetBy(ctx, bot); err != nil || n != 1 {
-		t.Errorf("set by the assistant: %d, %v", n, err)
+		t.Errorf("pending, set by the assistant: %d, %v", n, err)
 	}
 	if n, err := s.CountDue(ctx, ada, nil); err != nil || n != 1 {
 		t.Errorf("ada's due: %d, %v", n, err)

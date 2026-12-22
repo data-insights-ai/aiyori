@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -205,5 +206,40 @@ func TestTheModuleHearsAnEntrysChange(t *testing.T) {
 	err = hear(t.Context(), []byte(`{"channelId":1}`))
 	if err == nil {
 		t.Error("a payload that is no event was heard")
+	}
+}
+
+// owners records whose workflows the engine looked up.
+type owners struct {
+	*workflowstest.Store
+	asked []uuid.UUID
+}
+
+func (o *owners) OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	o.asked = append(o.asked, userID)
+	return o.Store.OwnedBy(ctx, userID)
+}
+
+// An account disabled (identity's event) and a member gone from a channel
+// (chat's) reach the engine, which looks for the workflows they own.
+func TestTheModuleHearsThatAnOwnerIsLost(t *testing.T) {
+	store := &owners{Store: &workflowstest.Store{}}
+	p, err := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := uuid.NewV7()
+	for _, event := range []module.CoreEvent{module.CoreEvent(identity.AccountDisabled), module.CoreEvent(chat.MemberRemoved)} {
+		hear := p.Hears[event]
+		if hear == nil {
+			t.Fatalf("the module does not hear %s", event)
+		}
+		err := hear(t.Context(), []byte(`{"channelId":"`+uuid.NewV7().String()+`","userId":"`+person.String()+`"}`))
+		if err != nil {
+			t.Errorf("%s: %v", event, err)
+		}
+	}
+	if !slices.Equal(store.asked, []uuid.UUID{person, person}) {
+		t.Errorf("asked %v", store.asked)
 	}
 }

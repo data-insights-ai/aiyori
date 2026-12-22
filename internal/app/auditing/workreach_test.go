@@ -56,6 +56,7 @@ var apiRecords = map[audit.Action]string{
 	audit.WebhookPaused:          "integrations webhook pauses round (api Background)",
 	audit.WorkflowCreated:        "workflows copies round (api Background); the work role only follows a copy (copies.Retiring)",
 	audit.WorkflowPaused:         "workflows advance queue and round (api)",
+	audit.WorkflowRunCanceled:    "workflows advance queue (api) ends a run whose unconfirmed version was replaced",
 	audit.WorkflowRunStarted:     "workflows triggers, round and advance queue (api)",
 	audit.WorkflowStepActed:      "workflows advance queue (api)",
 }

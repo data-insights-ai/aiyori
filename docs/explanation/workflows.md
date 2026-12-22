@@ -73,8 +73,8 @@ read the same catalog.
 
 | Kind | Fires on | From |
 |---|---|---|
-| `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
-| `message` | a person's message in a place: words, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
+| `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each. A time the clocks skip fires as much later as they skip | the module's round, by the database's clock |
+| `message` | a person's message in a place: whole words or phrases, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; [Record, documents and polls](../explanation/documents-and-polls.md)'s upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
@@ -88,7 +88,7 @@ read the same catalog.
 | Kind | Does | Result |
 |---|---|---|
 | `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
-| `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline | who answered, the action, the values, or `timedOut` |
+| `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline; who can no longer read the place is not waited for | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
@@ -292,7 +292,10 @@ undoes them, from the item itself.
   a standing yes for its endpoint the same way. Both are given in a
   browser session: enabled with an API key, a version with such a step
   asks its owner on each run until they confirmed it once in the
-  browser; for a workspace workflow, the admin who enabled the version. Decided for
+  browser; for a workspace workflow, the admin who enabled the version. They
+  confirm the version they saw; one saved meanwhile is refused. A version
+  replaced before its yes gets none any more: its request goes, and its
+  runs are canceled at the call. Decided for
   this reason: what spends money or acts permanently without asking
   needs one real sign-in, and a leaked key must not grant itself a
   standing pass that outlives its revocation (ADR 0009, [Trust rules](../explanation/trust-rules.md)). Nothing else in a workflow needs
@@ -318,8 +321,10 @@ a person's workflow by the personal side. The owner is the requester
 for limits per person; a workspace workflow has none, and only the
 channel's limits count. `agent` steps count against the run's
 channel's hourly cap of event rules.
-At a cap or a billing refusal the workflow pauses and says why; a
-change of key, limit or policy lifts the pause, as for observing. Each
+At a spending limit or a billing refusal the workflow pauses and says
+why; whoever changed the key, limit or policy resumes it. The hour's
+runs come back by themselves: a run past them fails (`agentLimit`),
+which counts toward no pause, and the workflow stays enabled. Each
 assistant run names its workflow run, so **Keys and usage** sums by
 workflow.
 
@@ -428,8 +433,8 @@ either: they would carry who talks when out of the channel.
   (`costUsd`, which the assistant module hands on through the core). A
   workflow the engine paused says why (`pausedReason`) until a person
   enables or disables it; enabling it again resumes it. A failed or
-  paused workflow notifies its owner (channel: its owners), once per
-  cause and day. `workflow.changed` and `workflow_run.changed` go to the
+  paused workflow notifies its owner, once per cause and day; one paused
+  because its owner is lost also the channel's other owners. `workflow.changed` and `workflow_run.changed` go to the
   place's or the person's topic, `workflow_overview.changed` without ids
   to every admin; clients refetch.
 - Metrics: runs by outcome, step duration, waiting runs, queue age;

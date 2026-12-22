@@ -53,15 +53,21 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
+	if !confirmed && a.r.Version != a.w.Version {
+		// A newer version replaced it, and only the current one can be
+		// confirmed: the run ends rather than wait for nothing.
+		return outcome{superseded: true}, nil
+	}
 	if !confirmed {
-		// Confirm wakes the version's waiting runs; the run's deadline
-		// ends one nobody confirms. Its confirmer is asked once per version.
+		// Confirm wakes the version's waiting runs, as does a newer version;
+		// the check now and then only bounds a wake that was lost, and the
+		// run's deadline ends one nobody confirms. Its confirmer is asked once per version.
 		to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
 		if err != nil {
 			return outcome{}, err
 		}
 		return outcome{
-			waitUntil: a.r.Deadline, notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
+			waitUntil: a.now.Add(callRecheck), notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
 			unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
 		}, nil
 	}

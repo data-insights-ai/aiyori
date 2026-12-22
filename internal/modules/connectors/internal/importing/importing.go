@@ -80,17 +80,11 @@ func (im *Importer) Import(ctx context.Context, connectorID, requestedBy, keyID 
 	if err != nil {
 		return err
 	}
-	// The import is the connector area's change that asked for it: a key
-	// that asked does no more than it may there, revoked nothing (ADR 0009).
-	p, err := im.Callers.PrincipalOf(ctx, requestedBy, keyID)
-	if err == nil {
-		p, err = p.Doing(identity.ScopeConnectorWrite)
-	}
+	ctx, allowed, err := im.asking(ctx, c, requestedBy, keyID)
 	if err != nil {
-		return im.finish(ctx, c, connectors.ImportFailed, 0, connectors.ProblemSignIn)
+		return err
 	}
-	ctx = identity.WithPrincipal(ctx, p)
-	if err := im.scopes().Manages(ctx, p, c.Scope, c.OwnerID); err != nil {
+	if !allowed {
 		return im.finish(ctx, c, connectors.ImportFailed, 0, connectors.ProblemSignIn)
 	}
 	srv, err := im.Store.Server(ctx, c.ServerID)
@@ -120,6 +114,29 @@ func (im *Importer) Import(ctx context.Context, connectorID, requestedBy, keyID 
 		return err
 	}
 	return im.finish(ctx, c, connectors.ImportDone, count, problem)
+}
+
+// asking is ctx as whoever asked for the import, as they are now, if they
+// may still manage c's scope; an error is the queue's to retry. The import
+// is the connector area's change that asked for it: a key that asked does
+// no more than it may there, revoked nothing (ADR 0009).
+func (im *Importer) asking(ctx context.Context, c connectors.Connector, requestedBy, keyID uuid.UUID) (context.Context, bool, error) {
+	p, err := im.Callers.PrincipalOf(ctx, requestedBy, keyID)
+	if err == nil {
+		p, err = p.Doing(identity.ScopeConnectorWrite)
+	}
+	if identity.Refused(err) {
+		return ctx, false, nil
+	}
+	if err != nil {
+		return ctx, false, err
+	}
+	as := identity.WithPrincipal(ctx, p)
+	err = im.scopes().Manages(as, p, c.Scope, c.OwnerID)
+	if errors.Is(err, connectors.ErrForbidden) || errors.Is(err, connectors.ErrNotFound) || errors.Is(err, connectors.ErrInvalidInput) {
+		return ctx, false, nil
+	}
+	return as, err == nil, err
 }
 
 // removedMeanwhile tells connector.removed again when the connector went

@@ -34,9 +34,9 @@ func TypeOf(values map[string]ValueType, ref string) (ValueType, bool) {
 	return "", false
 }
 
-// results are the values a kind gives under prefix, its open ones as
+// Results are the values a kind gives under prefix, its open ones as
 // "<prefix><open>*".
-func results(prefix string, k Kind) map[string]ValueType {
+func Results(prefix string, k Kind) map[string]ValueType {
 	out := prefixed(prefix, k.Results)
 	for _, o := range k.Open {
 		out[prefix+o+"*"] = ValueText

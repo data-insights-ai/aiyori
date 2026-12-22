@@ -241,7 +241,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 			if err != nil {
 				return nameTaken(err)
 			}
-			if err := saveVersion(ctx, q, w, newVersion, by, ev.Enables); err != nil {
+			if err := s.saveVersion(ctx, q, w, newVersion, by, ev.Enables); err != nil {
 				return err
 			}
 			if w.OwnerID == read.OwnerID {

@@ -16,7 +16,8 @@ import (
 // lost the rights a step needs, or its runs failed in a row (docs/explanation/workflows.md,
 // "Identity", "Limits"). The owner stays, so whoever enables it again
 // takes it over; a workflow changed meanwhile is left as it is. The
-// owner is told, once per reason and day.
+// owner is told, once per reason and day; when it is the owner who is lost, so are the
+// channel's other owners, any of whom may take the workflow over.
 //
 // A workspace workflow, which comes as it ran in one channel
 // (Workflow.InChannel), pauses in that channel only for what is the
@@ -41,6 +42,13 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string, at time.
 		return err
 	}
 	ev.Notices = PausedNotice(w, reason, next.UpdatedAt)
+	if reason == ErrorOwnerLost && w.ChannelID != (uuid.UUID{}) {
+		owners, err := s.p.Chat.OwnerIDs(ctx, w.ChannelID)
+		if err != nil {
+			return err
+		}
+		ev.Notices = append(ev.Notices, ownerLostNotices(w, owners, next.UpdatedAt)...)
+	}
 	err = s.p.Store.Update(ctx, next, w, false, uuid.UUID{}, ev)
 	if errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) {
 		return nil

@@ -23,7 +23,7 @@ func confirmed(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	for _, by := range []uuid.UUID{owner, owner, admin} {
-		if err := s.Confirm(t.Context(), w.ID, 1, by, at); err != nil {
+		if err := s.Confirm(t.Context(), workflows.Confirmation{WorkflowID: w.ID, Version: 1, By: by, At: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -143,7 +143,7 @@ func confirmedThenErased(
 	t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.Run, person, id uuid.UUID,
 	wait func(workflows.Run, time.Time) workflows.Run,
 ) {
-	if err := s.Confirm(t.Context(), w.ID, w.Version, person, runAt.Add(3*time.Second)); err != nil {
+	if err := s.Confirm(t.Context(), workflows.Confirmation{WorkflowID: w.ID, Version: w.Version, By: person, At: runAt.Add(3 * time.Second)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {
@@ -171,6 +171,87 @@ func confirmedThenErased(
 	}
 	if _, err := s.UnconfirmedOne(t.Context(), person, id); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("with its run ended: %v", err)
+	}
+}
+
+// superseded: a new version ends what an older one waited for: its
+// request goes, and its waiting run is woken with a job, to end.
+func superseded(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := uuid.NewV7()
+	waiting := r
+	waiting.State, waiting.WaitUntil, waiting.UpdatedAt = workflows.RunWaiting, r.Deadline, runAt.Add(time.Second)
+	ev := workflows.RunEventOf(waiting)
+	ev.Unconfirmed = workflows.UnconfirmedOf(w, person, w.Version, runAt)
+	if err := s.MoveRun(t.Context(), waiting, r, nil, ev); err != nil {
+		t.Fatal(err)
+	}
+	enqueued()
+	next := w
+	next.Version, next.UpdatedAt = w.Version+1, runAt.Add(time.Minute)
+	if err := s.Update(t.Context(), next, w, true, w.OwnerID, workflows.Event{WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.UnconfirmedOf(t.Context(), person, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(list) != 0 {
+		t.Errorf("still waits %+v, %v", list, err)
+	}
+	woken, err := s.Run(t.Context(), r.ID)
+	if err != nil || woken.State != workflows.RunRunning || !slices.Contains(enqueued(), r.ID) {
+		t.Errorf("the run is %s, %v; want it woken with a job", woken.State, err)
+	}
+}
+
+// confirmedAsAsked: a confirmation holds for the current version alone,
+// and one that names none only while its person was asked about it and
+// about no earlier one.
+func confirmedAsAsked(t *testing.T, s workflows.Store) {
+	first := enabledWorkflow(t, s, memberDef)
+	person := uuid.NewV7()
+	yes := workflows.Confirmation{WorkflowID: first.ID, Version: first.Version, By: person, At: runAt, Asked: true}
+	refused := func(c workflows.Confirmation, want error, when string) {
+		t.Helper()
+		if err := s.Confirm(t.Context(), c); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", when, err, want)
+		}
+	}
+	refused(yes, workflows.ErrUnseen, "never asked")
+	askedOf(t, s, first, person)
+	second := first
+	second.Version, second.UpdatedAt = first.Version+1, runAt.Add(time.Minute)
+	if err := s.Update(t.Context(), second, first, true, first.OwnerID, workflows.Event{WorkflowID: first.ID}); err != nil {
+		t.Fatal(err)
+	}
+	refused(yes, workflows.ErrStale, "the version before")
+	yes.Version = second.Version
+	refused(yes, workflows.ErrUnseen, "asked about the version before")
+	askedOf(t, s, second, person)
+	refused(yes, workflows.ErrUnseen, "asked about both")
+	yes.Asked = false
+	refused(yes, nil, "named")
+	yes.Asked = true
+	refused(yes, nil, "confirmed already")
+	yes.WorkflowID = uuid.NewV7()
+	refused(yes, workflows.ErrNotFound, "no such workflow")
+}
+
+// askedOf has a run of w wait for person to confirm its version.
+func askedOf(t *testing.T, s workflows.Store, w workflows.Workflow, person uuid.UUID) {
+	t.Helper()
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:"+uuid.NewV7().String(), runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := r
+	waiting.State, waiting.WaitUntil, waiting.UpdatedAt = workflows.RunWaiting, r.Deadline, runAt.Add(time.Second)
+	ev := workflows.RunEventOf(waiting)
+	ev.Unconfirmed = workflows.UnconfirmedOf(w, person, w.Version, runAt)
+	if err := s.MoveRun(t.Context(), waiting, r, nil, ev); err != nil {
+		t.Fatal(err)
 	}
 }
 

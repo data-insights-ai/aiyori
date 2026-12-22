@@ -5,15 +5,15 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -119,16 +119,13 @@ func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.
 	return true, nil
 }
 
-// hasWord reports whether text holds any of words as a whole word,
-// regardless of case.
+// hasWord reports whether text holds any of words, each a word or a
+// phrase ("follow-up", "status update"), regardless of case.
 func hasWord(text string, words []any) bool {
-	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	for _, w := range words {
-		if word, _ := w.(string); word != "" && slices.Contains(fields, strings.ToLower(word)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(words, func(w any) bool {
+		word, _ := w.(string)
+		return search.HasPhrase(text, word)
+	})
 }
 
 // MemberAdded starts the runs of the workflows whose member trigger
@@ -204,35 +201,38 @@ func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Cont
 // different rows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
-	if _, err := s.p.Store.WakeRuns(ctx, now, maxPerRound); err != nil {
-		return err
-	}
-	if err := s.endOverdue(ctx, now); err != nil {
-		return err
-	}
-	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
-		return err
-	}
-	err := errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, uuid.UUID{}, now))
+	// Each part goes on whatever another met: a run or a schedule that keeps
+	// failing never stops the other workflows.
+	_, waking := s.p.Store.WakeRuns(ctx, now, maxPerRound)
+	overdue := s.endOverdue(ctx, now)
+	_, idle := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound)
+	err := errors.Join(waking, overdue, idle, s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.cancelAbandoned(ctx, uuid.UUID{}, now))
 	s.measure(ctx, now)
 	return err
 }
 
-// fireDue fires the schedules that are due, up to maxPerRound.
+// fireDue fires the schedules that are due, up to maxPerRound. One that
+// fails stays due for the next round, and the others fire.
 func (s *Service) fireDue(ctx context.Context, now time.Time) error {
+	fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
+		return s.fire(ctx, w, due, current, now)
+	}
+	var failed []uuid.UUID
+	var errs []error
 	for range maxPerRound {
-		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
-			return s.fire(ctx, w, due, current, now)
+		id, started, err := s.p.Store.DueSchedule(ctx, now, failed, fire)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("schedule of workflow %s: %w", id, err))
+			failed = append(failed, id)
 		}
-		claimed, started, err := s.p.Store.DueSchedule(ctx, now, fire)
-		if err != nil || !claimed {
-			return err
+		if id == (uuid.UUID{}) {
+			break // none is due, or they cannot be read
 		}
 		for _, r := range started {
 			s.recordStart(ctx, r)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // idleAfter is how long a running run may go unmoved before the round
@@ -293,7 +293,10 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		return next, starts, err
 	}
 	if _, err := s.owner(ctx, w); err != nil {
-		return next, nil, nil //nolint:nilerr // as placeOfOwner
+		if refused(err) {
+			return next, nil, nil // as placeOfOwner
+		}
+		return next, nil, err // the next round fires it
 	}
 	// The channel's runs are counted with its own limits.
 	pol, err := s.policyIn(ctx, w, w.ChannelID)

@@ -46,7 +46,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	}
 	prog, steps, err := s.stepsOf(ctx, r)
 	if err != nil {
-		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
+		return s.unreadable(ctx, w, r, err)
 	}
 	owner, lost, err := s.actor(ctx, w, r.ChannelID)
 	if err != nil || lost != "" {
@@ -112,8 +112,16 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 	case err != nil:
 		return err
 	case lost == workflows.ErrorOwnerLost:
-		// The owner lost the run's channel: the account leaves it too.
-		s.leave(ctx, w.AccountID, r.ChannelID)
+		// The owner lost the run's channel: the account leaves it too, once it
+		// closed what the run left open, which only a member may.
+		if err := s.lost(ctx, w, r, nil, lost); err != nil {
+			return err
+		}
+		if ended, err := s.p.Store.Run(ctx, r.ID); err == nil && ended.State.Ended() {
+			s.closeLeft(ctx, ended)
+		}
+		s.leaveIdle(ctx, w, r.ChannelID)
+		return nil
 	case lost == workflows.ErrorPlaceLost:
 		// A workspace workflow's label came off the channel before its
 		// account joined it: the run ends there, nothing pauses.
@@ -122,22 +130,39 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 	return s.lost(ctx, w, r, nil, lost)
 }
 
-// stepsOf reads the run's version and the steps at its positions.
+// errUnreadable is a run whose version is gone or that the engine cannot
+// go on in.
+var errUnreadable = errors.New("workflows: the run's version cannot be read")
+
+// unreadable ends a run whose steps stepsOf could not read, or returns
+// err, which may pass.
+func (s *Service) unreadable(ctx context.Context, w workflows.Workflow, r workflows.Run, err error) error {
+	if errors.Is(err, errUnreadable) {
+		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
+	}
+	return err
+}
+
+// stepsOf reads the run's version and the steps at its positions,
+// errUnreadable when there are none to go on with.
 func (s *Service) stepsOf(ctx context.Context, r workflows.Run) (engine.Program, []engine.Step, error) {
 	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return engine.Program{}, nil, errUnreadable
+	}
 	if err != nil {
 		return engine.Program{}, nil, err
 	}
 	prog, err := engine.Parse(def)
 	if err != nil {
-		return engine.Program{}, nil, err
+		return engine.Program{}, nil, errUnreadable
 	}
 	positions := r.Positions()
 	steps := make([]engine.Step, 0, len(positions))
 	for _, at := range positions {
 		step, err := prog.Step(at)
 		if err != nil {
-			return engine.Program{}, nil, err
+			return engine.Program{}, nil, errUnreadable
 		}
 		steps = append(steps, step)
 	}
@@ -154,6 +179,9 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// superseded cancels the run: its version's calls can no longer be
+	// confirmed (outside.go).
+	superseded bool
 	// notices and unconfirmed go out with the step's move (a call that
 	// waits to be confirmed asks its confirmer).
 	notices     []notify.Request

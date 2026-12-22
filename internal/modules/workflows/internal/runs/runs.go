@@ -209,7 +209,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunCanceled, next)
-	s.canceled(ctx, next)
+	s.closeLeft(ctx, next)
 	return s.detail(ctx, next, true)
 }
 
@@ -306,7 +306,7 @@ func refused(err error) bool {
 			return true
 		}
 	}
-	return errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrForbidden) || errors.Is(err, identity.ErrUnauthenticated)
+	return identity.Refused(err)
 }
 
 // refusals are chat's errors that refuse what the caller asked.

@@ -54,7 +54,7 @@ func TestADeletedWorkflowNeverTriggers(t *testing.T) {
 		t.Error("a deleted workflow's schedule fired")
 		return time.Time{}, nil, nil
 	}
-	if claimed, _, err := store.DueSchedule(t.Context(), runsAt, fire); err != nil || claimed {
+	if claimed, _, err := store.DueSchedule(t.Context(), runsAt, nil, fire); err != nil || claimed != (uuid.UUID{}) {
 		t.Errorf("due: %v %v", claimed, err)
 	}
 }
