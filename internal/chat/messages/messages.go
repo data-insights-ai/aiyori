@@ -180,19 +180,14 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 	if guard, err = s.previewsGuard(ctx, a, m, guard); err != nil {
 		return chat.MessageView{}, err
 	}
-	kind, party, err := s.k.Author(ctx, m.AuthorID)
-	if err != nil {
-		return chat.MessageView{}, err
-	}
 	now := s.k.Now()
-	var attached []chat.Attachment
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 		locked, err := lockOwnForEdit(ctx, tx, a, messageID, guard)
 		if err != nil {
 			return err
 		}
 		events.Add(chat.MessageEvent(chat.MessageEdited, locked))
-		if attached, err = files.Attach(ctx, tx, a, messageID, fileIDs); err != nil {
+		if _, err = files.Attach(ctx, tx, a, messageID, fileIDs); err != nil {
 			return err
 		}
 		if text != "" {
@@ -200,7 +195,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 				return err
 			}
 		}
-		if text, err = s.newVersion(ctx, tx, locked, text, now); err != nil {
+		if err := s.newVersion(ctx, tx, locked, text, now); err != nil {
 			return err
 		}
 		return tx.MarkEdited(ctx, messageID, now)
@@ -208,12 +203,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Markdown: text, Attachments: attached}}
-	if err := s.k.WithSaved(ctx, view); err != nil {
-		return chat.MessageView{}, err
-	}
-	return view[0], nil
+	return s.k.View(ctx, messageID)
 }
 
 // firstVersion stores the text of a new message and who it mentions, and
@@ -267,25 +257,19 @@ func editedText(markdown *string, files int) (string, error) {
 	return "", nil
 }
 
-// newVersion stores text as the next version of m and returns it; an
-// empty text keeps the current one and returns that. A quote keeps its
+// newVersion stores text as the next version of m; an empty text keeps
+// the current one. A quote keeps its
 // quoted words (keepsQuote).
-func (s *Service) newVersion(ctx context.Context, tx chat.Store, m chat.Message, text string, at time.Time) (string, error) {
+func (s *Service) newVersion(ctx context.Context, tx chat.Store, m chat.Message, text string, at time.Time) error {
 	messageID := m.ID
 	versions, err := tx.VersionsOfMessage(ctx, messageID)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if err := keepsQuote(m, versions, text); err != nil {
-		return "", err
+	if err := keepsQuote(m, versions, text); err != nil || text == "" {
+		return err
 	}
-	if text == "" {
-		if len(versions) == 0 {
-			return "", nil
-		}
-		return versions[len(versions)-1].Markdown, nil
-	}
-	return text, tx.InsertVersion(ctx, chat.Version{MessageID: messageID, Number: len(versions) + 1, Markdown: text, CreatedAt: at})
+	return tx.InsertVersion(ctx, chat.Version{MessageID: messageID, Number: len(versions) + 1, Markdown: text, CreatedAt: at})
 }
 
 // postable checks that the caller may post in to the channel and returns

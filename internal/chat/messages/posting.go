@@ -44,7 +44,22 @@ func (s *Service) posted(ctx context.Context, channelID, id uuid.UUID) (chat.Mes
 		}
 		return chat.MessageView{}, false, chat.ErrIDTaken
 	}
-	return chat.MessageView{Message: m}, true, nil
+	view, err := s.asPosted(ctx, m)
+	return view, err == nil, err
+}
+
+// asPosted is the caller's own message m whole, as its first post answered,
+// also once the caller no longer reads its channel.
+func (s *Service) asPosted(ctx context.Context, m chat.Message) (chat.MessageView, error) {
+	c, err := s.store.ChannelByID(ctx, m.ChannelID)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	page, err := s.k.Page(ctx, c, []chat.Message{m}, 1)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return page.Items[0], nil
 }
 
 // PostedBy reports whether the message id is posted, by userID in

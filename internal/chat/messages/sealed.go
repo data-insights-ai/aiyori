@@ -170,12 +170,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 			return chat.MessageView{}, err
 		}
 	}
-	kind, party, err := s.k.Author(ctx, m.AuthorID)
-	if err != nil {
-		return chat.MessageView{}, err
-	}
 	now := s.k.Now()
-	var attached []chat.Attachment
 	store := func(ctx context.Context) error {
 		return s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 			locked, err := lockOwnForEdit(ctx, tx, a, messageID, nil)
@@ -183,10 +178,10 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 				return err
 			}
 			events.Add(chat.MessageEvent(chat.MessageEdited, locked))
-			if attached, err = files.Attach(ctx, tx, a, messageID, attachmentIDs); err != nil {
+			if _, err = files.Attach(ctx, tx, a, messageID, attachmentIDs); err != nil {
 				return err
 			}
-			if ciphertext, err = s.newVersion(ctx, tx, locked, ciphertext, now); err != nil {
+			if err := s.newVersion(ctx, tx, locked, ciphertext, now); err != nil {
 				return err
 			}
 			return tx.MarkEdited(ctx, messageID, now)
@@ -200,10 +195,5 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m.EditedAt = &now
-	view := []chat.MessageView{{Message: m, AuthorKind: kind, AuthorParty: party, Ciphertext: ciphertext, Attachments: attached}}
-	if err := s.k.WithSaved(ctx, view); err != nil {
-		return chat.MessageView{}, err
-	}
-	return view[0], nil
+	return s.k.View(ctx, messageID)
 }
