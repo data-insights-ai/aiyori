@@ -19,16 +19,46 @@ type confirmation struct {
 }
 
 // Confirm implements workflows.Store.
-func (s *Store) Confirm(_ context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error {
+func (s *Store) Confirm(_ context.Context, c workflows.Confirmation) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c := confirmation{workflowID: workflowID, version: version, by: by}
-	if !slices.Contains(s.confirmations, c) {
-		s.confirmations = append(s.confirmations, c)
+	i := s.index(c.WorkflowID)
+	switch {
+	case i < 0:
+		return workflows.ErrNotFound
+	case s.workflows[i].Version != c.Version:
+		return workflows.ErrStale
+	case c.Asked && !s.askedOnlyFor(c):
+		return workflows.ErrUnseen
 	}
-	s.dropUnconfirmed(func(c confirmation) bool { return c.workflowID == workflowID && c.version == version }, true)
+	yes := confirmation{workflowID: c.WorkflowID, version: c.Version, by: c.By}
+	if !slices.Contains(s.confirmations, yes) {
+		s.confirmations = append(s.confirmations, yes)
+	}
+	s.dropUnconfirmed(func(o confirmation) bool { return o.workflowID == c.WorkflowID && o.version <= c.Version }, true)
+	s.wakeVersions(c.WorkflowID, func(v int) bool { return v == c.Version }, c.At)
+	return nil
+}
+
+// askedOnlyFor is postgres' AskedOnlyFor; the caller holds the lock.
+func (s *Store) askedOnlyFor(c workflows.Confirmation) bool {
+	asked := slices.Contains(s.confirmations, confirmation{workflowID: c.WorkflowID, version: c.Version, by: c.By})
+	for _, u := range s.unconfirmed {
+		if u.WorkflowID != c.WorkflowID {
+			continue
+		}
+		if u.Version < c.Version {
+			return false
+		}
+		asked = asked || u.Version == c.Version && u.PersonID == c.By
+	}
+	return asked
+}
+
+// wakeVersions wakes the waiting runs of a workflow's versions of names.
+func (s *Store) wakeVersions(workflowID uuid.UUID, of func(version int) bool, at time.Time) {
 	for i, r := range s.runs {
-		if r.WorkflowID != workflowID || r.Version != version || r.State != workflows.RunWaiting || !r.Deadline.After(at) {
+		if r.WorkflowID != workflowID || !of(r.Version) || r.State != workflows.RunWaiting || !r.Deadline.After(at) {
 			continue
 		}
 		changed := at
@@ -38,7 +68,18 @@ func (s *Store) Confirm(_ context.Context, workflowID uuid.UUID, version int, by
 		s.runs[i].State, s.runs[i].WaitUntil, s.runs[i].UpdatedAt = workflows.RunRunning, time.Time{}, changed
 		s.enqueued = append(s.enqueued, r.ID)
 	}
-	return nil
+}
+
+// supersede ends what w's other versions' calls waited for, as postgres;
+// the caller holds the lock.
+func (s *Store) supersede(w workflows.Workflow) {
+	of := func(v int) bool { return v != w.Version }
+	for _, u := range s.unconfirmed {
+		if u.WorkflowID == w.ID && of(u.Version) {
+			s.Told = append(s.Told, u.PersonID)
+		}
+	}
+	s.wakeVersions(w.ID, of, w.UpdatedAt)
 }
 
 // ConfirmedBy implements workflows.Store.

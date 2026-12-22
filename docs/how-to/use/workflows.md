@@ -152,7 +152,9 @@ A call sends data out of Aiyori, so saving or turning on a workflow in
 the browser confirms its calls. A version saved with an API key waits at
 its first call until its owner chooses **Confirm calls** in the browser;
 they get a notification once per version, and it waits for them in
-**Waiting for you** on the Activity page. Your own workflow waits for
+**Waiting for you** on the Activity page. A newer
+version replaces the request, and runs of the version before that still
+waited are canceled. Your own workflow waits for
 you alone. For a workspace workflow, the
 admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a

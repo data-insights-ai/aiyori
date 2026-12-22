@@ -5261,6 +5261,7 @@
       "unconfirmed": "Seine Aufrufe warten: Diese Version wurde mit einem API-Schlüssel gespeichert. Bestätigen Sie sie, damit ihre Läufe aufrufen dürfen.",
       "confirm": "Aufrufe bestätigen",
       "onlyOwner": "Nur der Eigentümer des Workflows bestätigt seine Aufrufe.",
+      "conflict": "Der Workflow wurde inzwischen geändert. Prüfen Sie, wohin seine Aufrufe jetzt gehen, und bestätigen Sie sie dann.",
       "callUrl": "Ruft auf",
       "saveBearer": "Token für {{url}} speichern",
       "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",

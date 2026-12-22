@@ -19,6 +19,8 @@ import (
 func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, func() []uuid.UUID)) {
 	t.Run("a trigger starts one run, within the limits", func(t *testing.T) { s, q := open(t); runLimits(t, s, q) })
 	t.Run("a run moves only from the state read", func(t *testing.T) { s, q := open(t); moving(t, s, q) })
+	t.Run("a new version ends what an older one waited for", func(t *testing.T) { s, q := open(t); superseded(t, s, q) })
+	t.Run("a confirmation holds for the version it is of", func(t *testing.T) { s, _ := open(t); confirmedAsAsked(t, s) })
 	t.Run("a held run's job waits for its first move", func(t *testing.T) { s, q := open(t); heldRun(t, s, q) })
 	t.Run("a waiting run wakes at its time", func(t *testing.T) { s, q := open(t); waking(t, s, q) })
 	t.Run("a schedule fires once per time", func(t *testing.T) { s, _ := open(t); schedules(t, s) })

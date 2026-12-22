@@ -5261,6 +5261,7 @@
       "unconfirmed": "Its calls wait: this version was saved with an API key. Confirm it to let its runs call out.",
       "confirm": "Confirm calls",
       "onlyOwner": "Only the workflow’s owner confirms its calls.",
+      "conflict": "The workflow changed in the meantime. Check where its calls go now, then confirm them.",
       "callUrl": "Calls",
       "saveBearer": "Save the token for {{url}}",
       "waiting": "{{name}} waits for you to confirm its calls",

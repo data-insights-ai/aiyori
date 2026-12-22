@@ -179,6 +179,9 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// superseded cancels the run: its version's calls can no longer be
+	// confirmed (outside.go).
+	superseded bool
 	// notices and unconfirmed go out with the step's move (a call that
 	// waits to be confirmed asks its confirmer).
 	notices     []notify.Request

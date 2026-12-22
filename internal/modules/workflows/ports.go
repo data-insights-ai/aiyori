@@ -190,9 +190,14 @@ type RunStore interface {
 	// its move refused, and the new job acts with what woke the run. False
 	// when no open run's current step has that effect.
 	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
-	// Confirm stores that by confirmed a version's calls in a browser
-	// session and wakes the version's waiting runs, as WakeStep wakes one.
-	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	// Confirm stores that a person confirmed a version's calls in a
+	// browser session, takes what this and earlier versions waited for, and
+	// wakes the version's waiting runs, as WakeStep wakes one. It compares
+	// the version under the workflow's lock, so none is written between:
+	// ErrStale when another is current, and with Asked ErrUnseen unless the
+	// person was asked about this version, or confirmed it already, and no
+	// earlier version still waits for an answer.
+	Confirm(ctx context.Context, c Confirmation) error
 	// ConfirmedBy lists who confirmed a version, by id.
 	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
 	// EnablerOf is who last wrote or enabled a version (Insert, and Update

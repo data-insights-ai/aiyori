@@ -189,6 +189,7 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
 			Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: by, CreatedAt: w.UpdatedAt,
 		})
+		s.supersede(w)
 	}
 	if ev.Enables {
 		s.setEnabler(w.ID, w.Version, by)

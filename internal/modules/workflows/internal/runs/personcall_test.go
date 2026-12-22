@@ -92,13 +92,13 @@ func TestAPersonConfirmsTheCallsOfTheirOwnWorkflow(t *testing.T) {
 	if others, err := w.defs.Unconfirming(w.as(w.admin), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(others) != 0 {
 		t.Errorf("what waits for an admin: %+v, %v", others, err)
 	}
-	if _, err := w.defs.Confirm(w.as(w.admin), wf.ID); err == nil {
+	if _, err := w.defs.Confirm(w.as(w.admin), wf.ID, &wf.Version); err == nil {
 		t.Error("an admin confirmed a person's own workflow")
 	}
-	if _, err := w.defs.Confirm(key(w.owner), wf.ID); !errors.Is(err, workflows.ErrForbidden) {
+	if _, err := w.defs.Confirm(key(w.owner), wf.ID, &wf.Version); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("a key confirmed: %v", err)
 	}
-	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID); err != nil {
+	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID, &wf.Version); err != nil {
 		t.Fatal(err)
 	}
 	w.work()

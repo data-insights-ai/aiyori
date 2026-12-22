@@ -33,10 +33,11 @@ type job struct {
 }
 
 // ending is how a step ends its run: failed with code, pausing the
-// workflow when lost.
+// workflow when lost, or canceled.
 type ending struct {
-	code string
-	lost bool
+	code     string
+	lost     bool
+	canceled bool
 }
 
 // apply takes what the step at one position did into the move. Results
@@ -60,6 +61,10 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		delete(j.next.Data, key)
 	}
 	switch {
+	case out.superseded:
+		record.State, record.EndedAt = workflows.StepSkipped, now
+		j.records = append(j.records, record)
+		return &ending{canceled: true}
 	case out.failed != "":
 		record.State, record.Error, record.EndedAt = workflows.StepFailed, out.failed, now
 		return j.failed(step, record, out)
@@ -143,10 +148,28 @@ func (s *Service) finish(ctx context.Context, j *job, e ending) error {
 	if err := s.closeBranches(ctx, j); err != nil {
 		return err
 	}
-	if e.lost {
+	switch {
+	case e.lost:
 		return s.lostAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
+	case e.canceled:
+		return s.cancelAt(ctx, j)
 	}
 	return s.endAt(ctx, j.w, j.r, j.next, j.records, e.code, j.acted...)
+}
+
+// cancelAt ends the run as canceled, by no person.
+func (s *Service) cancelAt(ctx context.Context, j *job) error {
+	now := s.p.Now()
+	next := j.next
+	next.State, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunCanceled, time.Time{}, now, now
+	ev := workflows.RunEventOf(next)
+	ev.Acted = j.acted
+	err := s.move(ctx, next, j.r, j.records, ev)
+	if err != nil {
+		return settled(err)
+	}
+	s.recordBy(ctx, audit.WorkflowRunCanceled, next)
+	return nil
 }
 
 func deref(o *outcome) outcome {

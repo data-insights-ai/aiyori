@@ -43,6 +43,7 @@ function endpointsOf(w: Workflow) {
   return {
     ...(h.hook ? { webhookUrl: `${location.origin}/api/v1/hooks/workflows/${w.id}` } : {}),
     calls: urlsOf(w).map((url) => ({ url, bearerTokenSet: h.bearers.has(url) })),
+    version: w.version,
     callsConfirmed: h.confirmed,
   };
 }
@@ -102,9 +103,14 @@ export const workflowEndpointsHandlers = [
     else bearers.add(url);
     return response(200).json(endpointsOf(m.w));
   }),
-  http.post('/workflows/{workflowId}/confirm', ({ params, response }) => {
+  http.post('/workflows/{workflowId}/confirm', async ({ params, request, response }) => {
     const m = managed(params.workflowId);
     if (!m.w) return response('default').json(m.error, { status: m.status });
+    // The body is optional; the web app always names the version it shows.
+    const body = await request.json().catch(() => undefined);
+    const version = body?.version;
+    if (version !== undefined && version !== m.w.version)
+      return response('default').json(problem(409, 'it changed meanwhile'), { status: 409 });
     holding(m.w.id).confirmed = true;
     confirmedCallsMock(m.w.id);
     return response(200).json(m.w);

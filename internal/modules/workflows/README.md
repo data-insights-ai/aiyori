@@ -421,8 +421,11 @@ versions, checks them against the catalog of kinds, and runs them.
   wrote waits at its first call until its owner (for a workspace
   workflow the admin who last wrote or enabled the version,
   `workflows.enablers`, while still an admin) confirms it in a session
-  (`confirmWorkflow`, `workflows.confirmations`), and asks them once per
-  version (notify source `workflowConfirm`). Each attempt of a call to an
+  (`confirmWorkflow`, `workflows.confirmations`; the version they
+  saw, else 409, compared under the workflow's lock; a client that names
+  none confirms only what its person was asked about, `Confirmation`), and asks them once per version (notify source
+  `workflowConfirm`); saving a newer version hides the request and
+  cancels the waiting runs. Each attempt of a call to an
   internal host asks again whether the workflow may reach it
   (`PrivilegedNow`, which integrations asks); a retry after the owner
   lost admin fails. A `post` with `message: webhook` posts the

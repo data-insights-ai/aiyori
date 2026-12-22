@@ -108,13 +108,13 @@ func TestAKeysVersionCallsOnlyOnceConfirmedInASession(t *testing.T) {
 	if r := w.onlyRun(wf); r.State != workflows.RunWaiting {
 		t.Fatalf("the run is %s", r.State)
 	}
-	if _, err := w.defs.Confirm(key, wf.ID); err == nil {
+	if _, err := w.defs.Confirm(key, wf.ID, &wf.Version); err == nil {
 		t.Error("a key confirmed the calls")
 	}
-	if _, err := w.defs.Confirm(w.as(w.member), wf.ID); err == nil {
+	if _, err := w.defs.Confirm(w.as(w.member), wf.ID, &wf.Version); err == nil {
 		t.Error("someone other than the owner confirmed the calls")
 	}
-	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID); err != nil {
+	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID, &wf.Version); err != nil {
 		t.Fatal(err)
 	}
 	w.work()

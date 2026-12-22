@@ -292,7 +292,10 @@ undoes them, from the item itself.
   a standing yes for its endpoint the same way. Both are given in a
   browser session: enabled with an API key, a version with such a step
   asks its owner on each run until they confirmed it once in the
-  browser; for a workspace workflow, the admin who enabled the version. Decided for
+  browser; for a workspace workflow, the admin who enabled the version. They
+  confirm the version they saw; one saved meanwhile is refused. A version
+  replaced before its yes gets none any more: its request goes, and its
+  runs are canceled at the call. Decided for
   this reason: what spends money or acts permanently without asking
   needs one real sign-in, and a leaked key must not grant itself a
   standing pass that outlives its revocation (ADR 0009, [Trust rules](../explanation/trust-rules.md)). Nothing else in a workflow needs

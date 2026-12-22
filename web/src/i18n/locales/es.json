@@ -5261,6 +5261,7 @@
       "unconfirmed": "Sus llamadas esperan: esta versión se guardó con una clave de API. Confírmela para que sus ejecuciones puedan llamar.",
       "confirm": "Confirmar llamadas",
       "onlyOwner": "Solo el propietario del flujo de trabajo confirma sus llamadas.",
+      "conflict": "El flujo de trabajo ha cambiado mientras tanto. Compruebe adónde van ahora sus llamadas y luego confírmelas.",
       "callUrl": "Llama a",
       "saveBearer": "Guardar el token para {{url}}",
       "waiting": "{{name}} espera a que usted confirme sus llamadas",

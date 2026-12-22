@@ -144,8 +144,12 @@ func (s *Store) UnconfirmedOne(_ context.Context, person, id uuid.UUID) (workflo
 	return workflows.Unconfirmed{}, workflows.ErrNotFound
 }
 
-// openOf reports whether a run of u's version is open.
+// openOf reports whether u's version is the current one and a run of it
+// open.
 func (s *Store) openOf(u workflows.Unconfirmed) bool {
+	if i := s.index(u.WorkflowID); i < 0 || s.workflows[i].Version != u.Version {
+		return false
+	}
 	return slices.ContainsFunc(s.runs, func(r workflows.Run) bool {
 		return r.WorkflowID == u.WorkflowID && r.Version == u.Version && r.EndedAt.IsZero()
 	})

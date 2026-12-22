@@ -474,3 +474,34 @@ func TestTheSweepSeesAHoldThatCommitsWhileItWaits(t *testing.T) {
 		t.Errorf("the sweep emptied %d runs (%v); the run's data %v, %v; want it kept by the hold", n, serr, got.Data, err)
 	}
 }
+
+// A confirmation waits for a write of the workflow midway, and then finds
+// the version it is of replaced: it never confirms the one just written.
+func TestAConfirmationSeesTheVersionWrittenMeanwhile(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, `{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	ctx := context.Background()
+	for _, asked := range []bool{false, true} {
+		first := hold(t, pool)
+		lockRuns(t, first, w.ID)
+		if _, err := first.Exec(ctx, "INSERT INTO workflows.versions (workflow_id, version, definition, created_at) VALUES ($1, $2, '{}', $3)",
+			w.ID, w.Version+1, runsAt); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := first.Exec(ctx, "UPDATE workflows.workflows SET version = $2 WHERE id = $1", w.ID, w.Version+1); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		waitFor(t, pool, first, func() {
+			err = store.Confirm(ctx, workflows.Confirmation{WorkflowID: w.ID, Version: w.Version, By: w.OwnerID, At: runsAt, Asked: asked})
+		})
+		if !errors.Is(err, workflows.ErrStale) {
+			t.Errorf("asked %v: %v; want stale", asked, err)
+		}
+		w.Version++
+		by, err := store.ConfirmedBy(ctx, w.ID, w.Version)
+		if err != nil || len(by) != 0 {
+			t.Errorf("the version written meanwhile is confirmed by %v, %v", by, err)
+		}
+	}
+}

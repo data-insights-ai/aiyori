@@ -30,6 +30,10 @@ var (
 	// workspace's policy or a channel's limits changed meanwhile; the
 	// client reads it again.
 	ErrStale = fmt.Errorf("%w: version: it changed meanwhile; read it again", ErrConflict)
+	// ErrUnseen is ErrConflict for a confirmation that names no version
+	// where the person may have seen another one's calls: the client reads
+	// the workflow again and names the version it shows.
+	ErrUnseen = fmt.Errorf("%w: version: read the workflow again and confirm the version you saw", ErrConflict)
 	// ErrDataExpired is ErrConflict for a failed run whose data its
 	// channel's retention emptied: retried, its steps would read nothing.
 	ErrDataExpired = fmt.Errorf("%w: the run's data went with its channel's retention; start a new run", ErrConflict)
