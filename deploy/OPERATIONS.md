@@ -494,7 +494,7 @@ Once nobody can read its output any more, it goes to
 `deploy/compose/.state/release.log`. A script that could not even do that
 (the host lost power, or the `deploy.sh` of 0.5.0 or older was stopped)
 leaves a release unfinished: `.state/release` still names the one
-before, `.env` the new images. Run `deploy.sh release` again: it finds
+before, `.env` or `deploy/` the new one. Run `deploy.sh release` again: it finds
 the unfinished one, takes no second backup and goes on, with the first
 one's backup as the way back. When that fails too and the release
 stopped the roles, it does not restore the backup by itself, since

@@ -131,6 +131,7 @@ start() {
 	cpus_fit
 	[ ! -f "$state/secrets/redis_users_acl" ] || acl=$(cksum <"$state/secrets/redis_users_acl")
 	"$here/secrets.sh" "$state"
+	remount
 	compose up -d --wait postgres
 	compose exec -T postgres psql -q -U postgres -d aiyori -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init.sql >/dev/null
 	[ "$acl" = "$(cksum <"$state/secrets/redis_users_acl")" ] || compose up -d --force-recreate --wait redis
@@ -459,16 +460,24 @@ host_images() {
 # release whose way back is the recorded release, while .env names other
 # images than it. Its deploy/, images and database are the way back still;
 # a new backup would keep the half-made upgrade as one. A release that
-# finished recorded itself, and a rollback put the images back.
+# finished recorded itself, and a rollback put the images back. The
+# deploy.sh of 0.5.0 and older unpacks deploy/ before it writes the images:
+# stopped in between, deploy/ is another release's than the recorded one,
+# and no rollback has looked at the backup (images.checked).
 unfinished() {
-	local running dir newest=""
+	local running dir bundle newest=""
 	running=$(cat "$state/release" 2>/dev/null) && [ -n "$running" ] || return 0
 	while IFS= read -r dir; do
 		[ -f "$dir/images.env.previous" ] && [ -f "$dir/deploy.previous.tar.gz" ] &&
 			[ "$(cat "$dir/release.previous" 2>/dev/null)" = "$running" ] || continue
 		[ -n "$newest" ] && [ ! "$dir" -nt "$newest" ] || newest=$dir
 	done < <([ -z "${BACKUP_DIR:-}" ] || printf '%s\n' "$BACKUP_DIR"; release_backups)
-	[ -z "$newest" ] || [ "$(host_images)" = "$(cat "$newest/images.env.previous")" ] || printf '%s\n' "$newest"
+	[ -n "$newest" ] || return 0
+	if [ "$(host_images)" = "$(cat "$newest/images.env.previous")" ]; then
+		bundle=$(cat "$root/deploy/bundle-version" 2>/dev/null) && valid_tag "$bundle" && [ "$bundle" != "$running" ] &&
+			[ ! -f "$newest/images.checked" ] || return 0
+	fi
+	printf '%s\n' "$newest"
 }
 
 # unattended <status>: what is left to do after a failure runs to its end:
@@ -545,18 +554,18 @@ back() {
 # ACL. It ends with the audit chain, which stops nothing: the release
 # before runs. Stopped halfway, it runs again from its start.
 rollback() {
-	local backup=${1:-} secrets
+	local backup=${1:-}
 	[ -n "$backup" ] && [ -f "$backup/images.env.previous" ] && [ -f "$backup/deploy.previous.tar.gz" ] ||
 		{ echo "usage: deploy.sh rollback <backup dir with images.env.previous and deploy.previous.tar.gz>" >&2; exit 2; }
 	check_images "$backup/images.env.previous" >"$backup/images.checked"
 	if [ -f "$backup/stopped" ]; then
 		restorable "$backup"
-		secrets=$(compose_mounts "$state"/secrets/*)
+		mounted
 		restore_secrets "$backup" "$state"
 		compose stop api work
 		restore_database "$backup"
 		restored_head "$backup"
-		[ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+		remount
 	else
 		close_anonymous_polls "$backup"
 	fi
@@ -616,7 +625,7 @@ audit_put_back() {
 # .env has none. Everything the host held since that backup is lost.
 # Stopped halfway, it runs again from its start.
 restore() {
-	local backup=${1:-} tag=${2:-} from to fresh="" secrets="" chain=0 bundle kept
+	local backup=${1:-} tag=${2:-} from to fresh="" chain=0 bundle kept
 	[ -n "$backup" ] && [ -f "$backup/SHA256SUMS" ] && { [ -f "$backup/database.dump.age" ] || [ -f "$backup/database.dump" ]; } &&
 		{ [ -z "$tag" ] || valid_tag "$tag"; } || { echo "usage: deploy.sh restore <backup dir of backup.sh> [vX.Y.Z]" >&2; exit 2; }
 	backup=$(cd "$backup" && pwd)
@@ -661,7 +670,7 @@ restore() {
 	else
 		restorable "$backup"
 		compose stop api work
-		secrets=$(compose_mounts "$state"/secrets/*)
+		mounted
 	fi
 	restore_secrets "$backup" "$state"
 	restore_settings "$backup"
@@ -670,7 +679,7 @@ restore() {
 		unpack "$download/deploy-$tag.tar.gz"
 	fi
 	"$here/secrets.sh" "$state"
-	[ -n "$fresh" ] || [ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+	remount
 	# A new host's PostgreSQL starts only now, on the restored secrets.
 	restorable "$backup"
 	restore_database "$backup"
@@ -684,6 +693,20 @@ restore() {
 	audit_put_back || chain=1
 	echo "restored: $backup${to:+ with $to}. Record it as an incident, and remove the identity file from this host."
 	return "$chain"
+}
+
+# mounted: the containers' secrets, before restore_secrets may replace
+# them, as their checksum in .state until remount used it: a rollback or
+# restore that was stopped in between and runs again finds the backup's
+# secrets in place already, which the containers do not mount yet.
+mounted() { [ -s "$state/secrets.mounted" ] || compose_mounts "$state"/secrets/* >"$state/secrets.mounted"; }
+
+# remount: takes the stack down where the secrets are not those mounted
+# noted, so the next start mounts them.
+remount() {
+	[ -s "$state/secrets.mounted" ] || return 0
+	[ "$(cat "$state/secrets.mounted")" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+	rm -f "$state/secrets.mounted"
 }
 
 # restore_settings <backup dir>: what the schedule needs on a host that

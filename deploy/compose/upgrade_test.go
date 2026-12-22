@@ -111,6 +111,7 @@ func (u upgrade) host(t *testing.T) upgradeHost {
 	src := t.TempDir()
 	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
 	writeFile(t, filepath.Join(src, "deploy", "upgrade.env"), u.upgradeEnv)
+	writeFile(t, filepath.Join(src, "deploy", "bundle-version"), u.release()+"\n")
 	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
 	run(t, src, "tar", "-czf", bundle, "deploy")
 	data, err := os.ReadFile(bundle)
