@@ -176,6 +176,18 @@ func openRuns(t *testing.T, s Stores) {
 	if err := s.Runs.FinishRun(ctx, finished); err != nil {
 		t.Fatal(err)
 	}
+	finished.State, finished.Problem = chat.AnswerFailed, chat.ProblemCanceled
+	ended := start(t, s, run(ada, bot, runs.TriggerCommand, 2))
+	ended.State, ended.Problem, ended.FinishedAt = chat.AnswerFailed, chat.ProblemCanceled, &done
+	for _, r := range []runs.Run{finished, ended} {
+		if err := s.Runs.EndRun(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a, b := must(s.Runs.Run(ctx, finished.ID))(t), must(s.Runs.Run(ctx, ended.ID))(t); a.State != chat.AnswerDone || b.State != chat.AnswerFailed ||
+		b.Problem != chat.ProblemCanceled || b.FinishedAt == nil {
+		t.Errorf("ended after it was done %+v, while it was writing %+v", a, b)
+	}
 	if got := must(s.Runs.OpenCommandRuns(ctx, at(5)))(t); !slices.Equal(got, []uuid.UUID{command.ID, later.ID}) {
 		t.Errorf("open command runs: %v", got)
 	}

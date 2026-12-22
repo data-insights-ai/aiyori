@@ -118,44 +118,56 @@ func (a *Answerer) goingOn(ctx context.Context, replyID uuid.UUID) (*resumption,
 	return &resumption{progress: p}, nil
 }
 
-// forget ends what is kept of j's answer, which closed without its run
-// going on: no other job runs it.
+// forget ends the run of j's answer, which closed without it, and what is
+// kept of it: no other job runs it.
 func (a *Answerer) forget(ctx context.Context, j chat.AnswerJob) error {
 	p, found, err := a.progressOf(ctx, j.ReplyID)
-	if err != nil || !found {
+	if err != nil {
 		return err
+	}
+	if !found {
+		return a.turn.Runs.EndRun(ctx, closedRun(j, a.closedAs(ctx, j.ReplyID), a.now()))
 	}
 	return a.pay(ctx, j, p)
 }
 
-// forgetLeft is forget where another job's run may still go: what that
-// one kept it records itself, or the sweep does once it is gone.
+// forgetLeft is forget where another job's run may still go: that one
+// records its end itself, or the sweep does once it is gone.
 func (a *Answerer) forgetLeft(ctx context.Context, j chat.AnswerJob) error {
-	p, err := a.left(ctx, j)
-	if err != nil || p.RunID == (uuid.UUID{}) {
+	p, found, err := a.progressOf(ctx, j.ReplyID)
+	if err != nil || found && a.going(j, p) {
 		return err
 	}
-	return a.pay(ctx, j, p)
+	return a.forget(ctx, j)
 }
 
 // left is what is kept of j's answer by an attempt of j or by a run that
 // can no longer be going (StaleAnswerAfter); zero for nothing.
 func (a *Answerer) left(ctx context.Context, j chat.AnswerJob) (progress.Kept, error) {
 	p, found, err := a.progressOf(ctx, j.ReplyID)
-	if err != nil || !found || p.Confirmation != j.Confirmation && a.now().Sub(p.At) <= a.limits.StaleAnswerAfter {
+	if err != nil || !found || a.going(j, p) {
 		return progress.Kept{}, err
 	}
 	return p, nil
 }
 
+// going reports whether the run that kept p may still go, in another job
+// than j.
+func (a *Answerer) going(j chat.AnswerJob, p progress.Kept) bool {
+	return p.Confirmation != j.Confirmation && a.now().Sub(p.At) <= a.limits.StaleAnswerAfter
+}
+
 // pay records on the run of j's closed answer what the calls kept in p
-// used and its row does not hold, and drops p.
+// used and its row does not hold, ends the run if it is still writing, and
+// drops p.
 func (a *Answerer) pay(ctx context.Context, j chat.AnswerJob, p progress.Kept) error {
+	j.RequestedBy = p.RequestedBy
+	run, end := closedRun(j, a.closedAs(ctx, j.ReplyID), a.now()), a.turn.Runs.EndRun
 	if p.Usage.Model != "" {
-		j.RequestedBy = p.RequestedBy
-		if err := a.record(ctx, closedRun(j, a.closedAs(ctx, j.ReplyID), a.now()), p); err != nil {
-			return err
-		}
+		end = func(ctx context.Context, run runs.Run) error { return a.record(ctx, run, p) }
+	}
+	if err := end(ctx, run); err != nil {
+		return err
 	}
 	return a.waits.Progress.DropProgress(ctx, p.RunID, p.Confirmation)
 }

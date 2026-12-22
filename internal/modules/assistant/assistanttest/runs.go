@@ -110,6 +110,17 @@ func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
 	return nil
 }
 
+// EndRun implements assistant.Runs.
+func (r *Runs) EndRun(_ context.Context, run runs.Run) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if old, ok := r.runs[run.ID]; ok && old.State == chat.AnswerWriting {
+		old.State, old.Problem, old.FinishedAt = run.State, run.Problem, run.FinishedAt
+		r.runs[run.ID] = old
+	}
+	return nil
+}
+
 // since counts the runs from t on that the rate of next counts: its
 // channel's runs of its observe trigger, or of the event rules and
 // workflows, or the runs of the person who asked, as the store does.

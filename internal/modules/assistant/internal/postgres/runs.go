@@ -78,6 +78,18 @@ func (s *Store) FinishRun(ctx context.Context, r runs.Run) error {
 	})
 }
 
+// EndRun implements assistant.Runs.
+func (s *Store) EndRun(ctx context.Context, r runs.Run) error {
+	event, f := s.usageChanged(ctx, r), finishOf(r)
+	return s.changes.inTxOf(ctx, func(q *gen.Queries) ([]assistant.Event, error) {
+		n, err := q.EndRun(ctx, gen.EndRunParams{ID: f.ID, State: f.State, Problem: f.Problem, FinishedAt: f.FinishedAt})
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		return []assistant.Event{event}, nil
+	})
+}
+
 func finishOf(r runs.Run) gen.FinishRunParams {
 	var problem *string
 	if r.Problem != "" {
