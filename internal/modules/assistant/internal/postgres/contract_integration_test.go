@@ -214,8 +214,12 @@ func (r runStore) Progress(ctx context.Context, id uuid.UUID) (progress.Kept, er
 	return r.work.Progress(ctx, id)
 }
 
-func (r runStore) DropProgress(ctx context.Context, id uuid.UUID) error {
-	return r.work.DropProgress(ctx, id)
+func (r runStore) DropProgress(ctx context.Context, id, confirmation uuid.UUID) error {
+	return r.work.DropProgress(ctx, id, confirmation)
+}
+
+func (r runStore) LeftProgress(ctx context.Context, before time.Time) ([]chat.AnswerJob, error) {
+	return r.work.LeftProgress(ctx, before)
 }
 
 func (r runStore) PruneProgress(ctx context.Context, before time.Time) error {

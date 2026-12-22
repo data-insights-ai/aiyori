@@ -112,7 +112,7 @@ func (a *Answerer) Observe(ctx context.Context, j chat.ObserveJob) error {
 	d, out := a.decide(ctx, run, settings, call)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		// A stop of the work role: the job decides again on another replica.
-		return a.interrupted(context.WithoutCancel(ctx), run, out)
+		return a.interrupted(context.WithoutCancel(ctx), run, out, runs.ErrInterrupted)
 	}
 	// What was decided is recorded and done, whatever time the job has left.
 	ctx = context.WithoutCancel(ctx)

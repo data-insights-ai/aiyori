@@ -30,8 +30,13 @@ func (r *looping) keep(ctx context.Context, turns []runs.Turn, began bool) error
 	}
 	return r.Progress.KeepProgress(context.WithoutCancel(ctx), progress.Kept{
 		RunID: r.Run.ID, RequestedBy: r.Run.RequestedBy, Confirmation: r.after, Turns: kept(turns), Began: began,
-		Text: r.Text.String(), Usage: r.Run.Usage.Plus(r.Usage), At: r.Now(),
+		Text: r.Text.String(), Usage: r.Run.Usage.Plus(r.Usage), Paid: paidBy(r.Run), At: r.Now(),
 	})
+}
+
+// paidBy is what paid run's calls, without the key itself.
+func paidBy(run runs.Run) runs.Charge {
+	return runs.Charge{Payer: run.Payer, KeyID: run.KeyID, KeyScope: run.KeyScope, PersonID: run.RequestedBy, At: run.StartedAt}
 }
 
 // ran keeps the rounds so far once their calls ran. Without it a job that
@@ -113,33 +118,95 @@ func (a *Answerer) goingOn(ctx context.Context, replyID uuid.UUID) (*resumption,
 	return &resumption{progress: p}, nil
 }
 
-// forget drops the progress of j's answer, which closed without its run
-// going on, and records on the run what its calls had used.
+// forget ends what is kept of j's answer, which closed without its run
+// going on: no other job runs it.
 func (a *Answerer) forget(ctx context.Context, j chat.AnswerJob) error {
 	p, found, err := a.progressOf(ctx, j.ReplyID)
 	if err != nil || !found {
 		return err
 	}
+	return a.pay(ctx, j, p)
+}
+
+// forgetLeft is forget where another job's run may still go: what that
+// one kept it records itself, or the sweep does once it is gone.
+func (a *Answerer) forgetLeft(ctx context.Context, j chat.AnswerJob) error {
+	p, err := a.left(ctx, j)
+	if err != nil || p.RunID == (uuid.UUID{}) {
+		return err
+	}
+	return a.pay(ctx, j, p)
+}
+
+// left is what is kept of j's answer by an attempt of j or by a run that
+// can no longer be going (StaleAnswerAfter); zero for nothing.
+func (a *Answerer) left(ctx context.Context, j chat.AnswerJob) (progress.Kept, error) {
+	p, found, err := a.progressOf(ctx, j.ReplyID)
+	if err != nil || !found || p.Confirmation != j.Confirmation && a.now().Sub(p.At) <= a.limits.StaleAnswerAfter {
+		return progress.Kept{}, err
+	}
+	return p, nil
+}
+
+// pay records on the run of j's closed answer what the calls kept in p
+// used and its row does not hold, and drops p.
+func (a *Answerer) pay(ctx context.Context, j chat.AnswerJob, p progress.Kept) error {
 	if p.Usage.Model != "" {
 		answer, end := a.closedAs(ctx, j.ReplyID), a.now()
-		run := runs.Run{
+		if err := a.record(ctx, runs.Run{
 			ID: j.ReplyID, AssistantID: j.AssistantID, ChannelID: j.ChannelID, MessageID: j.MessageID, RequestedBy: p.RequestedBy,
-			State: answer.State, Problem: answer.Problem, Usage: p.Usage, FinishedAt: &end,
-		}
-		if err := a.turn.Runs.FinishRun(ctx, run); err != nil {
+			State: answer.State, Problem: answer.Problem, FinishedAt: &end,
+		}, p); err != nil {
 			return err
 		}
 	}
-	return a.waits.Progress.DropProgress(ctx, j.ReplyID)
+	return a.waits.Progress.DropProgress(ctx, p.RunID, p.Confirmation)
 }
 
-// over drops the progress of a run whose end is recorded. Left behind it
-// goes with the next sweeps (keepProgress), so a failure is only logged.
-func (a *Answerer) over(ctx context.Context, runID uuid.UUID) {
+// record ends run with the usage kept in p, which the key that paid it is
+// charged.
+func (a *Answerer) record(ctx context.Context, run runs.Run, p progress.Kept) error {
+	run.Usage, run.KeyID, run.KeyScope = p.Usage, p.Paid.KeyID, p.Paid.KeyScope
+	if err := a.turn.Runs.FinishRun(ctx, run); err != nil {
+		return err
+	}
+	if p.Usage.Model != "" {
+		a.spent(ctx, run.ID, p.Usage.CostUSD)
+		a.spend.Billing.Settle(ctx, p.Paid, p.Usage.CostUSD)
+	}
+	return nil
+}
+
+// over drops the progress an attempt kept that went on after confirmation
+// after, once its end is recorded; a decision's job may have kept its own
+// meanwhile. Left behind it goes with the next sweeps, so a failure is
+// only logged.
+func (a *Answerer) over(ctx context.Context, runID, after uuid.UUID) {
 	if a.waits.Progress == nil {
 		return
 	}
-	if err := a.waits.Progress.DropProgress(ctx, runID); err != nil {
+	if err := a.waits.Progress.DropProgress(ctx, runID, after); err != nil {
 		a.log.LogAttrs(ctx, slog.LevelWarn, "drop a run's rounds", slog.String("run", runID.String()), slog.Any("error", err))
 	}
+}
+
+// sweepProgress ends what is kept of the closed answers whose run is gone,
+// and drops the rounds of any after keepProgress.
+func (a *Answerer) sweepProgress(ctx context.Context) error {
+	if a.waits.Progress == nil {
+		return nil
+	}
+	left, err := a.waits.Progress.LeftProgress(ctx, a.now().Add(-a.limits.StaleAnswerAfter))
+	errs := []error{err}
+	for _, j := range left {
+		ctx := assistant.AsAssistant(ctx, j.AssistantID)
+		reply, err := a.turn.Chat.Message(ctx, j.ReplyID)
+		switch {
+		case err != nil && !chat.Unreadable(err):
+			errs = append(errs, err)
+		case err != nil || !reply.Answer.Open() || reply.Deleted():
+			errs = append(errs, a.forget(ctx, j))
+		}
+	}
+	return errors.Join(append(errs, a.waits.Progress.PruneProgress(ctx, a.now().Add(-keepProgress)))...)
 }

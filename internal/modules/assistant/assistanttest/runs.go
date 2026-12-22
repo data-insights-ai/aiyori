@@ -26,6 +26,8 @@ type Runs struct {
 	progress map[uuid.UUID]progress.Kept
 	// ProgressErr, when set, fails KeepProgress.
 	ProgressErr error
+	// OnFinish, when set, runs before FinishRun records anything.
+	OnFinish func()
 	// Starts counts StartRun calls.
 	Starts int
 	// StartErr, when set, fails the next StartRun.
@@ -78,9 +80,14 @@ func (r *Runs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 
 // FinishRun implements assistant.Runs: usage adds up.
 func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
+	if r.OnFinish != nil {
+		r.OnFinish()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.settled(run.ID)
+	if run.Usage.Model != "" {
+		r.settled(run.ID)
+	}
 	before := r.runs[run.ID]
 	old, u := before.Usage, run.Usage
 	// An attempt no key paid keeps the key of one before, and one billing

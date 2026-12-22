@@ -13,7 +13,16 @@ SELECT * FROM assistant.answer_progress WHERE reply_id = $1;
 UPDATE assistant.answer_progress SET usage = NULL WHERE reply_id = $1;
 
 -- name: DropProgress :exec
-DELETE FROM assistant.answer_progress WHERE reply_id = $1;
+-- Only what the attempt after that confirmation kept: a decision's job may
+-- have replaced it with its own.
+DELETE FROM assistant.answer_progress
+WHERE reply_id = @reply_id AND confirmation_id IS NOT DISTINCT FROM sqlc.narg(confirmation_id)::uuid;
+
+-- name: LeftProgress :many
+SELECT p.reply_id, p.requested_by, r.assistant_id
+FROM assistant.answer_progress p JOIN assistant.runs r ON r.id = p.reply_id
+WHERE p.kept_at < sqlc.arg(before)::timestamptz
+ORDER BY p.kept_at;
 
 -- name: PruneProgress :exec
 DELETE FROM assistant.answer_progress WHERE kept_at < sqlc.arg(before)::timestamptz;

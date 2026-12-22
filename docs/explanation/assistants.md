@@ -142,7 +142,9 @@ channel's connectors only. The answer closes `done` or `failed` with a
 
 A job that a deploy or a crash cut off runs again and goes on where it
 was: `assistant.answer_progress` keeps each round once its tools ran,
-with the text and the cost so far, until the answer ends. A call that
+with the text and the cost so far, until the answer ends. However it
+ends, that cost is recorded and charged once; a sweep does it for a run
+that is gone. A call that
 writes is marked before it runs, and does not run when the mark cannot
 be stored, so none runs twice. A call cut off while it ran may have
 acted or not: Aiyori does not make it again and the model is told to

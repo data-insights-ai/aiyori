@@ -215,7 +215,7 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		return err
 	}
 	if err := runs.AskerDoing(ctx, a.turn.Callers, j, identity.ScopeChatRead); errors.Is(err, runs.ErrAskerGone) || errors.Is(err, identity.ErrForbidden) {
-		return errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.forget(ctx, j))
+		return a.end(ctx, j, chat.ProblemNoAccess)
 	} else if err != nil {
 		return err
 	}
@@ -224,21 +224,23 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		return err
 	}
 	if !started {
-		return a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemRateLimited).Answer)
+		return a.end(ctx, j, chat.ProblemRateLimited)
 	}
+	var after uuid.UUID
 	if resume != nil {
+		after = resume.progress.Confirmation
 		// What an attempt before used that its run does not hold yet.
 		run.Usage = resume.progress.Usage
 	}
 	out := a.answer(ctx, j, run, resume)
 	out.Usage = run.Usage.Plus(out.Usage)
 	if errors.Is(ctx.Err(), context.Canceled) {
-		return a.interrupted(context.WithoutCancel(ctx), run, out)
+		return a.interrupted(context.WithoutCancel(ctx), run, out, runs.ErrInterrupted)
 	}
 	// What it used is recorded and the answer closed although the job's
 	// time ran out.
 	ctx = context.WithoutCancel(ctx)
-	if err := a.finish(ctx, run, out); err != nil || trigger != runs.TriggerObserveReply {
+	if err := a.finish(ctx, run, out, after); err != nil || trigger != runs.TriggerObserveReply {
 		return err
 	}
 	// An observer whose answer billing refused pauses, as for a decision.
@@ -265,11 +267,11 @@ func (a *Answerer) open(ctx context.Context, j chat.AnswerJob) (*resumption, boo
 	reply, err := a.turn.Chat.Message(ctx, j.ReplyID)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j), a.forget(ctx, j))
+		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j), a.forgetLeft(ctx, j))
 	case err != nil:
 		return nil, false, err
 	case !reply.Answer.Open() || reply.Deleted():
-		return nil, false, errors.Join(a.dropTurns(ctx, j), a.forget(ctx, j))
+		return nil, false, errors.Join(a.dropTurns(ctx, j), a.forgetLeft(ctx, j))
 	case a.waits.Confirmations == nil && reply.Answer.State == chat.AnswerWaiting:
 		return nil, false, nil
 	}
@@ -284,21 +286,16 @@ func (a *Answerer) open(ctx context.Context, j chat.AnswerJob) (*resumption, boo
 	return resume, err == nil, err
 }
 
-func (a *Answerer) closeQuietly(ctx context.Context, replyID uuid.UUID, answer chat.Answer) error {
-	err := a.turn.Chat.WriteAnswer(ctx, replyID, "", answer)
-	if errors.Is(err, chat.ErrAnswerClosed) {
-		return nil
-	}
-	return err
-}
-
 // answer runs the model for j, unless the assistant cannot answer: then
 // the outcome says why (disabled, no access, no key or limit that lets it).
 // The tools are those the run's hooks offer.
 func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, resume *resumption) RunOutcome {
 	settings, problem, err := a.ready(ctx, j.AssistantID)
-	if err != nil || problem != "" {
-		return Failed(cmp.Or(problem, chat.ProblemFailed))
+	if err != nil {
+		return Failed(chat.ProblemFailed)
+	}
+	if problem != "" {
+		return Failed(problem)
 	}
 	limit := reading.Budget(a.turn.Models.Catalog(), a.limits, settings.Provider, settings.Model)
 	m, direct, err := a.reader.Readable(ctx, j, limit)
@@ -323,7 +320,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 		out.payer = charge.Payer
 		return out
 	}
-	run.Payer = charge.Payer
+	run.Payer, run.KeyID, run.KeyScope = charge.Payer, charge.KeyID, charge.KeyScope
 	out := a.compose(ctx, j, run, settings, charge, m, limit, resume)
 	out.charge, out.payer, out.provider, out.version = &charge, charge.Payer, settings.Provider, settings.Version
 	return out

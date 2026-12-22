@@ -52,6 +52,7 @@ when it is edited.
 | A conversation's summary | until a message it covers is deleted, edited or expires |
 | A run: trigger, who asked, payer, key, model, tokens, cost | who asked for 10 years (`ASSISTANT_RUN_RETENTION`) or until the account is deleted, then only the sums; a legal hold on its channel or its asker keeps who asked; the first retention sweep after the hold is released clears it for a deleted account. Never the text. |
 | A tool call waiting for a yes | the rounds before it, until decided or expired (24 hours by default) |
+| An answer being written | the rounds so far: its text, the tools' inputs and results, what they cost. A restart goes on after them. Dropped when the answer ends or begins to wait, or when the asker's account is deleted; if a run was cut off, by the sweep once `AI_STALE_ANSWER_AFTER` has passed since the last round, and after 7 days at the latest. |
 | Vectors of the workspace search | derived from a message's current text; they go with it |
 | Ratings, notes, a person's own assistants, keys, skills, connectors | personal data: in the person's export, deleted with the account |
 | Audit entries | identifiers and names, never message text, tool input or results, or keys |

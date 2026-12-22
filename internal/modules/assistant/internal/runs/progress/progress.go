@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
@@ -31,7 +32,9 @@ type Kept struct {
 	Text string
 	// Usage is what the run used and its row does not hold yet.
 	Usage runs.Usage
-	At    time.Time
+	// Paid is what paid Usage, without its Secret.
+	Paid runs.Charge
+	At   time.Time
 }
 
 // Undecided reports whether the last call still waits to run as the
@@ -51,14 +54,18 @@ func (p Kept) Unanswered() bool {
 
 // Store keeps the progress of the runs that are not over;
 // internal/modules/assistant/internal/postgres implements it. FinishRun
-// takes over the usage kept with a run (runs.Runs).
+// of a run with usage takes over the usage kept with it (runs.Runs).
 type Store interface {
 	// KeepProgress keeps p in place of what was kept of its run.
 	KeepProgress(ctx context.Context, p Kept) error
 	// Progress is what is kept of a run; assistant.ErrNotFound for nothing.
 	Progress(ctx context.Context, runID uuid.UUID) (Kept, error)
-	// DropProgress forgets what is kept of a run, if anything.
-	DropProgress(ctx context.Context, runID uuid.UUID) error
+	// DropProgress forgets what is kept of a run, if it is still what an
+	// attempt kept that went on after that confirmation (zero for none).
+	DropProgress(ctx context.Context, runID, confirmation uuid.UUID) error
+	// LeftProgress are the answers whose progress was last kept before a
+	// time: their ReplyID, AssistantID and RequestedBy, oldest first.
+	LeftProgress(ctx context.Context, before time.Time) ([]chat.AnswerJob, error)
 	// PruneProgress forgets what was kept before a time.
 	PruneProgress(ctx context.Context, before time.Time) error
 }

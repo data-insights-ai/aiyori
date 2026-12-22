@@ -3,6 +3,7 @@
 package answering
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -69,12 +70,55 @@ func (a *Answerer) stopped(ctx context.Context, j chat.AnswerJob, err error, usa
 	return RunOutcome{Usage: usage, Answer: Failed(problem).Answer}
 }
 
-// finish closes the answer, or makes it wait, records the run and audits it. An answer the
-// assistant may no longer write text into is closed with noAccess. When
-// closing fails otherwise, the run still records what the call used, as
-// failed, before the job tries again: that call was paid for.
-func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome) error {
+// finish closes the answer, records the run and audits it, or makes the
+// answer wait (wait). An answer the assistant may no longer write text
+// into is closed with noAccess. When closing fails otherwise, the run
+// still records what the call used, as failed, before the job tries
+// again: that call was paid for. after is the decision the run went on
+// after, if any.
+func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome, after uuid.UUID) error {
+	var err error
+	if out.confirmation != nil {
+		run, err = a.wait(ctx, run, out)
+	} else {
+		closeErr := a.close(ctx, run.ID, &out)
+		run = a.ended(run, out, closeErr)
+		err = errors.Join(closeErr, a.settle(ctx, run, out))
+	}
+	if err != nil {
+		return err
+	}
+	// Its rounds are over, or wait with its confirmation.
+	a.over(ctx, run.ID, after)
+	// A waiting answer is recorded once it closes; its call is the tool
+	// call's entry.
+	if run.State != chat.AnswerWaiting {
+		a.turn.Audit.Record(ctx, answeredEntry(run))
+	}
+	return nil
+}
+
+// wait records the run and only then makes its answer wait: the
+// decision's job may start the moment it does, and must not find usage
+// that no run holds. It returns the run as it ended.
+func (a *Answerer) wait(ctx context.Context, run runs.Run, out RunOutcome) (runs.Run, error) {
+	if err := a.settle(ctx, a.ended(run, out, nil), out); err != nil {
+		return run, err
+	}
 	closeErr := a.close(ctx, run.ID, &out)
+	run = a.ended(run, out, closeErr)
+	if run.State == chat.AnswerWaiting {
+		return run, nil
+	}
+	// The answer did not begin to wait: nothing waits for the decision.
+	_, _ = a.waits.Confirmations.Expire(ctx, out.confirmation.ID, a.now())
+	stored := run // which holds the usage already
+	stored.Usage, stored.Payer = runs.Usage{}, ""
+	return run, errors.Join(closeErr, a.turn.Runs.FinishRun(ctx, stored))
+}
+
+// ended is run as out ended it; failed when closing its answer failed.
+func (a *Answerer) ended(run runs.Run, out RunOutcome, closeErr error) runs.Run {
 	end := a.now()
 	run.State, run.Problem, run.Usage, run.FinishedAt = out.Answer.State, out.Answer.Problem, out.Usage, &end
 	run.Provider = out.provider
@@ -86,34 +130,22 @@ func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome) err
 	if out.closed || closeErr != nil {
 		run.State = chat.AnswerFailed
 	}
-	if out.confirmation != nil && run.State != chat.AnswerWaiting {
-		// The answer did not begin to wait: nothing waits for the decision.
-		_, _ = a.waits.Confirmations.Expire(ctx, out.confirmation.ID, end)
-	}
+	run.Payer = cmp.Or(out.payer, run.Payer)
+	return run
+}
+
+// settle records what run used, once for each attempt, and charges it to
+// the key that paid: a job that runs again adds its own calls.
+func (a *Answerer) settle(ctx context.Context, run runs.Run, out RunOutcome) error {
 	// Without a side from billing the run keeps the one stored, which an
 	// attempt before may have settled.
-	stored := run
-	stored.Payer = out.payer
-	if out.payer != "" {
-		run.Payer = out.payer
-	}
-	if err := a.turn.Runs.FinishRun(ctx, stored); err != nil {
-		return errors.Join(closeErr, err)
+	run.Payer = out.payer
+	if err := a.turn.Runs.FinishRun(ctx, run); err != nil {
+		return err
 	}
 	a.spent(ctx, run.ID, out.Usage.CostUSD)
-	// The run holds the cost now; a job that runs again adds its own call.
 	if out.charge != nil {
 		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	// Its rounds are over, or wait with its confirmation.
-	a.over(ctx, run.ID)
-	// A waiting answer is recorded once it closes; its call is the tool
-	// call's entry.
-	if run.State != chat.AnswerWaiting {
-		a.turn.Audit.Record(ctx, answeredEntry(run))
 	}
 	return nil
 }
@@ -140,6 +172,22 @@ func (a *Answerer) close(ctx context.Context, replyID uuid.UUID, out *RunOutcome
 	return err
 }
 
+// end closes j's answer with problem p before its run went on.
+func (a *Answerer) end(ctx context.Context, j chat.AnswerJob, p chat.AnswerProblem) error {
+	if err := a.closeQuietly(ctx, j.ReplyID, Failed(p).Answer); err != nil {
+		return err
+	}
+	return a.forget(ctx, j)
+}
+
+func (a *Answerer) closeQuietly(ctx context.Context, replyID uuid.UUID, answer chat.Answer) error {
+	err := a.turn.Chat.WriteAnswer(ctx, replyID, "", answer)
+	if errors.Is(err, chat.ErrAnswerClosed) {
+		return nil
+	}
+	return err
+}
+
 // closedAs is how an answer that was closed meanwhile ended, as the run
 // records it: canceled or taken over when someone stopped it, failed
 // otherwise.
@@ -151,18 +199,14 @@ func (a *Answerer) closedAs(ctx context.Context, replyID uuid.UUID) chat.Answer 
 	return chat.Answer{State: chat.AnswerFailed, Problem: m.Answer.Problem}
 }
 
-// interrupted keeps the answer of a run that a stop of the work role
-// canceled (internal/app/work.go) open, as a crash would, so its job
-// resumes it on another replica; the call made so far is recorded and
-// paid, as every attempt is.
-func (a *Answerer) interrupted(ctx context.Context, run runs.Run, out RunOutcome) error {
-	end := a.now()
-	run.Usage, run.FinishedAt, run.Payer, run.Provider = out.Usage, &end, out.payer, out.provider
-	err := a.turn.Runs.FinishRun(ctx, run)
-	if out.charge != nil {
-		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
-	}
-	return errors.Join(runs.ErrInterrupted, err)
+// interrupted keeps the answer of a run open that a stop of the work role
+// canceled (internal/app/work.go), as a crash would, so its job goes on after what the run kept; the calls
+// made so far are recorded and paid, as every attempt's are.
+func (a *Answerer) interrupted(ctx context.Context, run runs.Run, out RunOutcome, why error) error {
+	state, problem := run.State, run.Problem
+	run = a.ended(run, out, nil)
+	run.State, run.Problem = state, problem
+	return errors.Join(why, a.settle(ctx, run, out))
 }
 
 // spent adds the call's cost to the invocation of the reply: the log
