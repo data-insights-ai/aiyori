@@ -26,9 +26,11 @@ func signalAt(t *testing.T, signal, call string) string {
 // session drops, Ctrl-C, a shutdown) goes back to the release before, as
 // one that fails does, with the backup's database after a stop.
 func TestDeployRollsBackWhenAReleaseIsStopped(t *testing.T) {
+	t.Parallel()
 	for _, signal := range []string{"HUP", "INT", "TERM"} {
 		for name, upgradeEnv := range map[string]string{"with a stop": stopping, "without": running} {
 			t.Run(signal+" "+name, func(t *testing.T) {
+				t.Parallel()
 				h := upgrade{running: "v0.9.3", upgradeEnv: upgradeEnv}.host(t)
 				out, err := h.deploy(t, []string{signalAt(t, signal, "NEW up -d --wait")}, "release", "v1.0.0")
 				if err == nil {
@@ -53,8 +55,10 @@ func TestDeployRollsBackWhenAReleaseIsStopped(t *testing.T) {
 // A release stopped between the stop of the roles and its backup starts
 // them again.
 func TestDeployStartsTheRolesAgainWhenAReleaseIsStopped(t *testing.T) {
+	t.Parallel()
 	for _, signal := range []string{"HUP", "INT", "TERM"} {
 		t.Run(signal, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 			out, err := h.deploy(t, []string{signalAt(t, signal, "OLD stop api work")}, "release", "v1.0.0")
 			if err == nil || composeCalls(t, h.root) != "stop api work\nstart api work\n" {
@@ -67,6 +71,7 @@ func TestDeployStartsTheRolesAgainWhenAReleaseIsStopped(t *testing.T) {
 // A release whose output nobody reads any more, as over a connection that
 // broke, still rolls back.
 func TestDeployRollsBackWithoutAReader(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -109,8 +114,10 @@ func TestDeployRollsBackWithoutAReader(t *testing.T) {
 // the next one: with the first one's backup as the way back, since a new
 // one would hold the half-made upgrade.
 func TestDeployGoesOnFromAnUnfinishedRelease(t *testing.T) {
+	t.Parallel()
 	for name, upgradeEnv := range map[string]string{"with a stop": stopping, "without": running} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.9.3", upgradeEnv: upgradeEnv}.host(t)
 			out, err := h.deploy(t, []string{signalAt(t, "KILL", "NEW up -d --wait")}, "release", "v1.0.0")
 			if err == nil {
@@ -144,6 +151,7 @@ func TestDeployGoesOnFromAnUnfinishedRelease(t *testing.T) {
 // writes the images: stopped in between, the host has the new scripts and
 // the old images, and the next release still knows it is unfinished.
 func TestDeployGoesOnFromAReleaseStoppedBeforeItsImages(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 	script := filepath.Join(h.compose, "deploy.sh")
 	const first = "\tuse_images \"$1/images.checked\"\n\tunpack \"$1/deploy-$2.tar.gz\"\n"
@@ -174,8 +182,10 @@ func TestDeployGoesOnFromAReleaseStoppedBeforeItsImages(t *testing.T) {
 // the release unfinished as it was, wherever that release was cut off: the
 // next one goes on with the same backup and takes none of the half-made host.
 func TestDeployGoesOnAfterARollbackCutOffAtTheDatabase(t *testing.T) {
+	t.Parallel()
 	for name, images := range map[string]string{"new images": "new", "old images": "old"} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 			out, err := h.deploy(t, []string{signalAt(t, "KILL", "NEW up -d --wait")}, "release", "v1.0.0")
 			if err == nil {
@@ -206,6 +216,7 @@ func TestDeployGoesOnAfterARollbackCutOffAtTheDatabase(t *testing.T) {
 // host's place, and before the stack went down for it, takes it down when
 // it runs again: the containers still mount the secrets before.
 func TestDeployTakesTheStackDownForTheSecretsAfterAnInterruption(t *testing.T) {
+	t.Parallel()
 	const initSQL = "OLD exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -q -f /docker-entrypoint-initdb.d/init.sql"
 	for name, c := range map[string]struct {
 		at   string
@@ -215,6 +226,7 @@ func TestDeployTakesTheStackDownForTheSecretsAfterAnInterruption(t *testing.T) {
 		"restore":  {"OLD down", func(backup string) []string { return []string{"restore", backup, "v1.0.0"} }},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := restoreHost(t, false)
 			backup := takenOn(t, "v0.9.3")
 			writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
@@ -245,8 +257,10 @@ func TestDeployTakesTheStackDownForTheSecretsAfterAnInterruption(t *testing.T) {
 // backup is not dropped by the script: the operator decides. Without a
 // stop nothing is lost, so it goes back by itself.
 func TestDeployDropsNoDatabaseWhenGoingOnFails(t *testing.T) {
+	t.Parallel()
 	for name, upgradeEnv := range map[string]string{"with a stop": stopping, "without": running} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.9.3", upgradeEnv: upgradeEnv, smokeFails: true}.host(t)
 			out, err := h.deploy(t, []string{signalAt(t, "KILL", "NEW up -d --wait")}, "release", "v1.0.0")
 			if err == nil {
@@ -271,6 +285,7 @@ func TestDeployDropsNoDatabaseWhenGoingOnFails(t *testing.T) {
 // A release that failed can be tried again the same day: its backup has
 // the time in its name, which the clean-up knows.
 func TestDeployTriesAReleaseAgainTheSameDay(t *testing.T) {
+	t.Parallel()
 	backups := physical(t, t.TempDir())
 	h := upgrade{running: "v0.9.3", upgradeEnv: running, backups: backups, smokeFails: true}.host(t)
 	out, err := h.deploy(t, nil, "release", "v1.0.0")
@@ -291,6 +306,7 @@ func TestDeployTriesAReleaseAgainTheSameDay(t *testing.T) {
 // Back on a release whose deploy.sh takes only one backup of a release a
 // day, the failed one's backup makes way for the next.
 func TestDeployRollbackMakesWayForAnOlderRelease(t *testing.T) {
+	t.Parallel()
 	backups := physical(t, t.TempDir())
 	h := upgrade{running: "v0.9.3", upgradeEnv: running, backups: backups, smokeFails: true}.host(t)
 	for _, script := range []string{"../upgrade.sh", "deploy.sh", "schedule.sh"} {

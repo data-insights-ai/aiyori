@@ -68,6 +68,7 @@ func size(text string) int64 {
 // .env sets it, exceeds the CPUs Docker has: Docker would refuse that
 // container midway through `up`.
 func TestStartRefusesACPULimitAboveTheHosts(t *testing.T) {
+	t.Parallel()
 	origin, _ := originRepo(t)
 	bin := releaseShims(t, origin, nil)
 	spec, err := os.ReadFile("compose.yaml")
@@ -84,6 +85,7 @@ func TestStartRefusesACPULimitAboveTheHosts(t *testing.T) {
 		"Docker names no count": {},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, host := newHost(t, "OLD")
 			writeFile(t, filepath.Join(host, "compose.yaml"), string(spec))
 			writeFile(t, filepath.Join(host, ".env"), c.env)

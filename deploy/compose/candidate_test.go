@@ -14,6 +14,7 @@ import (
 // the release before it, betas before candidates (deploy/upgrade.sh older), which FROM,
 // STOP and the cluster's record compare by.
 func TestOlderOrdersPreReleasesBeforeTheirRelease(t *testing.T) {
+	t.Parallel()
 	ordered := []string{
 		"v0.4.7", "v0.4.10", "v0.5.0-beta.1", "v0.5.0-beta.2", "v0.5.0-beta.10",
 		"v0.5.0-rc.1", "v0.5.0-rc.2", "v0.5.0-rc.10", "v0.5.0", "v0.5.1-beta.3", "v0.5.1-rc.1", "v0.5.1", "v1.0.0-beta.1", "v1.0.0-rc.1",
@@ -45,6 +46,7 @@ func older(t *testing.T, a, b string) bool {
 // it again (the safe side), and FROM refuses a host on a pre-release of
 // the release it names.
 func TestDeployTakesAPreRelease(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		u    upgrade
 		stop bool
@@ -58,6 +60,7 @@ func TestDeployTakesAPreRelease(t *testing.T) {
 		"the release over its candidate, no STOP": {upgrade{tag: "v1.0.0", running: "v1.0.0-rc.1", upgradeEnv: "FROM=v0.9.0\nSTOP=\n"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c.u.wantOK = true
 			root, _, _ := c.u.run(t)
 			if stopped := strings.HasPrefix(composeCalls(t, root), "stop api work\n"); stopped != c.stop {
@@ -72,6 +75,7 @@ func TestDeployTakesAPreRelease(t *testing.T) {
 // comes back; one on a host older than FROM is refused before anything
 // changes, also when the host runs a candidate of FROM.
 func TestDeployRollsBackOrRefusesAReleaseCandidate(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{tag: "v1.0.0-rc.2", running: "v1.0.0-rc.1", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true}.run(t)
 	if !strings.Contains(out, "rolled back; the release before runs again") {
 		t.Fatalf("did not roll back:\n%s", out)
@@ -90,6 +94,7 @@ func TestDeployRollsBackOrRefusesAReleaseCandidate(t *testing.T) {
 // Only vX.Y.Z, vX.Y.Z-beta.N and vX.Y.Z-rc.N with N from 1 are tags: no other
 // pre-release, and nothing that could read as an option or a path.
 func TestDeployRefusesAnyOtherPreRelease(t *testing.T) {
+	t.Parallel()
 	_, host := newHost(t, "OLD")
 	for _, tag := range []string{
 		"v1.0.0-rc.0", "v1.0.0-rc.01", "v1.0.0-rc", "v1.0.0-beta.0", "v1.0.0-beta", "v1.0.0-alpha.1", "v1.0.0-beta.1.rc.1",

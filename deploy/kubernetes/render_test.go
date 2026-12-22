@@ -13,7 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"strings"
 	"sync"
@@ -270,17 +270,8 @@ func render(t *testing.T, build string) []object {
 	if objects, ok := rendered.Load(build); ok {
 		return objects.([]object)
 	}
-	visitInputs(t)
-	cmd := exec.CommandContext(t.Context(), "go", "tool", "-modfile=../../tools/go.mod", "kustomize", "build",
-		"--load-restrictor", "LoadRestrictionsNone", build)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("kustomize build %s: %v\n%s", build, err, stderr.String())
-	}
 	var objects []object
-	decoder := yaml.NewDecoder(bytes.NewReader(out))
+	decoder := yaml.NewDecoder(bytes.NewReader(kustomize(t, build)))
 	for {
 		var o object
 		if err := decoder.Decode(&o); errors.Is(err, io.EOF) {

@@ -40,6 +40,7 @@ func traefikHost(name string) (string, bool) {
 // Traefik: every other service, and so every property hardening_test.go
 // checks of compose.yaml, stays as it is.
 func TestTheTraefikOverlayChangesOnlyWeb(t *testing.T) {
+	t.Parallel()
 	base, merged := load(t), behindTraefik(t)
 	if got, want := slices.Sorted(maps.Keys(merged.Services)), slices.Sorted(maps.Keys(base.Services)); !slices.Equal(got, want) {
 		t.Fatalf("services %v, want %v", got, want)
@@ -72,6 +73,7 @@ func TestTheTraefikOverlayChangesOnlyWeb(t *testing.T) {
 // serves no HTTP/3, which a TCP router cannot carry, and believes PROXY
 // protocol headers only from Traefik's one address.
 func TestBehindTraefikWebPublishesNothing(t *testing.T) {
+	t.Parallel()
 	f := behindTraefik(t)
 	web := f.Services["web"]
 	if len(web.Ports) > 0 {
@@ -103,6 +105,7 @@ func TestBehindTraefikWebPublishesNothing(t *testing.T) {
 // and the browser's TLS itself; the router and the service take their
 // name from TRAEFIK_ROUTER, so two stacks can share one Traefik.
 func TestBehindTraefikTLSPassesThroughToWeb(t *testing.T) {
+	t.Parallel()
 	labels := map[string]string{}
 	for name, value := range behindTraefik(t).Services["web"].Labels {
 		labels[composefile.Interpolate(name, traefikHost)] = composefile.Interpolate(value, traefikHost)
@@ -126,6 +129,7 @@ func TestBehindTraefikTLSPassesThroughToWeb(t *testing.T) {
 // and labels and its own network, so a key the tests above do not read
 // (pid, devices, sysctls, extra_hosts, a second service) cannot slip in.
 func TestTheTraefikOverlayNamesOnlyWhatItMust(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("traefik.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -158,6 +162,7 @@ func TestTheTraefikOverlayNamesOnlyWhatItMust(t *testing.T) {
 // start refuses a TRAEFIK_NETWORK that holds any container but Traefik and
 // web: one could take that address and name any client.
 func TestBehindTraefikStartRefusesASharedNetwork(t *testing.T) {
+	t.Parallel()
 	origin, _ := originRepo(t)
 	bin := releaseShims(t, origin, nil)
 	for name, c := range map[string]struct {
@@ -168,6 +173,7 @@ func TestBehindTraefikStartRefusesASharedNetwork(t *testing.T) {
 		"another container": {"traefik 172.30.0.5/16\\nblog 172.30.0.7/16\\n", false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, host := newHost(t, "OLD")
 			writeFile(t, filepath.Join(host, ".env"), "TRAEFIK_NETWORK=routingnet\nTRAEFIK_ADDRESS=172.30.0.5\n")
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "start")

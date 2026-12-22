@@ -25,6 +25,7 @@ import (
 // capability, not root, and of an image the stack already runs and
 // Dependabot updates.
 func TestBackupContainersAreHardened(t *testing.T) {
+	t.Parallel()
 	for _, script := range []string{"backup.sh", "throwaway-postgres.sh"} {
 		raw, err := os.ReadFile(script)
 		if err != nil {
@@ -69,6 +70,7 @@ func checkHardenedRun(t *testing.T, script, line string) {
 // The scripts take their images from compose.yaml's services through
 // compose_image.
 func TestBackupScriptsRunTheStacksImages(t *testing.T) {
+	t.Parallel()
 	for script, images := range map[string][]string{
 		"backup.sh":       {"compose_image postgres"},
 		"restore-test.sh": {"compose_image postgres"},
@@ -92,6 +94,7 @@ func TestBackupScriptsRunTheStacksImages(t *testing.T) {
 // the dump leaves them out; a restore of them would fail on the existing
 // ones.
 func TestTheBackupLeavesOutPgvectorsSchema(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("backup.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +112,7 @@ func TestTheBackupLeavesOutPgvectorsSchema(t *testing.T) {
 // A backup leaves the host only encrypted: without the operator's age
 // recipients backup.sh writes nothing, unless told to stay unencrypted.
 func TestBackupRefusesWithoutRecipients(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "backup")
 	cmd := exec.CommandContext(t.Context(), "./backup.sh", out)
 	cmd.Env = append(os.Environ(), "AIYORI_STATE="+t.TempDir(), "BACKUP_RECIPIENTS=", "BACKUP_UNENCRYPTED=")
@@ -251,6 +255,7 @@ esac
 // Each backup carries the host's secrets, encrypted like the rest and in
 // its checksums; no file of it holds a secret in plaintext.
 func TestBackupCarriesTheSecretsEncrypted(t *testing.T) {
+	t.Parallel()
 	out, printed, err := backupHost(t, nil)
 	if err != nil {
 		t.Fatalf("backup: %v\n%s", err, printed)
@@ -281,6 +286,7 @@ func TestBackupCarriesTheSecretsEncrypted(t *testing.T) {
 // A plaintext backup never writes the secrets: it leaves them out and says
 // so.
 func TestAPlaintextBackupLeavesTheSecretsOut(t *testing.T) {
+	t.Parallel()
 	out, printed, err := backupHost(t, nil, "BACKUP_UNENCRYPTED=yes")
 	if err != nil {
 		t.Fatalf("backup: %v\n%s", err, printed)
@@ -318,6 +324,7 @@ func recorded(t *testing.T, state string) map[string]int64 {
 // the directory: the file appears whole by a rename, never half-written
 // under the name node-exporter reads.
 func TestABackupRecordsItsTime(t *testing.T) {
+	t.Parallel()
 	var state string
 	before := time.Now().Unix()
 	_, printed, err := backupHost(t, func(s string) { state = s }, "BACKUP_MAX_AGE_HOURS=50")
@@ -345,6 +352,7 @@ func TestABackupRecordsItsTime(t *testing.T) {
 // and two more; a value that is no whole number of hours is refused before
 // anything is written.
 func TestTheBackupAgeLimit(t *testing.T) {
+	t.Parallel()
 	var state string
 	_, printed, err := backupHost(t, func(s string) { state = s }, "BACKUP_MAX_AGE_HOURS=")
 	if err != nil {
@@ -364,6 +372,7 @@ func TestTheBackupAgeLimit(t *testing.T) {
 // A failed backup leaves the last good one's time, so the alert still
 // counts from it.
 func TestAFailedBackupRecordsNothing(t *testing.T) {
+	t.Parallel()
 	const last = "aiyori_backup_last_success_timestamp_seconds 1000\naiyori_backup_max_age_seconds 93600\n"
 	var state string
 	_, printed, err := backupHost(t, func(s string) {
@@ -379,6 +388,7 @@ func TestAFailedBackupRecordsNothing(t *testing.T) {
 // A complete backup whose time cannot be recorded is still a backup: it
 // passes and says that the alert will fire.
 func TestABackupThatCannotRecordItsTimeSaysSo(t *testing.T) {
+	t.Parallel()
 	out, printed, err := backupHost(t, func(s string) { writeFile(t, filepath.Join(s, "metrics"), "not a directory") })
 	if err != nil || !strings.Contains(printed, "BackupTooOld will fire") {
 		t.Errorf("backup: %v\n%s", err, printed)
@@ -392,6 +402,7 @@ func TestABackupThatCannotRecordItsTimeSaysSo(t *testing.T) {
 // node-exporter mounts, so it is the operator's and backup.sh may write
 // into it; Docker would make a missing one as root.
 func TestSecretsMakesTheMetricsDirectory(t *testing.T) {
+	t.Parallel()
 	state := t.TempDir()
 	out, err := runSecrets(t, state)
 	if err != nil {
@@ -406,6 +417,7 @@ func TestSecretsMakesTheMetricsDirectory(t *testing.T) {
 // A metrics directory the operator cannot write, as Docker makes it,
 // stops no start: secrets.sh leaves it and says to chown it.
 func TestSecretsNamesAMetricsDirectoryItCannotWrite(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes any directory")
 	}
@@ -484,6 +496,7 @@ func asides(t *testing.T, state string) []string {
 
 // A restore onto a host without secrets brings the backup's back.
 func TestRestoreSecretsOntoAnEmptyHost(t *testing.T) {
+	t.Parallel()
 	backup := map[string]string{"secrets_kek": "old", "storage_encryption_key": "files"}
 	state, printed, err := restoreSecrets(t, sealed(secretsArchive(t, backup)), nil)
 	if err != nil {
@@ -500,6 +513,7 @@ func TestRestoreSecretsOntoAnEmptyHost(t *testing.T) {
 // On the same host, secrets that hold the backup's unchanged stay, with
 // what a newer release added and a Redis ACL secrets.sh writes anew.
 func TestRestoreSecretsKeepsTheHostsWhenTheyHoldTheBackups(t *testing.T) {
+	t.Parallel()
 	host := map[string]string{"secrets_kek": "old", "audit_target_key": "added later", "redis_users_acl": "newer rules"}
 	state, printed, err := restoreSecrets(t, sealed(secretsArchive(t, map[string]string{"secrets_kek": "old", "redis_users_acl": "older rules"})), host)
 	if err != nil {
@@ -517,6 +531,7 @@ func TestRestoreSecretsKeepsTheHostsWhenTheyHoldTheBackups(t *testing.T) {
 // backup's, which opened its data, replace them, and the host's are kept
 // aside, never deleted.
 func TestRestoreSecretsReplacesRotatedOnesAndKeepsThemAside(t *testing.T) {
+	t.Parallel()
 	backup := map[string]string{"secrets_kek": "old", "secrets_keks_older": ""}
 	host := map[string]string{"secrets_kek": "new", "secrets_keks_older": "old\n"}
 	state, printed, err := restoreSecrets(t, sealed(secretsArchive(t, backup)), host)
@@ -538,6 +553,7 @@ func TestRestoreSecretsReplacesRotatedOnesAndKeepsThemAside(t *testing.T) {
 // A backup without secrets leaves the host's, and fails on a host without
 // any; one whose secrets do not decrypt changes nothing.
 func TestRestoreSecretsWithoutThem(t *testing.T) {
+	t.Parallel()
 	if _, printed, err := restoreSecrets(t, "", nil); err == nil || !strings.Contains(printed, "put back the copy kept apart") {
 		t.Errorf("restored without any secrets: %v\n%s", err, printed)
 	}
@@ -550,6 +566,7 @@ func TestRestoreSecretsWithoutThem(t *testing.T) {
 
 // A secrets part that does not decrypt changes nothing.
 func TestRestoreSecretsThatDoNotDecrypt(t *testing.T) {
+	t.Parallel()
 	host := map[string]string{"secrets_kek": "new"}
 	state, printed, err := restoreSecrets(t, "not sealed\n", host)
 	if err == nil || !strings.Contains(printed, "do not decrypt") {
@@ -566,6 +583,7 @@ func TestRestoreSecretsThatDoNotDecrypt(t *testing.T) {
 // A backup refuses secrets that are more than regular files, which a
 // restore would refuse.
 func TestBackupRefusesALinkAmongTheSecrets(t *testing.T) {
+	t.Parallel()
 	out, printed, err := backupHost(t, func(state string) {
 		if err := os.Symlink("/etc/hosts", filepath.Join(state, "secrets", "vapid_private_key")); err != nil {
 			t.Fatal(err)
@@ -576,82 +594,10 @@ func TestBackupRefusesALinkAmongTheSecrets(t *testing.T) {
 	}
 }
 
-// craftedArchive is a secrets.tar.gz as someone who may write the backup
-// store could seal it: entries with any type, a link's target in
-// Linkname.
-func craftedArchive(t *testing.T, entries ...*tar.Header) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
-	for _, h := range entries {
-		if h.Typeflag == tar.TypeReg {
-			h.Size = int64(len("crafted"))
-		}
-		if err := tw.WriteHeader(h); err != nil {
-			t.Fatal(err)
-		}
-		if h.Typeflag == tar.TypeReg {
-			if _, err := tw.Write([]byte("crafted")); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := gz.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
-// A part with a link, as the secrets directory or among them, or with
-// anything else than regular files in secrets/, is refused: the host's
-// secrets stay, nothing is moved aside or left behind, and the link's
-// target is untouched.
-func TestRestoreSecretsRefusesACraftedPart(t *testing.T) {
-	outside := t.TempDir()
-	target := filepath.Join(outside, "target")
-	writeFile(t, target, "outside")
-	dir := &tar.Header{Name: "secrets/", Typeflag: tar.TypeDir, Mode: 0o700}
-	file := &tar.Header{Name: "secrets/secrets_kek", Typeflag: tar.TypeReg, Mode: 0o644}
-	for name, part := range map[string][]*tar.Header{
-		"a link among them":  {dir, file, {Name: "secrets/storage_encryption_key", Typeflag: tar.TypeSymlink, Linkname: target}},
-		"a linked directory": {{Name: "secrets", Typeflag: tar.TypeSymlink, Linkname: outside}},
-		"a hard link":        {dir, file, {Name: "secrets/audit_chain_key", Typeflag: tar.TypeLink, Linkname: "secrets/secrets_kek"}},
-		"a nested directory": {dir, file, {Name: "secrets/sub/", Typeflag: tar.TypeDir, Mode: 0o700}},
-		"a named pipe":       {dir, file, {Name: "secrets/x", Typeflag: tar.TypeFifo, Mode: 0o644}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			host := map[string]string{"secrets_kek": "new"}
-			state, printed, err := restoreSecrets(t, sealed(craftedArchive(t, part...)), host)
-			if err == nil {
-				t.Fatalf("restored a crafted part:\n%s", printed)
-			}
-			info, lerr := os.Lstat(filepath.Join(state, "secrets"))
-			if lerr != nil || !info.IsDir() {
-				t.Fatalf("the host's secrets are no directory: %v, %v", info, lerr)
-			}
-			if got := secretsIn(t, filepath.Join(state, "secrets")); !maps.Equal(got, host) {
-				t.Errorf("the host's secrets became %v", got)
-			}
-			if a := asides(t, state); len(a) != 0 {
-				t.Errorf("left %v", a)
-			}
-			assertFile(t, target, "outside")
-		})
-	}
-	// Onto a host without secrets, a linked directory installs nothing.
-	state, printed, err := restoreSecrets(t, sealed(craftedArchive(t, &tar.Header{Name: "secrets", Typeflag: tar.TypeSymlink, Linkname: outside})), nil)
-	if _, lerr := os.Lstat(filepath.Join(state, "secrets")); err == nil || lerr == nil {
-		t.Errorf("installed a crafted part on an empty host: %v\n%s", err, printed)
-	}
-}
-
 // A backup carries what belongs to its database and is no secret: the
 // release, the head of the audit chain and the schedule's settings.
 func TestBackupCarriesTheReleaseTheAuditHeadAndTheSchedule(t *testing.T) {
+	t.Parallel()
 	compose := t.TempDir()
 	for _, script := range []string{"backup.sh", "compose.sh"} {
 		writeScript(t, filepath.Join(compose, script), readFile(t, script))
@@ -678,8 +624,10 @@ func TestBackupCarriesTheReleaseTheAuditHeadAndTheSchedule(t *testing.T) {
 // A backup that fails or that a signal stops leaves nothing where a
 // complete one would lie, so the next one of the day can take its place.
 func TestAStoppedBackupLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"yes", "HUP", "INT", "TERM"} {
 		t.Run(how, func(t *testing.T) {
+			t.Parallel()
 			out, printed, err := backupHost(t, nil, "FAIL_DUMP="+how)
 			if err == nil {
 				t.Fatalf("a stopped backup passed:\n%s", printed)

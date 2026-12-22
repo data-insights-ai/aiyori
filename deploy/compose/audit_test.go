@@ -19,6 +19,7 @@ import (
 // was kept for it, and keeps the newer one aside: against that one the
 // restored chain, and so every later upgrade, would fail.
 func TestDeployRollbackPutsTheAuditHeadBack(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 	out, err := h.deploy(t, nil, "release", "v1.0.0")
 	if err != nil {
@@ -42,6 +43,7 @@ func TestDeployRollbackPutsTheAuditHeadBack(t *testing.T) {
 // A rollback whose chain does not verify keeps the release running, and
 // says so and records it for AuditVerifyFailing.
 func TestDeployRollbackNamesAnAuditChainThatFails(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
 	out, err := h.deploy(t, nil, "release", "v1.0.0")
 	if err != nil {
@@ -63,6 +65,7 @@ func TestDeployRollbackNamesAnAuditChainThatFails(t *testing.T) {
 // run's output for none; only the operator's word lets the chain be
 // verified from its start, loudly and for the alert.
 func TestDeployAuditHoldsTheChainToItsHead(t *testing.T) {
+	t.Parallel()
 	const kept, word = "7:kept:ab01:1", "DATABASE_RESTORED=yes"
 	for name, c := range map[string]struct {
 		refuses        string
@@ -78,6 +81,7 @@ func TestDeployAuditHoldsTheChainToItsHead(t *testing.T) {
 		"the word for a chain that broke": {"all", []string{word}, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.4.9", upgradeEnv: running}.host(t)
 			state := filepath.Join(h.compose, ".state")
 			writeFile(t, filepath.Join(state, "audit-head"), kept+"\n")
@@ -141,6 +145,7 @@ const stops049 = "FROM=v0.4.9\nSTOP=v0.5.0\n"
 // the backup that rollback restored and needs nobody, once: the new head
 // is held to as any.
 func TestDeployUpgradesAHostRolledBackBy050(t *testing.T) {
+	t.Parallel()
 	backups := physical(t, t.TempDir())
 	h := upgrade{running: "v0.4.9", upgradeEnv: stops049, backups: backups}.host(t)
 	writeScript(t, filepath.Join(h.bin, "flock"), "exit 0\n")
@@ -162,6 +167,7 @@ func TestDeployUpgradesAHostRolledBackBy050(t *testing.T) {
 // head, however often the upgrade is tried: each fails, goes back and
 // names the operator's word, which alone lets the last one pass.
 func TestDeployNeverWaivesTheAnchorOfATruncatedChain(t *testing.T) {
+	t.Parallel()
 	const hour = time.Hour
 	for name, before := range map[string]func(t *testing.T, state, backups string){
 		"never rolled back": func(*testing.T, string, string) {},
@@ -212,6 +218,7 @@ func TestDeployNeverWaivesTheAnchorOfATruncatedChain(t *testing.T) {
 // whatever the backup held, whichever of the two was younger, and whether
 // or not the chain verified right after it.
 func TestDeployRollbackIsNoReasonToWaiveTheAnchor(t *testing.T) {
+	t.Parallel()
 	for _, carries := range []string{"", "7:backup:ab01:1\n"} {
 		for name, kept := range map[string]time.Duration{"head older": 3 * time.Hour, "head newer": 90 * time.Minute} {
 			for _, refuses := range []string{"none", "all"} {
@@ -280,7 +287,7 @@ func spread(t *testing.T, paths ...string) {
 		}
 		written[path] = info.ModTime()
 	}
-	slices.SortFunc(paths, func(a, b string) int { return written[a].Compare(written[b]) })
+	slices.SortStableFunc(paths, func(a, b string) int { return written[a].Compare(written[b]) })
 	for i, path := range paths {
 		at := time.Now().Add(time.Duration(i-len(paths)) * time.Minute)
 		if time.Since(written[path]) > time.Hour {
@@ -295,6 +302,7 @@ func spread(t *testing.T, paths ...string) {
 // A rollback that refuses the backup restored nothing, and leaves nothing
 // in the backup that says it did.
 func TestDeployRefusedRollbackLeavesNoEvidence(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
 	out, err := h.deploy(t, nil, "release", "v1.0.0")
 	if err != nil {
@@ -311,6 +319,7 @@ func TestDeployRefusedRollbackLeavesNoEvidence(t *testing.T) {
 // waiver: a check that could not run says nothing about the chain, and a
 // head the rollback explains is no failure of it.
 func TestDeployAuditBarsTheWaiverOnlyForAChainItRead(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		refuses            string
 		rolledBack, barred bool
@@ -321,6 +330,7 @@ func TestDeployAuditBarsTheWaiverOnlyForAChainItRead(t *testing.T) {
 		"rolled back, the head is explained": {"7:before:ab01:1", true, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			backups := physical(t, t.TempDir())
 			h := upgrade{running: "v0.4.9", upgradeEnv: running, backups: backups}.host(t)
 			state := filepath.Join(h.compose, ".state")
@@ -363,6 +373,7 @@ func needsTheWord(t *testing.T, h upgradeHost, state string) {
 // A host that ran a release and keeps no head has lost it: the schedule's
 // check says so instead of starting over, which only a person may.
 func TestDeployScheduledAuditNeedsAHead(t *testing.T) {
+	t.Parallel()
 	h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
 	state := filepath.Join(h.compose, ".state")
 	if err := os.Remove(filepath.Join(state, "audit-head")); err != nil {
@@ -386,6 +397,7 @@ func TestDeployScheduledAuditNeedsAHead(t *testing.T) {
 // The kept head stays until the chain passed every check, also where the
 // operator's word lets it be verified from its start.
 func TestDeployAuditKeepsTheHeadUntilTheChainPassed(t *testing.T) {
+	t.Parallel()
 	for _, entries := range []string{"t", ""} {
 		h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
 		state := filepath.Join(h.compose, ".state")
@@ -401,6 +413,7 @@ func TestDeployAuditKeepsTheHeadUntilTheChainPassed(t *testing.T) {
 // audit-verify that saw no entry of a database that has some checked
 // nothing.
 func TestDeployAuditRefusesAnEmptyChainOfAFullDatabase(t *testing.T) {
+	t.Parallel()
 	for entries, wantOK := range map[string]bool{"t": false, "f": true, "": false} {
 		h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
 		out, err := h.deploy(t, []string{"AUDIT_PRINTS=0:::", "AUDIT_ENTRIES=" + entries}, "audit")
@@ -414,6 +427,7 @@ func TestDeployAuditRefusesAnEmptyChainOfAFullDatabase(t *testing.T) {
 // next check's argument: only what audit-verify prints for one is taken,
 // and the head kept before stays.
 func TestDeployAuditTakesOnlyAHead(t *testing.T) {
+	t.Parallel()
 	const hostile = "7:NEW:ab01:1\" -retention=1"
 	for name, c := range map[string]struct{ prints, kept, want string }{
 		"printed":           {hostile, "7:kept:ab01:1\n", "audit-verify printed no head"},
@@ -422,6 +436,7 @@ func TestDeployAuditTakesOnlyAHead(t *testing.T) {
 		"kept in two lines": {"", "7:kept:ab01:1\n7:kept:ab01:1\n", "holds no audit head"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := upgrade{running: "v0.9.3", upgradeEnv: running}.host(t)
 			head := filepath.Join(h.compose, ".state", "audit-head")
 			writeFile(t, head, c.kept)
@@ -444,6 +459,7 @@ func TestDeployAuditTakesOnlyAHead(t *testing.T) {
 // is_audit_head takes every head audit-verify prints, as the kit writes
 // them, and nothing around one.
 func TestIsAuditHeadReadsWhatTheKitWrites(t *testing.T) {
+	t.Parallel()
 	is := func(value string) bool {
 		return exec.CommandContext(t.Context(), "sh", "-c", `. ../upgrade.sh; is_audit_head "$1"`, "sh", value).Run() == nil
 	}

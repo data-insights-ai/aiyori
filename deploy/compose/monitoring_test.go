@@ -40,6 +40,7 @@ var monitored = []string{"alertmanager", "api", "blackbox-exporter", "node-expor
 // target's own name and presents the monitor workload's certificate
 // (ADR 0004).
 func TestPrometheusScrapesOnlyOverMutualTLS(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("prometheus/prometheus.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +86,7 @@ func checkMutualTLS(t *testing.T, s scrapeConfig) {
 // that hold certificates of the same CA. Redis's exporter reads no such
 // file; TestOnlyPrometheusReachesRedisExporter keeps it apart.
 func TestMonitoringListenersAdmitOnlyPrometheus(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("prometheus/web.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -117,6 +119,7 @@ func TestMonitoringListenersAdmitOnlyPrometheus(t *testing.T) {
 // Every alert names the section of deploy/OPERATIONS.md that says what to
 // do, by the anchor GitHub and the handbook give its heading.
 func TestEveryAlertLinksItsRunbook(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("prometheus/rules.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -173,6 +176,7 @@ func operationsAnchors(t *testing.T) map[string]bool {
 // and the service's own (internal/app/internaltls.go), so web or migrate
 // with a valid certificate of the same CA is refused.
 func TestOnlyMonitoredServicesOpenTheirInternalPort(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		host, open := s.Environment["INTERNAL_HOST"].(string)
 		if !open || host == "" || strings.HasPrefix(host, "127.") {
@@ -191,6 +195,7 @@ func TestOnlyMonitoredServicesOpenTheirInternalPort(t *testing.T) {
 // certificate, requires a client certificate of the internal CA, reloads
 // both, and forwards over verified TLS (ADR 0004).
 func TestCollectorReceivesOnlyOverMutualTLS(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("collector/collector.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -242,6 +247,7 @@ func TestCollectorReceivesOnlyOverMutualTLS(t *testing.T) {
 // collects the files of .state/metrics, mounted read-only, and the rule
 // compares the series the two scripts write there.
 func TestBackupTooOldReadsWhatBackupRecords(t *testing.T) {
+	t.Parallel()
 	node := load(t).Services["node-exporter"]
 	if !slices.Contains(node.Volumes, "${AIYORI_STATE:-./.state}/metrics:/run/textfile:ro") ||
 		!slices.Contains(node.Command, "--collector.textfile.directory=/run/textfile") {
@@ -310,6 +316,7 @@ func alertExprs(t *testing.T) map[string]string {
 // The alerts on what the host's scripts do read the series those scripts
 // record: a renamed one would leave its alert silent.
 func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
+	t.Parallel()
 	for metric, c := range map[string]struct{ script, alert string }{
 		"aiyori_backup_copy_last_success_timestamp_seconds":       {"schedule.sh", "BackupCopyFailing"},
 		"aiyori_wal_archive_prune_last_success_timestamp_seconds": {"schedule.sh", "WALArchivePruneFailing"},
@@ -334,6 +341,7 @@ func TestHostAlertsReadWhatTheScriptsRecord(t *testing.T) {
 // pod, so its alert asks for its absence too; the monthly audit check,
 // which is a target only while it runs, is the exception.
 func TestEveryScrapedJobHasAnAlertWhenItIsDown(t *testing.T) {
+	t.Parallel()
 	exprs := strings.Join(slices.Collect(maps.Values(alertExprs(t))), "\n")
 	for _, file := range []string{"prometheus/prometheus.yml", "../kubernetes/base/prometheus/prometheus.yml"} {
 		var config struct {

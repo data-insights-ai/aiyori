@@ -118,6 +118,7 @@ func openSandboxConfig(t *testing.T, name string) map[string]string {
 // by its address on docker-api and lets it use its own sandboxes'
 // network alone, and the images sandboxes run (docs/explanation/agent-tools.md).
 func TestOnlyTheDockerProxyHoldsTheDockerSocket(t *testing.T) {
+	t.Parallel()
 	f := loadSandbox(t)
 	for name, s := range f.Services {
 		_, server := openSandboxServers[name]
@@ -160,6 +161,7 @@ func sameSet(a, b []string) bool {
 // out, at the address the work role hands that server's scripts: no
 // sandbox reaches another (docs/explanation/agent-tools.md).
 func TestEachSandboxHasANetworkOfItsOwn(t *testing.T) {
+	t.Parallel()
 	f := loadSandbox(t)
 	for _, n := range append(slices.Collect(maps.Values(openSandboxServers)), "sandbox-control") {
 		net := f.Networks[n]
@@ -194,6 +196,7 @@ func TestEachSandboxHasANetworkOfItsOwn(t *testing.T) {
 // sandbox's own address; nothing of the host is mounted into a sandbox.
 // Images are pinned by digest; execd is not the sandbox's init.
 func TestSandboxesRunWithGVisorOnTheNetworkOfTheirServer(t *testing.T) {
+	t.Parallel()
 	f := loadSandbox(t)
 	cfg := openSandboxConfig(t, "server.toml")
 	want := map[string]string{

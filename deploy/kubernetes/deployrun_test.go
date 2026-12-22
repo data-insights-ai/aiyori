@@ -150,8 +150,7 @@ func (d deployRun) fakeKubectl(log, applied string) string {
 	if d.failApply != "" {
 		fail = "! grep -qF '" + d.failApply + "' " + log + ".in || exit 1; "
 	}
-	return `#!/bin/sh
-echo "$*" >>` + log + `
+	return `echo "$*" >>` + log + `
 case "$*" in *" -f -"*) cat >` + log + `.in; cat ` + log + `.in >>` + applied + `; echo --- >>` + applied + `; ` + fail + `;; esac
 ` + signal + `case "$*" in
 ` + fields + `
@@ -208,10 +207,7 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 	}
 	log, appliedFile := filepath.Join(dir, "kubectl.log"), filepath.Join(dir, "applied")
 	kubectl := filepath.Join(dir, "kubectl")
-	writeTestFile(t, kubectl, d.fakeKubectl(log, appliedFile))
-	if err := os.Chmod(kubectl, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeTestScript(t, kubectl, d.fakeKubectl(log, appliedFile))
 	args := []string{overlay, cmp.Or(d.version, "v0.2.0")}
 	if d.command != "" {
 		args = []string{d.command, overlay}
@@ -228,6 +224,7 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 	defer empty(t, tmp)
 	identity, bin := filepath.Join(dir, "identity"), filepath.Join(dir, "bin")
 	d.writeShims(t, bin, identity)
+	writeGoShim(t, bin, d.builds(overlay)...)
 	cmd.Env = append(append(os.Environ(), "KUBECTL="+kubectl, "PATH="+bin+":"+os.Getenv("PATH"), "TMPDIR="+tmp), d.env...)
 	if !d.noIdentity {
 		cmd.Env = append(cmd.Env, "BACKUP_IDENTITY="+identity)
@@ -250,6 +247,15 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 	return string(c), string(b), string(a)
 }
 
+// builds are the overlay's folders deploy.sh builds.
+func (d deployRun) builds(overlay string) []string {
+	builds := []string{overlay, filepath.Join(overlay, "sandbox")}
+	if !d.noPlatform {
+		builds = append(builds, filepath.Join(overlay, "platform"))
+	}
+	return builds
+}
+
 // writeShims writes the identity file and puts age, age-keygen and mktemp
 // into bin. age decrypts as the identity's holder would: the fake dump is
 // plaintext.
@@ -262,10 +268,7 @@ func (d deployRun) writeShims(t *testing.T, bin, identity string) {
 		// macOS' mktemp does not read TMPDIR without a template.
 		"mktemp": `[ "$*" = -d ] && exec /usr/bin/mktemp -d "$TMPDIR/tmp.XXXXXX"; exec /usr/bin/mktemp "$@"`,
 	} {
-		writeTestFile(t, filepath.Join(bin, name), "#!/bin/sh\n"+script+"\n")
-		if err := os.Chmod(filepath.Join(bin, name), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		writeTestScript(t, filepath.Join(bin, name), script+"\n")
 	}
 }
 
@@ -284,7 +287,20 @@ func writeTestFile(t *testing.T, path, content string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
+	// No process another test starts meanwhile may inherit the open file:
+	// Linux runs no script that somebody still holds open for writing.
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// writeTestScript writes an executable for sh with body.
+func writeTestScript(t *testing.T, path, body string) {
+	t.Helper()
+	writeTestFile(t, path, "#!/bin/sh\n"+body)
+	if err := os.Chmod(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
 }

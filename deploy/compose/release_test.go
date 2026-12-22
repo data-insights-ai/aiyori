@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,7 @@ func certificate(tag, sha string) string {
 // workflow's certificate for a push of that tag at that commit, checked
 // before either is read.
 func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
+	t.Parallel()
 	origin, sha := originRepo(t)
 	good := imagesEnv("new")
 	signed := func(tag, cert string) map[string]string { return releaseFiles(tag, good, cert) }
@@ -58,6 +60,7 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 		"a release without a signed bundle": {"v1.0.0", map[string]string{"images.env": good}, "has no signed images.env"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			_, host := newHost(t, "OLD")
 			bin := releaseShims(t, origin, map[string]map[string]string{c.tag: c.files})
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "verify", c.tag, t.TempDir())
@@ -81,11 +84,15 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 // way back warns and uses the default instead of leaving the host half
 // upgraded.
 func TestDeployReleaseAndRollBack(t *testing.T) {
+	t.Parallel()
 	for name, waits := range map[string][]string{
 		"with valid waits":     nil,
 		"with an invalid wait": {"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=08"},
 	} {
-		t.Run(name, func(t *testing.T) { releaseAndRollBack(t, waits) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			releaseAndRollBack(t, waits)
+		})
 	}
 }
 
@@ -212,7 +219,7 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // COSIGN_VERSION (v3.0.2 when unset) and accepting a blob whose bundle
 // holds the certificate asked for and every image; openssl for
 // secrets.sh; curl, answering GitHub's API about the tags and main of
-// the git repository origin, serving each tag's assets and, for the smoke
+// the answers in origin, serving each tag's assets and, for the smoke
 // test, failing the handshake (TLS_CODE 35) or the certificate
 // check (60, the default) as often as the file TLS_FAILS counts (or
 // always), failing once while the file SMOKE_FAILS exists (and then
@@ -230,15 +237,15 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // fails with SUMS_FAIL.
 func releaseShims(t *testing.T, origin string, releases map[string]map[string]string) string {
 	t.Helper()
-	assets := t.TempDir()
+	bin := t.TempDir()
 	for tag, files := range releases {
 		for name, content := range files {
 			if content != "" {
-				writeFile(t, filepath.Join(assets, tag, name), content)
+				writeFile(t, filepath.Join(bin, "assets", tag, name), content)
 			}
 		}
 	}
-	bin := t.TempDir()
+	writeFile(t, filepath.Join(bin, "origin"), origin+"\n")
 	writeScript(t, filepath.Join(bin, "cosign"), `[ "$1" != version ] || { echo "GitVersion:    ${COSIGN_VERSION-v3.0.2}"; exit; }
 [ "$1" = verify-blob ] || exit 0
 while [ $# -gt 1 ]; do
@@ -259,7 +266,7 @@ dgst) cat >/dev/null; echo "00 *stdin" ;;
 *) while [ $# -gt 1 ]; do [ "$1" = -out ] && echo key >"$2"; shift; done ;;
 esac
 `)
-	writeScript(t, filepath.Join(bin, "curl"), curlShim(origin, assets))
+	writeScript(t, filepath.Join(bin, "curl"), curlShim)
 	// sleep only counts: a wait in deploy.sh takes no time in a test.
 	writeScript(t, filepath.Join(bin, "sleep"), `[ -z "$SLEEP_LOG" ] || echo "$1" >>"$SLEEP_LOG"
 `)
@@ -272,7 +279,7 @@ esac
 // "self"), so no test touches the crontab of the person running it.
 func hostShims(t *testing.T, bin string) {
 	t.Helper()
-	writeScript(t, filepath.Join(bin, "crontab"), `d='`+filepath.Join(bin, "crontabs")+`'
+	writeScript(t, filepath.Join(bin, "crontab"), `d=${0%/*}/crontabs
 mkdir -p "$d"
 u=self
 [ "$1" != -u ] || { u=$2; shift 2; }
@@ -314,29 +321,33 @@ func hostEnv(bin string) []string {
 		"AIYORI_SYSTEMD_UNITS="+filepath.Join(bin, "units"), "AIYORI_SYSTEMD_RUN="+filepath.Join(bin, "no-systemd"))
 }
 
-// originRepo is a repository whose main holds the commits a and c; v1.0.0
-// and v1.0.2 point at a, v1.0.1 at b on a branch beside main.
+// originRepo is a directory of what GitHub's API answers, by path, for a
+// repository whose main holds the commits a and c; v1.0.0 and v1.0.2 point
+// at a, v1.0.1 at b on a branch beside main. It returns the commits' hashes
+// too.
 func originRepo(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	dir := t.TempDir()
-	git := func(args ...string) string {
-		return strings.TrimSpace(run(t, dir, "git", append([]string{"-c", "user.name=Ada", "-c", "user.email=ada@example.org"}, args...)...))
-	}
 	sha := map[string]string{}
-	commit := func(name string) {
-		git("commit", "-q", "--allow-empty", "-m", name)
-		sha[name] = git("rev-parse", "HEAD")
+	for _, commit := range []string{"a", "b", "c"} {
+		sha[commit] = strings.Repeat(commit, 40)
 	}
-	git("init", "-q", "-b", "main")
-	commit("a")
-	for _, tag := range []string{"v1.0.0", "v1.0.2", "v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
-		git("tag", "-a", tag, "-m", tag)
+	answer := func(path, format string, args ...any) {
+		writeFile(t, filepath.Join(dir, path), fmt.Sprintf(format, args...)+"\n")
 	}
-	git("checkout", "-q", "-b", "side")
-	commit("b")
-	git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
-	git("checkout", "-q", "main")
-	commit("c")
+	answer("git/ref/heads/main", `{"object":{"type":"commit","sha":"%s"}}`, sha["c"])
+	for commit, status := range map[string]string{"a": "ahead", "b": "diverged", "c": "identical"} {
+		answer("compare/"+sha[commit]+"..."+sha["c"], `{"status":"%s"}`, status)
+	}
+	for i, tag := range []string{"v1.0.0", "v1.0.1", "v1.0.2", "v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
+		commit := "a"
+		if tag == "v1.0.1" {
+			commit = "b"
+		}
+		object := fmt.Sprintf("%040d", i+1) // an annotated tag
+		answer("git/ref/tags/"+tag, `{"object":{"type":"tag","sha":"%s"}}`, object)
+		answer("git/tags/"+object, `{"object":{"type":"commit","sha":"%s"}}`, sha[commit])
+	}
 	return dir, sha
 }
 
@@ -409,32 +420,11 @@ func hostTree(t *testing.T, compose, name string) {
 	writeFile(t, filepath.Join(compose, "..", name), name)
 }
 
-func writeFile(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func assertFile(t *testing.T, path, want string) {
 	t.Helper()
 	got, err := os.ReadFile(path)
 	if err != nil || string(got) != want {
 		t.Errorf("%s: %q, %v; want %q", path, got, err, want)
-	}
-}
-
-func writeScript(t *testing.T, path, body string) {
-	t.Helper()
-	if !strings.HasPrefix(body, "#!") {
-		body = "#!/bin/sh\n" + body
-	}
-	writeFile(t, path, body)
-	if err := os.Chmod(path, 0o700); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -450,10 +440,10 @@ func run(t *testing.T, dir, name string, args ...string) string {
 	return string(out)
 }
 
-// curlShim is releaseShims' curl: GitHub's API from the git repository
-// origin, release assets from assets, and the smoke test's calls.
-func curlShim(origin, assets string) string {
-	return `origin='` + origin + `'
+// curlShim is releaseShims' curl: GitHub's API from the answers in
+// the directory the file origin beside it names, release assets from
+// assets there, and the smoke test's calls.
+const curlShim = `read -r origin <"${0%/*}/origin"
 for url; do :; done
 case $url in
 https://api.github.com/repos/*)
@@ -463,21 +453,13 @@ https://api.github.com/repos/*)
 	*" -H @- "*) grep -q '^Authorization: Bearer .' || exit 2 ;;
 	*) [ ! -p /dev/stdin ] || { echo "curl: stdin is a pipe that -H @- does not read" >&2; exit 2; } ;;
 	esac
-	g() { git -C "$origin" "$@"; }
-	case $url in
-	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
-	*/git/tags/*) echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$(g rev-parse "${url##*/}^{commit}")\"}}" ;;
-	*/git/ref/heads/main) echo "{\"object\":{\"sha\":\"$(g rev-parse refs/heads/main)\"}}" ;;
-	*/compare/*)
-		r=${url##*/}; b=${r%...*}; h=${r#*...}
-		if [ "$b" = "$h" ]; then s=identical; elif g merge-base --is-ancestor "$b" "$h"; then s=ahead; else s=diverged; fi
-		echo "{\"status\":\"$s\"}" ;;
-	*) exit 22 ;;
-	esac
+	asked=${url#https://api.github.com/repos/*/*/}
+	[ -f "$origin/$asked" ] || exit 22
+	cat "$origin/$asked"
 	exit ;;
 https://github.com/*/releases/download/*)
 	while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
-	f="` + assets + `/$(basename "$(dirname "$url")")/${url##*/}"
+	f="${0%/*}/assets/$(basename "$(dirname "$url")")/${url##*/}"
 	[ -f "$f" ] || exit 22
 	cp "$f" "$out"
 	exit ;;
@@ -501,15 +483,16 @@ if [ -n "$CURL_LOG" ]; then
 fi
 [ -n "$NO_CSP" ] || echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
 `
-}
 
 // A release whose secrets.sh writes another Redis ACL (a login granted new
 // keys) recreates Redis from its own start, which reads the ACL only when
 // it starts: an existing host gets the new rights from `deploy.sh release`
 // alone. One that leaves the ACL as it was recreates nothing.
 func TestDeployReleaseRestartsRedisOnANewACL(t *testing.T) {
+	t.Parallel()
 	for name, rules := range map[string]string{"a new ACL": "user work on ~new:*", "the same ACL": "user work on ~old:*"} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			origin, sha := originRepo(t)
 			root, host := newHost(t, "OLD")
 			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))

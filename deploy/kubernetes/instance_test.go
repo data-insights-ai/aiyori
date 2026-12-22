@@ -37,6 +37,7 @@ var instanceNamespaces = []string{instanceNamespace, instanceNamespace + "-sandb
 // of the whole cluster but its namespaces: another instance's, and the
 // cluster's sandbox CRDs and admission policies, are not its to change.
 func TestAnInstanceStaysInItsNamespaces(t *testing.T) {
+	t.Parallel()
 	own := instanceNamespaces[:4]
 	for _, b := range []string{"overlays/instance", "overlays/instance/sandbox", "overlays/instance/audit-prune"} {
 		for _, o := range render(t, b) {
@@ -96,6 +97,7 @@ var instanceDSN = regexp.MustCompile(`^host=postgres dbname=` + instanceName + `
 // Every connection of the instance to the shared cluster names its own
 // database and logins and trusts the cluster's CA, which the pod mounts.
 func TestAnInstanceReachesOnlyItsDatabase(t *testing.T) {
+	t.Parallel()
 	seen := 0
 	for _, w := range instanceWorkloads(t) {
 		for _, c := range slices.Concat(w.pod.Containers, w.pod.InitContainers) {
@@ -153,6 +155,7 @@ var databaseLogins = map[string]string{"app": "api", "work": "work", "migrate": 
 // login's name, so neither a leaked instance CA nor the overlay can make
 // the cluster accept another instance's identity (ADR 0034).
 func TestAnInstanceLogsInOnlyWithThePlatformsCertificates(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "overlays/instance")
 	issued := map[string]object{}
 	for _, c := range ofKind(objects, "Certificate") {
@@ -213,6 +216,7 @@ func secretOf(pod podSpec, name string) string {
 // The instance's Redis ACL, made from the passwords in its store, has
 // the users deploy/compose/secrets.sh writes, with the same rights.
 func TestAnInstancesRedisACLIsComposes(t *testing.T) {
+	t.Parallel()
 	read := func(path string) string {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -247,6 +251,7 @@ var identLine = regexp.MustCompile(`^   aiyori (\S+) (\S+)$`)
 // connection names, and to no other. Each regular expression is quoted,
 // as its comma would otherwise split the field.
 func TestTheClustersIdentMapMatchesTheCertificates(t *testing.T) {
+	t.Parallel()
 	text, err := os.ReadFile("../OPERATIONS.md")
 	if err != nil {
 		t.Fatal(err)
@@ -323,6 +328,7 @@ const adminSecret = "admin-database-url"
 // instance's platform/ build holds Jobs that use it, all in the
 // platform's namespace and labeled with the instance.
 func TestTheClusterAdministratorStaysOutOfTheInstance(t *testing.T) {
+	t.Parallel()
 	for _, b := range []string{"overlays/instance", "overlays/instance/sandbox", "overlays/instance/audit-prune"} {
 		for _, o := range render(t, b) {
 			checkNoAdministrator(t, b+": "+o.Kind+" "+o.Metadata.Name, o)
@@ -389,6 +395,7 @@ func secretsOf(pod podSpec) []string {
 // the network admits only that Prometheus, and the instance reaches
 // nothing of it, the network tests check (isPlatformMonitor).
 func TestThePlatformsMonitoringIsTheOnlyWayIn(t *testing.T) {
+	t.Parallel()
 	for _, w := range workloads(t, "overlays/instance") {
 		switch {
 		case slices.Contains([]string{"prometheus", "alertmanager", "postgres-exporter", "node-exporter", "blackbox-exporter"}, w.name):
@@ -433,6 +440,7 @@ func mountsConfigMap(pod podSpec, path, name string) bool {
 // provisioning makes (provision's TestABackupRestoresAsTheMigrateLogin
 // restores such a dump).
 func TestTheBackupLeavesOutWhatProvisioningMakes(t *testing.T) {
+	t.Parallel()
 	for _, w := range workloads(t, "overlays/instance") {
 		if w.name != "backup" {
 			continue
@@ -451,6 +459,7 @@ func TestTheBackupLeavesOutWhatProvisioningMakes(t *testing.T) {
 // and the surge pods of every Deployment, which deploy.sh rolls together,
 // by requests and by limits, and no node port.
 func TestTheQuotaHoldsTheSmallProfile(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "overlays/instance")
 	quotas := inNamespace(ofKind(objects, "ResourceQuota"), "aiyori-"+instanceName)
 	if len(quotas) != 1 {
@@ -524,6 +533,7 @@ func quantity(t *testing.T, q string) int64 {
 // ClusterSecretStore, which every namespace of the cluster could name and
 // so read another instance's keys.
 func TestAnInstanceReadsOnlyItsOwnSecretStore(t *testing.T) {
+	t.Parallel()
 	secrets := ofKind(render(t, "overlays/instance"), "ExternalSecret")
 	if len(secrets) == 0 {
 		t.Fatal("no ExternalSecret")
@@ -565,6 +575,7 @@ func surgePods(t *testing.T, d object) int64 {
 // platform's database issuer, lasts 30 days renewed 10 before, as the
 // Compose leaves (internal/pki): a copied key is good for 30 days at most.
 func TestInstanceLeavesLastThirtyDays(t *testing.T) {
+	t.Parallel()
 	for _, c := range ofKind(render(t, "overlays/instance"), "Certificate") {
 		if issuer := c.Spec.IssuerRef.Name; c.Spec.IsCA || issuer != "internal-ca" && issuer != databaseIssuer {
 			continue // the public certificate is the ACME issuer's to time
@@ -579,6 +590,7 @@ func TestInstanceLeavesLastThirtyDays(t *testing.T) {
 // audit check while it runs, by the name its Job gives it, and no longer
 // once it ended: a pod that stays a target would alert for ever.
 func TestThePlatformScrapesTheAuditCheckWhileItRuns(t *testing.T) {
+	t.Parallel()
 	text, err := os.ReadFile("../OPERATIONS.md")
 	if err != nil {
 		t.Fatal(err)

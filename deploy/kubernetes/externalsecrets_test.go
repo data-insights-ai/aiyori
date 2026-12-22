@@ -15,6 +15,7 @@ import (
 // of the same name, so a Secret renamed in base cannot leave a pod
 // waiting for one the store never fills.
 func TestEveryMountedSecretHasAnExternalSecret(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "overlays/production")
 	var targets []string
 	for _, e := range ofKind(objects, "ExternalSecret") {
@@ -40,6 +41,7 @@ func TestEveryMountedSecretHasAnExternalSecret(t *testing.T) {
 // keeps, which the ACL hashes; a password with JSON's special characters
 // stays one string.
 func TestRedisExporterPasswordMapIsRenderedFromTheStore(t *testing.T) {
+	t.Parallel()
 	var file, addr, user string
 	for _, w := range workloads(t, "overlays/production") {
 		if w.name == "redis-exporter" {

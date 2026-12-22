@@ -15,6 +15,7 @@ import (
 // deploy/, bundled as the release workflow does, installs the release
 // from there, and refuses to install over a host that has secrets.
 func TestDeployInstallsFromTheReleasedBundle(t *testing.T) {
+	t.Parallel()
 	origin, sha := originRepo(t)
 	bundle := filepath.Join(t.TempDir(), "deploy.tar.gz")
 	run(t, "../..", "tar", "-czf", bundle, "--exclude", ".state", "--exclude", ".env*", "deploy")
@@ -27,6 +28,7 @@ func TestDeployInstallsFromTheReleasedBundle(t *testing.T) {
 	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
 	files["deploy-v1.0.0.tar.gz"] = string(data)
 	bin := releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})
+	clockOfSleeps(t, bin)
 	host := filepath.Join(root, "deploy", "compose")
 	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n")
 	log := filepath.Join(t.TempDir(), "docker.log")
