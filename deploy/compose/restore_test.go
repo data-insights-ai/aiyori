@@ -24,7 +24,7 @@ func takenOn(t *testing.T, release string) string {
 	}
 	if release != "" {
 		writeFile(t, filepath.Join(backup, "release"), release+"\n")
-		writeFile(t, filepath.Join(backup, "audit-head"), "head-backup\n")
+		writeFile(t, filepath.Join(backup, "audit-head"), "7:backup:ab01:1\n")
 		writeFile(t, filepath.Join(backup, "schedule.env"), "BACKUP_TIME=02:30\nBACKUP_KEEP_DAYS=30\nBACKUP_COPY_TO=backup-host:aiyori/\n")
 	}
 	return backup
@@ -72,7 +72,7 @@ func TestDeployRestoresABackup(t *testing.T) {
 				t.Errorf("unpacked %v into the volume", got)
 			}
 			calls := composeCalls(t, h.root)
-			inOrder(t, calls, "DROP DATABASE", "pg_restore -U postgres", "up -d --wait\n", "audit-verify -anchor head-backup")
+			inOrder(t, calls, "DROP DATABASE", "pg_restore -U postgres", "up -d --wait\n", "audit-verify -anchor 7:backup:ab01:1")
 			if !isNew {
 				inOrder(t, calls, "stop api work", "down\n", "DROP DATABASE")
 			}

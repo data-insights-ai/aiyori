@@ -666,13 +666,13 @@ func TestBackupCarriesTheReleaseTheAuditHeadAndTheSchedule(t *testing.T) {
 	writeFile(t, filepath.Join(compose, ".env"), "BACKUP_COPY_TO=backup-host:aiyori/\nBACKUP_KEEP_DAYS=30\nBACKUP_ROOT=/srv/backups\n")
 	out, printed, err := backupOf(t, compose, func(state string) {
 		writeFile(t, filepath.Join(state, "release"), "v1.0.0\n")
-		writeFile(t, filepath.Join(state, "audit-head"), "12:key:mac\n")
+		writeFile(t, filepath.Join(state, "audit-head"), "12:key:ab01:1\n")
 	})
 	if err != nil {
 		t.Fatalf("backup: %v\n%s", err, printed)
 	}
 	assertFile(t, filepath.Join(out, "release"), "v1.0.0\n")
-	assertFile(t, filepath.Join(out, "audit-head"), "12:key:mac\n")
+	assertFile(t, filepath.Join(out, "audit-head"), "12:key:ab01:1\n")
 	assertFile(t, filepath.Join(out, "schedule.env"), "BACKUP_KEEP_DAYS=30\nBACKUP_COPY_TO=backup-host:aiyori/\n")
 	sums := readFile(t, filepath.Join(out, "SHA256SUMS"))
 	for _, name := range []string{"release", "audit-head", "schedule.env"} {

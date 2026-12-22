@@ -456,46 +456,73 @@ deployed_version() {
 # changes it before the Job reads it only fails the deploy, which goes back
 # to the release the platform recorded.
 anchor() {
-	if [ "$state_ns" != "$ns" ] || [ -z "$(recorded '{.metadata.name}')" ]; then
+	if [ "$state_ns" != "$ns" ] || [ -z "$present" ]; then
 		$kubectl -n "$ns" create configmap release --from-literal=audit-head="$1" --dry-run=client -o yaml |
 			$kubectl apply --server-side --force-conflicts -f -
-	elif [ "$(recorded '{.data.audit-head}')" != "$1" ]; then
+	elif [ "$last_head" != "$1" ]; then
 		$kubectl -n "$ns" patch configmap release --type merge -p "{\"data\":{\"audit-head\":\"$1\",\"replaced-audit-head\":\"$replaced_head\"}}"
 	fi
 }
 
 # verify_audit <manifests>: the Job audit-verify, and the head it prints in
-# head.
+# head. The log is the instance's namespace's, so a tenant's to influence:
+# only a head goes on from here.
 verify_audit() {
 	run_job audit-verify 10m "$1" || return 1
 	head=$($kubectl -n "$ns" logs job/audit-verify | tail -n 1)
-	[ -n "$head" ] || { echo "deploy.sh: audit-verify printed no head" >&2; return 1; }
+	is_audit_head "$head" || { echo "deploy.sh: audit-verify ended its log with no head" >&2; return 1; }
 }
 
 # anchor_monthly: the new head for the monthly check too, which reads it
 # from the instance's namespace, where a shared platform keeps no record.
 anchor_monthly() { [ "$state_ns" = "$ns" ] || anchor "$head" >/dev/null; }
 
-# read_record: what the record keeps besides the running release: the way
-# back (before_*), and the head kept when the Job backup last ran.
+# kept_field <jsonpath>: recorded, but a read that fails stops the script:
+# a head that cannot be read is not one that was never kept, and the chain
+# would go unchecked against it.
+kept_field() { [ -z "$present" ] || $kubectl -n "$state_ns" get configmap "$state_cm" -o "jsonpath=$1"; }
+
+# read_record: what the record keeps besides the running release: the
+# head kept last, the ACL's checksum, the way back (before_*) and the head
+# kept when the Job backup last ran. All of it is written back into the
+# record (write_record), so a value that is not what it should be stops
+# the script before anything changes.
 read_record() {
-	before_version=$(recorded '{.data.previous-version}')
-	before_head=$(recorded '{.data.previous-audit-head}')
-	before_stopped=$(recorded '{.data.previous-stopped}')
+	present=$($kubectl -n "$state_ns" get configmap "$state_cm" --ignore-not-found -o name)
+	last_head=$(kept_field '{.data.audit-head}')
+	last_acl=$(kept_field '{.data.redis-acl}')
+	before_version=$(kept_field '{.data.previous-version}')
+	before_head=$(kept_field '{.data.previous-audit-head}')
+	before_stopped=$(kept_field '{.data.previous-stopped}')
 	recorded '{.binaryData.previous-manifests\.gz}' | base64 -d >"$work/before" 2>/dev/null || : >"$work/before"
-	backup_head=$(recorded '{.data.backup-audit-head}')
-	replaced_head=$(recorded '{.data.replaced-audit-head}')
+	backup_head=$(kept_field '{.data.backup-audit-head}')
+	replaced_head=$(kept_field '{.data.replaced-audit-head}')
+	bad=
+	for h in "$last_head" "$before_head" "$backup_head" "$replaced_head"; do
+		[ -z "$h" ] || is_audit_head "$h" || bad="an audit head"
+	done
+	[ -z "$before_version" ] || is_version "$before_version" || bad="previous-version"
+	case $before_stopped in "" | yes) ;; *) bad="previous-stopped" ;; esac
+	case $last_acl in *[!0-9]*) bad="redis-acl" ;; esac
+	[ -z "$bad" ] || {
+		echo "deploy.sh: refused, $bad in the ConfigMap $state_cm of $state_ns is not what deploy.sh writes there: find out who changed it (deploy/OPERATIONS.md, Audit log)" >&2
+		exit 1
+	}
 }
 
-# write_record <version> <head> <gzipped manifests>: the record, whole. On
-# stdin: $kubectl may run where this file is not (make k8s-smoke runs it in
-# the cluster's node). It holds no secret.
+# write_record <version> <head> <gzipped manifests>: the record, whole.
+# kubectl writes the values, so none of them can become a field of its own,
+# and the manifests follow as base64 on stdin: $kubectl may run where
+# their files are not (make k8s-smoke runs it in the cluster's node). It
+# holds no secret.
 write_record() {
+	$kubectl -n "$state_ns" create configmap "$state_cm" --from-literal=version="$1" --from-literal=audit-head="$2" \
+		--from-literal=redis-acl="${acl:-$last_acl}" --from-literal=previous-version="$before_version" \
+		--from-literal=previous-audit-head="$before_head" --from-literal=previous-stopped="$before_stopped" \
+		--from-literal=backup-audit-head="$backup_head" --from-literal=replaced-audit-head="$replaced_head" \
+		--dry-run=client -o yaml >"$work/record"
 	{
-		printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: %s\n  namespace: %s\ndata:\n' "$state_cm" "$state_ns"
-		printf '  version: "%s"\n  audit-head: "%s"\n  redis-acl: "%s"\n' "$1" "$2" "${acl:-$(recorded '{.data.redis-acl}')}"
-		printf '  previous-version: "%s"\n  previous-audit-head: "%s"\n  previous-stopped: "%s"\n' "$before_version" "$before_head" "$before_stopped"
-		printf '  backup-audit-head: "%s"\n  replaced-audit-head: "%s"\n' "$backup_head" "$replaced_head"
+		cat "$work/record"
 		printf 'binaryData:\n  manifests.gz: "%s"\n  previous-manifests.gz: "%s"\n' "$(base64 <"$3" | tr -d '\n')" "$(base64 <"$work/before" | tr -d '\n')"
 	} | $kubectl apply --server-side --force-conflicts -f -
 }
@@ -504,14 +531,14 @@ write_record() {
 # backup. The record then names the head that belongs to the new one, and
 # no longer a way back that needs the old.
 backup_replaces() {
-	backup_head=$(recorded '{.data.audit-head}')
+	backup_head=$last_head
 	set -- "\"backup-audit-head\":\"$backup_head\""
 	if [ "$before_stopped" = yes ]; then
 		before_version='' before_head='' before_stopped=''
 		: >"$work/before"
 		set -- "$1,\"previous-version\":\"\",\"previous-audit-head\":\"\",\"previous-stopped\":\"\"},\"binaryData\":{\"previous-manifests.gz\":\"\""
 	fi
-	[ -z "$(recorded '{.metadata.name}')" ] ||
+	[ -z "$present" ] ||
 		$kubectl -n "$state_ns" patch configmap "$state_cm" --type merge -p "{\"data\":{$1}}"
 }
 
@@ -554,10 +581,9 @@ by_hand() {
 			trap 'exit 130' INT
 			trap 'exit 143' TERM
 		}
-		newer=$(recorded '{.data.audit-head}')
-		[ "$newer" = "$kept" ] || replaced_head=$newer
+		[ "$last_head" = "$kept" ] || replaced_head=$last_head
 	else
-		kept=$(recorded '{.data.audit-head}')
+		kept=$last_head
 		knows_anonymous_polls "$recorded" || close_anonymous_polls "$manifests"
 	fi
 	if [ "$command" = restore ]; then
@@ -629,7 +655,7 @@ push_keys() {
 restart_redis() {
 	$kubectl -n "$ns" get deployment/redis >/dev/null 2>&1 || return 0
 	acl=$($kubectl -n "$ns" get secret redis-users-acl -o 'jsonpath={.data.redis_users_acl}' | cksum | cut -d ' ' -f 1)
-	[ "$acl" != "$(recorded '{.data.redis-acl}')" ] || return 0
+	[ "$acl" != "$last_acl" ] || return 0
 	$kubectl -n "$ns" rollout restart deployment/redis
 	$kubectl -n "$ns" rollout status deployment/redis --timeout=5m
 }
@@ -803,7 +829,7 @@ run_job rekey
 # and work at zero after the migration ran.
 $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$manifests"
 rollouts
-kept=$(recorded '{.data.audit-head}')
+kept=$last_head
 running_head=$kept
 if [ "${DATABASE_RESTORED:-}" = yes ]; then
 	# The head names entries the restored database need not have.

@@ -638,6 +638,7 @@ restore() {
 		bundle_plan "$download/deploy-$tag.tar.gz" "$from" >/dev/null || exit 1
 	fi
 	intact "$backup"
+	backup_head "$backup" >/dev/null
 	attachments_check "$backup"
 	[ -d "$state/secrets" ] && [ -n "$(host_images)" ] || fresh=1
 	if [ -n "$fresh" ]; then
@@ -877,6 +878,11 @@ restore_database() {
 audit() {
 	local anchor="" head=""
 	[ ! -s "$state/audit-head" ] || anchor=$(cat "$state/audit-head")
+	[ -z "$anchor" ] || is_audit_head "$anchor" || {
+		audit_recorded 1
+		echo "deploy.sh: $state/audit-head holds no audit head, so the chain cannot be verified against it: treat it as an incident (deploy/OPERATIONS.md, Audit log)" >&2
+		exit 1
+	}
 	if ! head=$(chain_head "$anchor"); then
 		head=""
 		if [ -n "$anchor" ] && restored_since; then
@@ -898,7 +904,21 @@ audit() {
 # chain_head <anchor or empty>: the chain's head once it verified; nothing
 # when it did not.
 chain_head() {
-	compose run --rm --no-deps -T api audit-verify ${1:+-anchor "$1"} | tail -n 1
+	local printed
+	printed=$(compose run --rm --no-deps -T api audit-verify ${1:+-anchor "$1"} | tail -n 1) || return 1
+	is_audit_head "$printed" || { echo "deploy.sh: audit-verify printed no head" >&2; return 1; }
+	printf '%s\n' "$printed"
+}
+
+# backup_head <backup dir>: the head that travels with a backup, empty for
+# one of 0.5.0 or older. A backup may come back from another host: what is
+# no head is refused.
+backup_head() {
+	local kept
+	[ -s "$1/audit-head" ] || return 0
+	kept=$(cat "$1/audit-head")
+	is_audit_head "$kept" || { echo "deploy.sh: $1/audit-head holds no audit head" >&2; return 1; }
+	printf '%s\n' "$kept"
 }
 
 # keep_head <head>: written whole or not at all; an empty file would drop
@@ -920,9 +940,13 @@ set_head_aside() {
 # older than the backup, else the audit right after the restore starts
 # from the restored chain.
 restored_head() {
-	if [ -s "$1/audit-head" ]; then
+	local kept
+	# restore refused such a backup before; a rollback goes on, and its
+	# audit holds the chain to the host's own head.
+	kept=$(backup_head "$1") || return 0
+	if [ -n "$kept" ]; then
 		set_head_aside
-		keep_head "$(head -n 1 "$1/audit-head")"
+		keep_head "$kept"
 	elif [ "$state/audit-head" -nt "$1/SHA256SUMS" ]; then
 		set_head_aside
 	fi

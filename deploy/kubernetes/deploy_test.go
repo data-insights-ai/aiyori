@@ -104,6 +104,10 @@ type deployRun struct {
 	// signalAt sends signal to deploy.sh, as a terminal does to all it
 	// runs, once at the first call whose words or manifests contain it.
 	signal, signalAt string
+	// auditLog is the log of the Job audit-verify, its head when empty.
+	auditLog string
+	// unreadable answers every read of the record with Forbidden.
+	unreadable bool
 	// failApply fails every apply of manifests that contain it.
 	failApply string
 	// env is more of deploy.sh's environment.
@@ -134,6 +138,9 @@ func (d deployRun) fakeKubectl(log, applied string) string {
 	for path, value := range d.fields {
 		fields += `"` + record + ` -o jsonpath={.` + path + `}") printf %s '` + value + "' ;;\n"
 	}
+	if d.unreadable {
+		fields = `"` + record + ` "*) echo "Error from server (Forbidden)" >&2; exit 1 ;;` + "\n"
+	}
 	signal := ""
 	if d.signalAt != "" {
 		signal = `case "$*" in *"` + d.signalAt + `"*) at=1 ;; *" -f -"*) at=$(grep -cF "` + d.signalAt + `" ` + log + ".in) ;; *) at=0 ;; esac\n" +
@@ -150,15 +157,20 @@ case "$*" in *" -f -"*) cat >` + log + `.in; cat ` + log + `.in >>` + applied + 
 ` + fields + `
 "` + record + ` -o jsonpath={.data.version}") [ -n "` + d.running + `" ] && echo "` + d.running + `" ;;
 "` + record + ` -o jsonpath={.binaryData.manifests\.gz}") [ -n "` + gzipped(d.previous) + `" ] && echo "` + gzipped(d.previous) + `" ;;
-"` + record + ` -o jsonpath={.metadata.name}") [ -n "` + d.running + `" ] && echo release ;;
+"` + record + ` --ignore-not-found -o name") [ -z "` + d.running + `" ] || echo configmap/release ;;
+*" create configmap "*" --dry-run=client -o yaml")
+	printf 'apiVersion: v1\ndata:\n'
+	for a in "$@"; do case $a in --from-literal=*) a=${a#--from-literal=}; printf '  %s: "%s"\n' "${a%%=*}" "${a#*=}" ;; esac; done
+	printf 'kind: ConfigMap\nmetadata:\n  name: %s\n  namespace: %s\n' "$5" "$2" ;;
 *"-n aiyori-example get configmap release -o jsonpath={.data.version}") echo "` + d.tenantRunning + `" ;;
 *"-n aiyori-example get configmap release -o jsonpath={.binaryData.manifests\.gz}") echo "` + gzipped(d.tenantPrevious) + `" ;;
 "-n aiyori-platform get configmap cluster-release --ignore-not-found -o jsonpath={.data.version}")
 	case "` + cluster + `" in -) ;; forbidden) echo "` + forbidden + `" >&2; exit 1 ;; *) echo "` + cluster + `" ;; esac ;;
+"` + record + ` -o jsonpath={.data."*) ;;
 *"get configmap"*) exit 1 ;;
 *"get deployment/api -o jsonpath={.spec.template.spec.containers[0].image}") echo "` + d.image + `" ;;
 *"get deployment/"*" -o jsonpath={.spec.replicas}") echo 2 ;;
-*"logs job/audit-verify") echo head-1 ;;
+*"logs job/audit-verify") printf '%s\n' '` + cmp.Or(d.auditLog, "7:1:ab01:1") + `' ;;
 *"wait --for=condition=complete job/` + d.failJob + ` "*) exit 1 ;;
 *"wait --for=condition=complete job/close-anonymous-polls "*) [ -z "` + map[bool]string{true: "fail"}[d.failClose] + `" ] || exit 1 ;;
 *"get pod "*) ;;
@@ -214,20 +226,8 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 		t.Fatal(err)
 	}
 	defer empty(t, tmp)
-	// age decrypts here as the identity's holder would: the fake dump is
-	// plaintext.
 	identity, bin := filepath.Join(dir, "identity"), filepath.Join(dir, "bin")
-	writeTestFile(t, identity, "AGE-SECRET-KEY-TEST\n")
-	key := cmp.Or(d.identityKey, "age1test")
-	decrypt := map[bool]string{false: "cat", true: "exit 1"}[d.ageFails]
-	// macOS' mktemp does not read TMPDIR without a template.
-	mktemp := `[ "$*" = -d ] && exec /usr/bin/mktemp -d "$TMPDIR/tmp.XXXXXX"; exec /usr/bin/mktemp "$@"`
-	for name, script := range map[string]string{"age": decrypt, "age-keygen": "echo " + key, "mktemp": mktemp} {
-		writeTestFile(t, filepath.Join(bin, name), "#!/bin/sh\n"+script+"\n")
-		if err := os.Chmod(filepath.Join(bin, name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	d.writeShims(t, bin, identity)
 	cmd.Env = append(append(os.Environ(), "KUBECTL="+kubectl, "PATH="+bin+":"+os.Getenv("PATH"), "TMPDIR="+tmp), d.env...)
 	if !d.noIdentity {
 		cmd.Env = append(cmd.Env, "BACKUP_IDENTITY="+identity)
@@ -248,6 +248,25 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 		b = append(b, left...)
 	}
 	return string(c), string(b), string(a)
+}
+
+// writeShims writes the identity file and puts age, age-keygen and mktemp
+// into bin. age decrypts as the identity's holder would: the fake dump is
+// plaintext.
+func (d deployRun) writeShims(t *testing.T, bin, identity string) {
+	t.Helper()
+	writeTestFile(t, identity, "AGE-SECRET-KEY-TEST\n")
+	for name, script := range map[string]string{
+		"age":        map[bool]string{false: "cat", true: "exit 1"}[d.ageFails],
+		"age-keygen": "echo " + cmp.Or(d.identityKey, "age1test"),
+		// macOS' mktemp does not read TMPDIR without a template.
+		"mktemp": `[ "$*" = -d ] && exec /usr/bin/mktemp -d "$TMPDIR/tmp.XXXXXX"; exec /usr/bin/mktemp "$@"`,
+	} {
+		writeTestFile(t, filepath.Join(bin, name), "#!/bin/sh\n"+script+"\n")
+		if err := os.Chmod(filepath.Join(bin, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // empty checks that deploy.sh left nothing in its directory for temporary
@@ -316,7 +335,7 @@ func TestDeployRunsTheUpgradeSequence(t *testing.T) {
 		"wait --for=condition=complete job/audit-verify", "logs job/audit-verify",
 		"wait --for=condition=complete job/first-admin")
 	record := lastRecord(t, applied)
-	for key, want := range map[string]string{"version": "v0.2.0", "audit-head": "head-1", "previous-version": "v0.1.35", "previous-stopped": "yes"} {
+	for key, want := range map[string]string{"version": "v0.2.0", "audit-head": "7:1:ab01:1", "previous-version": "v0.1.35", "previous-stopped": "yes"} {
 		if record.Data[key] != want {
 			t.Errorf("recorded %s %q, want %q", key, record.Data[key], want)
 		}

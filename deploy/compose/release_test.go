@@ -290,7 +290,7 @@ case "$*" in
 *"exec -T web cat /data/caddy/pki/authorities/local/root.crt") echo CADDY-CA ;;
 *"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
-*audit-verify*) echo head-docker ;;
+*audit-verify*) echo 7:docker:ab01:1 ;;
 *" config") printf 'services:\n  postgres:\n    image: aiyori-postgres\n' ;;
 *"SELECT extract(epoch FROM"*) echo "${DB_CREATED:-1000}" ;;
 "run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
@@ -383,7 +383,7 @@ func hostTree(t *testing.T, compose, name string) {
 	fi
 	case "$*" in
 	*audit-verify*)
-		echo "head-`+name+`"
+		printf '%s\n' "${AUDIT_PRINTS:-7:`+name+`:ab01:1}"
 		case "${AUDIT_REFUSES:-none}" in all) return 1 ;; esac
 		case "$*" in *"-anchor ${AUDIT_REFUSES:-none}") return 1 ;; esac ;;
 	*close-anonymous-polls*) [ -z "${CLOSE_FAILS:-}" ] ;;

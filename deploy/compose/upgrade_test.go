@@ -94,7 +94,7 @@ func (h upgradeHost) asBefore(t *testing.T) {
 	t.Helper()
 	assertFile(t, filepath.Join(h.root, "deploy", "OLD"), "OLD")
 	assertFile(t, filepath.Join(h.compose, ".state", "release"), "v0.9.3\n")
-	assertFile(t, filepath.Join(h.compose, ".state", "audit-head"), "head-OLD\n")
+	assertFile(t, filepath.Join(h.compose, ".state", "audit-head"), "7:OLD:ab01:1\n")
 	if env := readFile(t, filepath.Join(h.compose, ".env")); !strings.HasSuffix(env, "\n"+imagesEnv("old")) {
 		t.Errorf(".env does not name the images before:\n%s", env)
 	}
@@ -156,7 +156,7 @@ func (u upgrade) before(t *testing.T, host string) {
 	if u.running != "" {
 		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
 	}
-	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+	writeFile(t, filepath.Join(host, ".state", "audit-head"), "7:before:ab01:1\n")
 }
 
 // leaveOut takes line out of the script, which must hold it.
@@ -257,7 +257,7 @@ func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
 	if !strings.HasPrefix(calls, "stop api work\n") {
 		t.Errorf("did not stop api and work first:\n%s", calls)
 	}
-	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor head-before\n") {
+	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor 7:before:ab01:1\n") {
 		t.Errorf("did not verify the chain against the kept head:\n%s", calls)
 	}
 	if _, err := os.Stat(filepath.Join(backup, "stopped")); err != nil {
@@ -265,7 +265,7 @@ func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
 	}
 	host := filepath.Join(root, "deploy", "compose")
 	assertFile(t, filepath.Join(host, ".state", "release"), "v1.0.0\n")
-	assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-NEW\n")
+	assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:NEW:ab01:1\n")
 }
 
 // A host that runs STOP or a later release, or a release that names no
@@ -340,10 +340,10 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 			assertFile(t, filepath.Join(host, ".state", "release"), "v0.9.3\n")
 			// The chain of the release put back is verified against the
 			// head it was backed up with.
-			if !strings.HasSuffix(strings.TrimSpace(auditCalls(t, root)), "-anchor head-before") {
+			if !strings.HasSuffix(strings.TrimSpace(auditCalls(t, root)), "-anchor 7:before:ab01:1") {
 				t.Errorf("did not end with the audit chain:\n%s", calls)
 			}
-			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-OLD\n")
+			assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:OLD:ab01:1\n")
 		})
 	}
 }

@@ -24,9 +24,9 @@ const currentRelease = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: reco
 // the head moved on; stopped is whether that upgrade stopped v0.1.35.
 func wayBack(command, stopped string) deployRun {
 	return deployRun{command: command, running: "v0.2.0", previous: currentRelease, wantOK: true, fields: map[string]string{
-		"data.audit-head": "head-new", "data.previous-version": "v0.1.35", "data.previous-audit-head": "head-old",
+		"data.audit-head": "7:new:ab01:1", "data.previous-version": "v0.1.35", "data.previous-audit-head": "7:old:ab01:1",
 		"data.previous-stopped": stopped, "binaryData.previous-manifests\\.gz": gzipped(previousRelease),
-		"data.backup-audit-head": "head-old",
+		"data.backup-audit-head": "7:old:ab01:1",
 	}}
 }
 
@@ -90,9 +90,9 @@ func TestDeployRollsBackByHand(t *testing.T) {
 		env             []string
 		restores        bool
 	}{
-		"after a stop":                   {"yes", "head-old", nil, true},
-		"without a stop":                 {"", "head-new", nil, false},
-		"the provider restored it first": {"yes", "head-old", []string{"DATABASE_RESTORED=yes"}, false},
+		"after a stop":                   {"yes", "7:old:ab01:1", nil, true},
+		"without a stop":                 {"", "7:new:ab01:1", nil, false},
+		"the provider restored it first": {"yes", "7:old:ab01:1", []string{"DATABASE_RESTORED=yes"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -112,18 +112,26 @@ func TestDeployRollsBackByHand(t *testing.T) {
 			if strings.Contains(calls, "job/migrate") || strings.Contains(calls, "job/backup") {
 				t.Errorf("migrated or replaced the backup:\n%s", calls)
 			}
-			if got := anchors(calls); !slices.Equal(got, []string{c.anchor, "head-1"}) {
+			if got := anchors(calls); !slices.Equal(got, []string{c.anchor, "7:1:ab01:1"}) {
 				t.Errorf("verified against %v, want %s, then the new head for the monthly check\n%s", got, c.anchor, out)
 			}
-			record := lastRecord(t, applied)
-			if record.Data["version"] != "v0.1.35" || record.Data["audit-head"] != "head-1" || record.Data["previous-version"] != "" ||
-				record.unzipped(t, "manifests.gz") != previousRelease {
-				t.Errorf("record after the rollback: %v", record.Data)
-			}
-			if kept := record.Data["replaced-audit-head"]; (kept == "head-new") != (c.stopped == "yes") {
-				t.Errorf("kept the replaced head %q", kept)
-			}
+			replaced := map[string]string{"yes": "7:new:ab01:1"}[c.stopped]
+			lastRecord(t, applied).isBefore(t, replaced)
 		})
+	}
+}
+
+// isBefore checks the record after a rollback: the release before, the
+// head it verified with, the one it replaced, and no further way back.
+func (r record) isBefore(t *testing.T, replaced string) {
+	t.Helper()
+	for key, want := range map[string]string{"version": "v0.1.35", "audit-head": "7:1:ab01:1", "previous-version": "", "replaced-audit-head": replaced} {
+		if r.Data[key] != want {
+			t.Errorf("recorded %s %q, want %q", key, r.Data[key], want)
+		}
+	}
+	if r.unzipped(t, "manifests.gz") != previousRelease {
+		t.Error("recorded other manifests than it applied")
 	}
 }
 
@@ -136,7 +144,7 @@ func TestDeployRestoresTheBackupByHand(t *testing.T) {
 	inOrder(t, calls, "scale deployment/api deployment/work --replicas=0", "aiyori.io/job=reset", "attach -i job/restore -c restore",
 		"wait --for=condition=complete job/migrate", "wait --for=condition=complete job/rekey",
 		"apply --server-side --force-conflicts -l !aiyori.io/job -f -", "job/audit-verify")
-	if got := anchors(calls); !slices.Equal(got, []string{"head-old", "head-1"}) {
+	if got := anchors(calls); !slices.Equal(got, []string{"7:old:ab01:1", "7:1:ab01:1"}) {
 		t.Errorf("verified against %v", got)
 	}
 	record := lastRecord(t, applied)
@@ -193,9 +201,69 @@ func TestDeployRollbackThatDoesNotFinish(t *testing.T) {
 	broken := wayBack("rollback", "")
 	broken.wantOK, broken.failJob = false, "audit-verify"
 	_, out, applied := broken.runApplying(t)
-	if record := lastRecord(t, applied); !strings.Contains(out, "treat it as an incident") || record.Data["version"] != "v0.1.35" || record.Data["audit-head"] != "head-new" {
+	if record := lastRecord(t, applied); !strings.Contains(out, "treat it as an incident") || record.Data["version"] != "v0.1.35" || record.Data["audit-head"] != "7:new:ab01:1" {
 		t.Errorf("broken chain: %v\n%s", record.Data, out)
 	}
+}
+
+// The log of the Job audit-verify is the instance's namespace's, so a
+// tenant's to influence, and its last line goes into the record the
+// platform keeps, which steers the next deploy. Only a head goes there: a
+// quote, a field or a line of its own fails the deploy, which goes back.
+func TestDeployRecordsNothingButAHead(t *testing.T) {
+	t.Parallel()
+	for name, log := range map[string]string{
+		"a quote and a field": `7:1:ab01:1" , "version": "v9.9.9`,
+		"a line of its own":   "7:1:ab01:1\nprevious-version: v0.0.1",
+		"a carriage return":   "7:1:ab01:1\rversion: v9.9.9",
+		"a shell's words":     "7:$(id):ab01:1",
+		"not a head's shape":  "7:1:ab01:1:9",
+		"nothing":             " ",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			calls, out, applied := deployRun{running: "v0.3.0", previous: previousRelease, auditLog: log}.runApplying(t)
+			if !strings.Contains(out, "ended its log with no head") || !strings.Contains(out, "rolled back; the release before runs again") {
+				t.Errorf("did not refuse the head and go back:\n%s", out)
+			}
+			if strings.Contains(applied, "\n  manifests.gz: ") || strings.Contains(calls, "v9.9.9") {
+				t.Errorf("wrote a record:\n%s", calls)
+			}
+		})
+	}
+}
+
+// What the record holds is written back into it, so a value deploy.sh did
+// not write there stops every command before anything changes, and so does
+// a record that cannot be read: its head is not one that was never kept.
+func TestDeployRefusesARecordWithForeignValues(t *testing.T) {
+	t.Parallel()
+	const hostile = `7:old:ab01:1","version":"v9.9.9`
+	for path, value := range map[string]string{
+		"data.audit-head": hostile, "data.previous-audit-head": hostile, "data.backup-audit-head": hostile, "data.replaced-audit-head": hostile,
+		"data.previous-version": "v0.1.35\n  audit-head: x", "data.previous-stopped": "yes\"", "data.redis-acl": `1", "version": "v9.9.9`,
+	} {
+		for _, command := range []string{"", "rollback", "restore"} {
+			t.Run(path+" "+command, func(t *testing.T) {
+				t.Parallel()
+				d := wayBack(command, "yes")
+				d.wantOK, d.fields[path] = false, value
+				calls, out := d.run(t)
+				if !strings.Contains(out, "is not what deploy.sh writes there") || strings.Contains(calls, "apply") || strings.Contains(calls, "patch") {
+					t.Errorf("not refused before anything changed:\n%s\n%s", out, calls)
+				}
+			})
+		}
+	}
+	t.Run("unreadable", func(t *testing.T) {
+		t.Parallel()
+		d := wayBack("", "")
+		d.wantOK, d.unreadable = false, true
+		calls, out := d.run(t)
+		if !strings.Contains(out, "Forbidden") || strings.Contains(calls, "apply") {
+			t.Errorf("went on without the head it could not read:\n%s\n%s", out, calls)
+		}
+	})
 }
 
 // The Job backup replaces the volume's last one: a way back that needed
@@ -207,8 +275,8 @@ func TestDeployForgetsAWayBackWhoseBackupIsReplaced(t *testing.T) {
 		d := wayBack("", stopped)
 		d.wantOK, d.failJob = false, "backup"
 		calls, _ := d.run(t)
-		patched := strings.Contains(calls, `"backup-audit-head":"head-new","previous-version":""`)
-		if patched != forgotten || !strings.Contains(calls, `patch configmap release-example --type merge -p {"data":{"backup-audit-head":"head-new"`) {
+		patched := strings.Contains(calls, `"backup-audit-head":"7:new:ab01:1","previous-version":""`)
+		if patched != forgotten || !strings.Contains(calls, `patch configmap release-example --type merge -p {"data":{"backup-audit-head":"7:new:ab01:1"`) {
 			t.Errorf("stopped %q: forgot the way back %v:\n%s", stopped, patched, calls)
 		}
 	}
@@ -224,11 +292,11 @@ func TestDeployStartsTheChainAnewOnlyAfterARestore(t *testing.T) {
 			d := wayBack("", "")
 			d.version, d.env = "v0.3.0", env
 			calls, _, applied := d.runApplying(t)
-			want := map[bool]string{true: "head-new", false: "--dry-run=client"}[env == nil]
-			if got := anchors(calls); !slices.Equal(got, []string{want, "head-1"}) {
+			want := map[bool]string{true: "7:new:ab01:1", false: "--dry-run=client"}[env == nil]
+			if got := anchors(calls); !slices.Equal(got, []string{want, "7:1:ab01:1"}) {
 				t.Errorf("verified against %v, want %q first", got, want)
 			}
-			if kept := lastRecord(t, applied).Data["replaced-audit-head"]; (kept == "head-new") != (env != nil) {
+			if kept := lastRecord(t, applied).Data["replaced-audit-head"]; (kept == "7:new:ab01:1") != (env != nil) {
 				t.Errorf("kept the old head %q", kept)
 			}
 		})
