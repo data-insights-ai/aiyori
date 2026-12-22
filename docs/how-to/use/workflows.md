@@ -255,7 +255,7 @@ example:
 | **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
 | **Its account is gone.** | an admin disabled the workflow's account |
 | **Its agent is gone.** | the agent may no longer answer there |
-| **Its agent reached a limit.** | a cap, the hour's runs or billing refused the answer |
+| **Its agent reached a limit.** | a spending limit or billing refused the answer. An agent at its runs per hour only fails the run; the workflow stays on |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
 

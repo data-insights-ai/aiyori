@@ -109,7 +109,8 @@ func (s *Store) FailedInARow(_ context.Context, workflowID, channelID uuid.UUID,
 	var ended []workflows.Run
 	from := s.countsFrom(workflowID, channelID)
 	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(from) {
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State.Ended() && r.State != workflows.RunSkipped &&
+			r.Error != workflows.ErrorAgentLimit && r.EndedAt.After(from) {
 			ended = append(ended, r)
 		}
 	}

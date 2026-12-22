@@ -316,8 +316,10 @@ a person's workflow by the personal side. The owner is the requester
 for limits per person; a workspace workflow has none, and only the
 channel's limits count. `agent` steps count against the run's
 channel's hourly cap of event rules.
-At a cap or a billing refusal the workflow pauses and says why; a
-change of key, limit or policy lifts the pause, as for observing. Each
+At a spending limit or a billing refusal the workflow pauses and says
+why; whoever changed the key, limit or policy resumes it. The hour's
+runs come back by themselves: a run past them fails (`agentLimit`),
+which counts toward no pause, and the workflow stays enabled. Each
 assistant run names its workflow run, so **Keys and usage** sums by
 workflow.
 

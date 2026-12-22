@@ -96,6 +96,9 @@ func (j *job) failed(step engine.Step, record workflows.StepRun, out outcome) *e
 		j.goTo(step.Path, j.prog.Next(step.Path))
 	case onFailure == "recover":
 		j.goTo(step.Path, j.prog.Into(step.Path, "recover"))
+	case out.failed == workflows.ErrorAgentLimit:
+		// Named, as it counts toward no pause (FailedInARow).
+		return &ending{code: out.failed}
 	default:
 		return &ending{code: workflows.ErrorStepFailed}
 	}

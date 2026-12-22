@@ -786,7 +786,8 @@ const lastEnded = `-- name: LastEnded :many
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = r.workflow_id AND cr.channel_id = r.channel_id
 WHERE r.workflow_id = $1 AND (r.channel_id = $2 OR r.person_id IS NOT NULL) AND r.ended_at IS NOT NULL
-    AND r.state <> 'skipped' AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
+    AND r.state <> 'skipped' AND r.error IS DISTINCT FROM 'agentLimit'
+    AND (greatest(w.enabled_at, cr.resumed_at) IS NULL OR r.ended_at > greatest(w.enabled_at, cr.resumed_at))
 ORDER BY r.ended_at DESC, r.id DESC LIMIT $3
 `
 
@@ -799,7 +800,9 @@ type LastEndedParams struct {
 // The last runs that ended, of those that ended since the workflow was
 // last enabled or resumed, as a whole or in that channel (channel_resumes),
 // in one channel (a person's own workflow's runs have none: all of them):
-// a run from before that was retried since counts.
+// a run from before that was retried since counts. One that met a
+// limit of its agent does not: a limit pauses the workflow itself, and
+// the hour's runs come back.
 func (q *Queries) LastEnded(ctx context.Context, arg LastEndedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, lastEnded, arg.WorkflowID, arg.ChannelID, arg.MaxRuns)
 	if err != nil {

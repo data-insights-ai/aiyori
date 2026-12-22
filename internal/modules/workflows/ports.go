@@ -243,7 +243,8 @@ type RunStore interface {
 	// waiting, most first, at most n; a person's own are not among them.
 	BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]RunUse, error)
 	// FailedInARow counts how many of the workflow's last ended runs in a
-	// channel, up to n, failed, since it was last enabled or resumed.
+	// channel, up to n, failed, since it was last enabled or resumed; one
+	// that met a limit of its agent (ErrorAgentLimit) is passed over.
 	FailedInARow(ctx context.Context, workflowID, channelID uuid.UUID, n int) (int, error)
 	// DueSchedule claims one enabled workflow with a schedule trigger whose
 	// next time is unknown, of an older version or due at now, under the

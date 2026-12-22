@@ -227,9 +227,18 @@ func failing(t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.
 	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
+	limited, _, err := s.InsertRun(t.Context(), newRun(w, "limited", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	met := limited
+	met.State, met.Error, met.EndedAt = workflows.RunFailed, workflows.ErrorAgentLimit, runAt.Add(3*time.Minute)
+	if err := s.MoveRun(t.Context(), met, limited, nil, workflows.RunEventOf(met)); err != nil {
+		t.Fatal(err)
+	}
 	n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5)
 	if err != nil || n != 1 {
-		t.Errorf("failed in a row: %d %v", n, err)
+		t.Errorf("failed in a row, a limit of its agent not counted: %d %v", n, err)
 	}
 	account, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7())
 	if err != nil {

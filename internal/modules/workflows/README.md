@@ -315,8 +315,9 @@ versions, checks them against the catalog of kinds, and runs them.
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
-  step reads through chat. An answer a cap, the hour's runs or billing
-  refused pauses the workflow as `agentLimit`, one the assistant may
+  step reads through chat. An answer a spending limit or billing
+  refused pauses the workflow as `agentLimit`, one past the hour's runs
+  only fails its step so, and one the assistant may
   no longer give as `agentLost`, whatever the step's `onFailure`;
   another problem fails the step. Whenever the step or its run ends
   other than by the answer closing (the owner lost the place, the
